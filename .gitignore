@@ -1,0 +1,28 @@
+# Runtime output
+runs/
+logs/
+log/
+*.log
+*.out
+*.err
+*.tmp
+
+# Python caches and test output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local/editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Built workload binaries
+workloads/fs_workload/bin/

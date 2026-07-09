@@ -1,0 +1,112 @@
+cases:
+  - id: scale_rename_consistency_serial
+    type: workload
+    tags: [scale, metadata, rename, serial]
+    params:
+      files: 100
+      concurrency: 1
+      dir: "{mount}/dingo-scale/scale-rename-serial"
+    resources:
+      roles: [client]
+      count: 1
+    steps:
+      - name: cleanup stale serial rename dataset
+        workload: fs_workload
+        command: cleanup
+        args:
+          dir: "{params.dir}"
+          json: true
+      - name: run serial rename consistency
+        workload: fs_workload
+        command: rename
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          concurrency: "{params.concurrency}"
+          json: true
+      - name: verify serial rename dataset
+        workload: fs_workload
+        command: verify
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          json: true
+      - name: collect recent client errors
+        shell: "find {logs} -type f -mmin -120 -print | xargs -r grep -H -E 'ERROR|WARN|AWS_ERROR|abort|rename' | tail -200 || true"
+    assertions:
+      - type: workload_success
+
+  - id: scale_rename_consistency_concurrent
+    type: workload
+    tags: [scale, metadata, rename, concurrent]
+    params:
+      files: 100
+      concurrency: 4
+      dir: "{mount}/dingo-scale/scale-rename-concurrent"
+    resources:
+      roles: [client]
+      count: 1
+    steps:
+      - name: cleanup stale concurrent rename dataset
+        workload: fs_workload
+        command: cleanup
+        args:
+          dir: "{params.dir}"
+          json: true
+      - name: run concurrent rename consistency
+        workload: fs_workload
+        command: rename
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          concurrency: "{params.concurrency}"
+          json: true
+      - name: verify concurrent rename dataset
+        workload: fs_workload
+        command: verify
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          json: true
+      - name: collect recent client errors
+        shell: "find {logs} -type f -mmin -120 -print | xargs -r grep -H -E 'ERROR|WARN|AWS_ERROR|abort|rename' | tail -200 || true"
+    assertions:
+      - type: workload_success
+
+  - id: scale_rename_consistency_stress
+    type: workload
+    tags: [scale, metadata, rename, stress]
+    params:
+      files: 1000
+      concurrency: 32
+      dir: "{mount}/dingo-scale/scale-rename-stress"
+    resources:
+      roles: [client]
+      count: 1
+    steps:
+      - name: cleanup stale stress rename dataset
+        workload: fs_workload
+        command: cleanup
+        args:
+          dir: "{params.dir}"
+          json: true
+      - name: run stress rename consistency
+        workload: fs_workload
+        command: rename
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          concurrency: "{params.concurrency}"
+          trace-rename: true
+          json: true
+      - name: verify stress rename dataset
+        workload: fs_workload
+        command: verify
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          json: true
+      - name: collect recent client errors
+        shell: "find {logs} -type f -mmin -120 -print | xargs -r grep -H -E 'ERROR|WARN|AWS_ERROR|abort|rename|scale-rename-stress' | tail -200 || true"
+    assertions:
+      - type: workload_success

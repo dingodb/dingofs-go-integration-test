@@ -1,0 +1,25 @@
+name: soak
+description: Long-running mixed IO stability suite
+cases:
+  - id: soak_mixed_io
+    type: workload
+    tags: [soak, mixed-io]
+    params:
+      duration_sec: 21600
+      files: 100000
+      concurrency: 16
+      dir: "{workdir}/soak"
+    resources:
+      roles: [client]
+      count: 1
+    steps:
+      - name: mixed io
+        workload: fs_workload
+        command: mixed
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          concurrency: "{params.concurrency}"
+          json: true
+    assertions:
+      - type: workload_success

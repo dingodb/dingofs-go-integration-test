@@ -1,0 +1,12 @@
+name: chaos
+description: External chaos tool integration suite
+cases:
+  - id: chaos_external_fault_window
+    module: suites.chaos.cases.external_fault
+    function: test_external_fault_window
+    tags: [chaos]
+    params:
+      action: kill_cache
+    resources:
+      roles: [client]
+      count: 1

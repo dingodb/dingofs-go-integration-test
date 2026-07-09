@@ -1,0 +1,222 @@
+cases:
+  - id: scale_create_small_files
+    type: workload
+    tags: [scale, create]
+    params:
+      files: 100
+      concurrency: 4
+      dir: "{mount}/dingo-scale/scale-create"
+    resources:
+      roles: [client]
+      count: 1
+    steps:
+      - name: cleanup stale create dataset
+        workload: fs_workload
+        command: cleanup
+        args:
+          dir: "{params.dir}"
+          json: true
+      - name: create files
+        workload: fs_workload
+        command: create
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          concurrency: "{params.concurrency}"
+          json: true
+      - name: verify files
+        workload: fs_workload
+        command: verify
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          json: true
+      - name: collect recent client errors
+        shell: "find {logs} -type f -mmin -120 -print | xargs -r grep -H -E 'ERROR|WARN|AWS_ERROR|abort|rename' | tail -200 || true"
+    assertions:
+      - type: workload_success
+
+  - id: scale_large_directory_create_verify
+    type: workload
+    tags: [scale, metadata, large-directory]
+    params:
+      files: 500
+      concurrency: 8
+      dir: "{mount}/dingo-scale/scale-large-directory"
+    resources:
+      roles: [client]
+      count: 1
+    steps:
+      - name: cleanup stale large directory dataset
+        workload: fs_workload
+        command: cleanup
+        args:
+          dir: "{params.dir}"
+          json: true
+      - name: create large directory
+        workload: fs_workload
+        command: create
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          concurrency: "{params.concurrency}"
+          json: true
+      - name: verify large directory
+        workload: fs_workload
+        command: verify
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          json: true
+      - name: collect recent client errors
+        shell: "find {logs} -type f -mmin -120 -print | xargs -r grep -H -E 'ERROR|WARN|AWS_ERROR|abort|rename' | tail -200 || true"
+    assertions:
+      - type: workload_success
+
+  - id: scale_create_medium_files
+    type: workload
+    tags: [scale, create, medium]
+    params:
+      files: 2000
+      concurrency: 16
+      dir: "{mount}/dingo-scale/scale-create-medium"
+    resources:
+      roles: [client]
+      count: 1
+    steps:
+      - name: cleanup stale medium create dataset
+        workload: fs_workload
+        command: cleanup
+        args:
+          dir: "{params.dir}"
+          json: true
+      - name: create medium file set
+        workload: fs_workload
+        command: create
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          concurrency: "{params.concurrency}"
+          json: true
+      - name: verify medium file set
+        workload: fs_workload
+        command: verify
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          json: true
+      - name: collect recent client errors
+        shell: "find {logs} -type f -mmin -120 -print | xargs -r grep -H -E 'ERROR|WARN|AWS_ERROR|abort|rename|scale-create-medium' | tail -200 || true"
+    assertions:
+      - type: workload_success
+
+  - id: scale_large_directory_5k_create_verify
+    type: workload
+    tags: [scale, metadata, large-directory, medium]
+    params:
+      files: 5000
+      concurrency: 16
+      dir: "{mount}/dingo-scale/scale-large-directory-5k"
+    resources:
+      roles: [client]
+      count: 1
+    steps:
+      - name: cleanup stale 5k large directory dataset
+        workload: fs_workload
+        command: cleanup
+        args:
+          dir: "{params.dir}"
+          json: true
+      - name: create 5k large directory
+        workload: fs_workload
+        command: create
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          concurrency: "{params.concurrency}"
+          json: true
+      - name: verify 5k large directory
+        workload: fs_workload
+        command: verify
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          json: true
+      - name: collect recent client errors
+        shell: "find {logs} -type f -mmin -120 -print | xargs -r grep -H -E 'ERROR|WARN|AWS_ERROR|abort|rename|scale-large-directory-5k' | tail -200 || true"
+    assertions:
+      - type: workload_success
+
+  - id: scale_mixed_io
+    type: workload
+    tags: [scale, mixed-io]
+    params:
+      files: 100
+      concurrency: 4
+      dir: "{mount}/dingo-scale/scale-mixed-io"
+    resources:
+      roles: [client]
+      count: 1
+    steps:
+      - name: cleanup stale mixed dataset
+        workload: fs_workload
+        command: cleanup
+        args:
+          dir: "{params.dir}"
+          json: true
+      - name: run mixed workload
+        workload: fs_workload
+        command: mixed
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          concurrency: "{params.concurrency}"
+          json: true
+      - name: verify mixed workload
+        workload: fs_workload
+        command: verify
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          json: true
+      - name: collect recent client errors
+        shell: "find {logs} -type f -mmin -120 -print | xargs -r grep -H -E 'ERROR|WARN|AWS_ERROR|abort|rename' | tail -200 || true"
+    assertions:
+      - type: workload_success
+
+  - id: scale_mixed_io_high_concurrency
+    type: workload
+    tags: [scale, mixed-io, concurrency]
+    params:
+      files: 1000
+      concurrency: 32
+      dir: "{mount}/dingo-scale/scale-mixed-io-high-concurrency"
+    resources:
+      roles: [client]
+      count: 1
+    steps:
+      - name: cleanup stale high concurrency mixed dataset
+        workload: fs_workload
+        command: cleanup
+        args:
+          dir: "{params.dir}"
+          json: true
+      - name: run high concurrency mixed workload
+        workload: fs_workload
+        command: mixed
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          concurrency: "{params.concurrency}"
+          json: true
+      - name: verify high concurrency mixed workload
+        workload: fs_workload
+        command: verify
+        args:
+          dir: "{params.dir}"
+          files: "{params.files}"
+          json: true
+      - name: collect recent client errors
+        shell: "find {logs} -type f -mmin -120 -print | xargs -r grep -H -E 'ERROR|WARN|AWS_ERROR|abort|rename|scale-mixed-io-high-concurrency' | tail -200 || true"
+    assertions:
+      - type: workload_success

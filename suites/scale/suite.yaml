@@ -1,0 +1,8 @@
+name: scale
+description: Medium-scale filesystem workload suite
+includes:
+  - cases/basic.yaml
+  - cases/rename.yaml
+  - cases/mixed_breakdown.yaml
+  - cases/multi_client.yaml
+  - cases/lifecycle.yaml

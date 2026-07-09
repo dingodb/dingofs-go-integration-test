@@ -1,0 +1,36 @@
+name: env_40_dingofs_non_rdma_tmp
+ssh:
+  user: dingofs
+  timeout_sec: 20
+clusters:
+  - name: v5.1
+    mds_addr: 10.220.32.40:26900,10.220.32.41:26900,10.220.32.42:26900
+    nodes:
+      - host: 10.220.32.40
+        roles: [client, cache]
+        labels: { fs_name: dingofs-main-auto, source_env: env_40_dingofs_non_rdma_tmp }
+        paths:
+          mount: /home/dingofs/mount_dingofs
+          workdir: /tmp/dingo-test
+          logs: /mnt/dingofs-server1/logs/client-logs
+      - host: 10.220.32.41
+        roles: [client, cache]
+        labels: { fs_name: dingofs-main-auto, source_env: env_40_dingofs_non_rdma_tmp }
+        paths:
+          mount: /home/dingofs/mount_dingofs
+          workdir: /tmp/dingo-test
+          logs: /mnt/dingofs-server1/logs/client-logs
+      - host: 10.220.32.42
+        roles: [client, cache]
+        labels: { fs_name: dingofs-main-auto, source_env: env_40_dingofs_non_rdma_tmp }
+        paths:
+          mount: /home/dingofs/mount_dingofs
+          workdir: /tmp/dingo-test
+          logs: /mnt/dingofs-server1/logs/client-logs
+tools:
+  dingo:
+    type: external
+    command: /home/dingofs/pkg/dingo
+  chaos:
+    type: external
+    command: /bin/true

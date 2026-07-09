@@ -1,0 +1,10 @@
+name: smoke
+description: Basic environment and filesystem semantic checks
+cases:
+  - id: smoke_basic
+    module: suites.smoke.cases.basic
+    function: test_smoke_basic
+    tags: [smoke]
+    resources:
+      roles: [client]
+      count: 1

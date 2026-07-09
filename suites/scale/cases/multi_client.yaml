@@ -1,0 +1,129 @@
+cases:
+  - id: scale_multi_client_independent_dirs
+    type: workload
+    tags: [scale, multi-client, create]
+    params:
+      files: 1000
+      concurrency: 16
+      dir0: "{targets.0.mount}/dingo-scale/scale-multi-client-independent/client-0"
+      dir1: "{targets.1.mount}/dingo-scale/scale-multi-client-independent/client-1"
+      dir2: "{targets.2.mount}/dingo-scale/scale-multi-client-independent/client-2"
+    resources:
+      roles: [client]
+      count: 3
+    steps:
+      - name: cleanup client 0 dataset
+        target_index: 0
+        workload: fs_workload
+        command: cleanup
+        args: {dir: "{params.dir0}", json: true}
+      - name: cleanup client 1 dataset
+        target_index: 1
+        workload: fs_workload
+        command: cleanup
+        args: {dir: "{params.dir1}", json: true}
+      - name: cleanup client 2 dataset
+        target_index: 2
+        workload: fs_workload
+        command: cleanup
+        args: {dir: "{params.dir2}", json: true}
+      - name: create files on client 0
+        target_index: 0
+        workload: fs_workload
+        command: create
+        args: {dir: "{params.dir0}", files: "{params.files}", concurrency: "{params.concurrency}", json: true}
+      - name: create files on client 1
+        target_index: 1
+        workload: fs_workload
+        command: create
+        args: {dir: "{params.dir1}", files: "{params.files}", concurrency: "{params.concurrency}", json: true}
+      - name: create files on client 2
+        target_index: 2
+        workload: fs_workload
+        command: create
+        args: {dir: "{params.dir2}", files: "{params.files}", concurrency: "{params.concurrency}", json: true}
+      - name: verify client 0 dataset
+        target_index: 0
+        workload: fs_workload
+        command: verify
+        args: {dir: "{params.dir0}", files: "{params.files}", json: true}
+      - name: verify client 1 dataset
+        target_index: 1
+        workload: fs_workload
+        command: verify
+        args: {dir: "{params.dir1}", files: "{params.files}", json: true}
+      - name: verify client 2 dataset
+        target_index: 2
+        workload: fs_workload
+        command: verify
+        args: {dir: "{params.dir2}", files: "{params.files}", json: true}
+    assertions:
+      - type: workload_success
+
+  - id: scale_multi_client_cross_visibility
+    type: workload
+    tags: [scale, multi-client, visibility]
+    params:
+      files: 1000
+      concurrency: 16
+      dir: "{targets.0.mount}/dingo-scale/scale-multi-client-cross-visibility"
+    resources:
+      roles: [client]
+      count: 3
+    steps:
+      - name: cleanup shared visibility dataset
+        target_index: 0
+        workload: fs_workload
+        command: cleanup
+        args: {dir: "{params.dir}", json: true}
+      - name: create shared dataset from client 0
+        target_index: 0
+        workload: fs_workload
+        command: create
+        args: {dir: "{params.dir}", files: "{params.files}", concurrency: "{params.concurrency}", json: true}
+      - name: verify shared dataset from client 1
+        target_index: 1
+        workload: fs_workload
+        command: verify
+        args: {dir: "{params.dir}", files: "{params.files}", json: true}
+      - name: verify shared dataset from client 2
+        target_index: 2
+        workload: fs_workload
+        command: verify
+        args: {dir: "{params.dir}", files: "{params.files}", json: true}
+    assertions:
+      - type: workload_success
+
+  - id: scale_multi_client_rename_visibility
+    type: workload
+    tags: [scale, multi-client, rename, visibility]
+    params:
+      files: 500
+      concurrency: 16
+      dir: "{targets.0.mount}/dingo-scale/scale-multi-client-rename-visibility"
+    resources:
+      roles: [client]
+      count: 3
+    steps:
+      - name: cleanup shared rename visibility dataset
+        target_index: 0
+        workload: fs_workload
+        command: cleanup
+        args: {dir: "{params.dir}", json: true}
+      - name: run rename workload from client 0
+        target_index: 0
+        workload: fs_workload
+        command: rename
+        args: {dir: "{params.dir}", files: "{params.files}", concurrency: "{params.concurrency}", trace-rename: true, json: true}
+      - name: verify renamed dataset from client 1
+        target_index: 1
+        workload: fs_workload
+        command: verify
+        args: {dir: "{params.dir}", files: "{params.files}", json: true}
+      - name: verify renamed dataset from client 2
+        target_index: 2
+        workload: fs_workload
+        command: verify
+        args: {dir: "{params.dir}", files: "{params.files}", json: true}
+    assertions:
+      - type: workload_success
