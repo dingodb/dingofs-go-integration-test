@@ -5,10 +5,10 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from dingo_test.cli.main import _build_executor
-from dingo_test.config.loader import load_env
-from dingo_test.executors.base import LocalExecutor
-from dingo_test.precheck import EnvironmentPrechecker
+from dingofs_scale_test.cli.main import _build_executor
+from dingofs_scale_test.config.loader import load_env
+from dingofs_scale_test.executors.base import LocalExecutor
+from dingofs_scale_test.precheck import EnvironmentPrechecker
 
 
 def main() -> int:

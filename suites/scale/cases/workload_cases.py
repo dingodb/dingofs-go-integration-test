@@ -1,4 +1,4 @@
-from dingo_test.utils.shell import quote
+from dingofs_scale_test.utils.shell import quote
 
 
 def test_create_small_files(ctx):

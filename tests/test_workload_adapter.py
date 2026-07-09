@@ -1,4 +1,4 @@
-from dingo_test.adapters.workload import WorkloadAdapter
+from dingofs_scale_test.adapters.workload import WorkloadAdapter
 
 
 def test_parse_workload_summary():

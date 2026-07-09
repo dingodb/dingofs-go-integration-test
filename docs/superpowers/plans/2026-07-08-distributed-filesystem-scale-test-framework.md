@@ -15,7 +15,7 @@
 Create this structure:
 
 ```text
-dingo_test/
+dingofs_scale_test/
   __init__.py
   cli/
     __init__.py
@@ -90,9 +90,9 @@ tests/
 
 **Files:**
 - Create: `pyproject.toml`
-- Create: `dingo_test/__init__.py`
-- Create: `dingo_test/cli/__init__.py`
-- Create: `dingo_test/cli/main.py`
+- Create: `dingofs_scale_test/__init__.py`
+- Create: `dingofs_scale_test/cli/__init__.py`
+- Create: `dingofs_scale_test/cli/main.py`
 - Test: `tests/test_cli.py`
 
 - [ ] **Step 1: Write CLI tests**
@@ -102,7 +102,7 @@ Create `tests/test_cli.py`:
 ```python
 from typer.testing import CliRunner
 
-from dingo_test.cli.main import app
+from dingofs_scale_test.cli.main import app
 
 
 def test_cli_lists_commands():
@@ -119,7 +119,7 @@ def test_cli_lists_commands():
 
 Run: `pytest tests/test_cli.py -v`
 
-Expected: FAIL because `dingo_test.cli.main` does not exist.
+Expected: FAIL because `dingofs_scale_test.cli.main` does not exist.
 
 - [ ] **Step 3: Create package metadata**
 
@@ -144,7 +144,7 @@ test = [
 ]
 
 [project.scripts]
-dingo-test = "dingo_test.cli.main:app"
+dingo-test = "dingofs_scale_test.cli.main:app"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -153,18 +153,18 @@ pythonpath = ["."]
 
 - [ ] **Step 4: Create CLI skeleton**
 
-Create `dingo_test/__init__.py`:
+Create `dingofs_scale_test/__init__.py`:
 
 ```python
 __version__ = "0.1.0"
 ```
 
-Create `dingo_test/cli/__init__.py`:
+Create `dingofs_scale_test/cli/__init__.py`:
 
 ```python
 ```
 
-Create `dingo_test/cli/main.py`:
+Create `dingofs_scale_test/cli/main.py`:
 
 ```python
 import typer
@@ -212,17 +212,17 @@ Expected: PASS.
 Run in a real Git repository:
 
 ```bash
-git add pyproject.toml dingo_test tests/test_cli.py
+git add pyproject.toml dingofs_scale_test tests/test_cli.py
 git commit -m "feat: add dingo-test cli skeleton"
 ```
 
 ## Task 2: Configuration Schema And Loader
 
 **Files:**
-- Create: `dingo_test/config/schema.py`
-- Create: `dingo_test/config/loader.py`
-- Create: `dingo_test/config/validator.py`
-- Create: `dingo_test/config/__init__.py`
+- Create: `dingofs_scale_test/config/schema.py`
+- Create: `dingofs_scale_test/config/loader.py`
+- Create: `dingofs_scale_test/config/validator.py`
+- Create: `dingofs_scale_test/config/__init__.py`
 - Create: `envs/example.yaml`
 - Create: `profiles/smoke.yaml`
 - Test: `tests/test_config_loader.py`
@@ -236,8 +236,8 @@ from pathlib import Path
 
 import pytest
 
-from dingo_test.config.loader import load_env, load_profile
-from dingo_test.config.validator import ConfigValidationError
+from dingofs_scale_test.config.loader import load_env, load_profile
+from dingofs_scale_test.config.validator import ConfigValidationError
 
 
 def test_load_env_example():
@@ -267,12 +267,12 @@ Expected: FAIL because config modules do not exist.
 
 - [ ] **Step 3: Add config schemas**
 
-Create `dingo_test/config/__init__.py`:
+Create `dingofs_scale_test/config/__init__.py`:
 
 ```python
 ```
 
-Create `dingo_test/config/schema.py`:
+Create `dingofs_scale_test/config/schema.py`:
 
 ```python
 from pydantic import BaseModel, Field
@@ -355,14 +355,14 @@ class ProfileConfig(BaseModel):
 
 - [ ] **Step 4: Add loader and validation error**
 
-Create `dingo_test/config/validator.py`:
+Create `dingofs_scale_test/config/validator.py`:
 
 ```python
 class ConfigValidationError(ValueError):
     pass
 ```
 
-Create `dingo_test/config/loader.py`:
+Create `dingofs_scale_test/config/loader.py`:
 
 ```python
 from pathlib import Path
@@ -371,8 +371,8 @@ from typing import TypeVar
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from dingo_test.config.schema import EnvConfig, ProfileConfig
-from dingo_test.config.validator import ConfigValidationError
+from dingofs_scale_test.config.schema import EnvConfig, ProfileConfig
+from dingofs_scale_test.config.validator import ConfigValidationError
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
@@ -462,18 +462,18 @@ Expected: PASS.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add dingo_test/config envs/example.yaml profiles/smoke.yaml tests/test_config_loader.py
+git add dingofs_scale_test/config envs/example.yaml profiles/smoke.yaml tests/test_config_loader.py
 git commit -m "feat: add configuration schema and loader"
 ```
 
 ## Task 3: Core Models, Artifacts, Events, And Run State
 
 **Files:**
-- Create: `dingo_test/core/models.py`
-- Create: `dingo_test/core/events.py`
-- Create: `dingo_test/core/state.py`
-- Create: `dingo_test/artifacts/manager.py`
-- Create: `dingo_test/artifacts/__init__.py`
+- Create: `dingofs_scale_test/core/models.py`
+- Create: `dingofs_scale_test/core/events.py`
+- Create: `dingofs_scale_test/core/state.py`
+- Create: `dingofs_scale_test/artifacts/manager.py`
+- Create: `dingofs_scale_test/artifacts/__init__.py`
 - Test: `tests/test_run_state.py`
 
 - [ ] **Step 1: Write state tests**
@@ -483,10 +483,10 @@ Create `tests/test_run_state.py`:
 ```python
 import json
 
-from dingo_test.artifacts.manager import ArtifactManager
-from dingo_test.core.events import EventWriter
-from dingo_test.core.models import Run, RunStatus
-from dingo_test.core.state import RunStateStore
+from dingofs_scale_test.artifacts.manager import ArtifactManager
+from dingofs_scale_test.core.events import EventWriter
+from dingofs_scale_test.core.models import Run, RunStatus
+from dingofs_scale_test.core.state import RunStateStore
 
 
 def test_run_state_and_events_are_written(tmp_path):
@@ -514,7 +514,7 @@ Expected: FAIL because modules do not exist.
 
 - [ ] **Step 3: Add models**
 
-Create `dingo_test/core/models.py`:
+Create `dingofs_scale_test/core/models.py`:
 
 ```python
 from datetime import datetime, timezone
@@ -564,12 +564,12 @@ class Task(BaseModel):
 
 - [ ] **Step 4: Add artifact manager and state writers**
 
-Create `dingo_test/artifacts/__init__.py`:
+Create `dingofs_scale_test/artifacts/__init__.py`:
 
 ```python
 ```
 
-Create `dingo_test/artifacts/manager.py`:
+Create `dingofs_scale_test/artifacts/manager.py`:
 
 ```python
 from pathlib import Path
@@ -586,12 +586,12 @@ class ArtifactManager:
         return run_dir
 ```
 
-Create `dingo_test/core/state.py`:
+Create `dingofs_scale_test/core/state.py`:
 
 ```python
 from pathlib import Path
 
-from dingo_test.core.models import Run, Task
+from dingofs_scale_test.core.models import Run, Task
 
 
 class RunStateStore:
@@ -607,7 +607,7 @@ class RunStateStore:
         path.write_text(task.model_dump_json(indent=2), encoding="utf-8")
 ```
 
-Create `dingo_test/core/events.py`:
+Create `dingofs_scale_test/core/events.py`:
 
 ```python
 import json
@@ -638,16 +638,16 @@ Expected: PASS.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add dingo_test/core dingo_test/artifacts tests/test_run_state.py
+git add dingofs_scale_test/core dingofs_scale_test/artifacts tests/test_run_state.py
 git commit -m "feat: add run state and artifact layout"
 ```
 
 ## Task 4: Resource Inventory And Selection
 
 **Files:**
-- Create: `dingo_test/resources/inventory.py`
-- Create: `dingo_test/resources/selector.py`
-- Create: `dingo_test/resources/__init__.py`
+- Create: `dingofs_scale_test/resources/inventory.py`
+- Create: `dingofs_scale_test/resources/selector.py`
+- Create: `dingofs_scale_test/resources/__init__.py`
 - Test: `tests/test_resource_selector.py`
 
 - [ ] **Step 1: Write resource selector tests**
@@ -659,9 +659,9 @@ from pathlib import Path
 
 import pytest
 
-from dingo_test.config.loader import load_env
-from dingo_test.resources.inventory import Inventory
-from dingo_test.resources.selector import ResourceSelectionError
+from dingofs_scale_test.config.loader import load_env
+from dingofs_scale_test.resources.inventory import Inventory
+from dingofs_scale_test.resources.selector import ResourceSelectionError
 
 
 def test_select_client_nodes_by_role():
@@ -685,25 +685,25 @@ Expected: FAIL because resource modules do not exist.
 
 - [ ] **Step 3: Add resource selector implementation**
 
-Create `dingo_test/resources/__init__.py`:
+Create `dingofs_scale_test/resources/__init__.py`:
 
 ```python
 ```
 
-Create `dingo_test/resources/selector.py`:
+Create `dingofs_scale_test/resources/selector.py`:
 
 ```python
 class ResourceSelectionError(ValueError):
     pass
 ```
 
-Create `dingo_test/resources/inventory.py`:
+Create `dingofs_scale_test/resources/inventory.py`:
 
 ```python
 from dataclasses import dataclass
 
-from dingo_test.config.schema import EnvConfig, NodeConfig
-from dingo_test.resources.selector import ResourceSelectionError
+from dingofs_scale_test.config.schema import EnvConfig, NodeConfig
+from dingofs_scale_test.resources.selector import ResourceSelectionError
 
 
 @dataclass(frozen=True)
@@ -733,16 +733,16 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add dingo_test/resources tests/test_resource_selector.py
+git add dingofs_scale_test/resources tests/test_resource_selector.py
 git commit -m "feat: add resource inventory selection"
 ```
 
 ## Task 5: Executor Interfaces And SSH Executor
 
 **Files:**
-- Create: `dingo_test/executors/base.py`
-- Create: `dingo_test/executors/ssh.py`
-- Create: `dingo_test/executors/__init__.py`
+- Create: `dingofs_scale_test/executors/base.py`
+- Create: `dingofs_scale_test/executors/ssh.py`
+- Create: `dingofs_scale_test/executors/__init__.py`
 - Test: `tests/test_executor_base.py`
 
 - [ ] **Step 1: Write executor tests using a fake client**
@@ -750,8 +750,8 @@ git commit -m "feat: add resource inventory selection"
 Create `tests/test_executor_base.py`:
 
 ```python
-from dingo_test.executors.base import CommandResult
-from dingo_test.executors.ssh import SSHExecutor
+from dingofs_scale_test.executors.base import CommandResult
+from dingofs_scale_test.executors.ssh import SSHExecutor
 
 
 class FakeSSHClient:
@@ -787,12 +787,12 @@ Expected: FAIL because executor modules do not exist.
 
 - [ ] **Step 3: Add executor code**
 
-Create `dingo_test/executors/__init__.py`:
+Create `dingofs_scale_test/executors/__init__.py`:
 
 ```python
 ```
 
-Create `dingo_test/executors/base.py`:
+Create `dingofs_scale_test/executors/base.py`:
 
 ```python
 from dataclasses import dataclass
@@ -813,12 +813,12 @@ class Executor(Protocol):
         ...
 ```
 
-Create `dingo_test/executors/ssh.py`:
+Create `dingofs_scale_test/executors/ssh.py`:
 
 ```python
 from collections.abc import Callable
 
-from dingo_test.executors.base import CommandResult
+from dingofs_scale_test.executors.base import CommandResult
 
 
 class SSHExecutor:
@@ -850,16 +850,16 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add dingo_test/executors tests/test_executor_base.py
+git add dingofs_scale_test/executors tests/test_executor_base.py
 git commit -m "feat: add ssh executor interface"
 ```
 
 ## Task 6: Suite Loader And Scheduler
 
 **Files:**
-- Create: `dingo_test/suites/loader.py`
-- Create: `dingo_test/suites/__init__.py`
-- Create: `dingo_test/core/scheduler.py`
+- Create: `dingofs_scale_test/suites/loader.py`
+- Create: `dingofs_scale_test/suites/__init__.py`
+- Create: `dingofs_scale_test/core/scheduler.py`
 - Create: `suites/smoke/suite.yaml`
 - Test: `tests/test_suite_scheduler.py`
 
@@ -870,9 +870,9 @@ Create `tests/test_suite_scheduler.py`:
 ```python
 from pathlib import Path
 
-from dingo_test.core.scheduler import Scheduler
-from dingo_test.core.models import TaskStatus
-from dingo_test.suites.loader import load_suite
+from dingofs_scale_test.core.scheduler import Scheduler
+from dingofs_scale_test.core.models import TaskStatus
+from dingofs_scale_test.suites.loader import load_suite
 
 
 def test_load_smoke_suite_and_run_single_task():
@@ -891,12 +891,12 @@ Expected: FAIL because suite loader and scheduler do not exist.
 
 - [ ] **Step 3: Add suite loader and scheduler**
 
-Create `dingo_test/suites/__init__.py`:
+Create `dingofs_scale_test/suites/__init__.py`:
 
 ```python
 ```
 
-Create `dingo_test/suites/loader.py`:
+Create `dingofs_scale_test/suites/loader.py`:
 
 ```python
 from pathlib import Path
@@ -912,10 +912,10 @@ def load_suite(path: Path) -> dict:
     return data
 ```
 
-Create `dingo_test/core/scheduler.py`:
+Create `dingofs_scale_test/core/scheduler.py`:
 
 ```python
-from dingo_test.core.models import Task
+from dingofs_scale_test.core.models import Task
 
 
 class Scheduler:
@@ -950,17 +950,17 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add dingo_test/suites dingo_test/core/scheduler.py suites/smoke/suite.yaml tests/test_suite_scheduler.py
+git add dingofs_scale_test/suites dingofs_scale_test/core/scheduler.py suites/smoke/suite.yaml tests/test_suite_scheduler.py
 git commit -m "feat: add suite loader and scheduler planning"
 ```
 
 ## Task 7: Reporters
 
 **Files:**
-- Create: `dingo_test/reporters/junit.py`
-- Create: `dingo_test/reporters/allure.py`
-- Create: `dingo_test/reporters/summary.py`
-- Create: `dingo_test/reporters/__init__.py`
+- Create: `dingofs_scale_test/reporters/junit.py`
+- Create: `dingofs_scale_test/reporters/allure.py`
+- Create: `dingofs_scale_test/reporters/summary.py`
+- Create: `dingofs_scale_test/reporters/__init__.py`
 - Test: `tests/test_reporters.py`
 
 - [ ] **Step 1: Write reporter tests**
@@ -968,9 +968,9 @@ git commit -m "feat: add suite loader and scheduler planning"
 Create `tests/test_reporters.py`:
 
 ```python
-from dingo_test.core.models import Run, RunStatus, Task, TaskStatus
-from dingo_test.reporters.junit import write_junit
-from dingo_test.reporters.summary import write_summary
+from dingofs_scale_test.core.models import Run, RunStatus, Task, TaskStatus
+from dingofs_scale_test.reporters.junit import write_junit
+from dingofs_scale_test.reporters.summary import write_summary
 
 
 def test_write_junit_and_summary(tmp_path):
@@ -992,18 +992,18 @@ Expected: FAIL because reporters do not exist.
 
 - [ ] **Step 3: Add reporters**
 
-Create `dingo_test/reporters/__init__.py`:
+Create `dingofs_scale_test/reporters/__init__.py`:
 
 ```python
 ```
 
-Create `dingo_test/reporters/junit.py`:
+Create `dingofs_scale_test/reporters/junit.py`:
 
 ```python
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from dingo_test.core.models import Run, Task, TaskStatus
+from dingofs_scale_test.core.models import Run, Task, TaskStatus
 
 
 def write_junit(path: Path, run: Run, tasks: list[Task]) -> None:
@@ -1020,12 +1020,12 @@ def write_junit(path: Path, run: Run, tasks: list[Task]) -> None:
     )
 ```
 
-Create `dingo_test/reporters/summary.py`:
+Create `dingofs_scale_test/reporters/summary.py`:
 
 ```python
 from pathlib import Path
 
-from dingo_test.core.models import Run, Task
+from dingofs_scale_test.core.models import Run, Task
 
 
 def write_summary(path: Path, run: Run, tasks: list[Task]) -> None:
@@ -1043,14 +1043,14 @@ def write_summary(path: Path, run: Run, tasks: list[Task]) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 ```
 
-Create `dingo_test/reporters/allure.py`:
+Create `dingofs_scale_test/reporters/allure.py`:
 
 ```python
 import json
 import uuid
 from pathlib import Path
 
-from dingo_test.core.models import Task
+from dingofs_scale_test.core.models import Task
 
 
 def write_allure_results(path: Path, tasks: list[Task]) -> None:
@@ -1073,18 +1073,18 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add dingo_test/reporters tests/test_reporters.py
+git add dingofs_scale_test/reporters tests/test_reporters.py
 git commit -m "feat: add junit allure summary reporters"
 ```
 
 ## Task 8: Domain Adapters
 
 **Files:**
-- Create: `dingo_test/adapters/dingofs.py`
-- Create: `dingo_test/adapters/logs.py`
-- Create: `dingo_test/adapters/metrics.py`
-- Create: `dingo_test/adapters/chaos.py`
-- Create: `dingo_test/adapters/__init__.py`
+- Create: `dingofs_scale_test/adapters/dingofs.py`
+- Create: `dingofs_scale_test/adapters/logs.py`
+- Create: `dingofs_scale_test/adapters/metrics.py`
+- Create: `dingofs_scale_test/adapters/chaos.py`
+- Create: `dingofs_scale_test/adapters/__init__.py`
 - Test: `tests/test_adapters.py`
 
 - [ ] **Step 1: Write adapter tests**
@@ -1092,9 +1092,9 @@ git commit -m "feat: add junit allure summary reporters"
 Create `tests/test_adapters.py`:
 
 ```python
-from dingo_test.adapters.chaos import ChaosAdapter
-from dingo_test.adapters.dingofs import DingoFSAdapter
-from dingo_test.executors.base import CommandResult
+from dingofs_scale_test.adapters.chaos import ChaosAdapter
+from dingofs_scale_test.adapters.dingofs import DingoFSAdapter
+from dingofs_scale_test.executors.base import CommandResult
 
 
 class FakeExecutor:
@@ -1123,12 +1123,12 @@ Expected: FAIL because adapters do not exist.
 
 - [ ] **Step 3: Add adapters**
 
-Create `dingo_test/adapters/__init__.py`:
+Create `dingofs_scale_test/adapters/__init__.py`:
 
 ```python
 ```
 
-Create `dingo_test/adapters/dingofs.py`:
+Create `dingofs_scale_test/adapters/dingofs.py`:
 
 ```python
 class DingoFSAdapter:
@@ -1142,7 +1142,7 @@ class DingoFSAdapter:
         return self.executor.run(target, f"test -d {mount} && mountpoint {mount}", timeout=30)
 ```
 
-Create `dingo_test/adapters/chaos.py`:
+Create `dingofs_scale_test/adapters/chaos.py`:
 
 ```python
 class ChaosAdapter:
@@ -1157,7 +1157,7 @@ class ChaosAdapter:
         return self.executor.run(target, f"{self.command} recover --target {target}", timeout=timeout)
 ```
 
-Create `dingo_test/adapters/logs.py`:
+Create `dingofs_scale_test/adapters/logs.py`:
 
 ```python
 class LogAdapter:
@@ -1168,7 +1168,7 @@ class LogAdapter:
         return self.executor.run(target, f"grep -R -E 'panic|segmentation fault|Input/output error' {log_dir} || true", timeout=60)
 ```
 
-Create `dingo_test/adapters/metrics.py`:
+Create `dingofs_scale_test/adapters/metrics.py`:
 
 ```python
 class MetricsAdapter:
@@ -1188,15 +1188,15 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add dingo_test/adapters tests/test_adapters.py
+git add dingofs_scale_test/adapters tests/test_adapters.py
 git commit -m "feat: add dingofs chaos log metrics adapters"
 ```
 
 ## Task 9: Runner Integration
 
 **Files:**
-- Create: `dingo_test/core/runner.py`
-- Modify: `dingo_test/cli/main.py`
+- Create: `dingofs_scale_test/core/runner.py`
+- Modify: `dingofs_scale_test/cli/main.py`
 - Test: `tests/test_runner.py`
 
 - [ ] **Step 1: Write runner test**
@@ -1206,7 +1206,7 @@ Create `tests/test_runner.py`:
 ```python
 from pathlib import Path
 
-from dingo_test.core.runner import Runner
+from dingofs_scale_test.core.runner import Runner
 
 
 def test_runner_creates_artifacts(tmp_path):
@@ -1229,20 +1229,20 @@ Expected: FAIL because runner does not exist.
 
 - [ ] **Step 3: Add runner**
 
-Create `dingo_test/core/runner.py`:
+Create `dingofs_scale_test/core/runner.py`:
 
 ```python
 from pathlib import Path
 
-from dingo_test.artifacts.manager import ArtifactManager
-from dingo_test.core.events import EventWriter
-from dingo_test.core.models import Run, RunStatus, TaskStatus
-from dingo_test.core.scheduler import Scheduler
-from dingo_test.core.state import RunStateStore
-from dingo_test.reporters.allure import write_allure_results
-from dingo_test.reporters.junit import write_junit
-from dingo_test.reporters.summary import write_summary
-from dingo_test.suites.loader import load_suite
+from dingofs_scale_test.artifacts.manager import ArtifactManager
+from dingofs_scale_test.core.events import EventWriter
+from dingofs_scale_test.core.models import Run, RunStatus, TaskStatus
+from dingofs_scale_test.core.scheduler import Scheduler
+from dingofs_scale_test.core.state import RunStateStore
+from dingofs_scale_test.reporters.allure import write_allure_results
+from dingofs_scale_test.reporters.junit import write_junit
+from dingofs_scale_test.reporters.summary import write_summary
+from dingofs_scale_test.suites.loader import load_suite
 
 
 class Runner:
@@ -1280,14 +1280,14 @@ class Runner:
 
 - [ ] **Step 4: Wire CLI run command**
 
-Modify `dingo_test/cli/main.py` so `run` calls `Runner`:
+Modify `dingofs_scale_test/cli/main.py` so `run` calls `Runner`:
 
 ```python
 from pathlib import Path
 
 import typer
 
-from dingo_test.core.runner import Runner
+from dingofs_scale_test.core.runner import Runner
 
 app = typer.Typer(help="DingoFS special test automation framework")
 
@@ -1315,7 +1315,7 @@ Expected: PASS.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add dingo_test/core/runner.py dingo_test/cli/main.py tests/test_runner.py
+git add dingofs_scale_test/core/runner.py dingofs_scale_test/cli/main.py tests/test_runner.py
 git commit -m "feat: integrate runner with cli"
 ```
 
@@ -1472,7 +1472,7 @@ git commit -m "feat: add fs workload binary"
 ## Task 11: Workload Adapter And Scale Suite
 
 **Files:**
-- Create: `dingo_test/adapters/workload.py`
+- Create: `dingofs_scale_test/adapters/workload.py`
 - Create: `suites/scale/suite.yaml`
 - Create: `suites/scale/cases/workload_cases.py`
 - Test: `tests/test_workload_adapter.py`
@@ -1482,7 +1482,7 @@ git commit -m "feat: add fs workload binary"
 Create `tests/test_workload_adapter.py`:
 
 ```python
-from dingo_test.adapters.workload import WorkloadAdapter
+from dingofs_scale_test.adapters.workload import WorkloadAdapter
 
 
 def test_parse_workload_summary():
@@ -1500,7 +1500,7 @@ Expected: FAIL because workload adapter does not exist.
 
 - [ ] **Step 3: Add workload adapter**
 
-Create `dingo_test/adapters/workload.py`:
+Create `dingofs_scale_test/adapters/workload.py`:
 
 ```python
 import json
@@ -1556,7 +1556,7 @@ Expected: PASS.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add dingo_test/adapters/workload.py suites/scale tests/test_workload_adapter.py
+git add dingofs_scale_test/adapters/workload.py suites/scale tests/test_workload_adapter.py
 git commit -m "feat: add workload adapter and scale suite"
 ```
 
@@ -1580,7 +1580,7 @@ Create `tests/test_suite_files.py`:
 ```python
 from pathlib import Path
 
-from dingo_test.suites.loader import load_suite
+from dingofs_scale_test.suites.loader import load_suite
 
 
 def test_all_required_suites_load():
@@ -1727,9 +1727,9 @@ git commit -m "feat: add smoke chaos soak suite definitions"
 ## Task 13: Resume And Failed-Only Rerun
 
 **Files:**
-- Modify: `dingo_test/core/state.py`
-- Modify: `dingo_test/core/runner.py`
-- Modify: `dingo_test/cli/main.py`
+- Modify: `dingofs_scale_test/core/state.py`
+- Modify: `dingofs_scale_test/core/runner.py`
+- Modify: `dingofs_scale_test/cli/main.py`
 - Test: `tests/test_resume.py`
 
 - [ ] **Step 1: Write resume tests**
@@ -1737,8 +1737,8 @@ git commit -m "feat: add smoke chaos soak suite definitions"
 Create `tests/test_resume.py`:
 
 ```python
-from dingo_test.core.models import Task, TaskStatus
-from dingo_test.core.state import RunStateStore
+from dingofs_scale_test.core.models import Task, TaskStatus
+from dingofs_scale_test.core.state import RunStateStore
 
 
 def test_state_store_loads_failed_tasks(tmp_path):
@@ -1759,13 +1759,13 @@ Expected: FAIL because `load_tasks` does not exist.
 
 - [ ] **Step 3: Add task loading**
 
-Modify `dingo_test/core/state.py`:
+Modify `dingofs_scale_test/core/state.py`:
 
 ```python
 import json
 from pathlib import Path
 
-from dingo_test.core.models import Run, Task, TaskStatus
+from dingofs_scale_test.core.models import Run, Task, TaskStatus
 
 
 class RunStateStore:
@@ -1797,7 +1797,7 @@ Expected: PASS.
 
 - [ ] **Step 5: Wire CLI behavior**
 
-Modify `dingo_test/cli/main.py` `resume` and `rerun` commands to load state and print selected tasks:
+Modify `dingofs_scale_test/cli/main.py` `resume` and `rerun` commands to load state and print selected tasks:
 
 ```python
 @app.command()
@@ -1820,7 +1820,7 @@ Also import `RunStateStore` and `TaskStatus`.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add dingo_test/core/state.py dingo_test/cli/main.py tests/test_resume.py
+git add dingofs_scale_test/core/state.py dingofs_scale_test/cli/main.py tests/test_resume.py
 git commit -m "feat: add resume and failed rerun state loading"
 ```
 

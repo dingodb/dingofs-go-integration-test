@@ -1,6 +1,6 @@
-from dingo_test.core.models import Run, RunStatus, Task, TaskStatus
-from dingo_test.reporters.junit import write_junit
-from dingo_test.reporters.summary import write_summary
+from dingofs_scale_test.core.models import Run, RunStatus, Task, TaskStatus
+from dingofs_scale_test.reporters.junit import write_junit
+from dingofs_scale_test.reporters.summary import write_summary
 
 
 def test_write_junit_and_summary(tmp_path):
@@ -18,7 +18,7 @@ def test_reporters_preserve_broken_status(tmp_path):
     run = Run(id='run"1', suite='smoke"suite', env="example", profile="smoke", status=RunStatus.FAILED)
     tasks = [Task(id="case-1", case_id="case-1", status=TaskStatus.BROKEN)]
 
-    from dingo_test.reporters.allure import write_allure_results
+    from dingofs_scale_test.reporters.allure import write_allure_results
 
     write_junit(tmp_path / "junit.xml", run, tasks)
     write_allure_results(tmp_path / "allure-results", tasks)

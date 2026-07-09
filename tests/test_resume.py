@@ -1,5 +1,5 @@
-from dingo_test.core.models import Task, TaskStatus
-from dingo_test.core.state import RunStateStore
+from dingofs_scale_test.core.models import Task, TaskStatus
+from dingofs_scale_test.core.state import RunStateStore
 
 
 def test_state_store_loads_failed_tasks(tmp_path):

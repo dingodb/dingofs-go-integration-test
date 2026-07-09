@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from dingo_test.core.runner import Runner
-from dingo_test.core.runner import ToolResolver
-from dingo_test.executors.base import CommandResult
+from dingofs_scale_test.core.runner import Runner
+from dingofs_scale_test.core.runner import ToolResolver
+from dingofs_scale_test.executors.base import CommandResult
 
 
 def test_runner_creates_artifacts(tmp_path):

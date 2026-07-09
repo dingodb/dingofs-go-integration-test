@@ -1,9 +1,9 @@
 from dataclasses import dataclass, field
 import re
 
-from dingo_test.config.schema import EnvConfig, NodeConfig
-from dingo_test.executors.base import CommandResult
-from dingo_test.utils.shell import quote
+from dingofs_scale_test.config.schema import EnvConfig, NodeConfig
+from dingofs_scale_test.executors.base import CommandResult
+from dingofs_scale_test.utils.shell import quote
 
 
 CLIENT_PROCESS_PATTERN = "dingo-client|dingo-fuse"

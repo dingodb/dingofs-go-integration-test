@@ -1,4 +1,4 @@
-from dingo_test.core.models import Task
+from dingofs_scale_test.core.models import Task
 
 
 class Scheduler:

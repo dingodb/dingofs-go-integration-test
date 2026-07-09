@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from dingo_test.config.schema import EnvConfig, NodeConfig
-from dingo_test.resources.selector import ResourceSelector
+from dingofs_scale_test.config.schema import EnvConfig, NodeConfig
+from dingofs_scale_test.resources.selector import ResourceSelector
 
 
 @dataclass(frozen=True)

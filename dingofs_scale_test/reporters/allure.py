@@ -2,7 +2,7 @@ import json
 import uuid
 from pathlib import Path
 
-from dingo_test.core.models import Task
+from dingofs_scale_test.core.models import Task
 
 
 def write_allure_results(path: Path, tasks: list[Task]) -> None:

@@ -5,24 +5,24 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-from dingo_test.adapters.chaos import ChaosAdapter
-from dingo_test.adapters.workload import WorkloadAdapter
-from dingo_test.assertions.basic import BasicAssertions
-from dingo_test.artifacts.manager import ArtifactManager
-from dingo_test.config.loader import load_env, load_profile
-from dingo_test.core.events import EventWriter
-from dingo_test.core.models import Run, RunStatus, Task, TaskStatus
-from dingo_test.core.scheduler import Scheduler
-from dingo_test.core.state import RunStateStore
-from dingo_test.executors.base import LocalExecutor
-from dingo_test.reporters.allure import write_allure_results
-from dingo_test.reporters.junit import write_junit
-from dingo_test.reporters.summary import write_summary
-from dingo_test.resources.inventory import Inventory
-from dingo_test.scenarios.renderer import render
-from dingo_test.scenarios.runner import ScenarioRunner
-from dingo_test.suites.loader import load_suite
-from dingo_test.utils.shell import quote
+from dingofs_scale_test.adapters.chaos import ChaosAdapter
+from dingofs_scale_test.adapters.workload import WorkloadAdapter
+from dingofs_scale_test.assertions.basic import BasicAssertions
+from dingofs_scale_test.artifacts.manager import ArtifactManager
+from dingofs_scale_test.config.loader import load_env, load_profile
+from dingofs_scale_test.core.events import EventWriter
+from dingofs_scale_test.core.models import Run, RunStatus, Task, TaskStatus
+from dingofs_scale_test.core.scheduler import Scheduler
+from dingofs_scale_test.core.state import RunStateStore
+from dingofs_scale_test.executors.base import LocalExecutor
+from dingofs_scale_test.reporters.allure import write_allure_results
+from dingofs_scale_test.reporters.junit import write_junit
+from dingofs_scale_test.reporters.summary import write_summary
+from dingofs_scale_test.resources.inventory import Inventory
+from dingofs_scale_test.scenarios.renderer import render
+from dingofs_scale_test.scenarios.runner import ScenarioRunner
+from dingofs_scale_test.suites.loader import load_suite
+from dingofs_scale_test.utils.shell import quote
 
 
 @dataclass

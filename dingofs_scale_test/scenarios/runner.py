@@ -1,9 +1,9 @@
 import json
 import re
 
-from dingo_test.scenarios.renderer import render
-from dingo_test.scenarios.schema import validate_scenario
-from dingo_test.utils.shell import quote
+from dingofs_scale_test.scenarios.renderer import render
+from dingofs_scale_test.scenarios.schema import validate_scenario
+from dingofs_scale_test.utils.shell import quote
 
 
 class ScenarioRunner:

@@ -1,4 +1,4 @@
-from dingo_test.utils.shell import quote, split_and_quote
+from dingofs_scale_test.utils.shell import quote, split_and_quote
 
 
 class ChaosAdapter:

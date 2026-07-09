@@ -1,9 +1,9 @@
 import json
 
-from dingo_test.artifacts.manager import ArtifactManager
-from dingo_test.core.events import EventWriter
-from dingo_test.core.models import Run, RunStatus
-from dingo_test.core.state import RunStateStore
+from dingofs_scale_test.artifacts.manager import ArtifactManager
+from dingofs_scale_test.core.events import EventWriter
+from dingofs_scale_test.core.models import Run, RunStatus
+from dingofs_scale_test.core.state import RunStateStore
 
 
 def test_run_state_and_events_are_written(tmp_path):

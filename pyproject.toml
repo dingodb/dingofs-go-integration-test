@@ -16,7 +16,7 @@ test = [
 ]
 
 [project.scripts]
-dingo-test = "dingo_test.cli.main:app"
+dingo-test = "dingofs_scale_test.cli.main:app"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

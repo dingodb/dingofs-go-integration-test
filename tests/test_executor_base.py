@@ -1,5 +1,5 @@
-from dingo_test.executors.base import CommandResult
-from dingo_test.executors.ssh import SSHExecutor
+from dingofs_scale_test.executors.base import CommandResult
+from dingofs_scale_test.executors.ssh import SSHExecutor
 
 
 class FakeSSHClient:

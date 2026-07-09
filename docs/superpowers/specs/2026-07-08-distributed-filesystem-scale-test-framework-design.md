@@ -131,7 +131,7 @@ runs/<run_id>/
 scale_test/
   pyproject.toml
   README.md
-  dingo_test/
+  dingofs_scale_test/
     cli/
       main.py
       commands.py

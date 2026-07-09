@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from dingo_test.config.loader import load_env, load_profile
-from dingo_test.config.validator import ConfigValidationError
+from dingofs_scale_test.config.loader import load_env, load_profile
+from dingofs_scale_test.config.validator import ConfigValidationError
 
 
 def test_load_env_example():

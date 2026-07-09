@@ -2,7 +2,7 @@ from pathlib import Path
 
 import yaml
 
-from dingo_test.config.schema import (
+from dingofs_scale_test.config.schema import (
     ClusterConfig,
     CollectionConfig,
     ConcurrencyConfig,
@@ -16,7 +16,7 @@ from dingo_test.config.schema import (
     TimeoutConfig,
     ToolConfig,
 )
-from dingo_test.config.validator import ConfigValidationError
+from dingofs_scale_test.config.validator import ConfigValidationError
 
 
 def _load_yaml(path: Path) -> dict:

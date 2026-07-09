@@ -1,8 +1,8 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from dingo_test.executors.base import CommandResult
-from dingo_test.utils.shell import quote
+from dingofs_scale_test.executors.base import CommandResult
+from dingofs_scale_test.utils.shell import quote
 
 
 class ParamikoClientFactory:

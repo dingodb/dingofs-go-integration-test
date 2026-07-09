@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from dingo_test.core.models import TaskStatus
-from dingo_test.core.scheduler import Scheduler
-from dingo_test.suites.loader import load_suite
+from dingofs_scale_test.core.models import TaskStatus
+from dingofs_scale_test.core.scheduler import Scheduler
+from dingofs_scale_test.suites.loader import load_suite
 
 
 def test_load_smoke_suite_and_run_single_task():

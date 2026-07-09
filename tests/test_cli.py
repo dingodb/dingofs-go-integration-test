@@ -1,6 +1,6 @@
 from typer.testing import CliRunner
 
-from dingo_test.cli.main import app
+from dingofs_scale_test.cli.main import app
 
 
 def test_cli_lists_commands():

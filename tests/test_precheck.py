@@ -1,6 +1,6 @@
-from dingo_test.config.schema import ClusterConfig, EnvConfig, NodeConfig, NodePaths, SshConfig
-from dingo_test.executors.base import CommandResult
-from dingo_test.precheck import EnvironmentPrechecker
+from dingofs_scale_test.config.schema import ClusterConfig, EnvConfig, NodeConfig, NodePaths, SshConfig
+from dingofs_scale_test.executors.base import CommandResult
+from dingofs_scale_test.precheck import EnvironmentPrechecker
 
 
 class FakeExecutor:

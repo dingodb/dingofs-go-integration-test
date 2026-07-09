@@ -1,7 +1,7 @@
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
-from dingo_test.core.models import Run, Task, TaskStatus
+from dingofs_scale_test.core.models import Run, Task, TaskStatus
 
 
 def write_junit(path: Path, run: Run, tasks: list[Task]) -> None:

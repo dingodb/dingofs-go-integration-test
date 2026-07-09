@@ -3,9 +3,9 @@ import json
 
 import typer
 
-from dingo_test.core.runner import Runner
-from dingo_test.config.loader import load_env
-from dingo_test.executors.ssh import ParamikoClientFactory, SSHExecutor
+from dingofs_scale_test.core.runner import Runner
+from dingofs_scale_test.config.loader import load_env
+from dingofs_scale_test.executors.ssh import ParamikoClientFactory, SSHExecutor
 
 app = typer.Typer(help="DingoFS special test automation framework")
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from dingo_test.core.models import Run, Task
+from dingofs_scale_test.core.models import Run, Task
 
 
 def write_summary(path: Path, run: Run, tasks: list[Task]) -> None:

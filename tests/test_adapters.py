@@ -1,6 +1,6 @@
-from dingo_test.adapters.chaos import ChaosAdapter
-from dingo_test.adapters.dingofs import DingoFSAdapter
-from dingo_test.executors.base import CommandResult
+from dingofs_scale_test.adapters.chaos import ChaosAdapter
+from dingofs_scale_test.adapters.dingofs import DingoFSAdapter
+from dingofs_scale_test.executors.base import CommandResult
 
 
 class FakeExecutor:

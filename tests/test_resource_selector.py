@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from dingo_test.config.loader import load_env
-from dingo_test.resources.inventory import Inventory
-from dingo_test.resources.selector import ResourceSelectionError
+from dingofs_scale_test.config.loader import load_env
+from dingofs_scale_test.resources.inventory import Inventory
+from dingofs_scale_test.resources.selector import ResourceSelectionError
 
 
 def test_select_client_nodes_by_role():
@@ -16,5 +16,5 @@ def test_select_client_nodes_by_role():
 
 def test_select_too_many_nodes_has_clear_error():
     inventory = Inventory.from_env(load_env(Path("envs/example.yaml")))
-    with pytest.raises(ResourceSelectionError, match="requested 2"):
-        inventory.select(roles=["client"], count=2)
+    with pytest.raises(ResourceSelectionError, match="requested 4"):
+        inventory.select(roles=["client"], count=4)

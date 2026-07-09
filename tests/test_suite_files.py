@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from dingo_test.suites.loader import load_suite
+from dingofs_scale_test.suites.loader import load_suite
 
 
 def test_all_required_suites_load():

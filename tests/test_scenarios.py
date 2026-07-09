@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from dingo_test.core.runner import Runner
-from dingo_test.executors.base import CommandResult
-from dingo_test.scenarios.renderer import RenderError, render
-from dingo_test.scenarios.schema import ScenarioValidationError, validate_scenario
+from dingofs_scale_test.core.runner import Runner
+from dingofs_scale_test.executors.base import CommandResult
+from dingofs_scale_test.scenarios.renderer import RenderError, render
+from dingofs_scale_test.scenarios.schema import ScenarioValidationError, validate_scenario
 
 
 class RecordingExecutor:
@@ -75,7 +75,7 @@ cases:
 
 
 def test_scale_suite_is_yaml_scenario():
-    from dingo_test.suites.loader import load_suite
+    from dingofs_scale_test.suites.loader import load_suite
 
     suite = load_suite(Path("suites/scale/suite.yaml"))
     case_ids = {case["id"] for case in suite["cases"]}
@@ -106,7 +106,7 @@ def test_scale_suite_is_yaml_scenario():
 
 
 def test_scale_suite_commands_are_rendered_from_yaml():
-    from dingo_test.core.runner import Runner
+    from dingofs_scale_test.core.runner import Runner
 
     executor = RecordingExecutor()
     result = Runner(base_dir=Path("/tmp/dingo-scale-suite-test"), executor=executor).run(

@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from dingo_test.core.models import Run, Task, TaskStatus
+from dingofs_scale_test.core.models import Run, Task, TaskStatus
 
 
 class RunStateStore:
