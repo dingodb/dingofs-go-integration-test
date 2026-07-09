@@ -26,3 +26,4 @@ env/
 
 # Built workload binaries
 workloads/fs_workload/bin/
+workloads/fs_workload/fs_workload

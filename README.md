@@ -57,6 +57,12 @@ dingo-test resume <run-id>
 dingo-test rerun <run-id> --failed
 ```
 
+Check whether a real environment is ready for SSH-based runs:
+
+```bash
+dingo-test precheck --env env_40_dingofs_non_rdma_tmp --executor ssh
+```
+
 Run artifacts are written under `runs/<run-id>/`, including task state,
 events, reports, and command output.
 
@@ -71,7 +77,7 @@ A run combines three inputs:
   concurrency and timeouts.
 
 Use `envs/example.yaml` and `profiles/smoke.yaml` as starting points for a new
-environment.
+environment. See `docs/configuration.md` for the supported fields.
 
 ## Development
 

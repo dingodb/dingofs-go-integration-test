@@ -5,7 +5,9 @@ import typer
 
 from dingofs_scale_test.core.runner import Runner
 from dingofs_scale_test.config.loader import load_env
+from dingofs_scale_test.executors.base import LocalExecutor
 from dingofs_scale_test.executors.ssh import ParamikoClientFactory, SSHExecutor
+from dingofs_scale_test.precheck import EnvironmentPrechecker
 
 app = typer.Typer(help="DingoFS special test automation framework")
 
@@ -48,6 +50,25 @@ def rerun(run_id: str, failed: bool = typer.Option(False, "--failed")) -> None:
     typer.echo(f"rerun {run_id}: {len(tasks)} selected tasks")
     for task in tasks:
         typer.echo(f"{task.id}: {task.status.value}")
+
+
+@app.command()
+def precheck(
+    env: str = typer.Option(..., "--env"),
+    executor: str = typer.Option("ssh", "--executor"),
+    timeout: int = typer.Option(30, "--timeout"),
+) -> None:
+    config = load_env(Path("envs") / f"{env}.yaml")
+    selected_executor = _build_executor(env, executor) or LocalExecutor()
+    report = EnvironmentPrechecker(selected_executor).check(config, timeout=timeout)
+    if report.passed:
+        typer.echo(f"precheck passed: {report.env}")
+        raise typer.Exit(0)
+
+    typer.echo(f"precheck failed: {report.env}")
+    for issue in report.issues:
+        typer.echo(f"- {issue.host} {issue.check}: {issue.message}; prepare with {issue.hint}")
+    raise typer.Exit(1)
 
 
 def _build_executor(env_name: str, executor_name: str):
