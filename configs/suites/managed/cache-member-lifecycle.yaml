@@ -1,0 +1,29 @@
+# 职责：验证缓存成员创建、查询、权重、解锁、离组、删除及信号重启生命周期。
+# 运行条件：配对包含测试专用 isolated pool `member-tests` 的环境；不挂载文件系统客户端。
+# 非职责：不验证缓存容量布局、客户端读写链路或常驻缓存节点。
+version: 3
+groups:
+  member-lifecycle:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: member-tests
+          scope: case
+          members: [member1, member2, member3]
+          initial_online: []
+    cases:
+      - cache_node.start_conf
+      - cache_node.member_list
+      - cache_node.member_weight
+      - cache_node.member_unlock
+      - cache_node.member_leave
+      - cache_node.member_delete
+      - cache_node.sigterm_restart
+      - cache_node.sigkill_restart
+suites:
+  cache-members:
+    groups: [member-lifecycle]
+run:
+  output: output/cache-members
+  timeout: 30m

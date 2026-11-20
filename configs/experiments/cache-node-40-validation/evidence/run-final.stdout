@@ -1,0 +1,9 @@
+report: /home/dingofs/dingofs-test/cache-node-validation-20261109/results/5f8327f5b64369968467f595cbf850d2/report.json
+PASS cache_node.start_conf
+PASS cache_node.member_list
+PASS cache_node.member_weight
+PASS cache_node.member_unlock
+PASS cache_node.member_leave
+PASS cache_node.member_delete
+PASS cache_node.sigterm_restart
+PASS cache_node.sigkill_restart

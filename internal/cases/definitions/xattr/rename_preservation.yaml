@@ -1,0 +1,14 @@
+version: 1
+id: xattr.rename_preservation
+name: rename 保留 xattr
+description: 文件改名后 inode 与 user xattr 精确值保持不变。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [dentry-namespace, xattr]
+tags: [multi-client, xattr, rename]
+parameters: {}
+steps:
+  - id: observe
+    description: 设置 xattr、改名并由 reader 验证。
+    checks: [inode-preserved, xattr-preserved]
+limitations: [仅覆盖 user namespace。]

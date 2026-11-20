@@ -1,0 +1,36 @@
+# Dedicated CI acceptance inventory; execute on node 40 as dingofs.
+environment:
+  id: cluster40
+  mode: managed
+  driver: dingofs
+  filesystem: ci-fs40-c00460b6fc58f3081e60f11f819f9f64
+  mds:
+  - 10.220.32.42:26900
+  client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+  work_root: /home/dingofs/dingofs-test/ci-baseline-20261111-81d93181e691/work/client
+  lifecycle:
+    health_timeout: 60s
+    unmount_timeout: 10s
+    stop_timeout: 30s
+    cleanup_timeout: 5m
+  filesystem_lifecycle:
+    mode: existing
+    dingo_binary: /home/dingofs/.dingo/bin/dingo
+    timeout: 60s
+clients:
+  alpha:
+    dummy_server_port: 11287
+  beta:
+    dummy_server_port: 11288
+cache:
+  isolated_pools:
+    lifecycle-tests:
+      cluster_id: 40-dingofs
+      dingo_binary: /home/dingofs/.dingo/bin/dingo
+      group_prefix: ci-baseline40
+      nodes:
+        slot1:
+          binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
+          work_root: /home/dingofs/dingofs-test/ci-baseline-20261111-81d93181e691/work/cache-slot1
+          listen_ip: 10.220.32.40
+          listen_port: 51236

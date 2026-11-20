@@ -1,0 +1,30 @@
+version: 1
+id: data.writeback_restart_recovery
+name: 本地 writeback stage 重启恢复
+description: writer fsync 后停止两端客户端，重启 writer 时复用原本地缓存目录，等待 stage 重放，再由独立 reader 校验完整内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, writeback, stage, remount, recovery]
+parameters: {filename: payload, version_size: 16MiB}
+design: {lifecycle: managed, writer_cache: reuse, stage_wait: 2m}
+steps:
+  - id: publish
+    boundary: fsync-and-close-returned
+    description: 写入完整 version_size 字节，执行 fsync，关闭写端 FD。
+    checks: [fsync-write-complete, writer-closed]
+  - id: baseline
+    after: publish
+    description: 原挂载独立 reader 校验完整内容。
+    checks: [baseline-converged, baseline-length, baseline-content]
+  - id: restart-reuse
+    after: baseline
+    boundary: managed-clients-restarted
+    description: 同内容重写产生多块积压，记录旧 writer 停止后仍留存的块 ID。新 writer 复用缓存目录，须有对应块上传成功并排空 stage 的证据。
+    checks: [client-restarted]
+  - id: verify
+    after: restart-reuse
+    description: 全新 reader 挂载读取原文件的完整内容。
+    checks: [remount-read-within-window, remount-length, remount-content]
+limitations:
+  - 未观测到非零 stage 时结果为 INCONCLUSIVE，因为没有实际覆盖待上传块恢复。
+  - 不证明在完全丢失本地缓存时仍可恢复数据。

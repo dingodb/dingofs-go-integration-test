@@ -1,0 +1,453 @@
+version: 3
+suites:
+  remote-only:
+    groups:
+    - remote-cache-read
+    - remote-cache-overwrite
+  cache-modes:
+    groups:
+    - cache-mode-local-disk-cache-cto
+    - cache-mode-local-disk-cache-writeback
+    - cache-mode-local-stage-remote-fill-false-cto
+    - cache-mode-local-stage-remote-fill-true-cto
+    - cache-mode-no-cache
+    - cache-mode-remote-only-fill-false-cto
+    - joint-fill-write-read
+    - joint-lazy-fill-read
+    - joint-repeated-hit
+    - joint-direct-read
+    - joint-overwrite-refresh
+    - joint-truncate-refresh
+    - joint-rename-visibility
+    - joint-delete-recreate
+  cache-members:
+    groups:
+    - member-lifecycle
+  topology:
+    groups:
+    - three-client
+    - subdir-scope
+    - subdir-nested
+    - shared-remote-1
+    - shared-remote-2
+  managed-regression:
+    groups:
+    - remote-cache-read
+    - remote-cache-overwrite
+    - cache-mode-local-disk-cache-cto
+    - cache-mode-local-disk-cache-writeback
+    - cache-mode-local-stage-remote-fill-false-cto
+    - cache-mode-local-stage-remote-fill-true-cto
+    - cache-mode-no-cache
+    - cache-mode-remote-only-fill-false-cto
+    - joint-fill-write-read
+    - joint-lazy-fill-read
+    - joint-repeated-hit
+    - joint-direct-read
+    - joint-overwrite-refresh
+    - joint-truncate-refresh
+    - joint-rename-visibility
+    - joint-delete-recreate
+    - member-lifecycle
+    - three-client
+    - subdir-scope
+    - subdir-nested
+    - shared-remote-1
+    - shared-remote-2
+profiles:
+  remote-only:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: subject
+    vfs_data_writeback: false
+    fill_group_cache: true
+  cache-mode-local-disk-cache-cto:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+  cache-mode-local-disk-cache-writeback:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: true
+    vfs_data_writeback_suffix: ''
+  cache-mode-local-stage-remote-fill-false-cto:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: subject
+    fill_group_cache: false
+    vfs_data_writeback: false
+  cache-mode-local-stage-remote-fill-true-cto:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: subject
+    fill_group_cache: true
+    vfs_data_writeback: false
+  cache-mode-no-cache:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+  cache-mode-remote-only-fill-false-cto:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: subject
+    fill_group_cache: false
+    vfs_data_writeback: false
+  joint-fill:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: subject
+    vfs_data_writeback: false
+    fill_group_cache: true
+  joint-lazy:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: subject
+    vfs_data_writeback: false
+    fill_group_cache: false
+  cache-mode-no-cache-stage-off:
+    cache_store: none
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+groups:
+  remote-cache-read:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    clients:
+      client1:
+        profile: remote-only
+    cases:
+    - cache.remote_read
+  remote-cache-overwrite:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    clients:
+      client1:
+        profile: remote-only
+      client2:
+        profile: remote-only
+    cases:
+    - data.remote_cache_overwrite_visibility
+  cache-mode-local-disk-cache-cto:
+    cases:
+    - cache.local_disk_read
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-cto
+  cache-mode-local-disk-cache-writeback:
+    cases:
+    - cache.local_disk_writeback_read
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-writeback
+  cache-mode-local-stage-remote-fill-false-cto:
+    cases:
+    - cache.local_stage_remote_fill_false_cto_read
+    clients:
+      client1:
+        profile: cache-mode-local-stage-remote-fill-false-cto
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  cache-mode-local-stage-remote-fill-true-cto:
+    cases:
+    - cache.local_stage_remote_fill_true_cto_read
+    clients:
+      client1:
+        profile: cache-mode-local-stage-remote-fill-true-cto
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  cache-mode-no-cache:
+    cases:
+    - cache.no_cache_read
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+  cache-mode-remote-only-fill-false-cto:
+    cases:
+    - cache.remote_read_fill_false
+    clients:
+      client1:
+        profile: cache-mode-remote-only-fill-false-cto
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  joint-fill-write-read:
+    clients:
+      client1:
+        profile: joint-fill
+    cases:
+    - cache.joint_remote_fill_write_read
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  joint-lazy-fill-read:
+    clients:
+      client1:
+        profile: joint-lazy
+    cases:
+    - cache.joint_remote_lazy_fill_read
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  joint-repeated-hit:
+    clients:
+      client1:
+        profile: joint-fill
+    cases:
+    - cache.joint_remote_repeated_hit
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  joint-direct-read:
+    clients:
+      client1:
+        profile: joint-fill
+    cases:
+    - cache.joint_remote_direct_read
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  joint-overwrite-refresh:
+    clients:
+      client1:
+        profile: joint-fill
+    cases:
+    - cache.joint_remote_overwrite_refresh
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  joint-truncate-refresh:
+    clients:
+      client1:
+        profile: joint-fill
+    cases:
+    - cache.joint_remote_truncate_refresh
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  joint-rename-visibility:
+    clients:
+      client1:
+        profile: joint-fill
+    cases:
+    - cache.joint_remote_rename_visibility
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  joint-delete-recreate:
+    clients:
+      client1:
+        profile: joint-fill
+    cases:
+    - cache.joint_remote_delete_recreate
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  member-lifecycle:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: member-tests
+          scope: case
+          members:
+          - member1
+          - member2
+          - member3
+          initial_online: []
+    cases:
+    - cache_node.start_conf
+    - cache_node.member_list
+    - cache_node.member_weight
+    - cache_node.member_unlock
+    - cache_node.member_leave
+    - cache_node.member_delete
+    - cache_node.sigterm_restart
+    - cache_node.sigkill_restart
+  three-client:
+    clients:
+      client1:
+        profile: cache-mode-no-cache-stage-off
+      client2:
+        profile: cache-mode-no-cache-stage-off
+      client3:
+        profile: cache-mode-no-cache-stage-off
+    cases:
+    - data.multi_reader_visibility
+    - metadata.permission_change_visibility
+    - metadata.three_client_convergence
+  subdir-scope:
+    cases:
+    - mount_subdir.bidirectional_visibility
+    clients:
+      client1:
+        profile: cache-mode-no-cache-stage-off
+      client2:
+        profile: cache-mode-no-cache-stage-off
+        subdir_source_role: client1
+        subdir: scope
+  subdir-nested:
+    cases:
+    - mount_subdir.nested_mapping
+    - mount_subdir.rename_boundary_visibility
+    clients:
+      client1:
+        profile: cache-mode-no-cache-stage-off
+      client2:
+        profile: cache-mode-no-cache-stage-off
+        subdir_source_role: client1
+        subdir: nested/scope
+  shared-remote-1:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    clients:
+      client1:
+        profile: remote-only
+      client2:
+        profile: remote-only
+    cases:
+    - data.remote_shared_cache_overwrite_visibility
+  shared-remote-2:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    clients:
+      client1:
+        profile: remote-only
+      client2:
+        profile: remote-only
+    cases:
+    - meta.remote_cache_rename_overwrite_atomicity
+run:
+  output: output/16-tikv-regression/managed
+  timeout: 150m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

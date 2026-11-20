@@ -1,0 +1,32 @@
+version: 1
+id: data.serial_strict_matrix
+name: 跨客户端串行操作最终可见性矩阵
+description: 在同一路径完成同步创建、同步覆盖、同步收缩、改名、删除重建五个版本边界；独立读端每阶段10 秒边界打开必须得到精确内容、大小和 EOF。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr, dentry-namespace]
+tags: [multi-client, serial, final-consistency, overwrite, truncate, rename, recreate]
+parameters: {filename: payload, version_size: 4KiB}
+steps:
+  - id: create
+    description: 创建并同步 v1，读端10 秒边界打开。
+    checks: [publish/v1, first-open/v1, content/v1, metadata/v1, eof/v1, read/v1, stable/v1]
+  - id: overwrite
+    after: create
+    description: 同路径同步覆盖 v2，读端10 秒边界打开。
+    checks: [publish/v2, first-open/v2, content/v2, metadata/v2, eof/v2, read/v2, stable/v2]
+  - id: shrink
+    after: overwrite
+    description: 同步收缩到半长，读端10 秒边界打开。
+    checks: [publish/v3, first-open/v3, content/v3, metadata/v3, eof/v3, read/v3, stable/v3]
+  - id: rename
+    after: shrink
+    description: 改名发布，旧路径消失，新路径读到 v3。
+    checks: [publish/v4, old-path-absent, first-open/v4, content/v4, metadata/v4, eof/v4, read/v4, stable/v4]
+  - id: recreate
+    after: rename
+    description: 删除后同路径重建 v5，确认删除边界和新文件完整内容。
+    checks: [deleted-path-absent, publish/v5, first-open/v5, content/v5, metadata/v5, eof/v5, read/v5, stable/v5]
+limitations:
+  - 单个 Case 的数据与命名空间操作序列相同；不同缓存 Profile 在各自 Managed Group 中运行。
+  - 不包含故障注入或持续并发写入。

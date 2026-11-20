@@ -1,0 +1,220 @@
+package runner
+
+import (
+	"context"
+	"slices"
+	"sort"
+	"time"
+
+	"dingofs-test/internal/environment"
+	"dingofs-test/internal/executor"
+	"dingofs-test/internal/report"
+)
+
+type groupCandidate struct {
+	Spec             environment.GroupSpec
+	Probed           map[string]executor.Identity
+	Keys             []string
+	Exclusive        bool
+	ExclusiveReasons []string
+}
+type groupTask struct{ Candidates []groupCandidate }
+type groupOutcome struct {
+	Started                                  bool
+	Candidate                                groupCandidate
+	Report                                   report.Report
+	QueueDuration                            time.Duration
+	BlockReason                              string
+	WaitReasons                              []string
+	ExecutionStartOffset, ExecutionEndOffset time.Duration
+}
+
+// scheduleGroups owns all leases in one coordinator. A callback retains its lease
+// until it returns, including cleanup; reports never share writable state here.
+func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute func(context.Context, environment.GroupSpec) report.Report) ([]groupOutcome, int) {
+	if jobs < 1 {
+		jobs = 1
+	}
+	outcomes := make([]groupOutcome, len(tasks))
+	pending := make([]bool, len(tasks))
+	for i := range pending {
+		pending[i] = true
+	}
+	queuedAt := time.Now()
+	held := map[string]bool{}
+	poisoned := map[string]bool{}
+	active, peak, remaining := 0, 0, len(tasks)
+	exclusive, globalPoison := false, false
+	exclusiveGroup := ""
+	noteWait := func(i int, reason string) {
+		if !slices.Contains(outcomes[i].WaitReasons, reason) {
+			outcomes[i].WaitReasons = append(outcomes[i].WaitReasons, reason)
+		}
+	}
+	waitFrom := func(start int, reason string) {
+		for i := start; i < len(tasks); i++ {
+			if pending[i] {
+				noteWait(i, reason)
+			}
+		}
+	}
+	type completion struct {
+		index      int
+		result     report.Report
+		start, end time.Duration
+	}
+	completed := make(chan completion, jobs)
+	finish := func(c completion) {
+		o := &outcomes[c.index]
+		o.Report = c.result
+		o.ExecutionStartOffset, o.ExecutionEndOffset = c.start, c.end
+		candidate := o.Candidate
+		quarantine := len(c.result.CleanupErrors) > 0
+		for _, g := range c.result.Groups {
+			if g.State == "Quarantined" {
+				quarantine = true
+			}
+		}
+		for _, key := range candidate.Keys {
+			delete(held, key)
+			if quarantine {
+				poisoned[key] = true
+			}
+		}
+		if candidate.Exclusive {
+			exclusive = false
+			exclusiveGroup = ""
+			if quarantine {
+				globalPoison = true
+			}
+		}
+		active--
+		remaining--
+	}
+	block := func(i int, reason string) {
+		pending[i] = false
+		remaining--
+		outcomes[i].BlockReason = reason
+		outcomes[i].QueueDuration = time.Since(queuedAt)
+	}
+	for remaining > 0 {
+		// Observe completed cleanup before allocating any more resources.
+	drain:
+		for {
+			select {
+			case c := <-completed:
+				finish(c)
+			default:
+				break drain
+			}
+		}
+		if ctx.Err() != nil {
+			for i := range pending {
+				if pending[i] {
+					block(i, ctx.Err().Error())
+				}
+			}
+		} else {
+			for i, task := range tasks {
+				if !pending[i] {
+					continue
+				}
+				healthy := false
+				barrier := false
+				selected := -1
+				var waits []string
+				for j, candidate := range task.Candidates {
+					bad := globalPoison || (candidate.Exclusive && len(poisoned) > 0)
+					for _, key := range candidate.Keys {
+						bad = bad || poisoned[key]
+					}
+					if bad {
+						continue
+					}
+					healthy = true
+					barrier = barrier || candidate.Exclusive
+					busy := exclusive || (candidate.Exclusive && active > 0)
+					if exclusive {
+						waits = append(waits, "exclusive-group:"+exclusiveGroup)
+					}
+					if candidate.Exclusive && active > 0 {
+						waits = append(waits, "exclusive-request")
+					}
+					for _, key := range candidate.Keys {
+						busy = busy || held[key]
+						if held[key] {
+							waits = append(waits, "resource:"+key)
+						}
+					}
+					if !busy && selected < 0 {
+						selected = j
+					}
+				}
+				if !healthy {
+					block(i, "all candidate resources unavailable or quarantined")
+					continue
+				}
+				if active >= jobs {
+					waitFrom(i, "group_jobs")
+					if exclusive {
+						waitFrom(i, "exclusive-group:"+exclusiveGroup)
+					}
+					break
+				}
+				if selected < 0 {
+					for _, reason := range waits {
+						noteWait(i, reason)
+					}
+					if barrier {
+						waitFrom(i+1, "exclusive-barrier:"+task.Candidates[0].Spec.ID)
+						break
+					}
+					continue
+				}
+				if ctx.Err() != nil {
+					break
+				}
+				candidate := task.Candidates[selected]
+				pending[i] = false
+				outcomes[i] = groupOutcome{Started: true, Candidate: candidate, QueueDuration: time.Since(queuedAt), WaitReasons: outcomes[i].WaitReasons}
+				for _, key := range candidate.Keys {
+					held[key] = true
+				}
+				exclusive = candidate.Exclusive
+				active++
+				if active > peak {
+					peak = active
+				}
+				go func(index int, spec environment.GroupSpec) {
+					start := time.Since(queuedAt)
+					result := execute(ctx, spec)
+					completed <- completion{index: index, result: result, start: start, end: time.Since(queuedAt)}
+				}(i, candidate.Spec)
+				if exclusive {
+					exclusiveGroup = candidate.Spec.ID
+					waitFrom(i+1, "exclusive-group:"+exclusiveGroup)
+					break
+				}
+			}
+		}
+		if remaining == 0 {
+			break
+		}
+		if active > 0 {
+			// Once cancelled, wait only for running callbacks so cleanup is fully drained.
+			if ctx.Err() != nil {
+				finish(<-completed)
+			} else {
+				select {
+				case c := <-completed:
+					finish(c)
+				case <-ctx.Done():
+				}
+			}
+		}
+	}
+	for i := range outcomes {
+		sort.Strings(outcomes[i].WaitReasons)
+	}
+	return outcomes, peak
+}

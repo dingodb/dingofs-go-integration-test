@@ -1,0 +1,19 @@
+version: 1
+id: data.overwrite
+name: 单客户端同路径覆盖写
+description: 验证单客户端对同一路径写入两个确定性版本后能够读取完整新版本。
+category: data-consistency
+run_level: regression
+tags: [single-client, overwrite, data-integrity]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: version-one
+    description: 写入并读取 v1，核对写入字节数、读取长度和完整内容。
+    checks: [write-complete/v1, length/v1, content/v1]
+  - id: version-two
+    description: 覆盖写入并读取 v2，核对写入字节数、读取长度和完整内容，不能返回旧版本。
+    checks: [write-complete/v2, length/v2, content/v2]
+  - id: cleanup
+    description: 删除文件并确认路径不存在。
+    checks: [deleted]
+limitations: [不证明独立客户端缓存失效。]

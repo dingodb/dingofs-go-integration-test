@@ -1,0 +1,17 @@
+version: 1
+id: cache_node.start_conf
+name: 配置文件启动缓存成员
+description: 在独立测试缓存组中验证配置文件启动缓存成员，不要求客户端挂载。各阶段检查成员身份及状态，框架随后执行会话清理。
+category: cache-node
+run_level: regression
+tags: [cache-node, isolated, lifecycle]
+steps:
+  - id: initial-empty
+    description: 确认测试组初始没有成员。
+    checks: [initial-empty]
+  - id: initial-online
+    description: 启动成员并确认注册在线。
+    checks: [initial-online]
+limitations:
+  - 不验证客户端读写或回源行为。
+  - 状态契约为 online=1、offline=3；不适配未知服务端状态语义。

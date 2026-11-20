@@ -1,0 +1,41 @@
+version: 3
+# Pass --environment environment.yaml explicitly for this experiment.
+profiles:
+  pilot-no-cache:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+groups:
+  pilot-data:
+    client_slots: [pilot-a]
+    consistency_contract: bounded-convergence
+    consistency_window: 10s
+    clients:
+      writer: {profile: pilot-no-cache}
+      reader: {profile: pilot-no-cache}
+    cases:
+    - data.append_visibility
+    - data.overwrite_visibility
+    - data.truncate_visibility
+  pilot-metadata:
+    client_slots: [pilot-b]
+    consistency_contract: bounded-convergence
+    consistency_window: 10s
+    clients:
+      writer: {profile: pilot-no-cache}
+      reader: {profile: pilot-no-cache}
+    cases:
+    - meta.single_dir_create_visibility
+    - meta.rename_visibility
+    - meta.rename_recreate_old_visibility
+suites:
+  pilot: {groups: [pilot-data, pilot-metadata]}
+run:
+  seed: 1
+  output: /home/dingofs/dingofs-test/group-parallel-pilot/results
+  timeout: 10m
+  jobs: 1
+  group_jobs: 2

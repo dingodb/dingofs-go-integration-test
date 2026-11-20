@@ -1,0 +1,10 @@
+version: 1
+id: dirstat.basic_delta_matrix
+name: 目录统计基础增量矩阵
+description: 比较目录统计基线、同步值与递归真值。
+category: filesystem-function
+run_level: regression
+tags: [dirstat]
+parameters: {}
+steps: [{id: stat, description: 验证统计增量。, checks: [baseline, delta, reconciled]}]
+limitations: [需要目录统计控制能力。]

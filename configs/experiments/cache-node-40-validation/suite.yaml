@@ -1,0 +1,27 @@
+version: 3
+# 配对 --environment examples/cache-members/environment.yaml；每个用例独立会话。
+groups:
+  member-lifecycle:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: member-tests
+          scope: case
+          members: [member1, member2, member3]
+          initial_online: []
+    cases:
+      - cache_node.start_conf
+      - cache_node.member_list
+      - cache_node.member_weight
+      - cache_node.member_unlock
+      - cache_node.member_leave
+      - cache_node.member_delete
+      - cache_node.sigterm_restart
+      - cache_node.sigkill_restart
+suites:
+  cache-members:
+    groups: [member-lifecycle]
+run:
+  output: /home/dingofs/dingofs-test/cache-node-validation-20261109/results
+  timeout: 30m

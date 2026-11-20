@@ -1,0 +1,38 @@
+version: 1
+id: data.chunk_boundary_partial_overwrite
+name: 64 MiB chunk 边界局部覆盖与截断
+description: 独立 Managed 双客户端在三个边界位置分别覆盖或截断六个文件，原挂载及双端受控重挂载后验证完整摘要、尺寸和定位 guard/EOF。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, chunk-boundary, pwrite, truncate, remount]
+parameters:
+  initial_size: 64MiB+64KiB
+  overwrite_offsets: 64MiB-1,64MiB,64MiB+1
+  overwrite_size: 4KiB
+  truncate_sizes: 64MiB-1,64MiB,64MiB+1
+design:
+  lifecycle: managed
+  files: overwrite-minus-1,overwrite-exact,overwrite-plus-1,truncate-minus-1,truncate-exact,truncate-plus-1
+steps:
+  - id: publish
+    boundary: all-six-files-fsynced-and-closed
+    description: 三个 A 文件分别用 B/C/D 在三个 offset 定位覆盖 overwrite_size 字节，三个 Q/R/S 文件分别截断到三个目标长度；每次变更 fsync+close。
+    checks: [writer-published]
+  - id: baseline
+    after: publish
+    boundary: original-mount-verified
+    description: 10 秒内等待六文件尺寸可见，再各读取一次完整 SHA-256，核对覆盖前后字节或截断尾字节与 EOF。
+    checks: [baseline-converged, baseline-overwrite-minus-1-size, baseline-overwrite-minus-1-digest, baseline-overwrite-minus-1-guard, baseline-overwrite-exact-size, baseline-overwrite-exact-digest, baseline-overwrite-exact-guard, baseline-overwrite-plus-1-size, baseline-overwrite-plus-1-digest, baseline-overwrite-plus-1-guard, baseline-truncate-minus-1-size, baseline-truncate-minus-1-digest, baseline-truncate-minus-1-guard, baseline-truncate-exact-size, baseline-truncate-exact-digest, baseline-truncate-exact-guard, baseline-truncate-plus-1-size, baseline-truncate-plus-1-digest, baseline-truncate-plus-1-guard]
+  - id: remount
+    after: baseline
+    boundary: managed-clients-restarted
+    description: 写入并同步 .owner，按六文件摘要 manifest 接管保留目录，重启本组 writer 和 reader 客户端，并由 runner 验证两端进程与挂载身份受控更新。
+    checks: [client-restarted]
+  - id: verify-new-mount
+    after: remount
+    boundary: new-mount-verified
+    description: 新挂载再校验六文件尺寸、完整摘要、guard 与 EOF，随后由 runner 按接管的所有权完成清理并检查清理结果。
+    checks: [remount-converged, remount-overwrite-minus-1-size, remount-overwrite-minus-1-digest, remount-overwrite-minus-1-guard, remount-overwrite-exact-size, remount-overwrite-exact-digest, remount-overwrite-exact-guard, remount-overwrite-plus-1-size, remount-overwrite-plus-1-digest, remount-overwrite-plus-1-guard, remount-truncate-minus-1-size, remount-truncate-minus-1-digest, remount-truncate-minus-1-guard, remount-truncate-exact-size, remount-truncate-exact-digest, remount-truncate-exact-guard, remount-truncate-plus-1-size, remount-truncate-plus-1-digest, remount-truncate-plus-1-guard]
+limitations:
+  - 只支持 Managed 生命周期的无本地缓存、无远程缓存、无 writeback 双客户端组。
+  - 不覆盖并发写、稀疏写、断电或服务端故障。

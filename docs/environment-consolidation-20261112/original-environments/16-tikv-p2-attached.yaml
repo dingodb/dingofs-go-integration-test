@@ -1,0 +1,28 @@
+environment:
+  id: cluster16
+  # All controllers must set DINGOFS_ENV_LOCK_DIR to the same shared lock directory.
+  mode: attached
+  driver: dingofs
+hosts:
+  node17:
+    address: sunjj@10.220.32.17
+    remote_helper: /tmp/dingofs-test-p2-20261110
+    ssh_port: 22
+    ssh_connect_timeout: 8s
+  node18:
+    address: sunjj@10.220.32.18
+    remote_helper: /tmp/dingofs-test-p2-20261110
+    ssh_port: 22
+    ssh_connect_timeout: 8s
+clients:
+  node17-normal:
+    host: node17
+    mount: /home/sunjj/dingofs-tikv
+  node18-normal:
+    host: node18
+    mount: /home/sunjj/dingofs-tikv
+client_slots:
+  cross-node-pair:
+    clients:
+      writer: node17-normal
+      reader: node18-normal

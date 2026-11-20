@@ -1,0 +1,22 @@
+version: 1
+id: cache.remote_writeback_read
+name: 仅远程缓存 writeback 连续读取
+description: 写入远程 stage 且不使用本地 stage/cache，两次直接读取均经远程缓存组。
+category: cache
+run_level: nightly
+tags: [single-client, remote-cache, writeback, path-evidence]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: write
+    description: 写入确定性内容，验证远程 stage 增加，本地 stage/cache 和客户端对象存储 GET/PUT 计数器不增加。
+    checks: [write-complete, write-no-client-object, write-remote-stage, write-no-local-stage, write-no-local-cache]
+  - id: first-read
+    description: 首次直接读取并核对完整内容与长度，要求远程返回数据且无本地加载。
+    checks: [first-length, first-content, first-cache-path]
+  - id: second-read
+    description: 再次直接读取并核对完整内容与长度，要求远程返回数据且无本地加载；整个读取测量窗口内客户端对象存储 GET/PUT 均不增加。
+    checks: [second-length, second-content, second-cache-path, read-no-client-object]
+  - id: cleanup
+    description: 删除文件并确认不存在。
+    checks: [deleted]
+limitations: [客户端对象存储计数器无法观测远程缓存服务上传或回源；客户端命中不区分远程节点内部命中与回源；未验证远程缓存节点占用；数据规模由 version_size 指定。]

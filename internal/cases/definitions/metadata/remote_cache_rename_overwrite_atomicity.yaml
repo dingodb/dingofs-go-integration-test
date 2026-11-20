@@ -1,0 +1,30 @@
+version: 1
+id: meta.remote_cache_rename_overwrite_atomicity
+name: 远程缓存下并发 rename 覆盖最终一致性
+description: writer 反复 rename 覆盖目标，reader 并发采样记录中间状态；最后一次发布后 10 秒边界验证完整最终版本。
+category: metadata-consistency
+run_level: regression
+tags: [multi-client, rename, overwrite, final-consistency, remote-cache]
+parameters: {target: target, staged: staged, rounds: "200", version_size: 1MiB, cache_quiet_period: 1s}
+steps:
+  - id: baseline
+    boundary: reader-baseline-visible
+    description: 创建已有目标，独立 reader 验证完整基线。
+    checks: [baseline-write-complete, baseline-visible, baseline-content]
+  - id: concurrent-overwrite
+    after: baseline
+    boundary: reader-open-overlaps-rename-loop
+    description: writer 反复发布完整版本，reader 并发采样；窗口内暂时缺失或内容不一致只记录，权限和传输错误立即失败。
+    checks: [concurrent-reads-recorded, concurrent-read-sampled]
+  - id: final
+    after: concurrent-overwrite
+    description: reader 在一致性窗口内读到最终完整版本。
+    checks: [final-visible, final-length, final-content]
+  - id: remote-cache-path
+    after: final
+    description: 静默窗口后直接读目标，核对最终版本及远程缓存命中、远程读取字节增加，且无 miss 和本地缓存加载。
+    checks: [cache-read-length, cache-read-content, cache-path]
+limitations:
+  - 缓存计数器属于客户端；静默窗口存在其他流量或计数器缺失时结果为 INCONCLUSIVE。
+  - 不覆盖崩溃恢复，也不证明读端每一轮都观察到新版本。
+  - 允许读取与 rename 请求重叠时观察到新版；发布进度是控制端观察上界，不构成完整历史线性化检查。

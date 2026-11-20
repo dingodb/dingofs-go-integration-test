@@ -1,0 +1,13 @@
+version: 1
+id: metadata.tar_backup_restore
+name: 跨客户端 tar 备份恢复
+description: 将固定目录树打包为 tar 归档并恢复到写端挂载。发布 10 秒后，读端校验路径、文件摘要、权限、mtime、软硬链接和用户 xattr。
+category: metadata-consistency
+run_level: regression
+cache_layers: [inode-attr, dentry-namespace, readdir]
+tags: [multi-client, metadata, manifest, tar]
+steps:
+  - id: archive
+    description: 将备份归档恢复到 DingoFS 并从独立挂载比对清单。
+    checks: [archive-manifest]
+limitations: [需要 Python 3.9+ 和支持 xattr 的 GNU tar。仅验证用户 xattr。]

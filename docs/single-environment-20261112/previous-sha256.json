@@ -1,0 +1,22 @@
+[
+  {
+    "path": "40-dingostore-cache.yaml",
+    "sha256": "2b4463c6020f5dccb85d6d27265d405df83d56d6d21e0ef1ceb405a6df8a8016"
+  },
+  {
+    "path": "40-dingostore-filesystem-admin.yaml",
+    "sha256": "cb6f1233ac9bd5577b80d2f671a32fbb4fa92bfe1e2b3817a97d5837cd363c0a"
+  },
+  {
+    "path": "40-dingostore.yaml",
+    "sha256": "69449fe70431560600cb56fdff00166505b9ba96a1202c30c90ab3e6197b724e"
+  },
+  {
+    "path": "16-tikv-attached.yaml",
+    "sha256": "fa92656d8bb1c18d414b614b1ebb4e81dd8012ea4b90bff9da72762c39c27131"
+  },
+  {
+    "path": "templates/40-joint-cache-ci.yaml",
+    "sha256": "d092fb1f2b4062e51a68e93b400ad91bb54fa47d6f2ff8e07f756e163e9e9feb"
+  }
+]

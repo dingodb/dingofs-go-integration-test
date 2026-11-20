@@ -1,2 +1,0 @@
-class ConfigValidationError(ValueError):
-    pass

@@ -1,0 +1,34 @@
+version: 1
+id: cache.member_outage_read
+name: 缓存成员异常退出与恢复期间读取校验
+description: managed 客户端连接测试专用缓存组，写入确定性数据后停止 member1，验证成员离线及恢复后的完整读取内容。
+category: cache
+run_level: regression
+tags: [single-client, isolated, cache-fault, read-write]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: initial
+    description: 确认本次测试拥有的 member1 已在线。
+    checks: [initial-online]
+  - id: write
+    description: 写入并读回确定性内容。
+    checks: [write-complete/v1, length/v1, content/v1]
+  - id: fault
+    description: 强制停止 member1，等待离线并解除成员锁。
+    checks: [offline, unlocked]
+  - id: read-offline
+    description: 成员离线时读回原文件，验证长度与完整内容。
+    checks: [length/offline, content/offline]
+  - id: recover
+    description: 重启同一成员并确认在线。
+    checks: [restarted-online]
+  - id: read-recovered
+    description: 恢复后再次读取原文件，验证内容不变。
+    checks: [length/recovered, content/recovered]
+  - id: cleanup
+    description: 删除文件并确认不存在。
+    checks: [deleted]
+limitations:
+  - 不证明读取命中远程缓存或回源路径，内核缓存也可能满足读取。
+  - 仅支持非 writeback 配置，不证明写回持久性。
+  - 故障发生在完成基线写入之后，不覆盖写入中途故障。

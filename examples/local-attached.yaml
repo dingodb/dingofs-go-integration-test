@@ -1,0 +1,26 @@
+# 职责：本机开发快速复用一个已有 Attached 挂载执行基础读写。
+# 非职责：不启动客户端、不修改缓存参数、不代表正式回归环境。
+# 本机开发自测：复用已有挂载，不启动、卸载或重配客户端。
+# 替换 mount，并确保执行用户有测试目录的读写权限。
+# 无需填写 filesystem：自动识别实际 DingoFS 名称并写入 plan/run 报告。
+# 入口：--config examples/local-attached.yaml --group developer。
+version: 3
+environment:
+  mode: attached
+  driver: dingofs
+  clients:
+    instances:
+      client1: {mount: /mnt/dingofs}
+groups:
+  developer:
+    clients:
+      client1: {}
+    cases:
+    - fs.smoke
+    - data.overwrite
+run:
+  output: /tmp/dingofs-test-results
+  timeout: 60s
+  seed: 1
+  jobs: 1
+  group_jobs: 1

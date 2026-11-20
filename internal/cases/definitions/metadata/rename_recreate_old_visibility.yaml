@@ -1,0 +1,26 @@
+version: 1
+id: meta.rename_recreate_old_visibility
+name: 改名后旧路径重建的双路径可见性
+description: reader 预热 old 的 v1 内容后，writer 将其改名为 new 并在 old 创建不同长度的 v2；各阶段按所选一致性契约验证 old 与 new 不会串读旧缓存或共享错误内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr, dentry-namespace]
+tags: [multi-client, rename, recreate, metadata, cache-invalidation]
+parameters: {source: old, destination: new, v1_size: 64KiB, v2_size: 96KiB}
+steps:
+  - id: baseline
+    description: 创建 old=v1，reader 验证属性、完整内容和仅含 old 的目录清单，建立旧路径基线。
+    checks: [baseline/write-complete, baseline/writer-regular, baseline/converged, baseline/directory, baseline/old/present, baseline/old/size, baseline/old/mode, baseline/old/open, baseline/old/length, baseline/old/content]
+  - id: rename
+    description: 将 old 改名为 new；reader 在同一轮观察中确认 old 消失，new 的属性与 v1 内容正确。
+    checks: [rename/complete, rename/converged, rename/directory, rename/old/absent, rename/new/present, rename/new/size, rename/new/mode, rename/new/open, rename/new/length, rename/new/content]
+  - id: recreate
+    description: 按 v2_size 在 source 创建 v2；reader 同一轮观察两个路径，要求 old=v2、new=v1，属性、长度、完整内容和目录清单均正确。
+    checks: [recreate/write-complete, recreate/writer-regular, recreate/converged, recreate/directory, recreate/old/present, recreate/old/size, recreate/old/mode, recreate/old/open, recreate/old/length, recreate/old/content, recreate/new/present, recreate/new/size, recreate/new/mode, recreate/new/open, recreate/new/length, recreate/new/content]
+  - id: cleanup
+    description: 删除 old 与 new，reader 按契约确认两个路径均不存在且目录清单为空。
+    checks: [cleanup/converged, cleanup/directory, cleanup/old/absent, cleanup/new/absent]
+limitations:
+  - 不覆盖并发 rename/create、目录树发布、打开文件描述符或 inode 身份验证。
+  - 预热读取不证明实际命中本地或远程缓存，本用例不使用缓存指标判定。
+  - 当前用例扩展为双客户端且使用 64/96 KiB，不等同于参考项目单客户端 6/4 MiB 本地缓存路径验收。

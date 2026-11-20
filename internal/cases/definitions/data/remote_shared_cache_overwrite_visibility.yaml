@@ -1,0 +1,19 @@
+version: 1
+id: data.remote_shared_cache_overwrite_visibility
+name: 共享远程缓存覆盖写可见性
+description: 验证 writer 与 reader 共用远程缓存组时，reader 已命中 v1 后仍能在覆盖写后看到并命中完整 v2。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, shared-cache, overwrite, invalidation]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: version-one
+    description: 发布 v1，由 reader 核对完整内容并测量有效的远程缓存基线路径。
+    checks: [write-complete/v1, reader-converged/v1, reader-length/v1, reader-content/v1, cache-read-length/v1, cache-read-content/v1, cache-path/v1]
+  - id: version-two
+    description: 覆盖为 v2，由 reader 核对完整内容并测量有效的新版远程缓存路径。
+    checks: [write-complete/v2, reader-converged/v2, reader-length/v2, reader-content/v2, cache-read-length, cache-read-content, cache-path]
+  - id: cleanup
+    description: 删除文件，由 reader 在一致性契约窗口内确认不可见。
+    checks: [reader-delete-converged, reader-deleted]
+limitations: [数据量由 version_size 指定；不覆盖淘汰、容量或缓存节点故障。]

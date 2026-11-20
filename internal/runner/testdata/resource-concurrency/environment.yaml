@@ -1,0 +1,31 @@
+# Runner 测试夹具：提供动态客户端端口池和两个互不相交的缓存池。
+environment:
+  id: resource-concurrency-test
+  mode: managed
+  driver: dingofs
+  filesystem: {mode: existing, name: examplefs}
+  dingo_binary: /opt/dingo
+  mds: [127.0.0.1:6700]
+  clients:
+    settings:
+      binary: /opt/example/dingo-client
+      work_root: /var/tmp/dingofs-concurrency-example
+      runtime:
+        ports:
+          range: [11251, 11260]
+    instances:
+      client1: {}
+  remote_cache:
+    isolated_pools:
+      cache-a:
+        cluster_id: resource-concurrency-test
+        dingo_binary: /opt/example/dingo
+        group_prefix: concurrency-a
+        nodes:
+          node-a: {binary: /opt/example/dingo-cache, work_root: /var/tmp/dingofs-concurrency-example/cache-a, listen_ip: 127.0.0.1, listen_port: 51351}
+      cache-b:
+        cluster_id: resource-concurrency-test
+        dingo_binary: /opt/example/dingo
+        group_prefix: concurrency-b
+        nodes:
+          node-b: {binary: /opt/example/dingo-cache, work_root: /var/tmp/dingofs-concurrency-example/cache-b, listen_ip: 127.0.0.1, listen_port: 51352}

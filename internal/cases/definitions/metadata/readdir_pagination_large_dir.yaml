@@ -1,0 +1,26 @@
+version: 1
+id: meta.readdir_pagination_large_dir
+name: 大目录 readdir 分页正确性
+description: writer 创建 5000 项，双端按 257 项分页遍历，验证无遗漏、重复或多项并抽样 stat。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: nightly
+cache_layers: [dentry-namespace, readdir]
+tags: [multi-client, directory, readdir, pagination]
+parameters: {directory: many, file_count: "5000", page_size: "257"}
+steps:
+  - id: create
+    boundary: all-files-closed
+    description: writer 在独立目录创建 5000 个文件。
+    checks: [writer-count]
+  - id: scan
+    after: create
+    boundary: both-clients-paged-scan
+    description: 双端在同一个目录 FD 上连续按页读取，校验页大小及精确目录全集。
+    checks: [writer-pages-valid, writer-manifest, reader-pages-valid, reader-manifest]
+  - id: sample
+    after: scan
+    boundary: reader-sample-stat
+    description: reader 对分布在目录中的样本文件执行 stat，核对类型与大小。
+    checks: [sample-stat]
+limitations:
+  - 不覆盖创建、改名或删除与 readdir 同时进行的并发变化。

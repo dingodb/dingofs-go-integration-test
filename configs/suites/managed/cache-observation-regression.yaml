@@ -1,0 +1,29 @@
+version: 3
+profile_files: [../../../profiles/client-cache-modes.yaml]
+profiles:
+  queued-writer: {cache_store: disk, enable_cache: true, enable_stage: true, cache_group: '', fill_group_cache: false, vfs_data_writeback: true, vfs_data_writeback_suffix: '', io_bandwidth_write_mb: 1, shards: 1, upload_stage_max_inflights: 1}
+  limited-writer: {cache_store: disk, enable_cache: true, enable_stage: true, cache_group: '', fill_group_cache: false, vfs_data_writeback: true, vfs_data_writeback_suffix: '', io_bandwidth_write_mb: 1}
+  metadata-reader-writer: {cache_store: none, enable_cache: false, enable_stage: true, cache_group_ref: subject, vfs_data_writeback: false, fill_group_cache: true}
+groups:
+  stale-stage:
+    clients:
+      client1: {profile: limited-writer}
+      client2: {profile: cache-mode-local-disk-cache-writeback}
+      client3: {profile: cache-mode-local-disk-cache-writeback}
+    cases: [data.writeback_stale_stage_no_replay]
+  restart-recovery:
+    clients:
+      client1: {profile: queued-writer}
+      client2: {profile: cache-mode-local-disk-cache-writeback}
+    cases: [data.writeback_restart_recovery]
+  remote-metadata:
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    clients:
+      client1: {profile: metadata-reader-writer}
+      client2: {profile: metadata-reader-writer}
+    cases: [meta.remote_metadata_matrix]
+suites:
+  all: {groups: [stale-stage, restart-recovery, remote-metadata]}
+run: {timeout: 15m}

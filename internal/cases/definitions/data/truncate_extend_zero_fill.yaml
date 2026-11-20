@@ -1,0 +1,20 @@
+version: 1
+id: data.truncate_extend_zero_fill
+name: 跨客户端扩展零填充
+description: 验证 writer 扩展文件后，独立 reader 看到原前缀保持不变且新增区域全部为零。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr]
+tags: [multi-client, truncate, zero-fill]
+parameters: {filename: payload, initial_size: 1MiB, extended_size: 8MiB}
+steps:
+  - id: baseline
+    description: 发布 initial_size 大小的 基线并由 reader 完整读取。
+    checks: [write-complete, reader-baseline-converged, reader-baseline-length, reader-baseline-content]
+  - id: extend
+    description: 扩展至 extended_size 大小的 并校验大小、前缀、零填充和 EOF。
+    checks: [extend-complete, reader-extend-converged, reader-extended-exists, reader-extended-size, reader-extended-length, reader-extended-prefix, reader-extended-zero-fill]
+  - id: cleanup
+    description: 删除文件并由 reader 确认不可见。
+    checks: [reader-delete-converged, reader-deleted]
+limitations: [不覆盖稀疏块分配或扩展期间的并发读取。]

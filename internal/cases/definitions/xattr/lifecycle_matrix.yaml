@@ -1,0 +1,13 @@
+version: 1
+id: xattr.lifecycle_matrix
+name: 扩展属性生命周期矩阵
+description: 验证扩展属性创建、读取、替换、列举和删除生命周期。
+category: filesystem-function
+run_level: regression
+tags: [xattr, lifecycle]
+parameters: {}
+steps:
+  - id: lifecycle
+    description: 在普通文件上执行完整生命周期。
+    checks: [file-created, create, create-visible, replace, replace-visible, listed, removed]
+limitations: [仅覆盖 user 命名空间。]

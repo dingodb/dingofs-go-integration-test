@@ -1,0 +1,22 @@
+version: 1
+id: meta.rename_visibility
+name: 跨客户端改名与元数据可见性
+description: 验证 writer 改名后 reader 对新旧路径、目录项、属性和内容的观察一致。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [data-page, dentry-namespace]
+tags: [multi-client, rename, readdir, metadata]
+parameters: {source: old, destination: new, version_size: 64KiB}
+steps:
+  # 阶段涉及两端操作；执行角色和顺序由 Go handler 实现。
+  # checks 中的 ID 均为必需检查，必须全部产生并通过。
+  - id: baseline
+    description: 创建 old，并由两端确认类型、内容、大小、权限和目录项。
+    checks: [write-complete, writer-source-regular, reader-baseline-converged, reader-baseline-length, reader-baseline-content, reader-baseline-size, reader-baseline-mode, reader-baseline-directory]
+  - id: rename
+    description: 将 old 改名为 new，reader 验证旧名消失、目录仅含 new，且新路径的属性和完整内容与改名前对象一致。
+    checks: [rename-complete, reader-rename-converged, reader-old-absent, reader-new-size, reader-new-mode, reader-new-directory, reader-new-content]
+  - id: cleanup
+    description: 删除 new 并由 reader 确认不可见。
+    checks: [reader-delete-converged, reader-deleted]
+limitations: [只执行一次文件改名，不覆盖并发 rename 或目录树发布。]

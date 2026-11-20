@@ -1,0 +1,392 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "771206a922f267aa422fe4dd5dc8abd0",
+  "Seed": 1,
+  "coverage_version": "40-dingostore-v15",
+  "required": {
+    "consistency-reader-metadata-cache-off": [
+      "meta.rename_visibility"
+    ]
+  },
+  "Cases": [
+    {
+      "ID": "meta.rename_visibility",
+      "GroupID": "consistency-reader-metadata-cache-off",
+      "SessionID": "b2f8577f7f98867778ae1d35a8f65798",
+      "InstanceID": "2d490e8c682e6589f14786f54dd97e5d",
+      "scenario_name": "跨客户端改名与元数据可见性",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "a7c00017bb3e1f239dde52cbc5652232db1e6fb4780ec7502c03e7ff225b5814",
+      "Status": "PASS",
+      "Required": [
+        "write-complete",
+        "writer-source-regular",
+        "reader-baseline-converged",
+        "reader-baseline-length",
+        "reader-baseline-content",
+        "reader-baseline-size",
+        "reader-baseline-mode",
+        "reader-baseline-directory",
+        "rename-complete",
+        "reader-rename-converged",
+        "reader-old-absent",
+        "reader-new-size",
+        "reader-new-mode",
+        "reader-new-directory",
+        "reader-new-content",
+        "reader-delete-converged",
+        "reader-deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "writer-source-regular",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-baseline-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-baseline-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-baseline-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=26.08272ms"
+        },
+        {
+          "Key": "reader-baseline-size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-baseline-mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-baseline-directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename-complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "reader-rename-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=955.20996ms"
+        },
+        {
+          "Key": "reader-old-absent",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        },
+        {
+          "Key": "reader-new-size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-new-mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-new-directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-new-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-delete-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=1.052528729s"
+        },
+        {
+          "Key": "reader-deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "baseline",
+          "attempt": 1,
+          "elapsed": 20185409,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36"
+        },
+        {
+          "phase": "baseline-metadata",
+          "attempt": 1,
+          "elapsed": 26082720,
+          "errno": 0,
+          "length": 0,
+          "exists": true,
+          "names": [
+            "old"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 1,
+          "elapsed": 19000757,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 2,
+          "elapsed": 131889062,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 3,
+          "elapsed": 245180293,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 4,
+          "elapsed": 359085164,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 5,
+          "elapsed": 473900575,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 6,
+          "elapsed": 602050175,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 7,
+          "elapsed": 720043691,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 8,
+          "elapsed": 831923334,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 9,
+          "elapsed": 955209960,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": false,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "delete",
+          "attempt": 1,
+          "elapsed": 4887055,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 2,
+          "elapsed": 110226299,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 3,
+          "elapsed": 215542531,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 4,
+          "elapsed": 320852715,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 5,
+          "elapsed": 427447412,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 6,
+          "elapsed": 533123841,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 7,
+          "elapsed": 638931978,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 8,
+          "elapsed": 742124749,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 9,
+          "elapsed": 845125653,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 10,
+          "elapsed": 948237177,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 11,
+          "elapsed": 1052528729,
+          "errno": 0,
+          "length": 0,
+          "exists": false
+        }
+      ]
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "consistency-reader-metadata-cache-off",
+      "SessionID": "b2f8577f7f98867778ae1d35a8f65798",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "RestartCount": 0,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/771206a922f267aa422fe4dd5dc8abd0/b2f8577f7f98867778ae1d35a8f65798-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "consistency-reader-metadata-cache-off.consistency_contract": "bounded-convergence",
+    "consistency-reader-metadata-cache-off.consistency_window": "10s",
+    "consistency-reader-metadata-cache-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/771206a922f267aa422fe4dd5dc8abd0",
+    "timeout": "15m0s"
+  }
+}

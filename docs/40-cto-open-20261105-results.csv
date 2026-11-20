@@ -1,0 +1,60 @@
+suite,group,case,status,errors
+cto-control,strict-cto-no-cache,data.close_to_open_visibility,PASS,
+cto-control,strict-cto-no-cache,data.close_to_open_overwrite_visibility,FAIL,"first reader open after v2 publication: check reader-content/v2 failed: content expected=1048576 actual=1048576
+check reader-mtime/v2 failed: expected=true actual=false"
+cto-control,strict-cto-local-read,data.close_to_open_visibility,PASS,
+cto-control,strict-cto-local-read,data.close_to_open_overwrite_visibility,FAIL,"first reader open after v2 publication: check reader-content/v2 failed: content expected=1048576 actual=1048576
+check reader-mtime/v2 failed: expected=true actual=false"
+cto-control,strict-cto-remote-shared,data.close_to_open_visibility,PASS,
+cto-control,strict-cto-remote-shared,data.close_to_open_overwrite_visibility,FAIL,"first reader open after v2 publication: check reader-content/v2 failed: content expected=1048576 actual=1048576
+check reader-mtime/v2 failed: expected=true actual=false"
+cto-control,strict-cto-writeback,data.close_to_open_visibility,PASS,
+cto-control,strict-cto-writeback,data.close_to_open_overwrite_visibility,FAIL,"first reader open after v2 publication: check reader-content/v2 failed: content expected=1048576 actual=1048576
+check reader-mtime/v2 failed: expected=true actual=false"
+cto-candidate,strict-cto-no-cache,data.close_to_open_visibility,PASS,
+cto-candidate,strict-cto-no-cache,data.close_to_open_overwrite_visibility,PASS,
+cto-candidate,strict-cto-local-read,data.close_to_open_visibility,PASS,
+cto-candidate,strict-cto-local-read,data.close_to_open_overwrite_visibility,PASS,
+cto-candidate,strict-cto-remote-shared,data.close_to_open_visibility,PASS,
+cto-candidate,strict-cto-remote-shared,data.close_to_open_overwrite_visibility,PASS,
+cto-candidate,strict-cto-writeback,data.close_to_open_visibility,PASS,
+cto-candidate,strict-cto-writeback,data.close_to_open_overwrite_visibility,PASS,
+data-regression,data-regression,data.truncate_visibility,FAIL,truncate: reader observed content outside published states: length=4194304 sha256=79927bf9bc8884a661e77a2a67ba52daa7849955007fa4ac19ef872ccae0f3bd
+data-regression,data-regression,data.truncate_append_visibility,FAIL,"reader observed content outside published states: length=65536 sha256=de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31
+check truncate/content failed: content expected=0 actual=65536"
+data-regression,data-regression,data.append_visibility,PASS,
+data-regression,data-regression,data.fsync_visibility,PASS,
+data-regression,data-regression,data.unlink_recreate_visibility,PASS,
+cto-final,strict-cto-no-cache,data.close_to_open_visibility,PASS,
+cto-final,strict-cto-no-cache,data.close_to_open_overwrite_visibility,PASS,
+cto-final,strict-cto-local-read,data.close_to_open_visibility,PASS,
+cto-final,strict-cto-local-read,data.close_to_open_overwrite_visibility,PASS,
+cto-final,strict-cto-remote-shared,data.close_to_open_visibility,PASS,
+cto-final,strict-cto-remote-shared,data.close_to_open_overwrite_visibility,PASS,
+cto-final,strict-cto-writeback,data.close_to_open_visibility,PASS,
+cto-final,strict-cto-writeback,data.close_to_open_overwrite_visibility,PASS,
+data-final,data-regression,data.truncate_visibility,FAIL,truncate: reader observed content outside published states: length=4194304 sha256=79927bf9bc8884a661e77a2a67ba52daa7849955007fa4ac19ef872ccae0f3bd
+data-final,data-regression,data.truncate_append_visibility,PASS,
+data-final,data-regression,data.append_visibility,PASS,
+data-final,data-regression,data.fsync_visibility,PASS,
+data-final,data-regression,data.unlink_recreate_visibility,PASS,
+metadata-final,meta-default-r1,meta.rename_visibility,FAIL,"check reader-delete-converged failed: max=10s actual=10.002722194s
+check reader-deleted failed: expected=false actual=true"
+metadata-final,meta-default-r1,meta.negative_dentry_create_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002252418s
+check reader-deleted failed: expected=false actual=true"
+metadata-final,meta-default-r1,meta.negative_dentry_rename_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002560608s
+check reader-deleted failed: expected=false actual=true"
+metadata-final,meta-default-r1,meta.rename_recreate_old_visibility,FAIL,"reader rename did not converge: check rename/converged failed: max=10s actual=10.013884392s
+check rename/old/absent failed: expected=false actual=true"
+metadata-final,meta-default-r1,meta.batch_namespace_visibility,FAIL,"reader cleanup did not converge (path mismatches [new-00:still-present new-01:still-present]): check cleanup/converged failed: max=10s actual=10.153682617s
+check cleanup/paths failed: expected=true actual=false"
+metadata-final,meta-default-r1,meta.directory_tree_rename_visibility,FAIL,"tree cleanup did not converge (path mismatches [new-tree:still-present]): check cleanup/converged failed: max=10s actual=10.042941014s
+check cleanup/paths failed: expected=true actual=false"
+metadata-final,meta-default-r2,meta.rename_visibility,FAIL,"reader rename did not converge: check reader-rename-converged failed: max=10s actual=10.01761546s
+check reader-old-absent failed: expected=false actual=true"
+metadata-final,meta-default-r2,meta.negative_dentry_create_publish,PASS,
+metadata-final,meta-default-r2,meta.negative_dentry_rename_publish,PASS,
+metadata-final,meta-default-r2,meta.rename_recreate_old_visibility,PASS,
+metadata-final,meta-default-r2,meta.batch_namespace_visibility,PASS,
+metadata-final,meta-default-r2,meta.directory_tree_rename_visibility,FAIL,"tree cleanup did not converge (path mismatches [new-tree:still-present]): check cleanup/converged failed: max=10s actual=10.044566107s
+check cleanup/paths failed: expected=true actual=false"

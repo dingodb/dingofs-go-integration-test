@@ -1,0 +1,29 @@
+# Use --environment configs/environments/16-tikv.yaml.
+version: 3
+groups:
+  remote-cache-read:
+    mode: attached
+    expected_mount: {source: 'DingoFS:dingofs-main-auto', root: /}
+    test_subdir: dingofs-test-qa
+    clients: {client1: {}}
+    cache_metrics_servers: ['10.220.32.16:30020', '10.220.32.17:30020']
+    cases: [cache.remote_read]
+  remote-cache-overwrite:
+    mode: attached
+    expected_mount: {source: 'DingoFS:dingofs-main-auto', root: /}
+    test_subdir: dingofs-test-qa
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cross_host_permissions: {directory_mode: '0755', file_mode: '0644'}
+    clients: {client1: {}, client2: {}}
+    cache_metrics_servers: ['10.220.32.16:30020', '10.220.32.17:30020']
+    cases: [data.remote_cache_overwrite_visibility]
+suites:
+  remote-cache-observation:
+    groups: [remote-cache-read, remote-cache-overwrite]
+run:
+  output: output/attached/16-tikv-remote-cache-observation
+  timeout: 15m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

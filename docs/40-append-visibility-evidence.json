@@ -1,0 +1,19 @@
+{
+  "host": "10.220.32.40",
+  "runtime_user": "dingofs",
+  "binary_sha256": "f2a01dfd12d3b55028d07575a24b022587aaa6008a153c9ee46e36eb4b606cf4",
+  "config_sha256": "c44faac6560dbd113486987beab0412c8d267399ebce6469401bf71703a8f3ae",
+  "remote_directory": "/home/dingofs/dingofs-test/append-visibility-f2a01dfd",
+  "observed_profiles": [
+    {"group": "append-visibility-baseline", "actor": "writer", "pids": [719499, 721421], "port": 11057, "cache_store": "disk", "enable_cache": "false", "enable_stage": "false", "cache_group": "", "vfs_data_writeback": "false", "fuse_attr_cache_timeout_s": "1", "fuse_entry_cache_timeout_s": "1", "fuse_enable_readdir_cache": "true", "vfs_meta_dentry_cache_ttl_s": "10", "vfs_meta_inode_attr_ttl_s": "10"},
+    {"group": "append-visibility-baseline", "actor": "reader", "pids": [719104, 721001], "port": 11058, "cache_store": "disk", "enable_cache": "false", "enable_stage": "false", "cache_group": "", "vfs_data_writeback": "false", "fuse_attr_cache_timeout_s": "1", "fuse_entry_cache_timeout_s": "1", "fuse_enable_readdir_cache": "true", "vfs_meta_dentry_cache_ttl_s": "10", "vfs_meta_inode_attr_ttl_s": "10"},
+    {"group": "append-visibility-reader-metadata-off", "actor": "writer", "pids": [720394, 722374], "port": 11059, "cache_store": "disk", "enable_cache": "false", "enable_stage": "false", "cache_group": "", "vfs_data_writeback": "false", "fuse_attr_cache_timeout_s": "1", "fuse_entry_cache_timeout_s": "1", "fuse_enable_readdir_cache": "true", "vfs_meta_dentry_cache_ttl_s": "10", "vfs_meta_inode_attr_ttl_s": "10"},
+    {"group": "append-visibility-reader-metadata-off", "actor": "reader", "pids": [720001, 721976], "port": 11060, "cache_store": "disk", "enable_cache": "false", "enable_stage": "false", "cache_group": "", "vfs_data_writeback": "false", "fuse_attr_cache_timeout_s": "0", "fuse_entry_cache_timeout_s": "0", "fuse_enable_readdir_cache": "false", "vfs_meta_dentry_cache_ttl_s": "0", "vfs_meta_inode_attr_ttl_s": "0"}
+  ],
+  "run_ids": ["1b9eb80091d1958c4bf9ca732b10906f", "739959b88a4e842d9b51b59060f0d2aa", "83d1b7fdaf6b0057ce189cfeb2167fdb"],
+  "post_run_check": {
+    "all_eight_observed_pids_absent": true,
+    "all_four_session_ids_absent_from_pid1_mountinfo": true,
+    "ports_11057_through_11060_not_listening": true
+  }
+}

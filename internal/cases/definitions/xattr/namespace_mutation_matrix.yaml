@@ -1,0 +1,13 @@
+version: 1
+id: xattr.namespace_mutation_matrix
+name: 扩展属性命名空间变更矩阵
+description: 验证多个 user 属性的排序列举、独立更新和选择性删除。
+category: filesystem-function
+run_level: regression
+tags: [xattr, namespace]
+parameters: {}
+steps:
+  - id: mutate
+    description: 创建多个键并执行更新删除。
+    checks: [file-created, keys-created, keys-listed, middle-updated, edge-removed, final-list]
+limitations: [仅覆盖 user 命名空间。]

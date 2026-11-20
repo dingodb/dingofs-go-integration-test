@@ -1,0 +1,397 @@
+# 用例设计与实现
+
+配置中的客户端统一命名为 `client1/client2/client3`。下文的 writer、reader 表示用例步骤中的操作职责：双客户端用例通常由 client1 写、client2 观察，三客户端用例增加 client3；单客户端用例在 client1 上完成读写。这些描述不是 Suite 的客户端键名。
+
+所有内置用例已省略阶段上的 `actor`，通过描述表达各角色的操作与观察；所需客户端、能力、一致性契约及缓存成员由 Go 注册项声明；YAML 不再包含 `roles` 或 `requirements`。加载器兼容填写 `actor` 的定义，并继续校验该角色。省略它不会改变 handler 的操作对象或顺序。参见[按阶段展示完整检查与失败证据的样例](../../docs/rename-check-presentation.md)。保留含 close_to_open/strict 的旧 Case ID 以兼容选择配置；它们现在表示最终一致性。历史 first-open/stable/converged 检查键表示边界样本或逻辑等待窗口，不再证明首次打开或持续稳定；实际时间以 observations 为准。
+
+运行会同时生成 `report.json`、`report.md` 和 `junit.xml`。JSON 中每个用例的 `definition_snapshot` 保存当次参数、阶段说明和检查映射，Markdown 按该快照分组，显示原始检查 ID、PASS/FAIL、预期与实际证据，缺失检查显示“未记录”。它不会推断缺项是尚未执行还是中途未产出结果，也不会重新判定通过状态。用例耗时及各观察阶段最后一轮证据来自 JSON；全部逐轮证据仍在 `observations` 中。复杂缓存、生命周期等详细证据继续保存在 JSON 的原有字段中。
+
+可用 `go run ./cmd/dingofs-test-runner-report --input /path/report.json --output /path/report.md` 从保存的 JSON 重新生成展示，无需连接集群或读取当前用例 YAML。旧报告没有快照时仅显示原始检查和观察证据，不补写历史步骤。当前检查名称仍使用 ID，尚未另建一份可读名称清单。
+
+这里的 YAML `steps` 是设计与检查契约，不是逐条解释执行的脚本。`steps[].checks` 列出必须出现且通过的检查项；Go handler 执行操作、采集同轮证据并用 `check.Ledger` 记录这些检查。Ledger 拒绝未知或重复检查，缺少必需检查时不能 PASS。用例的整体验收意图写在 `description`，具体步骤的要求写在对应步骤的 `description`，不再使用顶层 `verification`。描述文字供阅读，不参与执行；修改检查项或参数必须与 handler 和测试同步。
+
+本目录的 `*.go` 是用例执行实现，`definitions/` 中的 YAML 是用例设计、步骤和检查契约的唯一来源。同目录的 `*_test.go` 是对应的 Go 单元测试，只在 `go test` 时编译运行；它们不是集群回归用例。运行配置使用 `version: 3`，通过 `groups.NAME.cases` 与可选的 `case_sets` 选择用例；`--group` 执行单组，Suite 通过 `groups` 列表聚合配置组。见[缓存模式配置](../../configs/suites/managed/single-client-cache-modes.yaml)。
+
+`definitions/` 中的 `parameters` 是 Go handler 的执行输入：文件名、数据大小、数量等修改后，实际写入、读取和预期校验随之改变。定义通过 `go:embed` 编入程序，修改 YAML 后必须重新构建；当前不提供运行命令的参数覆盖入口。`design` 保存固定的发布顺序、生命周期和文件布局等说明，修改它不会改变执行逻辑。
+
+没有可调参数的用例省略 `parameters`；`cases show` 会显示“无可调参数”。
+
+YAML 不维护单独的操作清单；具体操作可从用例描述与步骤查看，实际执行以 Go handler 为准。配置组可运行性所需的一致性契约与缓存成员名单由 Go 注册项声明，并通过 `cases show` 和报告展示。
+
+预期数据由输入参数、运行 seed 和数据版本确定，独立于读回结果。长度、内容或摘要检查使用这些预期值。报告中的已验证字节数仅统计实际通过的内容或摘要检查，不设最低量，不作为单独的通过门槛；读取次数、重试、指标采样或稳定性观察不会自动增加该统计。完整性要求由对应的长度、内容、摘要以及每文件或聚合检查保证，不能用字节总量代替这些检查。
+
+例如修改 `definitions/fs/smoke.yaml`：
+
+```yaml
+parameters: {filename: sample.bin, version_size: 128KiB}
+```
+
+重新构建后，`fs.smoke` 会写入和读取 `sample.bin` 的 128KiB 内容，以同一参数生成预期长度和内容，再检查删除结果。`data.overwrite` 则分别验证两个版本。运行 `dingofs-test-runner cases show fs.smoke` 可查看生效参数、阶段说明和必需检查项；执行后的报告显示实际检查结果及已验证字节统计。
+
+参数在加载时校验，未知字段、缺失值、不安全文件名和不满足场景关系的值会报错。普通完整读取最多 16MiB；直接缓存读取要求大小为 4KiB 的整数倍。摘要读取的边界场景另有范围约束，不能将截断测试配置成扩展、将追加后长度配置成超过读取上限，或改变固定的 64MiB chunk 边界语义。参数中的字节数支持整数、`KiB`/`MiB` 以及 `64MiB+1` 等边界表达式。
+
+下文及 YAML 中描述性文字的具体规模对应仓库默认参数；调整参数后，以 `cases show` 展示的生效参数为准。新增可调参数时必须同时添加输入校验、执行读取和非默认值行为测试。
+
+所有用例只操作本次运行的隔离目录。大多数使用 `payload`；元数据改名用例使用 `old` 和 `new`。测试内容由 seed 和版本号确定。表中的“读端”指独立客户端；单客户端用例的读写都由同一个客户端完成。每项内容检查都比较完整字节序列和长度。
+
+[自动生成的用例目录](../../docs/generated/case-catalog.md)提供按分类排列的用例总览，并链接到每个用例的 YAML 定义。使用 `dingofs-test-runner cases show <id>` 可以在终端直接查看用途、角色、含验收要求的步骤说明、检查项和限制。
+
+多客户端用例按发布后 10 秒边界的最终观察判定。用例定义说明窗口内的读取负载，报告记录实际采样时刻。[一致性契约](../../docs/environment-yaml-configuration.md#一致性契约)
+
+## 新增用例的接入约定
+
+先检查现有执行路径能否提供用例需要的客户端、文件操作和资源隔离条件。条件满足时，在 Case 的 Go handler 中实现操作顺序、读取时机和结果断言，runner 复用现有执行路径。例如，截断重写的两条用例共用一写一读的客户端配置，一条让读端静默等待，另一条在重写阶段持续打开文件读取。两条用例分别判定 10 秒边界的内容和大小。
+
+评审新增用例时，核对两个问题：
+
+- **为什么需要改 runner？** 如果现有能力不足，在变更说明中写明缺少的操作或资源控制能力。例如，测试要求在写端仍持有文件描述符时终止并重启客户端。Case 决定何时触发故障，runner 负责确认进程归属、执行重启和清理资源。
+- **每处调度声明决定什么？** 同一项调度决定只在一处维护。组内用例能否共用客户端并发执行、两个 Group 能否同时占用同一资源，是两个独立问题，可以分别声明。
+
+## 长期演进边界与三个试点
+
+当前采用 **YAML 参数与检查契约 + Go 场景编排 + 共用校验与证据接口**。YAML 不是纯文字：参数参与运行，`checks` 约束必须产出的检查；但步骤描述不是执行指令。增加一个全新行为仍需实现并注册 Go handler。多个 `checks` 表示全部必需的独立检查，不是任选一个结果。
+
+| 层次 | 当前实现及职责 |
+| --- | --- |
+| 定义与绑定 | `definition_load.go`、`registry.go`：加载定义、校验参数、按 ID 绑定 handler；角色和能力由注册项声明。 |
+| 场景编排 | 各 Go handler：决定操作对象、顺序、发布点及资源释放时机。 |
+| 共用判定 | `check.Payload` 生成独立预期；`check.Ledger` 记录必需检查；`visibilityProgress` 管理 10 秒最终观察边界。 |
+| 操作与证据 | Client 接口、executor 操作追踪、`VisibilityObservation` 和报告快照：保留执行结果与判定依据。 |
+
+覆盖写、改名、fsync 可见性作为边界试点，直接复用现有核心，不新增通用执行引擎：
+
+- `data.overwrite_visibility`：版本发布和允许的旧版本状态由场景指定，共用内容等待与检查账本。
+- `meta.rename_visibility`：保留旧名、新名、目录项、属性及内容的同轮联合检查；不能拆成各自成功后即结束的独立等待。
+- `data.fsync_visibility`：保留写端 fd 打开期间的读端验证及失败后的释放；fsync 可见性本身不证明故障后持久性。
+
+`TestEmbeddedDefinitionsMatchSuccessfulHandlers` 已覆盖成功路径与 YAML 检查契约。`TestScenarioOracleContractRejectsCorruptionAndPreservesTransportError` 对上述三个真实注册 handler 注入等长错误内容和传输错误，分别验证独立预期、错误类别保留、未完成检查不能通过，以及 fsync 失败路径释放 fd。这些本地测试验证框架行为，不替代集群一致性测试。
+
+演进时优先提取已出现重复、且语义相同的 Go 操作或判定函数。仅当多个场景能由稳定原语表达，并且试点证明可减少重复而不损失同轮检查、时间边界、错误分类和证据时，再考虑受限 YAML 编排。暂不承诺最终迁移到 DSL，也不把所有场景强行统一成通用步骤。纯 Go 会丢失现有可审阅的定义契约；全面 YAML DSL 则需要另建类型、调度、资源生命周期和调试体系，当前没有足够收益证据。
+
+## 逐项用例描述
+
+以下沿用旧项目“目标、前提、步骤、验证”的描述方式；具体文件名和规模以当前 YAML 参数为准，下文数值是默认参数示例。旧 YAML 的 `run_level` 不是当前框架的配置字段；客户端挂载、卸载和缓存组预检属于组生命周期，由 runner 负责，不写成用例内部步骤。
+
+### `fs.smoke`：基本读写
+
+**目标：**确认单客户端可以完成最小文件写入、读取和删除。
+
+**前提与参数：**组内有一个 `client` 客户端；文件名 `payload`；根据 seed 生成 64 KiB 的 v1 数据。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 写入 | `client` 创建并写入 v1。 | `write-complete/v1`：写入字节数为 65,536。 |
+| 读取 | 同一客户端读取文件。 | `length/v1` 和 `content/v1`：长度、完整内容与 v1 一致。 |
+| 删除 | 同一客户端删除并查询文件。 | `deleted`：文件不存在。 |
+
+**通过条件：**三步的必需检查全部通过。
+
+### `data.overwrite`：同路径覆盖写
+
+**目标：**确认单客户端覆盖写后，重新读取同一路径得到新版完整内容。
+
+**前提与参数：**组内有一个 `client` 客户端；文件名 `payload`；v1、v2 均为 64 KiB，由相同 seed 和不同版本号生成。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 初始版本 | 写入 v1，再读取同一路径。 | `write-complete/v1`、`length/v1`、`content/v1` 全部通过。 |
+| 覆盖版本 | 在同一路径写入 v2，再读取。 | `write-complete/v2`、`length/v2`、`content/v2` 全部通过，内容等于 v2。 |
+| 删除 | 删除并查询文件。 | `deleted`：文件不存在。 |
+
+**通过条件：**两版内容均正确，删除检查通过。本用例不单独判定数据来自哪个缓存层。
+
+### `data.close_to_open_visibility`：关闭后跨客户端可见性
+
+writer 写入、fsync 并关闭，reader 在发布边界的最终检查中核对内容、大小和 mtime。
+
+### `data.close_to_open_overwrite_visibility`：预热后的跨客户端覆盖写
+
+writer 在同一路径发布三个各 1 MiB、内容不同的版本。v1 使用普通写入并关闭，reader 完整读取并预热旧内容与元数据；v2 同样普通写入并关闭，不调用 fsync；v3 使用 fsync 后显式关闭。每次发布后，独立 reader 首先重新 open/read，再读取 stat，10 秒边界的最终观察必须满足内容、长度、独立大小期望及 mtime。
+
+### `data.remount_persistence`：重挂载持久性
+
+Managed 双客户端 group 写入并 `fsync` 4 MiB，关闭写端 FD，reader 在旧挂载核对完整内容。runner 给隔离目录写入随机所有权标记，关闭 helper 并保留目录，然后经 Session 依次停止旧客户端、按相同 Profile 启动新客户端。新的 writer helper 只有在所有权标记、目录精确集合与 payload SHA-256/长度均匹配时才接管清理权限；reader 在新挂载首次打开并核对完整内容。报告记录重启前后两端的 PID、进程启动标识、挂载 ID 与文件系统来源。重启失败隔离 group、保留现场并跳过组内后续用例。Attached 缺少 client.remount 能力，此用例保留在选择集合中，由 plan/run 标记 SKIP。
+
+### `data.writeback_restart_recovery`：本地 stage 重启恢复
+
+沿用重挂载的 4 MiB 内容与所有权校验。runner 记录重启前 writer 的 stage 块数，停止两端客户端后仅复用 writer 原有的本地缓存目录；新 writer 等待 stage 块清零，独立 reader 再校验完整内容。报告记录缓存目录、stage 数和进程身份。若重启前没有观测到待上传 stage，用例为 INCONCLUSIVE，不能宣称验证了重放。
+
+### `data.writeback_remote_persistence`：上传完成后全新缓存重挂载
+
+同样执行 4 MiB `fsync`、旧 reader 基线与重挂载读取，但在停止旧客户端前要求 writer 的 stage 块连续两次为零。新 writer 使用全新缓存目录，以验证旧本地缓存不参与重挂载读取。stage 排空最多等待 2 分钟；指标不可用或超时会保留明确的失败原因。
+
+### `data.fsync_visibility`：fsync 后跨客户端可见性
+
+writer 创建并写入 4 MiB 确定性内容，调用 `fsync` 并保持写入 FD 打开。独立 reader 在 `fsync` 返回后重新打开同一路径，按组的一致性契约核对完整内容与长度。读端检查完成后 writer 显式关闭 FD；用例隔离目录由 helper 按既有策略清理。YAML 中 `sync-open.boundary` 和 `reader-open.after` 记录两个阶段的顺序边界，实际执行由 handler 和 helper 协议实现。此用例不检查重挂载或故障后的持久性。
+
+### `data.overwrite_visibility`：双客户端覆盖写可见性
+
+**目标：**确认写端的两次发布和删除能在约定窗口内被独立读端看到。
+
+**前提与参数：**同一文件系统的两个独立客户端 `writer`、`reader`；文件名 `payload`；v1、v2 各 64 KiB；`consistency_window` 默认 10 秒，允许配置为大于 0 且不超过 10 秒。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 发布 v1 | 写端写入 v1；读端重复读取。 | `write-complete/v1` 为 65,536 字节；`reader-converged/v1` 在窗口内；`reader-length/v1`、`reader-content/v1` 与 v1 一致。 |
+| 覆盖为 v2 | 写端覆盖同一路径；读端重复读取。 | `write-complete/v2` 为 65,536 字节；`reader-converged/v2` 在新窗口内；`reader-length/v2`、`reader-content/v2` 与 v2 一致。 |
+| 删除 | 写端删除；读端重复查询是否存在。 | `reader-delete-converged` 在新窗口内，`reader-deleted` 为不存在。 |
+
+**通过条件：**每次变更返回后各自开始计时，三段收敛检查及两版内容检查全部通过；旧内容持续到窗口结束判为 FAIL。
+
+### `data.unlink_recreate_visibility`：删除后同路径重建
+
+**目标：**确认读端预热旧对象后，写端删除并以同一路径创建新对象时，读端不会持续返回删除前的数据。
+
+**前提与参数：**同一文件系统的两个独立客户端 `writer`、`reader`；文件名 `payload`；v1、v2 各 64 KiB，由相同 seed 和不同版本号生成；收敛契约与窗口沿用其他双客户端场景。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 建立旧对象基线 | 写端写入 v1，读端读取并确认完整内容。 | 写入长度、读端收敛时间、长度和完整内容正确。 |
+| 删除旧对象 | 写端删除，读端查询路径。 | 读端在契约窗口内确认路径不存在。 |
+| 同路径重建 | 写端在相同路径写入 v2，读端重新读取。 | 读端在窗口内读到完整 v2；持续返回 v1 时报告为删除前旧版本。 |
+| 清理 | 写端删除 v2，读端查询路径。 | 读端在窗口内确认最终路径不存在。 |
+
+### `cache.remote_read`：远程缓存读取路径
+
+**目标：**确认单客户端直接读取的数据正确，并在一次可归因的测量窗口中观察到远程缓存命中。
+
+**前提与参数：**Managed `client` 使用远程缓存填充 Profile（`cache_store=none`、关闭本地缓存、开启 stage 和 `fill_group_cache`，指定缓存组）；文件名 `payload`；v1 为 64 KiB；计数器静默窗口默认 1 秒。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 写入 | 写入 v1。 | `write-complete`：写入 65,536 字节。 |
+| 预热 | 使用直接读取读出 v1。 | `warm-length`、`warm-content` 与 v1 一致；此步不单独判定缓存路径。 |
+| 静默 | 读取客户端 `.stats`，等待静默窗口，再读取一次。 | 计数器无背景变化，指标中的客户端版本保持一致。 |
+| 测量 | 再次直接读取 v1，随后读取 `.stats`。 | `read-length`、`read-content` 正确；`cache-path` 满足下文的远程缓存路径规则。 |
+| 删除 | 删除并查询文件。 | `deleted`：文件不存在。 |
+
+**通过条件：**内容和删除检查通过，测量窗口的远程字节与命中增加，miss 与本地加载不增加。
+
+### `cache.remote_read_fill_false`：关闭写入填充后的连续远程读取
+
+单客户端使用远程缓存组、`fill_group_cache=false` 和 CTO Profile 写入 64 KiB 新文件。写入前后采样客户端 `.stats`，要求远程组 cache 与 stage 写入字节不增加；首次和再次直接读取各自静默采样，均要求远程读取字节与命中增加、客户端 miss 和本地加载不增加。两次均完整校验内容，最后删除文件。指标缺失、版本变化或静默窗口有背景流量时为 INCONCLUSIVE。本用例不检查 S3 GET/PUT、服务端缓存占用或旧用例的 50 MiB 数据量。
+
+### `cache.local_disk_read`：本地磁盘缓存连续直接读取
+
+单客户端使用本地磁盘缓存 CTO Profile 写入 64 KiB 新文件。写入期间远程缓存填充和暂存字节不得增加。首次直接读要求本地缓存写入字节增加，第二次直接读要求本地缓存加载字节增加；两个独立窗口都要求远程读取字节不增加，并完整校验内容。指标缺失、计数器重置或静默窗口有背景流量时为 INCONCLUSIVE。本用例不检查 S3 GET/PUT，数据规模小于旧用例的 50 MiB。
+
+### `cache.local_disk_writeback_read`：本地磁盘缓存 writeback 写入及连续读取
+
+单客户端使用本地磁盘缓存 writeback Profile 写入 64 KiB 新文件。写入时本地 stage 字节必须增加，远程缓存填充和暂存字节不得增加。后台上传可能在读前加载 stage；用例最多等待 10 个静默窗口，指标稳定后才分别测量两次直接读取。每次要求本地加载字节增加、远程读取字节不增加，并校验完整内容。后台流量持续、指标缺失或计数器重置时为 INCONCLUSIVE。本用例不验证 S3 请求或上传完成；持久化与重启恢复由专门的双客户端用例验证。
+
+### `cache.local_stage_remote_fill_false_cto_read`：本地 stage、远程缓存 fill=false CTO 连续读取
+
+单客户端使用本地磁盘 stage、关闭本地 cache 读取、关闭写入填充、指定远程缓存组的 CTO Profile 写入 64 KiB 新文件。写入时本地 stage/cache 和远程组 cache/put 字节都不得增加。两次直接读取分别静默采样，要求远程读取字节与客户端命中增加，本地加载和客户端 miss 不增加，并完整校验内容。客户端命中不能区分缓存节点内部命中与内部回源；本用例不检查 S3 请求或服务端缓存占用。
+
+### `cache.local_stage_remote_fill_false_writeback_read`：本地 stage、远程缓存 fill=false writeback 路径切换
+
+单客户端使用本地 stage、关闭本地 cache 读取、关闭写入填充的 writeback Profile 写入 64 KiB 新文件。写入必须增加本地 stage 字节且不填充远程组；首读指标静默后必须产生本地加载且无远程读取。等待 stage 块两次为零后，通过专属客户端端口的 HTTP API 清理本地缓存，要求 `used_bytes` 从非零降至零并恢复过期参数。第二次直接读取必须产生远程字节与客户端命中，且不再有本地加载。两次都校验完整内容。客户端命中不能区分远程节点内部命中与回源，也不证明 S3 请求次数。
+
+### `cache.local_stage_remote_fill_true_cto_read`：本地 stage、远程缓存 fill=true CTO 连续读取
+
+单客户端使用本地磁盘 stage、关闭本地 cache 读取、开启远程组写入填充的 CTO Profile 写入 64 KiB 新文件。写入时远程组 cache 字节必须增加，本地 stage/cache 与远程组 put 字节不得增加。两次直接读取分别静默采样，要求远程读取字节与客户端命中增加、本地加载和客户端 miss 不增加，并校验完整内容。客户端命中不能证明缓存节点内部命中，也不检查 S3 请求或缓存节点占用。
+
+### `cache.local_stage_remote_fill_true_writeback_read`：本地 stage、远程缓存 fill=true writeback 三次读取
+
+单客户端以 fill=true writeback Profile 写入 64 KiB 新文件。写入增加本地 stage 字节，不向远程组 cache/put 填充；清理前连续两次直接读取均须从本地缓存加载。等待 stage 块两次为零后，经专属客户端 API 清理本地缓存，确认占用从非零降为零且参数恢复。第三次直接读取须走远程组，不能再走本地缓存。逐次校验完整内容；不证明 S3 请求次数或远程节点内部命中。
+
+### `data.remote_cache_overwrite_visibility`：远程缓存覆盖写可见性
+
+**目标：**确认独立读端在覆盖写后看到新版完整内容，且随后一次直接读取具有远程缓存命中证据。
+
+**前提与参数：**同一文件系统的两个独立 Managed 客户端；`reader` 使用远程缓存填充 Profile，`writer` 的 Profile 由 YAML 组指定；当前 40 集群组的写端不选缓存组。文件名 `payload`；v1、v2 各 64 KiB；收敛窗口最多 10 秒，计数器静默窗口默认 1 秒。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 发布 v1 | 写端写入 v1；读端重复直接读取。 | `write-complete/v1` 为 65,536 字节；`reader-converged/v1` 在窗口内；`reader-length/v1`、`reader-content/v1` 与 v1 一致。 |
+| 覆盖为 v2 | 写端覆盖同一路径；读端重复直接读取。 | `write-complete/v2` 为 65,536 字节；`reader-converged/v2` 在新窗口内；`reader-length/v2`、`reader-content/v2` 与 v2 一致，不能持续读到 v1。 |
+| 静默与测量 | 读端计数器静默后，再直接读取一次 v2。 | `cache-read-length`、`cache-read-content` 正确；`cache-path` 满足下文的远程缓存路径规则。 |
+| 删除 | 写端删除；读端重复查询是否存在。 | `reader-delete-converged` 在新窗口内，`reader-deleted` 为不存在。 |
+
+**通过条件：**两版内容、三个收敛窗口、远程缓存路径和删除检查全部通过。
+
+### `data.remote_shared_cache_overwrite_visibility`：双端共用远程缓存组的覆盖写
+
+**目标：**确认读端确实从共享远程缓存读过 v1 后，写端覆盖同一路径不会让读端持续看到旧版，并验证 v2 的远程缓存路径。
+
+**前提与参数：**同一文件系统的两个独立 Managed 客户端 `writer`、`reader` 都使用远程缓存填充 Profile，且两个 Profile 引用同一个借用缓存组；当前 40 集群组借用 `client-gn-auto`。文件名 `payload`；v1、v2 各 64 KiB；每次变更的收敛窗口最多 10 秒，两段指标测量各有默认 1 秒静默窗口。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 建立 v1 基线 | 写端发布 v1，读端直接读取至内容收敛。 | `write-complete/v1`、`reader-converged/v1`、`reader-length/v1`、`reader-content/v1` 全部通过。 |
+| 测量旧版路径 | 读端等待计数器静默，再直接读取 v1。 | `cache-read-length/v1`、`cache-read-content/v1` 正确；`cache-path/v1` 为远程缓存命中，证据写入 `cache_path_baseline`。 |
+| 覆盖为 v2 | 写端覆盖同一路径，读端直接读取至内容收敛。 | `write-complete/v2`、`reader-converged/v2`、`reader-length/v2`、`reader-content/v2` 全部通过；不能持续返回 v1。 |
+| 测量新版路径 | 读端等待新的静默窗口，再直接读取 v2。 | `cache-read-length`、`cache-read-content` 正确；`cache-path` 为远程缓存命中，证据写入 `cache_path`。 |
+| 删除 | 写端删除，读端重复查询是否存在。 | `reader-delete-converged` 在窗口内，`reader-deleted` 为不存在。 |
+
+**通过条件：**两版内容与删除均在窗口内收敛，两次测量的远程字节和命中均增加、miss 与本地加载均不增加。任一测量指标缺失、受背景流量干扰或没有可归因读取时为 INCONCLUSIVE；内容持续陈旧或有效指标显示 miss／本地加载时为 FAIL。此用例仍使用 64 KiB，未覆盖旧项目的 4 MiB 数据量。
+
+### `meta.negative_dentry_create_publish`：负目录项预热后直接创建
+
+reader 先 `stat published` 并确认 ENOENT；writer 直接创建、写入并关闭 1 MiB 文件。reader 按组契约逐轮重新执行 `stat`、`readdir` 和 `open/read`，同轮核对文件类型、权限、大小、目录清单与完整内容。随后 writer 删除文件，reader 确认路径消失。正常 `WriteFile` 返回代表文件已关闭；本场景不验证 `fsync` 或重挂载持久性。默认元数据缓存与关闭元数据缓存两组在 40 集群独立运行均通过，但默认组删除后的路径消失约需 9.16 秒，接近 10 秒窗口。
+
+### `meta.negative_dentry_rename_publish`：负目录项预热后改名发布
+
+**目标：**读端先对不存在的 `published` 执行 stat，确认 ENOENT；写端创建并通过 rename 发布文件后，读端按一致性契约看到正确的目录项、属性和全部内容。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 负查询预热 | reader stat `published`。 | 返回 ENOENT，报告保留负查询观察。 |
+| 准备数据 | writer 创建 `staging`，写入 64 KiB 确定性内容并 stat。 | 完整写入、普通文件，记录源权限。 |
+| 改名发布 | writer rename `staging` 为 `published`，reader 检查。 | 旧名消失，新名存在；大小、权限、目录清单、读取长度与完整内容均正确。 |
+| 清理 | writer 删除目标，reader 查询。 | 按相同契约确认目标消失。 |
+
+stat 返回 ENOENT 仅证明预热了不存在查询，不能证明内部启用了负目录项缓存。本用例检查 rename 返回后的可见性，不证明并发原子性。参考场景为 `dfs_negative_dentry_rename_publish_multiclient.yaml`；当前使用平级文件名与环境 Profile，不等同于参考用例全部禁用缓存和 180 秒窗口。
+
+### `data.append_visibility`：跨客户端追加写入可见性
+
+YAML 列出用途、步骤和 15 项检查；Go handler 通过独立 writer/reader actor 执行。writer 对自有 `payload` 使用真正的 `O_APPEND`，读端的基线读取只是预热，不证明内部缓存命中。
+
+| 阶段 | writer | reader 判定 |
+| --- | --- | --- |
+| baseline | 写入并关闭 64 KiB 基线 | 同轮 stat 与完整读取，大小、长度、内容均为基线 |
+| append | 用 `O_APPEND` 追加并关闭 96 KiB | 同轮确认 160 KiB 大小和长度、旧 64 KiB 前缀、新 96 KiB 尾部及完整内容 |
+| cleanup | 删除文件 | 同轮 stat 和 read 均返回 ENOENT |
+
+### `data.truncate_append_visibility`：截断重写后追加的跨客户端可见性
+
+writer 发布 64 KiB 基线后截断至零，reader 在重写前先证实文件为空；writer 再重写 32 KiB，以真实 `O_APPEND` 追加 16 KiB。独立 reader 在每次写端操作后，同轮核对 `stat`、完整读取、重写后旧尾部消失及最终追加位置；删除后确认 `stat` 和读取均返回 ENOENT。共 25 项检查。此用例沿用现有安全边界，只有 writer 修改文件，不等同于参考用例中两个客户端轮流写同一个文件。
+
+### `meta.directory_tree_rename_visibility`：目录树改名与子路径可见性
+
+由 YAML 描述设计、Go handler 执行，两个独立客户端挂载同一文件系统。测试只操作 actor 自有目录和文件，不提供递归删除外来对象的能力。
+
+| 阶段 | 写端步骤 | 读端判定 |
+| --- | --- | --- |
+| baseline | 创建 old-tree、left、right；写入 root.bin 4 KiB、left/data.bin 8 KiB、right/data.bin 12 KiB | 六个路径类型/权限正确，三个文件大小/长度/完整内容正确，四个目录清单精确匹配，new-tree 不存在 |
+| rename | old-tree → new-tree，不覆盖已有目标 | 六个旧路径 stat、三个旧文件读取、三个旧目录列举均 ENOENT；新树结构、属性和完整内容保持正确 |
+| cleanup | 删除三个文件，再由深到浅删除三个空目录 | 十二个新旧路径均不存在，六个文件无法打开，实例根目录为空 |
+
+31 项检查。每文件独立校验长度和内容；`directory_entries` 保存实际目录清单（空列表不同于不存在目录），`path_mismatches` 保存具体异常路径。限时收敛要求同轮全部条件成立；同轮是顺序查询，不是原子快照。预热不证明内部缓存命中，不覆盖分页、并发改名、持有旧目录 FD 或故障恢复。
+
+helper 协议当前为 12/r10，旧版本握手拒绝；已有单层文件场景兼容。子路径逐分量 no-follow 解析，写端目录所有权与身份必须匹配；目录改名后所有后代的所有权索引迁移，身份不确定时保留现场。失败用例的数据可能按 runner 策略保留，不能将客户端回收等同于数据已清理。
+
+### `meta.batch_namespace_visibility`：批量目录集合一致性
+
+**目标：**32 个不同内容的 4 KiB 文件建立基线后，写端改名其中 16 个、删除另 16 个；读端按契约看到精确的新目录集合、所有原始路径消失及剩余文件属性和完整内容正确。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 基线 | 创建 original-00 至 original-31。 | 精确目录集合、每个文件的存在性、大小、权限、长度和完整内容。 |
+| 批量变更 | 前 16 个改名为 new-00 至 new-15，删除后 16 个。 | 同轮顺序检查 32 个原始路径不存在，目录恰有 16 个新名，逐文件属性和内容正确，无遗漏、重复或多余项。 |
+| 清理 | 删除剩余 16 个文件。 | 所有原始及新路径不存在，目录清单为空。 |
+
+**通过条件：**24 项聚合检查全部通过。聚合结果内部逐文件检查，不能通过不同文件的大小相互抵消；内容按固定路径顺序比较，并要求每个文件读取长度正确。报告 `path_mismatches` 指出不一致路径与类型，`names` 保留每轮实际目录集合。
+
+参考 `dfs_single_dir_create_unlink_rename_mix_multiclient.yaml`，但本版只有一轮顺序批量变更，检查变更结束后的收敛，不宣称覆盖参考用例的并发扫描、128 个初始文件、300 轮操作或目录分页。
+
+### `meta.rename_recreate_old_visibility`：改名后旧路径重建
+
+**目标：**读端预热 old=v1，写端改名为 new 后在 old 创建不同内容和长度的 v2，读端必须看到 old=v2、new=v1，不能串读。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 基线 | writer 创建 old=v1（64 KiB），reader 读取并 stat/readdir。 | 属性、长度、完整内容正确，目录只含 old。 |
+| 改名 | writer rename old→new。 | 同轮观察确认 old 消失，new 的属性及 v1 内容正确，目录只含 new。 |
+| 重建 | writer 在 old 写入 v2（96 KiB）。 | 同轮观察 old=v2、new=v1，属性、长度、完整内容和目录清单均正确。 |
+| 清理 | writer 删除两个文件。 | 两个路径均不存在，目录清单为空。 |
+
+**通过条件：**40 项检查全部通过。所有跨客户端观察固定采用 10 秒最终一致性边界。报告的每个阶段与路径都有独立观察记录；同轮检查是顺序查询，不是原子快照。不验证 inode 身份、持有的文件描述符或实际缓存命中路径。
+
+参考 `local_cache_consistency_rename_recreate_old.yaml`；当前扩展为双客户端 64/96 KiB，参考场景为单客户端 6/4 MiB，二者不等价。
+
+### `meta.rename_visibility`：双端改名与元数据可见性
+
+**目标：**验证改名后读端看到的新旧路径、目录清单、属性及文件内容一致。
+
+**前提与参数：**两个独立的 `writer`、`reader` 客户端；文件 `old` 的内容为 seed 生成的 64 KiB，改名后的路径为 `new`；组的 `consistency_contract` 指定观察契约。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 建立基线 | 写端创建 `old` 并读取其属性；读端重新打开并执行 stat、readdir。 | 完整内容、长度、属性大小、文件类型和权限与写端一致，目录清单为 `[old]`。 |
+| 改名 | 写端将 `old` 改为 `new`；读端按契约重复观察。 | 旧路径不存在；新路径大小与内容正确、权限与基线一致，目录清单为 `[new]`。 |
+| 删除 | 写端删除 `new`；读端按契约查询。 | 新路径不存在。 |
+
+**通过条件：**17 项必要检查全部通过。任何必需观察超时仍错误为 FAIL。
+
+### `meta.rename_overwrite_atomicity`：并发覆盖最终一致性
+
+writer 先创建 1 MiB 目标文件，再连续 200 次写入完整暂存文件并以 `rename` 覆盖目标。独立 reader 在覆盖循环期间反复重新打开并读取目标；窗口内缺失或混合内容只记录。循环结束后在 10 秒边界校验最后完整版本。
+
+### `meta.remote_cache_rename_overwrite_atomicity`：远程缓存下并发覆盖最终一致性
+
+沿用上述 200 轮 × 1 MiB 的并发采样与最终完整性检查。最终版本可见后，读端等待计数器静默，再直接读取目标并核对完整内容；只有远程读取字节与命中增加、miss 与本地加载不增加时，`cache-path` 才通过。缓存计数器缺失或静默窗口有背景流量时为 INCONCLUSIVE。40 集群的[实测记录](../../docs/40-rename-overwrite-path-and-writeback-remount-validation.md)包含原始计数器快照。
+
+### `data.truncate_visibility`：双端大文件截断可见性
+
+**目标：**验证读端对大文件截断后的大小、保留数据和文件尾部 EOF 的观察。
+
+**前提与参数：**两个独立客户端；初始文件 4 MiB，写端截断至 1 MiB+1 字节，跨越 64 KiB 传输块边界。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 发布基线 | 写端写入 4 MiB，读端重新打开读取。 | 完整 4 MiB 内容与长度正确。 |
+| 截断 | 写端截断；读端重新打开读取并 stat。 | 大小与读取长度均为 1 MiB+1，内容等于原文件前缀，读取在该位置结束。 |
+| 删除 | 写端删除；读端按契约查询。 | 文件不存在。 |
+
+**通过条件：**11 项必要检查全部通过。
+
+### `data.truncate_extend_zero_fill`：双端扩展零填充
+
+**目标：**验证写端扩展文件后，独立读端看到原内容保持不变，新增区域全部为零，文件大小与 EOF 正确。
+
+**前提与参数：**两个独立客户端；写端先写入 seed 确定的 1 MiB 内容，再将同一文件扩展至 8 MiB。组的 `consistency_contract` 固定为 `final-consistency`。
+
+| 步骤 | 操作 | 验证 |
+| --- | --- | --- |
+| 发布基线 | 写端写入 1 MiB，读端重新打开读取。 | 写入字节数、基线收敛时间、读取长度与完整内容正确。 |
+| 扩展 | 写端 `truncate` 至 8 MiB；读端重新打开读取并 `stat`。 | 读取长度与属性大小均为 8 MiB；原 1 MiB 前缀不变，新增 7 MiB 逐字节为零，读取在 8 MiB 处结束。 |
+| 删除 | 写端删除文件，读端按契约查询。 | 文件不可见。 |
+
+**通过条件：**13 项必要检查全部通过。报告保留每次读取的长度与摘要、属性存在性和大小观察。执行器单次高层读取上限为 16 MiB，可识别 8 MiB 之后出现多余字节的 EOF 错误。
+
+## 判定与证据
+
+- `definitions/` 中 YAML 的 `steps[].checks` 列出必须出现且通过的检查项，缺项不能得到 PASS。报告的 `Checks` 给出每项检查结果，`CachePath` 保存远程缓存路径证据；已验证字节数仅作为统计信息。
+- `data.overwrite_visibility` 和 `data.remote_cache_overwrite_visibility` 使用两个独立挂载、指向同一文件系统的 writer/reader。旧版本、长度错误或删除后持续可见超过窗口，判为 FAIL。单客户端用例不能证明跨客户端一致性。
+- 三个远程缓存用例通过读端 `.stats` 的计数器增量判断测量窗口：远程读取字节和命中数都增加，miss 与本地 cache load 不增加，才判定缓存路径 PASS。内容不正确或观测到本地加载、远程 miss 为 FAIL；指标缺失、计数器重置、静默窗口内有背景流量、没有可归因的远程读取，或不支持直接读取时为 INCONCLUSIVE。缓存客户端计数器不能证明服务端从未回源。
+- 执行前的配置、缓存组和挂载身份检查由 `internal/config`、`internal/runner` 负责；用例代码只描述文件操作与断言。执行出错的分类与资源清理记录由 runner 和报告层完成。
+
+远程缓存路径的测量项对应旧用例 `verify` 的作用。当前实现读取客户端 `.stats`，记录静默前、静默后、测量前、测量后四个快照；测量前与静默后使用同一快照。测量窗口的增量要求如下：
+
+| `.stats` 指标 | 测量窗口增量 | 含义 |
+| --- | --- | --- |
+| `dingofs_remote_cache_cluster_range_total_bytes` | 大于 0 | 发生远程缓存读取。 |
+| `dingofs_remote_cache_hit_count` | 大于 0 | 观察到远程缓存命中。 |
+| `dingofs_remote_cache_miss_count` | 等于 0 | 本次测量没有远程缓存 miss。 |
+| `dingofs_disk_cache_group_load_total_bytes` | 等于 0 | 本次测量没有本地缓存加载。 |
+
+静默窗口内上述四项都应无变化，且所有快照的 `dingo_version` 一致。报告中的 `CachePath` 保存四个快照、增量、命中率和 PASS／FAIL／INCONCLUSIVE 理由；指标必须同时满足，单看命中率 100% 不足以判定 PASS。
+
+## 与旧项目用例的关系
+
+设计时参考了 `/mnt/disk3/sun-ai/auto/dingofs-integration-test/testcases/client_test_cases/` 下的用例描述。下表是场景来源和差异，不表示新旧用例等价，也不沿用旧用例 ID 作为当前报告 ID。
+
+| 当前用例 | 参考的旧用例 | 当前实现与旧描述的主要差异 |
+| --- | --- | --- |
+| `fs.smoke` | `smoke/rw_basic_1m.yaml`（`TC-CLIENT-SMOKE-004`） | 旧用例写读 1 MiB 并在步骤中挂载、卸载；当前写读 64 KiB，客户端生命周期由 runner 管理。 |
+| `data.overwrite` | `verify_client/cache/consistency/local_cache_consistency_overwrite.yaml`（`TC-CLIENT-CACHE-CONSISTENCY-001`） | 旧用例针对本地缓存预热后的 8 MiB 覆盖写，检查缓存路径；当前只检查同一路径两版各 64 KiB 的内容与长度，缓存配置由 YAML 组选择，不断言本地缓存路径。 |
+| `data.append_visibility` | `verify_client/cache/consistency/local_cache_consistency_append.yaml` | 当前验证两个独立客户端的 64 KiB 基线和 96 KiB 真实追加，以及内容/元数据/删除可见性；不检查本地缓存路径或命中。 |
+| `data.truncate_append_visibility` | `dfs_scenarios/consistency/file_operation_consistency/dfs_truncate_append_cross_client_consistency_multiclient.yaml` | 当前 writer 独自完成截断、重写和追加，reader 负责跨客户端验证；不覆盖旧用例两个客户端轮流修改同一文件，也不等同于旧用例的无缓存/direct I/O 挂载。 |
+| `data.overwrite_visibility` | `dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_cross_client_overwrite_only_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-025-OVERWRITE`） | 旧用例使用两个无缓存客户端和 4 MiB 文件；当前使用两个独立客户端、64 KiB 文件，按配置的窗口检查 v1、v2 和删除可见性。客户端参数由 YAML 组选择。 |
+| `cache.remote_read` | `verify_client/cache/mode/remote_only_fill_true_cto.yaml`（`TC-CLIENT-CACHE-010`） | 旧用例写 50 MiB，检查缓存节点占用、对象存储和远程缓存指标；当前写 64 KiB，检查直接读取的内容及客户端 `.stats` 的远程读取、命中、miss 和本地加载增量，不证明服务端未回源。 |
+| `data.remote_cache_overwrite_visibility` | `dfs_scenarios/consistency/cache_consistency/remote_cache/dfs_remote_cache_cross_client_overwrite_only_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-026-OVERWRITE`） | 此变体的写端不选缓存组，读端选缓存组，使用 64 KiB，并测量读端对 v2 的一次远程缓存命中。 |
+| `data.remote_shared_cache_overwrite_visibility` | 同上 | 两端共用缓存组，分别测量读端 v1 基线和 v2 路径；数据量仍是 64 KiB，而旧用例为 4 MiB。 |
+| `meta.rename_visibility` | `dfs_scenarios/consistency/path_consistency/dfs_rename_namespace_atomicity_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-015`） | 当前只执行一次文件改名，检查最终的旧名、新名、stat、readdir 和内容；旧用例还覆盖文件与目录的反复改名及并发观察。 |
+| `data.truncate_visibility` | `dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_cross_client_truncate_only_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-025-TRUNCATE`） | 当前将 4 MiB 截断到 1 MiB+1，观察窗口最多 10 秒；旧用例为 4 MiB 到 1 MiB、最多 300 秒，并显式关闭更多客户端目录项、属性和数据缓存参数。40 集群当前使用的 `cache-mode-no-cache` Profile 不等同于旧用例的无缓存挂载。 |
+| `data.truncate_extend_zero_fill` | `dfs_scenarios/consistency/data_visibility/dfs_truncate_extend_zero_fill_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-TRUNCATE-EXTEND-001`） | 保留旧用例 1 MiB→8 MiB 和新增区域全零的目标；当前 40 集群使用 `cache-mode-no-cache` Profile，最多 10 秒收敛，不等同于旧用例的无缓存/direct I/O 挂载和 180 秒超时。 |
+
+当前已注册首批 rename 和 truncate 用例，但它们只覆盖上文列出的单文件动作；旧项目中的重建文件、三客户端冷热读、重新挂载和其他组合场景仍待实现。后续新增用例应先选定旧用例的目标行为，再明确当前数据量、客户端 Profile、收敛窗口和可观察的证据，避免只复用旧名称而改变验证含义。
+
+新增用例时，在 `definitions/` 添加描述用途、角色、前提、参数、步骤与验证标准的 YAML，在本目录实现 Go handler 并添加对应的 `*_test.go`，在 `registry.go` 注册同一 ID 的 handler 与执行要求，再在目标 Group 的 `cases` 或 `case_sets` 中选用。必需检查项由 YAML 的 `steps[].checks` 提供，handler 根据参数构造独立预期值并逐项校验；最后重新生成 `docs/generated/case-catalog.md` 并更新此设计说明。
+
+### `data.multi_reader_visibility`：多个独立读端可见性
+
+组内至少包含 `writer`、`reader`、`reader2`，可继续增加连续编号的 `reader3..readerN`。writer 发布同一份由 seed 确定的 64 KiB 内容并关闭文件，所有读端从同一发布时间起并发验证完整内容和收敛时间，各自在共同的 10 秒边界执行最终观察。报告按角色保留观测，`all-readers-content` 汇总每个读端的完整内容检查，报告仅统计实际通过的内容检查所验证的字节数。此用例不重启客户端；原有双端用例仍只使用 writer 和 reader。
+
+客户端要求由 Go 注册固定：无客户端、单客户端、writer/reader 或 writer 加多个 reader。多读端用例声明最少读端数，执行时覆盖 Group 中全部连续编号的 reader。Group 配置仍负责实际端点与 Profile；独立挂载和同一文件系统关系继续在准备阶段校验。`cases show` 的文本及 JSON 展示注册要求，YAML 导出只包含可重新加载的用例定义。

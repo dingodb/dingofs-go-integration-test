@@ -1,0 +1,24 @@
+version: 1
+id: meta.batch_namespace_visibility
+name: 批量创建改名删除后的目录集合一致性
+description: writer 按 file_count 和 file_size 创建不同内容的文件，改名前 rename_count 个并删除剩余文件；reader 验证精确目录集合、旧路径消失、剩余文件属性与完整内容一致。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [inode-attr, dentry-namespace, readdir]
+tags: [multi-client, batch, readdir, rename, unlink, metadata]
+parameters: {file_count: "32", file_size: 4KiB, rename_count: "16"}
+design: {mutation: rename-first-N-and-delete-remaining, source_pattern: original-NN, destination_pattern: new-NN}
+steps:
+  - id: baseline
+    description: 按 file_count 顺序创建 original-NN 文件，各写入 file_size 指定大小的不同数据；reader 同轮按固定路径顺序逐个验证属性、长度、完整内容和精确目录集合，不得遗漏、重复或出现多余项。
+    checks: [baseline/write-complete, baseline/writer-regular, baseline/converged, baseline/directory, baseline/paths, baseline/sizes, baseline/modes, baseline/open, baseline/lengths, baseline/content]
+  - id: mutate
+    description: 将前 rename_count 个 original-NN 改名为 new-NN，删除剩余文件；reader 检查全部旧路径不存在、目录精确匹配新名且无重复，每个新文件的属性、长度和完整内容正确。
+    checks: [mutate/rename-complete, mutate/unlink-complete, mutate/converged, mutate/directory, mutate/paths, mutate/sizes, mutate/modes, mutate/open, mutate/lengths, mutate/content]
+  - id: cleanup
+    description: 删除所有剩余文件，reader 同轮确认所有原始及新路径均不存在、目录清单为空。
+    checks: [cleanup/unlink-complete, cleanup/converged, cleanup/directory, cleanup/paths]
+limitations:
+  - 只检查顺序批量变更结束后的收敛，不覆盖并发扫描、目录分页或目录树。
+  - 同一轮的路径检查是顺序查询，不是原子快照；预热不证明实际缓存命中。
+  - 参考项目是 128 个初始文件和 300 轮并发混合变更，本用例为参数指定规模的一轮顺序变更，与之不等价。

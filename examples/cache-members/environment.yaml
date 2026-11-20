@@ -1,0 +1,30 @@
+# 职责：为正式 cache-member-lifecycle Suite 提供测试专用缓存节点池模板。
+# 配套入口：configs/suites/managed/cache-member-lifecycle.yaml；不借用常驻缓存节点。
+# 占位环境：替换 MDS、程序路径、测试专用端口和目录后才可 plan/run。
+# 使用已部署的 MDS，不配置客户端，不借用或修改现有缓存服务。
+environment:
+  id: cache-members-example
+  driver: dingofs
+  mds: [127.0.0.1:6700]
+  remote_cache:
+    isolated_pools:
+      member-tests:
+        cluster_id: example-dingofs
+        dingo_binary: /opt/dingofs/dingo
+        group_prefix: go-auto-cache
+        nodes:
+          slot1:
+            binary: /opt/dingofs/dingo-cache
+            work_root: /var/tmp/go-auto-cache/slot1
+            listen_ip: 127.0.0.1
+            listen_port: 51020
+          slot2:
+            binary: /opt/dingofs/dingo-cache
+            work_root: /var/tmp/go-auto-cache/slot2
+            listen_ip: 127.0.0.1
+            listen_port: 51021
+          slot3:
+            binary: /opt/dingofs/dingo-cache
+            work_root: /var/tmp/go-auto-cache/slot3
+            listen_ip: 127.0.0.1
+            listen_port: 51022

@@ -1,0 +1,55 @@
+# 临时验证：在 40 环境为本次 Group 动态创建文件系统，成功后自动回收。
+# 此临时验证配置按要求直接保存 S3 凭据；不要提交或复制到报告。
+version: 3
+environment:
+  id: cluster40
+  mode: managed
+  driver: dingofs
+  filesystem:
+    mode: create
+    name_prefix: go-auto-dynamic-fs
+    timeout: 60s
+    s3:
+      endpoint: http://s3.aurora.zetyun.cn:18082
+      bucket: dingofs
+      access_key: MM02JDCKZQA1SHYYX36O
+      secret_key: SkUwWXbCpCG2feDng5nSeSC5BAScBN01ls2cQYvy
+  mds:
+  - 10.220.32.42:26900
+  dingo_binary: /home/sunjj/.dingo/bin/dingo
+  clients:
+    settings:
+      binary: /home/sunjj/.dingo/components/dingo-client/main/dingo-client
+      work_root: /home/sunjj/dingofs-test/go-auto-dynamic-fs-smoke/work
+      runtime:
+        ports:
+          range: [12101, 12110]
+      lifecycle:
+        health_timeout: 60s
+        unmount_timeout: 10s
+        stop_timeout: 30s
+        cleanup_timeout: 5m
+    instances: {client1: {}}
+
+profiles:
+  test:no-cache:
+    cache_store: none
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+
+groups:
+  dynamic-filesystem-smoke:
+    clients:
+      client1:
+        profile: test:no-cache
+    cases:
+    - fs.smoke
+
+run:
+  output: /home/sunjj/dingofs-test/go-auto-dynamic-fs-smoke/results
+  timeout: 300s
+  seed: 1
+  jobs: 1
+  group_jobs: 1

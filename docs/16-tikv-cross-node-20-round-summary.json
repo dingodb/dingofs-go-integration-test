@@ -1,0 +1,249 @@
+{
+  "count": 20,
+  "passed": 20,
+  "failed": 0,
+  "test_subdir": "dingofs-test-qa",
+  "timeout": "60s",
+  "convergence_ms": {
+    "reader-converged/v1": {
+      "min": 10.411,
+      "median": 12.969,
+      "p95_nearest_rank": 14.879,
+      "max": 18.035
+    },
+    "reader-converged/v2": {
+      "min": 120.986,
+      "median": 123.949,
+      "p95_nearest_rank": 126.908,
+      "max": 128.804
+    },
+    "reader-delete-converged": {
+      "min": 624.961,
+      "median": 830.528,
+      "p95_nearest_rank": 834.54,
+      "max": 835.786
+    }
+  },
+  "runs": [
+    {
+      "round": 1,
+      "run_id": "164893b7ea289e18613e21a0eb9d6a2d",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/164893b7ea289e18613e21a0eb9d6a2d/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 18.034542,
+        "reader-converged/v2": 124.136003,
+        "reader-delete-converged": 831.137332
+      }
+    },
+    {
+      "round": 2,
+      "run_id": "266adc3a46c94535b23c6fdc725be1af",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/266adc3a46c94535b23c6fdc725be1af/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 13.963884,
+        "reader-converged/v2": 125.936755,
+        "reader-delete-converged": 729.503247
+      }
+    },
+    {
+      "round": 3,
+      "run_id": "a3db8232b8147f80550e8bf34b1b3641",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/a3db8232b8147f80550e8bf34b1b3641/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 14.523357,
+        "reader-converged/v2": 123.739574,
+        "reader-delete-converged": 832.7817
+      }
+    },
+    {
+      "round": 4,
+      "run_id": "6826144dd8ff2a1a83a9629ca9da7c35",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/6826144dd8ff2a1a83a9629ca9da7c35/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 12.269029,
+        "reader-converged/v2": 124.78186,
+        "reader-delete-converged": 830.175588
+      }
+    },
+    {
+      "round": 5,
+      "run_id": "d88fd1699e1f0f3cf6e4f9f490ad2314",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/d88fd1699e1f0f3cf6e4f9f490ad2314/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 14.398029,
+        "reader-converged/v2": 122.533126,
+        "reader-delete-converged": 829.128375
+      }
+    },
+    {
+      "round": 6,
+      "run_id": "1389748e0659a94bf0f99d6693794f64",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/1389748e0659a94bf0f99d6693794f64/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 12.920887,
+        "reader-converged/v2": 124.518155,
+        "reader-delete-converged": 730.487776
+      }
+    },
+    {
+      "round": 7,
+      "run_id": "9cc48749f38030a08604922b78f9c3e1",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/9cc48749f38030a08604922b78f9c3e1/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 14.879472,
+        "reader-converged/v2": 122.736581,
+        "reader-delete-converged": 730.344998
+      }
+    },
+    {
+      "round": 8,
+      "run_id": "6dfdb72f54301181f73a5d822817a092",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/6dfdb72f54301181f73a5d822817a092/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 12.03331,
+        "reader-converged/v2": 125.334273,
+        "reader-delete-converged": 831.360119
+      }
+    },
+    {
+      "round": 9,
+      "run_id": "105260d851d3563092b2906c6427c7fc",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/105260d851d3563092b2906c6427c7fc/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 12.449511,
+        "reader-converged/v2": 122.824586,
+        "reader-delete-converged": 727.592223
+      }
+    },
+    {
+      "round": 10,
+      "run_id": "41416888104ae969734ee86d0ee72426",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/41416888104ae969734ee86d0ee72426/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 13.791285,
+        "reader-converged/v2": 120.985707,
+        "reader-delete-converged": 832.554367
+      }
+    },
+    {
+      "round": 11,
+      "run_id": "beed8a328ed35be0e88402c895f887b1",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/beed8a328ed35be0e88402c895f887b1/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 11.17876,
+        "reader-converged/v2": 123.862015,
+        "reader-delete-converged": 624.960529
+      }
+    },
+    {
+      "round": 12,
+      "run_id": "014ce8fa9261afeda35941d82ff3a33d",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/014ce8fa9261afeda35941d82ff3a33d/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 13.016992,
+        "reader-converged/v2": 126.907693,
+        "reader-delete-converged": 835.785692
+      }
+    },
+    {
+      "round": 13,
+      "run_id": "2c1d01ac5749107ca2bd84f0ff10f1a5",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/2c1d01ac5749107ca2bd84f0ff10f1a5/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 11.358693,
+        "reader-converged/v2": 122.951032,
+        "reader-delete-converged": 831.384534
+      }
+    },
+    {
+      "round": 14,
+      "run_id": "676098e9d145d5f26ec0919e2106164b",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/676098e9d145d5f26ec0919e2106164b/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 10.798195,
+        "reader-converged/v2": 124.77495,
+        "reader-delete-converged": 834.275399
+      }
+    },
+    {
+      "round": 15,
+      "run_id": "88b2411ee5cfafc62b87a9055a9a63e4",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/88b2411ee5cfafc62b87a9055a9a63e4/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 13.047027,
+        "reader-converged/v2": 123.325865,
+        "reader-delete-converged": 830.879736
+      }
+    },
+    {
+      "round": 16,
+      "run_id": "109e8c949776c5392b517c92c883e3b0",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/109e8c949776c5392b517c92c883e3b0/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 14.091782,
+        "reader-converged/v2": 124.107918,
+        "reader-delete-converged": 829.695236
+      }
+    },
+    {
+      "round": 17,
+      "run_id": "934ae2998e93e4997847437ab8110a38",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/934ae2998e93e4997847437ab8110a38/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 11.620782,
+        "reader-converged/v2": 124.036708,
+        "reader-delete-converged": 729.840578
+      }
+    },
+    {
+      "round": 18,
+      "run_id": "19d8f46859c2cf9980099ecc5f880415",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/19d8f46859c2cf9980099ecc5f880415/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 10.411231,
+        "reader-converged/v2": 123.633128,
+        "reader-delete-converged": 833.929672
+      }
+    },
+    {
+      "round": 19,
+      "run_id": "dcb97fb147d4bb6e9c1957f6734af04b",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/dcb97fb147d4bb6e9c1957f6734af04b/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 14.296728,
+        "reader-converged/v2": 122.979288,
+        "reader-delete-converged": 834.540112
+      }
+    },
+    {
+      "round": 20,
+      "run_id": "00b87ad8a4ffbf9c96464954bbecc904",
+      "status": "PASS",
+      "report": "/tmp/dingofs-test-17-18-results/00b87ad8a4ffbf9c96464954bbecc904/report.json",
+      "durations_ms": {
+        "reader-converged/v1": 11.50891,
+        "reader-converged/v2": 128.803751,
+        "reader-delete-converged": 728.165541
+      }
+    }
+  ]
+}

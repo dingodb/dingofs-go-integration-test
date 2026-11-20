@@ -1,0 +1,29 @@
+version: 1
+id: data.close_to_open_overwrite_visibility
+name: 预热后 close 与 fsync+close 覆盖写一致性
+description: reader 预热旧版本后，writer 在同一路径依次 close 发布 v2、fsync+close 发布 v3；reader 10 秒边界重新打开须读取完整新版本。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr]
+tags: [multi-client, final-consistency, overwrite, fsync, metadata]
+parameters: {filename: payload, version_size: 1MiB}
+design: {versions: "3", final_consistency_boundary: 10s}
+steps:
+  - id: warm-v1
+    boundary: close-returned
+    description: 创建并关闭 v1；独立 reader 首次 open/read 后 stat，完整内容与两端 stat 大小须分别匹配 version_size，mtime 一致；在发布后的 10 秒边界启动最终观察，记录实际完成时间，以预热旧内容和元数据。
+    checks: [write-complete/v1, writer-size/v1, reader-converged/v1, reader-length/v1, reader-content/v1, reader-size/v1, reader-mtime/v1]
+  - id: close-v2
+    after: warm-v1
+    boundary: close-returned
+    description: 同路径覆盖为 v2，仅 close，不执行 fsync；reader 在 stat 前10 秒边界重新 open/read 须获得完整 v2，同轮核对两端大小分别等于 version_size、mtime 一致；在发布后的 10 秒边界启动最终观察，记录实际完成时间。
+    checks: [write-complete/v2, writer-size/v2, reader-converged/v2, reader-length/v2, reader-content/v2, reader-size/v2, reader-mtime/v2]
+  - id: sync-close-v3
+    after: close-v2
+    boundary: fsync-and-close-returned
+    description: 同路径覆盖为 v3，fsync 后显式关闭 FD；reader 10 秒边界重新打开须得到完整 v3，同轮核对两端大小分别等于 version_size、mtime 一致；在发布后的 10 秒边界启动最终观察，记录实际完成时间。
+    checks: [write-complete/v3, writer-size/v3, reader-converged/v3, reader-length/v3, reader-content/v3, reader-size/v3, reader-mtime/v3]
+limitations:
+  - 仅支持 final-consistency，发布后 10 秒边界验证最终状态。
+  - 预热证明客户端读取了旧版，不证明实际命中了某个内部缓存层；不验证崩溃持久性。
+  - 10 秒边界是有限观察，不能证明之后永久不回退；同轮读和 stat 不是原子快照。

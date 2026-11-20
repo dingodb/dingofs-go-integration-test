@@ -1,0 +1,26 @@
+version: 1
+id: data.disjoint_pwrite
+name: 双客户端不重叠定位写
+description: 两个独立客户端并发向同一文件的交错、不重叠 4 KiB 区段写入，校验完整摘要和每段内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr]
+tags: [multi-client, pwrite, concurrency]
+parameters: {filename: disjoint}
+steps:
+  - id: prepare
+    boundary: initial-file
+    description: writer 创建 32 KiB 初始文件。
+    checks: [initial-size]
+  - id: concurrent-write
+    after: prepare
+    boundary: both-clients-fsynced
+    description: writer 和 reader 各写四个不重叠区段。
+    checks: [write-count]
+  - id: verify
+    after: concurrent-write
+    boundary: reader-observed
+    description: 独立期望数据逐段比较并校验最终完整摘要。
+    checks: [final-digest, reader-converged, block-content]
+limitations:
+  - 不验证重叠写的冲突顺序。

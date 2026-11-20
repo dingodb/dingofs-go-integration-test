@@ -1,0 +1,35 @@
+{
+  "scope": "startup-observation-only",
+  "fields": [
+    "cache_store",
+    "enable_cache",
+    "enable_stage",
+    "fuse_attr_cache_timeout_s",
+    "fuse_entry_cache_timeout_s",
+    "fuse_enable_readdir_cache",
+    "vfs_meta_dentry_cache_ttl_s",
+    "vfs_meta_inode_attr_ttl_s"
+  ],
+  "observations": [
+    {
+      "run_id": "939d4f1a4890461a1141b7951b256358",
+      "role": "reader",
+      "flags": ["disk", "false", "false", "1", "1", "true", "10", "10"]
+    },
+    {
+      "run_id": "c179583dd8fc367cc831705ce709ea42",
+      "role": "reader",
+      "flags": ["disk", "false", "false", "0", "0", "false", "10", "10"]
+    },
+    {
+      "run_id": "850ce726d695b04585596c03157221dd",
+      "role": "writer",
+      "flags": ["disk", "false", "false", "1", "1", "true", "10", "10"]
+    },
+    {
+      "run_id": "850ce726d695b04585596c03157221dd",
+      "role": "reader",
+      "flags": ["disk", "false", "false", "0", "0", "false", "0", "0"]
+    }
+  ]
+}

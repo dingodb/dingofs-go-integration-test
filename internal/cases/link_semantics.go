@@ -1,0 +1,138 @@
+package cases
+
+import (
+	"context"
+	"dingofs-test/internal/check"
+	"dingofs-test/internal/executor"
+	"fmt"
+)
+
+type lstatClient interface {
+	Lstat(context.Context, string) (executor.FileMetadata, executor.OpResult, error)
+}
+
+func HardlinkInodeCoherence(ctx context.Context, c *CaseContext) error {
+	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
+		return fmt.Errorf("writer, reader and checks required")
+	}
+	linker, ok := c.Client.(LinkClient)
+	if !ok {
+		return fmt.Errorf("writer lacks hardlink capability")
+	}
+	readerMeta, ok := c.Reader.(lstatClient)
+	if !ok {
+		return fmt.Errorf("reader lacks lstat capability")
+	}
+	payload, err := check.Payload(c.Seed, "hardlink", 1, 0, c.paramSize("version_size", 4096))
+	if err != nil {
+		return err
+	}
+	written, e := c.Client.WriteFile(ctx, "source", payload)
+	if err = operation("publish hardlink source", written, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("source-published", true, written.Bytes == int64(len(payload))); err != nil {
+		return err
+	}
+	linked, e := linker.Link(ctx, "source", "alias")
+	if err = operation("create hardlink", linked, e); err != nil {
+		return err
+	}
+	if barrierErr := finalConsistencyBarrier(ctx, c, "link_semantics"); barrierErr != nil {
+		return barrierErr
+	}
+	if err = c.Checks.Bool("link-created", true, true); err != nil {
+		return err
+	}
+	source, sourceResult, e := readerMeta.Lstat(ctx, "source")
+	if err = operation("reader lstat source", sourceResult, e); err != nil {
+		return err
+	}
+	alias, aliasResult, e := readerMeta.Lstat(ctx, "alias")
+	if err = operation("reader lstat alias", aliasResult, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("same-inode", true, source.Inode != 0 && source.Inode == alias.Inode); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("nlink-two", true, source.Nlink == 2 && alias.Nlink == 2); err != nil {
+		return err
+	}
+	actual, read, e := c.Reader.ReadFile(ctx, "alias")
+	if err = operation("read hardlink alias", read, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Content("alias-content", payload, actual); err != nil {
+		return err
+	}
+	removed, e := c.Client.Remove(ctx, "source")
+	if err = operation("remove original link", removed, e); err != nil {
+		return err
+	}
+	if barrierErr := finalConsistencyBarrier(ctx, c, "link_semantics"); barrierErr != nil {
+		return barrierErr
+	}
+	actual, read, e = c.Reader.ReadFile(ctx, "alias")
+	if err = operation("read remaining link", read, e); err != nil {
+		return err
+	}
+	return c.Checks.Content("remaining-link", payload, actual)
+}
+
+func SymlinkSemantics(ctx context.Context, c *CaseContext) error {
+	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
+		return fmt.Errorf("writer, reader and checks required")
+	}
+	writer, ok := c.Client.(SymlinkClient)
+	if !ok {
+		return fmt.Errorf("writer lacks symlink capability")
+	}
+	reader, ok := c.Reader.(SymlinkClient)
+	if !ok {
+		return fmt.Errorf("reader lacks symlink capability")
+	}
+	payload := []byte("symlink-payload")
+	result, err := c.Client.WriteFile(ctx, "target", payload)
+	if err = operation("create symlink target", result, err); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("target-created", true, true); err != nil {
+		return err
+	}
+	result, e := writer.Symlink(ctx, "target", "symbolic")
+	if err = operation("create symlink", result, e); err != nil {
+		return err
+	}
+	if barrierErr := finalConsistencyBarrier(ctx, c, "link_semantics"); barrierErr != nil {
+		return barrierErr
+	}
+	if err = c.Checks.Bool("link-created", true, true); err != nil {
+		return err
+	}
+	target, result, e := reader.Readlink(ctx, "symbolic")
+	if err = operation("read symlink", result, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("readlink-target", true, target == "target"); err != nil {
+		return err
+	}
+	link, result, e := reader.Lstat(ctx, "symbolic")
+	if err = operation("lstat symlink", result, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("lstat-link", true, link.IsSymlink); err != nil {
+		return err
+	}
+	followed, result, e := reader.StatFollow(ctx, "symbolic")
+	if err = operation("stat symlink target", result, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("stat-target", true, !followed.IsSymlink && followed.Inode != 0); err != nil {
+		return err
+	}
+	actual, result, e := c.Reader.ReadFile(ctx, "symbolic")
+	if err = operation("read through symlink", result, e); err != nil {
+		return err
+	}
+	return c.Checks.Content("content-through-link", payload, actual)
+}

@@ -1,0 +1,10 @@
+version: 1
+id: dirstat.rename_accounting
+name: 目录统计重命名记账
+description: 验证重命名后的统计与递归结果一致。
+category: filesystem-function
+run_level: regression
+tags: [dirstat, rename]
+parameters: {}
+steps: [{id: stat, description: 验证重命名记账。, checks: [baseline, delta, reconciled]}]
+limitations: [需要目录统计控制能力。]

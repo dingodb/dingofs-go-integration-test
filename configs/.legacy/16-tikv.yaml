@@ -1,0 +1,37 @@
+# Source: auto/dingofs-integration-test/deployment/environments/16-tikv.yaml.
+# Test the existing node-16 TiKV client and its deployed client.conf.
+# Attached mode borrows the mount; it does not start, reconfigure or stop the client.
+# fs.smoke and data.overwrite require this mount to be writable.
+# The visibility group uses two clients on node 16; it is not a node 16 -> 17 test.
+version: 1
+environment:
+  mode: attached
+  driver: dingofs
+
+groups:
+  - name: existing-tikv-client
+    expected_mount: {source: "DingoFS:dingofs-main-auto", root: /}
+    test_subdir: "" # Mount root; change to an existing relative directory if needed.
+    clients:
+      primary: {mount: /home/sunjj/dingofs-tikv}
+    cases: [fs.smoke, data.overwrite]
+  - name: same-node-normal-rdma-visibility
+    expected_mount: {source: "DingoFS:dingofs-main-auto", root: /}
+    test_subdir: ""
+    consistency_window: 10s
+    clients:
+      writer: {mount: /home/sunjj/dingofs-tikv}
+      reader: {mount: /home/sunjj/dingofs-rdma-tikv}
+    cases: [data.overwrite_visibility]
+
+run:
+  output: /home/sunjj/dingofs-test/16-tikv/results
+  timeout: 60s
+  seed: 1
+  jobs: 1
+  group_jobs: 1
+  coverage: strict
+  coverage_version: 16-tikv-v1
+  required:
+    existing-tikv-client: [fs.smoke, data.overwrite]
+    same-node-normal-rdma-visibility: [data.overwrite_visibility]

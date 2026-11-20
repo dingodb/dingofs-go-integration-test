@@ -1,0 +1,10 @@
+{
+  "catalog_sha256": "a805b4468bb604d1157f7fd2622378d68fe622b4799f4a08ea1535342b487082",
+  "report_set_sha256": "83dcfa788fad86bb892fa9da05bd356db92684d5e5ad07b8ff9f7ea63a6c56f2",
+  "source_tree_sha256": "250d62dadd3010de2f2db054d4e99c68172bf90aacf431235b59eac81a1f9b08",
+  "program_sha256": "f3223870c8da5e4b6e69620c1a167a0c249f68bed702e708ff9ad3e6bb67639c",
+  "batch_sha256": "c71ad4c76540c7ad6b31ce8fc50d4171dac041e16146b8a48d906705b1cd1c6e",
+  "batch_source": "configs/suites/managed/cache-consistency.yaml",
+  "environment_path": "configs/environments/40-dingostore.yaml",
+  "batch_group_count": 15
+}

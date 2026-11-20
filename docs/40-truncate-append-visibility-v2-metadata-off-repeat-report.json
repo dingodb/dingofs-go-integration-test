@@ -1,0 +1,248 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "baebf300d93752fc6aca659e18d86552",
+  "Seed": 1,
+  "coverage_version": "40-truncate-append-visibility-v2",
+  "required": {
+    "truncate-append-reader-metadata-off": [
+      "data.truncate_append_visibility"
+    ]
+  },
+  "Cases": [
+    {
+      "ID": "data.truncate_append_visibility",
+      "GroupID": "truncate-append-reader-metadata-off",
+      "SessionID": "e9a2af306182237e4f10990a4b99bf3a",
+      "InstanceID": "aec0efb6cc9829a56d57e992b4115dd1",
+      "scenario_name": "截断重写后追加的跨客户端可见性",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "6c443018f2acbd721dc6c561cd112da49b60344faebe01b8cd333eb41ddc00fc",
+      "Status": "PASS",
+      "Required": [
+        "baseline/write-complete",
+        "baseline/converged",
+        "baseline/size",
+        "baseline/length",
+        "baseline/content",
+        "truncate/complete",
+        "truncate/converged",
+        "truncate/size",
+        "truncate/length",
+        "truncate/content",
+        "rewrite/write-complete",
+        "rewrite/converged",
+        "rewrite/size",
+        "rewrite/length",
+        "rewrite/content",
+        "append/write-complete",
+        "append/converged",
+        "append/size",
+        "append/length",
+        "append/prefix",
+        "append/suffix",
+        "append/content",
+        "cleanup/remove-complete",
+        "cleanup/converged",
+        "cleanup/absent"
+      ],
+      "Checks": [
+        {
+          "Key": "baseline/write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "baseline/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=28.078406ms"
+        },
+        {
+          "Key": "baseline/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "truncate/complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "truncate/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=9.495409ms"
+        },
+        {
+          "Key": "truncate/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "truncate/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "truncate/content",
+          "Passed": true,
+          "Detail": "content expected=0 actual=0"
+        },
+        {
+          "Key": "rewrite/write-complete",
+          "Passed": true,
+          "Detail": "expected=32768 actual=32768"
+        },
+        {
+          "Key": "rewrite/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=19.289326ms"
+        },
+        {
+          "Key": "rewrite/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rewrite/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rewrite/content",
+          "Passed": true,
+          "Detail": "content expected=32768 actual=32768"
+        },
+        {
+          "Key": "append/write-complete",
+          "Passed": true,
+          "Detail": "expected=16384 actual=16384"
+        },
+        {
+          "Key": "append/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=21.890769ms"
+        },
+        {
+          "Key": "append/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/prefix",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/suffix",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/content",
+          "Passed": true,
+          "Detail": "content expected=49152 actual=49152"
+        },
+        {
+          "Key": "cleanup/remove-complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "cleanup/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=9.930296ms"
+        },
+        {
+          "Key": "cleanup/absent",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 147456,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "baseline",
+          "attempt": 1,
+          "elapsed": 28298812,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "1cb11324dc04cbed1d1725e330b70c9654cb87794dedf571a376a6d33c5f7986",
+          "metadata_size": 65536
+        },
+        {
+          "phase": "truncate",
+          "attempt": 1,
+          "elapsed": 9496696,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "phase": "rewrite",
+          "attempt": 1,
+          "elapsed": 19397430,
+          "errno": 0,
+          "length": 32768,
+          "sha256": "b75c100e2a0142c276eb280117a3cfda0b779970c82c8b9f4de6e9efa67717d4",
+          "metadata_size": 32768
+        },
+        {
+          "phase": "append",
+          "attempt": 1,
+          "elapsed": 22056335,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "22646530d3d625b82a79614bcb5643b400036575b2a37f559ea1fee4d347e734",
+          "metadata_size": 49152
+        },
+        {
+          "phase": "cleanup",
+          "attempt": 1,
+          "elapsed": 9931531,
+          "errno": 2,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "truncate-append-reader-metadata-off",
+      "SessionID": "e9a2af306182237e4f10990a4b99bf3a",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/baebf300d93752fc6aca659e18d86552/e9a2af306182237e4f10990a4b99bf3a-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/baebf300d93752fc6aca659e18d86552",
+    "timeout": "5m0s",
+    "truncate-append-reader-metadata-off.consistency_contract": "bounded-convergence",
+    "truncate-append-reader-metadata-off.consistency_window": "10s",
+    "truncate-append-reader-metadata-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s"
+  }
+}

@@ -1,0 +1,10 @@
+version: 1
+id: quota.fs_inode_boundary
+name: 文件系统 inode 配额边界
+description: 设置 inode 配额并验证用量可查询及基线恢复。
+category: filesystem-function
+run_level: regression
+tags: [quota, inode]
+parameters: {}
+steps: [{id: quota, description: 验证 inode 配额。, checks: [limit-set, under-limit, equal-limit, over-limit, usage-visible, restored]}]
+limitations: [需要独占可变测试文件系统。]

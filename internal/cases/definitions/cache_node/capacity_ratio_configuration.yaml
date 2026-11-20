@@ -1,0 +1,21 @@
+version: 1
+id: cache_node.capacity_ratio_configuration
+name: 缓存容量比例配置
+description: 启动单个缓存成员，验证两个缓存目录的配置容量严格为一比二。
+category: cache-node
+run_level: regression
+tags: [cache-node, cache-disk, capacity-ratio]
+steps:
+  - id: initial-empty
+    actor: cache
+    description: 确认隔离缓存组初始为空。
+    checks: [initial-empty]
+  - id: initial-online
+    actor: cache
+    description: 启动缓存成员并确认在线。
+    checks: [initial-online]
+  - id: capacity-ratio
+    actor: cache
+    description: 验证两个目录的配置容量约分后严格为一比二。
+    checks: [two-cache-directories, capacity-ratio-1-to-2]
+limitations: [不验证运行时已用容量或 IO 分布比例。]

@@ -1,0 +1,2682 @@
+{
+  "Groups": {
+    "configs/suites/16-tikv.yaml/existing-tikv-client": {
+      "ID": "existing-tikv-client",
+      "Mode": "attached",
+      "Filesystem": "",
+      "ClientBinary": "",
+      "WorkRoot": "",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "DingoFS:dingofs-main-auto",
+      "ExpectedMountRoot": "/",
+      "TestSubdir": "",
+      "MDS": [],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "",
+          "Mount": "/home/sunjj/dingofs-tikv",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite"
+      ],
+      "Profiles": {},
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/16-tikv.yaml/node17-writer-node18-reader": {
+      "ID": "node17-writer-node18-reader",
+      "Mode": "attached",
+      "Filesystem": "",
+      "ClientBinary": "",
+      "WorkRoot": "",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "DingoFS:dingofs-stability-main16-3clients-4291",
+      "ExpectedMountRoot": "/",
+      "TestSubdir": "dingofs-test-qa",
+      "MDS": [],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "",
+          "Mount": "/home/sunjj/dingofs-tikv",
+          "Host": "sunjj@10.220.32.18",
+          "RemoteHelper": "/home/sunjj/dingofs-test/bin/dingofs-test-v5",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        },
+        {
+          "Role": "writer",
+          "Profile": "",
+          "Mount": "/home/sunjj/dingofs-tikv",
+          "Host": "sunjj@10.220.32.17",
+          "RemoteHelper": "/home/sunjj/dingofs-test/bin/dingofs-test-v5",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "data.overwrite_visibility"
+      ],
+      "Profiles": {},
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": true,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/16-tikv.yaml/same-node-normal-rdma-visibility": {
+      "ID": "same-node-normal-rdma-visibility",
+      "Mode": "attached",
+      "Filesystem": "",
+      "ClientBinary": "",
+      "WorkRoot": "",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "DingoFS:dingofs-main-auto",
+      "ExpectedMountRoot": "/",
+      "TestSubdir": "",
+      "MDS": [],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "",
+          "Mount": "/home/sunjj/dingofs-rdma-tikv",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        },
+        {
+          "Role": "writer",
+          "Profile": "",
+          "Mount": "/home/sunjj/dingofs-tikv",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "data.overwrite_visibility"
+      ],
+      "Profiles": {},
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-crash-recovery.yaml/crash-recovery-local-read": {
+      "ID": "crash-recovery-local-read",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-local-disk-cache-on-stage-off-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11404
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-local-disk-cache-on-stage-off-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11403
+        }
+      ],
+      "Cases": [
+        "data.fsync_crash_recovery"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-on-stage-off-cto": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": false,
+          "Writeback": false,
+          "FillGroupCache": null,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "close-to-open",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-crash-recovery.yaml/crash-recovery-no-cache": {
+      "ID": "crash-recovery-no-cache",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11402
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11401
+        }
+      ],
+      "Cases": [
+        "data.fsync_crash_recovery"
+      ],
+      "Profiles": {
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "close-to-open",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-crash-recovery.yaml/crash-recovery-remote-shared": {
+      "ID": "crash-recovery-remote-shared",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-remote-only-fill-true-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11406
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-remote-only-fill-true-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11405
+        }
+      ],
+      "Cases": [
+        "data.fsync_crash_recovery"
+      ],
+      "Profiles": {
+        "cache-mode-remote-only-fill-true-cto": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": true,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "close-to-open",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-crash-recovery.yaml/crash-recovery-writeback": {
+      "ID": "crash-recovery-writeback",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-local-disk-cache-writeback-default-suffix",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11408
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-local-disk-cache-writeback-default-suffix",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11407
+        }
+      ],
+      "Cases": [
+        "data.fsync_crash_recovery"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-writeback-default-suffix": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "close-to-open",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-baseline": {
+      "ID": "dual-baseline",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11136
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11135
+        }
+      ],
+      "Cases": [
+        "meta.rename_visibility",
+        "meta.negative_dentry_create_publish",
+        "data.truncate_visibility",
+        "data.truncate_extend_zero_fill",
+        "data.fsync_visibility",
+        "data.close_to_open_visibility",
+        "meta.single_dir_create_visibility",
+        "meta.deep_path_functionality",
+        "data.unlink_recreate_visibility",
+        "meta.rename_overwrite_atomicity",
+        "meta.negative_dentry_rename_publish",
+        "meta.rename_recreate_old_visibility",
+        "meta.batch_namespace_visibility",
+        "meta.directory_tree_rename_visibility",
+        "data.append_visibility",
+        "data.truncate_append_visibility"
+      ],
+      "Profiles": {
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-baseline-chunk-boundary": {
+      "ID": "dual-baseline-chunk-boundary",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11026
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11025
+        }
+      ],
+      "Cases": [
+        "data.chunk_boundary_partial_overwrite"
+      ],
+      "Profiles": {
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-baseline-remount": {
+      "ID": "dual-baseline-remount",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11036
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11035
+        }
+      ],
+      "Cases": [
+        "data.remount_persistence"
+      ],
+      "Profiles": {
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-local-read-on": {
+      "ID": "dual-local-read-on",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-local-disk-cache-on-stage-off-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11032
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-local-disk-cache-on-stage-off-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11031
+        }
+      ],
+      "Cases": [
+        "data.unlink_recreate_visibility",
+        "data.close_to_open_visibility",
+        "meta.rename_overwrite_atomicity"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-on-stage-off-cto": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": false,
+          "Writeback": false,
+          "FillGroupCache": null,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-reader-fuse-off": {
+      "ID": "dual-reader-fuse-off",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "metadata-cache-fuse-attr-entry-ttl-zero-readdir-off",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11144
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11143
+        }
+      ],
+      "Cases": [
+        "meta.negative_dentry_rename_publish"
+      ],
+      "Profiles": {
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "metadata-cache-fuse-attr-entry-ttl-zero-readdir-off": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": false,
+          "Writeback": false,
+          "FillGroupCache": null,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": 0,
+          "EntryCacheTimeoutS": 0,
+          "ReaddirCache": false,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-reader-vfs-dentry-off": {
+      "ID": "dual-reader-vfs-dentry-off",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "metadata-cache-vfs-dentry-ttl-zero",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11140
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11139
+        }
+      ],
+      "Cases": [
+        "meta.negative_dentry_rename_publish"
+      ],
+      "Profiles": {
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "metadata-cache-vfs-dentry-ttl-zero": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": false,
+          "Writeback": false,
+          "FillGroupCache": null,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": 0,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-reader-vfs-inode-off": {
+      "ID": "dual-reader-vfs-inode-off",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "metadata-cache-vfs-inode-attr-ttl-zero",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11142
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11141
+        }
+      ],
+      "Cases": [
+        "meta.negative_dentry_rename_publish"
+      ],
+      "Profiles": {
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "metadata-cache-vfs-inode-attr-ttl-zero": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": false,
+          "Writeback": false,
+          "FillGroupCache": null,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": 0
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-remote-reader": {
+      "ID": "dual-remote-reader",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-remote-only-fill-true-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11022
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11021
+        }
+      ],
+      "Cases": [
+        "data.overwrite_visibility",
+        "data.remote_cache_overwrite_visibility",
+        "data.unlink_recreate_visibility"
+      ],
+      "Profiles": {
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-remote-only-fill-true-cto": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": true,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-remote-shared": {
+      "ID": "dual-remote-shared",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-remote-only-fill-true-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11024
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-remote-only-fill-true-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11023
+        }
+      ],
+      "Cases": [
+        "data.remote_shared_cache_overwrite_visibility",
+        "data.close_to_open_visibility",
+        "meta.remote_cache_rename_overwrite_atomicity"
+      ],
+      "Profiles": {
+        "cache-mode-remote-only-fill-true-cto": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": true,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-writeback": {
+      "ID": "dual-writeback",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-local-disk-cache-writeback-default-suffix",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11046
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-local-disk-cache-writeback-default-suffix",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11045
+        }
+      ],
+      "Cases": [
+        "meta.rename_overwrite_atomicity",
+        "data.fsync_visibility",
+        "data.close_to_open_visibility"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-writeback-default-suffix": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-writeback-remote-persistence": {
+      "ID": "dual-writeback-remote-persistence",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-local-disk-cache-writeback-default-suffix",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11038
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-local-disk-cache-writeback-default-suffix",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11037
+        }
+      ],
+      "Cases": [
+        "data.writeback_remote_persistence"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-writeback-default-suffix": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-dual-client-modes.yaml/dual-writeback-restart-recovery": {
+      "ID": "dual-writeback-restart-recovery",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-local-disk-cache-writeback-default-suffix",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11044
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-local-disk-cache-writeback-default-suffix",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11043
+        }
+      ],
+      "Cases": [
+        "data.writeback_restart_recovery"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-writeback-default-suffix": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-local-disk-cache-cto": {
+      "ID": "cache-mode-local-disk-cache-cto",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-local-disk-cache-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.local_disk_read"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-cto": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-local-disk-cache-writeback": {
+      "ID": "cache-mode-local-disk-cache-writeback",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-local-disk-cache-writeback",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.local_disk_writeback_read"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-writeback": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": "",
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-local-stage-remote-fill-false-cto": {
+      "ID": "cache-mode-local-stage-remote-fill-false-cto",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-local-stage-remote-fill-false-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.local_stage_remote_fill_false_cto_read"
+      ],
+      "Profiles": {
+        "cache-mode-local-stage-remote-fill-false-cto": {
+          "CacheStore": "disk",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-local-stage-remote-fill-false-writeback": {
+      "ID": "cache-mode-local-stage-remote-fill-false-writeback",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-local-stage-remote-fill-false-writeback",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11505
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.local_stage_remote_fill_false_writeback_read"
+      ],
+      "Profiles": {
+        "cache-mode-local-stage-remote-fill-false-writeback": {
+          "CacheStore": "disk",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": "",
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-local-stage-remote-fill-true-cto": {
+      "ID": "cache-mode-local-stage-remote-fill-true-cto",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-local-stage-remote-fill-true-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.local_stage_remote_fill_true_cto_read"
+      ],
+      "Profiles": {
+        "cache-mode-local-stage-remote-fill-true-cto": {
+          "CacheStore": "disk",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": true,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-local-stage-remote-fill-true-writeback": {
+      "ID": "cache-mode-local-stage-remote-fill-true-writeback",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-local-stage-remote-fill-true-writeback",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11506
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.local_stage_remote_fill_true_writeback_read"
+      ],
+      "Profiles": {
+        "cache-mode-local-stage-remote-fill-true-writeback": {
+          "CacheStore": "disk",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": true,
+          "WritebackSuffix": "",
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-no-cache": {
+      "ID": "cache-mode-no-cache",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.no_cache_read"
+      ],
+      "Profiles": {
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-remote-only-fill-false-cto": {
+      "ID": "cache-mode-remote-only-fill-false-cto",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-remote-only-fill-false-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.remote_read_fill_false"
+      ],
+      "Profiles": {
+        "cache-mode-remote-only-fill-false-cto": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-remote-only-fill-false-writeback": {
+      "ID": "cache-mode-remote-only-fill-false-writeback",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-remote-only-fill-false-writeback",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.remote_writeback_read"
+      ],
+      "Profiles": {
+        "cache-mode-remote-only-fill-false-writeback": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": "",
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-remote-only-fill-true-cto": {
+      "ID": "cache-mode-remote-only-fill-true-cto",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-remote-only-fill-true-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.remote_read"
+      ],
+      "Profiles": {
+        "cache-mode-remote-only-fill-true-cto": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": true,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-single-client-modes.yaml/cache-mode-remote-only-fill-true-writeback": {
+      "ID": "cache-mode-remote-only-fill-true-writeback",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "cache-mode-remote-only-fill-true-writeback",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.remote_writeback_read"
+      ],
+      "Profiles": {
+        "cache-mode-remote-only-fill-true-writeback": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": true,
+          "WritebackSuffix": "",
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-strict-cto.yaml/strict-cto-local-read": {
+      "ID": "strict-cto-local-read",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-local-disk-cache-on-stage-off-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11204
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-local-disk-cache-on-stage-off-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11203
+        }
+      ],
+      "Cases": [
+        "data.close_to_open_visibility",
+        "data.close_to_open_overwrite_visibility",
+        "data.close_to_open_shrink_visibility",
+        "data.close_to_open_extend_visibility",
+        "data.close_to_open_append_visibility",
+        "data.close_to_open_chunk_visibility"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-on-stage-off-cto": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": false,
+          "Writeback": false,
+          "FillGroupCache": null,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "close-to-open",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-strict-cto.yaml/strict-cto-no-cache": {
+      "ID": "strict-cto-no-cache",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11202
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-no-cache",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11201
+        }
+      ],
+      "Cases": [
+        "data.close_to_open_visibility",
+        "data.close_to_open_overwrite_visibility",
+        "data.close_to_open_shrink_visibility",
+        "data.close_to_open_extend_visibility",
+        "data.close_to_open_append_visibility",
+        "data.close_to_open_chunk_visibility"
+      ],
+      "Profiles": {
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "close-to-open",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-strict-cto.yaml/strict-cto-remote-shared": {
+      "ID": "strict-cto-remote-shared",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-remote-only-fill-true-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11206
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-remote-only-fill-true-cto",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11205
+        }
+      ],
+      "Cases": [
+        "data.close_to_open_visibility",
+        "data.close_to_open_overwrite_visibility",
+        "data.close_to_open_shrink_visibility",
+        "data.close_to_open_extend_visibility",
+        "data.close_to_open_append_visibility",
+        "data.close_to_open_chunk_visibility"
+      ],
+      "Profiles": {
+        "cache-mode-remote-only-fill-true-cto": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": true,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "close-to-open",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "configs/suites/40-strict-cto.yaml/strict-cto-writeback": {
+      "ID": "strict-cto-writeback",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "cache-mode-local-disk-cache-writeback-default-suffix",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11208
+        },
+        {
+          "Role": "writer",
+          "Profile": "cache-mode-local-disk-cache-writeback-default-suffix",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11207
+        }
+      ],
+      "Cases": [
+        "data.close_to_open_visibility",
+        "data.close_to_open_overwrite_visibility",
+        "data.close_to_open_shrink_visibility",
+        "data.close_to_open_extend_visibility",
+        "data.close_to_open_append_visibility",
+        "data.close_to_open_chunk_visibility"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-writeback-default-suffix": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "close-to-open",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "examples/local-managed.yaml/local-read-off": {
+      "ID": "local-read-off",
+      "Mode": "managed",
+      "Filesystem": "testfs",
+      "ClientBinary": "/opt/dingofs/dingo-client",
+      "WorkRoot": "/var/tmp/dingofs-test-work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "127.0.0.1:6700"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "test:local-read-off",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite"
+      ],
+      "Profiles": {
+        "test:local-read-off": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": false,
+          "Writeback": false,
+          "FillGroupCache": null,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "examples/local-managed.yaml/local-read-on": {
+      "ID": "local-read-on",
+      "Mode": "managed",
+      "Filesystem": "testfs",
+      "ClientBinary": "/opt/dingofs/dingo-client",
+      "WorkRoot": "/var/tmp/dingofs-test-work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "127.0.0.1:6700"
+      ],
+      "Clients": [
+        {
+          "Role": "client",
+          "Profile": "test:local-read-on",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite"
+      ],
+      "Profiles": {
+        "test:local-read-on": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": false,
+          "Writeback": false,
+          "FillGroupCache": null,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    },
+    "examples/negative-dentry-attached.yaml/negative-dentry-publish": {
+      "ID": "negative-dentry-publish",
+      "Mode": "attached",
+      "Filesystem": "",
+      "ClientBinary": "",
+      "WorkRoot": "",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [],
+      "Clients": [
+        {
+          "Role": "reader",
+          "Profile": "",
+          "Mount": "/mnt/dingofs-reader",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        },
+        {
+          "Role": "writer",
+          "Profile": "",
+          "Mount": "/mnt/dingofs-writer",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 0
+        }
+      ],
+      "Cases": [
+        "meta.negative_dentry_rename_publish"
+      ],
+      "Profiles": {},
+      "ConsistencyWindow": 10000000000,
+      "ConsistencyContract": "bounded-convergence",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    }
+  },
+  "Selections": {
+    "configs/suites/16-tikv.yaml#tikv-cross-node": {
+      "Groups": [
+        "node17-writer-node18-reader"
+      ],
+      "Output": "/tmp/dingofs-test-17-18-results",
+      "Seed": 1,
+      "Timeout": 60000000000,
+      "Jobs": 1
+    },
+    "configs/suites/16-tikv.yaml#tikv-local": {
+      "Groups": [
+        "existing-tikv-client",
+        "same-node-normal-rdma-visibility"
+      ],
+      "Output": "/home/sunjj/dingofs-test/16-tikv/results",
+      "Seed": 1,
+      "Timeout": 60000000000,
+      "Jobs": 1
+    },
+    "configs/suites/40-crash-recovery.yaml#crash-recovery-all": {
+      "Groups": [
+        "crash-recovery-no-cache",
+        "crash-recovery-local-read",
+        "crash-recovery-remote-shared",
+        "crash-recovery-writeback"
+      ],
+      "Output": "/home/dingofs/dingofs-test/results",
+      "Seed": 1,
+      "Timeout": 7200000000000,
+      "Jobs": 1
+    },
+    "configs/suites/40-dual-client-modes.yaml#dual-baseline-all": {
+      "Groups": [
+        "dual-baseline",
+        "dual-baseline-chunk-boundary",
+        "dual-baseline-remount"
+      ],
+      "Output": "/home/dingofs/dingofs-test/results",
+      "Seed": 1,
+      "Timeout": 7200000000000,
+      "Jobs": 1
+    },
+    "configs/suites/40-dual-client-modes.yaml#dual-client-all": {
+      "Groups": [
+        "dual-baseline",
+        "dual-baseline-chunk-boundary",
+        "dual-baseline-remount",
+        "dual-local-read-on",
+        "dual-remote-reader",
+        "dual-remote-shared",
+        "dual-writeback",
+        "dual-writeback-restart-recovery",
+        "dual-writeback-remote-persistence",
+        "dual-reader-vfs-dentry-off",
+        "dual-reader-vfs-inode-off",
+        "dual-reader-fuse-off"
+      ],
+      "Output": "/home/dingofs/dingofs-test/results",
+      "Seed": 1,
+      "Timeout": 7200000000000,
+      "Jobs": 1
+    },
+    "configs/suites/40-dual-client-modes.yaml#dual-client-regular-all": {
+      "Groups": [
+        "dual-baseline",
+        "dual-local-read-on",
+        "dual-remote-reader",
+        "dual-remote-shared",
+        "dual-writeback",
+        "dual-reader-vfs-dentry-off",
+        "dual-reader-vfs-inode-off",
+        "dual-reader-fuse-off"
+      ],
+      "Output": "/home/dingofs/dingofs-test/results",
+      "Seed": 1,
+      "Timeout": 7200000000000,
+      "Jobs": 1
+    },
+    "configs/suites/40-dual-client-modes.yaml#dual-client-restart-all": {
+      "Groups": [
+        "dual-baseline-chunk-boundary",
+        "dual-baseline-remount",
+        "dual-writeback-restart-recovery",
+        "dual-writeback-remote-persistence"
+      ],
+      "Output": "/home/dingofs/dingofs-test/results",
+      "Seed": 1,
+      "Timeout": 7200000000000,
+      "Jobs": 1
+    },
+    "configs/suites/40-dual-client-modes.yaml#dual-writeback-all": {
+      "Groups": [
+        "dual-writeback",
+        "dual-writeback-restart-recovery",
+        "dual-writeback-remote-persistence"
+      ],
+      "Output": "/home/dingofs/dingofs-test/results",
+      "Seed": 1,
+      "Timeout": 7200000000000,
+      "Jobs": 1
+    },
+    "configs/suites/40-single-client-modes.yaml#cache-mode-all": {
+      "Groups": [
+        "cache-mode-no-cache",
+        "cache-mode-local-disk-cache-cto",
+        "cache-mode-local-disk-cache-writeback",
+        "cache-mode-local-stage-remote-fill-false-cto",
+        "cache-mode-local-stage-remote-fill-false-writeback",
+        "cache-mode-local-stage-remote-fill-true-cto",
+        "cache-mode-local-stage-remote-fill-true-writeback",
+        "cache-mode-remote-only-fill-false-cto",
+        "cache-mode-remote-only-fill-false-writeback",
+        "cache-mode-remote-only-fill-true-cto",
+        "cache-mode-remote-only-fill-true-writeback"
+      ],
+      "Output": "/home/dingofs/dingofs-test/results",
+      "Seed": 1,
+      "Timeout": 7200000000000,
+      "Jobs": 1
+    },
+    "configs/suites/40-single-client-modes.yaml#single-client-all": {
+      "Groups": [
+        "cache-mode-no-cache",
+        "cache-mode-local-disk-cache-cto",
+        "cache-mode-local-disk-cache-writeback",
+        "cache-mode-local-stage-remote-fill-false-cto",
+        "cache-mode-local-stage-remote-fill-false-writeback",
+        "cache-mode-local-stage-remote-fill-true-cto",
+        "cache-mode-local-stage-remote-fill-true-writeback",
+        "cache-mode-remote-only-fill-false-cto",
+        "cache-mode-remote-only-fill-false-writeback",
+        "cache-mode-remote-only-fill-true-cto",
+        "cache-mode-remote-only-fill-true-writeback"
+      ],
+      "Output": "/home/dingofs/dingofs-test/results",
+      "Seed": 1,
+      "Timeout": 7200000000000,
+      "Jobs": 1
+    },
+    "configs/suites/40-strict-cto.yaml#strict-cto-all": {
+      "Groups": [
+        "strict-cto-no-cache",
+        "strict-cto-local-read",
+        "strict-cto-remote-shared",
+        "strict-cto-writeback"
+      ],
+      "Output": "/home/dingofs/dingofs-test/results",
+      "Seed": 1,
+      "Timeout": 7200000000000,
+      "Jobs": 1
+    },
+    "examples/local-managed.yaml#": {
+      "Groups": [
+        "local-read-off",
+        "local-read-on"
+      ],
+      "Output": "/tmp/dingofs-test-results",
+      "Seed": 1,
+      "Timeout": 60000000000,
+      "Jobs": 1
+    },
+    "examples/negative-dentry-attached.yaml#": {
+      "Groups": [
+        "negative-dentry-publish"
+      ],
+      "Output": "output/negative-dentry-publish",
+      "Seed": 1,
+      "Timeout": 30000000000,
+      "Jobs": 1
+    }
+  }
+}

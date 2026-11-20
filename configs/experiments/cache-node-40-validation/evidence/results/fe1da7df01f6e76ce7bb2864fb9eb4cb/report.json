@@ -1,0 +1,809 @@
+{
+  "group_jobs": 1,
+  "peak_group_jobs": 1,
+  "SchemaVersion": 2,
+  "RunID": "fe1da7df01f6e76ce7bb2864fb9eb4cb",
+  "Seed": 1,
+  "suite_name": "cache-members",
+  "selection_scope": "suite",
+  "suite_complete": false,
+  "environment_source": {
+    "path": "/home/dingofs/dingofs-test/cache-node-validation-20261109/environment.yaml",
+    "sha256": "140cc2004cac2c855ddf39455d38786fc5584e98c0160e86f2d489a1258d65f5"
+  },
+  "suite_source": {
+    "path": "suite.yaml",
+    "sha256": "4de555dacff8509230994514227eac09ae0a11f03b09b600b152e2b5550579a5"
+  },
+  "required": {
+    "member-lifecycle": [
+      "cache_node.start_conf",
+      "cache_node.member_list",
+      "cache_node.member_weight",
+      "cache_node.member_unlock",
+      "cache_node.member_leave",
+      "cache_node.member_delete",
+      "cache_node.sigterm_restart",
+      "cache_node.sigkill_restart"
+    ]
+  },
+  "effective_groups": {
+    "member-lifecycle": {
+      "CacheResources": {
+        "subject": {
+          "Request": {
+            "Mode": "isolated",
+            "Binding": "",
+            "Pool": "member-tests",
+            "Scope": "case",
+            "Members": [
+              "member1",
+              "member2",
+              "member3"
+            ],
+            "InitialOnline": []
+          },
+          "Pool": {
+            "Name": "member-tests",
+            "ClusterID": "40-dingofs",
+            "DingoBinary": "/home/dingofs/.dingo/bin/dingo",
+            "GroupPrefix": "go-auto-cache-node-20261109",
+            "Nodes": [
+              {
+                "ID": "slot1",
+                "Host": "",
+                "RemoteHelper": "",
+                "Binary": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+                "BaseConfig": "",
+                "WorkRoot": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot1",
+                "ListenIP": "10.220.32.40",
+                "ListenPort": 51231,
+                "SSHPort": 22,
+                "SSHConnectTimeout": 8000000000
+              },
+              {
+                "ID": "slot2",
+                "Host": "",
+                "RemoteHelper": "",
+                "Binary": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+                "BaseConfig": "",
+                "WorkRoot": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot2",
+                "ListenIP": "10.220.32.40",
+                "ListenPort": 51232,
+                "SSHPort": 22,
+                "SSHConnectTimeout": 8000000000
+              },
+              {
+                "ID": "slot3",
+                "Host": "",
+                "RemoteHelper": "",
+                "Binary": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+                "BaseConfig": "",
+                "WorkRoot": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot3",
+                "ListenIP": "10.220.32.40",
+                "ListenPort": 51233,
+                "SSHPort": 22,
+                "SSHConnectTimeout": 8000000000
+              }
+            ]
+          },
+          "Borrowed": null
+        }
+      },
+      "SlotID": "",
+      "ID": "member-lifecycle",
+      "Mode": "",
+      "Filesystem": "",
+      "ClientBinary": "",
+      "WorkRoot": "",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": null,
+      "Cases": [
+        "cache_node.start_conf",
+        "cache_node.member_list",
+        "cache_node.member_weight",
+        "cache_node.member_unlock",
+        "cache_node.member_leave",
+        "cache_node.member_delete",
+        "cache_node.sigterm_restart",
+        "cache_node.sigkill_restart"
+      ],
+      "Profiles": {},
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    }
+  },
+  "effective_groups_sha256": {
+    "member-lifecycle": "9efa2d24f6836d513342f91c9da0869bce5ae2fb700dab23adfb694c90b00082"
+  },
+  "Cases": [
+    {
+      "cache_session": {
+        "SessionID": "34b035b3d298ab8615fa9cd491de3117",
+        "GroupName": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117",
+        "Resources": [
+          {
+            "Role": "member1",
+            "MemberID": "b28a7c4d-3b32-56c6-92eb-45e895f02bb0",
+            "Endpoint": "10.220.32.40:51231",
+            "HostID": "b02663de944348e087bd5fefe907ac16",
+            "SessionID": "34b035b3d298ab8615fa9cd491de3117",
+            "GroupName": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117",
+            "Node": {
+              "ID": "slot1",
+              "Host": "",
+              "RemoteHelper": "",
+              "Binary": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+              "BaseConfig": "",
+              "WorkRoot": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot1",
+              "ListenIP": "10.220.32.40",
+              "ListenPort": 51231,
+              "SSHPort": 22,
+              "SSHConnectTimeout": 8000000000
+            },
+            "Directory": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot1/34b035b3d298ab8615fa9cd491de3117/member1",
+            "ConfigPath": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot1/34b035b3d298ab8615fa9cd491de3117/member1/cache.conf",
+            "PID": 800180,
+            "Running": false,
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3673071284",
+            "Executable": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+            "ConfigFile": {
+              "path": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot1/34b035b3d298ab8615fa9cd491de3117/member1/cache.conf",
+              "sha256": "0c932e45d58e0a3b313e0cf4db96ea5dafe9e9a94279761358a550dabbb18816",
+              "size": 461,
+              "captured_at": "2026-11-09T10:13:50.861335249Z",
+              "kind": "generated_config",
+              "flags": {
+                "cache_dir": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot1/34b035b3d298ab8615fa9cd491de3117/member1/data",
+                "daemonize": "false",
+                "group_name": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117",
+                "id": "b28a7c4d-3b32-56c6-92eb-45e895f02bb0",
+                "listen_ip": "10.220.32.40",
+                "listen_port": "51231",
+                "log_dir": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot1/34b035b3d298ab8615fa9cd491de3117/member1/log",
+                "mds_addrs": "[REDACTED]"
+              },
+              "redacted_keys": [
+                "mds_addrs"
+              ]
+            }
+          },
+          {
+            "Role": "member2",
+            "MemberID": "2551d703-6ae3-5fbb-930c-bf6b07c6b912",
+            "Endpoint": "10.220.32.40:51232",
+            "HostID": "b02663de944348e087bd5fefe907ac16",
+            "SessionID": "34b035b3d298ab8615fa9cd491de3117",
+            "GroupName": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117",
+            "Node": {
+              "ID": "slot2",
+              "Host": "",
+              "RemoteHelper": "",
+              "Binary": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+              "BaseConfig": "",
+              "WorkRoot": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot2",
+              "ListenIP": "10.220.32.40",
+              "ListenPort": 51232,
+              "SSHPort": 22,
+              "SSHConnectTimeout": 8000000000
+            },
+            "Directory": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot2/34b035b3d298ab8615fa9cd491de3117/member2",
+            "ConfigPath": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot2/34b035b3d298ab8615fa9cd491de3117/member2/cache.conf",
+            "PID": 0,
+            "Running": false,
+            "StartToken": "",
+            "Executable": "",
+            "ConfigFile": {
+              "path": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot2/34b035b3d298ab8615fa9cd491de3117/member2/cache.conf",
+              "sha256": "665bbd69a3191dd928d2c4583f687019fc00d59fefcda250aa6d9519638c1028",
+              "size": 461,
+              "captured_at": "2026-11-09T10:13:50.923527285Z",
+              "kind": "generated_config",
+              "flags": {
+                "cache_dir": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot2/34b035b3d298ab8615fa9cd491de3117/member2/data",
+                "daemonize": "false",
+                "group_name": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117",
+                "id": "2551d703-6ae3-5fbb-930c-bf6b07c6b912",
+                "listen_ip": "10.220.32.40",
+                "listen_port": "51232",
+                "log_dir": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot2/34b035b3d298ab8615fa9cd491de3117/member2/log",
+                "mds_addrs": "[REDACTED]"
+              },
+              "redacted_keys": [
+                "mds_addrs"
+              ]
+            }
+          },
+          {
+            "Role": "member3",
+            "MemberID": "f369ea9f-ca88-580f-809d-7a96241d8352",
+            "Endpoint": "10.220.32.40:51233",
+            "HostID": "b02663de944348e087bd5fefe907ac16",
+            "SessionID": "34b035b3d298ab8615fa9cd491de3117",
+            "GroupName": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117",
+            "Node": {
+              "ID": "slot3",
+              "Host": "",
+              "RemoteHelper": "",
+              "Binary": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+              "BaseConfig": "",
+              "WorkRoot": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot3",
+              "ListenIP": "10.220.32.40",
+              "ListenPort": 51233,
+              "SSHPort": 22,
+              "SSHConnectTimeout": 8000000000
+            },
+            "Directory": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot3/34b035b3d298ab8615fa9cd491de3117/member3",
+            "ConfigPath": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot3/34b035b3d298ab8615fa9cd491de3117/member3/cache.conf",
+            "PID": 0,
+            "Running": false,
+            "StartToken": "",
+            "Executable": "",
+            "ConfigFile": {
+              "path": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot3/34b035b3d298ab8615fa9cd491de3117/member3/cache.conf",
+              "sha256": "5350f9e5d445e964321b51ee74012c7a8539bb6f20c2687a820ec3fe203a9b18",
+              "size": 461,
+              "captured_at": "2026-11-09T10:13:51.064052107Z",
+              "kind": "generated_config",
+              "flags": {
+                "cache_dir": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot3/34b035b3d298ab8615fa9cd491de3117/member3/data",
+                "daemonize": "false",
+                "group_name": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117",
+                "id": "f369ea9f-ca88-580f-809d-7a96241d8352",
+                "listen_ip": "10.220.32.40",
+                "listen_port": "51233",
+                "log_dir": "/home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot3/34b035b3d298ab8615fa9cd491de3117/member3/log",
+                "mds_addrs": "[REDACTED]"
+              },
+              "redacted_keys": [
+                "mds_addrs"
+              ]
+            }
+          }
+        ],
+        "Actions": [
+          {
+            "At": "2026-11-09T10:13:50.856663326Z",
+            "Role": "member1",
+            "Action": "prepare",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-09T10:13:50.862897863Z",
+            "Role": "member1",
+            "Action": "prepare",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-09T10:13:50.919586525Z",
+            "Role": "member2",
+            "Action": "prepare",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-09T10:13:50.925039831Z",
+            "Role": "member2",
+            "Action": "prepare",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-09T10:13:51.059927068Z",
+            "Role": "member3",
+            "Action": "prepare",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-09T10:13:51.065562568Z",
+            "Role": "member3",
+            "Action": "prepare",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-09T10:13:51.136786094Z",
+            "Role": "",
+            "Action": "wait",
+            "Phase": "matched",
+            "Snapshot": {
+              "members": [
+                {
+                  "locked": true,
+                  "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+                  "endpoint": "10.220.32.40:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "daa363c9-e455-403b-9116-47289251cb8e",
+                  "endpoint": "10.220.32.40:50206",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+                  "endpoint": "10.220.32.41:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "9892bde5-1538-4d8a-81da-c96bef2327f7",
+                  "endpoint": "10.220.32.41:50528",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+                  "endpoint": "10.220.32.42:50022",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "514d2a26-02e2-4bef-9e9b-32e0775f5eb3",
+                  "endpoint": "10.220.32.42:50754",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                }
+              ],
+              "captured_at": "2026-11-09T10:13:51.136653912Z",
+              "group_name": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117",
+              "global": true
+            }
+          },
+          {
+            "At": "2026-11-09T10:13:51.137988695Z",
+            "Role": "member1",
+            "Action": "start",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-09T10:13:51.155617924Z",
+            "Role": "member1",
+            "Action": "start",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-09T10:14:29.02079755Z",
+            "Role": "",
+            "Action": "wait",
+            "Phase": "matched",
+            "Snapshot": {
+              "members": [
+                {
+                  "locked": true,
+                  "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+                  "endpoint": "10.220.32.40:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "daa363c9-e455-403b-9116-47289251cb8e",
+                  "endpoint": "10.220.32.40:50206",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "b28a7c4d-3b32-56c6-92eb-45e895f02bb0",
+                  "endpoint": "10.220.32.40:51231",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117"
+                },
+                {
+                  "locked": true,
+                  "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+                  "endpoint": "10.220.32.41:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "9892bde5-1538-4d8a-81da-c96bef2327f7",
+                  "endpoint": "10.220.32.41:50528",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+                  "endpoint": "10.220.32.42:50022",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "514d2a26-02e2-4bef-9e9b-32e0775f5eb3",
+                  "endpoint": "10.220.32.42:50754",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                }
+              ],
+              "captured_at": "2026-11-09T10:14:29.020406146Z",
+              "group_name": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117",
+              "global": true
+            }
+          },
+          {
+            "At": "2026-11-09T10:14:29.024949061Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-09T10:14:29.029130201Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-09T10:14:29.15254181Z",
+            "Role": "",
+            "Action": "wait",
+            "Phase": "matched",
+            "Snapshot": {
+              "members": [
+                {
+                  "locked": true,
+                  "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+                  "endpoint": "10.220.32.40:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "daa363c9-e455-403b-9116-47289251cb8e",
+                  "endpoint": "10.220.32.40:50206",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "b28a7c4d-3b32-56c6-92eb-45e895f02bb0",
+                  "endpoint": "10.220.32.40:51231",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117"
+                },
+                {
+                  "locked": true,
+                  "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+                  "endpoint": "10.220.32.41:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "9892bde5-1538-4d8a-81da-c96bef2327f7",
+                  "endpoint": "10.220.32.41:50528",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+                  "endpoint": "10.220.32.42:50022",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "514d2a26-02e2-4bef-9e9b-32e0775f5eb3",
+                  "endpoint": "10.220.32.42:50754",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                }
+              ],
+              "captured_at": "2026-11-09T10:14:29.152351776Z",
+              "group_name": "go-auto-cache-node-20261109-34b035b3d298ab8615fa9cd491de3117",
+              "global": true
+            }
+          },
+          {
+            "At": "2026-11-09T10:14:29.155464474Z",
+            "Role": "member1",
+            "Action": "kill",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-09T10:14:29.18405034Z",
+            "Role": "member1",
+            "Action": "kill",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-09T10:14:29.185123225Z",
+            "Role": "member2",
+            "Action": "kill",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-09T10:14:29.186242135Z",
+            "Role": "member2",
+            "Action": "kill",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-09T10:14:29.187295993Z",
+            "Role": "member3",
+            "Action": "kill",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-09T10:14:29.189218887Z",
+            "Role": "member3",
+            "Action": "kill",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-09T10:15:29.146302431Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-09T10:15:29.149528719Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-09T10:15:29.152800612Z",
+            "Role": "member1",
+            "Action": "unlock",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-09T10:15:29.217523184Z",
+            "Role": "member1",
+            "Action": "unlock",
+            "Phase": "result"
+          }
+        ],
+        "CleanupError": "member member1 missing lock state",
+        "Quarantined": true
+      },
+      "ID": "cache_node.start_conf",
+      "GroupID": "member-lifecycle",
+      "SessionID": "34b035b3d298ab8615fa9cd491de3117",
+      "InstanceID": "ab7662656b7ce69b86c4b64fa1d94ac6",
+      "queue_duration": 0,
+      "run_duration": 98745024335,
+      "concurrency_policy": "CacheLifecycleExclusive",
+      "case_name": "配置文件启动缓存成员",
+      "case_definition_version": 1,
+      "case_definition_sha256": "25193103ac3f05cb2537dfbcba2a518533bc60baabea5e82db10cabf37821fff",
+      "Status": "ERROR",
+      "Required": [
+        "initial-empty",
+        "initial-online"
+      ],
+      "Checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 0,
+      "Errors": [
+        "cache cleanup failed: member member1 missing lock state"
+      ],
+      "Optional": false
+    },
+    {
+      "ID": "cache_node.member_list",
+      "GroupID": "member-lifecycle",
+      "SessionID": "",
+      "InstanceID": "5a56ab71a71a1d4964c96db39435d2d9",
+      "queue_duration": 0,
+      "run_duration": 0,
+      "concurrency_policy": "CacheLifecycleExclusive",
+      "case_name": "缓存成员列表随实例增加",
+      "case_definition_version": 1,
+      "case_definition_sha256": "bb8706fbf9e1ff9116dec7dc2d112e8ad2ac7e9365f54f4033134a9ac19b65a2",
+      "Status": "ERROR",
+      "Required": null,
+      "Checks": null,
+      "VerifiedBytes": 0,
+      "Errors": [
+        "cache cleanup failed: member member1 missing lock state"
+      ],
+      "Optional": false
+    },
+    {
+      "ID": "cache_node.member_weight",
+      "GroupID": "member-lifecycle",
+      "SessionID": "",
+      "InstanceID": "463f31ba84ee650e78ca8f59b7bfa0ca",
+      "queue_duration": 0,
+      "run_duration": 0,
+      "concurrency_policy": "CacheLifecycleExclusive",
+      "case_name": "缓存成员权重变更及恢复",
+      "case_definition_version": 1,
+      "case_definition_sha256": "9879ffc72ae5c2f9ca02cba9a8c0135a1fc5cfd801896320294e65bd3f4e0c0e",
+      "Status": "ERROR",
+      "Required": null,
+      "Checks": null,
+      "VerifiedBytes": 0,
+      "Errors": [
+        "cache cleanup failed: member member1 missing lock state"
+      ],
+      "Optional": false
+    },
+    {
+      "ID": "cache_node.member_unlock",
+      "GroupID": "member-lifecycle",
+      "SessionID": "",
+      "InstanceID": "f49edb3efc5d0c88fb37916ccd6674c2",
+      "queue_duration": 0,
+      "run_duration": 0,
+      "concurrency_policy": "CacheLifecycleExclusive",
+      "case_name": "离线成员解锁后重新上线",
+      "case_definition_version": 1,
+      "case_definition_sha256": "27c77f3830d5445803efb6ddd4456539a66f14c5240bdbb7a96d9d0419a47e6a",
+      "Status": "ERROR",
+      "Required": null,
+      "Checks": null,
+      "VerifiedBytes": 0,
+      "Errors": [
+        "cache cleanup failed: member member1 missing lock state"
+      ],
+      "Optional": false
+    },
+    {
+      "ID": "cache_node.member_leave",
+      "GroupID": "member-lifecycle",
+      "SessionID": "",
+      "InstanceID": "314090cb35e05efc511ef30eb944aaf7",
+      "queue_duration": 0,
+      "run_duration": 0,
+      "concurrency_policy": "CacheLifecycleExclusive",
+      "case_name": "缓存成员单独离组",
+      "case_definition_version": 1,
+      "case_definition_sha256": "94972aa12fffe6c0a85f2d622ad9953201e1b9ad49bb4bdd0290739574786925",
+      "Status": "ERROR",
+      "Required": null,
+      "Checks": null,
+      "VerifiedBytes": 0,
+      "Errors": [
+        "cache cleanup failed: member member1 missing lock state"
+      ],
+      "Optional": false
+    },
+    {
+      "ID": "cache_node.member_delete",
+      "GroupID": "member-lifecycle",
+      "SessionID": "",
+      "InstanceID": "ad154ee34d703e408c0c28c0b6a89535",
+      "queue_duration": 0,
+      "run_duration": 0,
+      "concurrency_policy": "CacheLifecycleExclusive",
+      "case_name": "删除离线且已解锁的缓存成员",
+      "case_definition_version": 1,
+      "case_definition_sha256": "50c45c5e29ead705af1590406f75e0c272c8cd6fad2322c8eab6afaab90fb7a3",
+      "Status": "ERROR",
+      "Required": null,
+      "Checks": null,
+      "VerifiedBytes": 0,
+      "Errors": [
+        "cache cleanup failed: member member1 missing lock state"
+      ],
+      "Optional": false
+    },
+    {
+      "ID": "cache_node.sigterm_restart",
+      "GroupID": "member-lifecycle",
+      "SessionID": "",
+      "InstanceID": "3a5a70002501e8e34d01af2f95ca1b9a",
+      "queue_duration": 0,
+      "run_duration": 0,
+      "concurrency_policy": "CacheLifecycleExclusive",
+      "case_name": "缓存成员正常停止后恢复",
+      "case_definition_version": 1,
+      "case_definition_sha256": "7c1496e824aaac2e8e0dc1433c0ca572ef64c6b18fda05fb627ec4e0e039a0e4",
+      "Status": "ERROR",
+      "Required": null,
+      "Checks": null,
+      "VerifiedBytes": 0,
+      "Errors": [
+        "cache cleanup failed: member member1 missing lock state"
+      ],
+      "Optional": false
+    },
+    {
+      "ID": "cache_node.sigkill_restart",
+      "GroupID": "member-lifecycle",
+      "SessionID": "",
+      "InstanceID": "50832cddd8753e2551d468d4658896a9",
+      "queue_duration": 0,
+      "run_duration": 0,
+      "concurrency_policy": "CacheLifecycleExclusive",
+      "case_name": "缓存成员异常退出后恢复",
+      "case_definition_version": 1,
+      "case_definition_sha256": "9c202bdd0102bc7a22e7e99e14efe062444f0a71c92689f8e063164cbedf5ec9",
+      "Status": "ERROR",
+      "Required": null,
+      "Checks": null,
+      "VerifiedBytes": 0,
+      "Errors": [
+        "cache cleanup failed: member member1 missing lock state"
+      ],
+      "Optional": false
+    }
+  ],
+  "Groups": [
+    {
+      "queue_duration": 1550,
+      "GroupID": "member-lifecycle",
+      "SessionID": "ca84fc99db8d10295e5e42d7b22a961b",
+      "State": "Quarantined",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "RestartCount": 0,
+      "Jobs": 1,
+      "PeakJobs": 1,
+      "wall_duration": 98745196817,
+      "ResourceJournal": "",
+      "Errors": [
+        "cache cleanup failed: member member1 missing lock state"
+      ]
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": [
+    "cache cleanup failed: member member1 missing lock state"
+  ],
+  "Cancelled": false,
+  "Environment": {
+    "kind": "cache-only",
+    "output": "/home/dingofs/dingofs-test/cache-node-validation-20261109/results/fe1da7df01f6e76ce7bb2864fb9eb4cb",
+    "timeout": "30m0s"
+  }
+}

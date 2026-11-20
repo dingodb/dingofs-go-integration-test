@@ -1,0 +1,61 @@
+# 职责：演示 CI 为每个 Group 动态创建并清理独立文件系统。
+# 非职责：S3、MDS 和程序路径均为占位值，不可直接作为现场环境运行。
+# CI 示例：每个测试组动态创建独立文件系统。
+# 替换 MDS、程序路径和全部 S3 参数。示例凭据不可用于真实环境。
+# 入口：--config examples/ci-managed-filesystem.yaml --group local-read-off，或选择 local-read-on。
+version: 3
+environment:
+  mode: managed
+  driver: dingofs
+  filesystem:
+    mode: create
+    name_prefix: ci-test
+    timeout: 60s
+    s3:
+      endpoint: http://127.0.0.1:9000
+      bucket: dingofs-test
+      access_key: replace-with-s3-access-key
+      secret_key: replace-with-s3-secret-key
+  mds:
+  - 127.0.0.1:6700
+  dingo_binary: /opt/dingofs/dingo
+  clients:
+    settings:
+      binary: /opt/dingofs/dingo-client
+      work_root: /var/tmp/dingofs-test-work
+    instances: {client1: {}}
+# 两份预设仅改变 enable_cache；本例不单独断言缓存命中率。
+profiles:
+  test:local-read-off:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+  test:local-read-on:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+groups:
+  local-read-off:
+    clients:
+      client1:
+        profile: test:local-read-off
+    cases:
+    - fs.smoke
+    - data.overwrite
+  local-read-on:
+    clients:
+      client1:
+        profile: test:local-read-on
+    cases:
+    - fs.smoke
+    - data.overwrite
+run:
+  output: /tmp/dingofs-test-results
+  timeout: 300s
+  seed: 1
+  jobs: 1
+  group_jobs: 1

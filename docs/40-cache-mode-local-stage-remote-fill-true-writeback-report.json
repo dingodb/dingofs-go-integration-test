@@ -1,0 +1,842 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "ec5d697bf5edc4594fb359a16eca5e6a",
+  "Seed": 1,
+  "coverage_version": "40-cache-mode-local-stage-remote-fill-true-writeback-config-v1",
+  "suite_name": "cache-mode-local-stage-remote-fill-true-writeback",
+  "selection_scope": "suite",
+  "suite_complete": true,
+  "environment_source": {
+    "path": "../environments/40-dingostore.yaml",
+    "sha256": "758d2c9ee0030333ebeb9f8d437644b6a921cb3f8b3b98920d9b3aae741f087b"
+  },
+  "suite_source": {
+    "path": "configs/suites/40-cache-mode.yaml",
+    "sha256": "d6e1d7f9b1d555daf5e998a95d4514df4c8c7ffb756110b2d8baafc2b70bc28b"
+  },
+  "required": {
+    "cache-mode-local-stage-remote-fill-true-writeback": [
+      "fs.smoke",
+      "data.overwrite",
+      "cache.local_stage_remote_fill_true_writeback_read"
+    ]
+  },
+  "profile_sources": [
+    {
+      "path": "../../profiles/cache-mode.yaml",
+      "sha256": "1e9807aa4bde907b42ae8b98745a5fe278eaab79781b888b987e853e0593f67b"
+    }
+  ],
+  "effective_profiles": {
+    "cache-mode-local-stage-remote-fill-true-writeback": {
+      "cache-mode-local-disk-cache-cto": {
+        "CacheStore": "disk",
+        "CacheGroup": "",
+        "EnableCache": true,
+        "EnableStage": true,
+        "Writeback": false,
+        "FillGroupCache": false,
+        "WritebackSuffix": null,
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      },
+      "cache-mode-local-disk-cache-writeback": {
+        "CacheStore": "disk",
+        "CacheGroup": "",
+        "EnableCache": true,
+        "EnableStage": true,
+        "Writeback": true,
+        "FillGroupCache": false,
+        "WritebackSuffix": "",
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      },
+      "cache-mode-local-stage-remote-fill-false-cto": {
+        "CacheStore": "disk",
+        "CacheGroup": "client-gn-auto",
+        "EnableCache": false,
+        "EnableStage": true,
+        "Writeback": false,
+        "FillGroupCache": false,
+        "WritebackSuffix": null,
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      },
+      "cache-mode-local-stage-remote-fill-false-writeback": {
+        "CacheStore": "disk",
+        "CacheGroup": "client-gn-auto",
+        "EnableCache": false,
+        "EnableStage": true,
+        "Writeback": true,
+        "FillGroupCache": false,
+        "WritebackSuffix": "",
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      },
+      "cache-mode-local-stage-remote-fill-true-cto": {
+        "CacheStore": "disk",
+        "CacheGroup": "client-gn-auto",
+        "EnableCache": false,
+        "EnableStage": true,
+        "Writeback": false,
+        "FillGroupCache": true,
+        "WritebackSuffix": null,
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      },
+      "cache-mode-local-stage-remote-fill-true-writeback": {
+        "CacheStore": "disk",
+        "CacheGroup": "client-gn-auto",
+        "EnableCache": false,
+        "EnableStage": true,
+        "Writeback": true,
+        "FillGroupCache": true,
+        "WritebackSuffix": "",
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      },
+      "cache-mode-no-cache": {
+        "CacheStore": "none",
+        "CacheGroup": "",
+        "EnableCache": false,
+        "EnableStage": true,
+        "Writeback": false,
+        "FillGroupCache": false,
+        "WritebackSuffix": null,
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      },
+      "cache-mode-remote-only-fill-false-cto": {
+        "CacheStore": "none",
+        "CacheGroup": "client-gn-auto",
+        "EnableCache": false,
+        "EnableStage": true,
+        "Writeback": false,
+        "FillGroupCache": false,
+        "WritebackSuffix": null,
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      },
+      "cache-mode-remote-only-fill-false-writeback": {
+        "CacheStore": "none",
+        "CacheGroup": "client-gn-auto",
+        "EnableCache": false,
+        "EnableStage": true,
+        "Writeback": true,
+        "FillGroupCache": false,
+        "WritebackSuffix": "",
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      },
+      "cache-mode-remote-only-fill-true-cto": {
+        "CacheStore": "none",
+        "CacheGroup": "client-gn-auto",
+        "EnableCache": false,
+        "EnableStage": true,
+        "Writeback": false,
+        "FillGroupCache": true,
+        "WritebackSuffix": null,
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      },
+      "cache-mode-remote-only-fill-true-writeback": {
+        "CacheStore": "none",
+        "CacheGroup": "client-gn-auto",
+        "EnableCache": false,
+        "EnableStage": true,
+        "Writeback": true,
+        "FillGroupCache": true,
+        "WritebackSuffix": "",
+        "AttrCacheTimeoutS": null,
+        "EntryCacheTimeoutS": null,
+        "ReaddirCache": null,
+        "DentryCacheTTLS": null,
+        "InodeAttrTTLS": null
+      }
+    }
+  },
+  "effective_profiles_sha256": {
+    "cache-mode-local-stage-remote-fill-true-writeback": "551493f061459f16f6162c861c49ebaa18c715a390f3da528af1187e409c71e3"
+  },
+  "effective_groups": {
+    "cache-mode-local-stage-remote-fill-true-writeback": {
+      "ID": "cache-mode-local-stage-remote-fill-true-writeback",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+      "WorkRoot": "/home/dingofs/dingofs-test/work",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": [
+        {
+          "Role": "primary",
+          "Profile": "cache-mode-local-stage-remote-fill-true-writeback",
+          "Mount": "",
+          "Host": "",
+          "RemoteHelper": "",
+          "SSHPort": 22,
+          "SSHConnectTimeout": 8000000000,
+          "DummyServerPort": 11506
+        }
+      ],
+      "Cases": [
+        "fs.smoke",
+        "data.overwrite",
+        "cache.local_stage_remote_fill_true_writeback_read"
+      ],
+      "Profiles": {
+        "cache-mode-local-disk-cache-cto": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-local-disk-cache-writeback": {
+          "CacheStore": "disk",
+          "CacheGroup": "",
+          "EnableCache": true,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": "",
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-local-stage-remote-fill-false-cto": {
+          "CacheStore": "disk",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-local-stage-remote-fill-false-writeback": {
+          "CacheStore": "disk",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": "",
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-local-stage-remote-fill-true-cto": {
+          "CacheStore": "disk",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": true,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-local-stage-remote-fill-true-writeback": {
+          "CacheStore": "disk",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": true,
+          "WritebackSuffix": "",
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-no-cache": {
+          "CacheStore": "none",
+          "CacheGroup": "",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-remote-only-fill-false-cto": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": false,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-remote-only-fill-false-writeback": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": false,
+          "WritebackSuffix": "",
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-remote-only-fill-true-cto": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": false,
+          "FillGroupCache": true,
+          "WritebackSuffix": null,
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        },
+        "cache-mode-remote-only-fill-true-writeback": {
+          "CacheStore": "none",
+          "CacheGroup": "client-gn-auto",
+          "EnableCache": false,
+          "EnableStage": true,
+          "Writeback": true,
+          "FillGroupCache": true,
+          "WritebackSuffix": "",
+          "AttrCacheTimeoutS": null,
+          "EntryCacheTimeoutS": null,
+          "ReaddirCache": null,
+          "DentryCacheTTLS": null,
+          "InodeAttrTTLS": null
+        }
+      },
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 60000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null
+    }
+  },
+  "effective_groups_sha256": {
+    "cache-mode-local-stage-remote-fill-true-writeback": "48e123b45739400ee9e128ea165d436a9c595b016ddf72c8eccbe5fc910b251c"
+  },
+  "Cases": [
+    {
+      "ID": "fs.smoke",
+      "GroupID": "cache-mode-local-stage-remote-fill-true-writeback",
+      "SessionID": "3f50f02b59649a537f904a6dec5bd66d",
+      "InstanceID": "987ff47b252332e82a31919e0de4e76e",
+      "scenario_name": "基本文件读写",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "91a997d4a5efb23e6aee1c4836f089ade32a3d48cc530e6f3798b16e26ee601b",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 65536,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "data.overwrite",
+      "GroupID": "cache-mode-local-stage-remote-fill-true-writeback",
+      "SessionID": "3f50f02b59649a537f904a6dec5bd66d",
+      "InstanceID": "d1392dffa2e68d9b5df0d941e47c69a7",
+      "scenario_name": "单客户端同路径覆盖写",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "ac29f23a87993ef66200ed7250913fb27631830376f6631048109dd6e41655b9",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "write-complete/v2",
+        "length/v2",
+        "content/v2",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "cache.local_stage_remote_fill_true_writeback_read",
+      "GroupID": "cache-mode-local-stage-remote-fill-true-writeback",
+      "SessionID": "3f50f02b59649a537f904a6dec5bd66d",
+      "InstanceID": "9d58ff46d409f79a4a118c42dc0fa16b",
+      "scenario_name": "本地 stage 远程缓存 fill=true writeback 三次读取",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "7c7d847fb391eb539f928b719c867bff8c75fd17ac517fa882256d1d3644a441",
+      "Status": "PASS",
+      "Required": [
+        "write-complete",
+        "write-local-stage",
+        "write-no-remote-cache",
+        "write-no-remote-stage",
+        "first-length",
+        "first-content",
+        "first-cache-path",
+        "second-local-length",
+        "second-local-content",
+        "second-local-cache-path",
+        "local-cache-cleared",
+        "second-length",
+        "second-content",
+        "second-cache-path",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-local-stage",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "write-no-remote-cache",
+          "Passed": true,
+          "Detail": "expected=0 actual=0"
+        },
+        {
+          "Key": "write-no-remote-stage",
+          "Passed": true,
+          "Detail": "expected=0 actual=0"
+        },
+        {
+          "Key": "first-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "first-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "first-cache-path",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "second-local-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "second-local-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "second-local-cache-path",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "local-cache-cleared",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "second-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "second-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "second-cache-path",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 196608,
+      "Errors": null,
+      "Optional": false,
+      "cache_path": {
+        "status": "PASS",
+        "reason": "measured read served by remote cache",
+        "quiet_before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:52.497945469Z",
+          "counters": {
+            "remote_bytes": 0,
+            "hits": 0,
+            "misses": 0,
+            "local_bytes": 589860
+          }
+        },
+        "quiet_after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:53.504030702Z",
+          "counters": {
+            "remote_bytes": 0,
+            "hits": 0,
+            "misses": 0,
+            "local_bytes": 589860
+          }
+        },
+        "before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:53.504030702Z",
+          "counters": {
+            "remote_bytes": 0,
+            "hits": 0,
+            "misses": 0,
+            "local_bytes": 589860
+          }
+        },
+        "after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:53.519352898Z",
+          "counters": {
+            "remote_bytes": 65536,
+            "hits": 2,
+            "misses": 0,
+            "local_bytes": 589860
+          }
+        },
+        "remote_bytes": 65536,
+        "hits": 2,
+        "misses": 0,
+        "local_bytes": 0,
+        "hit_rate_percent": 100
+      },
+      "local_cache_path": {
+        "status": "PASS",
+        "reason": "measured read followed local cache path",
+        "quiet_before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:48.910934277Z",
+          "counters": {
+            "load_bytes": 524324,
+            "cache_bytes": 0,
+            "remote_bytes": 0
+          }
+        },
+        "quiet_after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:49.927870143Z",
+          "counters": {
+            "load_bytes": 524324,
+            "cache_bytes": 0,
+            "remote_bytes": 0
+          }
+        },
+        "before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:49.927870143Z",
+          "counters": {
+            "load_bytes": 524324,
+            "cache_bytes": 0,
+            "remote_bytes": 0
+          }
+        },
+        "after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:49.953941927Z",
+          "counters": {
+            "load_bytes": 589860,
+            "cache_bytes": 0,
+            "remote_bytes": 0
+          }
+        },
+        "load_bytes": 65536,
+        "cache_bytes": 0,
+        "remote_bytes": 0
+      },
+      "local_cache_path_baseline": {
+        "status": "PASS",
+        "reason": "measured read followed local cache path",
+        "quiet_before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:47.86747676Z",
+          "counters": {
+            "load_bytes": 458788,
+            "cache_bytes": 0,
+            "remote_bytes": 0
+          }
+        },
+        "quiet_after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:48.875306361Z",
+          "counters": {
+            "load_bytes": 458788,
+            "cache_bytes": 0,
+            "remote_bytes": 0
+          }
+        },
+        "before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:48.875306361Z",
+          "counters": {
+            "load_bytes": 458788,
+            "cache_bytes": 0,
+            "remote_bytes": 0
+          }
+        },
+        "after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/2614/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-10-14T09:51:48.900778768Z",
+          "counters": {
+            "load_bytes": 524324,
+            "cache_bytes": 0,
+            "remote_bytes": 0
+          }
+        },
+        "load_bytes": 65536,
+        "cache_bytes": 0,
+        "remote_bytes": 0
+      },
+      "local_write_path": {
+        "status": "PASS",
+        "reason": "write staged local bytes without remote fill",
+        "before": {
+          "version": "main-f018b8dc2",
+          "stage_bytes": 196626,
+          "cache_bytes": 0,
+          "remote_cache_bytes": 0,
+          "remote_put_bytes": 0
+        },
+        "after": {
+          "version": "main-f018b8dc2",
+          "stage_bytes": 262162,
+          "cache_bytes": 0,
+          "remote_cache_bytes": 0,
+          "remote_put_bytes": 0
+        },
+        "stage_bytes": 65536,
+        "cache_bytes": 0,
+        "remote_cache_bytes": 0,
+        "remote_put_bytes": 0
+      },
+      "cache_clear": {
+        "port": 11506,
+        "before_bytes": 266240,
+        "after_bytes": 0,
+        "flags_restored": true
+      }
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "cache-mode-local-stage-remote-fill-true-writeback",
+      "SessionID": "3f50f02b59649a537f904a6dec5bd66d",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "RestartCount": 0,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/ec5d697bf5edc4594fb359a16eca5e6a/3f50f02b59649a537f904a6dec5bd66d-resources.json",
+      "Errors": null
+    }
+  ],
+  "cache_groups": [
+    {
+      "name": "client-gn-auto",
+      "ownership": "borrowed",
+      "dingo_binary": "/home/dingofs/.dingo/bin/dingo",
+      "mds": "10.220.32.42:26900",
+      "expected_members": [
+        "10.220.32.40:50020",
+        "10.220.32.41:50020",
+        "10.220.32.42:50022"
+      ],
+      "observed_members": [
+        {
+          "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+          "endpoint": "10.220.32.40:50020",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        },
+        {
+          "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+          "endpoint": "10.220.32.41:50020",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        },
+        {
+          "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+          "endpoint": "10.220.32.42:50022",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        }
+      ],
+      "captured_at": "2026-10-14T09:51:25.238539436Z",
+      "status": "READY",
+      "reason": "expected cache members are online with positive weight"
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "cache-mode-local-stage-remote-fill-true-writeback.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/ec5d697bf5edc4594fb359a16eca5e6a",
+    "timeout": "30m0s"
+  }
+}

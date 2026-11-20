@@ -1,0 +1,29 @@
+version: 1
+id: data.fsync_crash_recovery
+name: fsync 已确认数据的 writer 崩溃恢复
+description: Managed 组先准备所有权标记，发布并关闭version_size 字节文件，仅SIGKILL本组writer，复用writer缓存重启两端，在fresh reader10 秒边界读取校验已确认数据。清理结果由 runner 单独记录。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, fsync, crash, persistence]
+parameters: {filename: payload, version_size: 16MiB}
+design: {lifecycle: managed}
+steps:
+  - id: ownership
+    description: 先准备fsync关闭的所有权标记，故障前不做reader预热。
+    checks: [ownership-prepared]
+  - id: publish
+    after: ownership
+    description: 写入独立确定性version_size 字节数据，fsync关闭并记录大小与mtime。
+    checks: [fsync-write-complete, writer-closed, writer-metadata]
+  - id: crash-restart
+    after: publish
+    description: 校验进程与挂载所有权后通过pidfd发送SIGKILL，确认退出后关闭helper并重启，writer复用缓存且reader使用全新缓存。
+    checks: [client-restarted]
+  - id: verify
+    after: crash-restart
+    description: fresh reader 在恢复后 10 秒边界重新打开先读取完整摘要，再检查大小、mtime、类型和 EOF，均须匹配故障前独立生成的预期数据与写端元数据；边界仍不匹配即失败，不改变故障前 fsync 的持久性要求。
+    checks: [first-open/after-recovery, content/after-recovery, metadata/after-recovery, eof/after-recovery, read/after-recovery, stable/after-recovery]
+limitations:
+  - 仅支持Managed双客户端，不故障共享MDS、缓存或S3服务。
+  - 不证明故障时存在待上传stage或远端对象缺失，不覆盖仅close及未关闭FD的持久性。
+  - 不包含writer恢复期间持续reader读取或并发多版本原子性。

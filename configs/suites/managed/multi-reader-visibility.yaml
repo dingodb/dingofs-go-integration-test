@@ -1,0 +1,17 @@
+version: 3
+profile_files: [../../../profiles/client-cache-modes.yaml]
+groups:
+  multi-reader-visibility:
+    clients:
+      client1: {profile: cache-mode-no-cache-stage-off}
+      client2: {profile: cache-mode-no-cache-stage-off}
+      client3: {profile: cache-mode-no-cache-stage-off}
+    cases: [data.multi_reader_visibility]
+suites:
+  multi-reader:
+    groups: [multi-reader-visibility]
+run:
+  output: output/multi-reader-visibility
+  timeout: 30m
+  seed: 1
+  jobs: 2

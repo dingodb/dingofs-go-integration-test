@@ -1,0 +1,610 @@
+package environment
+
+import (
+	"context"
+	"dingofs-test/internal/configfile"
+	"dingofs-test/internal/drivers/posix"
+	"dingofs-test/internal/executor"
+	"dingofs-test/internal/report"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Resource struct {
+	CacheGroup                                                           string               `json:"cache_group,omitempty"`
+	ConfigFile                                                           *configfile.Snapshot `json:",omitempty"`
+	BaseConfig                                                           *configfile.Snapshot `json:",omitempty"`
+	ConfigOverrides                                                      []string             `json:",omitempty"`
+	Kind, ID, Role, Path, CacheDir, Host, HostID, StartToken, Executable string
+	PID                                                                  int
+	MountID                                                              uint64
+	SubdirInode                                                          uint64 `json:",omitempty"`
+	Subdir                                                               string `json:",omitempty"`
+	Identity                                                             executor.Identity
+	Owned                                                                bool
+}
+type Driver interface {
+	Start(context.Context, GroupSpec, ClientSpec) (Resource, error)
+	Ready(context.Context, Resource) (Resource, error)
+	Stop(context.Context, Resource) error
+}
+type Manager struct {
+	mu       sync.Mutex
+	reserved map[string]bool
+}
+type Session struct {
+	mu              sync.Mutex
+	manager         *Manager
+	scopes          []string
+	spec            GroupSpec
+	driver          Driver
+	state           string
+	resources       []Resource
+	entries         []journalEntry
+	closeErr        error
+	holdErr         error
+	closed, tainted bool
+	restarts        int
+	deferredStarts  int
+	writerCrashed   bool
+}
+type journalEntry struct {
+	At       time.Time
+	Action   string
+	Resource Resource
+	Error    string `json:"Error,omitempty"`
+}
+
+func NewManager() *Manager { return &Manager{reserved: map[string]bool{}} }
+func (m *Manager) Prepare(ctx context.Context, g GroupSpec, d Driver) (*Session, error) {
+	if d == nil || len(g.Clients) == 0 || !posix.SafeName(g.SessionID) || g.OutputDir == "" {
+		return nil, fmt.Errorf("incomplete session spec")
+	}
+	var scopes []string
+	seen := map[string]bool{}
+	for _, c := range g.Clients {
+		path := g.WorkRoot
+		if c.WorkRoot != "" {
+			path = c.WorkRoot
+		}
+		if g.Mode == "attached" {
+			path = c.Mount
+		}
+		scope := fmt.Sprintf("%s:%d:%s", c.Host, c.SSHPort, filepath.Clean(path))
+		if !seen[scope] {
+			scopes = append(scopes, scope)
+			seen[scope] = true
+		}
+	}
+	m.mu.Lock()
+	for _, scope := range scopes {
+		if m.reserved[scope] {
+			m.mu.Unlock()
+			return nil, fmt.Errorf("resource scope reserved or quarantined: %s", scope)
+		}
+	}
+	for _, scope := range scopes {
+		m.reserved[scope] = true
+	}
+	m.mu.Unlock()
+	s := &Session{manager: m, scopes: scopes, spec: g, driver: d, state: "Preparing"}
+	var failure error
+	for _, c := range g.Clients {
+		if c.SubdirSourceRole != "" {
+			if failure = s.record("deferred", Resource{Role: c.Role}); failure != nil {
+				break
+			}
+			continue
+		}
+		if failure = ctx.Err(); failure != nil {
+			break
+		}
+		if failure = s.record("launch-intent", Resource{Role: c.Role, Path: c.Mount}); failure != nil {
+			break
+		}
+		r, err := d.Start(ctx, g, c)
+		if r.ID != "" {
+			s.resources = append(s.resources, r)
+			err = errors.Join(err, s.record("started", r))
+		}
+		if err != nil {
+			failure = err
+			break
+		}
+		if r.ID == "" {
+			failure = fmt.Errorf("driver omitted resource identity")
+			break
+		}
+		ready, err := d.Ready(ctx, r)
+		if ready.ID != "" {
+			s.resources[len(s.resources)-1] = ready
+			err = errors.Join(err, s.record("ready", ready))
+		}
+		if err != nil {
+			failure = err
+			break
+		}
+	}
+	if failure != nil {
+		var residual *executor.ResidualError
+		if errors.As(failure, &residual) {
+			s.HoldCleanup(residual)
+		}
+		cleanup, cancel := context.WithTimeout(context.Background(), g.Lifecycle.WithDefaults().CleanupTimeout)
+		defer cancel()
+		return s, errors.Join(failure, s.Close(cleanup))
+	}
+	s.state = "Ready"
+	return s, nil
+}
+
+// StartDeferredRole starts one managed subdirectory client for the current
+// Case. effectiveSubdir is relative to the source mount and must end at the
+// configured subtree, beneath the Case-owned namespace.
+func (s *Session) StartDeferredRole(ctx context.Context, role, effectiveSubdir string) (resource Resource, startErr error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.state != "Running" || s.spec.Mode != "managed" || s.holdErr != nil {
+		return Resource{}, fmt.Errorf("deferred role start requires a running managed session")
+	}
+	var client ClientSpec
+	for _, configured := range s.spec.Clients {
+		if configured.Role == role {
+			client = configured
+			break
+		}
+	}
+	if client.Role == "" || client.SubdirSourceRole == "" || !posix.SafeRelativePath(effectiveSubdir) || effectiveSubdir != client.Subdir && !strings.HasSuffix(effectiveSubdir, "/"+client.Subdir) {
+		return Resource{}, fmt.Errorf("invalid deferred role %q subtree", role)
+	}
+	s.deferredStarts++
+	baseWorkRoot := client.WorkRoot
+	if baseWorkRoot == "" {
+		baseWorkRoot = s.spec.WorkRoot
+	}
+	client.WorkRoot = filepath.Join(baseWorkRoot, fmt.Sprintf("case-%s-%d", role, s.deferredStarts))
+	for _, active := range s.resources {
+		if active.Role == role {
+			return Resource{}, fmt.Errorf("deferred role %q already active", role)
+		}
+	}
+	for _, active := range s.resources {
+		if active.Role == client.SubdirSourceRole {
+			source := active
+			client.SubdirSource = &source
+			break
+		}
+	}
+	if client.SubdirSource == nil {
+		return Resource{}, fmt.Errorf("subdirectory source role is not ready")
+	}
+	client.Subdir = effectiveSubdir
+	if err := s.record("case-launch-intent", Resource{Role: role, Path: effectiveSubdir}); err != nil {
+		return Resource{}, err
+	}
+	r, err := s.driver.Start(ctx, s.spec, client)
+	if r.ID != "" {
+		s.resources = append(s.resources, r)
+		err = errors.Join(err, s.record("case-started", r))
+	}
+	if err != nil || r.ID == "" {
+		if err == nil {
+			err = errors.New("driver omitted resource identity")
+		}
+		s.state, s.tainted, s.holdErr = "Quarantined", true, err
+		return Resource{}, err
+	}
+	ready, err := s.driver.Ready(ctx, r)
+	if ready.ID != "" {
+		s.resources[len(s.resources)-1] = ready
+		err = errors.Join(err, s.record("case-ready", ready))
+	}
+	if err != nil {
+		s.state, s.tainted, s.holdErr = "Quarantined", true, err
+		return Resource{}, err
+	}
+	return ready, nil
+}
+func (s *Session) record(action string, r Resource) error {
+	return s.recordError(action, r, nil)
+}
+func (s *Session) recordError(action string, r Resource, failure error) error {
+	entry := journalEntry{At: time.Now().UTC(), Action: action, Resource: r}
+	if failure != nil {
+		entry.Error = failure.Error()
+	}
+	s.entries = append(s.entries, entry)
+	b, err := json.MarshalIndent(s.entries, "", "  ")
+	if err != nil {
+		return err
+	}
+	return report.AtomicWrite(s.spec.OutputDir, s.spec.SessionID+"-resources.json", b)
+}
+func (s *Session) Journal() string {
+	return filepath.Join(s.spec.OutputDir, s.spec.SessionID+"-resources.json")
+}
+func (s *Session) Running() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state != "Ready" {
+		return fmt.Errorf("session not ready")
+	}
+	s.state = "Running"
+	return nil
+}
+
+// Restart replaces every owned client in a running Managed group. The old
+// resources must be stopped before any replacement is started.
+func (s *Session) Restart(ctx context.Context) error { return s.restart(ctx, false, nil) }
+
+// RestartReusingWriterCache preserves only the stopped writer's owned disk
+// cache. The reader still receives a fresh cache and independent mount.
+func (s *Session) RestartReusingWriterCache(ctx context.Context) error {
+	return s.restart(ctx, true, nil)
+}
+
+// RestartObservingWriterCache runs observe after both clients exit and before
+// starting either replacement. The callback must not call back into Session.
+func (s *Session) RestartObservingWriterCache(ctx context.Context, observe func(context.Context)) error {
+	return s.restart(ctx, true, observe)
+}
+
+// StopRole gracefully unmounts one owned client while the other members of a
+// Managed group remain active. The stopped resource is removed from final
+// cleanup only after the driver confirms that it has exited.
+func (s *Session) StopRole(ctx context.Context, role string) (stopErr error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.state != "Running" || s.spec.Mode != "managed" || s.holdErr != nil {
+		return fmt.Errorf("role stop requires a running managed session")
+	}
+	index := -1
+	for i, r := range s.resources {
+		if r.Role == role {
+			if index >= 0 {
+				return fmt.Errorf("ambiguous role %q", role)
+			}
+			index = i
+		}
+	}
+	if index < 0 {
+		return fmt.Errorf("active role %q missing", role)
+	}
+	r := s.resources[index]
+	if !r.Owned {
+		return fmt.Errorf("cannot stop borrowed role %q", role)
+	}
+	defer func() {
+		if stopErr != nil {
+			s.state, s.tainted, s.holdErr = "Quarantined", true, stopErr
+		}
+	}()
+	if err := s.record("role-stop-intent", r); err != nil {
+		return err
+	}
+	bounded, cancel := context.WithTimeout(ctx, s.spec.Lifecycle.WithDefaults().StopTimeout)
+	defer cancel()
+	if err := s.driver.Stop(bounded, r); err != nil {
+		_ = s.record("role-stop-failed", r)
+		return fmt.Errorf("stop role %q: %w", role, err)
+	}
+	if err := s.record("role-stopped", r); err != nil {
+		return err
+	}
+	s.resources = append(s.resources[:index], s.resources[index+1:]...)
+	return nil
+}
+
+// RestartRole gracefully replaces one owned client while preserving every
+// other mount. The optional cache reuse is restricted to that same role.
+func (s *Session) RestartRole(ctx context.Context, role string, reuseCache bool) (replacement Resource, restartErr error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.state != "Running" || s.spec.Mode != "managed" || s.holdErr != nil {
+		return Resource{}, fmt.Errorf("role restart requires a running managed session")
+	}
+	index := -1
+	var client ClientSpec
+	for i, r := range s.resources {
+		if r.Role == role {
+			if index >= 0 {
+				return Resource{}, fmt.Errorf("ambiguous role %q", role)
+			}
+			index = i
+		}
+	}
+	for _, c := range s.spec.Clients {
+		if c.Role == role {
+			client = c
+			break
+		}
+	}
+	if index < 0 || client.Role == "" {
+		return Resource{}, fmt.Errorf("active role %q missing", role)
+	}
+	old := s.resources[index]
+	if !old.Owned {
+		return Resource{}, fmt.Errorf("cannot restart borrowed role %q", role)
+	}
+	defer func() {
+		if restartErr != nil {
+			s.state, s.tainted, s.holdErr = "Quarantined", true, restartErr
+		}
+	}()
+	if err := s.record("role-restart-stop-intent", old); err != nil {
+		return Resource{}, err
+	}
+	bound, cancel := context.WithTimeout(ctx, s.spec.Lifecycle.WithDefaults().StopTimeout)
+	err := s.driver.Stop(bound, old)
+	cancel()
+	if err != nil {
+		_ = s.record("role-restart-stop-failed", old)
+		return Resource{}, fmt.Errorf("stop role %q for restart: %w", role, err)
+	}
+	if err = s.record("role-restart-stopped", old); err != nil {
+		return Resource{}, err
+	}
+	s.resources = append(s.resources[:index], s.resources[index+1:]...)
+	s.restarts++
+	g := s.spec
+	g.SessionID = fmt.Sprintf("%s-r%d", s.spec.SessionID, s.restarts)
+	if reuseCache {
+		if old.CacheDir == "" {
+			return Resource{}, fmt.Errorf("cache directory unavailable for %q", role)
+		}
+		g.RestartCacheDirs = map[string]string{role: old.CacheDir}
+	}
+	if err = s.record("role-restart-launch-intent", Resource{Role: role}); err != nil {
+		return Resource{}, err
+	}
+	r, err := s.driver.Start(ctx, g, client)
+	if r.ID != "" {
+		s.resources = slices.Insert(s.resources, index, r)
+		err = errors.Join(err, s.record("role-restart-started", r))
+	}
+	if r.ID == "" && err == nil {
+		err = fmt.Errorf("driver omitted replacement identity")
+	}
+	if err != nil {
+		return Resource{}, fmt.Errorf("start role %q: %w", role, err)
+	}
+	ready, err := s.driver.Ready(ctx, r)
+	if ready.ID != "" {
+		s.resources[index] = ready
+		err = errors.Join(err, s.record("role-restart-ready", ready))
+	}
+	if err != nil {
+		return Resource{}, fmt.Errorf("ready role %q: %w", role, err)
+	}
+	return ready, nil
+}
+
+// CrashWriter is an explicit fault, separate from graceful Stop. Only drivers
+// that can prove ownership and confirm exit may implement this capability.
+func (s *Session) CrashWriter(ctx context.Context) (faultErr error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.state != "Running" || s.spec.Mode != "managed" || s.holdErr != nil || s.writerCrashed {
+		return fmt.Errorf("writer crash requires an unfaulted running managed session")
+	}
+	d, ok := s.driver.(interface {
+		CrashWriter(context.Context, Resource) error
+	})
+	if !ok {
+		return fmt.Errorf("driver does not support controlled writer crash")
+	}
+	var writer Resource
+	for _, r := range s.resources {
+		if !r.Owned {
+			return fmt.Errorf("cannot fault session containing borrowed resources")
+		}
+		if r.Role == "client1" {
+			if writer.ID != "" {
+				return fmt.Errorf("ambiguous writer resource")
+			}
+			writer = r
+		}
+	}
+	if writer.ID == "" {
+		return fmt.Errorf("owned writer missing")
+	}
+	defer func() {
+		if faultErr != nil {
+			s.state = "Quarantined"
+			s.tainted = true
+			s.holdErr = faultErr
+		}
+	}()
+	if err := s.record("crash-writer-intent", writer); err != nil {
+		return err
+	}
+	bounded, cancel := context.WithTimeout(ctx, s.spec.Lifecycle.WithDefaults().StopTimeout)
+	defer cancel()
+	if err := d.CrashWriter(bounded, writer); err != nil {
+		_ = s.record("crash-writer-failed", writer)
+		return err
+	}
+	s.writerCrashed = true
+	return s.record("crash-writer-exited", writer)
+}
+
+func (s *Session) restart(ctx context.Context, reuseWriterCache bool, observe func(context.Context)) (restartErr error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.state != "Running" || s.spec.Mode != "managed" || s.holdErr != nil {
+		return fmt.Errorf("restart requires a running managed session")
+	}
+	defer func() {
+		if restartErr != nil {
+			s.state = "Quarantined"
+			s.tainted = true
+			s.holdErr = restartErr
+		}
+	}()
+	s.state = "Restarting"
+	for i := len(s.resources) - 1; i >= 0; i-- {
+		r := s.resources[i]
+		if !r.Owned {
+			s.state = "Quarantined"
+			s.tainted = true
+			return fmt.Errorf("cannot restart borrowed resource %s", r.ID)
+		}
+		bounded, cancel := context.WithTimeout(ctx, s.spec.Lifecycle.WithDefaults().CleanupTimeout)
+		err := s.driver.Stop(bounded, r)
+		cancel()
+		if err != nil {
+			s.state = "Quarantined"
+			s.tainted = true
+			_ = s.record("restart-stop-failed", r)
+			return fmt.Errorf("stop %s for restart: %w", r.ID, err)
+		}
+		if err = s.record("restart-stopped", r); err != nil {
+			s.state = "Quarantined"
+			s.tainted = true
+			return err
+		}
+	}
+	var writerCacheDir string
+	if observe != nil {
+		observe(ctx)
+	}
+	if reuseWriterCache {
+		for _, resource := range s.resources {
+			if resource.Role == "client1" {
+				writerCacheDir = resource.CacheDir
+			}
+		}
+		if writerCacheDir == "" {
+			return fmt.Errorf("writer cache directory unavailable for restart")
+		}
+	}
+	s.resources = nil
+	s.restarts++
+	g := s.spec
+	g.SessionID = fmt.Sprintf("%s-r%d", s.spec.SessionID, s.restarts)
+	if reuseWriterCache {
+		g.RestartCacheDirs = map[string]string{"client1": writerCacheDir}
+	}
+	for _, client := range g.Clients {
+		if err := ctx.Err(); err != nil {
+			s.state = "Quarantined"
+			s.tainted = true
+			return err
+		}
+		if err := s.record("restart-launch-intent", Resource{Role: client.Role}); err != nil {
+			s.state = "Quarantined"
+			s.tainted = true
+			return err
+		}
+		r, err := s.driver.Start(ctx, g, client)
+		if r.ID != "" {
+			s.resources = append(s.resources, r)
+			err = errors.Join(err, s.record("restart-started", r))
+		}
+		if r.ID == "" && err == nil {
+			err = errors.New("driver omitted resource identity")
+		}
+		if err != nil {
+			s.state = "Quarantined"
+			s.tainted = true
+			var residual *executor.ResidualError
+			if errors.As(err, &residual) {
+				s.holdErr = err
+			}
+			return fmt.Errorf("restart start %s: %w", client.Role, err)
+		}
+		ready, err := s.driver.Ready(ctx, r)
+		if ready.ID != "" {
+			s.resources[len(s.resources)-1] = ready
+			err = errors.Join(err, s.record("restart-ready", ready))
+		}
+		if err != nil {
+			var residual *executor.ResidualError
+			if errors.As(err, &residual) {
+				s.holdErr = err
+			}
+			s.state = "Quarantined"
+			s.tainted = true
+			return fmt.Errorf("restart ready %s: %w", client.Role, err)
+		}
+	}
+	s.state = "Running"
+	s.writerCrashed = false
+	return nil
+}
+
+func (s *Session) Quarantine() { s.mu.Lock(); defer s.mu.Unlock(); s.tainted = true }
+func (s *Session) HoldCleanup(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.holdErr = err
+	s.tainted = true
+}
+
+// UnsafeReason reports whether this session may no longer run another case.
+func (s *Session) UnsafeReason() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.holdErr != nil {
+		return s.holdErr
+	}
+	if s.tainted {
+		return fmt.Errorf("session quarantined")
+	}
+	return nil
+}
+func (s *Session) Close(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return s.closeErr
+	}
+	s.closed = true
+	s.state = "Draining"
+	s.state = "Closing"
+	var errs []error
+	if s.holdErr != nil {
+		errs = append(errs, fmt.Errorf("client cleanup withheld after unsafe session state: %w", s.holdErr))
+	}
+	for i := len(s.resources) - 1; i >= 0; i-- {
+		r := s.resources[i]
+		if !r.Owned {
+			continue
+		}
+		if s.holdErr != nil {
+			_ = s.record("retained-active-helper", r)
+			continue
+		}
+		if err := s.driver.Stop(ctx, r); err != nil {
+			errs = append(errs, err)
+			_ = s.record("residual", r)
+		} else if err = s.record("stopped", r); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	s.closeErr = errors.Join(errs...)
+	if s.closeErr != nil || s.tainted {
+		s.state = "Quarantined"
+	} else {
+		s.state = "Closed"
+		s.manager.mu.Lock()
+		for _, scope := range s.scopes {
+			delete(s.manager.reserved, scope)
+		}
+		s.manager.mu.Unlock()
+	}
+	return s.closeErr
+}
+func (s *Session) State() string { s.mu.Lock(); defer s.mu.Unlock(); return s.state }
+func (s *Session) Restarts() int { s.mu.Lock(); defer s.mu.Unlock(); return s.restarts }
+func (s *Session) Resources() []Resource {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.resources)
+}

@@ -1,0 +1,30 @@
+version: 1
+id: data.writeback_remote_persistence
+name: writeback 上传完成后全新缓存重挂载
+description: writer fsync 后等待本地 stage 块清零，再停止两端客户端；新 writer 使用全新缓存目录，独立 reader 校验完整内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, writeback, stage, remount, persistence]
+parameters: {filename: payload, version_size: 4MiB}
+design: {lifecycle: managed, writer_cache: fresh, stage_wait: 2m}
+steps:
+  - id: publish
+    boundary: fsync-and-close-returned
+    description: 写入完整 version_size 字节，执行 fsync，关闭写端 FD。
+    checks: [fsync-write-complete, writer-closed]
+  - id: baseline
+    after: publish
+    description: 原挂载独立 reader 校验完整内容。
+    checks: [baseline-converged, baseline-length, baseline-content]
+  - id: upload-drain
+    after: baseline
+    boundary: stage-blocks-zero
+    description: 等待 writer 的 stage 块指标连续两次为零，之后受控重启两端客户端并使用全新缓存目录。
+    checks: [client-restarted]
+  - id: verify
+    after: upload-drain
+    description: 全新 reader 挂载读取原文件的完整内容。
+    checks: [remount-read-within-window, remount-length, remount-content]
+limitations:
+  - stage 清零依赖客户端上传器仅在对象存储写入成功后删除 stage 的实现。
+  - 不覆盖断电、进程崩溃或对象存储后续丢失。

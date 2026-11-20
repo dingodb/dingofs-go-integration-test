@@ -1,0 +1,300 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "fe777799524c7a30815806427ceab602",
+  "Seed": 1,
+  "coverage_version": "40-directory-tree-rename-v1",
+  "required": {
+    "directory-tree-rename-reader-metadata-off": [
+      "meta.directory_tree_rename_visibility"
+    ]
+  },
+  "Cases": [
+    {
+      "ID": "meta.directory_tree_rename_visibility",
+      "GroupID": "directory-tree-rename-reader-metadata-off",
+      "SessionID": "32951d9a6ad075a2b64fb7813ada3142",
+      "InstanceID": "b8712849910f327f1a91fd3fd9701142",
+      "scenario_name": "跨客户端目录树改名与子路径可见性",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "4e6cbc85d84800b36e7e8c327dc943d4d1b58534054bbac275f6405075d34749",
+      "Status": "PASS",
+      "Required": [
+        "baseline/mkdir-complete",
+        "baseline/write-complete",
+        "baseline/converged",
+        "baseline/directories",
+        "baseline/paths",
+        "baseline/types",
+        "baseline/modes",
+        "baseline/sizes",
+        "baseline/open",
+        "baseline/lengths",
+        "baseline/content",
+        "baseline/new-absent",
+        "rename/complete",
+        "rename/converged",
+        "rename/directories",
+        "rename/paths",
+        "rename/types",
+        "rename/modes",
+        "rename/sizes",
+        "rename/open",
+        "rename/lengths",
+        "rename/content",
+        "rename/old-absent",
+        "rename/old-open",
+        "rename/old-directories",
+        "cleanup/unlink-complete",
+        "cleanup/rmdir-complete",
+        "cleanup/converged",
+        "cleanup/directories",
+        "cleanup/paths",
+        "cleanup/open"
+      ],
+      "Checks": [
+        {
+          "Key": "baseline/mkdir-complete",
+          "Passed": true,
+          "Detail": "expected=3 actual=3"
+        },
+        {
+          "Key": "baseline/write-complete",
+          "Passed": true,
+          "Detail": "expected=24576 actual=24576"
+        },
+        {
+          "Key": "baseline/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=131.256634ms"
+        },
+        {
+          "Key": "baseline/directories",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/paths",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/types",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/modes",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/sizes",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/open",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/lengths",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/content",
+          "Passed": true,
+          "Detail": "content expected=24576 actual=24576"
+        },
+        {
+          "Key": "baseline/new-absent",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/complete",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=169.841263ms"
+        },
+        {
+          "Key": "rename/directories",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/paths",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/types",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/modes",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/sizes",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/open",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/lengths",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/content",
+          "Passed": true,
+          "Detail": "content expected=24576 actual=24576"
+        },
+        {
+          "Key": "rename/old-absent",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/old-open",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/old-directories",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "cleanup/unlink-complete",
+          "Passed": true,
+          "Detail": "expected=3 actual=3"
+        },
+        {
+          "Key": "cleanup/rmdir-complete",
+          "Passed": true,
+          "Detail": "expected=3 actual=3"
+        },
+        {
+          "Key": "cleanup/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=65.544152ms"
+        },
+        {
+          "Key": "cleanup/directories",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "cleanup/paths",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "cleanup/open",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 49152,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "directory_entries": {
+            "": [
+              "old-tree"
+            ],
+            "old-tree": [
+              "left",
+              "right",
+              "root.bin"
+            ],
+            "old-tree/left": [
+              "data.bin"
+            ],
+            "old-tree/right": [
+              "data.bin"
+            ]
+          },
+          "phase": "baseline",
+          "attempt": 1,
+          "elapsed": 131340103,
+          "errno": 0,
+          "length": 24576,
+          "sha256": "4353ea8ffcd4e919d2727f7faf922157ef21bbef1095af3098d0d0d639f4bdeb"
+        },
+        {
+          "directory_entries": {
+            "": [
+              "new-tree"
+            ],
+            "new-tree": [
+              "left",
+              "right",
+              "root.bin"
+            ],
+            "new-tree/left": [
+              "data.bin"
+            ],
+            "new-tree/right": [
+              "data.bin"
+            ]
+          },
+          "phase": "rename",
+          "attempt": 1,
+          "elapsed": 169932599,
+          "errno": 0,
+          "length": 24576,
+          "sha256": "4353ea8ffcd4e919d2727f7faf922157ef21bbef1095af3098d0d0d639f4bdeb"
+        },
+        {
+          "directory_entries": {
+            "": []
+          },
+          "phase": "cleanup",
+          "attempt": 1,
+          "elapsed": 65548409,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "directory-tree-rename-reader-metadata-off",
+      "SessionID": "32951d9a6ad075a2b64fb7813ada3142",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/fe777799524c7a30815806427ceab602/32951d9a6ad075a2b64fb7813ada3142-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "directory-tree-rename-reader-metadata-off.consistency_contract": "bounded-convergence",
+    "directory-tree-rename-reader-metadata-off.consistency_window": "10s",
+    "directory-tree-rename-reader-metadata-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/fe777799524c7a30815806427ceab602",
+    "timeout": "5m0s"
+  }
+}

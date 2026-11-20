@@ -1,0 +1,92 @@
+# 缓存隔离专项：按需诊断及回归；关闭缓存的结果不替代原始配置验收。
+# 重复验证请重复运行 Suite，不复制 Group。历史现场报告保留原配置。
+version: 3
+profile_files:
+- ../../../profiles/acceptance-40-isolation.yaml
+- ../../../profiles/acceptance-40-split.yaml
+groups:
+  cache-isolation-wb-baseline:
+    cases: [data.two_writer_truncate_append]
+    clients:
+      client1: {profile: wb-baseline}
+      client2: {profile: wb-baseline}
+      client3: {profile: wb-baseline}
+  cache-isolation-wb-fuse:
+    cases: [data.two_writer_truncate_append]
+    clients:
+      client1: {profile: wb-baseline}
+      client2: {profile: wb-fuse}
+      client3: {profile: wb-baseline}
+  cache-isolation-wb-vfs:
+    cases: [data.two_writer_truncate_append]
+    clients:
+      client1: {profile: wb-baseline}
+      client2: {profile: wb-vfs}
+      client3: {profile: wb-baseline}
+  cache-isolation-wb-both:
+    cases: [data.two_writer_truncate_append]
+    clients:
+      client1: {profile: wb-baseline}
+      client2: {profile: wb-both}
+      client3: {profile: wb-baseline}
+  cache-isolation-wb-attr:
+    cases: [data.two_writer_truncate_append]
+    clients:
+      client1: {profile: wb-baseline}
+      client2: {profile: split-wb-attr}
+      client3: {profile: wb-baseline}
+  cache-isolation-wb-entry:
+    cases: [data.two_writer_truncate_append]
+    clients:
+      client1: {profile: wb-baseline}
+      client2: {profile: split-wb-entry}
+      client3: {profile: wb-baseline}
+  cache-isolation-wb-readdir:
+    cases: [data.two_writer_truncate_append]
+    clients:
+      client1: {profile: wb-baseline}
+      client2: {profile: split-wb-readdir}
+      client3: {profile: wb-baseline}
+  cache-isolation-remote-baseline:
+    cases: [meta.remote_metadata_matrix]
+    clients:
+      client1: {profile: remote-baseline}
+      client2: {profile: remote-baseline}
+  cache-isolation-remote-fuse:
+    cases: [meta.remote_metadata_matrix]
+    clients:
+      client1: {profile: remote-baseline}
+      client2: {profile: remote-fuse}
+  cache-isolation-remote-vfs:
+    cases: [meta.remote_metadata_matrix]
+    clients:
+      client1: {profile: remote-baseline}
+      client2: {profile: remote-vfs}
+  cache-isolation-remote-both:
+    cases: [meta.remote_metadata_matrix]
+    clients:
+      client1: {profile: remote-baseline}
+      client2: {profile: remote-both}
+  cache-isolation-remote-fuse-inode:
+    cases: [meta.remote_metadata_matrix]
+    clients:
+      client1: {profile: remote-baseline}
+      client2: {profile: split-remote-fuse-inode}
+  cache-isolation-remote-fuse-dentry:
+    cases: [meta.remote_metadata_matrix]
+    clients:
+      client1: {profile: remote-baseline}
+      client2: {profile: split-remote-fuse-dentry}
+suites:
+  cache-isolation-all:
+    groups: [cache-isolation-wb-baseline, cache-isolation-wb-fuse, cache-isolation-wb-vfs, cache-isolation-wb-both, cache-isolation-wb-attr, cache-isolation-wb-entry, cache-isolation-wb-readdir, cache-isolation-remote-baseline, cache-isolation-remote-fuse, cache-isolation-remote-vfs, cache-isolation-remote-both, cache-isolation-remote-fuse-inode, cache-isolation-remote-fuse-dentry]
+  cache-isolation-writeback:
+    groups: [cache-isolation-wb-baseline, cache-isolation-wb-fuse, cache-isolation-wb-vfs, cache-isolation-wb-both, cache-isolation-wb-attr, cache-isolation-wb-entry, cache-isolation-wb-readdir]
+  cache-isolation-remote:
+    groups: [cache-isolation-remote-baseline, cache-isolation-remote-fuse, cache-isolation-remote-vfs, cache-isolation-remote-both, cache-isolation-remote-fuse-inode, cache-isolation-remote-fuse-dentry]
+run:
+  output: output
+  timeout: 30m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

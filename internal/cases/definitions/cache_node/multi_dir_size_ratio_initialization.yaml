@@ -1,0 +1,21 @@
+version: 1
+id: cache_node.multi_dir_size_ratio_initialization
+name: 多目录容量初始化
+description: 启动单个缓存成员，验证两个缓存目录以 10240 和 20480 的配置容量按序初始化。
+category: cache-node
+run_level: regression
+tags: [cache-node, cache-disk, capacity]
+steps:
+  - id: initial-empty
+    actor: cache
+    description: 确认隔离缓存组初始为空。
+    checks: [initial-empty]
+  - id: initial-online
+    actor: cache
+    description: 启动缓存成员并确认在线。
+    checks: [initial-online]
+  - id: sized-layout
+    actor: cache
+    description: 验证目录顺序和精确配置容量。
+    checks: [two-cache-directories, capacity-10240-20480]
+limitations: [仅验证配置容量，不验证实际写入字节分布。]

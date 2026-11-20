@@ -1,0 +1,10 @@
+version: 1
+id: quota.subdir_capacity_inode_matrix
+name: 子目录容量 inode 配额矩阵
+description: 设置并查询子目录容量与 inode 配额。
+category: filesystem-function
+run_level: regression
+tags: [quota, directory]
+parameters: {}
+steps: [{id: quota, description: 验证子目录配额。, checks: [limit-set, accounted, restored]}]
+limitations: [需要独占可变测试文件系统。]

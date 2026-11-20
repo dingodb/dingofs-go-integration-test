@@ -1,0 +1,11 @@
+{
+  "executables": {
+    "/home/dingofs/.dingo/components/dingo-client/main/dingo-client": true,
+    "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache": true,
+    "/home/dingofs/.dingo/bin/dingo": true,
+    "/home/dingofs/dingofs-test/bin/dingofs-test-control": false
+  },
+  "listening_configured_ports": [],
+  "environment_status_exit": 0,
+  "environment_status": "{\"version\":1,\"environment_id\":\"cluster40\",\"status\":\"ready\",\"owner\":{\"run_id\":\"0873d51e3b26455bbcb68e1f4a8d2c4c\",\"task\":\"resource-concurrency-cache-comparison-3-2\",\"action\":\"run\",\"host\":\"sd-shangdi-ceph40\",\"pid\":1542725,\"started\":\"2026-11-12T05:03:52.900652214Z\",\"output\":\"/home/dingofs/dingofs-test/resource-concurrency-20261112-1/cache-comparison/round-3-jobs-2/results/0873d51e3b26455bbcb68e1f4a8d2c4c\"},\"updated\":\"2026-11-12T05:07:15.030412558Z\",\"held\":false}\n"
+}

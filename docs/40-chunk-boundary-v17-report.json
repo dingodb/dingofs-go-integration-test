@@ -1,0 +1,324 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "254195829b06a33f177fedee3308f71e",
+  "Seed": 1,
+  "coverage_version": "40-dingostore-v17",
+  "required": {
+    "consistency-baseline": [
+      "data.chunk_boundary_partial_overwrite"
+    ]
+  },
+  "Cases": [
+    {
+      "ID": "data.chunk_boundary_partial_overwrite",
+      "GroupID": "consistency-baseline",
+      "SessionID": "6a500a401a374cb557b58345bd577c9f",
+      "InstanceID": "ad0355c7b7b4f942833093b384ad70a6",
+      "scenario_name": "64 MiB chunk 边界局部覆盖与截断",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "23d0b8741d57332699ca5b5bde3961d8c3d8bc161872ae30682d72626f9b4166",
+      "Status": "PASS",
+      "Required": [
+        "writer-published",
+        "baseline-converged",
+        "baseline-overwrite-minus-1-size",
+        "baseline-overwrite-minus-1-digest",
+        "baseline-overwrite-minus-1-guard",
+        "baseline-overwrite-exact-size",
+        "baseline-overwrite-exact-digest",
+        "baseline-overwrite-exact-guard",
+        "baseline-overwrite-plus-1-size",
+        "baseline-overwrite-plus-1-digest",
+        "baseline-overwrite-plus-1-guard",
+        "baseline-truncate-minus-1-size",
+        "baseline-truncate-minus-1-digest",
+        "baseline-truncate-minus-1-guard",
+        "baseline-truncate-exact-size",
+        "baseline-truncate-exact-digest",
+        "baseline-truncate-exact-guard",
+        "baseline-truncate-plus-1-size",
+        "baseline-truncate-plus-1-digest",
+        "baseline-truncate-plus-1-guard",
+        "client-restarted",
+        "remount-converged",
+        "remount-overwrite-minus-1-size",
+        "remount-overwrite-minus-1-digest",
+        "remount-overwrite-minus-1-guard",
+        "remount-overwrite-exact-size",
+        "remount-overwrite-exact-digest",
+        "remount-overwrite-exact-guard",
+        "remount-overwrite-plus-1-size",
+        "remount-overwrite-plus-1-digest",
+        "remount-overwrite-plus-1-guard",
+        "remount-truncate-minus-1-size",
+        "remount-truncate-minus-1-digest",
+        "remount-truncate-minus-1-guard",
+        "remount-truncate-exact-size",
+        "remount-truncate-exact-digest",
+        "remount-truncate-exact-guard",
+        "remount-truncate-plus-1-size",
+        "remount-truncate-plus-1-digest",
+        "remount-truncate-plus-1-guard"
+      ],
+      "Checks": [
+        {
+          "Key": "writer-published",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=33.811896ms"
+        },
+        {
+          "Key": "baseline-overwrite-minus-1-size",
+          "Passed": true,
+          "Detail": "expected=67174400 actual=67174400"
+        },
+        {
+          "Key": "baseline-overwrite-minus-1-digest",
+          "Passed": true,
+          "Detail": "expected sha256=9b1264700a253bfb5dc586e43809a359deb17d6aee17d5f774b5b13f6285bd00 size=67174400 actual sha256=9b1264700a253bfb5dc586e43809a359deb17d6aee17d5f774b5b13f6285bd00 size=67174400"
+        },
+        {
+          "Key": "baseline-overwrite-minus-1-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline-overwrite-exact-size",
+          "Passed": true,
+          "Detail": "expected=67174400 actual=67174400"
+        },
+        {
+          "Key": "baseline-overwrite-exact-digest",
+          "Passed": true,
+          "Detail": "expected sha256=6b5c04556a7b9ffdb5dc60e6d0b05862697e913483749d02b4ebfb7afe66b6de size=67174400 actual sha256=6b5c04556a7b9ffdb5dc60e6d0b05862697e913483749d02b4ebfb7afe66b6de size=67174400"
+        },
+        {
+          "Key": "baseline-overwrite-exact-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline-overwrite-plus-1-size",
+          "Passed": true,
+          "Detail": "expected=67174400 actual=67174400"
+        },
+        {
+          "Key": "baseline-overwrite-plus-1-digest",
+          "Passed": true,
+          "Detail": "expected sha256=81948c78b9c346d97ccc4f5282f418619c39ecab62231296c09757526137f425 size=67174400 actual sha256=81948c78b9c346d97ccc4f5282f418619c39ecab62231296c09757526137f425 size=67174400"
+        },
+        {
+          "Key": "baseline-overwrite-plus-1-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline-truncate-minus-1-size",
+          "Passed": true,
+          "Detail": "expected=67108863 actual=67108863"
+        },
+        {
+          "Key": "baseline-truncate-minus-1-digest",
+          "Passed": true,
+          "Detail": "expected sha256=306f1d0455cfc6a4848950a83181fef9eea5757226a3c95c08671fe971cc64e1 size=67108863 actual sha256=306f1d0455cfc6a4848950a83181fef9eea5757226a3c95c08671fe971cc64e1 size=67108863"
+        },
+        {
+          "Key": "baseline-truncate-minus-1-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline-truncate-exact-size",
+          "Passed": true,
+          "Detail": "expected=67108864 actual=67108864"
+        },
+        {
+          "Key": "baseline-truncate-exact-digest",
+          "Passed": true,
+          "Detail": "expected sha256=ed5aa7a7b7535853319216993db13b8fb13a43c6154660fde124c42877362e45 size=67108864 actual sha256=ed5aa7a7b7535853319216993db13b8fb13a43c6154660fde124c42877362e45 size=67108864"
+        },
+        {
+          "Key": "baseline-truncate-exact-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline-truncate-plus-1-size",
+          "Passed": true,
+          "Detail": "expected=67108865 actual=67108865"
+        },
+        {
+          "Key": "baseline-truncate-plus-1-digest",
+          "Passed": true,
+          "Detail": "expected sha256=3d571c873056af24f63d590710cedf541f6ce7feec5fc6e507cf9ae5b9a12640 size=67108865 actual sha256=3d571c873056af24f63d590710cedf541f6ce7feec5fc6e507cf9ae5b9a12640 size=67108865"
+        },
+        {
+          "Key": "baseline-truncate-plus-1-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "client-restarted",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "remount-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=16.809323ms"
+        },
+        {
+          "Key": "remount-overwrite-minus-1-size",
+          "Passed": true,
+          "Detail": "expected=67174400 actual=67174400"
+        },
+        {
+          "Key": "remount-overwrite-minus-1-digest",
+          "Passed": true,
+          "Detail": "expected sha256=9b1264700a253bfb5dc586e43809a359deb17d6aee17d5f774b5b13f6285bd00 size=67174400 actual sha256=9b1264700a253bfb5dc586e43809a359deb17d6aee17d5f774b5b13f6285bd00 size=67174400"
+        },
+        {
+          "Key": "remount-overwrite-minus-1-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "remount-overwrite-exact-size",
+          "Passed": true,
+          "Detail": "expected=67174400 actual=67174400"
+        },
+        {
+          "Key": "remount-overwrite-exact-digest",
+          "Passed": true,
+          "Detail": "expected sha256=6b5c04556a7b9ffdb5dc60e6d0b05862697e913483749d02b4ebfb7afe66b6de size=67174400 actual sha256=6b5c04556a7b9ffdb5dc60e6d0b05862697e913483749d02b4ebfb7afe66b6de size=67174400"
+        },
+        {
+          "Key": "remount-overwrite-exact-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "remount-overwrite-plus-1-size",
+          "Passed": true,
+          "Detail": "expected=67174400 actual=67174400"
+        },
+        {
+          "Key": "remount-overwrite-plus-1-digest",
+          "Passed": true,
+          "Detail": "expected sha256=81948c78b9c346d97ccc4f5282f418619c39ecab62231296c09757526137f425 size=67174400 actual sha256=81948c78b9c346d97ccc4f5282f418619c39ecab62231296c09757526137f425 size=67174400"
+        },
+        {
+          "Key": "remount-overwrite-plus-1-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "remount-truncate-minus-1-size",
+          "Passed": true,
+          "Detail": "expected=67108863 actual=67108863"
+        },
+        {
+          "Key": "remount-truncate-minus-1-digest",
+          "Passed": true,
+          "Detail": "expected sha256=306f1d0455cfc6a4848950a83181fef9eea5757226a3c95c08671fe971cc64e1 size=67108863 actual sha256=306f1d0455cfc6a4848950a83181fef9eea5757226a3c95c08671fe971cc64e1 size=67108863"
+        },
+        {
+          "Key": "remount-truncate-minus-1-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "remount-truncate-exact-size",
+          "Passed": true,
+          "Detail": "expected=67108864 actual=67108864"
+        },
+        {
+          "Key": "remount-truncate-exact-digest",
+          "Passed": true,
+          "Detail": "expected sha256=ed5aa7a7b7535853319216993db13b8fb13a43c6154660fde124c42877362e45 size=67108864 actual sha256=ed5aa7a7b7535853319216993db13b8fb13a43c6154660fde124c42877362e45 size=67108864"
+        },
+        {
+          "Key": "remount-truncate-exact-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "remount-truncate-plus-1-size",
+          "Passed": true,
+          "Detail": "expected=67108865 actual=67108865"
+        },
+        {
+          "Key": "remount-truncate-plus-1-digest",
+          "Passed": true,
+          "Detail": "expected sha256=3d571c873056af24f63d590710cedf541f6ce7feec5fc6e507cf9ae5b9a12640 size=67108865 actual sha256=3d571c873056af24f63d590710cedf541f6ce7feec5fc6e507cf9ae5b9a12640 size=67108865"
+        },
+        {
+          "Key": "remount-truncate-plus-1-guard",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 805699584,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "remount": {
+        "before_writer": {
+          "pid": 2468543,
+          "start_token": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3430687579",
+          "mount_id": 4331,
+          "source": "DingoFS:dingofs-main-auto",
+          "host_id": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+        },
+        "before_reader": {
+          "pid": 2468128,
+          "start_token": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3430685410",
+          "mount_id": 2614,
+          "source": "DingoFS:dingofs-main-auto",
+          "host_id": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+        },
+        "after_writer": {
+          "pid": 2469717,
+          "start_token": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3430695353",
+          "mount_id": 970,
+          "source": "DingoFS:dingofs-main-auto",
+          "host_id": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+        },
+        "after_reader": {
+          "pid": 2469336,
+          "start_token": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3430693610",
+          "mount_id": 498,
+          "source": "DingoFS:dingofs-main-auto",
+          "host_id": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+        }
+      }
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "consistency-baseline",
+      "SessionID": "6a500a401a374cb557b58345bd577c9f",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "RestartCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/254195829b06a33f177fedee3308f71e/6a500a401a374cb557b58345bd577c9f-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "consistency-baseline.consistency_contract": "bounded-convergence",
+    "consistency-baseline.consistency_window": "10s",
+    "consistency-baseline.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/254195829b06a33f177fedee3308f71e",
+    "timeout": "45m0s"
+  }
+}

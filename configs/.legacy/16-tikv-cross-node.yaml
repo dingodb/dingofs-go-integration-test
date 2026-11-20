@@ -1,0 +1,28 @@
+# Controller can run on any host with noninteractive SSH access to both nodes.
+# Both remote nodes need the same protocol-5 dingofs-test build.
+# Nodes 17 and 18 currently mount dingofs-stability-main16-3clients-4291.
+version: 1
+environment:
+  mode: attached
+  driver: dingofs
+groups:
+  - name: node17-writer-node18-reader
+    expected_mount: {source: "DingoFS:dingofs-stability-main16-3clients-4291", root: /}
+    test_subdir: dingofs-test-qa
+    consistency_window: 10s
+    cross_host_permissions: {directory_mode: "0755", file_mode: "0644"}
+    clients:
+      writer: {host: sunjj@10.220.32.17, mount: /home/sunjj/dingofs-tikv, remote_helper: /home/sunjj/dingofs-test/bin/dingofs-test-v5, ssh_port: 22, ssh_connect_timeout: 8s}
+      reader: {host: sunjj@10.220.32.18, mount: /home/sunjj/dingofs-tikv, remote_helper: /home/sunjj/dingofs-test/bin/dingofs-test-v5, ssh_port: 22, ssh_connect_timeout: 8s}
+    cases: [data.overwrite_visibility]
+
+run:
+  output: /tmp/dingofs-test-17-18-results
+  timeout: 60s
+  seed: 1
+  jobs: 1
+  group_jobs: 1
+  coverage: strict
+  coverage_version: 16-tikv-cross-node-v1
+  required:
+    node17-writer-node18-reader: [data.overwrite_visibility]

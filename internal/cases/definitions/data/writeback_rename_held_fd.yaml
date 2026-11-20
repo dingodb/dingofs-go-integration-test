@@ -1,0 +1,18 @@
+version: 1
+id: data.writeback_rename_held_fd
+name: 预热小文件改名与旧句柄
+description: 改名替换后，热读端10 秒边界打开得到新版，保留的旧句柄仍读旧版。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, final-consistency, normal-operation]
+parameters: {filename: payload, version_size: 4KiB}
+steps:
+  - id: baseline
+    description: 预热旧版并保留旧句柄
+    checks: [old-published, old-warmed, old-fd-held]
+  - id: publish
+    after: baseline
+    description: 同步新版后改名替换
+    checks: [temporary-fsynced, rename-published, new-first-open, old-fd-content]
+limitations:
+  - 只覆盖正常完成的串行操作；不注入故障。

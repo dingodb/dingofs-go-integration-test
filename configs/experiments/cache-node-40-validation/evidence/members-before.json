@@ -1,0 +1,89 @@
+{
+  "error": {
+    "code": 0,
+    "description": "success"
+  },
+  "result": {
+    "info": {
+      "time": {
+        "total_time_us": 22,
+        "queue_wait_time_us": 1
+      },
+      "cache": {}
+    },
+    "members": [
+      {
+        "member_id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+        "ip": "10.220.32.42",
+        "port": 50022,
+        "weight": 100,
+        "create_time_s": 1789891299,
+        "last_online_time_ms": 1794219026059,
+        "state": 1,
+        "group_name": "client-gn-auto",
+        "locked": true,
+        "version": 1440431
+      },
+      {
+        "member_id": "daa363c9-e455-403b-9116-47289251cb8e",
+        "ip": "10.220.32.40",
+        "port": 50206,
+        "weight": 100,
+        "create_time_s": 1789889886,
+        "last_online_time_ms": 1789891250186,
+        "state": 3,
+        "group_name": "client-gn-auto-26-09-20-15-37-49",
+        "locked": true,
+        "version": 456
+      },
+      {
+        "member_id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+        "ip": "10.220.32.41",
+        "port": 50020,
+        "weight": 100,
+        "create_time_s": 1789891293,
+        "last_online_time_ms": 1794219023929,
+        "state": 1,
+        "group_name": "client-gn-auto",
+        "locked": true,
+        "version": 1440427
+      },
+      {
+        "member_id": "9892bde5-1538-4d8a-81da-c96bef2327f7",
+        "ip": "10.220.32.41",
+        "port": 50528,
+        "weight": 100,
+        "create_time_s": 1789889890,
+        "last_online_time_ms": 1789891250214,
+        "state": 3,
+        "group_name": "client-gn-auto-26-09-20-15-37-49",
+        "locked": true,
+        "version": 455
+      },
+      {
+        "member_id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+        "ip": "10.220.32.40",
+        "port": 50020,
+        "weight": 100,
+        "create_time_s": 1789891285,
+        "last_online_time_ms": 1794219026075,
+        "state": 1,
+        "group_name": "client-gn-auto",
+        "locked": true,
+        "version": 1440318
+      },
+      {
+        "member_id": "514d2a26-02e2-4bef-9e9b-32e0775f5eb3",
+        "ip": "10.220.32.42",
+        "port": 50754,
+        "weight": 100,
+        "create_time_s": 1789889892,
+        "last_online_time_ms": 1789891252484,
+        "state": 3,
+        "group_name": "client-gn-auto-26-09-20-15-37-49",
+        "locked": true,
+        "version": 455
+      }
+    ]
+  }
+}

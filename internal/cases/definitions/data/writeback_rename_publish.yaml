@@ -1,0 +1,19 @@
+version: 1
+id: data.writeback_rename_publish
+name: 写回缓存改名最终发布
+description: 同步临时文件改名替换已预热的目标；独立读端10 秒边界打开必须看到新版本。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr, dentry-namespace]
+tags: [multi-client, final-consistency, normal-operation]
+parameters: {filename: payload, version_size: 4KiB}
+steps:
+  - id: baseline
+    description: 建立并预热旧版
+    checks: [baseline-published, baseline-visible]
+  - id: publish
+    after: baseline
+    description: 同步临时文件后改名替换
+    checks: [temporary-fsynced, rename-published, first-open-new, temporary-absent]
+limitations:
+  - 只覆盖正常完成的串行操作；不注入故障。

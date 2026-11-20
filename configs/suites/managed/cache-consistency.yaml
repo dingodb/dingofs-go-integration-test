@@ -1,0 +1,218 @@
+# 数据缓存一致性：local-read、remote、writeback、layered 的失效、发布与恢复。
+# 包含双客户端缓存基线与三客户端矩阵；每个 Group 保留自己的可见性契约。
+# 部分 Group 按角色创建三个独立客户端；缓存 Profile 可引用环境中的共享缓存。
+version: 3
+profile_files:
+- ../../../profiles/client-cache-modes.yaml
+groups:
+  # 三客户端 Group 用 reader2 验证多个观察者的失效与收敛行为。
+  normal-writeback-chunk-boundary:
+    cases: [data.chunk_cache_matrix]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client3: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  normal-readcache-chunk-boundary:
+    cases: [data.chunk_cache_matrix]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-on-stage-off-cto}
+      client2: {profile: cache-mode-local-disk-cache-on-stage-off-cto}
+      client3: {profile: cache-mode-local-disk-cache-on-stage-off-cto}
+  normal-writeback-generations:
+    cases: [data.generation_invalidation_matrix]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client3: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  normal-layered-generations:
+    cases: [data.generation_invalidation_matrix]
+    clients:
+      client1: {profile: cache-mode-layered-local-remote-cto}
+      client2: {profile: cache-mode-layered-local-remote-cto}
+      client3: {profile: cache-mode-layered-local-remote-cto}
+  normal-writeback-size-transitions:
+    cases: [data.size_transition_matrix]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  normal-no-cache-size-transitions:
+    cases: [data.size_transition_matrix]
+    clients:
+      client1: {profile: cache-mode-no-cache-stage-off}
+      client2: {profile: cache-mode-no-cache-stage-off}
+  normal-writeback-serial-matrix:
+    cases: [data.serial_strict_matrix]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  normal-remote-serial-matrix:
+    cases: [data.serial_strict_matrix]
+    clients:
+      client1: {profile: cache-mode-remote-only-fill-true-cto}
+      client2: {profile: cache-mode-remote-only-fill-true-cto}
+  normal-local-read-serial-matrix:
+    cases: [data.serial_strict_matrix]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-on-stage-off-cto}
+      client2: {profile: cache-mode-local-disk-cache-on-stage-off-cto}
+  normal-writeback-fsync:
+    cases: [data.fsync_visibility]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  normal-remote-invalidation:
+    cases: [data.remote_shared_cache_overwrite_visibility]
+    clients:
+      client1: {profile: cache-mode-remote-only-fill-true-cto}
+      client2: {profile: cache-mode-remote-only-fill-true-cto}
+  normal-remote-tree-rename:
+    cases: [meta.directory_tree_rename_visibility]
+    clients:
+      client1: {profile: cache-mode-remote-only-fill-true-cto}
+      client2: {profile: cache-mode-remote-only-fill-true-cto}
+  normal-writeback-rename-replace:
+    cases: [meta.rename_overwrite_atomicity]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  normal-local-read-invalidation:
+    cases: [data.overwrite_visibility]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-on-stage-off-cto}
+      client2: {profile: cache-mode-local-disk-cache-on-stage-off-cto}
+  normal-writeback-stale-stage:
+    cases: [data.writeback_stale_stage_no_replay]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback}
+      client2: {profile: cache-mode-local-disk-cache-writeback}
+      client3: {profile: cache-mode-local-disk-cache-writeback}
+  normal-writeback-rename-publish:
+    cases: [data.writeback_rename_publish]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  normal-writeback-rename-held-fd:
+    cases: [data.writeback_rename_held_fd]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client3: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  normal-writeback-recreate-inode:
+    cases: [data.writeback_recreate_inode]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client3: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  normal-writeback-two-writer:
+    cases: [data.two_writer_truncate_append]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client3: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  normal-remote-metadata-matrix:
+    cases: [meta.remote_metadata_matrix]
+    clients:
+      client1: {profile: cache-mode-remote-only-fill-true-cto}
+      client2: {profile: cache-mode-remote-only-fill-true-cto}
+  writer-reader-p2-local-read:
+    cases: [data.sparse_seek_write, data.disjoint_pwrite, meta.readdir_mutation]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-on-stage-off-cto}
+      client2: {profile: cache-mode-local-disk-cache-on-stage-off-cto}
+  writer-reader-p2-remote-shared:
+    cases: [data.sparse_seek_write, data.disjoint_pwrite, meta.readdir_mutation]
+    clients:
+      client1: {profile: cache-mode-remote-only-fill-true-cto}
+      client2: {profile: cache-mode-remote-only-fill-true-cto}
+  writer-reader-p2-writeback:
+    cases: [data.sparse_seek_write, data.disjoint_pwrite, meta.readdir_mutation]
+    clients:
+      client1: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      client2: {profile: cache-mode-local-disk-cache-writeback-default-suffix}
+  writer-reader-local-read-on:
+    cases:
+    - data.unlink_recreate_visibility
+    - data.close_to_open_visibility
+    - meta.rename_overwrite_atomicity
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-on-stage-off-cto
+      client2:
+        profile: cache-mode-local-disk-cache-on-stage-off-cto
+  writer-reader-remote-reader:
+    cases:
+    - data.overwrite_visibility
+    - data.remote_cache_overwrite_visibility
+    - data.unlink_recreate_visibility
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-remote-only-fill-true-cto
+  writer-reader-remote-shared:
+    cases:
+    - data.remote_shared_cache_overwrite_visibility
+    - data.close_to_open_visibility
+    - meta.remote_cache_rename_overwrite_atomicity
+    clients:
+      client1:
+        profile: cache-mode-remote-only-fill-true-cto
+      client2:
+        profile: cache-mode-remote-only-fill-true-cto
+  writer-reader-writeback:
+    cases:
+    - meta.rename_overwrite_atomicity
+    - data.fsync_visibility
+    - data.close_to_open_visibility
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-writeback-default-suffix
+      client2:
+        profile: cache-mode-local-disk-cache-writeback-default-suffix
+  writer-reader-writeback-restart-recovery:
+    cases:
+    - data.writeback_restart_recovery
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-writeback
+      client2:
+        profile: cache-mode-local-disk-cache-writeback
+  writer-reader-writeback-remote-persistence:
+    cases:
+    - data.writeback_remote_persistence
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-writeback-default-suffix
+      client2:
+        profile: cache-mode-local-disk-cache-writeback-default-suffix
+suites:
+  cache-cross-client-all:
+    groups: [writer-reader-local-read-on, writer-reader-remote-reader, writer-reader-remote-shared, writer-reader-writeback, writer-reader-writeback-restart-recovery, writer-reader-writeback-remote-persistence]
+  cache-cross-client-regular-all:
+    groups: [writer-reader-local-read-on, writer-reader-remote-reader, writer-reader-remote-shared, writer-reader-writeback]
+  cache-cross-client-restart-all:
+    groups: [writer-reader-writeback-restart-recovery, writer-reader-writeback-remote-persistence]
+  cache-writer-reader-writeback-all:
+    groups: [writer-reader-writeback, writer-reader-writeback-restart-recovery, writer-reader-writeback-remote-persistence]
+  cache-cross-client-p2-cache-matrix:
+    groups: [writer-reader-p2-local-read, writer-reader-p2-remote-shared, writer-reader-p2-writeback]
+  normal-remaining-publish:
+    groups: [normal-writeback-rename-publish, normal-writeback-rename-held-fd, normal-writeback-recreate-inode, normal-writeback-two-writer, normal-remote-metadata-matrix]
+  normal-chunk-boundaries:
+    groups: [normal-writeback-chunk-boundary, normal-readcache-chunk-boundary]
+  normal-generations:
+    groups: [normal-writeback-generations, normal-layered-generations]
+  normal-size-transitions:
+    groups: [normal-no-cache-size-transitions, normal-writeback-size-transitions]
+  normal-serial-matrix:
+    groups: [normal-writeback-serial-matrix, normal-remote-serial-matrix, normal-local-read-serial-matrix]
+  normal-covered-baseline:
+    groups: [normal-writeback-fsync, normal-remote-invalidation, normal-remote-tree-rename, normal-writeback-rename-replace, normal-local-read-invalidation]
+  normal-writeback-stale-stage:
+    groups: [normal-writeback-stale-stage]
+run:
+  output: /home/dingofs/dingofs-test/results
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 1

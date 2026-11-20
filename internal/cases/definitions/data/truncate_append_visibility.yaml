@@ -1,0 +1,28 @@
+version: 1
+id: data.truncate_append_visibility
+name: 截断重写后追加的跨客户端可见性
+description: writer 创建 initial_size 大小的 文件，截断至零并由 reader 先证实空文件，再重写 rewrite_size 大小的，以 O_APPEND 追加 append_size 大小的；每阶段发布后静默等待 10 秒，期间不执行 reader stat/read，随后独立 reader 核对大小、完整内容和最终追加位置。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr]
+tags: [multi-client, truncate, append, content, metadata]
+parameters: {filename: payload, initial_size: 64KiB, rewrite_size: 32KiB, append_size: 16KiB}
+steps:
+  - id: baseline
+    description: writer 写入并关闭 initial_size 大小的 基线；reader 同轮 stat 并完整读取。
+    checks: [baseline/write-complete, baseline/converged, baseline/size, baseline/length, baseline/content]
+  - id: truncate
+    description: writer 将文件截断至零；reader 在重写之前确认大小为零且读取为空，防止后续重写掩盖无效截断。
+    checks: [truncate/complete, truncate/converged, truncate/size, truncate/length, truncate/content]
+  - id: rewrite
+    description: writer 重写 rewrite_size 大小的；reader 核对精确大小与完整内容，确保旧尾部未残留。
+    checks: [rewrite/write-complete, rewrite/converged, rewrite/size, rewrite/length, rewrite/content]
+  - id: append
+    description: writer 通过 O_APPEND 追加并关闭 append_size 大小的；reader 核对 rewrite_size + append_size 大小的 文件的大小、重写前缀、追加尾部和完整内容。
+    checks: [append/write-complete, append/converged, append/size, append/length, append/prefix, append/suffix, append/content]
+  - id: cleanup
+    description: writer 删除文件；reader 的 stat 和读取均须返回 ENOENT。
+    checks: [cleanup/remove-complete, cleanup/converged, cleanup/absent]
+limitations:
+  - writer 是唯一修改者；不覆盖参考用例中两个客户端轮流修改同一文件的行为。
+  - 不验证缓存命中、fsync 持久性或并发追加原子性。

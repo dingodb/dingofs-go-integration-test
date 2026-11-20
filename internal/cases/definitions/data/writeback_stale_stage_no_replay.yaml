@@ -1,0 +1,23 @@
+version: 1
+id: data.writeback_stale_stage_no_replay
+name: writeback 旧 stage 不得回放旧版本
+description: 旧写端同步 v1 并由读端确认，再正常重写同版 v1 产生待清空 stage；新写端同步 v2 后卸载旧端，冷读端连续验证 v2。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, writeback, stage, version, normal-unmount]
+parameters: {filename: payload, version_size: 8MiB, read_count: '20'}
+steps:
+  - id: old-version
+    description: 旧写端写入并同步 v1，冷读端验证 v1，新写端预先校验 v1 全文及所有权标记并保留文件身份；再重写同版 v1 但不再 fsync，确认存在待清空 stage。
+    checks: [v1-published, v1-visible, old-stage-write, stage-pending]
+  - id: new-version
+    after: old-version
+    description: 旧写端助手交还所有权后，新写端复核目录、标记、文件身份及大小，写入并同步 v2，确认仍有同一旧块待上传。
+    checks: [v2-published, v2-visible]
+  - id: drain
+    after: new-version
+    description: 正常卸载旧写端，确认其成功上传先前跟踪的旧块，冷读端持续读取 v2；复用其缓存目录正常重挂载，10 秒边界打开仍须为 v2。
+    checks: [old-writer-stopped, v2-stable, cold-reader-remounted, v2-after-remount]
+limitations:
+  - 未观测到非零旧 stage 块时结果为 INCONCLUSIVE。
+  - 正常卸载仅验证 stage 清空顺序，不覆盖异常崩溃。

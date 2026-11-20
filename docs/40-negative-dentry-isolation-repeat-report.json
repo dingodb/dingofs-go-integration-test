@@ -1,0 +1,1333 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "379c7b337f7dbd322db8973a35f9377c",
+  "Seed": 1,
+  "coverage_version": "40-negative-dentry-isolation-v1",
+  "required": {
+    "reader-fuse-off": [
+      "meta.negative_dentry_rename_publish"
+    ],
+    "reader-vfs-dentry-off": [
+      "meta.negative_dentry_rename_publish"
+    ],
+    "reader-vfs-inode-off": [
+      "meta.negative_dentry_rename_publish"
+    ]
+  },
+  "Cases": [
+    {
+      "ID": "meta.negative_dentry_rename_publish",
+      "GroupID": "reader-vfs-dentry-off",
+      "SessionID": "877ab88ef3c220c7a9a84c271594518c",
+      "InstanceID": "c466b310bd750dde763997aad2462d01",
+      "scenario_name": "负目录项预热后的跨客户端改名发布",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "1b82106a72239451bd519043e4ac2902ed98c46a4b8ca8a58ca7db7270d795bd",
+      "Status": "PASS",
+      "Required": [
+        "reader-target-absent",
+        "write-complete",
+        "writer-source-regular",
+        "rename-complete",
+        "reader-publish-converged",
+        "reader-source-absent",
+        "reader-target-present",
+        "reader-target-size",
+        "reader-target-mode",
+        "reader-target-directory",
+        "reader-target-open",
+        "reader-target-length",
+        "reader-target-content",
+        "reader-delete-converged",
+        "reader-deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "reader-target-absent",
+          "Passed": true,
+          "Detail": "expected errno=2 actual=2"
+        },
+        {
+          "Key": "write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "writer-source-regular",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename-complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "reader-publish-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=22.69484ms"
+        },
+        {
+          "Key": "reader-source-absent",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        },
+        {
+          "Key": "reader-target-present",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-target-size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-target-mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-target-directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-target-open",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "reader-target-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-target-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-delete-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=1.022211883s"
+        },
+        {
+          "Key": "reader-deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 65536,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "negative-prime",
+          "attempt": 1,
+          "elapsed": 0,
+          "errno": 2,
+          "length": 0,
+          "exists": false
+        },
+        {
+          "phase": "rename-publish",
+          "attempt": 1,
+          "elapsed": 22694840,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "a88cd1d5a8b4537576109df9242135cf6fb86f36029ec8b8c8ec8680603038f0",
+          "exists": true,
+          "old_exists": false,
+          "names": [
+            "published"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "delete",
+          "attempt": 1,
+          "elapsed": 1666638,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 2,
+          "elapsed": 103532437,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 3,
+          "elapsed": 205670530,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 4,
+          "elapsed": 307516256,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 5,
+          "elapsed": 409332663,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 6,
+          "elapsed": 511128142,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 7,
+          "elapsed": 612814062,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 8,
+          "elapsed": 714612496,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 9,
+          "elapsed": 816698897,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 10,
+          "elapsed": 918923862,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 11,
+          "elapsed": 1022211883,
+          "errno": 0,
+          "length": 0,
+          "exists": false
+        }
+      ]
+    },
+    {
+      "ID": "meta.negative_dentry_rename_publish",
+      "GroupID": "reader-vfs-inode-off",
+      "SessionID": "7764f739dfb94beca1352698a0db689a",
+      "InstanceID": "200e979c53bd7e5010f3aef33704688c",
+      "scenario_name": "负目录项预热后的跨客户端改名发布",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "1b82106a72239451bd519043e4ac2902ed98c46a4b8ca8a58ca7db7270d795bd",
+      "Status": "PASS",
+      "Required": [
+        "reader-target-absent",
+        "write-complete",
+        "writer-source-regular",
+        "rename-complete",
+        "reader-publish-converged",
+        "reader-source-absent",
+        "reader-target-present",
+        "reader-target-size",
+        "reader-target-mode",
+        "reader-target-directory",
+        "reader-target-open",
+        "reader-target-length",
+        "reader-target-content",
+        "reader-delete-converged",
+        "reader-deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "reader-target-absent",
+          "Passed": true,
+          "Detail": "expected errno=2 actual=2"
+        },
+        {
+          "Key": "write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "writer-source-regular",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename-complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "reader-publish-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=24.828718ms"
+        },
+        {
+          "Key": "reader-source-absent",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        },
+        {
+          "Key": "reader-target-present",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-target-size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-target-mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-target-directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-target-open",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "reader-target-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-target-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-delete-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=2.16551ms"
+        },
+        {
+          "Key": "reader-deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 65536,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "negative-prime",
+          "attempt": 1,
+          "elapsed": 0,
+          "errno": 2,
+          "length": 0,
+          "exists": false
+        },
+        {
+          "phase": "rename-publish",
+          "attempt": 1,
+          "elapsed": 24828718,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "a88cd1d5a8b4537576109df9242135cf6fb86f36029ec8b8c8ec8680603038f0",
+          "exists": true,
+          "old_exists": false,
+          "names": [
+            "published"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "delete",
+          "attempt": 1,
+          "elapsed": 2165510,
+          "errno": 0,
+          "length": 0,
+          "exists": false
+        }
+      ]
+    },
+    {
+      "ID": "meta.negative_dentry_rename_publish",
+      "GroupID": "reader-fuse-off",
+      "SessionID": "0a8a6d36091adb3ecbc8905ffb671a6e",
+      "InstanceID": "b0c64e879ffacc4cf72fa322513ccc79",
+      "scenario_name": "负目录项预热后的跨客户端改名发布",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "1b82106a72239451bd519043e4ac2902ed98c46a4b8ca8a58ca7db7270d795bd",
+      "Status": "PASS",
+      "Required": [
+        "reader-target-absent",
+        "write-complete",
+        "writer-source-regular",
+        "rename-complete",
+        "reader-publish-converged",
+        "reader-source-absent",
+        "reader-target-present",
+        "reader-target-size",
+        "reader-target-mode",
+        "reader-target-directory",
+        "reader-target-open",
+        "reader-target-length",
+        "reader-target-content",
+        "reader-delete-converged",
+        "reader-deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "reader-target-absent",
+          "Passed": true,
+          "Detail": "expected errno=2 actual=2"
+        },
+        {
+          "Key": "write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "writer-source-regular",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename-complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "reader-publish-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=30.115525ms"
+        },
+        {
+          "Key": "reader-source-absent",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        },
+        {
+          "Key": "reader-target-present",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-target-size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-target-mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-target-directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-target-open",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "reader-target-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-target-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-delete-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=9.844044498s"
+        },
+        {
+          "Key": "reader-deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 65536,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "negative-prime",
+          "attempt": 1,
+          "elapsed": 0,
+          "errno": 2,
+          "length": 0,
+          "exists": false
+        },
+        {
+          "phase": "rename-publish",
+          "attempt": 1,
+          "elapsed": 30115525,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "a88cd1d5a8b4537576109df9242135cf6fb86f36029ec8b8c8ec8680603038f0",
+          "exists": true,
+          "old_exists": false,
+          "names": [
+            "published"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "delete",
+          "attempt": 1,
+          "elapsed": 2125261,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 2,
+          "elapsed": 105195372,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 3,
+          "elapsed": 207518477,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 4,
+          "elapsed": 309673704,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 5,
+          "elapsed": 412264583,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 6,
+          "elapsed": 514653317,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 7,
+          "elapsed": 617039515,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 8,
+          "elapsed": 719218465,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 9,
+          "elapsed": 821228915,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 10,
+          "elapsed": 923257846,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 11,
+          "elapsed": 1025741996,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 12,
+          "elapsed": 1128009022,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 13,
+          "elapsed": 1230941830,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 14,
+          "elapsed": 1333093462,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 15,
+          "elapsed": 1435242697,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 16,
+          "elapsed": 1537334100,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 17,
+          "elapsed": 1639360799,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 18,
+          "elapsed": 1741444562,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 19,
+          "elapsed": 1843510410,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 20,
+          "elapsed": 1945974040,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 21,
+          "elapsed": 2048189476,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 22,
+          "elapsed": 2150399064,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 23,
+          "elapsed": 2252319472,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 24,
+          "elapsed": 2354442623,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 25,
+          "elapsed": 2457523168,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 26,
+          "elapsed": 2559469940,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 27,
+          "elapsed": 2661406362,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 28,
+          "elapsed": 2763448165,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 29,
+          "elapsed": 2865384525,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 30,
+          "elapsed": 2967942454,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 31,
+          "elapsed": 3070074555,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 32,
+          "elapsed": 3172011407,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 33,
+          "elapsed": 3274133120,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 34,
+          "elapsed": 3376239932,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 35,
+          "elapsed": 3478623560,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 36,
+          "elapsed": 3583268911,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 37,
+          "elapsed": 3687687674,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 38,
+          "elapsed": 3792231413,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 39,
+          "elapsed": 3896266389,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 40,
+          "elapsed": 3998555611,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 41,
+          "elapsed": 4102991583,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 42,
+          "elapsed": 4207379740,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 43,
+          "elapsed": 4311602869,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 44,
+          "elapsed": 4413592978,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 45,
+          "elapsed": 4515472523,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 46,
+          "elapsed": 4617392569,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 47,
+          "elapsed": 4719271157,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 48,
+          "elapsed": 4821271537,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 49,
+          "elapsed": 4923248605,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 50,
+          "elapsed": 5025267903,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 51,
+          "elapsed": 5127228724,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 52,
+          "elapsed": 5229190431,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 53,
+          "elapsed": 5332410210,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 54,
+          "elapsed": 5434792783,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 55,
+          "elapsed": 5536723751,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 56,
+          "elapsed": 5638715189,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 57,
+          "elapsed": 5740529310,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 58,
+          "elapsed": 5842806535,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 59,
+          "elapsed": 5944736546,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 60,
+          "elapsed": 6046942352,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 61,
+          "elapsed": 6149012929,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 62,
+          "elapsed": 6251163010,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 63,
+          "elapsed": 6353207772,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 64,
+          "elapsed": 6455255303,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 65,
+          "elapsed": 6557226544,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 66,
+          "elapsed": 6659166718,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 67,
+          "elapsed": 6761105487,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 68,
+          "elapsed": 6864342259,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 69,
+          "elapsed": 6968648716,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 70,
+          "elapsed": 7073950681,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 71,
+          "elapsed": 7179018690,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 72,
+          "elapsed": 7284029747,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 73,
+          "elapsed": 7388490748,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 74,
+          "elapsed": 7493276308,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 75,
+          "elapsed": 7595589442,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 76,
+          "elapsed": 7697549631,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 77,
+          "elapsed": 7799575582,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 78,
+          "elapsed": 7901609665,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 79,
+          "elapsed": 8003663016,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 80,
+          "elapsed": 8105641150,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 81,
+          "elapsed": 8208619866,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 82,
+          "elapsed": 8310749669,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 83,
+          "elapsed": 8412783826,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 84,
+          "elapsed": 8514689588,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 85,
+          "elapsed": 8616588477,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 86,
+          "elapsed": 8718682807,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 87,
+          "elapsed": 8820538089,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 88,
+          "elapsed": 8922484321,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 89,
+          "elapsed": 9024425292,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 90,
+          "elapsed": 9126486125,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 91,
+          "elapsed": 9228570749,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 92,
+          "elapsed": 9330710106,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 93,
+          "elapsed": 9433089305,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 94,
+          "elapsed": 9535327168,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 95,
+          "elapsed": 9637212517,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 96,
+          "elapsed": 9739238394,
+          "errno": 0,
+          "length": 0,
+          "exists": true
+        },
+        {
+          "phase": "delete",
+          "attempt": 97,
+          "elapsed": 9844044498,
+          "errno": 0,
+          "length": 0,
+          "exists": false
+        }
+      ]
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "reader-vfs-dentry-off",
+      "SessionID": "877ab88ef3c220c7a9a84c271594518c",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/379c7b337f7dbd322db8973a35f9377c/877ab88ef3c220c7a9a84c271594518c-resources.json",
+      "Errors": null
+    },
+    {
+      "GroupID": "reader-vfs-inode-off",
+      "SessionID": "7764f739dfb94beca1352698a0db689a",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/379c7b337f7dbd322db8973a35f9377c/7764f739dfb94beca1352698a0db689a-resources.json",
+      "Errors": null
+    },
+    {
+      "GroupID": "reader-fuse-off",
+      "SessionID": "0a8a6d36091adb3ecbc8905ffb671a6e",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/379c7b337f7dbd322db8973a35f9377c/0a8a6d36091adb3ecbc8905ffb671a6e-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/379c7b337f7dbd322db8973a35f9377c",
+    "reader-fuse-off.consistency_contract": "bounded-convergence",
+    "reader-fuse-off.consistency_window": "10s",
+    "reader-fuse-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "reader-vfs-dentry-off.consistency_contract": "bounded-convergence",
+    "reader-vfs-dentry-off.consistency_window": "10s",
+    "reader-vfs-dentry-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "reader-vfs-inode-off.consistency_contract": "bounded-convergence",
+    "reader-vfs-inode-off.consistency_window": "10s",
+    "reader-vfs-inode-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "timeout": "5m0s"
+  }
+}

@@ -1,0 +1,1398 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "c179583dd8fc367cc831705ce709ea42",
+  "Seed": 1,
+  "coverage_version": "40-dingostore-v3",
+  "required": {
+    "consistency-reader-metadata-cache-off": [
+      "meta.rename_visibility"
+    ]
+  },
+  "Cases": [
+    {
+      "ID": "meta.rename_visibility",
+      "GroupID": "consistency-reader-metadata-cache-off",
+      "SessionID": "a797827ff3a673d622818cf1f6a8682b",
+      "InstanceID": "eec869b10c5027ae72a184c6bfb794c8",
+      "Status": "FAIL",
+      "Required": [
+        "write-complete",
+        "writer-source-regular",
+        "reader-baseline-converged",
+        "reader-baseline-length",
+        "reader-baseline-content",
+        "reader-baseline-size",
+        "reader-baseline-mode",
+        "reader-baseline-directory",
+        "rename-complete",
+        "reader-rename-converged",
+        "reader-old-absent",
+        "reader-new-size",
+        "reader-new-mode",
+        "reader-new-directory",
+        "reader-new-content",
+        "reader-delete-converged",
+        "reader-deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "writer-source-regular",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-baseline-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-baseline-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-baseline-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=31.428829ms"
+        },
+        {
+          "Key": "reader-baseline-size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-baseline-mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-baseline-directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename-complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "reader-rename-converged",
+          "Passed": false,
+          "Detail": "max=10s actual=10.014630138s"
+        },
+        {
+          "Key": "reader-old-absent",
+          "Passed": false,
+          "Detail": "expected=false actual=true"
+        },
+        {
+          "Key": "reader-new-size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-new-mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-new-directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-new-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": [
+        "reader rename did not converge: check reader-rename-converged failed: max=10s actual=10.014630138s\ncheck reader-old-absent failed: expected=false actual=true"
+      ],
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "baseline",
+          "attempt": 1,
+          "elapsed": 21551825,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36"
+        },
+        {
+          "phase": "baseline-metadata",
+          "attempt": 1,
+          "elapsed": 31428829,
+          "errno": 0,
+          "length": 0,
+          "exists": true,
+          "names": [
+            "old"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 1,
+          "elapsed": 17497882,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 2,
+          "elapsed": 130630828,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 3,
+          "elapsed": 244303721,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 4,
+          "elapsed": 360817260,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 5,
+          "elapsed": 474641408,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 6,
+          "elapsed": 588165532,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 7,
+          "elapsed": 702843898,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 8,
+          "elapsed": 816115731,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 9,
+          "elapsed": 930679514,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 10,
+          "elapsed": 1052636190,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 11,
+          "elapsed": 1182125514,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 12,
+          "elapsed": 1311330694,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 13,
+          "elapsed": 1434548789,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 14,
+          "elapsed": 1547672419,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 15,
+          "elapsed": 1661319867,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 16,
+          "elapsed": 1773619689,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 17,
+          "elapsed": 1887300242,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 18,
+          "elapsed": 2009076565,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 19,
+          "elapsed": 2122241679,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 20,
+          "elapsed": 2235560948,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 21,
+          "elapsed": 2353399791,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 22,
+          "elapsed": 2466653193,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 23,
+          "elapsed": 2578590746,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 24,
+          "elapsed": 2703053704,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 25,
+          "elapsed": 2815810535,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 26,
+          "elapsed": 2927755684,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 27,
+          "elapsed": 3043702774,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 28,
+          "elapsed": 3155893097,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 29,
+          "elapsed": 3272043558,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 30,
+          "elapsed": 3385092709,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 31,
+          "elapsed": 3499325314,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 32,
+          "elapsed": 3616343942,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 33,
+          "elapsed": 3742869349,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 34,
+          "elapsed": 3854626107,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 35,
+          "elapsed": 3970040198,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 36,
+          "elapsed": 4081921215,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 37,
+          "elapsed": 4195425068,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 38,
+          "elapsed": 4309042248,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 39,
+          "elapsed": 4420916635,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 40,
+          "elapsed": 4535763306,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 41,
+          "elapsed": 4646846242,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 42,
+          "elapsed": 4759876739,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 43,
+          "elapsed": 4886152545,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 44,
+          "elapsed": 5007969896,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 45,
+          "elapsed": 5123633018,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 46,
+          "elapsed": 5236128120,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 47,
+          "elapsed": 5348589121,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 48,
+          "elapsed": 5461022919,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 49,
+          "elapsed": 5574628545,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 50,
+          "elapsed": 5687323466,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 51,
+          "elapsed": 5799535774,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 52,
+          "elapsed": 5910855015,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 53,
+          "elapsed": 6023217374,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 54,
+          "elapsed": 6148313371,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 55,
+          "elapsed": 6274698141,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 56,
+          "elapsed": 6390644007,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 57,
+          "elapsed": 6504630251,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 58,
+          "elapsed": 6619342797,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 59,
+          "elapsed": 6733451782,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 60,
+          "elapsed": 6845577570,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 61,
+          "elapsed": 6959509834,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 62,
+          "elapsed": 7084119471,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 63,
+          "elapsed": 7204047587,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 64,
+          "elapsed": 7329623973,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 65,
+          "elapsed": 7444228286,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 66,
+          "elapsed": 7558576333,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 67,
+          "elapsed": 7684917198,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 68,
+          "elapsed": 7810111361,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 69,
+          "elapsed": 7933558477,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 70,
+          "elapsed": 8051005223,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 71,
+          "elapsed": 8168424700,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 72,
+          "elapsed": 8283203550,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 73,
+          "elapsed": 8397335965,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 74,
+          "elapsed": 8511033857,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 75,
+          "elapsed": 8626049326,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 76,
+          "elapsed": 8741327153,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 77,
+          "elapsed": 8853940897,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 78,
+          "elapsed": 8971609302,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 79,
+          "elapsed": 9085074720,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 80,
+          "elapsed": 9197383030,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 81,
+          "elapsed": 9312200288,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 82,
+          "elapsed": 9424870500,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 83,
+          "elapsed": 9537786152,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 84,
+          "elapsed": 9651410997,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 85,
+          "elapsed": 9764183404,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 86,
+          "elapsed": 9877847156,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 87,
+          "elapsed": 9990962120,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename",
+          "attempt": 88,
+          "elapsed": 10014630138,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "old_exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        }
+      ]
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "consistency-reader-metadata-cache-off",
+      "SessionID": "a797827ff3a673d622818cf1f6a8682b",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/c179583dd8fc367cc831705ce709ea42/a797827ff3a673d622818cf1f6a8682b-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "consistency-reader-metadata-cache-off.consistency_contract": "bounded-convergence",
+    "consistency-reader-metadata-cache-off.consistency_window": "10s",
+    "consistency-reader-metadata-cache-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/c179583dd8fc367cc831705ce709ea42",
+    "timeout": "5m0s"
+  }
+}

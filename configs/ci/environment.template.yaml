@@ -1,0 +1,40 @@
+environment:
+  id: cluster40
+  mode: managed
+  driver: dingofs
+  filesystem:
+    mode: existing
+    name: __CI_FILESYSTEM__
+    timeout: 60s
+  mds:
+  - 10.220.32.42:26900
+  dingo_binary: /home/dingofs/.dingo/bin/dingo
+  clients:
+    settings:
+      binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+      work_root: /__CI_WORK_ROOT__/client
+    # 每个 Group 的客户端启动时自动分配端口。
+      runtime:
+        ports:
+          range: [12000, 12100]
+      lifecycle:
+        health_timeout: 60s
+        unmount_timeout: 10s
+        stop_timeout: 30s
+        cleanup_timeout: 5m
+    instances:
+      client1: {}
+      client2: {}
+      client3: {}
+  remote_cache:
+    isolated_pools:
+      lifecycle-tests:
+        cluster_id: 40-dingofs
+        dingo_binary: /home/dingofs/.dingo/bin/dingo
+        group_prefix: ci-baseline40
+        nodes:
+          slot1:
+            binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
+            work_root: /__CI_WORK_ROOT__/cache-slot1
+            listen_ip: 10.220.32.40
+            listen_port: 51236

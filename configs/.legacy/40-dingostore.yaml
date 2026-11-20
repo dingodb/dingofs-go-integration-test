@@ -1,0 +1,223 @@
+# 40 DingoStore cluster, Managed local and remote cache validation.
+# Source: auto/dingofs-integration-test/conf/env/env_40_dingofs.yaml
+# Environment: env_40_dingofs; dingo cluster name: v5.1.
+# Intended execution host/user: 10.220.32.40 / dingofs.
+# Run Managed mode on that host as dingofs.
+# Select one group with --group, or run the full matrix.
+version: 1
+environment:
+  mode: managed
+  driver: dingofs
+  filesystem: dingofs-main-auto
+  # The current loader supports ONE MDS endpoint, not a multi-address list.
+  # Node 40's port 26900 was unavailable on 2026-09-23; node 42 answered a
+  # read-only filesystem query for dingofs-main-auto. This is not HA coverage.
+  mds: ["10.220.32.42:26900"]
+  # Taken from smooth_upgrade_target_client_binary in the source configuration.
+  # Verified on node 40 in the 2026-09-23 Managed acceptance run.
+  client_binary: /home/dingofs/.dingo/components/dingo-client/v1/dingo-client
+  # New dedicated workspace, NOT the existing /home/dingofs/mount_dingofs mount.
+  # Framework allocates exclusive session/role mount, cache and log directories.
+  work_root: /home/dingofs/dingofs-test/work
+  # main client took 19-24s to initialize in observed runs; all groups use this limit.
+  lifecycle: {health_timeout: 60s, unmount_timeout: 2s, stop_timeout: 10s, cleanup_timeout: 15s}
+cache_groups:
+  client-gn-auto:
+    ownership: borrowed
+    dingo_binary: /home/dingofs/.dingo/bin/dingo
+    expected_members:
+      - "10.220.32.40:50020"
+      - "10.220.32.41:50020"
+      - "10.220.32.42:50022"
+profiles:
+  test:local-read-off:
+    # Data cache off; FUSE/VFS metadata cache keeps its client defaults.
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ""
+    vfs_data_writeback: false
+  test:local-read-on:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: false
+    cache_group: ""
+    vfs_data_writeback: false
+  test:metadata-cache-off:
+    # Same data-cache settings as local-read-off; reader metadata cache differs.
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ""
+    vfs_data_writeback: false
+    fuse_attr_cache_timeout_s: 0
+    fuse_entry_cache_timeout_s: 0
+    fuse_enable_readdir_cache: false
+    vfs_meta_dentry_cache_ttl_s: 0
+    vfs_meta_inode_attr_ttl_s: 0
+  remote-cache-fill:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group: client-gn-auto
+    fill_group_cache: true
+    vfs_data_writeback: false
+  test:local-writeback:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ""
+    fill_group_cache: false
+    vfs_data_writeback: true
+
+# These YAML-defined test profiles are NOT a copy of the
+# source client.conf (cache_store=none, enable_stage=true, enable_cache=false).
+# Existing clients on nodes 40/41/42 and their config/cache paths stay untouched.
+# Existing distributed cache group: client-gn-auto, managed outside this runner.
+# Cache endpoints in source: 10.220.32.40:50020, 10.220.32.41:50020,
+# 10.220.32.42:50022. The local-read profiles do NOT select that cache group.
+groups:
+  - name: local-read-off
+    clients:
+      primary: {profile: "test:local-read-off"}
+    cases: [fs.smoke, data.overwrite]
+  - name: local-read-on
+    clients:
+      primary: {profile: "test:local-read-on"}
+    cases: [fs.smoke, data.overwrite]
+  - name: remote-cache-read
+    # The remote cache scenario uses the main client; local groups retain v1.
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    clients:
+      primary: {profile: remote-cache-fill}
+    cases: [cache.remote_read]
+  - name: remote-cache-visibility
+    # Two independent main-client mounts share the same filesystem.
+    # The writer bypasses the borrowed cache group; the reader fills it.
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    clients:
+      writer: {profile: "test:local-read-off", dummy_server_port: 11021}
+      reader: {profile: remote-cache-fill, dummy_server_port: 11022}
+    cases: [data.overwrite_visibility, data.remote_cache_overwrite_visibility]
+  - name: remote-cache-shared-overwrite
+    # Both independent main-client mounts borrow the same existing cache group.
+    # This case measures the reader's v1 baseline before writer overwrite.
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    clients:
+      writer: {profile: remote-cache-fill, dummy_server_port: 11023}
+      reader: {profile: remote-cache-fill, dummy_server_port: 11024}
+    cases: [data.remote_shared_cache_overwrite_visibility, data.close_to_open_visibility]
+  - name: consistency-baseline
+    # Two independent main clients without a borrowed cache group.
+    # Validate directory metadata, truncate shrink and zero-filled extension.
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    consistency_contract: final-consistency
+    clients:
+      writer: {profile: "test:local-read-off", dummy_server_port: 11025}
+      reader: {profile: "test:local-read-off", dummy_server_port: 11026}
+    cases: [meta.rename_visibility, meta.negative_dentry_create_publish, data.truncate_visibility, data.truncate_extend_zero_fill, data.fsync_visibility, data.close_to_open_visibility, meta.single_dir_create_visibility, meta.deep_path_functionality, data.chunk_boundary_partial_overwrite]
+  - name: consistency-reader-metadata-cache-off
+    # A/B comparison: writer and case match consistency-baseline; only the
+    # reader's FUSE and VFS metadata cache settings change.
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    consistency_contract: final-consistency
+    clients:
+      writer: {profile: "test:local-read-off", dummy_server_port: 11027}
+      reader: {profile: "test:metadata-cache-off", dummy_server_port: 11028}
+    cases: [meta.rename_visibility, meta.negative_dentry_create_publish]
+  - name: unlink-recreate-no-read-cache
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    consistency_contract: final-consistency
+    clients:
+      writer: {profile: "test:local-read-off", dummy_server_port: 11029}
+      reader: {profile: "test:local-read-off", dummy_server_port: 11030}
+    cases: [data.unlink_recreate_visibility]
+  - name: unlink-recreate-local-read-cache
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    consistency_contract: final-consistency
+    clients:
+      writer: {profile: "test:local-read-on", dummy_server_port: 11031}
+      reader: {profile: "test:local-read-on", dummy_server_port: 11032}
+    cases: [data.unlink_recreate_visibility, data.close_to_open_visibility]
+  - name: unlink-recreate-remote-cache
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    consistency_contract: final-consistency
+    clients:
+      writer: {profile: "test:local-read-off", dummy_server_port: 11033}
+      reader: {profile: remote-cache-fill, dummy_server_port: 11034}
+    cases: [data.unlink_recreate_visibility]
+  - name: remount-persistence
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    consistency_contract: final-consistency
+    clients:
+      writer: {profile: "test:local-read-off", dummy_server_port: 11035}
+      reader: {profile: "test:local-read-off", dummy_server_port: 11036}
+    cases: [data.remount_persistence]
+  - name: rename-overwrite-atomicity
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    consistency_contract: final-consistency
+    clients:
+      writer: {profile: "test:local-read-off", dummy_server_port: 11037}
+      reader: {profile: "test:local-read-off", dummy_server_port: 11038}
+    cases: [meta.rename_overwrite_atomicity]
+  - name: rename-overwrite-local-read-cache
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    consistency_contract: final-consistency
+    clients:
+      writer: {profile: "test:local-read-on", dummy_server_port: 11039}
+      reader: {profile: "test:local-read-on", dummy_server_port: 11040}
+    cases: [meta.rename_overwrite_atomicity]
+  - name: rename-overwrite-remote-cache
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    consistency_contract: final-consistency
+    clients:
+      writer: {profile: remote-cache-fill, dummy_server_port: 11041}
+      reader: {profile: remote-cache-fill, dummy_server_port: 11042}
+    cases: [meta.remote_cache_rename_overwrite_atomicity]
+  - name: rename-overwrite-writeback
+    client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    consistency_window: 10s
+    consistency_contract: final-consistency
+    clients:
+      writer: {profile: "test:local-writeback", dummy_server_port: 11043}
+      reader: {profile: "test:local-writeback", dummy_server_port: 11044}
+    # Reuse the stopped writer's cache for stage replay, then wait for all
+    # staged blocks to upload before testing a restart with fresh caches.
+    cases: [meta.rename_overwrite_atomicity, data.fsync_visibility, data.close_to_open_visibility, data.writeback_restart_recovery, data.writeback_remote_persistence]
+
+run:
+  # Dedicated local artifacts, outside the tested filesystem and work_root.
+  output: /home/dingofs/dingofs-test/results
+  timeout: 45m
+  seed: 1
+  jobs: 1
+  group_jobs: 1
+  coverage: strict
+  coverage_version: 40-dingostore-v19
+  required:
+    local-read-off: [fs.smoke, data.overwrite]
+    local-read-on: [fs.smoke, data.overwrite]
+    remote-cache-read: [cache.remote_read]
+    remote-cache-visibility: [data.overwrite_visibility, data.remote_cache_overwrite_visibility]
+    remote-cache-shared-overwrite: [data.remote_shared_cache_overwrite_visibility, data.close_to_open_visibility]
+    consistency-baseline: [meta.rename_visibility, meta.negative_dentry_create_publish, data.truncate_visibility, data.truncate_extend_zero_fill, data.fsync_visibility, data.close_to_open_visibility, meta.single_dir_create_visibility, meta.deep_path_functionality, data.chunk_boundary_partial_overwrite]
+    consistency-reader-metadata-cache-off: [meta.rename_visibility, meta.negative_dentry_create_publish]
+    unlink-recreate-no-read-cache: [data.unlink_recreate_visibility]
+    unlink-recreate-local-read-cache: [data.unlink_recreate_visibility, data.close_to_open_visibility]
+    unlink-recreate-remote-cache: [data.unlink_recreate_visibility]
+    remount-persistence: [data.remount_persistence]
+    rename-overwrite-atomicity: [meta.rename_overwrite_atomicity]
+    rename-overwrite-local-read-cache: [meta.rename_overwrite_atomicity]
+    rename-overwrite-remote-cache: [meta.remote_cache_rename_overwrite_atomicity]
+    rename-overwrite-writeback: [meta.rename_overwrite_atomicity, data.fsync_visibility, data.close_to_open_visibility, data.writeback_restart_recovery, data.writeback_remote_persistence]

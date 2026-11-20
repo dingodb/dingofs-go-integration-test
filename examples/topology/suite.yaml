@@ -1,0 +1,47 @@
+# 职责：演示跨主机多 reader、动态挂载和受控重挂载拓扑。
+# 非职责：不描述真实机器地址，不覆盖服务端或整机故障注入。
+# 跨主机示例：三端已有挂载、三端动态挂载与双端重挂载。
+# 配合 --environment examples/topology/environment.yaml --suite topology。
+# client1/client2/client3 与环境实例同名，读写操作由用例决定。
+version: 3
+profiles:
+  basic:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group: ''
+    vfs_data_writeback: false
+    fill_group_cache: false
+case_sets:
+  visibility: [data.overwrite_visibility, data.multi_reader_visibility]
+groups:
+  attached-multi:
+    mode: attached
+    expected_mount: {source: 'DingoFS:testfs', root: /}
+    consistency_contract: final-consistency
+    # 仅设置本次测试数据的跨主机读取权限，并要求实际存在不同主机。
+    cross_host_permissions: {directory_mode: '0755', file_mode: '0644'}
+    clients:
+      client1: {}
+      client2: {}
+      client3: {}
+    case_sets: [visibility]
+  # 使用相同客户端身份创建专用挂载；多读端用例要求至少三个客户端。
+  managed-multi:
+    mode: managed
+    consistency_contract: final-consistency
+    clients:
+      client1: {profile: basic}
+      client2: {profile: basic}
+      client3: {profile: basic}
+    case_sets: [visibility]
+  # 重挂载单独使用双端 Group，避免影响三端用例中的其他参与端。
+  managed-remount:
+    mode: managed
+    clients:
+      client1: {profile: basic}
+      client2: {profile: basic}
+    cases: [data.remount_persistence]
+suites:
+  topology: {groups: [attached-multi, managed-multi, managed-remount]}
+run: {output: output/topology, timeout: 10m}

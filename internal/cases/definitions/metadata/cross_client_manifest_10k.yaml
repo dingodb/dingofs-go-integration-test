@@ -1,0 +1,17 @@
+version: 1
+id: metadata.cross_client_manifest_10k
+name: 跨客户端万文件清单一致性
+description: writer 创建一万文件，writer 与 reader 分别生成稳定清单并比较数量和摘要。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [inode-attr, dentry-namespace, readdir]
+tags: [multi-client, metadata, manifest]
+parameters: {directory: manifest, entry_count: "10000"}
+steps:
+  - id: create
+    description: writer 创建目录和一万文件。
+    checks: [writer-created]
+  - id: compare
+    description: 两端构建清单并比较。
+    checks: [writer-manifest, reader-manifest]
+limitations: [不覆盖并发目录变更。]

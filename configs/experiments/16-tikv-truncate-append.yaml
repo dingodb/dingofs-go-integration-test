@@ -1,0 +1,26 @@
+version: 3
+groups:
+  truncate-append:
+    mode: attached
+    expected_mount: {source: 'DingoFS:dingofs-main-auto', root: /}
+    test_subdir: dingofs-test-qa
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cross_host_permissions: {directory_mode: '0755', file_mode: '0644'}
+    clients: {client1: {}, client2: {}}
+    cases: [data.truncate_append_visibility]
+  truncate-append-active:
+    mode: attached
+    expected_mount: {source: 'DingoFS:dingofs-main-auto', root: /}
+    test_subdir: dingofs-test-qa
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cross_host_permissions: {directory_mode: '0755', file_mode: '0644'}
+    clients: {client1: {}, client2: {}}
+    cases: [data.truncate_append_continuous_visibility]
+run:
+  output: output/attached/16-tikv-truncate-append
+  timeout: 10m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

@@ -1,0 +1,21 @@
+version: 1
+id: cache_node.free_space_threshold_10pct
+name: 缓存磁盘 10% 空闲水位
+description: 在隔离的 500MiB 本地磁盘夹具上将空闲空间降至 10% 以下，验证缓存满状态和 90% 使用率日志。
+category: cache-node
+run_level: regression
+tags: [cache-node, cache-disk, threshold, privileged]
+steps:
+  - id: initial-empty
+    actor: cache
+    description: 确认隔离缓存组初始为空。
+    checks: [initial-empty]
+  - id: initial-online
+    actor: cache
+    description: 启动使用隔离磁盘夹具的缓存成员并确认在线。
+    checks: [initial-online]
+  - id: threshold-observation
+    actor: cache
+    description: 验证夹具空闲率、cache_full、高使用率停止标记和 90.00 水位标记。
+    checks: [fixture-below-threshold, disk-0-full, high-usage-stop, threshold-marker]
+limitations: [要求本机 loop、ext4、mount 权限及 cache.disk-fixture 能力；不验证客户端 IO 降级。]

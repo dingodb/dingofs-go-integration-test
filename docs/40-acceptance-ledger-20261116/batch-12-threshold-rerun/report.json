@@ -1,0 +1,1386 @@
+{
+  "environment_lock": {
+    "version": 1,
+    "environment_id": "cluster40",
+    "status": "ready",
+    "owner": {
+      "run_id": "18924abb7ace945f2747db560ed1c8b7",
+      "task": "18924abb7ace945f2747db560ed1c8b7",
+      "action": "run",
+      "host": "sd-shangdi-ceph40",
+      "pid": 1147312,
+      "started": "2026-11-17T10:10:33.80227765Z",
+      "output": "/home/dingofs/dingofs-test/remaining21-results/18924abb7ace945f2747db560ed1c8b7"
+    },
+    "updated": "2026-11-17T10:12:53.884641961Z",
+    "held": false
+  },
+  "group_jobs": 1,
+  "peak_group_jobs": 1,
+  "SchemaVersion": 3,
+  "RunID": "18924abb7ace945f2747db560ed1c8b7",
+  "Seed": 1,
+  "suite_name": "thresholds",
+  "selection_scope": "suite",
+  "suite_complete": false,
+  "environment_source": {
+    "path": "/home/dingofs/dingofs-test/remaining21-run/batch-12-cache-threshold-local-environment.yaml",
+    "sha256": "273eead05034325db3b3510abb7a158fcd3c5a8e2b7a0e4c4dd750ff7531c614"
+  },
+  "suite_source": {
+    "path": "batch-12-cache-threshold-local.yaml",
+    "sha256": "ff5607ccaaaf1d3dc1eb650c64ba5b75065299c94ef4432d53ebc1bcb41dd63e"
+  },
+  "required": {
+    "cache-threshold-10pct": [
+      "cache_node.free_space_threshold_10pct"
+    ],
+    "cache-threshold-5pct": [
+      "cache_node.free_space_threshold_5pct"
+    ]
+  },
+  "effective_profiles": {
+    "cache-threshold-10pct": {},
+    "cache-threshold-5pct": {}
+  },
+  "effective_profiles_sha256": {
+    "cache-threshold-10pct": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "cache-threshold-5pct": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+  },
+  "effective_groups": {
+    "cache-threshold-10pct": {
+      "CacheResources": {
+        "subject": {
+          "Request": {
+            "Mode": "isolated",
+            "Binding": "",
+            "Pool": "capacity-tests",
+            "Scope": "case",
+            "Members": [
+              "member1"
+            ],
+            "InitialOnline": [],
+            "DiskLayout": {
+              "Directories": [
+                {
+                  "Index": 0,
+                  "CapacityBytes": 0,
+                  "Path": ""
+                }
+              ],
+              "FreeSpaceRatio": 0.1,
+              "Fixture": true
+            }
+          },
+          "Pool": {
+            "Name": "capacity-tests",
+            "ClusterID": "40-dingofs",
+            "DingoBinary": "/home/dingofs/.dingo/bin/dingo",
+            "GroupPrefix": "go-auto-cache-threshold-20261117",
+            "Nodes": [
+              {
+                "ID": "capacity-tests-slot1",
+                "Host": "",
+                "RemoteHelper": "",
+                "Binary": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+                "BaseConfig": "",
+                "WorkRoot": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1",
+                "ListenIP": "10.220.32.40",
+                "SSHPasswordFile": "",
+                "ListenPort": 51242,
+                "SSHPort": 22,
+                "SSHConnectTimeout": 8000000000
+              }
+            ]
+          },
+          "Borrowed": null
+        }
+      },
+      "SlotID": "",
+      "DeclaredCacheMode": "",
+      "ID": "cache-threshold-10pct",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "",
+      "WorkRoot": "",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": null,
+      "Cases": [
+        "cache_node.free_space_threshold_10pct"
+      ],
+      "Profiles": {},
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null,
+      "MutableTestFilesystem": false,
+      "DingoBinary": ""
+    },
+    "cache-threshold-5pct": {
+      "CacheResources": {
+        "subject": {
+          "Request": {
+            "Mode": "isolated",
+            "Binding": "",
+            "Pool": "capacity-tests",
+            "Scope": "case",
+            "Members": [
+              "member1"
+            ],
+            "InitialOnline": [],
+            "DiskLayout": {
+              "Directories": [
+                {
+                  "Index": 0,
+                  "CapacityBytes": 0,
+                  "Path": ""
+                }
+              ],
+              "FreeSpaceRatio": 0.05,
+              "Fixture": true
+            }
+          },
+          "Pool": {
+            "Name": "capacity-tests",
+            "ClusterID": "40-dingofs",
+            "DingoBinary": "/home/dingofs/.dingo/bin/dingo",
+            "GroupPrefix": "go-auto-cache-threshold-20261117",
+            "Nodes": [
+              {
+                "ID": "capacity-tests-slot1",
+                "Host": "",
+                "RemoteHelper": "",
+                "Binary": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+                "BaseConfig": "",
+                "WorkRoot": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1",
+                "ListenIP": "10.220.32.40",
+                "SSHPasswordFile": "",
+                "ListenPort": 51242,
+                "SSHPort": 22,
+                "SSHConnectTimeout": 8000000000
+              }
+            ]
+          },
+          "Borrowed": null
+        }
+      },
+      "SlotID": "",
+      "DeclaredCacheMode": "",
+      "ID": "cache-threshold-5pct",
+      "Mode": "managed",
+      "Filesystem": "dingofs-main-auto",
+      "ClientBinary": "",
+      "WorkRoot": "",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "10.220.32.42:26900"
+      ],
+      "Clients": null,
+      "Cases": [
+        "cache_node.free_space_threshold_5pct"
+      ],
+      "Profiles": {},
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null,
+      "MutableTestFilesystem": false,
+      "DingoBinary": ""
+    }
+  },
+  "effective_groups_sha256": {
+    "cache-threshold-10pct": "d8b628829959713e0a393bb008a615850ad541e29a6224cd98359464ac4013db",
+    "cache-threshold-5pct": "64ddc6050fa5997cfad78902cbf7bb55fa02a963f5da5fd1b174f9aba2de58ca"
+  },
+  "Cases": [
+    {
+      "definition_snapshot": {
+        "execution": {
+          "clients": {
+            "mode": "none",
+            "independent_mounts": false,
+            "same_filesystem": false
+          },
+          "capabilities": [
+            "cache.member.observe",
+            "cache.member.control",
+            "cache.disk-fixture"
+          ],
+          "cache_members": [
+            "member1"
+          ]
+        },
+        "description": "在隔离的 500MiB 本地磁盘夹具上将空闲空间降至 10% 以下，验证缓存满状态和 90% 使用率日志。",
+        "steps": [
+          {
+            "id": "initial-empty",
+            "description": "确认隔离缓存组初始为空。",
+            "checks": [
+              "initial-empty"
+            ]
+          },
+          {
+            "id": "initial-online",
+            "description": "启动使用隔离磁盘夹具的缓存成员并确认在线。",
+            "checks": [
+              "initial-online"
+            ]
+          },
+          {
+            "id": "threshold-observation",
+            "description": "验证夹具空闲率、cache_full、高使用率停止标记和 90.00 水位标记。",
+            "checks": [
+              "fixture-below-threshold",
+              "disk-0-full",
+              "high-usage-stop",
+              "threshold-marker"
+            ]
+          }
+        ]
+      },
+      "cache_session": {
+        "SessionID": "bacce4a319bd0af341f09324eb69c23c",
+        "GroupName": "go-auto-cache-threshold-20261117-bacce4a319bd0af341f09324eb69c23c",
+        "Resources": [
+          {
+            "Role": "member1",
+            "MemberID": "867cffd2-29d7-5f4c-9649-4e5c7ddbc338",
+            "Endpoint": "10.220.32.40:51242",
+            "HostID": "b02663de944348e087bd5fefe907ac16",
+            "SessionID": "bacce4a319bd0af341f09324eb69c23c",
+            "GroupName": "go-auto-cache-threshold-20261117-bacce4a319bd0af341f09324eb69c23c",
+            "Node": {
+              "ID": "capacity-tests-slot1",
+              "Host": "",
+              "RemoteHelper": "",
+              "Binary": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+              "BaseConfig": "",
+              "WorkRoot": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1",
+              "ListenIP": "10.220.32.40",
+              "SSHPasswordFile": "",
+              "ListenPort": 51242,
+              "SSHPort": 22,
+              "SSHConnectTimeout": 8000000000
+            },
+            "ArtifactDir": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/artifacts/bacce4a319bd0af341f09324eb69c23c/member1",
+            "Directory": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/bacce4a319bd0af341f09324eb69c23c/member1",
+            "ConfigPath": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/bacce4a319bd0af341f09324eb69c23c/member1/cache.conf",
+            "PID": 1147390,
+            "Running": false,
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3742171607",
+            "Executable": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+            "ConfigFile": {
+              "path": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/bacce4a319bd0af341f09324eb69c23c/member1/cache.conf",
+              "sha256": "4c5a2940a9b77e5d9767eabf60a2df7afd59a37b8fe255278e30e2550a2789bd",
+              "size": 446,
+              "captured_at": "2026-11-17T10:10:33.945894967Z",
+              "kind": "generated_config",
+              "flags": {
+                "cache_dir": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/bacce4a319bd0af341f09324eb69c23c/member1/data-0",
+                "daemonize": "false",
+                "group_name": "go-auto-cache-threshold-20261117-bacce4a319bd0af341f09324eb69c23c",
+                "id": "867cffd2-29d7-5f4c-9649-4e5c7ddbc338",
+                "listen_ip": "10.220.32.40",
+                "listen_port": "51242",
+                "log_dir": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/bacce4a319bd0af341f09324eb69c23c/member1/log",
+                "mds_addrs": "[REDACTED]"
+              },
+              "redacted_keys": [
+                "mds_addrs"
+              ]
+            },
+            "DiskLayout": {
+              "Directories": [
+                {
+                  "Index": 0,
+                  "CapacityBytes": 0,
+                  "Path": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/bacce4a319bd0af341f09324eb69c23c/member1/data-0"
+                }
+              ],
+              "FreeSpaceRatio": 0.1,
+              "Fixture": true
+            },
+            "ObservedVars": {
+              "dingofs_disk_cache_0_cache_full": "1"
+            },
+            "DiskMetrics": [
+              {
+                "Endpoint": "10.220.32.40:51242",
+                "GroupName": "go-auto-cache-threshold-20261117-bacce4a319bd0af341f09324eb69c23c",
+                "MemberID": "867cffd2-29d7-5f4c-9649-4e5c7ddbc338",
+                "SessionID": "bacce4a319bd0af341f09324eb69c23c",
+                "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3742171607",
+                "CapturedAt": "2026-11-17T10:10:43.721774482Z",
+                "Raw": "dingofs_disk_cache_0_cache_blocks : 0\r\ndingofs_disk_cache_0_cache_full : 1\r\ndingofs_disk_cache_0_cache_hits : 0\r\ndingofs_disk_cache_0_cache_misses : 0\r\ndingofs_disk_cache_0_capacity : 107374182400\r\ndingofs_disk_cache_0_dir : \"/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/bacce4a319bd0af341f09324eb69c23c/member1/data-0/867cffd2-29d7-5f4c-9649-4e5c7ddbc338\"\r\ndingofs_disk_cache_0_healthy_status : \"normal\"\r\ndingofs_disk_cache_0_running_status : \"up\"\r\ndingofs_disk_cache_0_stage_blocks : 0\r\ndingofs_disk_cache_0_stage_full : 0\r\ndingofs_disk_cache_0_stage_skips : 0\r\ndingofs_disk_cache_0_used_bytes : 0\r\ndingofs_disk_cache_0_uuid : \"2f2bc039-723e-461c-8012-cc5ed761c63d\"\r\ndingofs_disk_cache_group_cache_total_bytes : 0\r\ndingofs_disk_cache_group_load_total_bytes : 0\r\ndingofs_disk_cache_group_stage_total_bytes : 0\r\n"
+              }
+            ]
+          }
+        ],
+        "Actions": [
+          {
+            "At": "2026-11-17T10:10:33.941934705Z",
+            "Role": "member1",
+            "Action": "prepare",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:10:34.303334093Z",
+            "Role": "member1",
+            "Action": "prepare",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:10:34.371228485Z",
+            "Role": "",
+            "Action": "wait",
+            "Phase": "matched",
+            "Snapshot": {
+              "members": [
+                {
+                  "locked": true,
+                  "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+                  "endpoint": "10.220.32.40:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "daa363c9-e455-403b-9116-47289251cb8e",
+                  "endpoint": "10.220.32.40:50206",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+                  "endpoint": "10.220.32.41:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "9892bde5-1538-4d8a-81da-c96bef2327f7",
+                  "endpoint": "10.220.32.41:50528",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+                  "endpoint": "10.220.32.42:50022",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "514d2a26-02e2-4bef-9e9b-32e0775f5eb3",
+                  "endpoint": "10.220.32.42:50754",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                }
+              ],
+              "captured_at": "2026-11-17T10:10:34.371118232Z",
+              "group_name": "go-auto-cache-threshold-20261117-bacce4a319bd0af341f09324eb69c23c",
+              "global": true
+            }
+          },
+          {
+            "At": "2026-11-17T10:10:34.37240702Z",
+            "Role": "member1",
+            "Action": "start",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:10:34.390607068Z",
+            "Role": "member1",
+            "Action": "start",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:10:43.563530251Z",
+            "Role": "",
+            "Action": "wait",
+            "Phase": "matched",
+            "Snapshot": {
+              "members": [
+                {
+                  "locked": true,
+                  "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+                  "endpoint": "10.220.32.40:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "daa363c9-e455-403b-9116-47289251cb8e",
+                  "endpoint": "10.220.32.40:50206",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "867cffd2-29d7-5f4c-9649-4e5c7ddbc338",
+                  "endpoint": "10.220.32.40:51242",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "go-auto-cache-threshold-20261117-bacce4a319bd0af341f09324eb69c23c"
+                },
+                {
+                  "locked": true,
+                  "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+                  "endpoint": "10.220.32.41:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "9892bde5-1538-4d8a-81da-c96bef2327f7",
+                  "endpoint": "10.220.32.41:50528",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+                  "endpoint": "10.220.32.42:50022",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "514d2a26-02e2-4bef-9e9b-32e0775f5eb3",
+                  "endpoint": "10.220.32.42:50754",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                }
+              ],
+              "captured_at": "2026-11-17T10:10:43.563468421Z",
+              "group_name": "go-auto-cache-threshold-20261117-bacce4a319bd0af341f09324eb69c23c",
+              "global": true
+            }
+          },
+          {
+            "At": "2026-11-17T10:10:43.564718171Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:10:43.566062076Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:10:43.70878892Z",
+            "Role": "",
+            "Action": "wait",
+            "Phase": "matched",
+            "Snapshot": {
+              "members": [
+                {
+                  "locked": true,
+                  "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+                  "endpoint": "10.220.32.40:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "daa363c9-e455-403b-9116-47289251cb8e",
+                  "endpoint": "10.220.32.40:50206",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "867cffd2-29d7-5f4c-9649-4e5c7ddbc338",
+                  "endpoint": "10.220.32.40:51242",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "go-auto-cache-threshold-20261117-bacce4a319bd0af341f09324eb69c23c"
+                },
+                {
+                  "locked": true,
+                  "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+                  "endpoint": "10.220.32.41:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "9892bde5-1538-4d8a-81da-c96bef2327f7",
+                  "endpoint": "10.220.32.41:50528",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+                  "endpoint": "10.220.32.42:50022",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "514d2a26-02e2-4bef-9e9b-32e0775f5eb3",
+                  "endpoint": "10.220.32.42:50754",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                }
+              ],
+              "captured_at": "2026-11-17T10:10:43.70871602Z",
+              "group_name": "go-auto-cache-threshold-20261117-bacce4a319bd0af341f09324eb69c23c",
+              "global": true
+            }
+          },
+          {
+            "At": "2026-11-17T10:10:43.710155609Z",
+            "Role": "member1",
+            "Action": "cache_var",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:10:43.722116384Z",
+            "Role": "member1",
+            "Action": "cache_var",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:10:43.723535342Z",
+            "Role": "member1",
+            "Action": "cache_log",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:10:43.724705559Z",
+            "Role": "member1",
+            "Action": "cache_log",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:10:43.725780807Z",
+            "Role": "member1",
+            "Action": "kill",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:10:43.729816419Z",
+            "Role": "member1",
+            "Action": "kill",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:43.974857476Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:43.97805309Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:43.981530108Z",
+            "Role": "member1",
+            "Action": "unlock",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:44.133043468Z",
+            "Role": "member1",
+            "Action": "unlock",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:44.396824425Z",
+            "Role": "member1",
+            "Action": "leave",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:44.521950294Z",
+            "Role": "member1",
+            "Action": "leave",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:44.586096542Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:44.589319671Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:44.592696958Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:44.596050672Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:44.599401351Z",
+            "Role": "member1",
+            "Action": "delete",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:44.663501289Z",
+            "Role": "member1",
+            "Action": "delete",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:44.830645597Z",
+            "Role": "member1",
+            "Action": "release",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:45.068773049Z",
+            "Role": "member1",
+            "Action": "release",
+            "Phase": "result"
+          }
+        ],
+        "Quarantined": false
+      },
+      "environment_mode": "managed",
+      "ID": "cache_node.free_space_threshold_10pct",
+      "GroupID": "cache-threshold-10pct",
+      "SessionID": "bacce4a319bd0af341f09324eb69c23c",
+      "InstanceID": "8d398d8874868349d6f52d593e6e223b",
+      "queue_duration": 0,
+      "run_duration": 71266997302,
+      "concurrency_mode": "RunAlone",
+      "isolation_reason": "CacheLifecycle",
+      "case_name": "缓存磁盘 10% 空闲水位",
+      "case_definition_version": 1,
+      "case_definition_sha256": "9a6e5bc45af3de13d47123a835930e49a9d452edd94bde1d4c9e9cc227d246b1",
+      "Status": "FAIL",
+      "Required": [
+        "initial-empty",
+        "initial-online",
+        "fixture-below-threshold",
+        "disk-0-full",
+        "high-usage-stop",
+        "threshold-marker"
+      ],
+      "Checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "fixture-below-threshold",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "disk-0-full",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "high-usage-stop",
+          "Passed": false,
+          "Detail": "expected=true actual=false"
+        }
+      ],
+      "VerifiedBytes": 0,
+      "Errors": [
+        "check high-usage-stop failed: expected=true actual=false"
+      ],
+      "Optional": false
+    },
+    {
+      "definition_snapshot": {
+        "execution": {
+          "clients": {
+            "mode": "none",
+            "independent_mounts": false,
+            "same_filesystem": false
+          },
+          "capabilities": [
+            "cache.member.observe",
+            "cache.member.control",
+            "cache.disk-fixture"
+          ],
+          "cache_members": [
+            "member1"
+          ]
+        },
+        "description": "在隔离的 500MiB 本地磁盘夹具上将空闲空间降至 5% 以下，验证缓存满状态和 95% 使用率日志。",
+        "steps": [
+          {
+            "id": "initial-empty",
+            "description": "确认隔离缓存组初始为空。",
+            "checks": [
+              "initial-empty"
+            ]
+          },
+          {
+            "id": "initial-online",
+            "description": "启动使用隔离磁盘夹具的缓存成员并确认在线。",
+            "checks": [
+              "initial-online"
+            ]
+          },
+          {
+            "id": "threshold-observation",
+            "description": "验证夹具空闲率、cache_full、高使用率停止标记和 95.00 水位标记。",
+            "checks": [
+              "fixture-below-threshold",
+              "disk-0-full",
+              "high-usage-stop",
+              "threshold-marker"
+            ]
+          }
+        ]
+      },
+      "cache_session": {
+        "SessionID": "4e57697243fc87ecc5aef6da3f04670a",
+        "GroupName": "go-auto-cache-threshold-20261117-4e57697243fc87ecc5aef6da3f04670a",
+        "Resources": [
+          {
+            "Role": "member1",
+            "MemberID": "30a988d4-85af-5eb5-9055-bc91a8e88167",
+            "Endpoint": "10.220.32.40:51242",
+            "HostID": "b02663de944348e087bd5fefe907ac16",
+            "SessionID": "4e57697243fc87ecc5aef6da3f04670a",
+            "GroupName": "go-auto-cache-threshold-20261117-4e57697243fc87ecc5aef6da3f04670a",
+            "Node": {
+              "ID": "capacity-tests-slot1",
+              "Host": "",
+              "RemoteHelper": "",
+              "Binary": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+              "BaseConfig": "",
+              "WorkRoot": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1",
+              "ListenIP": "10.220.32.40",
+              "SSHPasswordFile": "",
+              "ListenPort": 51242,
+              "SSHPort": 22,
+              "SSHConnectTimeout": 8000000000
+            },
+            "ArtifactDir": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/artifacts/4e57697243fc87ecc5aef6da3f04670a/member1",
+            "Directory": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/4e57697243fc87ecc5aef6da3f04670a/member1",
+            "ConfigPath": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/4e57697243fc87ecc5aef6da3f04670a/member1/cache.conf",
+            "PID": 1153338,
+            "Running": false,
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3742178742",
+            "Executable": "/home/dingofs/.dingo/components/dingo-cache/main/dingo-cache",
+            "ConfigFile": {
+              "path": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/4e57697243fc87ecc5aef6da3f04670a/member1/cache.conf",
+              "sha256": "dfdef54c8dc1da70e36ec895877742de642d86a309d99d1f7ab3470b49728250",
+              "size": 446,
+              "captured_at": "2026-11-17T10:11:45.138499803Z",
+              "kind": "generated_config",
+              "flags": {
+                "cache_dir": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/4e57697243fc87ecc5aef6da3f04670a/member1/data-0",
+                "daemonize": "false",
+                "group_name": "go-auto-cache-threshold-20261117-4e57697243fc87ecc5aef6da3f04670a",
+                "id": "30a988d4-85af-5eb5-9055-bc91a8e88167",
+                "listen_ip": "10.220.32.40",
+                "listen_port": "51242",
+                "log_dir": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/4e57697243fc87ecc5aef6da3f04670a/member1/log",
+                "mds_addrs": "[REDACTED]"
+              },
+              "redacted_keys": [
+                "mds_addrs"
+              ]
+            },
+            "DiskLayout": {
+              "Directories": [
+                {
+                  "Index": 0,
+                  "CapacityBytes": 0,
+                  "Path": "/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/4e57697243fc87ecc5aef6da3f04670a/member1/data-0"
+                }
+              ],
+              "FreeSpaceRatio": 0.05,
+              "Fixture": true
+            },
+            "ObservedVars": {
+              "dingofs_disk_cache_0_cache_full": "1"
+            },
+            "DiskMetrics": [
+              {
+                "Endpoint": "10.220.32.40:51242",
+                "GroupName": "go-auto-cache-threshold-20261117-4e57697243fc87ecc5aef6da3f04670a",
+                "MemberID": "30a988d4-85af-5eb5-9055-bc91a8e88167",
+                "SessionID": "4e57697243fc87ecc5aef6da3f04670a",
+                "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3742178742",
+                "CapturedAt": "2026-11-17T10:11:55.594345387Z",
+                "Raw": "dingofs_disk_cache_0_cache_blocks : 0\r\ndingofs_disk_cache_0_cache_full : 1\r\ndingofs_disk_cache_0_cache_hits : 0\r\ndingofs_disk_cache_0_cache_misses : 0\r\ndingofs_disk_cache_0_capacity : 107374182400\r\ndingofs_disk_cache_0_dir : \"/home/dingofs/dingofs-test/cache-threshold-20261117/slot1/4e57697243fc87ecc5aef6da3f04670a/member1/data-0/30a988d4-85af-5eb5-9055-bc91a8e88167\"\r\ndingofs_disk_cache_0_healthy_status : \"normal\"\r\ndingofs_disk_cache_0_running_status : \"up\"\r\ndingofs_disk_cache_0_stage_blocks : 0\r\ndingofs_disk_cache_0_stage_full : 1\r\ndingofs_disk_cache_0_stage_skips : 0\r\ndingofs_disk_cache_0_used_bytes : 0\r\ndingofs_disk_cache_0_uuid : \"983d52c7-5694-408b-b129-74d3336d9970\"\r\ndingofs_disk_cache_group_cache_total_bytes : 0\r\ndingofs_disk_cache_group_load_total_bytes : 0\r\ndingofs_disk_cache_group_stage_total_bytes : 0\r\n"
+              }
+            ]
+          }
+        ],
+        "Actions": [
+          {
+            "At": "2026-11-17T10:11:45.134225802Z",
+            "Role": "member1",
+            "Action": "prepare",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:45.572994266Z",
+            "Role": "member1",
+            "Action": "prepare",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:45.694626759Z",
+            "Role": "",
+            "Action": "wait",
+            "Phase": "matched",
+            "Snapshot": {
+              "members": [
+                {
+                  "locked": true,
+                  "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+                  "endpoint": "10.220.32.40:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "daa363c9-e455-403b-9116-47289251cb8e",
+                  "endpoint": "10.220.32.40:50206",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+                  "endpoint": "10.220.32.41:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "9892bde5-1538-4d8a-81da-c96bef2327f7",
+                  "endpoint": "10.220.32.41:50528",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+                  "endpoint": "10.220.32.42:50022",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "514d2a26-02e2-4bef-9e9b-32e0775f5eb3",
+                  "endpoint": "10.220.32.42:50754",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                }
+              ],
+              "captured_at": "2026-11-17T10:11:45.694490414Z",
+              "group_name": "go-auto-cache-threshold-20261117-4e57697243fc87ecc5aef6da3f04670a",
+              "global": true
+            }
+          },
+          {
+            "At": "2026-11-17T10:11:45.697462261Z",
+            "Role": "member1",
+            "Action": "start",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:45.73869204Z",
+            "Role": "member1",
+            "Action": "start",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:55.515451778Z",
+            "Role": "",
+            "Action": "wait",
+            "Phase": "matched",
+            "Snapshot": {
+              "members": [
+                {
+                  "locked": true,
+                  "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+                  "endpoint": "10.220.32.40:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "daa363c9-e455-403b-9116-47289251cb8e",
+                  "endpoint": "10.220.32.40:50206",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "30a988d4-85af-5eb5-9055-bc91a8e88167",
+                  "endpoint": "10.220.32.40:51242",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "go-auto-cache-threshold-20261117-4e57697243fc87ecc5aef6da3f04670a"
+                },
+                {
+                  "locked": true,
+                  "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+                  "endpoint": "10.220.32.41:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "9892bde5-1538-4d8a-81da-c96bef2327f7",
+                  "endpoint": "10.220.32.41:50528",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+                  "endpoint": "10.220.32.42:50022",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "514d2a26-02e2-4bef-9e9b-32e0775f5eb3",
+                  "endpoint": "10.220.32.42:50754",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                }
+              ],
+              "captured_at": "2026-11-17T10:11:55.515324625Z",
+              "group_name": "go-auto-cache-threshold-20261117-4e57697243fc87ecc5aef6da3f04670a",
+              "global": true
+            }
+          },
+          {
+            "At": "2026-11-17T10:11:55.518361725Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:55.522678999Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:55.585952539Z",
+            "Role": "",
+            "Action": "wait",
+            "Phase": "matched",
+            "Snapshot": {
+              "members": [
+                {
+                  "locked": true,
+                  "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+                  "endpoint": "10.220.32.40:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "daa363c9-e455-403b-9116-47289251cb8e",
+                  "endpoint": "10.220.32.40:50206",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "30a988d4-85af-5eb5-9055-bc91a8e88167",
+                  "endpoint": "10.220.32.40:51242",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "go-auto-cache-threshold-20261117-4e57697243fc87ecc5aef6da3f04670a"
+                },
+                {
+                  "locked": true,
+                  "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+                  "endpoint": "10.220.32.41:50020",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "9892bde5-1538-4d8a-81da-c96bef2327f7",
+                  "endpoint": "10.220.32.41:50528",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                },
+                {
+                  "locked": true,
+                  "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+                  "endpoint": "10.220.32.42:50022",
+                  "state": 1,
+                  "weight": 100,
+                  "group_name": "client-gn-auto"
+                },
+                {
+                  "locked": true,
+                  "id": "514d2a26-02e2-4bef-9e9b-32e0775f5eb3",
+                  "endpoint": "10.220.32.42:50754",
+                  "state": 3,
+                  "weight": 100,
+                  "group_name": "client-gn-auto-26-09-20-15-37-49"
+                }
+              ],
+              "captured_at": "2026-11-17T10:11:55.5859011Z",
+              "group_name": "go-auto-cache-threshold-20261117-4e57697243fc87ecc5aef6da3f04670a",
+              "global": true
+            }
+          },
+          {
+            "At": "2026-11-17T10:11:55.58735063Z",
+            "Role": "member1",
+            "Action": "cache_var",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:55.594950132Z",
+            "Role": "member1",
+            "Action": "cache_var",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:55.596157022Z",
+            "Role": "member1",
+            "Action": "cache_log",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:55.597366754Z",
+            "Role": "member1",
+            "Action": "cache_log",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:11:55.599421407Z",
+            "Role": "member1",
+            "Action": "kill",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:11:55.608804393Z",
+            "Role": "member1",
+            "Action": "kill",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:12:52.891138303Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:12:52.894355016Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:12:52.897798384Z",
+            "Role": "member1",
+            "Action": "unlock",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:12:52.963336266Z",
+            "Role": "member1",
+            "Action": "unlock",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:12:53.130775263Z",
+            "Role": "member1",
+            "Action": "leave",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:12:53.259897961Z",
+            "Role": "member1",
+            "Action": "leave",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:12:53.394692299Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:12:53.396133909Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:12:53.39743228Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:12:53.398830054Z",
+            "Role": "member1",
+            "Action": "status",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:12:53.400033527Z",
+            "Role": "member1",
+            "Action": "delete",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:12:53.529989543Z",
+            "Role": "member1",
+            "Action": "delete",
+            "Phase": "result"
+          },
+          {
+            "At": "2026-11-17T10:12:53.700244983Z",
+            "Role": "member1",
+            "Action": "release",
+            "Phase": "intent"
+          },
+          {
+            "At": "2026-11-17T10:12:53.876306587Z",
+            "Role": "member1",
+            "Action": "release",
+            "Phase": "result"
+          }
+        ],
+        "Quarantined": false
+      },
+      "environment_mode": "managed",
+      "ID": "cache_node.free_space_threshold_5pct",
+      "GroupID": "cache-threshold-5pct",
+      "SessionID": "4e57697243fc87ecc5aef6da3f04670a",
+      "InstanceID": "bf5c1b6e097f2cadcf17569f591959c8",
+      "queue_duration": 0,
+      "run_duration": 68807853007,
+      "concurrency_mode": "RunAlone",
+      "isolation_reason": "CacheLifecycle",
+      "case_name": "缓存磁盘 5% 空闲水位",
+      "case_definition_version": 1,
+      "case_definition_sha256": "b897bf095561da7c1e7e70dd755c4ac1f8008603c1cc59512c3b3c5c97199aca",
+      "Status": "FAIL",
+      "Required": [
+        "initial-empty",
+        "initial-online",
+        "fixture-below-threshold",
+        "disk-0-full",
+        "high-usage-stop",
+        "threshold-marker"
+      ],
+      "Checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "fixture-below-threshold",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "disk-0-full",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "high-usage-stop",
+          "Passed": false,
+          "Detail": "expected=true actual=false"
+        }
+      ],
+      "VerifiedBytes": 0,
+      "Errors": [
+        "check high-usage-stop failed: expected=true actual=false"
+      ],
+      "Optional": false
+    }
+  ],
+  "Groups": [
+    {
+      "resource_policies": [
+        {
+          "kind": "分布式缓存",
+          "name": "subject",
+          "source": "本次创建",
+          "target": "capacity-tests",
+          "scope": "case",
+          "cleanup": "框架回收；不安全状态下保留，详见资源日志"
+        }
+      ],
+      "execution_start_offset": 27656,
+      "execution_end_offset": 71267252494,
+      "scheduling": {
+        "resource_claims": [
+          "cache-member:10.220.32.40:51242",
+          "cache-slot:40-dingofs:capacity-tests-slot1",
+          "port:51242",
+          "work-root:/home/dingofs/dingofs-test/cache-threshold-20261117/slot1"
+        ]
+      },
+      "queue_duration": 3221,
+      "GroupID": "cache-threshold-10pct",
+      "SessionID": "cf229f1a708c183c7f12fb836472fa58",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "RestartCount": 0,
+      "Jobs": 1,
+      "PeakJobs": 1,
+      "wall_duration": 71267202800,
+      "ResourceJournal": "",
+      "Errors": [
+        "check high-usage-stop failed: expected=true actual=false"
+      ]
+    },
+    {
+      "resource_policies": [
+        {
+          "kind": "分布式缓存",
+          "name": "subject",
+          "source": "本次创建",
+          "target": "capacity-tests",
+          "scope": "case",
+          "cleanup": "框架回收；不安全状态下保留，详见资源日志"
+        }
+      ],
+      "execution_start_offset": 71267286361,
+      "execution_end_offset": 140076240018,
+      "scheduling": {
+        "resource_claims": [
+          "cache-member:10.220.32.40:51242",
+          "cache-slot:40-dingofs:capacity-tests-slot1",
+          "port:51242",
+          "work-root:/home/dingofs/dingofs-test/cache-threshold-20261117/slot1"
+        ],
+        "wait_reasons": [
+          "group_jobs"
+        ]
+      },
+      "queue_duration": 71267272822,
+      "GroupID": "cache-threshold-5pct",
+      "SessionID": "e026aa837eb6862154038ba9088a6eb3",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "RestartCount": 0,
+      "Jobs": 1,
+      "PeakJobs": 1,
+      "wall_duration": 68808927217,
+      "ResourceJournal": "",
+      "Errors": [
+        "check high-usage-stop failed: expected=true actual=false"
+      ]
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "filesystem_control_requested": "false",
+    "kind": "cache-only",
+    "output": "/home/dingofs/dingofs-test/remaining21-results/18924abb7ace945f2747db560ed1c8b7",
+    "timeout": "1h0m0s"
+  }
+}

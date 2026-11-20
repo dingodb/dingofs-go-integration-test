@@ -1,0 +1,26 @@
+version: 1
+id: data.two_writer_truncate_append
+name: 双写者串行收缩追加
+description: 正常转移目录所有权后，第二写者同步截断、重写和追加；独立读端在各发布边界10 秒边界打开核对。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, final-consistency, normal-operation]
+parameters: {filename: payload, version_size: 4KiB}
+steps:
+  - id: initial
+    description: 第一写者同步发布
+    checks: [writer-a-published, writer-a-visible]
+  - id: transfer
+    after: initial
+    description: 转移所有权并同步截断
+    checks: [writer-b-owned, truncate-published, truncate-visible]
+  - id: rewrite
+    after: transfer
+    description: 同步重写
+    checks: [rewrite-published, rewrite-visible]
+  - id: append
+    after: rewrite
+    description: 同步追加
+    checks: [append-complete, append-visible]
+limitations:
+  - 只覆盖正常完成的串行操作；不注入故障。

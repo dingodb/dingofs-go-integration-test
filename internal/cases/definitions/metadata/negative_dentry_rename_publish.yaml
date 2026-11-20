@@ -1,0 +1,26 @@
+version: 1
+id: meta.negative_dentry_rename_publish
+name: 负目录项预热后的跨客户端改名发布
+description: 读端先 stat 不存在的目标路径，再验证写端 rename 发布后该路径的不存在缓存不再阻碍属性、目录项和完整内容可见。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [dentry-namespace]
+tags: [multi-client, negative-dentry, rename, publish, metadata]
+parameters: {source: staging, destination: published, version_size: 64KiB}
+steps:
+  - id: prime-negative
+    description: 对不存在的 published 执行 stat，要求 ENOENT，并记录负查询证据。
+    checks: [reader-target-absent]
+  - id: stage
+    description: 创建 staging，写入 seed 和 version_size 确定的内容，记录源文件权限和类型。
+    checks: [write-complete, writer-source-regular]
+  - id: publish
+    description: 将 staging 改名为 published，rename 返回后 reader 按一致性契约检查旧路径消失、新文件存在、属性、目录清单、读取长度和完整内容。
+    checks: [rename-complete, reader-publish-converged, reader-source-absent, reader-target-present, reader-target-size, reader-target-mode, reader-target-directory, reader-target-open, reader-target-length, reader-target-content]
+  - id: cleanup
+    description: 删除 published，由 reader 按相同契约确认路径不存在。
+    checks: [reader-delete-converged, reader-deleted]
+limitations:
+  - 验证负查询预热后的可见性；stat 返回 ENOENT 不能证明客户端内部一定启用了负目录项缓存。
+  - 不覆盖并发 rename 原子性、目录树发布、重新挂载和故障恢复。
+  - 使用当前环境 Profile 与最多 10 秒窗口，不等同于参考用例关闭全部缓存并等待 180 秒的配置。

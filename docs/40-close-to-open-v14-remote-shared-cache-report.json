@@ -1,0 +1,140 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "27fdc2f7cce57896d11ac59075438afb",
+  "Seed": 1,
+  "coverage_version": "40-dingostore-v14",
+  "required": {
+    "remote-cache-shared-overwrite": [
+      "data.close_to_open_visibility"
+    ]
+  },
+  "Cases": [
+    {
+      "ID": "data.close_to_open_visibility",
+      "GroupID": "remote-cache-shared-overwrite",
+      "SessionID": "97fcca921ec1e797d382d4e34e5b908e",
+      "InstanceID": "fc8ae83f0119cbf065cf2dac19ae998a",
+      "scenario_name": "close-to-open 跨客户端一致性",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "6ae2e9b03773ace9db67bacfd081c30e5b6615edef211ace8535ab1702f0c085",
+      "Status": "PASS",
+      "Required": [
+        "write-complete",
+        "reader-converged",
+        "reader-length",
+        "reader-content",
+        "reader-size",
+        "reader-mtime"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete",
+          "Passed": true,
+          "Detail": "expected=16777216 actual=16777216"
+        },
+        {
+          "Key": "reader-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=1.17158662s"
+        },
+        {
+          "Key": "reader-length",
+          "Passed": true,
+          "Detail": "expected=16777216 actual=16777216"
+        },
+        {
+          "Key": "reader-content",
+          "Passed": true,
+          "Detail": "content expected=16777216 actual=16777216"
+        },
+        {
+          "Key": "reader-size",
+          "Passed": true,
+          "Detail": "expected=16777216 actual=16777216"
+        },
+        {
+          "Key": "reader-mtime",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 16777216,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "after-close",
+          "attempt": 1,
+          "elapsed": 1171586620,
+          "errno": 0,
+          "length": 16777216,
+          "sha256": "01e4aabc05edcaea6c2c156795b712b1bfe471e1d8aa9e559288ed5247334393",
+          "metadata_size": 16777216
+        }
+      ]
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "remote-cache-shared-overwrite",
+      "SessionID": "97fcca921ec1e797d382d4e34e5b908e",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "RestartCount": 0,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/27fdc2f7cce57896d11ac59075438afb/97fcca921ec1e797d382d4e34e5b908e-resources.json",
+      "Errors": null
+    }
+  ],
+  "cache_groups": [
+    {
+      "name": "client-gn-auto",
+      "ownership": "borrowed",
+      "dingo_binary": "/home/dingofs/.dingo/bin/dingo",
+      "mds": "10.220.32.42:26900",
+      "expected_members": [
+        "10.220.32.40:50020",
+        "10.220.32.41:50020",
+        "10.220.32.42:50022"
+      ],
+      "observed_members": [
+        {
+          "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+          "endpoint": "10.220.32.40:50020",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        },
+        {
+          "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+          "endpoint": "10.220.32.41:50020",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        },
+        {
+          "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+          "endpoint": "10.220.32.42:50022",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        }
+      ],
+      "captured_at": "2026-10-12T07:40:31.584971094Z",
+      "status": "READY",
+      "reason": "expected cache members are online with positive weight"
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/27fdc2f7cce57896d11ac59075438afb",
+    "remote-cache-shared-overwrite.consistency_contract": "bounded-convergence",
+    "remote-cache-shared-overwrite.consistency_window": "10s",
+    "remote-cache-shared-overwrite.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "timeout": "15m0s"
+  }
+}

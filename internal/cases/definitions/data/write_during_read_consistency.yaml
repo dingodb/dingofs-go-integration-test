@@ -1,0 +1,14 @@
+version: 1
+id: data.write_during_read_consistency
+name: 覆盖写后重新打开可见性
+description: 读句柄跨越完整覆盖写时记录非门禁诊断；新版本发布后关闭旧句柄并重新打开，必须读到完整新版。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr, open-fd]
+tags: [multi-client, held-fd, normal-operation]
+parameters: {filename: payload, version_size: 4MiB}
+steps:
+  - id: observe
+    description: 打开旧版本句柄并预读；覆盖发布后记录旧句柄观察，随后关闭并重新打开，从偏移 0 完整读取新版。
+    checks: [reopen-length, reopen-content]
+limitations: [不覆盖故障注入。]

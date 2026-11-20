@@ -1,0 +1,20 @@
+# 职责：提供 Managed 客户端动态端口范围和统一工作根目录。
+# 非职责：不预留固定 client_slots，不代表已通过现场探测的环境。
+# 替换文件系统、MDS 和程序路径；这是离线示例，未进行集群验收。
+environment:
+  id: dynamic-client-example
+  mode: managed
+  driver: dingofs
+  filesystem: {mode: existing, name: examplefs}
+  mds: [127.0.0.1:6700]
+  dingo_binary: /opt/dingofs/dingo
+  clients:
+    settings:
+      binary: /opt/dingofs/dingo-client
+      work_root: /var/tmp/dingofs-dynamic-clients
+      runtime:
+        ports:
+          range: [12000, 12100]
+    instances:
+      client1: {}
+      client2: {}

@@ -1,0 +1,66 @@
+# 测试文件系统生命周期
+
+客户端的 managed / attached 模式与文件系统的生命周期是两个维度。当前新增策略用于 managed 客户端组；attached 使用现有挂载，纯缓存用例不需要此策略。
+
+已有文件系统示例见 [local-managed.yaml](../examples/local-managed.yaml)：
+
+```yaml
+environment:
+  mode: managed
+  filesystem:
+    mode: existing
+    name: testfs
+    timeout: 60s
+  dingo_binary: /opt/dingofs/dingo
+  mds: [127.0.0.1:6700]
+```
+
+`existing` 在 plan 和 run 中查询文件系统，不存在或查询失败会阻断；不会自动创建、删除已有文件系统。统一使用 `environment.dingo_binary`，它在框架控制端执行并且必须能访问指定 MDS；`filesystem` 对象内不接受重复的 `dingo_binary`。远程客户端的网络和实际读写能力仍由挂载后的健康检查验证。
+
+CI 动态创建示例见 [ci-managed-filesystem.yaml](../examples/ci-managed-filesystem.yaml)：
+
+```yaml
+  filesystem:
+    mode: create
+    name_prefix: ci-test
+    timeout: 60s
+    s3:
+      endpoint: http://127.0.0.1:9000
+      bucket: dingofs-test
+      access_key: replace-with-s3-access-key
+      secret_key: replace-with-s3-secret-key
+  dingo_binary: /opt/dingofs/dingo
+```
+
+`access_key` 和 `secret_key` 必须直接写在源 YAML 中。JSON plan、运行报告和 effective group 会把两者序列化为 `<redacted>`；CLI 的创建接口仍通过参数接受原始凭据，框架不记录原始命令输出或包含凭据的错误。源 YAML 本身包含明文秘密，必须限制读取权限且不得归档到报告或提交到版本库。
+
+- `plan` 检查查询能力及凭据是否存在，记录 `planned-create`，不会创建文件系统；这不代表已经验证创建权限、S3 可用性或客户端网络。
+- `run` 为每个实际执行的组根据 `filesystem.name_prefix` 生成 `<prefix>-<随机 session ID>`，组内客户端与用例共享该文件系统。create 模式使用 `name_prefix`，existing 模式使用 `name`，两者不能混用。
+- 创建前查询同名资源；存在时拒绝采用。创建返回必须包含匹配的文件系统名称，随后轮询列表确认可见。错误 JSON、未知返回格式、超时均阻断。
+- 所有用例成功（允许 SKIP）且客户端 session 正常关闭后删除。失败、取消、创建结果不确定或客户端清理异常时保留现场。
+- 报告 Environment 中 `<group>.filesystem` 保存名称、MDS、归属与状态；EffectiveGroups 保存实际挂载名称。输出目录中的 `filesystem-<session>.json` 在创建、删除前保存意图，使用文件及目录 fsync。
+- 失败保留的文件系统需要运维按 journal 的名称和 MDS 核查后回收。当前不提供自动扫描重试清理；删除文件系统也不等于对象存储数据立即回收。
+
+兼容性：旧的字符串 `filesystem` 和 `filesystem_lifecycle` 不再支持；managed 配置必须使用统一的 `filesystem` 对象。动态文件系统隔离命名空间，并不隔离共享 MDS、缓存服务和进程级计数器。
+
+实现使用 `dingo fs list/create/delete --mdsaddr ... --format json`，删除加 `--noconfirm`。支持 JSON 数组及 result/data/fs_infos 等结构中的 fs_name/fsName/fsname。已在 40-dingofs 集群完成 managed/create 与 existing 验收，见 [现场验收记录](40-filesystem-lifecycle-20261111-validation.md)。成功响应支持 error.code=0 envelope；不支持的响应格式会阻断并保留现场，不会被视为空列表。
+
+## Attached：自动识别已有挂载
+
+Attached 不需要 `filesystem`、`mds` 或 S3 配置。最小示例见 [local-attached.yaml](../examples/local-attached.yaml)。框架从实际挂载读取身份，配置文件中的 attached 组要求 `fuse.dingofs` 类型与非空的 `DingoFS:<名称>` Source。更换环境时只需更新挂载路径及远程访问参数，无需维护重复的文件系统名称。
+
+需要限定测试目标时，在 group 中配置可选约束：
+
+```yaml
+expected_mount:
+  source: DingoFS:expected-fs
+  root: /
+```
+
+不设置时接受实际识别的 DingoFS；设置后严格比对 Source 和 Root。多客户端仍校验可观测的文件系统身份一致和独立挂载；挂载 Source 中的同名信息不能独立证明不同集群属于同一个后端，因此跨集群部署仍需正确配置客户端。
+
+plan JSON 和运行报告 JSON 的 `attached_mounts` 按 group、slot、role 记录挂载路径、实际文件系统名称及完整 Identity（Source、Root、FSType、Device、HostID、MountID）。Markdown 报告展示实际目标。报告使用采集结果，不将 YAML 中的期望值当作观测值，也不从名称推断 MDS。
+
+框架只管理本次测试目录，不卸载或重启借用客户端，不创建或删除借用文件系统。能力不足的用例按已有能力检查跳过。CI 可以自行完成创建、挂载，再通过 attached 运行测试，最终由 CI 负责回收。
+
+直接 `--mount` 是通用 POSIX 自测入口，继续允许非 DingoFS 挂载；它也记录实际身份，但不为非 DingoFS Source 虚构文件系统名称。此例外不开放为配置文件字段。

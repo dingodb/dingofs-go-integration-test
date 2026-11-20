@@ -1,0 +1,1 @@
+{"host":"10.220.32.40","fixture_size_bytes":524288000,"total_bytes":480591872,"bfree_bytes":480577536,"bavail_bytes":450168832,"reserved_bytes":30408704,"requested_fill_bytes":457596519,"fallocate_exit":1,"stderr":"fallocate: fallocate failed: No space left on device","fixture_cleanup":"unmounted, loop detached, temporary image removed"}

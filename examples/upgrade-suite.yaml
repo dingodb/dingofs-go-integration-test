@@ -1,0 +1,13 @@
+# 配合 upgrade-environment.yaml：升级清单中的已有客户端后验证挂载。
+version: 3
+groups:
+  developer:
+    mode: attached
+    clients:
+      client1: {}
+    cases: [fs.smoke, data.overwrite]
+suites:
+  existing-mount: {groups: [developer]}
+run:
+  output: /tmp/dingofs-test-results
+  timeout: 5m

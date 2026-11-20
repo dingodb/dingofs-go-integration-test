@@ -1,0 +1,141 @@
+version: 1
+# 通用 dingo-client 缓存参数；shared 由环境 cache_group_bindings 绑定实际缓存组。
+# Group 在 clients 中按 client 或 writer/reader 角色选择预设；
+# Runner 据此生成 client.conf。测试用例、端口和一致性窗口由 Group 指定。
+profiles:
+  # 11 种缓存模式配置。cto/writeback 对应 vfs_data_writeback=false/true；
+  # fill-false/fill-true 对应是否向远程缓存组填充数据。
+  # 所有 cache-mode-*-writeback 都显式设置空的 vfs_data_writeback_suffix。
+  # 本地磁盘读缓存 + stage；不连接远程缓存组；关闭 VFS writeback。
+  cache-mode-local-disk-cache-cto:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+  # 本地读缓存叠加共享远程缓存，关闭 VFS writeback。
+  cache-mode-layered-local-remote-cto:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: true
+    vfs_data_writeback: false
+  # 本地磁盘读缓存 + stage；不连接远程缓存组；开启 VFS writeback。
+  cache-mode-local-disk-cache-writeback:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: true
+    vfs_data_writeback_suffix: ''
+  # 磁盘可用于 stage，不启用本地读缓存；连接远程组，不填充；关闭 VFS writeback。
+  cache-mode-local-stage-remote-fill-false-cto:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: false
+    vfs_data_writeback: false
+  # 磁盘可用于 stage，不启用本地读缓存；连接远程组，不填充；开启 VFS writeback。
+  cache-mode-local-stage-remote-fill-false-writeback:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: false
+    vfs_data_writeback: true
+    vfs_data_writeback_suffix: ''
+  # 磁盘可用于 stage，不启用本地读缓存；连接远程组并填充；关闭 VFS writeback。
+  cache-mode-local-stage-remote-fill-true-cto:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: true
+    vfs_data_writeback: false
+  # 磁盘可用于 stage，不启用本地读缓存；连接远程组并填充；开启 VFS writeback。
+  cache-mode-local-stage-remote-fill-true-writeback:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: true
+    vfs_data_writeback: true
+    vfs_data_writeback_suffix: ''
+  # 数据缓存存储为 none，不启用本地读缓存或远程组；enable_stage 仍为 true。
+  cache-mode-no-cache:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+  # 持久性边界基线：关闭数据缓存与 stage，不连接远程缓存组。
+  cache-mode-no-cache-stage-off:
+    cache_store: none
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+  # 数据缓存存储为 none；只连接远程组，不填充；关闭 VFS writeback。
+  cache-mode-remote-only-fill-false-cto:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: false
+    vfs_data_writeback: false
+  # 数据缓存存储为 none；只连接远程组，不填充；开启 VFS writeback。
+  cache-mode-remote-only-fill-false-writeback:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: false
+    vfs_data_writeback: true
+    vfs_data_writeback_suffix: ''
+  # 数据缓存存储为 none；只连接远程组并填充；关闭 VFS writeback。
+  cache-mode-remote-only-fill-true-cto:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: true
+    vfs_data_writeback: false
+  # 数据缓存存储为 none；只连接远程组并填充；开启 VFS writeback。
+  cache-mode-remote-only-fill-true-writeback:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: true
+    vfs_data_writeback: true
+    vfs_data_writeback_suffix: ''
+
+  # 数据一致性基线与默认 writeback suffix 变体。
+  # 旧基线：关闭本地读缓存和 stage；磁盘存储、无远程组。
+  cache-mode-local-disk-cache-off-stage-off-cto:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+  # 启用本地磁盘读缓存，关闭 stage；无远程组，VFS writeback 关闭。
+  cache-mode-local-disk-cache-on-stage-off-cto:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+  # 本地磁盘读缓存 + stage，开启 VFS writeback；不设置 writeback suffix，沿用客户端默认值。
+  cache-mode-local-disk-cache-writeback-default-suffix:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: true

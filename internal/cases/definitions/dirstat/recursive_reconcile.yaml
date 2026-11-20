@@ -1,0 +1,10 @@
+version: 1
+id: dirstat.recursive_reconcile
+name: 目录统计递归校准
+description: 验证普通查询、同步和递归统计一致。
+category: filesystem-function
+run_level: regression
+tags: [dirstat, recursive]
+parameters: {}
+steps: [{id: stat, description: 验证递归校准。, checks: [baseline, delta, reconciled]}]
+limitations: [需要目录统计控制能力。]

@@ -1,0 +1,14 @@
+version: 1
+id: data.hardlink_open_fd_lifecycle
+name: hardlink 与打开句柄生命周期
+description: 删除所有目录项后打开句柄仍保持 inode 数据可读。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr, dentry-namespace, open-fd]
+tags: [multi-client, held-fd, hardlink]
+parameters: {}
+steps:
+  - id: observe
+    description: 创建硬链接、打开句柄、删除两路径后读取。
+    checks: [held-content]
+limitations: [不覆盖故障注入。]

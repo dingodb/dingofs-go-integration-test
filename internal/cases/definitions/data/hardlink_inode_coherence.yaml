@@ -1,0 +1,20 @@
+version: 1
+id: data.hardlink_inode_coherence
+name: 硬链接 inode 一致性
+description: 验证两端观察到相同 inode、链接计数和删除一个名称后的数据可读性。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr, dentry-namespace]
+tags: [multi-client, hardlink, inode]
+parameters: {version_size: 4KiB}
+steps:
+  - id: publish
+    description: 创建源文件和硬链接。
+    checks: [source-published, link-created]
+  - id: verify
+    description: reader 校验 inode、链接数和内容。
+    checks: [same-inode, nlink-two, alias-content]
+  - id: unlink
+    description: 删除源名称后别名仍可读。
+    checks: [remaining-link]
+limitations: [不覆盖并发 unlink。]

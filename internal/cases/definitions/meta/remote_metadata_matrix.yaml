@@ -1,0 +1,27 @@
+version: 1
+id: meta.remote_metadata_matrix
+name: 远端缓存元数据矩阵
+description: 独立读端在创建、覆盖、截断、改名后核对属性、目录项与内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [inode-attr, dentry-namespace, readdir]
+tags: [multi-client, final-consistency, normal-operation]
+parameters: {filename: payload, version_size: 4KiB}
+steps:
+  - id: create
+    description: 同步创建
+    checks: [create-published, created-stat, created-content, created-directory]
+  - id: overwrite
+    after: create
+    description: 同步覆盖
+    checks: [overwrite-published, overwritten-stat, overwritten-content, overwritten-directory]
+  - id: truncate
+    after: overwrite
+    description: 同步截断
+    checks: [truncate-published, truncated-stat, truncated-content, truncated-directory]
+  - id: rename
+    after: truncate
+    description: 改名后核对旧名和新名
+    checks: [rename-published, old-path-enoent, renamed-stat, renamed-content, renamed-directory, directory-renamed]
+limitations:
+  - 只覆盖正常完成的串行操作；不注入故障。

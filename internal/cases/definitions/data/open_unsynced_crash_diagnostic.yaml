@@ -1,0 +1,30 @@
+version: 1
+id: data.open_unsynced_crash_diagnostic
+name: open-unsynced writer 崩溃恢复诊断
+description: 先fsync关闭所有权标记，再执行open-unsynced写入；仅SIGKILL本组writer，复用writer缓存恢复，以fresh reader记录首次结果，不声明持久性PASS。编排与观测成功后由 runner 标记为 OBSERVED，诊断数据保留，不计入 fsync 持久性通过结果。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, crash, diagnostic]
+parameters: {filename: payload, version_size: 16MiB}
+design: {lifecycle: managed, boundary: open-unsynced}
+steps:
+  - id: ownership
+    description: 数据文件之前准备fsync关闭的marker。
+    checks: [ownership-prepared]
+  - id: write
+    after: ownership
+    description: 写入独立version_size 字节，所有write帧Final=false，保持FD打开且不fsync；确认全部write应答后不再访问数据文件。
+    checks: [writes-acknowledged]
+  - id: crash
+    after: write
+    description: 只SIGKILL本组writer，确认退出后无文件系统访问地终止旧helper，复用writer缓存并启动fresh reader。
+    checks: [client-restarted]
+  - id: observe
+    after: crash
+    description: 仅一次fresh-open摘要观测，再记录metadata/EOF；完整、部分、空、缺失、读取错误等结果均只作诊断，协议/身份错误不能完成观测。
+    checks: [observation-recorded]
+limitations:
+  - 仅支持Managed；不覆盖共享服务故障或未收到应答的写入。
+  - 未声明持久性，内容不完整不是本场景的持久性FAIL，读取错误原样记录。
+  - 只记录一轮，不证明后续稳定性、待上传stage重放或远端对象缺失。
+  - 诊断数据默认保留，需后续独立核验和回收。

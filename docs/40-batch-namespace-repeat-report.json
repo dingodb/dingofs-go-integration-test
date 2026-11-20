@@ -1,0 +1,277 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "c55ceae15282bc0a36c2f8a85a936de7",
+  "Seed": 1,
+  "coverage_version": "40-batch-namespace-v1",
+  "required": {
+    "batch-namespace-reader-metadata-off": [
+      "meta.batch_namespace_visibility"
+    ]
+  },
+  "Cases": [
+    {
+      "ID": "meta.batch_namespace_visibility",
+      "GroupID": "batch-namespace-reader-metadata-off",
+      "SessionID": "ec6f8bcf08b5385e70906c4f3419eb7b",
+      "InstanceID": "e38e9a146ccffdcdb370f59be6504d0a",
+      "scenario_name": "批量创建改名删除后的目录集合一致性",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "af628f505387884a6cdbf399ddf111516c5a26e14c2be78d96a09423a122cf63",
+      "Status": "PASS",
+      "Required": [
+        "baseline/write-complete",
+        "baseline/writer-regular",
+        "baseline/converged",
+        "baseline/directory",
+        "baseline/paths",
+        "baseline/sizes",
+        "baseline/modes",
+        "baseline/open",
+        "baseline/lengths",
+        "baseline/content",
+        "mutate/rename-complete",
+        "mutate/unlink-complete",
+        "mutate/converged",
+        "mutate/directory",
+        "mutate/paths",
+        "mutate/sizes",
+        "mutate/modes",
+        "mutate/open",
+        "mutate/lengths",
+        "mutate/content",
+        "cleanup/unlink-complete",
+        "cleanup/converged",
+        "cleanup/directory",
+        "cleanup/paths"
+      ],
+      "Checks": [
+        {
+          "Key": "baseline/write-complete",
+          "Passed": true,
+          "Detail": "expected=131072 actual=131072"
+        },
+        {
+          "Key": "baseline/writer-regular",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=574.670176ms"
+        },
+        {
+          "Key": "baseline/directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/paths",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/sizes",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/modes",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/open",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/lengths",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/content",
+          "Passed": true,
+          "Detail": "content expected=131072 actual=131072"
+        },
+        {
+          "Key": "mutate/rename-complete",
+          "Passed": true,
+          "Detail": "expected=16 actual=16"
+        },
+        {
+          "Key": "mutate/unlink-complete",
+          "Passed": true,
+          "Detail": "expected=16 actual=16"
+        },
+        {
+          "Key": "mutate/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=366.390326ms"
+        },
+        {
+          "Key": "mutate/directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "mutate/paths",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "mutate/sizes",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "mutate/modes",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "mutate/open",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "mutate/lengths",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "mutate/content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "cleanup/unlink-complete",
+          "Passed": true,
+          "Detail": "expected=16 actual=16"
+        },
+        {
+          "Key": "cleanup/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=234.649918ms"
+        },
+        {
+          "Key": "cleanup/directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "cleanup/paths",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 196608,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "baseline",
+          "attempt": 1,
+          "elapsed": 574670176,
+          "errno": 0,
+          "length": 131072,
+          "sha256": "ed220dee01cca163883af245d19912c9126ed0383dc2c66bbfffb6b6a02c966b",
+          "names": [
+            "original-00",
+            "original-01",
+            "original-02",
+            "original-03",
+            "original-04",
+            "original-05",
+            "original-06",
+            "original-07",
+            "original-08",
+            "original-09",
+            "original-10",
+            "original-11",
+            "original-12",
+            "original-13",
+            "original-14",
+            "original-15",
+            "original-16",
+            "original-17",
+            "original-18",
+            "original-19",
+            "original-20",
+            "original-21",
+            "original-22",
+            "original-23",
+            "original-24",
+            "original-25",
+            "original-26",
+            "original-27",
+            "original-28",
+            "original-29",
+            "original-30",
+            "original-31"
+          ],
+          "metadata_size": 131072
+        },
+        {
+          "phase": "mutate",
+          "attempt": 1,
+          "elapsed": 366390326,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "5394f3943a10b8d6073e4114f0fe330b5622274fb5d33b3b45642e17b1bf4776",
+          "names": [
+            "new-00",
+            "new-01",
+            "new-02",
+            "new-03",
+            "new-04",
+            "new-05",
+            "new-06",
+            "new-07",
+            "new-08",
+            "new-09",
+            "new-10",
+            "new-11",
+            "new-12",
+            "new-13",
+            "new-14",
+            "new-15"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "cleanup",
+          "attempt": 1,
+          "elapsed": 234649918,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "batch-namespace-reader-metadata-off",
+      "SessionID": "ec6f8bcf08b5385e70906c4f3419eb7b",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/c55ceae15282bc0a36c2f8a85a936de7/ec6f8bcf08b5385e70906c4f3419eb7b-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "batch-namespace-reader-metadata-off.consistency_contract": "bounded-convergence",
+    "batch-namespace-reader-metadata-off.consistency_window": "10s",
+    "batch-namespace-reader-metadata-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/c55ceae15282bc0a36c2f8a85a936de7",
+    "timeout": "5m0s"
+  }
+}

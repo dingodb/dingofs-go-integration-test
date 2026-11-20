@@ -1,0 +1,19 @@
+# 职责：为 environment-suite.yaml 提供同一物理环境中的已有挂载和动态客户端资源。
+# 非职责：不执行组件升级；与 upgrade-environment.yaml 使用相同 id 以共享环境锁。
+# 已有环境清单，通过 --environment 与 examples/environment-suite.yaml 配对。
+# 替换程序、文件系统、MDS 和挂载路径。
+# 未声明 preparation，不执行组件升级；Managed 仍会创建测试客户端。
+environment:
+  id: existing-example
+  mode: attached
+  driver: dingofs
+  filesystem: {mode: existing, name: testfs}
+  mds: [127.0.0.1:6700]
+  dingo_binary: /opt/dingofs/dingo
+  clients:
+    settings:
+      binary: /opt/dingofs/dingo-client
+      work_root: /var/tmp/dingofs-test-work
+    instances:
+      client1:
+        mount: /mnt/dingofs

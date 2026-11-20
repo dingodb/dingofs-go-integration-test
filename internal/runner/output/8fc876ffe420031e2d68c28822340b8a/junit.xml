@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="DingoFSTest" tests="4" failures="0" errors="0" skipped="0">
+  <testcase name="cache_node.start_conf" classname="cache-a"></testcase>
+  <testcase name="cache_node.sigterm_restart" classname="cache-a"></testcase>
+  <testcase name="cache_node.start_conf" classname="cache-b"></testcase>
+  <testcase name="cache_node.sigkill_restart" classname="cache-b"></testcase>
+</testsuite>

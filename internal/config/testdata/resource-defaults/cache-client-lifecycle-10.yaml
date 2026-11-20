@@ -1,0 +1,88 @@
+version: 3
+profiles:
+  joint-fill: {cache_store: none, enable_cache: false, enable_stage: true, cache_group_ref: subject, vfs_data_writeback: false, fill_group_cache: true}
+  joint-lazy: {cache_store: none, enable_cache: false, enable_stage: true, cache_group_ref: subject, vfs_data_writeback: false, fill_group_cache: false}
+  joint-writeback: {cache_store: none, enable_cache: false, enable_stage: true, cache_group_ref: subject, vfs_data_writeback: true, fill_group_cache: true, vfs_data_writeback_suffix: ''}
+groups:
+  joint-fill-write-read:
+    clients:
+      client: {binding: alpha, profile: joint-fill}
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    cases: [cache.joint_remote_fill_write_read]
+  joint-lazy-fill-read:
+    clients:
+      client: {binding: alpha, profile: joint-lazy}
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    cases: [cache.joint_remote_lazy_fill_read]
+  joint-repeated-hit:
+    clients:
+      client: {binding: alpha, profile: joint-fill}
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    cases: [cache.joint_remote_repeated_hit]
+  joint-direct-read:
+    clients:
+      client: {binding: alpha, profile: joint-fill}
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    cases: [cache.joint_remote_direct_read]
+  joint-remount-persistence:
+    clients:
+      client: {binding: alpha, profile: joint-fill}
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    cases: [cache.joint_remote_remount_persistence]
+  joint-writeback-flush:
+    clients:
+      client: {binding: alpha, profile: joint-writeback}
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    cases: [cache.joint_remote_writeback_flush]
+  joint-overwrite-refresh:
+    clients:
+      client: {binding: alpha, profile: joint-fill}
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    cases: [cache.joint_remote_overwrite_refresh]
+  joint-truncate-refresh:
+    clients:
+      client: {binding: alpha, profile: joint-fill}
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    cases: [cache.joint_remote_truncate_refresh]
+  joint-rename-visibility:
+    clients:
+      client: {binding: alpha, profile: joint-fill}
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    cases: [cache.joint_remote_rename_visibility]
+  joint-delete-recreate:
+    clients:
+      client: {binding: alpha, profile: joint-fill}
+    resources:
+      cache:
+        subject: {mode: isolated, pool: lifecycle-tests, scope: group, members: [member1], initial_online: [member1]}
+    cases: [cache.joint_remote_delete_recreate]
+suites:
+  baseline:
+    groups: [joint-fill-write-read, joint-lazy-fill-read, joint-repeated-hit, joint-direct-read]
+  lifecycle:
+    groups: [joint-remount-persistence, joint-writeback-flush]
+  mutation:
+    groups: [joint-overwrite-refresh, joint-truncate-refresh, joint-rename-visibility, joint-delete-recreate]
+  all:
+    groups: [joint-fill-write-read, joint-lazy-fill-read, joint-repeated-hit, joint-direct-read, joint-remount-persistence, joint-writeback-flush, joint-overwrite-refresh, joint-truncate-refresh, joint-rename-visibility, joint-delete-recreate]
+# Each isolated cache group waits for metadata membership cleanup before the
+# next group starts; ten normal groups need more than five minutes in total.
+run: {timeout: 30m}

@@ -1,0 +1,116 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "bafe0beb374cc8263f827777e583c56a",
+  "Seed": 1,
+  "Cases": [
+    {
+      "ID": "data.overwrite_visibility",
+      "GroupID": "node17-writer-node18-reader",
+      "SessionID": "e8456c70c37ca624025194b831d2254f",
+      "InstanceID": "697796ce2080cd733861ccd1878c2662",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "reader-converged/v1",
+        "reader-length/v1",
+        "reader-content/v1",
+        "write-complete/v2",
+        "reader-converged/v2",
+        "reader-length/v2",
+        "reader-content/v2",
+        "reader-delete-converged",
+        "reader-deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-converged/v1",
+          "Passed": true,
+          "Detail": "max=10s actual=14.047938ms"
+        },
+        {
+          "Key": "reader-length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-converged/v2",
+          "Passed": true,
+          "Detail": "max=10s actual=121.333407ms"
+        },
+        {
+          "Key": "reader-length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-delete-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=834.072322ms"
+        },
+        {
+          "Key": "reader-deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "node17-writer-node18-reader",
+      "SessionID": "e8456c70c37ca624025194b831d2254f",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/tmp/dingofs-test-17-18-results/bafe0beb374cc8263f827777e583c56a/e8456c70c37ca624025194b831d2254f-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "kind": "attached",
+    "node17-writer-node18-reader.consistency_window": "10s",
+    "node17-writer-node18-reader.cross_host_permissions": "0755/0644",
+    "node17-writer-node18-reader.expected_mount": "DingoFS:dingofs-stability-main16-3clients-4291 /",
+    "node17-writer-node18-reader.reader.host": "sunjj@10.220.32.18",
+    "node17-writer-node18-reader.reader.host_id": "44df6b54-0013-46d1-8318-57e9e0d35c4c",
+    "node17-writer-node18-reader.reader.identity": "{MountID:1267 Root:/ FSType:fuse.dingofs Source:DingoFS:dingofs-stability-main16-3clients-4291 Device:0:78 HostID:44df6b54-0013-46d1-8318-57e9e0d35c4c}",
+    "node17-writer-node18-reader.reader.remote_helper": "/home/sunjj/dingofs-test/bin/dingofs-test-v4",
+    "node17-writer-node18-reader.reader.ssh_connect_timeout": "8s",
+    "node17-writer-node18-reader.reader.ssh_port": "22",
+    "node17-writer-node18-reader.test_subdir": "dingofs-test-qa",
+    "node17-writer-node18-reader.writer.host": "sunjj@10.220.32.17",
+    "node17-writer-node18-reader.writer.host_id": "f9861827-d247-44cb-aa34-e3457daf9b49",
+    "node17-writer-node18-reader.writer.identity": "{MountID:1053 Root:/ FSType:fuse.dingofs Source:DingoFS:dingofs-stability-main16-3clients-4291 Device:0:67 HostID:f9861827-d247-44cb-aa34-e3457daf9b49}",
+    "node17-writer-node18-reader.writer.remote_helper": "/home/sunjj/dingofs-test/bin/dingofs-test-v4",
+    "node17-writer-node18-reader.writer.ssh_connect_timeout": "8s",
+    "node17-writer-node18-reader.writer.ssh_port": "22",
+    "output": "/tmp/dingofs-test-17-18-results/bafe0beb374cc8263f827777e583c56a",
+    "timeout": "1m0s"
+  }
+}

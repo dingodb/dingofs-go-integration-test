@@ -1,0 +1,10 @@
+version: 1
+id: warmup.directory_filelist_matrix
+name: 目录与文件列表预热矩阵
+description: 验证目录预热和选择性文件列表预热请求完成。
+category: cache
+run_level: regression
+tags: [warmup, cache]
+parameters: {}
+steps: [{id: warm, description: 执行两种预热。, checks: [directory-warm, filelist-warm, content-intact]}]
+limitations: [需要预热控制能力。]

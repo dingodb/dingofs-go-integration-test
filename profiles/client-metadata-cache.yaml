@@ -1,0 +1,29 @@
+version: 1
+# 通用元数据缓存参数：基于本地 disk、关闭读缓存和 stage、不连接远程缓存。
+profiles:
+  # 旧基线加 VFS dentry TTL=0；FUSE 缓存和 VFS inode TTL 仍用默认值。
+  metadata-cache-vfs-dentry-ttl-zero:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+    vfs_meta_dentry_cache_ttl_s: 0
+  # 旧基线加 VFS inode 属性 TTL=0；FUSE 缓存和 VFS dentry TTL 仍用默认值。
+  metadata-cache-vfs-inode-attr-ttl-zero:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+    vfs_meta_inode_attr_ttl_s: 0
+  # 旧基线加 FUSE 属性/目录项 TTL=0，并关闭 readdir 缓存；VFS 元数据 TTL 仍用默认值。
+  metadata-cache-fuse-attr-entry-ttl-zero-readdir-off:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+    fuse_attr_cache_timeout_s: 0
+    fuse_entry_cache_timeout_s: 0
+    fuse_enable_readdir_cache: false

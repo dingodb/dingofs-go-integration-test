@@ -1,0 +1,28 @@
+# 职责：在 existing-example 环境上演示升级预检和显式升级清单。
+# 非职责：不提供可直接运行的版本、适配器或生产库存。
+# 升级环境清单，配合 examples/upgrade-suite.yaml 使用。
+# 适配器、清单路径和精确目标版本均需替换为现场信息。
+# plan --upgrade 只做预检；run --upgrade 才请求执行升级。
+environment:
+  id: existing-example
+  mode: attached
+  driver: dingofs
+  clients:
+    instances:
+      client1:
+        mount: /mnt/dingofs
+        component_id: existing-client
+  preparation:
+    cluster_id: my-existing-cluster
+    adapter: [/opt/dingofs-test/environment-adapter, --inventory, /etc/dingofs-test/inventory.json]
+    timeout: 20m
+    # component_id 与清单中的 id 对应；目标版本应使用确定版本。
+    components:
+    - {id: mds-1, kind: server, target_version: server-exact-commit}
+    - {id: cache-1, kind: cache, target_version: cache-exact-commit}
+    - id: existing-client
+      kind: client
+      target_version: client-exact-commit
+      # 已有运行中客户端供 Attached 借用。
+      client_state: running
+      mount: /mnt/dingofs

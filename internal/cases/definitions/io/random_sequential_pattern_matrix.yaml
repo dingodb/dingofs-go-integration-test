@@ -1,0 +1,14 @@
+version: 1
+id: io.random_sequential_pattern_matrix
+name: 随机与顺序 IO 模式矩阵
+description: 验证顺序、逆序、确定性随机和重叠写的最终长度与 SHA-256。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr]
+tags: [multi-client, io, random, integrity]
+parameters: {file_size: 4MiB, patterns: "sequential,reverse,random,overlap"}
+steps:
+  - id: matrix
+    description: 运行四种写入模式并重复相同 seed。
+    checks: [all-patterns, repeatable]
+limitations: [性能数据仅作诊断，不设吞吐阈值。]

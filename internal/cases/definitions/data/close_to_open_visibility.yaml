@@ -1,0 +1,23 @@
+version: 1
+id: data.close_to_open_visibility
+name: 10 秒最终一致性 跨客户端一致性
+description: writer 写入 version_size 字节 并 fsync、close；独立 reader 重新 open/read/stat，核对内容、尺寸和 mtime。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr]
+tags: [multi-client, fsync, final-consistency, metadata]
+parameters: {filename: payload, version_size: 16MiB}
+steps:
+  - id: sync-close
+    boundary: writer-close-complete
+    description: 创建 filename 指定的文件，写入 version_size 字节，fsync 后关闭写入 FD，并检查写端 stat 大小独立等于 version_size 字节。
+    checks: [write-complete, writer-size]
+  - id: reader-open
+    after: sync-close
+    boundary: reader-open-complete
+    description: 每轮先重新打开并完整读取文件，再读取 stat；在一致性契约窗口内同轮核对内容、独立的 version_size 字节大小期望和与 writer 一致的 mtime，以发布后 10 秒边界的最终观察判定，窗口内不一致只记录。
+    checks: [reader-converged, reader-length, reader-content, reader-size, reader-mtime]
+limitations:
+  - 正常客户端运行期间的可见性测试；不覆盖重挂载、断电或服务故障恢复。
+  - 统一 final-consistency，10 秒边界检查最终状态；窗口内内容或元数据不一致只记录。
+  - 稳定采样不证明之后永久不回退；跨客户端先 read 后 stat 的顺序观察不是原子快照。

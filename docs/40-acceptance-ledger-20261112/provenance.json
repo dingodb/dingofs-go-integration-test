@@ -1,0 +1,10 @@
+{
+  "catalog_sha256": "f3176f5ed7083fd7ffea0340da749ff38fc89a131df7ead3e8023b3e1e8c9606",
+  "report_set_sha256": "6ea62d73dfe697eed4c52b1c193e3053d4bfe8463b4eb3f71e6adf137b283313",
+  "source_tree_sha256": "9b68aa0b52ad7d0e2c5b3757b84528dc911a1b8b163cdc63687cd9106acb7e5a",
+  "program_sha256": "7c7b4e784fcae67889caed00ed8ffbc4f9730f279993de913d4023674098e0d8",
+  "batch_sha256": "1297613f4b4383eb571a474f9a4a4edd67bc7abd3577413a339c926c8a8a67ed",
+  "batch_source": "configs/suites/managed/crash-boundaries.yaml",
+  "environment_path": "configs/environments/40-dingostore.yaml",
+  "batch_group_count": 13
+}

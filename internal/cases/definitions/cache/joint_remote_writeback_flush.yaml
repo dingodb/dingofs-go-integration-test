@@ -1,0 +1,27 @@
+version: 1
+id: cache.joint_remote_writeback_flush
+name: 远端写回正常卸载与上传验证
+description: 在自主管理的缓存组和客户端会话中验证远端写回正常卸载与上传验证，保留内容与分阶段缓存路径证据。
+category: cache
+run_level: regression
+tags: [joint-cache, normal, remote-cache, path-evidence]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: ownership
+    description: 确认独占成员在线且客户端实际配置绑定本次缓存组。
+    checks: [initial-online, group-binding]
+  - id: write
+    description: 验证完整写入、对应配置的填充或 stage 路径，fill 模式等待节点容量增长。
+    checks: [write-complete, write-path]
+  - id: read
+    description: 每次读取校验内容及路径，要求命中的阶段单独验证 hit 增量和零 miss。
+    checks: [read-content, read-path]
+  - id: backend
+    description: 验证独占缓存节点成功上传字节覆盖本次写入，stage、排队和在途上传连续清零，且无上传错误。
+    checks: [backend-flush]
+  - id: cleanup
+    description: 删除本用例文件并验证不存在。
+    checks: [deleted]
+limitations:
+  - 客户端命中及 object_get 指标不证明服务端没有回源。
+  - 服务端上传完成证据缺失时结论为 INCONCLUSIVE，不能仅凭重挂载可读认定持久化。

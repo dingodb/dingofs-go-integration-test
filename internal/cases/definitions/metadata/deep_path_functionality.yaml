@@ -1,0 +1,26 @@
+version: 1
+id: meta.deep_path_functionality
+name: 深目录路径、改名与重建可见性
+description: writer 按 depth 创建目录和叶文件，改名顶层目录后继续读写，逐层清理并重建；独立 reader 验证最终深路径完整内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr, dentry-namespace]
+tags: [multi-client, deep-path, directory-tree, rename, metadata]
+parameters: {depth: "100", source: tree, renamed: tree_renamed, final: final_tree, leaf: leaf.txt}
+design: {component_pattern: "d%03d"}
+steps:
+  - id: initial
+    description: 按 source 和 depth 排他创建顶层及子目录，写入叶文件；检查文件类型、长度和完整内容。
+    checks: [initial/depth, initial/stat, initial/content]
+  - id: renamed
+    description: 改名顶层目录，确认原深路径消失、新路径保留内容；在新路径追加数据并再次读取完整内容。
+    checks: [renamed/old-absent, renamed/content, renamed/appended]
+  - id: removed
+    description: 删除叶文件后由深到浅逐个 rmdir，确认改名后的顶层目录不存在。
+    checks: [removed/absent]
+  - id: final
+    description: writer 按 final 和 depth 重建目录并写入最终叶文件；独立 reader 在一致性窗口内读取完整内容。
+    checks: [final/converged, final/content]
+limitations:
+  - 初始、改名和清理阶段的检查由 writer 执行，reader 只校验重建后的最终深路径。
+  - 逐层 rmdir 仅删除测试创建的对象，不执行不受控的递归删除。

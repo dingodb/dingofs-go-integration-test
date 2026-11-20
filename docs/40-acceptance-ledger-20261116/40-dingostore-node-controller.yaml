@@ -1,0 +1,54 @@
+# Cluster-40 environment when the runner itself executes as dingofs on node40.
+environment:
+  id: cluster40
+  mode: managed
+  driver: dingofs
+  filesystem:
+    mode: existing
+    name: dingofs-main-auto
+    timeout: 60s
+  mds:
+    - 10.220.32.42:26900
+  hosts:
+    node40:
+      address: dingofs@10.220.32.40
+      ssh_password: "dingofs123"
+      ssh_port: 22
+      ssh_connect_timeout: 8s
+    node41:
+      address: dingofs@10.220.32.41
+      ssh_password: "dingofs123"
+      ssh_port: 22
+      ssh_connect_timeout: 8s
+    node42:
+      address: dingofs@10.220.32.42
+      ssh_password: "dingofs123"
+      ssh_port: 22
+      ssh_connect_timeout: 8s
+  clients:
+    settings:
+      binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+      work_root: /home/dingofs/dingofs-test/work
+      runtime:
+        ports:
+          range: [12000, 12100]
+      lifecycle:
+        health_timeout: 60s
+        unmount_timeout: 10s
+        stop_timeout: 30s
+        cleanup_timeout: 5m
+    instances:
+      client1: {host: node40}
+      client2: {host: node41}
+      client3: {host: node42}
+  dingo_binary: /home/dingofs/.dingo/bin/dingo
+  remote_cache:
+    bindings:
+      shared: client-gn-auto
+    borrowed_groups:
+      client-gn-auto:
+        dingo_binary: /home/dingofs/.dingo/bin/dingo
+        expected_members:
+          - 10.220.32.40:50020
+          - 10.220.32.41:50020
+          - 10.220.32.42:50022

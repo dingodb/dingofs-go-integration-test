@@ -1,0 +1,14 @@
+version: 1
+id: data.rename_open_fd_persistence
+name: rename 后打开句柄持久性
+description: rename 不改变已打开文件描述的 inode 与内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, dentry-namespace, open-fd]
+tags: [multi-client, held-fd, rename]
+parameters: {filename: payload}
+steps:
+  - id: observe
+    description: 持有句柄后改名并核对 inode 和内容。
+    checks: [held-content, held-inode]
+limitations: [不覆盖故障注入。]

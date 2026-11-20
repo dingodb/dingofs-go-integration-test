@@ -1,0 +1,102 @@
+suite,group,case,status,errors
+truncate-control,truncate-r1,data.truncate_visibility,INCONCLUSIVE,"group preparation failed: helper handshake: context deadline exceeded
+signal: killed; stderr: 
+client did not stop pid=2776911 start=e0f3d013-a73f-468f-a725-9c4ce98b2a88:3637255822"
+truncate-control,truncate-r1,data.truncate_extend_zero_fill,INCONCLUSIVE,"group preparation failed: helper handshake: context deadline exceeded
+signal: killed; stderr: 
+client did not stop pid=2776911 start=e0f3d013-a73f-468f-a725-9c4ce98b2a88:3637255822"
+truncate-control,truncate-r1,data.truncate_append_visibility,INCONCLUSIVE,"group preparation failed: helper handshake: context deadline exceeded
+signal: killed; stderr: 
+client did not stop pid=2776911 start=e0f3d013-a73f-468f-a725-9c4ce98b2a88:3637255822"
+truncate-control,truncate-r2,data.truncate_visibility,INCONCLUSIVE,group preparation failed: resource scope reserved or quarantined: /home/dingofs/dingofs-test/dingofs-invalidation-20261105-t6he0led/work
+truncate-control,truncate-r2,data.truncate_extend_zero_fill,INCONCLUSIVE,group preparation failed: resource scope reserved or quarantined: /home/dingofs/dingofs-test/dingofs-invalidation-20261105-t6he0led/work
+truncate-control,truncate-r2,data.truncate_append_visibility,INCONCLUSIVE,group preparation failed: resource scope reserved or quarantined: /home/dingofs/dingofs-test/dingofs-invalidation-20261105-t6he0led/work
+truncate-control,truncate-r3,data.truncate_visibility,INCONCLUSIVE,group preparation failed: resource scope reserved or quarantined: /home/dingofs/dingofs-test/dingofs-invalidation-20261105-t6he0led/work
+truncate-control,truncate-r3,data.truncate_extend_zero_fill,INCONCLUSIVE,group preparation failed: resource scope reserved or quarantined: /home/dingofs/dingofs-test/dingofs-invalidation-20261105-t6he0led/work
+truncate-control,truncate-r3,data.truncate_append_visibility,INCONCLUSIVE,group preparation failed: resource scope reserved or quarantined: /home/dingofs/dingofs-test/dingofs-invalidation-20261105-t6he0led/work
+truncate-truncate,truncate-r1,data.truncate_visibility,PASS,
+truncate-truncate,truncate-r1,data.truncate_extend_zero_fill,PASS,
+truncate-truncate,truncate-r1,data.truncate_append_visibility,PASS,
+truncate-truncate,truncate-r2,data.truncate_visibility,PASS,
+truncate-truncate,truncate-r2,data.truncate_extend_zero_fill,PASS,
+truncate-truncate,truncate-r2,data.truncate_append_visibility,PASS,
+truncate-truncate,truncate-r3,data.truncate_visibility,PASS,
+truncate-truncate,truncate-r3,data.truncate_extend_zero_fill,PASS,
+truncate-truncate,truncate-r3,data.truncate_append_visibility,PASS,
+cto-truncate,strict-cto-no-cache,data.close_to_open_visibility,PASS,
+cto-truncate,strict-cto-no-cache,data.close_to_open_overwrite_visibility,PASS,
+cto-truncate,strict-cto-local-read,data.close_to_open_visibility,PASS,
+cto-truncate,strict-cto-local-read,data.close_to_open_overwrite_visibility,PASS,
+cto-truncate,strict-cto-remote-shared,data.close_to_open_visibility,PASS,
+cto-truncate,strict-cto-remote-shared,data.close_to_open_overwrite_visibility,PASS,
+cto-truncate,strict-cto-writeback,data.close_to_open_visibility,PASS,
+cto-truncate,strict-cto-writeback,data.close_to_open_overwrite_visibility,PASS,
+truncate-control-retry,truncate-r1,data.truncate_visibility,PASS,
+truncate-control-retry,truncate-r1,data.truncate_extend_zero_fill,PASS,
+truncate-control-retry,truncate-r1,data.truncate_append_visibility,FAIL,"reader observed content outside published states: length=65536 sha256=de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31
+check truncate/content failed: content expected=0 actual=65536"
+truncate-control-retry,truncate-r2,data.truncate_visibility,FAIL,truncate: reader observed content outside published states: length=4194304 sha256=79927bf9bc8884a661e77a2a67ba52daa7849955007fa4ac19ef872ccae0f3bd
+truncate-control-retry,truncate-r2,data.truncate_extend_zero_fill,PASS,
+truncate-control-retry,truncate-r2,data.truncate_append_visibility,PASS,
+truncate-control-retry,truncate-r3,data.truncate_visibility,FAIL,truncate: reader observed content outside published states: length=4194304 sha256=79927bf9bc8884a661e77a2a67ba52daa7849955007fa4ac19ef872ccae0f3bd
+truncate-control-retry,truncate-r3,data.truncate_extend_zero_fill,PASS,
+truncate-control-retry,truncate-r3,data.truncate_append_visibility,PASS,
+metadata-truncate,meta-default-r1,meta.rename_visibility,FAIL,"check reader-delete-converged failed: max=10s actual=10.002681934s
+check reader-deleted failed: expected=false actual=true"
+metadata-truncate,meta-default-r1,meta.negative_dentry_create_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002169075s
+check reader-deleted failed: expected=false actual=true"
+metadata-truncate,meta-default-r1,meta.negative_dentry_rename_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.004298492s
+check reader-deleted failed: expected=false actual=true"
+metadata-truncate,meta-default-r1,meta.rename_recreate_old_visibility,FAIL,"reader rename did not converge: check rename/converged failed: max=10s actual=10.01591737s
+check rename/old/absent failed: expected=false actual=true"
+metadata-truncate,meta-default-r1,meta.batch_namespace_visibility,FAIL,"reader mutate did not converge (path mismatches [original-10:still-present original-11:still-present original-12:still-present original-13:still-present original-14:still-present original-15:still-present original-16:still-present original-17:still-present original-18:still-present original-19:still-present original-20:still-present original-21:still-present original-22:still-present original-23:still-present original-24:still-present original-25:still-present original-26:still-present original-27:still-present original-28:still-present original-29:still-present original-30:still-present original-31:still-present]): check mutate/converged failed: max=10s actual=10.098525059s
+check mutate/paths failed: expected=true actual=false"
+metadata-truncate,meta-default-r1,meta.directory_tree_rename_visibility,FAIL,"tree cleanup did not converge (path mismatches [new-tree:still-present]): check cleanup/converged failed: max=10s actual=10.043084475s
+check cleanup/paths failed: expected=true actual=false"
+metadata-truncate,meta-default-r2,meta.rename_visibility,FAIL,"reader rename did not converge: check reader-rename-converged failed: max=10s actual=10.015755131s
+check reader-old-absent failed: expected=false actual=true"
+metadata-truncate,meta-default-r2,meta.negative_dentry_create_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002662268s
+check reader-deleted failed: expected=false actual=true"
+metadata-truncate,meta-default-r2,meta.negative_dentry_rename_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002398282s
+check reader-deleted failed: expected=false actual=true"
+metadata-truncate,meta-default-r2,meta.rename_recreate_old_visibility,FAIL,"reader rename did not converge: check rename/converged failed: max=10s actual=10.014324079s
+check rename/old/absent failed: expected=false actual=true"
+metadata-truncate,meta-default-r2,meta.batch_namespace_visibility,FAIL,reader cleanup did not converge (path mismatches []): check cleanup/converged failed: max=10s actual=10.084029527s
+metadata-truncate,meta-default-r2,meta.directory_tree_rename_visibility,FAIL,"tree cleanup did not converge (path mismatches [new-tree:still-present]): check cleanup/converged failed: max=10s actual=10.048038778s
+check cleanup/paths failed: expected=true actual=false"
+metadata-final,meta-default-r1,meta.rename_visibility,FAIL,"check reader-delete-converged failed: max=10s actual=10.005130438s
+check reader-deleted failed: expected=false actual=true"
+metadata-final,meta-default-r1,meta.negative_dentry_create_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002822602s
+check reader-deleted failed: expected=false actual=true"
+metadata-final,meta-default-r1,meta.negative_dentry_rename_publish,PASS,
+metadata-final,meta-default-r1,meta.rename_recreate_old_visibility,PASS,
+metadata-final,meta-default-r1,meta.batch_namespace_visibility,FAIL,"reader cleanup did not converge (path mismatches [new-00:still-present new-01:still-present new-02:still-present new-03:still-present new-04:still-present new-05:still-present new-06:still-present new-07:still-present new-08:still-present new-09:still-present new-10:still-present new-11:still-present new-12:still-present new-13:still-present new-14:still-present new-15:still-present]): check cleanup/converged failed: max=10s actual=10.090935414s
+check cleanup/paths failed: expected=true actual=false"
+metadata-final,meta-default-r1,meta.directory_tree_rename_visibility,FAIL,tree rename did not converge (path mismatches []): check rename/converged failed: max=10s actual=10.107621142s
+metadata-final,meta-default-r2,meta.rename_visibility,FAIL,"check reader-delete-converged failed: max=10s actual=10.003230737s
+check reader-deleted failed: expected=false actual=true"
+metadata-final,meta-default-r2,meta.negative_dentry_create_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002974334s
+check reader-deleted failed: expected=false actual=true"
+metadata-final,meta-default-r2,meta.negative_dentry_rename_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.004479155s
+check reader-deleted failed: expected=false actual=true"
+metadata-final,meta-default-r2,meta.rename_recreate_old_visibility,FAIL,"reader rename did not converge: check rename/converged failed: max=10s actual=10.017535137s
+check rename/old/absent failed: expected=false actual=true"
+metadata-final,meta-default-r2,meta.batch_namespace_visibility,PASS,
+metadata-final,meta-default-r2,meta.directory_tree_rename_visibility,FAIL,tree rename did not converge (path mismatches []): check rename/converged failed: max=10s actual=10.079782876s
+truncate-final,truncate-r1,data.truncate_visibility,PASS,
+truncate-final,truncate-r1,data.truncate_extend_zero_fill,PASS,
+truncate-final,truncate-r1,data.truncate_append_visibility,PASS,
+truncate-final,truncate-r2,data.truncate_visibility,PASS,
+truncate-final,truncate-r2,data.truncate_extend_zero_fill,PASS,
+truncate-final,truncate-r2,data.truncate_append_visibility,PASS,
+truncate-final,truncate-r3,data.truncate_visibility,PASS,
+truncate-final,truncate-r3,data.truncate_extend_zero_fill,PASS,
+truncate-final,truncate-r3,data.truncate_append_visibility,PASS,
+cto-final,strict-cto-no-cache,data.close_to_open_visibility,PASS,
+cto-final,strict-cto-no-cache,data.close_to_open_overwrite_visibility,PASS,
+cto-final,strict-cto-local-read,data.close_to_open_visibility,PASS,
+cto-final,strict-cto-local-read,data.close_to_open_overwrite_visibility,PASS,
+cto-final,strict-cto-remote-shared,data.close_to_open_visibility,PASS,
+cto-final,strict-cto-remote-shared,data.close_to_open_overwrite_visibility,PASS,
+cto-final,strict-cto-writeback,data.close_to_open_visibility,PASS,
+cto-final,strict-cto-writeback,data.close_to_open_overwrite_visibility,PASS,

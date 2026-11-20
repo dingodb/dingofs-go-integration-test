@@ -1,0 +1,558 @@
+{
+  "run1": {
+    "RunID": "aefb8ae8fbda5e9b241ac7af0b69930f",
+    "records": [
+      {
+        "group": "reader-vfs-dentry-off",
+        "kind": "reader",
+        "file": "4dd947f17693e195638fd5bca0c1526b-reader-observed.json",
+        "evidence": {
+          "PID": 671889,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "1",
+            "fuse_entry_cache_timeout_s": "1",
+            "fuse_enable_readdir_cache": "true",
+            "vfs_meta_dentry_cache_ttl_s": "0",
+            "vfs_meta_inode_attr_ttl_s": "10"
+          }
+        }
+      },
+      {
+        "group": "reader-vfs-dentry-off",
+        "kind": "writer",
+        "file": "4dd947f17693e195638fd5bca0c1526b-writer-observed.json",
+        "evidence": {
+          "PID": 672323,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "1",
+            "fuse_entry_cache_timeout_s": "1",
+            "fuse_enable_readdir_cache": "true",
+            "vfs_meta_dentry_cache_ttl_s": "10",
+            "vfs_meta_inode_attr_ttl_s": "10"
+          }
+        }
+      },
+      {
+        "group": "reader-vfs-dentry-off",
+        "kind": "resources",
+        "file": "4dd947f17693e195638fd5bca0c1526b-resources.json",
+        "evidence": [
+          {
+            "Kind": "client",
+            "ID": "4dd947f17693e195638fd5bca0c1526b-reader",
+            "Role": "reader",
+            "Path": "/home/dingofs/dingofs-test/work/4dd947f17693e195638fd5bca0c1526b-reader/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412685682",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 671889,
+            "MountID": 498,
+            "Identity": {
+              "MountID": 498,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:141",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          },
+          {
+            "Kind": "client",
+            "ID": "4dd947f17693e195638fd5bca0c1526b-writer",
+            "Role": "writer",
+            "Path": "/home/dingofs/dingofs-test/work/4dd947f17693e195638fd5bca0c1526b-writer/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412688826",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 672323,
+            "MountID": 970,
+            "Identity": {
+              "MountID": 970,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:234",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          }
+        ]
+      },
+      {
+        "group": "reader-vfs-inode-off",
+        "kind": "reader",
+        "file": "5414401a79e1a6ab1682ce92e45590b1-reader-observed.json",
+        "evidence": {
+          "PID": 672776,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "1",
+            "fuse_entry_cache_timeout_s": "1",
+            "fuse_enable_readdir_cache": "true",
+            "vfs_meta_dentry_cache_ttl_s": "10",
+            "vfs_meta_inode_attr_ttl_s": "0"
+          }
+        }
+      },
+      {
+        "group": "reader-vfs-inode-off",
+        "kind": "writer",
+        "file": "5414401a79e1a6ab1682ce92e45590b1-writer-observed.json",
+        "evidence": {
+          "PID": 673182,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "1",
+            "fuse_entry_cache_timeout_s": "1",
+            "fuse_enable_readdir_cache": "true",
+            "vfs_meta_dentry_cache_ttl_s": "10",
+            "vfs_meta_inode_attr_ttl_s": "10"
+          }
+        }
+      },
+      {
+        "group": "reader-vfs-inode-off",
+        "kind": "resources",
+        "file": "5414401a79e1a6ab1682ce92e45590b1-resources.json",
+        "evidence": [
+          {
+            "Kind": "client",
+            "ID": "5414401a79e1a6ab1682ce92e45590b1-reader",
+            "Role": "reader",
+            "Path": "/home/dingofs/dingofs-test/work/5414401a79e1a6ab1682ce92e45590b1-reader/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412691256",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 672776,
+            "MountID": 498,
+            "Identity": {
+              "MountID": 498,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:141",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          },
+          {
+            "Kind": "client",
+            "ID": "5414401a79e1a6ab1682ce92e45590b1-writer",
+            "Role": "writer",
+            "Path": "/home/dingofs/dingofs-test/work/5414401a79e1a6ab1682ce92e45590b1-writer/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412693600",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 673182,
+            "MountID": 970,
+            "Identity": {
+              "MountID": 970,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:234",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          }
+        ]
+      },
+      {
+        "group": "reader-fuse-off",
+        "kind": "reader",
+        "file": "a0661ec3fea47056e2573017399ab7e5-reader-observed.json",
+        "evidence": {
+          "PID": 673634,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "0",
+            "fuse_entry_cache_timeout_s": "0",
+            "fuse_enable_readdir_cache": "false",
+            "vfs_meta_dentry_cache_ttl_s": "10",
+            "vfs_meta_inode_attr_ttl_s": "10"
+          }
+        }
+      },
+      {
+        "group": "reader-fuse-off",
+        "kind": "writer",
+        "file": "a0661ec3fea47056e2573017399ab7e5-writer-observed.json",
+        "evidence": {
+          "PID": 674024,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "1",
+            "fuse_entry_cache_timeout_s": "1",
+            "fuse_enable_readdir_cache": "true",
+            "vfs_meta_dentry_cache_ttl_s": "10",
+            "vfs_meta_inode_attr_ttl_s": "10"
+          }
+        }
+      },
+      {
+        "group": "reader-fuse-off",
+        "kind": "resources",
+        "file": "a0661ec3fea47056e2573017399ab7e5-resources.json",
+        "evidence": [
+          {
+            "Kind": "client",
+            "ID": "a0661ec3fea47056e2573017399ab7e5-reader",
+            "Role": "reader",
+            "Path": "/home/dingofs/dingofs-test/work/a0661ec3fea47056e2573017399ab7e5-reader/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412696373",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 673634,
+            "MountID": 498,
+            "Identity": {
+              "MountID": 498,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:141",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          },
+          {
+            "Kind": "client",
+            "ID": "a0661ec3fea47056e2573017399ab7e5-writer",
+            "Role": "writer",
+            "Path": "/home/dingofs/dingofs-test/work/a0661ec3fea47056e2573017399ab7e5-writer/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412697985",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 674024,
+            "MountID": 970,
+            "Identity": {
+              "MountID": 970,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:234",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          }
+        ]
+      }
+    ]
+  },
+  "run2": {
+    "RunID": "379c7b337f7dbd322db8973a35f9377c",
+    "records": [
+      {
+        "group": "reader-vfs-dentry-off",
+        "kind": "reader",
+        "file": "877ab88ef3c220c7a9a84c271594518c-reader-observed.json",
+        "evidence": {
+          "PID": 674667,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "1",
+            "fuse_entry_cache_timeout_s": "1",
+            "fuse_enable_readdir_cache": "true",
+            "vfs_meta_dentry_cache_ttl_s": "0",
+            "vfs_meta_inode_attr_ttl_s": "10"
+          }
+        }
+      },
+      {
+        "group": "reader-vfs-dentry-off",
+        "kind": "writer",
+        "file": "877ab88ef3c220c7a9a84c271594518c-writer-observed.json",
+        "evidence": {
+          "PID": 675394,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "1",
+            "fuse_entry_cache_timeout_s": "1",
+            "fuse_enable_readdir_cache": "true",
+            "vfs_meta_dentry_cache_ttl_s": "10",
+            "vfs_meta_inode_attr_ttl_s": "10"
+          }
+        }
+      },
+      {
+        "group": "reader-vfs-dentry-off",
+        "kind": "resources",
+        "file": "877ab88ef3c220c7a9a84c271594518c-resources.json",
+        "evidence": [
+          {
+            "Kind": "client",
+            "ID": "877ab88ef3c220c7a9a84c271594518c-reader",
+            "Role": "reader",
+            "Path": "/home/dingofs/dingofs-test/work/877ab88ef3c220c7a9a84c271594518c-reader/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412703013",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 674667,
+            "MountID": 498,
+            "Identity": {
+              "MountID": 498,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:141",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          },
+          {
+            "Kind": "client",
+            "ID": "877ab88ef3c220c7a9a84c271594518c-writer",
+            "Role": "writer",
+            "Path": "/home/dingofs/dingofs-test/work/877ab88ef3c220c7a9a84c271594518c-writer/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412705118",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 675394,
+            "MountID": 970,
+            "Identity": {
+              "MountID": 970,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:234",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          }
+        ]
+      },
+      {
+        "group": "reader-vfs-inode-off",
+        "kind": "reader",
+        "file": "7764f739dfb94beca1352698a0db689a-reader-observed.json",
+        "evidence": {
+          "PID": 675995,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "1",
+            "fuse_entry_cache_timeout_s": "1",
+            "fuse_enable_readdir_cache": "true",
+            "vfs_meta_dentry_cache_ttl_s": "10",
+            "vfs_meta_inode_attr_ttl_s": "0"
+          }
+        }
+      },
+      {
+        "group": "reader-vfs-inode-off",
+        "kind": "writer",
+        "file": "7764f739dfb94beca1352698a0db689a-writer-observed.json",
+        "evidence": {
+          "PID": 676421,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "1",
+            "fuse_entry_cache_timeout_s": "1",
+            "fuse_enable_readdir_cache": "true",
+            "vfs_meta_dentry_cache_ttl_s": "10",
+            "vfs_meta_inode_attr_ttl_s": "10"
+          }
+        }
+      },
+      {
+        "group": "reader-vfs-inode-off",
+        "kind": "resources",
+        "file": "7764f739dfb94beca1352698a0db689a-resources.json",
+        "evidence": [
+          {
+            "Kind": "client",
+            "ID": "7764f739dfb94beca1352698a0db689a-reader",
+            "Role": "reader",
+            "Path": "/home/dingofs/dingofs-test/work/7764f739dfb94beca1352698a0db689a-reader/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412707773",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 675995,
+            "MountID": 498,
+            "Identity": {
+              "MountID": 498,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:141",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          },
+          {
+            "Kind": "client",
+            "ID": "7764f739dfb94beca1352698a0db689a-writer",
+            "Role": "writer",
+            "Path": "/home/dingofs/dingofs-test/work/7764f739dfb94beca1352698a0db689a-writer/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412710024",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 676421,
+            "MountID": 970,
+            "Identity": {
+              "MountID": 970,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:234",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          }
+        ]
+      },
+      {
+        "group": "reader-fuse-off",
+        "kind": "reader",
+        "file": "0a8a6d36091adb3ecbc8905ffb671a6e-reader-observed.json",
+        "evidence": {
+          "PID": 676866,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "0",
+            "fuse_entry_cache_timeout_s": "0",
+            "fuse_enable_readdir_cache": "false",
+            "vfs_meta_dentry_cache_ttl_s": "10",
+            "vfs_meta_inode_attr_ttl_s": "10"
+          }
+        }
+      },
+      {
+        "group": "reader-fuse-off",
+        "kind": "writer",
+        "file": "0a8a6d36091adb3ecbc8905ffb671a6e-writer-observed.json",
+        "evidence": {
+          "PID": 677247,
+          "Scope": "startup-observation-only",
+          "Flags": {
+            "cache_store": "disk",
+            "enable_cache": "false",
+            "enable_stage": "false",
+            "cache_group": "",
+            "vfs_data_writeback": "false",
+            "fuse_attr_cache_timeout_s": "1",
+            "fuse_entry_cache_timeout_s": "1",
+            "fuse_enable_readdir_cache": "true",
+            "vfs_meta_dentry_cache_ttl_s": "10",
+            "vfs_meta_inode_attr_ttl_s": "10"
+          }
+        }
+      },
+      {
+        "group": "reader-fuse-off",
+        "kind": "resources",
+        "file": "0a8a6d36091adb3ecbc8905ffb671a6e-resources.json",
+        "evidence": [
+          {
+            "Kind": "client",
+            "ID": "0a8a6d36091adb3ecbc8905ffb671a6e-reader",
+            "Role": "reader",
+            "Path": "/home/dingofs/dingofs-test/work/0a8a6d36091adb3ecbc8905ffb671a6e-reader/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412712428",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 676866,
+            "MountID": 498,
+            "Identity": {
+              "MountID": 498,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:141",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          },
+          {
+            "Kind": "client",
+            "ID": "0a8a6d36091adb3ecbc8905ffb671a6e-writer",
+            "Role": "writer",
+            "Path": "/home/dingofs/dingofs-test/work/0a8a6d36091adb3ecbc8905ffb671a6e-writer/mount",
+            "Host": "",
+            "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88",
+            "StartToken": "e0f3d013-a73f-468f-a725-9c4ce98b2a88:3412714030",
+            "Executable": "/home/dingofs/.dingo/components/dingo-client/main/dingo-client",
+            "PID": 677247,
+            "MountID": 970,
+            "Identity": {
+              "MountID": 970,
+              "Root": "/",
+              "FSType": "fuse.dingofs",
+              "Source": "DingoFS:dingofs-main-auto",
+              "Device": "0:234",
+              "HostID": "e0f3d013-a73f-468f-a725-9c4ce98b2a88"
+            },
+            "Owned": true
+          }
+        ]
+      }
+    ]
+  }
+}

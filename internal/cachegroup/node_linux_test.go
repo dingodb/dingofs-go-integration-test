@@ -1,0 +1,189 @@
+package cachegroup
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+func TestDiskUsageRejectsChangedProcessBeforeObservation(t *testing.T) {
+	var called atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called.Store(true)
+		_, _ = w.Write([]byte("dingofs_disk_cache_0_used_bytes: 42\n"))
+	}))
+	defer server.Close()
+	host, port, _ := net.SplitHostPort(strings.TrimPrefix(server.URL, "http://"))
+	p, _ := strconv.Atoi(port)
+	r := NodeResource{SessionID: "s", Role: "member1", MemberID: "m", PID: os.Getpid(), StartToken: "wrong-process", Node: Node{ListenIP: host, ListenPort: p}}
+	n := &localNode{initialized: true, resource: r}
+	if _, err := n.call(context.Background(), nodeRequest{Version: cacheNodeVersion, Op: "disk_usage", Resource: r}); err == nil {
+		t.Fatal("stale process identity accepted")
+	}
+	if called.Load() {
+		t.Fatal("unowned metrics queried")
+	}
+}
+
+func TestCacheVarAllowlistAndExactParsing(t *testing.T) {
+	for _, name := range []string{"dingofs_disk_cache_0_cache_full", "dingofs_disk_cache_1_cache_full"} {
+		if !allowedCacheVar(name) {
+			t.Fatalf("allowed var rejected: %s", name)
+		}
+	}
+	for _, name := range []string{"dingofs_disk_cache_2_cache_full", "dingofs_disk_cache_0_used_bytes", "../vars"} {
+		if allowedCacheVar(name) {
+			t.Fatalf("unsafe var accepted: %s", name)
+		}
+	}
+	if got, err := parseCacheVar([]byte("other: 9\ndingofs_disk_cache_0_cache_full : 1\n"), "dingofs_disk_cache_0_cache_full"); err != nil || got != "1" {
+		t.Fatalf("value=%q err=%v", got, err)
+	}
+	if _, err := parseCacheVar([]byte("dingofs_disk_cache_1_cache_full: 0\n"), "dingofs_disk_cache_0_cache_full"); err == nil {
+		t.Fatal("wrong index satisfied query")
+	}
+}
+
+func TestCacheVarRequestsPlainTextFromAssignedMember(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/vars/*disk_cache*" || r.Header.Get("User-Agent") != "curl/8.0" || r.Header.Get("Accept") != "text/plain" {
+			_, _ = w.Write([]byte("<html>cache metrics</html>"))
+			return
+		}
+		_, _ = w.Write([]byte("dingofs_disk_cache_0_cache_full : 1\r\n"))
+	}))
+	defer server.Close()
+	host, port, _ := net.SplitHostPort(strings.TrimPrefix(server.URL, "http://"))
+	p, _ := strconv.Atoi(port)
+	resource := NodeResource{GroupName: "test-group", MemberID: "test-member", SessionID: "test-session", StartToken: "test-process", Node: Node{ListenIP: host, ListenPort: p}}
+	got, err := readCacheVarEvidence(context.Background(), &resource, "dingofs_disk_cache_0_cache_full")
+	if err != nil || got != "1" {
+		t.Fatalf("got=%q err=%v", got, err)
+	}
+	if len(resource.DiskMetrics) != 1 {
+		t.Fatal("missing raw snapshot")
+	}
+	snapshot := resource.DiskMetrics[0]
+	if snapshot.Endpoint != net.JoinHostPort(host, port) || snapshot.GroupName != resource.GroupName || snapshot.MemberID != resource.MemberID || snapshot.SessionID != resource.SessionID || snapshot.StartToken != resource.StartToken || snapshot.CapturedAt.IsZero() || !strings.Contains(snapshot.Raw, "cache_full : 1") {
+		t.Fatalf("incorrect evidence: %+v", snapshot)
+	}
+}
+
+func TestCacheLogMarkerAllowlist(t *testing.T) {
+	for _, m := range []string{"stop(cache=Y", "90.00", "95.00"} {
+		if !allowedCacheLogMarker(m) {
+			t.Fatalf("marker rejected: %s", m)
+		}
+	}
+	for _, m := range []string{".*", "90", "Disk usage"} {
+		if allowedCacheLogMarker(m) {
+			t.Fatalf("marker accepted: %s", m)
+		}
+	}
+}
+
+func TestNodeFlagsRenderMultipleCacheDirectories(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "session", "member1")
+	r := NodeResource{Directory: dir, DiskLayout: DiskLayout{Directories: []DiskDirectory{{Index: 0}, {Index: 1}}}, Node: Node{ListenIP: "127.0.0.1", ListenPort: 51020}, MemberID: "id", GroupName: "group"}
+	flags, _, err := nodeFlags(r, []string{"127.0.0.1:6700"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(dir, "data-0") + "," + filepath.Join(dir, "data-1")
+	if flags["cache_dir"] != want {
+		t.Fatalf("cache_dir=%q want=%q", flags["cache_dir"], want)
+	}
+}
+
+func TestNodeFlagsRenderCapacityQualifiedDirectories(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "session", "member1")
+	r := NodeResource{Directory: dir, DiskLayout: DiskLayout{Directories: []DiskDirectory{{Index: 0, CapacityBytes: 10240}, {Index: 1, CapacityBytes: 20480}}}, Node: Node{ListenIP: "127.0.0.1", ListenPort: 51020}, MemberID: "id", GroupName: "group"}
+	flags, _, err := nodeFlags(r, []string{"127.0.0.1:6700"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(dir, "data-0") + ":10240," + filepath.Join(dir, "data-1") + ":20480"
+	if flags["cache_dir"] != want {
+		t.Fatalf("cache_dir=%q want=%q", flags["cache_dir"], want)
+	}
+}
+
+func TestLocalNodeOwnsDiskFixtureLifecycle(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	root := filepath.Join(t.TempDir(), "work")
+	dir := filepath.Join(root, "fixture-session", "member1")
+	r := NodeResource{
+		Role:       "member1",
+		MemberID:   "fixture-member",
+		SessionID:  "fixture-session",
+		GroupName:  "fixture-group",
+		Endpoint:   net.JoinHostPort("127.0.0.1", strconv.Itoa(port)),
+		Directory:  dir,
+		ConfigPath: filepath.Join(dir, "cache.conf"),
+		Node: Node{
+			ID: "fixture-node", Binary: "/bin/true", WorkRoot: root,
+			ListenIP: "127.0.0.1", ListenPort: port,
+		},
+		DiskLayout: DiskLayout{
+			Directories:    []DiskDirectory{{Index: 0, Path: filepath.Join(dir, "data-0")}},
+			FreeSpaceRatio: .10,
+			Fixture:        true,
+		},
+	}
+	ops := &fakeDiskFixtureOps{free: 100 << 20, total: 500 << 20}
+	node := &localNode{fixtureOps: ops}
+	got, err := node.call(context.Background(), nodeRequest{Version: cacheNodeVersion, Op: "init", Resource: r})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DiskFixture == nil || got.DiskFixture.Device != 77 {
+		t.Fatalf("fixture evidence=%+v", got.DiskFixture)
+	}
+	if _, err = node.call(context.Background(), nodeRequest{Version: cacheNodeVersion, Op: "release", Resource: got}); err != nil {
+		t.Fatal(err)
+	}
+	wantTail := []string{"exists", "device", "remove-filler", "unmount", "detach", "remove"}
+	if len(ops.calls) < len(wantTail) || !equalStrings(ops.calls[len(ops.calls)-len(wantTail):], wantTail) {
+		t.Fatalf("cleanup calls=%v", ops.calls)
+	}
+}
+
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestCacheLogMarkerReadsOwnedLogDirectory(t *testing.T) {
+	dir := t.TempDir()
+	os.Mkdir(filepath.Join(dir, "log"), 0700)
+	os.WriteFile(filepath.Join(dir, "process.log"), []byte("startup only"), 0600)
+	os.WriteFile(filepath.Join(dir, "log", "dingo-cache.info.log.test"), []byte("space%(90.22/90.00), stop(cache=Y,stage=N)\n"), 0600)
+	r := NodeResource{Directory: dir}
+	found, err := readCacheLogMarkerEvidence(&r, "stop(cache=Y")
+	if err != nil || !found || len(r.ObservedLogEntries) != 1 {
+		t.Fatalf("found=%v err=%v evidence=%v", found, err, r.ObservedLogEntries)
+	}
+	found, err = readCacheLogMarker(r, "95.00")
+	if err != nil || found {
+		t.Fatalf("wrong threshold matched: %v %v", found, err)
+	}
+}

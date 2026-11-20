@@ -1,0 +1,10 @@
+version: 1
+id: trash.delete_restore_integrity
+name: 回收站删除恢复完整性
+description: 删除文件后唯一定位回收站条目并恢复内容。
+category: filesystem-function
+run_level: regression
+tags: [trash, restore]
+parameters: {}
+steps: [{id: restore, description: 删除、列举并恢复。, checks: [created, listed, restored, entry-gone]}]
+limitations: [需要独占可变测试文件系统。]

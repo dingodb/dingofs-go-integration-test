@@ -1,0 +1,2883 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "e130493f0d9701e98c8476cd346ed18d",
+  "Seed": 1,
+  "coverage_version": "40-rename-recreate-v1",
+  "required": {
+    "rename-recreate-baseline": [
+      "meta.rename_recreate_old_visibility"
+    ],
+    "rename-recreate-reader-metadata-off": [
+      "meta.rename_recreate_old_visibility"
+    ]
+  },
+  "Cases": [
+    {
+      "ID": "meta.rename_recreate_old_visibility",
+      "GroupID": "rename-recreate-baseline",
+      "SessionID": "ea10d164303eb5789f026da8c477a2c5",
+      "InstanceID": "db8404cb65616c93dabfa0b583a863b8",
+      "scenario_name": "改名后旧路径重建的双路径可见性",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "005b273cbb998a1be0e11827dbb07bd79dab8d6d5eceae51907e0a0fe0669f90",
+      "Status": "FAIL",
+      "Required": [
+        "baseline/write-complete",
+        "baseline/writer-regular",
+        "baseline/converged",
+        "baseline/directory",
+        "baseline/old/present",
+        "baseline/old/size",
+        "baseline/old/mode",
+        "baseline/old/open",
+        "baseline/old/length",
+        "baseline/old/content",
+        "rename/complete",
+        "rename/converged",
+        "rename/directory",
+        "rename/old/absent",
+        "rename/new/present",
+        "rename/new/size",
+        "rename/new/mode",
+        "rename/new/open",
+        "rename/new/length",
+        "rename/new/content",
+        "recreate/write-complete",
+        "recreate/writer-regular",
+        "recreate/converged",
+        "recreate/directory",
+        "recreate/old/present",
+        "recreate/old/size",
+        "recreate/old/mode",
+        "recreate/old/open",
+        "recreate/old/length",
+        "recreate/old/content",
+        "recreate/new/present",
+        "recreate/new/size",
+        "recreate/new/mode",
+        "recreate/new/open",
+        "recreate/new/length",
+        "recreate/new/content",
+        "cleanup/converged",
+        "cleanup/directory",
+        "cleanup/old/absent",
+        "cleanup/new/absent"
+      ],
+      "Checks": [
+        {
+          "Key": "baseline/write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "baseline/writer-regular",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=29.534108ms"
+        },
+        {
+          "Key": "baseline/directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/old/present",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/old/size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "baseline/old/mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/old/open",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "baseline/old/length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "baseline/old/content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "rename/complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "rename/converged",
+          "Passed": false,
+          "Detail": "max=10s actual=10.014606598s"
+        },
+        {
+          "Key": "rename/directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/new/present",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/new/size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "rename/new/mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/new/open",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "rename/new/length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "rename/new/content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "rename/old/absent",
+          "Passed": false,
+          "Detail": "expected=false actual=true"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": [
+        "reader rename did not converge: check rename/converged failed: max=10s actual=10.014606598s\ncheck rename/old/absent failed: expected=false actual=true"
+      ],
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "baseline/old",
+          "attempt": 1,
+          "elapsed": 29534108,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "old"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 1,
+          "elapsed": 10223566,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 1,
+          "elapsed": 10223566,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 2,
+          "elapsed": 121629406,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 2,
+          "elapsed": 121629406,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 3,
+          "elapsed": 244826384,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 3,
+          "elapsed": 244826384,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 4,
+          "elapsed": 355792122,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 4,
+          "elapsed": 355792122,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 5,
+          "elapsed": 466261229,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 5,
+          "elapsed": 466261229,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 6,
+          "elapsed": 579901662,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 6,
+          "elapsed": 579901662,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 7,
+          "elapsed": 691467600,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 7,
+          "elapsed": 691467600,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 8,
+          "elapsed": 803778509,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 8,
+          "elapsed": 803778509,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 9,
+          "elapsed": 914417802,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 9,
+          "elapsed": 914417802,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 10,
+          "elapsed": 1030292184,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 10,
+          "elapsed": 1030292184,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 11,
+          "elapsed": 1141700488,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 11,
+          "elapsed": 1141700488,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 12,
+          "elapsed": 1253380530,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 12,
+          "elapsed": 1253380530,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 13,
+          "elapsed": 1363535158,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 13,
+          "elapsed": 1363535158,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 14,
+          "elapsed": 1476537349,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 14,
+          "elapsed": 1476537349,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 15,
+          "elapsed": 1589516411,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 15,
+          "elapsed": 1589516411,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 16,
+          "elapsed": 1701035519,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 16,
+          "elapsed": 1701035519,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 17,
+          "elapsed": 1814755831,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 17,
+          "elapsed": 1814755831,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 18,
+          "elapsed": 1926148044,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 18,
+          "elapsed": 1926148044,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 19,
+          "elapsed": 2044214487,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 19,
+          "elapsed": 2044214487,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 20,
+          "elapsed": 2157853334,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 20,
+          "elapsed": 2157853334,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 21,
+          "elapsed": 2268844708,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 21,
+          "elapsed": 2268844708,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 22,
+          "elapsed": 2380304494,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 22,
+          "elapsed": 2380304494,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 23,
+          "elapsed": 2490570527,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 23,
+          "elapsed": 2490570527,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 24,
+          "elapsed": 2601420350,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 24,
+          "elapsed": 2601420350,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 25,
+          "elapsed": 2711900301,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 25,
+          "elapsed": 2711900301,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 26,
+          "elapsed": 2822823997,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 26,
+          "elapsed": 2822823997,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 27,
+          "elapsed": 2934336736,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 27,
+          "elapsed": 2934336736,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 28,
+          "elapsed": 3047104577,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 28,
+          "elapsed": 3047104577,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 29,
+          "elapsed": 3157390661,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 29,
+          "elapsed": 3157390661,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 30,
+          "elapsed": 3268585446,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 30,
+          "elapsed": 3268585446,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 31,
+          "elapsed": 3379145075,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 31,
+          "elapsed": 3379145075,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 32,
+          "elapsed": 3491700335,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 32,
+          "elapsed": 3491700335,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 33,
+          "elapsed": 3601220740,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 33,
+          "elapsed": 3601220740,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 34,
+          "elapsed": 3712108695,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 34,
+          "elapsed": 3712108695,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 35,
+          "elapsed": 3823370339,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 35,
+          "elapsed": 3823370339,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 36,
+          "elapsed": 3934678588,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 36,
+          "elapsed": 3934678588,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 37,
+          "elapsed": 4061844100,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 37,
+          "elapsed": 4061844100,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 38,
+          "elapsed": 4173726880,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 38,
+          "elapsed": 4173726880,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 39,
+          "elapsed": 4289530353,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 39,
+          "elapsed": 4289530353,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 40,
+          "elapsed": 4399511512,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 40,
+          "elapsed": 4399511512,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 41,
+          "elapsed": 4511890084,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 41,
+          "elapsed": 4511890084,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 42,
+          "elapsed": 4621834841,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 42,
+          "elapsed": 4621834841,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 43,
+          "elapsed": 4732268802,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 43,
+          "elapsed": 4732268802,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 44,
+          "elapsed": 4841701696,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 44,
+          "elapsed": 4841701696,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 45,
+          "elapsed": 4952226228,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 45,
+          "elapsed": 4952226228,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 46,
+          "elapsed": 5073864839,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 46,
+          "elapsed": 5073864839,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 47,
+          "elapsed": 5196256330,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 47,
+          "elapsed": 5196256330,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 48,
+          "elapsed": 5317196934,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 48,
+          "elapsed": 5317196934,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 49,
+          "elapsed": 5430839078,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 49,
+          "elapsed": 5430839078,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 50,
+          "elapsed": 5544143347,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 50,
+          "elapsed": 5544143347,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 51,
+          "elapsed": 5660999687,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 51,
+          "elapsed": 5660999687,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 52,
+          "elapsed": 5785581986,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 52,
+          "elapsed": 5785581986,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 53,
+          "elapsed": 5903451811,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 53,
+          "elapsed": 5903451811,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 54,
+          "elapsed": 6024549507,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 54,
+          "elapsed": 6024549507,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 55,
+          "elapsed": 6152790150,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 55,
+          "elapsed": 6152790150,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 56,
+          "elapsed": 6277095131,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 56,
+          "elapsed": 6277095131,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 57,
+          "elapsed": 6393021367,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 57,
+          "elapsed": 6393021367,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 58,
+          "elapsed": 6507946270,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 58,
+          "elapsed": 6507946270,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 59,
+          "elapsed": 6618252740,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 59,
+          "elapsed": 6618252740,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 60,
+          "elapsed": 6729547523,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 60,
+          "elapsed": 6729547523,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 61,
+          "elapsed": 6845103066,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 61,
+          "elapsed": 6845103066,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 62,
+          "elapsed": 6954838797,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 62,
+          "elapsed": 6954838797,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 63,
+          "elapsed": 7069344943,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 63,
+          "elapsed": 7069344943,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 64,
+          "elapsed": 7184178879,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 64,
+          "elapsed": 7184178879,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 65,
+          "elapsed": 7297597801,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 65,
+          "elapsed": 7297597801,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 66,
+          "elapsed": 7415098758,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 66,
+          "elapsed": 7415098758,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 67,
+          "elapsed": 7526214270,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 67,
+          "elapsed": 7526214270,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 68,
+          "elapsed": 7635377434,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 68,
+          "elapsed": 7635377434,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 69,
+          "elapsed": 7746851384,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 69,
+          "elapsed": 7746851384,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 70,
+          "elapsed": 7856007000,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 70,
+          "elapsed": 7856007000,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 71,
+          "elapsed": 7971963193,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 71,
+          "elapsed": 7971963193,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 72,
+          "elapsed": 8085676778,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 72,
+          "elapsed": 8085676778,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 73,
+          "elapsed": 8200381072,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 73,
+          "elapsed": 8200381072,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 74,
+          "elapsed": 8310187071,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 74,
+          "elapsed": 8310187071,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 75,
+          "elapsed": 8427598417,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 75,
+          "elapsed": 8427598417,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 76,
+          "elapsed": 8549655241,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 76,
+          "elapsed": 8549655241,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 77,
+          "elapsed": 8673371891,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 77,
+          "elapsed": 8673371891,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 78,
+          "elapsed": 8797703789,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 78,
+          "elapsed": 8797703789,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 79,
+          "elapsed": 8918340925,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 79,
+          "elapsed": 8918340925,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 80,
+          "elapsed": 9033766116,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 80,
+          "elapsed": 9033766116,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 81,
+          "elapsed": 9143325978,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 81,
+          "elapsed": 9143325978,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 82,
+          "elapsed": 9253778484,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 82,
+          "elapsed": 9253778484,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 83,
+          "elapsed": 9363576029,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 83,
+          "elapsed": 9363576029,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 84,
+          "elapsed": 9473202117,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 84,
+          "elapsed": 9473202117,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 85,
+          "elapsed": 9583489504,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 85,
+          "elapsed": 9583489504,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 86,
+          "elapsed": 9693458023,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 86,
+          "elapsed": 9693458023,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 87,
+          "elapsed": 9806931545,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 87,
+          "elapsed": 9806931545,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 88,
+          "elapsed": 9928582792,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 88,
+          "elapsed": 9928582792,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 89,
+          "elapsed": 10014606598,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 89,
+          "elapsed": 10014606598,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        }
+      ]
+    },
+    {
+      "ID": "meta.rename_recreate_old_visibility",
+      "GroupID": "rename-recreate-reader-metadata-off",
+      "SessionID": "6e0a3204df7105ddd6a375d2e164b475",
+      "InstanceID": "4ea0cfe4fc6de504a06eb2c99774088b",
+      "scenario_name": "改名后旧路径重建的双路径可见性",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "005b273cbb998a1be0e11827dbb07bd79dab8d6d5eceae51907e0a0fe0669f90",
+      "Status": "PASS",
+      "Required": [
+        "baseline/write-complete",
+        "baseline/writer-regular",
+        "baseline/converged",
+        "baseline/directory",
+        "baseline/old/present",
+        "baseline/old/size",
+        "baseline/old/mode",
+        "baseline/old/open",
+        "baseline/old/length",
+        "baseline/old/content",
+        "rename/complete",
+        "rename/converged",
+        "rename/directory",
+        "rename/old/absent",
+        "rename/new/present",
+        "rename/new/size",
+        "rename/new/mode",
+        "rename/new/open",
+        "rename/new/length",
+        "rename/new/content",
+        "recreate/write-complete",
+        "recreate/writer-regular",
+        "recreate/converged",
+        "recreate/directory",
+        "recreate/old/present",
+        "recreate/old/size",
+        "recreate/old/mode",
+        "recreate/old/open",
+        "recreate/old/length",
+        "recreate/old/content",
+        "recreate/new/present",
+        "recreate/new/size",
+        "recreate/new/mode",
+        "recreate/new/open",
+        "recreate/new/length",
+        "recreate/new/content",
+        "cleanup/converged",
+        "cleanup/directory",
+        "cleanup/old/absent",
+        "cleanup/new/absent"
+      ],
+      "Checks": [
+        {
+          "Key": "baseline/write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "baseline/writer-regular",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=36.699679ms"
+        },
+        {
+          "Key": "baseline/directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/old/present",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/old/size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "baseline/old/mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/old/open",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "baseline/old/length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "baseline/old/content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "rename/complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "rename/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=20.040506ms"
+        },
+        {
+          "Key": "rename/directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/new/present",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/new/size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "rename/new/mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rename/new/open",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "rename/new/length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "rename/new/content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "rename/old/absent",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        },
+        {
+          "Key": "recreate/write-complete",
+          "Passed": true,
+          "Detail": "expected=98304 actual=98304"
+        },
+        {
+          "Key": "recreate/writer-regular",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "recreate/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=42.749403ms"
+        },
+        {
+          "Key": "recreate/directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "recreate/new/present",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "recreate/new/size",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "recreate/new/mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "recreate/new/open",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "recreate/new/length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "recreate/new/content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "recreate/old/present",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "recreate/old/size",
+          "Passed": true,
+          "Detail": "expected=98304 actual=98304"
+        },
+        {
+          "Key": "recreate/old/mode",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "recreate/old/open",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "recreate/old/length",
+          "Passed": true,
+          "Detail": "expected=98304 actual=98304"
+        },
+        {
+          "Key": "recreate/old/content",
+          "Passed": true,
+          "Detail": "content expected=98304 actual=98304"
+        },
+        {
+          "Key": "cleanup/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=9.946352ms"
+        },
+        {
+          "Key": "cleanup/directory",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "cleanup/new/absent",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        },
+        {
+          "Key": "cleanup/old/absent",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 294912,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "baseline/old",
+          "attempt": 1,
+          "elapsed": 36699679,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "old"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/new",
+          "attempt": 1,
+          "elapsed": 20040506,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "rename/old",
+          "attempt": 1,
+          "elapsed": 20040506,
+          "errno": 2,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": false,
+          "names": [
+            "new"
+          ]
+        },
+        {
+          "phase": "recreate/new",
+          "attempt": 1,
+          "elapsed": 42749403,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "b7433c95f8189dec93e8661e11bf8b8dd32637be633749148d620d0ac7f4fd36",
+          "exists": true,
+          "names": [
+            "new",
+            "old"
+          ],
+          "metadata_size": 65536
+        },
+        {
+          "phase": "recreate/old",
+          "attempt": 1,
+          "elapsed": 42749403,
+          "errno": 0,
+          "length": 98304,
+          "sha256": "4b712dd737e6f1f7a423ffe4f66ef0ee81e7b0f973c95e78a30ee1dec21da243",
+          "exists": true,
+          "names": [
+            "new",
+            "old"
+          ],
+          "metadata_size": 98304
+        },
+        {
+          "phase": "cleanup/new",
+          "attempt": 1,
+          "elapsed": 9946352,
+          "errno": 2,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": false
+        },
+        {
+          "phase": "cleanup/old",
+          "attempt": 1,
+          "elapsed": 9946352,
+          "errno": 2,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "exists": false
+        }
+      ]
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "rename-recreate-baseline",
+      "SessionID": "ea10d164303eb5789f026da8c477a2c5",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/e130493f0d9701e98c8476cd346ed18d/ea10d164303eb5789f026da8c477a2c5-resources.json",
+      "Errors": null
+    },
+    {
+      "GroupID": "rename-recreate-reader-metadata-off",
+      "SessionID": "6e0a3204df7105ddd6a375d2e164b475",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/e130493f0d9701e98c8476cd346ed18d/6e0a3204df7105ddd6a375d2e164b475-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/e130493f0d9701e98c8476cd346ed18d",
+    "rename-recreate-baseline.consistency_contract": "bounded-convergence",
+    "rename-recreate-baseline.consistency_window": "10s",
+    "rename-recreate-baseline.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "rename-recreate-reader-metadata-off.consistency_contract": "bounded-convergence",
+    "rename-recreate-reader-metadata-off.consistency_window": "10s",
+    "rename-recreate-reader-metadata-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "timeout": "5m0s"
+  }
+}

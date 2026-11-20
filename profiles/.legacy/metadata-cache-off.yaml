@@ -1,0 +1,19 @@
+version: 1
+profiles:
+  baseline:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ""
+    vfs_data_writeback: false
+  reader-metadata-off:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ""
+    vfs_data_writeback: false
+    fuse_attr_cache_timeout_s: 0
+    fuse_entry_cache_timeout_s: 0
+    fuse_enable_readdir_cache: false
+    vfs_meta_dentry_cache_ttl_s: 0
+    vfs_meta_inode_attr_ttl_s: 0

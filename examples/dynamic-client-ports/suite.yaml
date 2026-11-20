@@ -1,0 +1,28 @@
+# 职责：演示两个双客户端 Group 使用动态端口和独立运行目录并发执行。
+# 非职责：不测试固定客户端槽位租约；该机制仅保留在 Runner 测试夹具中。
+version: 3
+profiles:
+  baseline:
+    cache_store: none
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+groups:
+  overwrite:
+    clients:
+      client1: {profile: baseline}
+      client2: {profile: baseline}
+    cases: [data.overwrite_visibility]
+  truncate:
+    clients:
+      client1: {profile: baseline}
+      client2: {profile: baseline}
+    cases: [data.truncate_visibility]
+suites:
+  parallel: {groups: [overwrite, truncate]}
+run:
+  output: output/dynamic-client-ports
+  group_jobs: 2
+  jobs: 1
+  timeout: 10m

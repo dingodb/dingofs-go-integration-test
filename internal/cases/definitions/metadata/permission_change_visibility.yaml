@@ -1,0 +1,13 @@
+version: 1
+id: metadata.permission_change_visibility
+name: 权限变更三客户端可见性
+description: writer chmod 后两个 reader 10 秒边界 stat 均观察准确 mode 和同一 inode。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+tags: [three-client, chmod, metadata]
+parameters: {}
+steps:
+  - id: observe
+    description: 修改权限并由两个 reader 独立验证。
+    checks: [reader1-mode, reader2-mode, same-inode]
+limitations: [不覆盖 ACL、UID、GID 或特权位。]

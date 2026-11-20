@@ -1,0 +1,36 @@
+version: 1
+id: cache.member_outage_overwrite_visibility
+name: 缓存成员故障期间双客户端覆盖写可见性
+description: reader 预热 v1 后，缓存成员离线期间 writer 覆盖写并关闭 v2，reader 10 秒边界重开必须读到完整 v2，成员恢复后再次读取仍须为 v2。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: cache
+run_level: regression
+tags: [multi-client, isolated, cache-fault, overwrite, final-consistency]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: initial
+    description: 确认测试拥有的 member1 在线。
+    checks: [initial-online]
+  - id: warm-v1
+    boundary: close-returned
+    description: writer 写入并关闭 v1，reader 10 秒边界打开并校验完整 v1，以预热旧数据。
+    checks: [write-complete/v1, reader-length/v1, reader-content/v1]
+  - id: fault
+    description: 强制停止 member1，等待离线并解锁。
+    checks: [offline, unlocked]
+  - id: overwrite-v2
+    boundary: close-returned
+    description: member1 离线期间 writer 覆盖写并关闭 v2；reader 10 秒边界重开必须读到完整 v2，边界仍陈旧则失败。
+    checks: [write-complete/v2, reader-length/v2, reader-content/v2]
+  - id: recover
+    description: 重启 member1 并确认在线。
+    checks: [restarted-online]
+  - id: read-recovered
+    description: reader 再次打开原路径，验证仍为 v2，不能返回 v1。
+    checks: [reader-length/recovered, reader-content/recovered]
+  - id: cleanup
+    description: writer 删除文件并确认不存在。
+    checks: [deleted]
+limitations:
+  - 仅支持非 writeback，采用 10 秒最终一致性边界。
+  - 不证明实际缓存命中或回源路径，内核缓存也可能满足读取。
+  - 不证明持久性，不覆盖写入中途故障；恢复后的单次观察不证明永久不会回退。

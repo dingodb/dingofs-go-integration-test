@@ -1,0 +1,16 @@
+version: 1
+id: metadata.rsync_incremental
+name: 跨客户端 rsync 增量同步
+description: 写端首次导入并增量同步固定目录树。每轮发布 10 秒后，读端观察路径、文件摘要、权限、mtime、链接与用户 xattr。
+category: metadata-consistency
+run_level: regression
+cache_layers: [inode-attr, dentry-namespace, readdir]
+tags: [multi-client, metadata, manifest, rsync]
+steps:
+  - id: initial
+    description: 首次同步并比较读端清单。
+    checks: [initial-manifest]
+  - id: incremental
+    description: 增量同步新增、覆盖、删除和元数据变化并比较读端清单。
+    checks: [incremental-manifest]
+limitations: [执行节点需要 Python 3.9+，写端需要 rsync，两个客户端使用同一个执行用户。]

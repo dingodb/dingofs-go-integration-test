@@ -1,0 +1,14 @@
+version: 1
+id: metadata.ctime_cross_client
+name: 跨客户端 ctime 可见性
+description: chmod 后其他客户端观察相同 inode、更新权限与不回退的 ctime。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [inode-attr]
+tags: [multi-client, metadata, normal-operation]
+parameters: {}
+steps:
+  - id: observe
+    description: 发布文件、修改权限并读取元数据。
+    checks: [same-inode, ctime-forward, mode-visible]
+limitations: [不覆盖 ACL、UID 或 GID。]

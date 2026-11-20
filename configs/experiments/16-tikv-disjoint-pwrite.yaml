@@ -1,0 +1,17 @@
+version: 3
+groups:
+  disjoint-pwrite:
+    mode: attached
+    expected_mount: {source: 'DingoFS:dingofs-main-auto', root: /}
+    test_subdir: dingofs-test-qa
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cross_host_permissions: {directory_mode: '0755', file_mode: '0644'}
+    clients: {client1: {}, client2: {}}
+    cases: [data.disjoint_pwrite]
+run:
+  output: output/attached/16-tikv-disjoint-pwrite
+  timeout: 10m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

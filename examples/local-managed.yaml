@@ -1,0 +1,54 @@
+# 职责：在已有文件系统上动态创建本机 Managed 客户端，对照本地读缓存开关。
+# 非职责：不创建文件系统、不验证缓存命中率、不提供生产环境默认参数。
+# 本机动态客户端示例：对照关闭和开启本地读缓存。
+# 替换文件系统、MDS、程序路径；Managed 负责测试客户端的启动与回收。
+# 入口：--config examples/local-managed.yaml --group local-read-off，或选择 local-read-on。
+version: 3
+environment:
+  mode: managed
+  driver: dingofs
+  filesystem: {mode: existing, name: testfs}
+  mds:
+  - 127.0.0.1:6700
+  dingo_binary: /opt/dingofs/dingo
+  clients:
+    settings:
+      binary: /opt/dingofs/dingo-client
+      work_root: /var/tmp/dingofs-test-work
+    instances:
+      client1: {}
+# 两份预设仅改变 enable_cache；本例不单独断言缓存命中率。
+profiles:
+  test:local-read-off:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+  test:local-read-on:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+groups:
+  local-read-off:
+    clients:
+      client1:
+        profile: test:local-read-off
+    cases:
+    - fs.smoke
+    - data.overwrite
+  local-read-on:
+    clients:
+      client1:
+        profile: test:local-read-on
+    cases:
+    - fs.smoke
+    - data.overwrite
+run:
+  output: /tmp/dingofs-test-results
+  timeout: 60s
+  seed: 1
+  jobs: 1
+  group_jobs: 1

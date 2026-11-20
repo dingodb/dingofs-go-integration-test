@@ -1,0 +1,13 @@
+# Supply an independently isolated fault environment explicitly at execution.
+# Scenarios run sequentially; their workload may use multiple clients.
+version: 1
+selections:
+  - config: ../suites/managed/crash-boundaries.yaml
+    suite: crash-recovery-all
+  - config: ../ci/client-cache-integration.yaml
+    group: member-outage
+run:
+  output: output/process-fault-run
+  timeout: 180m
+  seed: 1
+  group_jobs: 1

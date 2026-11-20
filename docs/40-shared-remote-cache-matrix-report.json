@@ -1,0 +1,914 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "dcf5d0cd33a5b300ae7f1d02c022951d",
+  "Seed": 1,
+  "Cases": [
+    {
+      "ID": "fs.smoke",
+      "GroupID": "local-read-off",
+      "SessionID": "c9cad5aaa5947b011566ebf207caca3f",
+      "InstanceID": "22192d07593fea58c5b19ac715a60544",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 65536,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "data.overwrite",
+      "GroupID": "local-read-off",
+      "SessionID": "c9cad5aaa5947b011566ebf207caca3f",
+      "InstanceID": "3837bcf4568fa8e39cb5ca73a15e4153",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "write-complete/v2",
+        "length/v2",
+        "content/v2",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "fs.smoke",
+      "GroupID": "local-read-on",
+      "SessionID": "889c8a5c7d765abd4c0afb191b933163",
+      "InstanceID": "5585acc3d7958ee68d1a2e25f514bb3d",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 65536,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "data.overwrite",
+      "GroupID": "local-read-on",
+      "SessionID": "889c8a5c7d765abd4c0afb191b933163",
+      "InstanceID": "04633107e7c2b4dbf0c9b0aa3e76e78e",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "write-complete/v2",
+        "length/v2",
+        "content/v2",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "cache.remote_read",
+      "GroupID": "remote-cache-read",
+      "SessionID": "e97ca300c9d6239704ffecbea72c7782",
+      "InstanceID": "4f277ace02ab56d590c8292a30821ccb",
+      "Status": "PASS",
+      "Required": [
+        "write-complete",
+        "warm-length",
+        "warm-content",
+        "read-length",
+        "read-content",
+        "cache-path",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "warm-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "warm-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "read-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "read-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "cache-path",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false,
+      "cache_path": {
+        "status": "PASS",
+        "reason": "measured read served by remote cache",
+        "quiet_before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:31:47.426344365Z",
+          "counters": {
+            "remote_bytes": 65554,
+            "hits": 3,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "quiet_after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:31:48.445967395Z",
+          "counters": {
+            "remote_bytes": 65554,
+            "hits": 3,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:31:48.445967395Z",
+          "counters": {
+            "remote_bytes": 65554,
+            "hits": 3,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:31:48.474954597Z",
+          "counters": {
+            "remote_bytes": 131090,
+            "hits": 5,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "remote_bytes": 65536,
+        "hits": 2,
+        "misses": 0,
+        "local_bytes": 0,
+        "hit_rate_percent": 100
+      }
+    },
+    {
+      "ID": "data.overwrite_visibility",
+      "GroupID": "remote-cache-visibility",
+      "SessionID": "e820f2aa54b4bcf301cf1f6bd7315343",
+      "InstanceID": "4e278eb02a879e72276bd2194f7dbd99",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "reader-converged/v1",
+        "reader-length/v1",
+        "reader-content/v1",
+        "write-complete/v2",
+        "reader-converged/v2",
+        "reader-length/v2",
+        "reader-content/v2",
+        "reader-delete-converged",
+        "reader-deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-converged/v1",
+          "Passed": true,
+          "Detail": "max=10s actual=50.909301ms"
+        },
+        {
+          "Key": "reader-length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-converged/v2",
+          "Passed": true,
+          "Detail": "max=10s actual=142.431134ms"
+        },
+        {
+          "Key": "reader-length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-delete-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=822.597493ms"
+        },
+        {
+          "Key": "reader-deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "cache.remote_overwrite_visibility",
+      "GroupID": "remote-cache-visibility",
+      "SessionID": "e820f2aa54b4bcf301cf1f6bd7315343",
+      "InstanceID": "8c9705a1a4ac12b03cf1bc8e837a9ef2",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "reader-converged/v1",
+        "reader-length/v1",
+        "reader-content/v1",
+        "write-complete/v2",
+        "reader-converged/v2",
+        "reader-length/v2",
+        "reader-content/v2",
+        "cache-read-length",
+        "cache-read-content",
+        "cache-path",
+        "reader-delete-converged",
+        "reader-deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-converged/v1",
+          "Passed": true,
+          "Detail": "max=10s actual=13.843406ms"
+        },
+        {
+          "Key": "reader-length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-converged/v2",
+          "Passed": true,
+          "Detail": "max=10s actual=13.631379ms"
+        },
+        {
+          "Key": "reader-length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "cache-read-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "cache-read-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "cache-path",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-delete-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=930.662923ms"
+        },
+        {
+          "Key": "reader-deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 196608,
+      "Errors": null,
+      "Optional": false,
+      "cache_path": {
+        "status": "PASS",
+        "reason": "measured read served by remote cache",
+        "quiet_before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:32:32.859732333Z",
+          "counters": {
+            "remote_bytes": 262162,
+            "hits": 9,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "quiet_after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:32:33.871619808Z",
+          "counters": {
+            "remote_bytes": 262162,
+            "hits": 9,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:32:33.871619808Z",
+          "counters": {
+            "remote_bytes": 262162,
+            "hits": 9,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:32:33.978613002Z",
+          "counters": {
+            "remote_bytes": 327698,
+            "hits": 11,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "remote_bytes": 65536,
+        "hits": 2,
+        "misses": 0,
+        "local_bytes": 0,
+        "hit_rate_percent": 100
+      }
+    },
+    {
+      "ID": "cache.remote_shared_overwrite_visibility",
+      "GroupID": "remote-cache-shared-overwrite",
+      "SessionID": "f1f21f934a1dbb64ddb19bd121f12d13",
+      "InstanceID": "b5a97345115e68fbd3f4e4bbf4f1ba49",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "reader-converged/v1",
+        "reader-length/v1",
+        "reader-content/v1",
+        "cache-read-length/v1",
+        "cache-read-content/v1",
+        "cache-path/v1",
+        "write-complete/v2",
+        "reader-converged/v2",
+        "reader-length/v2",
+        "reader-content/v2",
+        "cache-read-length",
+        "cache-read-content",
+        "cache-path",
+        "reader-delete-converged",
+        "reader-deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-converged/v1",
+          "Passed": true,
+          "Detail": "max=10s actual=18.333542ms"
+        },
+        {
+          "Key": "reader-length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "cache-read-length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "cache-read-content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "cache-path/v1",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-converged/v2",
+          "Passed": true,
+          "Detail": "max=10s actual=9.232907ms"
+        },
+        {
+          "Key": "reader-length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "reader-content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "cache-read-length",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "cache-read-content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "cache-path",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "reader-delete-converged",
+          "Passed": true,
+          "Detail": "max=10s actual=1.024827751s"
+        },
+        {
+          "Key": "reader-deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 262144,
+      "Errors": null,
+      "Optional": false,
+      "cache_path": {
+        "status": "PASS",
+        "reason": "measured read served by remote cache",
+        "quiet_before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:33:20.463538274Z",
+          "counters": {
+            "remote_bytes": 196626,
+            "hits": 7,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "quiet_after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:33:21.47264546Z",
+          "counters": {
+            "remote_bytes": 196626,
+            "hits": 7,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:33:21.47264546Z",
+          "counters": {
+            "remote_bytes": 196626,
+            "hits": 7,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:33:21.487040757Z",
+          "counters": {
+            "remote_bytes": 262162,
+            "hits": 9,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "remote_bytes": 65536,
+        "hits": 2,
+        "misses": 0,
+        "local_bytes": 0,
+        "hit_rate_percent": 100
+      },
+      "cache_path_baseline": {
+        "status": "PASS",
+        "reason": "measured read served by remote cache",
+        "quiet_before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:33:19.383519799Z",
+          "counters": {
+            "remote_bytes": 65554,
+            "hits": 3,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "quiet_after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:33:20.400697376Z",
+          "counters": {
+            "remote_bytes": 65554,
+            "hits": 3,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "before": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:33:20.400697376Z",
+          "counters": {
+            "remote_bytes": 65554,
+            "hits": 3,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "after": {
+          "epoch": "e0f3d013-a73f-468f-a725-9c4ce98b2a88/498/DingoFS:dingofs-main-auto//",
+          "version": "main-f018b8dc2",
+          "captured_at": "2026-09-24T08:33:20.415403692Z",
+          "counters": {
+            "remote_bytes": 131090,
+            "hits": 5,
+            "misses": 0,
+            "local_bytes": 0
+          }
+        },
+        "remote_bytes": 65536,
+        "hits": 2,
+        "misses": 0,
+        "local_bytes": 0,
+        "hit_rate_percent": 100
+      }
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "local-read-off",
+      "SessionID": "c9cad5aaa5947b011566ebf207caca3f",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/dcf5d0cd33a5b300ae7f1d02c022951d/c9cad5aaa5947b011566ebf207caca3f-resources.json",
+      "Errors": null
+    },
+    {
+      "GroupID": "local-read-on",
+      "SessionID": "889c8a5c7d765abd4c0afb191b933163",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/dcf5d0cd33a5b300ae7f1d02c022951d/889c8a5c7d765abd4c0afb191b933163-resources.json",
+      "Errors": null
+    },
+    {
+      "GroupID": "remote-cache-read",
+      "SessionID": "e97ca300c9d6239704ffecbea72c7782",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/dcf5d0cd33a5b300ae7f1d02c022951d/e97ca300c9d6239704ffecbea72c7782-resources.json",
+      "Errors": null
+    },
+    {
+      "GroupID": "remote-cache-visibility",
+      "SessionID": "e820f2aa54b4bcf301cf1f6bd7315343",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/dcf5d0cd33a5b300ae7f1d02c022951d/e820f2aa54b4bcf301cf1f6bd7315343-resources.json",
+      "Errors": null
+    },
+    {
+      "GroupID": "remote-cache-shared-overwrite",
+      "SessionID": "f1f21f934a1dbb64ddb19bd121f12d13",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/dcf5d0cd33a5b300ae7f1d02c022951d/f1f21f934a1dbb64ddb19bd121f12d13-resources.json",
+      "Errors": null
+    }
+  ],
+  "cache_groups": [
+    {
+      "name": "client-gn-auto",
+      "ownership": "borrowed",
+      "dingo_binary": "/home/dingofs/.dingo/bin/dingo",
+      "mds": "10.220.32.42:26900",
+      "expected_members": [
+        "10.220.32.40:50020",
+        "10.220.32.41:50020",
+        "10.220.32.42:50022"
+      ],
+      "observed_members": [
+        {
+          "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+          "endpoint": "10.220.32.40:50020",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        },
+        {
+          "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+          "endpoint": "10.220.32.41:50020",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        },
+        {
+          "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+          "endpoint": "10.220.32.42:50022",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        }
+      ],
+      "captured_at": "2026-09-24T08:31:28.463335283Z",
+      "status": "READY",
+      "reason": "expected cache members are online with positive weight"
+    },
+    {
+      "name": "client-gn-auto",
+      "ownership": "borrowed",
+      "dingo_binary": "/home/dingofs/.dingo/bin/dingo",
+      "mds": "10.220.32.42:26900",
+      "expected_members": [
+        "10.220.32.40:50020",
+        "10.220.32.41:50020",
+        "10.220.32.42:50022"
+      ],
+      "observed_members": [
+        {
+          "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+          "endpoint": "10.220.32.40:50020",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        },
+        {
+          "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+          "endpoint": "10.220.32.41:50020",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        },
+        {
+          "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+          "endpoint": "10.220.32.42:50022",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        }
+      ],
+      "captured_at": "2026-09-24T08:31:49.332543822Z",
+      "status": "READY",
+      "reason": "expected cache members are online with positive weight"
+    },
+    {
+      "name": "client-gn-auto",
+      "ownership": "borrowed",
+      "dingo_binary": "/home/dingofs/.dingo/bin/dingo",
+      "mds": "10.220.32.42:26900",
+      "expected_members": [
+        "10.220.32.40:50020",
+        "10.220.32.41:50020",
+        "10.220.32.42:50022"
+      ],
+      "observed_members": [
+        {
+          "id": "959eac0a-ab9a-4f0e-9724-98654ef4f948",
+          "endpoint": "10.220.32.40:50020",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        },
+        {
+          "id": "cc80e706-6561-4885-bee5-7838b1baeef7",
+          "endpoint": "10.220.32.41:50020",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        },
+        {
+          "id": "ed59cd5d-122e-4137-b37f-8ec848e91351",
+          "endpoint": "10.220.32.42:50022",
+          "state": 1,
+          "weight": 100,
+          "group_name": "client-gn-auto"
+        }
+      ],
+      "captured_at": "2026-09-24T08:32:38.68405648Z",
+      "status": "READY",
+      "reason": "expected cache members are online with positive weight"
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "kind": "managed",
+    "local-read-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "local-read-on.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "output": "/home/dingofs/dingofs-test/results/dcf5d0cd33a5b300ae7f1d02c022951d",
+    "remote-cache-read.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "remote-cache-shared-overwrite.consistency_window": "10s",
+    "remote-cache-shared-overwrite.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "remote-cache-visibility.consistency_window": "10s",
+    "remote-cache-visibility.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "timeout": "5m0s"
+  }
+}

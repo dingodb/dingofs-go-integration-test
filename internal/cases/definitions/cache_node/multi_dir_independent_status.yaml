@@ -1,0 +1,21 @@
+version: 1
+id: cache_node.multi_dir_independent_status
+name: 多目录独立状态
+description: 启动单个缓存成员，通过两个独立变量分别读取索引 0 和索引 1 的缓存满状态并确认成员保持在线。
+category: cache-node
+run_level: regression
+tags: [cache-node, cache-disk, observation]
+steps:
+  - id: initial-empty
+    actor: cache
+    description: 确认隔离缓存组初始为空。
+    checks: [initial-empty]
+  - id: initial-online
+    actor: cache
+    description: 启动缓存成员并确认在线。
+    checks: [initial-online]
+  - id: independent-status
+    actor: cache
+    description: 验证两个不同索引的目录及 cache_full 状态均独立可见。
+    checks: [two-cache-directories, disk-0-ready, disk-1-ready]
+limitations: [验证逐目录状态能够独立观测；不注入单目录满、磁盘或进程故障。]

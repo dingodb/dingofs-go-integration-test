@@ -1,0 +1,22 @@
+version: 1
+id: data.fsync_visibility
+name: fsync 后跨客户端可见性
+description: writer 写入 version_size 字节 并 fsync，保持写入 FD 打开；独立 reader 重新打开并校验完整内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page]
+tags: [multi-client, fsync, visibility, open-fd]
+parameters: {filename: payload, version_size: 4MiB}
+steps:
+  - id: sync-open
+    boundary: fsync-returned-fd-open
+    description: 创建 filename 指定的文件，写入完整 version_size 字节，执行 fsync 且保持 FD 打开。
+    checks: [fsync-write-complete]
+  - id: reader-open
+    after: sync-open
+    boundary: reader-open-complete
+    description: fsync 返回后重新打开路径，在一致性契约窗口内验证长度和全部内容；本阶段写端 FD 仍打开，验证完成后释放。
+    checks: [reader-converged, reader-length, reader-content]
+limitations:
+  - 仅证明 fsync 后跨客户端可见性；不证明客户端重挂载或服务故障后的持久性。
+  - 统一 final-consistency，10 秒边界检查最终状态；窗口内内容或元数据不一致只记录。

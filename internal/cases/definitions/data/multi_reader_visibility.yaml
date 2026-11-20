@@ -1,0 +1,18 @@
+version: 1
+id: data.multi_reader_visibility
+name: Multiple independent reader visibility
+description: Publish one deterministic payload and verify identical content from every independent reader. 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, visibility]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: publish
+    description: Publish deterministic version_size bytes of content and close.
+    checks: [reader-count, write-complete]
+  - id: readers
+    after: publish
+    description: At least two independent configured readers each verify the entire published content and exact length within the publication consistency window.
+    checks: [all-readers-converged, all-readers-content]
+limitations:
+  - Normal operation visibility only; no crash or remount recovery.

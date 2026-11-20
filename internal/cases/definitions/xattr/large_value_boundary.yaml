@@ -1,0 +1,13 @@
+version: 1
+id: xattr.large_value_boundary
+name: 扩展属性大值边界
+description: 写入并读取接近协议上限的扩展属性值，验证完整内容。
+category: filesystem-function
+run_level: regression
+tags: [xattr, boundary]
+parameters: {value_size: 65535B}
+steps:
+  - id: boundary
+    description: 设置和读取大属性值。
+    checks: [file-created, large-set, large-content]
+limitations: [底层文件系统必须支持该属性大小。]

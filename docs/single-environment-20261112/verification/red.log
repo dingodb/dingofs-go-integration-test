@@ -1,0 +1,9 @@
+--- FAIL: TestControlRequiresPerRunPermissionEvenWithLegacyYAML (0.00s)
+    control_authorization_test.go:50: expected explicit authorization error, got <nil>
+--- FAIL: TestOrdinaryGroupDoesNotReceiveControlTool (0.00s)
+    control_authorization_test.go:55: ordinary group received filesystem control
+--- FAIL: TestControlAuthorizationUpdatesAllCandidatesAndPreservesOrdinaryGroups (0.00s)
+    control_authorization_test.go:62: control_tool requires mutable_test_filesystem and a clean absolute managed path
+FAIL
+FAIL	dingofs-test/internal/runner	0.103s
+FAIL

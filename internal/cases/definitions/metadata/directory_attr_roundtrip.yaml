@@ -1,0 +1,14 @@
+version: 1
+id: metadata.directory_attr_roundtrip
+name: 目录属性跨客户端往返
+description: 目录 chmod 后其他客户端观察目录类型、相同 inode 和准确权限。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [inode-attr, dentry-namespace]
+tags: [multi-client, directory, metadata]
+parameters: {}
+steps:
+  - id: observe
+    description: 创建目录并修改权限。
+    checks: [directory, same-inode, mode-visible]
+limitations: [不覆盖 ACL、sticky bit。]

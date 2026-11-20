@@ -1,0 +1,16 @@
+version: 1
+id: xattr.unlink_recreate_isolation
+name: 扩展属性同名重建隔离
+description: 删除带属性文件后同名重建，旧属性不得泄漏到新 inode。
+category: metadata-consistency
+run_level: regression
+tags: [xattr, unlink, recreate]
+parameters: {}
+steps:
+  - id: old
+    description: 创建旧代文件和属性后删除。
+    checks: [old-created, old-value, unlinked]
+  - id: new
+    description: 同名重建并验证属性隔离。
+    checks: [recreated, old-xattr-absent, new-value]
+limitations: [不覆盖仍打开的旧文件描述符。]

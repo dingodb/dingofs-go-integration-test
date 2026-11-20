@@ -1,0 +1,17 @@
+# One process and one environment lease for all selections. Config paths are
+# relative to this file. Output is relative to the invocation directory.
+version: 1
+selections:
+  - config: ../suites/managed/single-client-cache-modes.yaml
+    suite: single-client-all
+  - config: ../suites/managed/cross-client-consistency.yaml
+    suite: cross-client-regular-all
+  - config: ../suites/managed/cache-consistency.yaml
+    suite: cache-cross-client-regular-all
+  - config: ../suites/managed/multi-reader-visibility.yaml
+    suite: multi-reader
+run:
+  output: output/regular-run
+  timeout: 180m
+  seed: 1
+  group_jobs: 2

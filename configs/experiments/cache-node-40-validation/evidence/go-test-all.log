@@ -1,0 +1,20 @@
+?   	dingofs-test	[no test files]
+?   	dingofs-test/cmd/dingofs-test	[no test files]
+?   	dingofs-test/cmd/dingofs-test-cases-doc	[no test files]
+?   	dingofs-test/cmd/dingofs-test-suite-doc	[no test files]
+ok  	dingofs-test/internal/applicability	0.072s
+ok  	dingofs-test/internal/cachegroup	0.920s
+ok  	dingofs-test/internal/cachepath	0.007s
+ok  	dingofs-test/internal/cases	180.917s
+ok  	dingofs-test/internal/check	0.008s
+ok  	dingofs-test/internal/cli	0.189s
+ok  	dingofs-test/internal/config	6.498s
+ok  	dingofs-test/internal/configfile	0.019s
+ok  	dingofs-test/internal/drivers/dingofs	5.793s
+ok  	dingofs-test/internal/drivers/posix	0.089s
+ok  	dingofs-test/internal/environment	0.102s
+ok  	dingofs-test/internal/executor	122.869s
+ok  	dingofs-test/internal/preparation	3.732s
+ok  	dingofs-test/internal/report	0.018s
+ok  	dingofs-test/internal/runner	0.704s
+ok  	dingofs-test/tests	0.063s

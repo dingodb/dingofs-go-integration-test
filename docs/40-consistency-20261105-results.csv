@@ -1,0 +1,85 @@
+suite,group,case,status,errors
+dual-baseline-all,dual-baseline,meta.rename_visibility,FAIL,"reader rename did not converge: check reader-rename-converged failed: max=10s actual=10.012733322s
+check reader-old-absent failed: expected=false actual=true"
+dual-baseline-all,dual-baseline,meta.negative_dentry_create_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.001669711s
+check reader-deleted failed: expected=false actual=true"
+dual-baseline-all,dual-baseline,data.truncate_visibility,FAIL,truncate: reader observed content outside published states: length=4194304 sha256=79927bf9bc8884a661e77a2a67ba52daa7849955007fa4ac19ef872ccae0f3bd
+dual-baseline-all,dual-baseline,data.truncate_extend_zero_fill,PASS,
+dual-baseline-all,dual-baseline,data.fsync_visibility,PASS,
+dual-baseline-all,dual-baseline,data.close_to_open_visibility,PASS,
+dual-baseline-all,dual-baseline,meta.single_dir_create_visibility,FAIL,check final-converged failed: max=10s actual=13.148848889s
+dual-baseline-all,dual-baseline,meta.deep_path_functionality,PASS,
+dual-baseline-all,dual-baseline,data.unlink_recreate_visibility,PASS,
+dual-baseline-all,dual-baseline,meta.rename_overwrite_atomicity,PASS,
+dual-baseline-all,dual-baseline,meta.negative_dentry_rename_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002457933s
+check reader-deleted failed: expected=false actual=true"
+dual-baseline-all,dual-baseline,meta.rename_recreate_old_visibility,FAIL,"reader rename did not converge: check rename/converged failed: max=10s actual=10.023185991s
+check rename/old/absent failed: expected=false actual=true"
+dual-baseline-all,dual-baseline,meta.batch_namespace_visibility,FAIL,"reader mutate did not converge (path mismatches [original-00:still-present original-01:still-present original-02:still-present original-03:still-present original-04:still-present original-05:still-present original-06:still-present original-07:still-present original-08:still-present original-09:still-present original-10:still-present original-11:still-present original-12:still-present original-13:still-present original-14:still-present original-15:still-present]): check mutate/converged failed: max=10s actual=10.063186153s
+check mutate/paths failed: expected=true actual=false"
+dual-baseline-all,dual-baseline,meta.directory_tree_rename_visibility,FAIL,"tree rename did not converge (path mismatches [old-tree:still-present old-tree/left:still-present old-tree/left/data.bin:still-present old-tree/right:still-present old-tree/right/data.bin:still-present old-tree/root.bin:still-present old-tree/root.bin:still-readable old-tree/left/data.bin:still-readable old-tree/right/data.bin:still-readable old-tree:readdir-still-present old-tree/left:readdir-still-present old-tree/right:readdir-still-present]): check rename/converged failed: max=10s actual=10.052580004s
+check rename/old-absent failed: expected=true actual=false
+check rename/old-open failed: expected=true actual=false
+check rename/old-directories failed: expected=true actual=false"
+dual-baseline-all,dual-baseline,data.append_visibility,PASS,
+dual-baseline-all,dual-baseline,data.truncate_append_visibility,FAIL,"reader observed content outside published states: length=65536 sha256=de2f256064a0af797747c2b97505dc0b9f3df0de4f489eac731c23ae9ca9cc31
+check truncate/content failed: content expected=0 actual=65536"
+dual-baseline-all,dual-baseline-chunk-boundary,data.chunk_boundary_partial_overwrite,PASS,
+dual-baseline-all,dual-baseline-remount,data.remount_persistence,PASS,
+strict-cto-all,strict-cto-no-cache,data.close_to_open_visibility,PASS,
+strict-cto-all,strict-cto-no-cache,data.close_to_open_overwrite_visibility,FAIL,"first reader open after v2 publication: check reader-content/v2 failed: content expected=1048576 actual=1048576
+check reader-mtime/v2 failed: expected=true actual=false"
+strict-cto-all,strict-cto-local-read,data.close_to_open_visibility,PASS,
+strict-cto-all,strict-cto-local-read,data.close_to_open_overwrite_visibility,FAIL,"first reader open after v2 publication: check reader-content/v2 failed: content expected=1048576 actual=1048576
+check reader-mtime/v2 failed: expected=true actual=false"
+strict-cto-all,strict-cto-remote-shared,data.close_to_open_visibility,PASS,
+strict-cto-all,strict-cto-remote-shared,data.close_to_open_overwrite_visibility,FAIL,"first reader open after v2 publication: check reader-content/v2 failed: content expected=1048576 actual=1048576
+check reader-mtime/v2 failed: expected=true actual=false"
+strict-cto-all,strict-cto-writeback,data.close_to_open_visibility,PASS,
+strict-cto-all,strict-cto-writeback,data.close_to_open_overwrite_visibility,FAIL,first reader open after v2 publication: check reader-content/v2 failed: content expected=1048576 actual=1048576
+metadata-baseline,meta-default-r1,meta.rename_visibility,FAIL,"reader rename did not converge: check reader-rename-converged failed: max=10s actual=10.011244395s
+check reader-old-absent failed: expected=false actual=true"
+metadata-baseline,meta-default-r1,meta.negative_dentry_create_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002840054s
+check reader-deleted failed: expected=false actual=true"
+metadata-baseline,meta-default-r1,meta.negative_dentry_rename_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002124424s
+check reader-deleted failed: expected=false actual=true"
+metadata-baseline,meta-default-r1,meta.rename_recreate_old_visibility,FAIL,"reader rename did not converge: check rename/converged failed: max=10s actual=10.01427994s
+check rename/old/absent failed: expected=false actual=true"
+metadata-baseline,meta-default-r1,meta.batch_namespace_visibility,FAIL,"reader mutate did not converge (path mismatches [original-00:still-present original-01:still-present original-02:still-present original-03:still-present original-04:still-present original-05:still-present original-06:still-present original-07:still-present original-08:still-present original-09:still-present original-10:still-present original-11:still-present original-12:still-present original-13:still-present original-14:still-present original-15:still-present]): check mutate/converged failed: max=10s actual=10.165748282s
+check mutate/paths failed: expected=true actual=false"
+metadata-baseline,meta-default-r1,meta.directory_tree_rename_visibility,FAIL,"tree rename did not converge (path mismatches [old-tree:still-present old-tree/left:still-present old-tree/left/data.bin:still-present old-tree/right:still-present old-tree/right/data.bin:still-present old-tree/root.bin:still-present old-tree/root.bin:still-readable old-tree/left/data.bin:still-readable old-tree/right/data.bin:still-readable old-tree:readdir-still-present old-tree/left:readdir-still-present old-tree/right:readdir-still-present]): check rename/converged failed: max=10s actual=10.06295202s
+check rename/old-absent failed: expected=true actual=false
+check rename/old-open failed: expected=true actual=false
+check rename/old-directories failed: expected=true actual=false"
+metadata-baseline,meta-default-r2,meta.rename_visibility,FAIL,"reader rename did not converge: check reader-rename-converged failed: max=10s actual=10.010702549s
+check reader-old-absent failed: expected=false actual=true"
+metadata-baseline,meta-default-r2,meta.negative_dentry_create_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.001705491s
+check reader-deleted failed: expected=false actual=true"
+metadata-baseline,meta-default-r2,meta.negative_dentry_rename_publish,PASS,
+metadata-baseline,meta-default-r2,meta.rename_recreate_old_visibility,FAIL,"reader rename did not converge: check rename/converged failed: max=10s actual=10.009667788s
+check rename/old/absent failed: expected=false actual=true"
+metadata-baseline,meta-default-r2,meta.batch_namespace_visibility,FAIL,"reader mutate did not converge (path mismatches [original-00:still-present original-01:still-present original-02:still-present original-03:still-present original-04:still-present original-05:still-present original-06:still-present original-07:still-present original-08:still-present original-09:still-present original-10:still-present original-11:still-present original-12:still-present original-13:still-present original-14:still-present original-15:still-present]): check mutate/converged failed: max=10s actual=10.13557532s
+check mutate/paths failed: expected=true actual=false"
+metadata-baseline,meta-default-r2,meta.directory_tree_rename_visibility,FAIL,"tree rename did not converge (path mismatches [old-tree:still-present old-tree/left:still-present old-tree/left/data.bin:still-present old-tree/right:still-present old-tree/right/data.bin:still-present old-tree/root.bin:still-present old-tree/root.bin:still-readable old-tree/left/data.bin:still-readable old-tree/right/data.bin:still-readable old-tree:readdir-still-present old-tree/left:readdir-still-present old-tree/right:readdir-still-present]): check rename/converged failed: max=10s actual=10.055982151s
+check rename/old-absent failed: expected=true actual=false
+check rename/old-open failed: expected=true actual=false
+check rename/old-directories failed: expected=true actual=false"
+metadata-candidate,meta-default-r1,meta.rename_visibility,FAIL,"reader rename did not converge: check reader-rename-converged failed: max=10s actual=10.010418244s
+check reader-old-absent failed: expected=false actual=true"
+metadata-candidate,meta-default-r1,meta.negative_dentry_create_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.002280465s
+check reader-deleted failed: expected=false actual=true"
+metadata-candidate,meta-default-r1,meta.negative_dentry_rename_publish,FAIL,"check reader-delete-converged failed: max=10s actual=10.004453744s
+check reader-deleted failed: expected=false actual=true"
+metadata-candidate,meta-default-r1,meta.rename_recreate_old_visibility,PASS,
+metadata-candidate,meta-default-r1,meta.batch_namespace_visibility,FAIL,reader mutate did not converge (path mismatches []): check mutate/converged failed: max=10s actual=10.2368426s
+metadata-candidate,meta-default-r1,meta.directory_tree_rename_visibility,FAIL,"tree cleanup did not converge (path mismatches [new-tree:still-present]): check cleanup/converged failed: max=10s actual=10.063712643s
+check cleanup/paths failed: expected=true actual=false"
+metadata-candidate,meta-default-r2,meta.rename_visibility,FAIL,"check reader-delete-converged failed: max=10s actual=10.002208723s
+check reader-deleted failed: expected=false actual=true"
+metadata-candidate,meta-default-r2,meta.negative_dentry_create_publish,PASS,
+metadata-candidate,meta-default-r2,meta.negative_dentry_rename_publish,PASS,
+metadata-candidate,meta-default-r2,meta.rename_recreate_old_visibility,PASS,
+metadata-candidate,meta-default-r2,meta.batch_namespace_visibility,FAIL,"reader mutate did not converge (path mismatches [original-00:still-present original-01:still-present original-02:still-present original-03:still-present original-04:still-present original-05:still-present original-06:still-present original-07:still-present original-08:still-present original-09:still-present original-10:still-present original-11:still-present original-12:still-present original-13:still-present original-14:still-present original-15:still-present original-16:still-present original-17:still-present original-18:still-present original-19:still-present original-20:still-present original-21:still-present original-22:still-present original-23:still-present original-24:still-present]): check mutate/converged failed: max=10s actual=10.166039492s
+check mutate/paths failed: expected=true actual=false"
+metadata-candidate,meta-default-r2,meta.directory_tree_rename_visibility,FAIL,"tree cleanup did not converge (path mismatches [new-tree:still-present]): check cleanup/converged failed: max=10s actual=10.042324799s
+check cleanup/paths failed: expected=true actual=false"

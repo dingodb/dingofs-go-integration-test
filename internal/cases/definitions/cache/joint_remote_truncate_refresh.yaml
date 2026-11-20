@@ -1,0 +1,24 @@
+version: 1
+id: cache.joint_remote_truncate_refresh
+name: 远端截断刷新
+description: 在自主管理的缓存组和客户端会话中验证远端截断刷新，保留内容与分阶段缓存路径证据。
+category: cache
+run_level: regression
+tags: [joint-cache, normal, remote-cache, path-evidence]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: ownership
+    description: 确认独占成员在线且客户端实际配置绑定本次缓存组。
+    checks: [initial-online, group-binding]
+  - id: write
+    description: 验证完整写入、对应配置的填充或 stage 路径，fill 模式等待节点容量增长。
+    checks: [write-complete, write-path]
+  - id: read
+    description: 每次读取校验内容及路径，要求命中的阶段单独验证 hit 增量和零 miss。
+    checks: [read-content, read-path]
+  - id: cleanup
+    description: 删除本用例文件并验证不存在。
+    checks: [deleted]
+limitations:
+  - 客户端命中及 object_get 指标不证明服务端没有回源。
+  - 指标缺失、重置或背景流量导致不可归因时为 INCONCLUSIVE。

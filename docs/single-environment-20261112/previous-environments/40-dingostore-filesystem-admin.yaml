@@ -1,0 +1,21 @@
+environment:
+  id: cluster40
+  mode: managed
+  driver: dingofs
+  filesystem: dingofs-main-auto
+  mds:
+  - 10.220.32.42:26900
+  client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+  work_root: /home/dingofs/dingofs-test/filesystem-semantics-20
+  mutable_test_filesystem: true
+  control_tool: /home/dingofs/dingofs-test/bin/dingofs-test-control
+  lifecycle:
+    health_timeout: 60s
+    unmount_timeout: 2s
+    stop_timeout: 10s
+    cleanup_timeout: 5m
+clients:
+  alpha:
+    dummy_server_port: 11135
+  beta:
+    dummy_server_port: 11136

@@ -1,0 +1,16 @@
+# Runner 测试夹具：验证 client_slots 候选租约，不作为用户推荐配置。
+version: 3
+profiles:
+  local: {cache_store: disk, enable_cache: false, enable_stage: false, cache_group: '', vfs_data_writeback: false}
+groups:
+  first:
+    client_slots: [slot-a, slot-b]
+    clients: {client: {profile: local}}
+    cases: [fs.smoke, data.overwrite]
+  second:
+    client_slots: [slot-a, slot-b]
+    clients: {client: {profile: local}}
+    cases: [fs.smoke, data.overwrite]
+suites:
+  parallel: {groups: [first, second]}
+run: {output: /tmp/dingofs-group-parallel-results, timeout: 5m, jobs: 1, group_jobs: 2}

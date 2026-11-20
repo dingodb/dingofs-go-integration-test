@@ -1,0 +1,36 @@
+version: 1
+environment:
+  mode: managed
+  driver: dingofs
+  filesystem: dingofs-main-auto
+  mds: ["10.220.32.42:26900"]
+  client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+  work_root: /home/dingofs/dingofs-test/work
+  lifecycle: {health_timeout: 60s, unmount_timeout: 2s, stop_timeout: 10s, cleanup_timeout: 15s}
+profile_files: [../../profiles/.legacy/metadata-cache-off.yaml]
+groups:
+  - name: append-visibility-baseline
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    clients:
+      writer: {profile: baseline, dummy_server_port: 11057}
+      reader: {profile: baseline, dummy_server_port: 11058}
+    cases: [data.append_visibility]
+  - name: append-visibility-reader-metadata-off
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    clients:
+      writer: {profile: baseline, dummy_server_port: 11059}
+      reader: {profile: reader-metadata-off, dummy_server_port: 11060}
+    cases: [data.append_visibility]
+run:
+  output: /home/dingofs/dingofs-test/results
+  timeout: 5m
+  seed: 1
+  jobs: 1
+  group_jobs: 1
+  coverage: strict
+  coverage_version: 40-append-visibility-v1
+  required:
+    append-visibility-baseline: [data.append_visibility]
+    append-visibility-reader-metadata-off: [data.append_visibility]

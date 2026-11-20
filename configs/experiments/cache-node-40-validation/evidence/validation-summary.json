@@ -1,0 +1,250 @@
+{
+  "run_id": "5f8327f5b64369968467f595cbf850d2",
+  "suite_complete": true,
+  "cases": [
+    {
+      "id": "cache_node.start_conf",
+      "status": "PASS",
+      "errors": null,
+      "checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ]
+    },
+    {
+      "id": "cache_node.member_list",
+      "status": "PASS",
+      "errors": null,
+      "checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "two-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "three-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ]
+    },
+    {
+      "id": "cache_node.member_weight",
+      "status": "PASS",
+      "errors": null,
+      "checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "weight-50",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "weight-200",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "weight-restored",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ]
+    },
+    {
+      "id": "cache_node.member_unlock",
+      "status": "PASS",
+      "errors": null,
+      "checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-locked",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "offline",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "unlocked",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "restarted-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ]
+    },
+    {
+      "id": "cache_node.member_leave",
+      "status": "PASS",
+      "errors": null,
+      "checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "two-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "left-group",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ]
+    },
+    {
+      "id": "cache_node.member_delete",
+      "status": "PASS",
+      "errors": null,
+      "checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "two-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "offline",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "unlocked",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "globally-deleted",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ]
+    },
+    {
+      "id": "cache_node.sigterm_restart",
+      "status": "PASS",
+      "errors": null,
+      "checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "after-signal",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "offline",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "unlocked",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "restarted-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ]
+    },
+    {
+      "id": "cache_node.sigkill_restart",
+      "status": "PASS",
+      "errors": null,
+      "checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "after-signal",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "offline",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "unlocked",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "restarted-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ]
+    }
+  ],
+  "errors": null,
+  "cleanup_errors": null,
+  "all_sessions_closed": true,
+  "journal_count": 8,
+  "baseline_members_unchanged": true,
+  "busy_ports": [],
+  "process_ids": [],
+  "binary_sha256": "48033b993457a797658df5af6edbb485eaff7abfc1db3e89c4758f7ea8138641"
+}

@@ -1,0 +1,26 @@
+version: 1
+id: data.chunk_cache_matrix
+name: 64MiB 边界缓存失效矩阵
+description: writer 在 64MiB 边界附近两次同步定位写，再同步截断到边界前 1 字节；预热读端每代10 秒边界打开，冷读端最终10 秒边界打开验证完整摘要、大小、EOF 和 guard 字节。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: nightly
+tags: [multi-client, chunk-boundary, pwrite, truncate, cache-invalidation]
+parameters: {filename: payload}
+steps:
+  - id: baseline
+    description: 初始 64MiB+ 尺寸文件发布并预热热读端。
+    checks: [publish/v1, first-open/hot-v1, content/hot-v1, metadata/hot-v1, eof/hot-v1, read/hot-v1, stable/hot-v1]
+  - id: patch-1
+    after: baseline
+    description: 第一次跨边界同步定位写，热读端10 秒边界打开。
+    checks: [publish/v2, first-open/hot-v2, content/hot-v2, metadata/hot-v2, eof/hot-v2, read/hot-v2, stable/hot-v2]
+  - id: patch-2
+    after: patch-1
+    description: 第二次跨边界同步定位写，热读端10 秒边界打开。
+    checks: [publish/v3, first-open/hot-v3, content/hot-v3, metadata/hot-v3, eof/hot-v3, read/hot-v3, stable/hot-v3]
+  - id: truncate
+    after: patch-2
+    description: 截断至 64MiB-1；热读端及冷读端10 秒边界打开，并校验最终 guard 字节。
+    checks: [publish/v4, first-open/hot-v4, content/hot-v4, metadata/hot-v4, eof/hot-v4, read/hot-v4, stable/hot-v4, first-open/cold-v4, content/cold-v4, metadata/cold-v4, eof/cold-v4, read/cold-v4, stable/cold-v4, guard/hot, guard/cold]
+limitations:
+  - 64MiB 全量摘要使本用例适合专项或 nightly 运行。

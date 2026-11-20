@@ -1,0 +1,42 @@
+[
+  {
+    "file": "16-tikv-attached.yaml",
+    "sha256": "fa92656d8bb1c18d414b614b1ebb4e81dd8012ea4b90bff9da72762c39c27131"
+  },
+  {
+    "file": "16-tikv-p2-attached.yaml",
+    "sha256": "33cdcfc0b808eea824c7888f0cb1cb6530f82c5002d62dcf743ee38dbd42c72a"
+  },
+  {
+    "file": "40-dingostore-cache-capacity-topology-6.yaml",
+    "sha256": "17c9f281f27e0d9d705da8d7f26bdd91e9d6a2588218c23e81c405f3679d3441"
+  },
+  {
+    "file": "40-dingostore-cache-client-lifecycle-10.yaml",
+    "sha256": "e39819329f9e0aa999e559468d78aa83267f73a13559a5b78fdc0b4572db4041"
+  },
+  {
+    "file": "40-dingostore-filesystem-semantics-20.yaml",
+    "sha256": "401b2c842f44a36ae819a40fa10cff51db4e91faf0d842108a8a55cbf7e824e0"
+  },
+  {
+    "file": "40-dingostore-inode-metadata-io-20.yaml",
+    "sha256": "b4caab4995f53636f3343eaae62835558fd5bd1a6a84676fe0e70082662ea4e1"
+  },
+  {
+    "file": "40-dingostore-normal-20.yaml",
+    "sha256": "7555b42b9a85faa63a557b011de027830b2d132e6983dc552c4d8c7a2ce0b2ac"
+  },
+  {
+    "file": "40-dingostore-p0.yaml",
+    "sha256": "bc29742322915381713f34b1005c3d632733ef806f92f8141e6810f8beecc197"
+  },
+  {
+    "file": "40-dingostore.yaml",
+    "sha256": "df2f39347f226e12f0aa7f52ae42bbf8f1beb4ba6e86bb53d428f26c55f183fc"
+  },
+  {
+    "file": "40-joint-cache-ci.yaml",
+    "sha256": "1a9fe48cea1b9dd61a9c31c899e8f128d9ebecaf479783b9a28556f563ad2bf7"
+  }
+]

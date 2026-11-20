@@ -1,0 +1,14 @@
+# Runner 测试夹具：两个 Group 从 client1 声明创建各自独立的运行时客户端。
+version: 3
+profiles:
+  baseline: {cache_store: none, enable_cache: false, enable_stage: false, cache_group: '', vfs_data_writeback: false}
+groups:
+  client-a:
+    clients: {client1: {profile: baseline}}
+    cases: [fs.smoke, data.overwrite]
+  client-b:
+    clients: {client1: {profile: baseline}}
+    cases: [fs.smoke, data.overwrite]
+suites:
+  pilot: {groups: [client-a, client-b]}
+run: {seed: 1, timeout: 10m, group_jobs: 2, jobs: 1}

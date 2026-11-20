@@ -1,0 +1,20 @@
+version: 1
+id: data.overwrite_visibility
+name: 跨客户端覆盖写可见性
+description: 验证 writer 发布 v1、覆盖为 v2 并删除后，独立 reader 在契约窗口内观察到每次变更。 初始基线在发布后 10 秒内轮询，完整匹配后继续；后续变更在各自发布后 10 秒检查最终状态。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, dentry-namespace]
+tags: [multi-client, overwrite, visibility]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: version-one
+    description: 发布 v1，由 reader 在一致性契约窗口内核对完整内容与长度。
+    checks: [write-complete/v1, reader-converged/v1, reader-length/v1, reader-content/v1]
+  - id: version-two
+    description: 覆盖为 v2，由 reader 在一致性契约窗口内重新读取并核对完整内容与长度。
+    checks: [write-complete/v2, reader-converged/v2, reader-length/v2, reader-content/v2]
+  - id: cleanup
+    description: 删除文件，由 reader 在一致性契约窗口内确认不可见。
+    checks: [reader-delete-converged, reader-deleted]
+limitations: [不覆盖并发读写或客户端故障。]

@@ -1,0 +1,32 @@
+# Pilot inventory for execution on node 10.220.32.40 as dingofs.
+# Ports below are proposed reservations, not remotely verified as free.
+version: 1
+environment:
+  mode: managed
+  driver: dingofs
+  filesystem: dingofs-main-auto
+  mds: [10.220.32.42:26900]
+  client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+  lifecycle:
+    health_timeout: 60s
+    unmount_timeout: 2s
+    stop_timeout: 10s
+    cleanup_timeout: 15s
+clients:
+  pilot-a-writer:
+    work_root: /home/dingofs/dingofs-test/group-parallel-pilot/slot-a/writer
+    dummy_server_port: 12231
+  pilot-a-reader:
+    work_root: /home/dingofs/dingofs-test/group-parallel-pilot/slot-a/reader
+    dummy_server_port: 12232
+  pilot-b-writer:
+    work_root: /home/dingofs/dingofs-test/group-parallel-pilot/slot-b/writer
+    dummy_server_port: 12233
+  pilot-b-reader:
+    work_root: /home/dingofs/dingofs-test/group-parallel-pilot/slot-b/reader
+    dummy_server_port: 12234
+client_slots:
+  pilot-a:
+    clients: {writer: pilot-a-writer, reader: pilot-a-reader}
+  pilot-b:
+    clients: {writer: pilot-b-writer, reader: pilot-b-reader}

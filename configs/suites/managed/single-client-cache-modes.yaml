@@ -1,0 +1,106 @@
+# 单客户端缓存模式矩阵：每组复用相同基础读写，再验证该 Profile 特有的数据路径。
+# 这里测试客户端行为，不负责启停或清理环境中的常驻共享缓存。
+version: 3
+profile_files:
+- ../../../profiles/client-cache-modes.yaml
+case_sets:
+  # 所有模式共同执行的最低功能基线。
+  single-basic: [fs.smoke, data.overwrite]
+groups:
+  cache-mode-local-disk-cache-cto:
+    case_sets: [single-basic]
+    cases:
+    - cache.local_disk_read
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-cto
+  cache-mode-local-disk-cache-writeback:
+    case_sets: [single-basic]
+    cases:
+    - cache.local_disk_writeback_read
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-writeback
+  cache-mode-local-stage-remote-fill-false-cto:
+    case_sets: [single-basic]
+    cases:
+    - cache.local_stage_remote_fill_false_cto_read
+    clients:
+      client1:
+        profile: cache-mode-local-stage-remote-fill-false-cto
+  cache-mode-local-stage-remote-fill-false-writeback:
+    case_sets: [single-basic]
+    cases:
+    - cache.local_stage_remote_fill_false_writeback_read
+    clients:
+      client1:
+        profile: cache-mode-local-stage-remote-fill-false-writeback
+  cache-mode-local-stage-remote-fill-true-cto:
+    case_sets: [single-basic]
+    cases:
+    - cache.local_stage_remote_fill_true_cto_read
+    clients:
+      client1:
+        profile: cache-mode-local-stage-remote-fill-true-cto
+  cache-mode-local-stage-remote-fill-true-writeback:
+    case_sets: [single-basic]
+    cases:
+    - cache.local_stage_remote_fill_true_writeback_read
+    clients:
+      client1:
+        profile: cache-mode-local-stage-remote-fill-true-writeback
+  cache-mode-no-cache:
+    case_sets: [single-basic]
+    cases:
+    - cache.no_cache_read
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+  cache-mode-remote-only-fill-false-cto:
+    case_sets: [single-basic]
+    cases:
+    - cache.remote_read_fill_false
+    clients:
+      client1:
+        profile: cache-mode-remote-only-fill-false-cto
+  cache-mode-remote-only-fill-false-writeback:
+    case_sets: [single-basic]
+    cases:
+    - cache.remote_writeback_read
+    clients:
+      client1:
+        profile: cache-mode-remote-only-fill-false-writeback
+  cache-mode-remote-only-fill-true-cto:
+    case_sets: [single-basic]
+    cases:
+    - cache.remote_read
+    clients:
+      client1:
+        profile: cache-mode-remote-only-fill-true-cto
+  cache-mode-remote-only-fill-true-writeback:
+    case_sets: [single-basic]
+    cases:
+    - cache.remote_writeback_read
+    clients:
+      client1:
+        profile: cache-mode-remote-only-fill-true-writeback
+suites:
+  single-client-all:
+    groups:
+    - cache-mode-no-cache
+    - cache-mode-local-disk-cache-cto
+    - cache-mode-local-disk-cache-writeback
+    - cache-mode-local-stage-remote-fill-false-cto
+    - cache-mode-local-stage-remote-fill-false-writeback
+    - cache-mode-local-stage-remote-fill-true-cto
+    - cache-mode-local-stage-remote-fill-true-writeback
+    - cache-mode-remote-only-fill-false-cto
+    - cache-mode-remote-only-fill-false-writeback
+    - cache-mode-remote-only-fill-true-cto
+    - cache-mode-remote-only-fill-true-writeback
+run:
+  output: /home/dingofs/dingofs-test/results
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 1

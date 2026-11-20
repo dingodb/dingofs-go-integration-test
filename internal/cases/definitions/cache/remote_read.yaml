@@ -1,0 +1,19 @@
+version: 1
+id: cache.remote_read
+name: 单客户端远程缓存读取路径
+description: 验证直接读取的数据正确，并在可归因测量窗口内观察到远程缓存命中路径。
+category: cache
+run_level: regression
+tags: [single-client, remote-cache, path-evidence]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: write-and-warmup
+    description: 写入并预热确定性内容。
+    checks: [write-complete, warm-length, warm-content]
+  - id: measure
+    description: 在计数器静默后直接读取，核对完整内容与长度，要求远程读取字节和命中增加，miss 与本地加载不增加。
+    checks: [read-length, read-content, cache-path]
+  - id: cleanup
+    description: 删除文件并确认不存在。
+    checks: [deleted]
+limitations: [客户端指标不能证明缓存服务端从未回源。]

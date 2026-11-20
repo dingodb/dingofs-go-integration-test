@@ -1,0 +1,13 @@
+version: 1
+id: mount_subdir.nested_mapping
+name: 嵌套子目录映射
+description: full mount 的嵌套路径与 subdir mount 根目录双向映射到相同数据。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [managed, subdir, nested]
+parameters: {subdir: nested/scope, version_size: 4KiB}
+steps:
+  - id: observe
+    description: 从两个挂载视图分别写入并交叉读取。
+    checks: [sub-read, full-read, mapping-exact]
+limitations: [仅支持本地 Managed 子目录挂载。]

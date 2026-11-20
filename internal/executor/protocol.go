@@ -1,0 +1,151 @@
+package executor
+
+import (
+	"bytes"
+	"dingofs-test/internal/cachepath"
+	"dingofs-test/internal/drivers/posix"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"time"
+)
+
+const Protocol = 24
+const Build = "dingofs-test-runner-r22"
+const maxFrame = 1 << 20
+const chunkSize = 64 << 10
+
+type FileMutation = posix.FileMutation
+type ManifestEntry = posix.ManifestEntry
+type ManifestSummary = posix.ManifestSummary
+
+type Identity = posix.Identity
+type OpResult struct {
+	Bytes int64
+	Errno int
+}
+type FileMetadata struct {
+	Size            int64
+	Inode           uint64
+	Nlink           uint64
+	Mode            uint32
+	IsDir           bool
+	IsSymlink       bool
+	ModTimeUnixNano int64
+	CTimeUnixNano   int64
+}
+type ProcessIdentity struct {
+	User   string `json:"user"`
+	UID    int    `json:"uid"`
+	GID    int    `json:"gid"`
+	Groups []int  `json:"groups,omitempty"`
+}
+type StartSpec struct {
+	WaitForMountRoot                                                    bool `json:",omitempty"`
+	ExpectedMountID                                                     uint64
+	ExpectedIdentity                                                    *Identity
+	RunID, SessionID, InstanceID, ActorID, Mount, OutputDir, TestSubdir string
+	RequestTimeout                                                      time.Duration
+	CacheAPIPort                                                        int
+	CrossHostDirectoryMode, CrossHostFileMode                           os.FileMode
+	ProbeOnly, JoinExisting, CrossHost, OperationViewRoot               bool
+	AllowWriterHandoff                                                  bool `json:",omitempty"`
+	AllowSharedMutation                                                 bool `json:",omitempty"`
+	Reclaim                                                             bool
+	ReclaimToken, ReclaimSHA256                                         string
+	ReclaimSize                                                         int64
+	ReclaimFiles                                                        []posix.FileClaim
+}
+type header struct {
+	Version                                      int
+	Build, RunID, SessionID, InstanceID, ActorID string
+	Seq                                          uint64
+	Op                                           string
+}
+type frame struct {
+	header
+	Mutation            *FileMutation    `json:"mutation,omitempty"`
+	Manifest            *ManifestSummary `json:"manifest,omitempty"`
+	HelperTiming        *HelperTiming    `json:"operation_timing,omitempty"`
+	Spec                *StartSpec       `json:",omitempty"`
+	Path                string           `json:",omitempty"`
+	NewPath             string           `json:",omitempty"`
+	Target              string           `json:",omitempty"`
+	XattrKey            string           `json:"xattr_key,omitempty"`
+	XattrFlags          int              `json:"xattr_flags,omitempty"`
+	Size                int64
+	Permissions         uint32 `json:"permissions,omitempty"`
+	Offset              int64
+	Digest              string `json:",omitempty"`
+	Pattern             string `json:"pattern,omitempty"`
+	Data                []byte `json:",omitempty"`
+	Metadata            FileMetadata
+	Names               []string   `json:",omitempty"`
+	Pages               [][]string `json:",omitempty"`
+	Final, Keep, Exists bool
+	Identity            Identity
+	ProcessIdentity     ProcessIdentity
+	Result              OpResult
+	CacheClear          cachepath.CacheClearEvidence `json:",omitempty"`
+	Error               string                       `json:",omitempty"`
+}
+type PublicationEvidence struct {
+	Kind         string
+	Offset, Size int64
+	DataLength   int
+	Sync         bool
+}
+
+type Event struct {
+	Final       *bool                `json:"final,omitempty"`
+	Publication *PublicationEvidence `json:"publication,omitempty"`
+	Path        string               `json:"path,omitempty"`
+	NewPath     string               `json:"new_path,omitempty"`
+	Phase       string               `json:"phase,omitempty"`
+	Attempt     int                  `json:"attempt,omitempty"`
+	Timing      *OperationTiming     `json:"timing,omitempty"`
+	Metadata    *FileMetadata        `json:"metadata,omitempty"`
+	Names       []string             `json:"names,omitempty"`
+	Exists      *bool                `json:"exists,omitempty"`
+	Seq         uint64
+	Op          string
+	Result      OpResult
+	Unknown     bool
+	Error       string
+}
+
+func decode(b []byte) (frame, error) {
+	var f frame
+	if len(b) > maxFrame {
+		return f, fmt.Errorf("oversized protocol frame")
+	}
+	var identity header
+	if err := json.Unmarshal(b, &identity); err != nil {
+		return f, err
+	}
+	if identity.Version != 0 && (identity.Version != Protocol || identity.Build != Build) {
+		return f, fmt.Errorf("helper protocol mismatch: expected version %d build %s, received version %d build %s", Protocol, Build, identity.Version, identity.Build)
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&f); err != nil {
+		return f, err
+	}
+	var rest any
+	if err := d.Decode(&rest); err != io.EOF {
+		return f, fmt.Errorf("trailing protocol data")
+	}
+	return f, nil
+}
+func encode(w io.Writer, f frame) error {
+	b, err := json.Marshal(f)
+	if err != nil {
+		return err
+	}
+	if len(b) > maxFrame {
+		return fmt.Errorf("oversized frame")
+	}
+	_, err = posix.FullWrite(w, append(b, '\n'))
+	return err
+}

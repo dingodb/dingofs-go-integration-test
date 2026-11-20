@@ -1,0 +1,22 @@
+version: 1
+id: cache.local_stage_remote_fill_true_cto_read
+name: 本地 stage 远程缓存 fill=true CTO 连续读取
+description: CTO 写入向远程组填充且不使用本地 stage/cache，两次直接读取均经过远程缓存组。
+category: cache
+run_level: nightly
+tags: [single-client, local-stage, remote-cache, fill-true, cto, path-evidence]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: write
+    description: 写入确定性内容，验证远程组 cache 指标增加且本地 stage/cache 和远程 stage 不增加。
+    checks: [write-complete, write-no-local-stage, write-no-local-cache, write-remote-fill]
+  - id: first-read
+    description: 静默计数器后首次直接读取，验证远程读取和客户端命中，且无本地加载，同时核对完整内容和长度。
+    checks: [first-length, first-content, first-cache-path]
+  - id: second-read
+    description: 再次静默计数器后直接读取，验证远程读取和客户端命中，且无本地加载，同时核对完整内容和长度。
+    checks: [second-length, second-content, second-cache-path]
+  - id: cleanup
+    description: 删除文件并确认不存在。
+    checks: [deleted]
+limitations: [客户端命中不区分缓存节点内部命中与回源；无法证明 S3 GET/PUT 或缓存节点占用；数据规模由 version_size 指定。]

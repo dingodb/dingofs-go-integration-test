@@ -1,0 +1,19 @@
+version: 1
+id: cache.no_cache_read
+name: 无缓存模式直接读取
+description: 写入及直接读取期间客户端本地和远程缓存计数器均不增加。
+category: cache
+run_level: nightly
+tags: [single-client, no-cache, path-evidence]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: write
+    description: 写入确定性内容，检查对象存储 PUT 增加且本地和远程缓存写计数器均不增加。
+    checks: [write-complete, write-object-put, write-no-local-stage, write-no-local-cache, write-no-remote-cache, write-no-remote-stage]
+  - id: read
+    description: 静默采样后直接读取并核对完整内容与长度，要求客户端对象存储 GET 增加，本地与远程缓存路径计数器均不增加。
+    checks: [read-length, read-content, read-object-get, read-no-cache-path]
+  - id: cleanup
+    description: 删除文件并确认不存在。
+    checks: [deleted]
+limitations: [对象存储计数器属于客户端进程，若同挂载有其他异步 I/O 则无法按文件唯一归因；数据规模由 version_size 指定。]

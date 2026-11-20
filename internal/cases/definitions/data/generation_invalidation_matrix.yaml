@@ -1,0 +1,27 @@
+version: 1
+id: data.generation_invalidation_matrix
+name: 50 代版本缓存失效
+description: writer 对同一路径完成 50 代同步覆盖、收缩、扩展、删除重建和改名替换；热读端每代10 秒边界打开校验，冷读端和保留缓存重挂载的热读端验证最终版。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: nightly
+tags: [multi-client, generation, cache-invalidation, rename, truncate, remount]
+parameters: {filename: payload, version_size: 4MiB, shrink_size: 1MiB, iterations: '50'}
+steps:
+  - id: initial
+    description: 同步写入初始版本并由热读端10 秒边界打开。
+    checks: [initial-published]
+  - id: generations
+    after: initial
+    description: 严格串行执行 50 代版本转换；每代由热读端10 秒边界打开并核对摘要、大小和 EOF。
+    checks: [hot-all-generations]
+  - id: cold
+    after: generations
+    description: 未预热的独立冷读端10 秒边界打开最终版。
+    checks: [cold-final]
+  - id: remount
+    after: cold
+    description: 热读端复用原缓存目录正常重挂载，10 秒边界打开仍是最终版。
+    checks: [hot-remounted, hot-after-remount]
+limitations:
+  - 每代检查在 handler 中逐次执行，报告以 generation phase 记录观测；必需检查聚合 50 代的成功结果。
+  - 无异常注入；重挂载是正常缓存生命周期操作。

@@ -1,0 +1,71 @@
+environment:
+  clients:
+    instances:
+      client1:
+        host: node16
+      client2:
+        host: node16
+      client3:
+        host: node16
+    settings:
+      binary: /home/sunjj/.dingo/components/dingo-client/main/dingo-client
+      lifecycle:
+        cleanup_timeout: 5m
+        health_timeout: 60s
+      runtime:
+        ports:
+          range:
+          - 51400
+          - 51428
+      work_root: /tmp/go-auto-tikv-remote-only-20261118/client-work
+  dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
+  driver: dingofs
+  filesystem:
+    mode: existing
+    name: dingofs-main-auto
+    timeout: 60s
+  hosts:
+    node16:
+      address: sunjj@10.220.32.16
+  id: cluster16
+  lock:
+    directory: /mnt/disk3/sun-ai/go-auto/output/environment-locks
+  mds:
+  - 10.220.32.16:6910
+  mode: managed
+  remote_cache:
+    isolated_pools:
+      remote-only-test:
+        cluster_id: cluster16
+        dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
+        group_prefix: go-auto-tikv-remote-only
+        nodes:
+          remote-only-slot:
+            binary: /home/sunjj/.dingo/components/dingo-cache/main/dingo-cache
+            host: node16
+            listen_ip: 10.220.32.16
+            listen_port: 51381
+            work_root: /tmp/go-auto-tikv-remote-only-20261118/cache-work
+      member-tests:
+        cluster_id: cluster16
+        dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
+        group_prefix: go-auto-tikv-member-tests
+        nodes:
+          slot1:
+            host: node16
+            binary: /home/sunjj/.dingo/components/dingo-cache/main/dingo-cache
+            work_root: /tmp/go-auto-tikv-member-tests-20261118/slot1
+            listen_ip: 10.220.32.16
+            listen_port: 51386
+          slot2:
+            host: node16
+            binary: /home/sunjj/.dingo/components/dingo-cache/main/dingo-cache
+            work_root: /tmp/go-auto-tikv-member-tests-20261118/slot2
+            listen_ip: 10.220.32.16
+            listen_port: 51387
+          slot3:
+            host: node16
+            binary: /home/sunjj/.dingo/components/dingo-cache/main/dingo-cache
+            work_root: /tmp/go-auto-tikv-member-tests-20261118/slot3
+            listen_ip: 10.220.32.16
+            listen_port: 51388

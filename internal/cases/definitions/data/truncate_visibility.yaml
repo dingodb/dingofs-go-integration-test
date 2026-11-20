@@ -1,0 +1,20 @@
+version: 1
+id: data.truncate_visibility
+name: 跨客户端截断缩小可见性
+description: 验证 writer 缩小文件后，独立 reader 观察到正确大小、保留前缀和 EOF。 初始基线在发布后 10 秒内轮询，完整匹配后继续；后续变更在各自发布后 10 秒检查最终状态。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr]
+tags: [multi-client, truncate, eof]
+parameters: {filename: payload, initial_size: 4MiB, truncated_size: 1MiB+1}
+steps:
+  - id: baseline
+    description: 发布 initial_size 大小的 基线并由 reader 完整读取。
+    checks: [write-complete, reader-baseline-converged, reader-baseline-length, reader-baseline-content]
+  - id: truncate
+    description: 截断至 truncated_size 并由 reader 校验属性、内容和 EOF。
+    checks: [truncate-complete, reader-truncate-converged, reader-truncated-size, reader-truncated-length, reader-truncated-content]
+  - id: cleanup
+    description: 删除文件并由 reader 确认不可见。
+    checks: [reader-delete-converged, reader-deleted]
+limitations: [不覆盖保持打开的文件描述符或并发追加。]

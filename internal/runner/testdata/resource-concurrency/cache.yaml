@@ -1,0 +1,16 @@
+# Runner 测试夹具：验证两个独立缓存池允许跨 Group 并发。
+version: 3
+groups:
+  cache-a:
+    resources:
+      cache:
+        subject: {mode: isolated, pool: cache-a, scope: case, members: [member1], initial_online: []}
+    cases: [cache_node.start_conf, cache_node.sigterm_restart]
+  cache-b:
+    resources:
+      cache:
+        subject: {mode: isolated, pool: cache-b, scope: case, members: [member1], initial_online: []}
+    cases: [cache_node.start_conf, cache_node.sigkill_restart]
+suites:
+  pilot: {groups: [cache-a, cache-b]}
+run: {seed: 1, timeout: 20m, group_jobs: 2, jobs: 1}

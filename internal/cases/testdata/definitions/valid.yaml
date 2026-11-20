@@ -1,0 +1,21 @@
+# 仅供解析器单元测试使用
+version: 1
+id: data.example
+name: 示例场景
+description: 验证严格场景定义解析。
+category: data-consistency
+run_level: regression
+tags: [multi-client, example]
+parameters:
+  filename: payload
+steps:
+  - id: write
+    actor: client1
+    description: 写入数据
+    checks: [write-complete]
+  - id: read
+    actor: client2
+    description: 读取并校验数据
+    checks: [reader-content]
+limitations:
+  - 不覆盖故障恢复

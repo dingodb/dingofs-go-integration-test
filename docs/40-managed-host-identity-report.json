@@ -1,0 +1,225 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "8d440d87d0d6c07dabdc64d4709aeb01",
+  "Seed": 1,
+  "Cases": [
+    {
+      "ID": "fs.smoke",
+      "GroupID": "local-read-off",
+      "SessionID": "76033ee6267dcbbb348dd27f0a093dd3",
+      "InstanceID": "0d0644d6a8f2a3e6449b8be8840f55b3",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 65536,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "data.overwrite",
+      "GroupID": "local-read-off",
+      "SessionID": "76033ee6267dcbbb348dd27f0a093dd3",
+      "InstanceID": "091379bbe551cfde12dbff55a723a1ce",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "write-complete/v2",
+        "length/v2",
+        "content/v2",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "fs.smoke",
+      "GroupID": "local-read-on",
+      "SessionID": "6b1ea782c121c38096982a9c60bb5a75",
+      "InstanceID": "c6747dcb80f81812b105eaf199d4221a",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 65536,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "data.overwrite",
+      "GroupID": "local-read-on",
+      "SessionID": "6b1ea782c121c38096982a9c60bb5a75",
+      "InstanceID": "42c705e3c2969dccb5eb8d55ae768f00",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "write-complete/v2",
+        "length/v2",
+        "content/v2",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "local-read-off",
+      "SessionID": "76033ee6267dcbbb348dd27f0a093dd3",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/8d440d87d0d6c07dabdc64d4709aeb01/76033ee6267dcbbb348dd27f0a093dd3-resources.json",
+      "Errors": null
+    },
+    {
+      "GroupID": "local-read-on",
+      "SessionID": "6b1ea782c121c38096982a9c60bb5a75",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/8d440d87d0d6c07dabdc64d4709aeb01/6b1ea782c121c38096982a9c60bb5a75-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "kind": "managed",
+    "local-read-off.lifecycle": "health=15s unmount=2s stop=10s cleanup=15s",
+    "local-read-on.lifecycle": "health=15s unmount=2s stop=10s cleanup=15s",
+    "output": "/home/dingofs/dingofs-test/results/8d440d87d0d6c07dabdc64d4709aeb01",
+    "timeout": "5m0s"
+  }
+}

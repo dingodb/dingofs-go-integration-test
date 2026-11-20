@@ -1,0 +1,21 @@
+version: 1
+id: cache_node.multi_cache_dirs_initialization
+name: 多缓存目录初始化
+description: 启动单个缓存成员，验证两个受管缓存目录按稳定索引完成初始化。
+category: cache-node
+run_level: regression
+tags: [cache-node, cache-disk, topology]
+steps:
+  - id: initial-empty
+    actor: cache
+    description: 确认隔离缓存组初始为空。
+    checks: [initial-empty]
+  - id: initial-online
+    actor: cache
+    description: 启动缓存成员并确认在线。
+    checks: [initial-online]
+  - id: disk-layout
+    actor: cache
+    description: 验证两个不同的受管缓存目录及其稳定索引。
+    checks: [two-cache-directories]
+limitations: [不验证目录状态、客户端 IO 放置或容量分布；逐目录状态由 multi_dir_independent_status 覆盖。]

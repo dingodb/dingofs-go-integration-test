@@ -1,0 +1,1787 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "e55afecb4db201af9634e33d4a1304c4",
+  "Seed": 1,
+  "coverage_version": "40-truncate-append-visibility-v2",
+  "required": {
+    "truncate-append-baseline": [
+      "data.truncate_append_visibility"
+    ],
+    "truncate-append-reader-metadata-off": [
+      "data.truncate_append_visibility"
+    ]
+  },
+  "Cases": [
+    {
+      "ID": "data.truncate_append_visibility",
+      "GroupID": "truncate-append-baseline",
+      "SessionID": "1d5f4178a714343711facfd33c74b3fc",
+      "InstanceID": "dd7368824b9b1d39b222bb8cc30e3842",
+      "scenario_name": "截断重写后追加的跨客户端可见性",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "6c443018f2acbd721dc6c561cd112da49b60344faebe01b8cd333eb41ddc00fc",
+      "Status": "FAIL",
+      "Required": [
+        "baseline/write-complete",
+        "baseline/converged",
+        "baseline/size",
+        "baseline/length",
+        "baseline/content",
+        "truncate/complete",
+        "truncate/converged",
+        "truncate/size",
+        "truncate/length",
+        "truncate/content",
+        "rewrite/write-complete",
+        "rewrite/converged",
+        "rewrite/size",
+        "rewrite/length",
+        "rewrite/content",
+        "append/write-complete",
+        "append/converged",
+        "append/size",
+        "append/length",
+        "append/prefix",
+        "append/suffix",
+        "append/content",
+        "cleanup/remove-complete",
+        "cleanup/converged",
+        "cleanup/absent"
+      ],
+      "Checks": [
+        {
+          "Key": "baseline/write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "baseline/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=21.48206ms"
+        },
+        {
+          "Key": "baseline/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "truncate/complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "truncate/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=215.853536ms"
+        },
+        {
+          "Key": "truncate/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "truncate/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "truncate/content",
+          "Passed": true,
+          "Detail": "content expected=0 actual=0"
+        },
+        {
+          "Key": "rewrite/write-complete",
+          "Passed": true,
+          "Detail": "expected=32768 actual=32768"
+        },
+        {
+          "Key": "rewrite/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=750.980106ms"
+        },
+        {
+          "Key": "rewrite/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rewrite/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rewrite/content",
+          "Passed": true,
+          "Detail": "content expected=32768 actual=32768"
+        },
+        {
+          "Key": "append/write-complete",
+          "Passed": true,
+          "Detail": "expected=16384 actual=16384"
+        },
+        {
+          "Key": "append/converged",
+          "Passed": false,
+          "Detail": "max=10s actual=10.00760757s"
+        },
+        {
+          "Key": "append/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/prefix",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/suffix",
+          "Passed": false,
+          "Detail": "expected=true actual=false"
+        },
+        {
+          "Key": "append/content",
+          "Passed": false,
+          "Detail": "content expected=49152 actual=49152"
+        }
+      ],
+      "VerifiedBytes": 98304,
+      "Errors": [
+        "reader append did not converge: check append/converged failed: max=10s actual=10.00760757s\ncheck append/suffix failed: expected=true actual=false\ncheck append/content failed: content expected=49152 actual=49152"
+      ],
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "baseline",
+          "attempt": 1,
+          "elapsed": 22077741,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "1cb11324dc04cbed1d1725e330b70c9654cb87794dedf571a376a6d33c5f7986",
+          "metadata_size": 65536
+        },
+        {
+          "phase": "truncate",
+          "attempt": 1,
+          "elapsed": 7021499,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "1cb11324dc04cbed1d1725e330b70c9654cb87794dedf571a376a6d33c5f7986",
+          "metadata_size": 65536,
+          "path_mismatches": [
+            "payload:size-or-type",
+            "payload:read-or-length",
+            "payload:content"
+          ]
+        },
+        {
+          "phase": "truncate",
+          "attempt": 2,
+          "elapsed": 111567434,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "metadata_size": 65536,
+          "path_mismatches": [
+            "payload:size-or-type"
+          ]
+        },
+        {
+          "phase": "truncate",
+          "attempt": 3,
+          "elapsed": 215855235,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "phase": "rewrite",
+          "attempt": 1,
+          "elapsed": 4701324,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path_mismatches": [
+            "payload:size-or-type",
+            "payload:read-or-length",
+            "payload:content"
+          ]
+        },
+        {
+          "phase": "rewrite",
+          "attempt": 2,
+          "elapsed": 114997985,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path_mismatches": [
+            "payload:size-or-type",
+            "payload:read-or-length",
+            "payload:content"
+          ]
+        },
+        {
+          "phase": "rewrite",
+          "attempt": 3,
+          "elapsed": 223857777,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path_mismatches": [
+            "payload:size-or-type",
+            "payload:read-or-length",
+            "payload:content"
+          ]
+        },
+        {
+          "phase": "rewrite",
+          "attempt": 4,
+          "elapsed": 328149947,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path_mismatches": [
+            "payload:size-or-type",
+            "payload:read-or-length",
+            "payload:content"
+          ]
+        },
+        {
+          "phase": "rewrite",
+          "attempt": 5,
+          "elapsed": 432429340,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path_mismatches": [
+            "payload:size-or-type",
+            "payload:read-or-length",
+            "payload:content"
+          ]
+        },
+        {
+          "phase": "rewrite",
+          "attempt": 6,
+          "elapsed": 536417307,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path_mismatches": [
+            "payload:size-or-type",
+            "payload:read-or-length",
+            "payload:content"
+          ]
+        },
+        {
+          "phase": "rewrite",
+          "attempt": 7,
+          "elapsed": 640251671,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "path_mismatches": [
+            "payload:size-or-type",
+            "payload:read-or-length",
+            "payload:content"
+          ]
+        },
+        {
+          "phase": "rewrite",
+          "attempt": 8,
+          "elapsed": 751098158,
+          "errno": 0,
+          "length": 32768,
+          "sha256": "b75c100e2a0142c276eb280117a3cfda0b779970c82c8b9f4de6e9efa67717d4",
+          "metadata_size": 32768
+        },
+        {
+          "phase": "append",
+          "attempt": 1,
+          "elapsed": 12332109,
+          "errno": 0,
+          "length": 32768,
+          "sha256": "b75c100e2a0142c276eb280117a3cfda0b779970c82c8b9f4de6e9efa67717d4",
+          "metadata_size": 32768,
+          "path_mismatches": [
+            "payload:size-or-type",
+            "payload:read-or-length",
+            "payload:content"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 2,
+          "elapsed": 130163540,
+          "errno": 0,
+          "length": 32768,
+          "sha256": "b75c100e2a0142c276eb280117a3cfda0b779970c82c8b9f4de6e9efa67717d4",
+          "metadata_size": 32768,
+          "path_mismatches": [
+            "payload:size-or-type",
+            "payload:read-or-length",
+            "payload:content"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 3,
+          "elapsed": 241704249,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 4,
+          "elapsed": 359011339,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 5,
+          "elapsed": 466164167,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 6,
+          "elapsed": 572413789,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 7,
+          "elapsed": 684011437,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 8,
+          "elapsed": 791952758,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 9,
+          "elapsed": 899805108,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 10,
+          "elapsed": 1007475171,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 11,
+          "elapsed": 1116557328,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 12,
+          "elapsed": 1222695854,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 13,
+          "elapsed": 1328966975,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 14,
+          "elapsed": 1436127459,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 15,
+          "elapsed": 1545032739,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 16,
+          "elapsed": 1656259363,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 17,
+          "elapsed": 1762222304,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 18,
+          "elapsed": 1868378467,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 19,
+          "elapsed": 1977754100,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 20,
+          "elapsed": 2085828635,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 21,
+          "elapsed": 2192680459,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 22,
+          "elapsed": 2299082860,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 23,
+          "elapsed": 2405616384,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 24,
+          "elapsed": 2511870751,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 25,
+          "elapsed": 2619362550,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 26,
+          "elapsed": 2726697681,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 27,
+          "elapsed": 2832680650,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 28,
+          "elapsed": 2938547818,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 29,
+          "elapsed": 3045709968,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 30,
+          "elapsed": 3153816294,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 31,
+          "elapsed": 3261403761,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 32,
+          "elapsed": 3372588212,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 33,
+          "elapsed": 3482749874,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 34,
+          "elapsed": 3589044705,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 35,
+          "elapsed": 3697537147,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 36,
+          "elapsed": 3804040728,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 37,
+          "elapsed": 3910662187,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 38,
+          "elapsed": 4016746963,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 39,
+          "elapsed": 4123849686,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 40,
+          "elapsed": 4231570119,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 41,
+          "elapsed": 4338624775,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 42,
+          "elapsed": 4445396165,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 43,
+          "elapsed": 4555578771,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 44,
+          "elapsed": 4663924647,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 45,
+          "elapsed": 4773379869,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 46,
+          "elapsed": 4879399647,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 47,
+          "elapsed": 4985905972,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 48,
+          "elapsed": 5092144763,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 49,
+          "elapsed": 5199056660,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 50,
+          "elapsed": 5307713146,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 51,
+          "elapsed": 5415311641,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 52,
+          "elapsed": 5522038098,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 53,
+          "elapsed": 5628501657,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 54,
+          "elapsed": 5736846102,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 55,
+          "elapsed": 5843155218,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 56,
+          "elapsed": 5951463105,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 57,
+          "elapsed": 6059151278,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 58,
+          "elapsed": 6165433342,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 59,
+          "elapsed": 6271496408,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 60,
+          "elapsed": 6379655816,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 61,
+          "elapsed": 6487531557,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 62,
+          "elapsed": 6595436765,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 63,
+          "elapsed": 6701843028,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 64,
+          "elapsed": 6808314661,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 65,
+          "elapsed": 6915465156,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 66,
+          "elapsed": 7022623103,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 67,
+          "elapsed": 7131068165,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 68,
+          "elapsed": 7237411397,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 69,
+          "elapsed": 7343421012,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 70,
+          "elapsed": 7449662236,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 71,
+          "elapsed": 7557006178,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 72,
+          "elapsed": 7671575401,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 73,
+          "elapsed": 7780132021,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 74,
+          "elapsed": 7890455554,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 75,
+          "elapsed": 7998458964,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 76,
+          "elapsed": 8105661666,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 77,
+          "elapsed": 8213332802,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 78,
+          "elapsed": 8319404930,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 79,
+          "elapsed": 8425546177,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 80,
+          "elapsed": 8532605222,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 81,
+          "elapsed": 8645110527,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 82,
+          "elapsed": 8758982445,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 83,
+          "elapsed": 8866144687,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 84,
+          "elapsed": 8974195717,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 85,
+          "elapsed": 9082356167,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 86,
+          "elapsed": 9188474378,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 87,
+          "elapsed": 9295544261,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 88,
+          "elapsed": 9401793417,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 89,
+          "elapsed": 9509548380,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 90,
+          "elapsed": 9616685232,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 91,
+          "elapsed": 9725010899,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 92,
+          "elapsed": 9831714936,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 93,
+          "elapsed": 9938856684,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        },
+        {
+          "phase": "append",
+          "attempt": 94,
+          "elapsed": 10007777269,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "ad8dd0b55cd122eb16edc8e8f3b05ea7e116c61cae92392c2b9b7eb6228fd3fc",
+          "metadata_size": 49152,
+          "path_mismatches": [
+            "payload:content",
+            "payload:suffix"
+          ]
+        }
+      ]
+    },
+    {
+      "ID": "data.truncate_append_visibility",
+      "GroupID": "truncate-append-reader-metadata-off",
+      "SessionID": "d06d286a1b7d8b16037efdfc7e324e3a",
+      "InstanceID": "b25b747023dbd6d4982d9dbbbcb8ebc7",
+      "scenario_name": "截断重写后追加的跨客户端可见性",
+      "scenario_definition_version": 1,
+      "scenario_definition_sha256": "6c443018f2acbd721dc6c561cd112da49b60344faebe01b8cd333eb41ddc00fc",
+      "Status": "PASS",
+      "Required": [
+        "baseline/write-complete",
+        "baseline/converged",
+        "baseline/size",
+        "baseline/length",
+        "baseline/content",
+        "truncate/complete",
+        "truncate/converged",
+        "truncate/size",
+        "truncate/length",
+        "truncate/content",
+        "rewrite/write-complete",
+        "rewrite/converged",
+        "rewrite/size",
+        "rewrite/length",
+        "rewrite/content",
+        "append/write-complete",
+        "append/converged",
+        "append/size",
+        "append/length",
+        "append/prefix",
+        "append/suffix",
+        "append/content",
+        "cleanup/remove-complete",
+        "cleanup/converged",
+        "cleanup/absent"
+      ],
+      "Checks": [
+        {
+          "Key": "baseline/write-complete",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "baseline/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=31.291932ms"
+        },
+        {
+          "Key": "baseline/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "baseline/content",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "truncate/complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "truncate/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=15.897911ms"
+        },
+        {
+          "Key": "truncate/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "truncate/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "truncate/content",
+          "Passed": true,
+          "Detail": "content expected=0 actual=0"
+        },
+        {
+          "Key": "rewrite/write-complete",
+          "Passed": true,
+          "Detail": "expected=32768 actual=32768"
+        },
+        {
+          "Key": "rewrite/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=17.674322ms"
+        },
+        {
+          "Key": "rewrite/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rewrite/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "rewrite/content",
+          "Passed": true,
+          "Detail": "content expected=32768 actual=32768"
+        },
+        {
+          "Key": "append/write-complete",
+          "Passed": true,
+          "Detail": "expected=16384 actual=16384"
+        },
+        {
+          "Key": "append/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=21.802846ms"
+        },
+        {
+          "Key": "append/size",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/length",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/prefix",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/suffix",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "append/content",
+          "Passed": true,
+          "Detail": "content expected=49152 actual=49152"
+        },
+        {
+          "Key": "cleanup/remove-complete",
+          "Passed": true,
+          "Detail": "expected errno=0 actual=0"
+        },
+        {
+          "Key": "cleanup/converged",
+          "Passed": true,
+          "Detail": "max=10s actual=10.223042ms"
+        },
+        {
+          "Key": "cleanup/absent",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 147456,
+      "Errors": null,
+      "Optional": false,
+      "consistency_contract": "bounded-convergence",
+      "observations": [
+        {
+          "phase": "baseline",
+          "attempt": 1,
+          "elapsed": 31559873,
+          "errno": 0,
+          "length": 65536,
+          "sha256": "1cb11324dc04cbed1d1725e330b70c9654cb87794dedf571a376a6d33c5f7986",
+          "metadata_size": 65536
+        },
+        {
+          "phase": "truncate",
+          "attempt": 1,
+          "elapsed": 15899331,
+          "errno": 0,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "phase": "rewrite",
+          "attempt": 1,
+          "elapsed": 17815060,
+          "errno": 0,
+          "length": 32768,
+          "sha256": "b75c100e2a0142c276eb280117a3cfda0b779970c82c8b9f4de6e9efa67717d4",
+          "metadata_size": 32768
+        },
+        {
+          "phase": "append",
+          "attempt": 1,
+          "elapsed": 22282843,
+          "errno": 0,
+          "length": 49152,
+          "sha256": "22646530d3d625b82a79614bcb5643b400036575b2a37f559ea1fee4d347e734",
+          "metadata_size": 49152
+        },
+        {
+          "phase": "cleanup",
+          "attempt": 1,
+          "elapsed": 10224217,
+          "errno": 2,
+          "length": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "truncate-append-baseline",
+      "SessionID": "1d5f4178a714343711facfd33c74b3fc",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/e55afecb4db201af9634e33d4a1304c4/1d5f4178a714343711facfd33c74b3fc-resources.json",
+      "Errors": null
+    },
+    {
+      "GroupID": "truncate-append-reader-metadata-off",
+      "SessionID": "d06d286a1b7d8b16037efdfc7e324e3a",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/e55afecb4db201af9634e33d4a1304c4/d06d286a1b7d8b16037efdfc7e324e3a-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/e55afecb4db201af9634e33d4a1304c4",
+    "timeout": "5m0s",
+    "truncate-append-baseline.consistency_contract": "bounded-convergence",
+    "truncate-append-baseline.consistency_window": "10s",
+    "truncate-append-baseline.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s",
+    "truncate-append-reader-metadata-off.consistency_contract": "bounded-convergence",
+    "truncate-append-reader-metadata-off.consistency_window": "10s",
+    "truncate-append-reader-metadata-off.lifecycle": "health=1m0s unmount=2s stop=10s cleanup=15s"
+  }
+}

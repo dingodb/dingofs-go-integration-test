@@ -1,0 +1,10 @@
+version: 1
+id: quota.mutation_reclaim_matrix
+name: 配额变更回收矩阵
+description: 验证变更后的配额记账与恢复。
+category: filesystem-function
+run_level: regression
+tags: [quota, reclaim]
+parameters: {}
+steps: [{id: quota, description: 验证配额回收。, checks: [limit-set, accounted, reclaimed, restored]}]
+limitations: [需要独占可变测试文件系统。]

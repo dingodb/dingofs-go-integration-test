@@ -1,0 +1,203 @@
+# 配合 --environment configs/environments/16-tikv.yaml 使用。
+# client1/client2 分别使用 node16/node17 的已有普通挂载。
+# Attached 只校验已有挂载；运行前须确保控制端与远端 helper 协议一致。
+version: 3
+suites:
+  attached-regression:
+    groups:
+    - local-basic
+    - local-filesystem-features
+    - cross-node-visibility
+    - cross-node-file-operations
+    - cross-node-filesystem-semantics
+    - cross-node-metadata
+    - cross-node-inode-metadata
+    - cross-node-xattr
+    - cross-node-recheck
+  tikv-local:
+    groups: [local-basic, local-filesystem-features]
+  tikv-cross-node:
+    groups:
+    - cross-node-visibility
+    - cross-node-file-operations
+    - cross-node-filesystem-semantics
+    - cross-node-metadata
+    - cross-node-inode-metadata
+    - cross-node-xattr
+  cross-node-file-operations:
+    groups:
+    - cross-node-file-operations
+    - cross-node-filesystem-semantics
+  cross-node-inode-xattr:
+    groups:
+    - cross-node-inode-metadata
+    - cross-node-xattr
+  cross-node-recheck:
+    groups:
+    - cross-node-recheck
+groups:
+  local-basic:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    clients: {client1: {}}
+    cases:
+    - fs.smoke
+    - data.overwrite
+  local-filesystem-features:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    clients: {client1: {}}
+    cases:
+    - xattr.lifecycle_matrix
+    - xattr.namespace_mutation_matrix
+    - xattr.unlink_recreate_isolation
+    - xattr.large_value_boundary
+  # 校验已有文件系统的挂载身份，并使用独立测试子目录。
+  cross-node-visibility:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    test_subdir: dingofs-test-qa
+    cross_host_permissions:
+      # 跨主机权限需要稳定，不能依赖各节点不同的 umask。
+      directory_mode: '0755'
+      file_mode: '0644'
+    clients: {client1: {}, client2: {}}
+    cases:
+    - data.overwrite_visibility
+    - data.append_visibility
+    - data.truncate_visibility
+    - data.unlink_recreate_visibility
+    - meta.rename_visibility
+  # 跨节点文件操作专项，与可见性组复用同一对已有挂载，但保持独立 Group 生命周期。
+  cross-node-file-operations:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    test_subdir: dingofs-test-qa
+    cross_host_permissions:
+      directory_mode: '0755'
+      file_mode: '0644'
+    clients: {client1: {}, client2: {}}
+    cases:
+    - data.sparse_seek_write
+    # EnableUidGidMap 开启后，跨主机写预检及专项实跑通过。
+    - data.disjoint_pwrite
+    - data.unlink_open_fd
+    - meta.readdir_mutation
+    - meta.readdir_pagination_large_dir
+    - meta.single_dir_create_visibility
+  # 在已有挂载上校验跨节点文件系统语义。
+  cross-node-filesystem-semantics:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    test_subdir: dingofs-test-qa
+    cross_host_permissions:
+      directory_mode: '0755'
+      file_mode: '0644'
+    clients: {client1: {}, client2: {}}
+    cases:
+    - data.close_to_open_visibility
+    - data.fsync_visibility
+    - data.truncate_append_visibility
+    - data.truncate_append_continuous_visibility
+    - data.truncate_extend_zero_fill
+    - io.block_size_integrity_matrix
+    - io.random_sequential_pattern_matrix
+  # 跨节点元数据和目录可见性。
+  cross-node-metadata:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    test_subdir: dingofs-test-qa
+    cross_host_permissions:
+      directory_mode: '0755'
+      file_mode: '0644'
+    clients: {client1: {}, client2: {}}
+    cases:
+    - meta.batch_namespace_visibility
+    - meta.deep_path_functionality
+    - meta.directory_tree_rename_visibility
+    - meta.negative_dentry_create_publish
+    - meta.negative_dentry_rename_publish
+    - meta.rename_overwrite_atomicity
+    - meta.rename_recreate_old_visibility
+  cross-node-inode-metadata:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    test_subdir: dingofs-test-qa
+    cross_host_permissions:
+      directory_mode: '0755'
+      file_mode: '0644'
+    clients: {client1: {}, client2: {}}
+    cases:
+    - metadata.ctime_cross_client
+    - metadata.mtime_cross_client
+    - metadata.directory_attr_roundtrip
+    - metadata.rename_overwrite_identity
+    - metadata.unlink_recreate_identity
+  cross-node-xattr:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    test_subdir: dingofs-test-qa
+    cross_host_permissions:
+      directory_mode: '0755'
+      file_mode: '0644'
+    clients: {client1: {}, client2: {}}
+    cases:
+    - xattr.cross_client_visibility
+    - xattr.rename_preservation
+    - xattr.cross_directory_move_preservation
+    - xattr.truncate_preservation
+    - xattr.hardlink_inode_sharing
+  cross-node-recheck:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    test_subdir: dingofs-test-qa
+    cross_host_permissions:
+      directory_mode: '0755'
+      file_mode: '0644'
+    clients:
+      client1: {}
+      client2: {}
+    cases:
+    - data.close_to_open_append_visibility
+    - data.close_to_open_chunk_visibility
+    - data.close_to_open_extend_visibility
+    - data.close_to_open_overwrite_visibility
+    - data.close_to_open_shrink_visibility
+    - data.serial_strict_matrix
+    - data.size_transition_matrix
+    - data.writeback_rename_publish
+    - data.hardlink_inode_coherence
+    - data.hardlink_open_fd_lifecycle
+    - data.rename_open_fd_persistence
+    - data.symlink_semantics
+    - data.truncate_open_fd_visibility
+    - data.write_during_read_consistency
+    - meta.remote_metadata_matrix
+    - metadata.cross_client_manifest_10k
+    - metadata.readdir_stat_manifest_consistency
+run:
+  output: output/attached/16-tikv
+  # 全量回归沿用原三个批次的合计时间预算。
+  timeout: 360m
+  seed: 1
+  jobs: 1
+  # 两个已有挂载由所有组复用，维持串行执行。
+  group_jobs: 1

@@ -1,0 +1,135 @@
+# 跨客户端基础语义：无数据缓存基线、元数据缓存参数及基线重挂载。
+# local-read、remote、writeback 的数据缓存专项统一见 cache-consistency.yaml。
+# Suite 使用 cross-client 命名，具体一写一读 Group 使用 writer-reader 命名。
+version: 3
+profile_files:
+- ../../../profiles/client-cache-modes.yaml
+- ../../../profiles/client-metadata-cache.yaml
+groups:
+  writer-reader-baseline-readdir-mutation:
+    cases:
+    - meta.readdir_mutation
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  writer-reader-baseline-disjoint-pwrite:
+    cases:
+    - data.disjoint_pwrite
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  writer-reader-baseline-sparse:
+    cases:
+    - data.sparse_seek_write
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  writer-reader-baseline:
+    # 基线不覆盖客户端默认的全部元数据缓存参数。
+    cases:
+    - meta.rename_visibility
+    - meta.negative_dentry_create_publish
+    - data.truncate_visibility
+    - data.truncate_extend_zero_fill
+    - data.fsync_visibility
+    - data.close_to_open_visibility
+    - meta.single_dir_create_visibility
+    - meta.deep_path_functionality
+    - data.unlink_recreate_visibility
+    - meta.rename_overwrite_atomicity
+    - meta.negative_dentry_rename_publish
+    - meta.rename_recreate_old_visibility
+    - meta.batch_namespace_visibility
+    - meta.directory_tree_rename_visibility
+    - data.append_visibility
+    - data.truncate_append_visibility
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  writer-reader-baseline-chunk-boundary:
+    cases:
+    - data.chunk_boundary_partial_overwrite
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  writer-reader-baseline-large-dir:
+    cases:
+    - meta.readdir_pagination_large_dir
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  writer-reader-baseline-open-fd:
+    cases:
+    - data.unlink_open_fd
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  writer-reader-baseline-remount:
+    cases:
+    - data.remount_persistence
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  writer-reader-vfs-dentry-off:
+    cases:
+    - meta.negative_dentry_rename_publish
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: metadata-cache-vfs-dentry-ttl-zero
+  writer-reader-vfs-inode-off:
+    cases:
+    - meta.negative_dentry_rename_publish
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: metadata-cache-vfs-inode-attr-ttl-zero
+  writer-reader-fuse-off:
+    cases:
+    - meta.negative_dentry_rename_publish
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: metadata-cache-fuse-attr-entry-ttl-zero-readdir-off
+suites:
+  cross-client-all:
+    groups: [writer-reader-baseline, writer-reader-baseline-chunk-boundary, writer-reader-baseline-remount, writer-reader-vfs-dentry-off, writer-reader-vfs-inode-off, writer-reader-fuse-off]
+  cross-client-regular-all:
+    groups: [writer-reader-baseline, writer-reader-vfs-dentry-off, writer-reader-vfs-inode-off, writer-reader-fuse-off]
+  cross-client-restart-all:
+    groups: [writer-reader-baseline-chunk-boundary, writer-reader-baseline-remount]
+  writer-reader-baseline-all:
+    groups: [writer-reader-baseline, writer-reader-baseline-chunk-boundary, writer-reader-baseline-remount]
+  cross-client-p0-scenarios:
+    groups: [writer-reader-baseline-open-fd, writer-reader-baseline-large-dir]
+  cross-client-p1-sparse:
+    groups: [writer-reader-baseline-sparse]
+  cross-client-p1-disjoint-pwrite:
+    groups: [writer-reader-baseline-disjoint-pwrite]
+  cross-client-p1-scenarios:
+    groups: [writer-reader-baseline-sparse, writer-reader-baseline-disjoint-pwrite, writer-reader-baseline-readdir-mutation]
+run:
+  output: /home/dingofs/dingofs-test/results
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 2

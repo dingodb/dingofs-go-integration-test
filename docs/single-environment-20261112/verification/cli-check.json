@@ -1,0 +1,39 @@
+[
+  {
+    "action": "plan",
+    "exit": 2,
+    "stderr": "group semantics-quota-capacity requires --allow-filesystem-control for filesystem management cases\n",
+    "stdout": "{\"filesystem_control_requested\":false,\"jobs\":0,\"group_jobs\":0,\"Items\":null,\"Errors\":[\"group semantics-quota-capacity requires --allow-filesystem-control for filesystem management cases\"]}\n"
+  },
+  {
+    "action": "run",
+    "exit": 2,
+    "stderr": "group semantics-quota-capacity requires --allow-filesystem-control for filesystem management cases\n",
+    "stdout": ""
+  },
+  {
+    "validate": "dual-client-modes",
+    "exit": 0,
+    "stdout": "VALID (configuration only; environment not probed)\n"
+  },
+  {
+    "validate": "cache-client-lifecycle-10",
+    "exit": 0,
+    "stdout": "VALID (configuration only; environment not probed)\n"
+  },
+  {
+    "validate": "cache-capacity-topology-6",
+    "exit": 0,
+    "stdout": "VALID (configuration only; environment not probed)\n"
+  },
+  {
+    "validate": "filesystem-semantics-20",
+    "exit": 0,
+    "stdout": "VALID (configuration only; environment not probed)\n"
+  },
+  {
+    "validate": "rendered-ci",
+    "exit": 0,
+    "stdout": "VALID (configuration only; environment not probed)\n"
+  }
+]

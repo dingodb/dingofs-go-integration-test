@@ -1,0 +1,32 @@
+version: 1
+id: data.fdatasync_open_crash_recovery
+name: fdatasync 后打开 FD 时 writer 崩溃持久性
+description: writer 写入确定性数据并成功 fdatasync，保持 FD 打开时精确 SIGKILL 本组 writer；新 reader 10 秒边界打开验证完整大小与摘要。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, fdatasync, crash, durability]
+parameters: {filename: payload, version_size: 32KiB}
+design: {lifecycle: managed}
+steps:
+  - id: ownership
+    description: 故障前准备测试实例所有权标记。
+    checks: [ownership-prepared]
+  - id: datasync
+    after: ownership
+    boundary: fdatasync-returned-fd-open
+    description: 写入完整数据并调用 fdatasync；保持 payload FD 打开。
+    checks: [fdatasync-write-complete]
+  - id: crash
+    after: datasync
+    boundary: owned-client-sigkill
+    description: 精确终止本组 writer 客户端，重建独立挂载并记录进程身份。
+    checks: [client-restarted]
+  - id: verify
+    after: crash
+    boundary: fresh-reader-first-open
+    description: 新 reader 10 秒边界读取完整摘要，再检查大小和 EOF，并观察稳定性。
+    checks: [first-open/after-recovery, content/after-recovery, metadata/after-recovery, eof/after-recovery, read/after-recovery, stable/after-recovery]
+limitations:
+  - reader 在故障后使用新挂载；不验证原 reader 挂载在故障期间连续读取。
+  - fdatasync 用例不把 mtime 与故障前相等作为持久性条件。
+  - 仅终止测试实例拥有的 writer 客户端，不故障 MDS、缓存节点或对象存储。

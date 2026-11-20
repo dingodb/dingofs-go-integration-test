@@ -1,0 +1,65 @@
+# 环境与客户端拓扑
+
+日常只按实际集群选择环境，再按测试内容选择 Suite：
+
+| 文件 | 对应实际环境 |
+| --- | --- |
+| `40-dingostore.yaml` | 40 集群：动态客户端、已有共享缓存、测试专用缓存池 |
+| `40-dingostore-same-host.yaml` | 40 集群：node40 同主机双客户端，供子目录挂载专项使用 |
+| `16-tikv.yaml` | 16 TiKV 集群：node16/node17 已有普通挂载 |
+| `16-tikv-managed.yaml` | 16 TiKV Managed 客户端和隔离缓存池 |
+
+40 环境登记客户端程序、工作根目录和动态端口范围，以及共享缓存、专用缓存池和管理工具路径。Suite/Group 使用与 environment.clients.instances 相同的 client1/client2/client3 名称，每个客户端单独指定 Profile；运行时为每个 Group 创建独立客户端、端口和工作目录。16 的已有挂载也使用相同身份格式。同一集群的不同拓扑使用同一个环境锁 ID。客户端 binding 和 client_slots 已删除；缓存的 cache_group_ref 和 pool 不受此变更影响。
+
+```bash
+# 普通回归
+./bin/dingofs-test-runner run --environment configs/environments/40-dingostore.yaml \
+  --config configs/suites/managed/cross-client-consistency.yaml --suite cross-client-regular-all
+
+# 缓存专项：仍然使用同一份环境
+./bin/dingofs-test-runner run --environment configs/environments/40-dingostore.yaml \
+  --config configs/suites/managed/cache-client-lifecycle.yaml --suite all
+```
+
+16 TiKV Attached 的单客户端与跨节点入口共用一个环境：
+
+```bash
+./bin/dingofs-test-runner plan --environment configs/environments/16-tikv.yaml \
+  --config configs/suites/attached/16-tikv.yaml --suite tikv-cross-node
+./bin/dingofs-test-runner plan --environment configs/environments/16-tikv.yaml \
+  --config configs/suites/attached/16-tikv.yaml --suite tikv-local
+```
+
+Attached 全量入口包含 9 个 Group。需要客户端重挂载、崩溃控制、第三个客户端、缓存控制或文件系统管理能力的 Case 不属于这两套 Attached 配置的候选。首次现场执行应先按 Group 或快捷 Suite 分批 plan/run。
+
+## 文件系统管理操作
+
+`dingo_binary` 指向本机已有的 dingo 程序，框架直接调用，不再需要额外的 dingofs-test-control。目录统计专项已对接原生命令；plan/run 仍需 `--allow-filesystem-control`。普通读写测试不调用管理命令。
+
+现有 quota 用例需要 KiB 级配额，而已核实的 dingo 仅接受整数 GiB；warmup 缺少测试所需的结构化完成结果；trash 仅支持按小时批次恢复。这些专项目前会在创建资源前明确报错，不能以整个 filesystem 套件可解析作为可运行证明。详见[原生管理接口](../../docs/filesystem-admin.md)。
+
+```bash
+./bin/dingofs-test-runner plan --environment configs/environments/40-dingostore-same-host.yaml \
+  --config configs/suites/managed/filesystem-features.yaml \
+  --group dirstat-control --allow-filesystem-control
+```
+
+确认目标是允许修改的测试文件系统后，`run` 同样显式传入该参数；一次 plan 的授权不延续到下一次命令。旧 YAML 的 `mutable_test_filesystem: true` 继续可解析，但不能替代每次执行的显式参数。CLI 报告记录 filesystem_control_requested；Go API 使用 `runner.Options.AllowFilesystemControl`。
+
+`validate` 只检查配置结构，不要求授权，也不证明管理工具已部署。运行前检查工具是可执行的普通文件。本次没有在真实集群验证 dingo 版本和管理操作。
+
+## 锁、并发与现场准备
+
+40 集群统一使用 `cluster40` 和同一个共享 `DINGOFS_ENV_LOCK_DIR`，例如 `/home/dingofs/dingofs-test/environment-locks`。缓存节点启停、成员变更、容量与恢复仍使用测试专用池；借用组不会因合并配置变成可清理资源。Group 并发仍受已有资源冲突与独占规则保护。
+
+本次统一使用普通环境的 work_root 和原联合测试的生命周期参数：health 60s、unmount 10s、stop 30s、cleanup 5m，避免缩短联合测试已有的退出预算。用例超时、断言与并发默认值不变。专用缓存池各自的物理地址、端口和目录保持原样；本次未重新进行现场负载验收。
+
+省略 `remote_helper` 时，运行器通过 SSH 将当前程序按 SHA-256 缓存在远端用户的 `~/.cache/dingofs-test-runner/helpers/` 下，相同版本复用，无需单独构建或部署。要求控制端与节点均为相同架构的 Linux，且远端可运行该二进制。`validate` 不连接节点；`plan` 不写测试数据，但会准备远端程序缓存。显式设置 `remote_helper` 仍可使用预装程序；历史版本缓存不会自动删除。
+
+## CI 与历史配置
+
+CI 的实际环境是每次运行生成并归档的产物，不是日常环境入口。生成模板移至 `configs/ci/environment.template.yaml`；使用 `tools/render_ci_environment.py` 填入已有测试文件系统和专用工作根，详见 [CI 说明](../../docs/client-cache-integration-ci.md)。
+
+原来的 cache、filesystem-admin 入口已合并至 `40-dingostore.yaml`；`16-tikv-attached.yaml` 改名为 `16-tikv.yaml`。迁移前配置保存在[快照](../../docs/single-environment-20261112/previous-environments/)。更早的十份配置仍保存在上一轮归档中。历史机器报告保持原样。
+
+环境中的 `remote_cache` 登记远程缓存服务；`bindings.shared` 将 Profile 的 `cache_group_ref: shared` 映射到实际组名。旧字段 `cache` 仍可读取，但不能与 `remote_cache` 同时使用。

@@ -1,0 +1,26 @@
+version: 1
+id: meta.readdir_mutation
+name: 并发目录变更时分页遍历
+description: reader 分页遍历期间 writer 改名、删除并创建文件，之后核对精确目录全集和文件内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [dentry-namespace, readdir]
+tags: [multi-client, directory, readdir, concurrency]
+parameters: {directory: changing}
+steps:
+  - id: seed
+    boundary: all-files-closed
+    description: writer 创建 500 个初始文件。
+    checks: [seed-count]
+  - id: concurrent-scan
+    after: seed
+    boundary: concurrent-namespace-mutations
+    description: reader 分页遍历时 writer 执行 200 轮改名、删除、创建。
+    checks: [concurrent-scan]
+  - id: final-verify
+    after: concurrent-scan
+    boundary: reader-observed
+    description: reader 检查目录全集、页内无重复及每个文件的内容。
+    checks: [final-pages-valid, final-manifest, final-file-content]
+limitations:
+  - 并发遍历期间只检查分页合法性和无重复，最终稳定后检查精确全集。

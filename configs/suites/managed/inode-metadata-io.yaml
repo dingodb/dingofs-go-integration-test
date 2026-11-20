@@ -1,0 +1,16 @@
+# inode、元数据（含 xattr）、链接与基础 I/O；按客户端拓扑复用生命周期。
+# 子目录挂载统一见 filesystem-features.yaml 的 subdir-scope/subdir-nested。
+version: 3
+profile_files: [../../../profiles/client-cache-modes.yaml]
+groups:
+  inode-data-io: {cases: [data.write_during_read_consistency, data.rename_open_fd_persistence, data.truncate_open_fd_visibility, data.hardlink_open_fd_lifecycle, io.block_size_integrity_matrix, io.random_sequential_pattern_matrix], clients: {client1: {profile: cache-mode-no-cache-stage-off}, client2: {profile: cache-mode-no-cache-stage-off}}}
+  # metadata 组统一保留 reader2，供其中两个三客户端 Case 使用。
+  inode-metadata: {cases: [metadata.ctime_cross_client, metadata.mtime_cross_client, metadata.directory_attr_roundtrip, metadata.rename_overwrite_identity, metadata.unlink_recreate_identity, metadata.readdir_stat_manifest_consistency, metadata.three_client_convergence, metadata.permission_change_visibility], clients: {client1: {profile: cache-mode-no-cache-stage-off}, client2: {profile: cache-mode-no-cache-stage-off}, client3: {profile: cache-mode-no-cache-stage-off}}}
+  inode-xattr: {cases: [xattr.rename_preservation, xattr.cross_directory_move_preservation, xattr.truncate_preservation, xattr.hardlink_inode_sharing], clients: {client1: {profile: cache-mode-no-cache-stage-off}, client2: {profile: cache-mode-no-cache-stage-off}}}
+  cross-client-core: {cases: [metadata.cross_client_manifest_10k, data.hardlink_inode_coherence, data.symlink_semantics], clients: {client1: {profile: cache-mode-no-cache-stage-off}, client2: {profile: cache-mode-no-cache-stage-off}}}
+  xattr-local: {cases: [xattr.lifecycle_matrix, xattr.namespace_mutation_matrix, xattr.unlink_recreate_isolation, xattr.large_value_boundary], clients: {client1: {profile: cache-mode-no-cache-stage-off}}}
+  xattr-cross-client: {cases: [xattr.cross_client_visibility], clients: {client1: {profile: cache-mode-no-cache-stage-off}, client2: {profile: cache-mode-no-cache-stage-off}}}
+suites:
+  inode-metadata-io-20:
+    groups: [inode-data-io, inode-metadata, inode-xattr, cross-client-core, xattr-local, xattr-cross-client]
+run: {output: /home/dingofs/dingofs-test/inode-metadata-io-20-results, timeout: 180m, seed: 1, jobs: 1, group_jobs: 1}

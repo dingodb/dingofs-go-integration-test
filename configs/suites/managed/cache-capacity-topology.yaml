@@ -1,0 +1,66 @@
+# 纯缓存专项：验证多目录、容量比例和状态变化，不启动文件系统客户端。
+# capacity-tests 必须是测试专用 isolated pool；框架会创建、启停并清理其中的成员。
+version: 3
+groups:
+  cache-topology-directories:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          members: [member1]
+          # 每个 Case 使用新会话，且由用例决定何时启动成员。
+          initial_online: []
+          scope: case
+          disk_layout: {directories: [{}, {}]}
+    # 两个 Case 使用相同目录布局，但 scope: case 保证各自从空组启动。
+    cases: [cache_node.multi_cache_dirs_initialization, cache_node.multi_dir_independent_status]
+  cache-topology-capacity:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          members: [member1]
+          initial_online: []
+          scope: case
+          disk_layout:
+            # 小容量目录是可控测试夹具，不代表生产容量建议。
+            directories: [{capacity_bytes: 10240}, {capacity_bytes: 20480}]
+    # 精确容量和 1:2 比例复用同一配置，各 Case 仍获得独立会话。
+    cases: [cache_node.multi_dir_size_ratio_initialization, cache_node.capacity_ratio_configuration]
+  cache-threshold-10pct:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          members: [member1]
+          initial_online: []
+          scope: case
+          disk_layout:
+            directories: [{}]
+            fixture: true
+            free_space_ratio: 0.10
+    cases: [cache_node.free_space_threshold_10pct]
+  cache-threshold-5pct:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          members: [member1]
+          initial_online: []
+          scope: case
+          disk_layout:
+            directories: [{}]
+            fixture: true
+            free_space_ratio: 0.05
+    cases: [cache_node.free_space_threshold_5pct]
+suites:
+  portable:
+    groups: [cache-topology-directories, cache-topology-capacity]
+  privileged:
+    groups: [cache-threshold-10pct, cache-threshold-5pct]
+  all:
+    groups: [cache-topology-directories, cache-topology-capacity, cache-threshold-10pct, cache-threshold-5pct]

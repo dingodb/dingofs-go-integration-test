@@ -1,0 +1,13 @@
+version: 1
+id: metadata.three_client_convergence
+name: 三客户端目录身份收敛
+description: writer 发布后两个独立 reader 10 秒边界观察相同目录集合与 inode 身份。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+tags: [three-client, readdir, inode]
+parameters: {}
+steps:
+  - id: observe
+    description: 两个 reader 分别读取目录并 stat 每个条目。
+    checks: [reader1-set, reader2-set, identity-convergence]
+limitations: [10 秒边界观察最终状态，不证明严格 CTO。]

@@ -1,0 +1,21 @@
+environment:
+  id: cluster40-cache-capacity
+  mode: managed
+  driver: dingofs
+  filesystem: dingofs-main-auto
+  mds: [10.220.32.42:26900]
+  client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+  work_root: /home/dingofs/dingofs-test/work
+  lifecycle: {health_timeout: 60s, unmount_timeout: 2s, stop_timeout: 10s, cleanup_timeout: 5m}
+cache:
+  isolated_pools:
+    capacity-tests:
+      cluster_id: 40-dingofs
+      dingo_binary: /home/dingofs/.dingo/bin/dingo
+      group_prefix: go-auto-cache-capacity-20261111
+      nodes:
+        slot1:
+          binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
+          work_root: /home/dingofs/dingofs-test/cache-capacity-20261111/slot1
+          listen_ip: 10.220.32.40
+          listen_port: 51241

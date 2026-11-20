@@ -1,0 +1,31 @@
+version: 1
+id: data.size_transition_matrix
+name: 文件长度转换最终可见性矩阵
+description: 同一路径依次同步截断为空文件、4KiB、4MiB、64MiB；独立读端每阶段10 秒边界打开验证全量零填充摘要、大小和 EOF。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr]
+tags: [multi-client, size, truncate, zero-fill, final-consistency]
+parameters: {filename: payload, small_size: 4KiB, medium_size: 4MiB, large_size: 64MiB}
+steps:
+  - id: create
+    description: 先创建并同步一个字节，确保后续空文件阶段确实发生截断。
+    checks: [initial-created]
+  - id: empty
+    after: create
+    description: 同步截断为空文件，读端10 秒边界打开。
+    checks: [publish/empty, first-open/empty, content/empty, metadata/empty, eof/empty, read/empty, stable/empty]
+  - id: small
+    after: empty
+    description: 同步扩展到 4KiB，验证零填充。
+    checks: [publish/small, first-open/small, content/small, metadata/small, eof/small, read/small, stable/small]
+  - id: medium
+    after: small
+    description: 同步扩展到 4MiB，验证零填充。
+    checks: [publish/medium, first-open/medium, content/medium, metadata/medium, eof/medium, read/medium, stable/medium]
+  - id: large
+    after: medium
+    description: 同步扩展到 64MiB，验证零填充。
+    checks: [publish/large, first-open/large, content/large, metadata/large, eof/large, read/large, stable/large]
+limitations:
+  - 全量摘要验证 64MiB 零填充数据，执行成本高于小文件一致性用例。

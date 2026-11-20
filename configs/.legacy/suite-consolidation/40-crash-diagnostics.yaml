@@ -1,0 +1,102 @@
+version: 3
+environment_file: ../environments/40-dingostore.yaml
+profile_files:
+  - ../../../profiles/.legacy/40-dingostore.yaml
+groups:
+  crash-fsync-close-no-cache:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-no-cache}
+      reader: {binding: beta, profile: cache-mode-no-cache}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.fsync_crash_recovery]
+  crash-fsync-close-local-read:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-local-disk-cache-on-stage-off-cto}
+      reader: {binding: beta, profile: cache-mode-local-disk-cache-on-stage-off-cto}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.fsync_crash_recovery]
+  crash-fsync-close-remote-shared:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-remote-only-fill-true-cto}
+      reader: {binding: beta, profile: cache-mode-remote-only-fill-true-cto}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.fsync_crash_recovery]
+  crash-fsync-close-writeback:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      reader: {binding: beta, profile: cache-mode-local-disk-cache-writeback-default-suffix}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.fsync_crash_recovery]
+  crash-close-only-no-cache:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-no-cache}
+      reader: {binding: beta, profile: cache-mode-no-cache}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.close_only_crash_diagnostic]
+  crash-close-only-local-read:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-local-disk-cache-on-stage-off-cto}
+      reader: {binding: beta, profile: cache-mode-local-disk-cache-on-stage-off-cto}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.close_only_crash_diagnostic]
+  crash-close-only-remote-shared:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-remote-only-fill-true-cto}
+      reader: {binding: beta, profile: cache-mode-remote-only-fill-true-cto}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.close_only_crash_diagnostic]
+  crash-close-only-writeback:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      reader: {binding: beta, profile: cache-mode-local-disk-cache-writeback-default-suffix}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.close_only_crash_diagnostic]
+  crash-open-unsynced-no-cache:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-no-cache}
+      reader: {binding: beta, profile: cache-mode-no-cache}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.open_unsynced_crash_diagnostic]
+  crash-open-unsynced-local-read:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-local-disk-cache-on-stage-off-cto}
+      reader: {binding: beta, profile: cache-mode-local-disk-cache-on-stage-off-cto}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.open_unsynced_crash_diagnostic]
+  crash-open-unsynced-remote-shared:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-remote-only-fill-true-cto}
+      reader: {binding: beta, profile: cache-mode-remote-only-fill-true-cto}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.open_unsynced_crash_diagnostic]
+  crash-open-unsynced-writeback:
+    clients:
+      writer: {binding: alpha, profile: cache-mode-local-disk-cache-writeback-default-suffix}
+      reader: {binding: beta, profile: cache-mode-local-disk-cache-writeback-default-suffix}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    cases: [data.open_unsynced_crash_diagnostic]
+suites:
+  crash-recovery-all:
+    groups: [crash-fsync-close-no-cache, crash-fsync-close-local-read, crash-fsync-close-remote-shared, crash-fsync-close-writeback]
+  crash-diagnostics-all:
+    groups: [crash-close-only-no-cache, crash-close-only-local-read, crash-close-only-remote-shared, crash-close-only-writeback, crash-open-unsynced-no-cache, crash-open-unsynced-local-read, crash-open-unsynced-remote-shared, crash-open-unsynced-writeback]
+  crash-boundaries-all:
+    groups: [crash-fsync-close-no-cache, crash-fsync-close-local-read, crash-fsync-close-remote-shared, crash-fsync-close-writeback, crash-close-only-no-cache, crash-close-only-local-read, crash-close-only-remote-shared, crash-close-only-writeback, crash-open-unsynced-no-cache, crash-open-unsynced-local-read, crash-open-unsynced-remote-shared, crash-open-unsynced-writeback]
+run:
+  output: /home/dingofs/dingofs-test/results
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

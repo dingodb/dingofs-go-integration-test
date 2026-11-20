@@ -1,0 +1,699 @@
+{
+  "environment_lock": {
+    "version": 1,
+    "environment_id": "resource-concurrency-test",
+    "status": "ready",
+    "owner": {
+      "run_id": "8fc876ffe420031e2d68c28822340b8a",
+      "task": "8fc876ffe420031e2d68c28822340b8a",
+      "action": "run",
+      "host": "ubuntu1",
+      "pid": 2415,
+      "started": "2026-11-13T11:08:27.194292837Z",
+      "output": "/mnt/disk3/sun-ai/go-auto/internal/runner/output/8fc876ffe420031e2d68c28822340b8a"
+    },
+    "updated": "2026-11-13T11:08:27.208439538Z",
+    "held": false
+  },
+  "group_jobs": 2,
+  "peak_group_jobs": 2,
+  "SchemaVersion": 3,
+  "RunID": "8fc876ffe420031e2d68c28822340b8a",
+  "Seed": 1,
+  "suite_name": "pilot",
+  "selection_scope": "suite",
+  "suite_complete": true,
+  "environment_source": {
+    "path": "/mnt/disk3/sun-ai/go-auto/internal/runner/testdata/resource-concurrency/environment.yaml",
+    "sha256": "4ab508c8c255eace2b85070af39d60effbd8dd2d71d2dedd0816dbc14c0427b7"
+  },
+  "suite_source": {
+    "path": "/tmp/TestPureCachePilotOverlapsIndependentGroupsAndClosesEveryCase210026295/002/cache.yaml",
+    "sha256": "494b46e8b16e30a96d4f35afeaff7103550805664c147d04dcfc04c56c46899c"
+  },
+  "required": {
+    "cache-a": [
+      "cache_node.start_conf",
+      "cache_node.sigterm_restart"
+    ],
+    "cache-b": [
+      "cache_node.start_conf",
+      "cache_node.sigkill_restart"
+    ]
+  },
+  "effective_profiles": {
+    "cache-a": {},
+    "cache-b": {}
+  },
+  "effective_profiles_sha256": {
+    "cache-a": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "cache-b": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+  },
+  "effective_groups": {
+    "cache-a": {
+      "CacheResources": {
+        "subject": {
+          "Request": {
+            "Mode": "isolated",
+            "Binding": "",
+            "Pool": "cache-a",
+            "Scope": "case",
+            "Members": [
+              "member1"
+            ],
+            "InitialOnline": [],
+            "DiskLayout": {
+              "Directories": null,
+              "FreeSpaceRatio": 0,
+              "Fixture": false
+            }
+          },
+          "Pool": {
+            "Name": "cache-a",
+            "ClusterID": "resource-concurrency-test",
+            "DingoBinary": "/opt/example/dingo",
+            "GroupPrefix": "concurrency-a",
+            "Nodes": [
+              {
+                "ID": "node-a",
+                "Host": "",
+                "RemoteHelper": "",
+                "Binary": "/opt/example/dingo-cache",
+                "BaseConfig": "",
+                "WorkRoot": "/var/tmp/dingofs-concurrency-example/cache-a",
+                "ListenIP": "127.0.0.1",
+                "SSHPasswordFile": "",
+                "ListenPort": 51351,
+                "SSHPort": 22,
+                "SSHConnectTimeout": 8000000000
+              }
+            ]
+          },
+          "Borrowed": null
+        }
+      },
+      "SlotID": "",
+      "DeclaredCacheMode": "",
+      "ID": "cache-a",
+      "Mode": "managed",
+      "Filesystem": "examplefs",
+      "ClientBinary": "/opt/example/dingo-client",
+      "WorkRoot": "/var/tmp/dingofs-concurrency-example",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "127.0.0.1:6700"
+      ],
+      "Clients": null,
+      "Cases": [
+        "cache_node.start_conf",
+        "cache_node.sigterm_restart"
+      ],
+      "Profiles": {},
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null,
+      "MutableTestFilesystem": false,
+      "DingoBinary": ""
+    },
+    "cache-b": {
+      "CacheResources": {
+        "subject": {
+          "Request": {
+            "Mode": "isolated",
+            "Binding": "",
+            "Pool": "cache-b",
+            "Scope": "case",
+            "Members": [
+              "member1"
+            ],
+            "InitialOnline": [],
+            "DiskLayout": {
+              "Directories": null,
+              "FreeSpaceRatio": 0,
+              "Fixture": false
+            }
+          },
+          "Pool": {
+            "Name": "cache-b",
+            "ClusterID": "resource-concurrency-test",
+            "DingoBinary": "/opt/example/dingo",
+            "GroupPrefix": "concurrency-b",
+            "Nodes": [
+              {
+                "ID": "node-b",
+                "Host": "",
+                "RemoteHelper": "",
+                "Binary": "/opt/example/dingo-cache",
+                "BaseConfig": "",
+                "WorkRoot": "/var/tmp/dingofs-concurrency-example/cache-b",
+                "ListenIP": "127.0.0.1",
+                "SSHPasswordFile": "",
+                "ListenPort": 51352,
+                "SSHPort": 22,
+                "SSHConnectTimeout": 8000000000
+              }
+            ]
+          },
+          "Borrowed": null
+        }
+      },
+      "SlotID": "",
+      "DeclaredCacheMode": "",
+      "ID": "cache-b",
+      "Mode": "managed",
+      "Filesystem": "examplefs",
+      "ClientBinary": "/opt/example/dingo-client",
+      "WorkRoot": "/var/tmp/dingofs-concurrency-example",
+      "RemoteHelper": "",
+      "RunID": "",
+      "SessionID": "",
+      "OutputDir": "",
+      "ExpectedMountSource": "",
+      "ExpectedMountRoot": "",
+      "TestSubdir": "",
+      "MDS": [
+        "127.0.0.1:6700"
+      ],
+      "Clients": null,
+      "Cases": [
+        "cache_node.start_conf",
+        "cache_node.sigkill_restart"
+      ],
+      "Profiles": {},
+      "ConsistencyWindow": 0,
+      "ConsistencyContract": "",
+      "CrossHostDirectoryMode": 493,
+      "CrossHostFileMode": 420,
+      "CrossHostPermissionsExplicit": false,
+      "Lifecycle": {
+        "HealthTimeout": 15000000000,
+        "UnmountTimeout": 2000000000,
+        "StopTimeout": 10000000000,
+        "CleanupTimeout": 15000000000
+      },
+      "RestartCacheDirs": null,
+      "MutableTestFilesystem": false,
+      "DingoBinary": ""
+    }
+  },
+  "effective_groups_sha256": {
+    "cache-a": "670f44cb6d53b820cdadc3f9af2c797c14a6be4b79625776fcaa76e1b924d5a0",
+    "cache-b": "27a091cf29345a92f9804d2f9e10c869033a174d82fc784abd5d6f8facd5b35a"
+  },
+  "Cases": [
+    {
+      "definition_snapshot": {
+        "execution": {
+          "clients": {
+            "mode": "none",
+            "independent_mounts": false,
+            "same_filesystem": false
+          },
+          "capabilities": [
+            "cache.member.observe",
+            "cache.member.control"
+          ],
+          "cache_members": [
+            "member1"
+          ]
+        },
+        "description": "在独立测试缓存组中验证配置文件启动缓存成员，不要求客户端挂载。各阶段检查成员身份及状态，框架随后执行会话清理。",
+        "steps": [
+          {
+            "id": "initial-empty",
+            "description": "确认测试组初始没有成员。",
+            "checks": [
+              "initial-empty"
+            ]
+          },
+          {
+            "id": "initial-online",
+            "description": "启动成员并确认注册在线。",
+            "checks": [
+              "initial-online"
+            ]
+          }
+        ]
+      },
+      "cache_session": {
+        "SessionID": "d3f34b2a2d71c0076ad63532d9515fd1",
+        "GroupName": "fd4ea2a4b01c2a6742f8e4ff66d322ba",
+        "Resources": null,
+        "Actions": null,
+        "Quarantined": false
+      },
+      "environment_mode": "managed",
+      "ID": "cache_node.start_conf",
+      "GroupID": "cache-a",
+      "SessionID": "d3f34b2a2d71c0076ad63532d9515fd1",
+      "InstanceID": "91fa89dbe39f12125c2affd5ed7b7309",
+      "queue_duration": 0,
+      "run_duration": 175499,
+      "concurrency_mode": "RunAlone",
+      "isolation_reason": "CacheLifecycle",
+      "case_name": "配置文件启动缓存成员",
+      "case_definition_version": 1,
+      "case_definition_sha256": "772b3d596f1e5c1afc277ae9bd375594d36f9221b270f0b8aff2acaedcc94b77",
+      "Status": "PASS",
+      "Required": [
+        "initial-empty",
+        "initial-online"
+      ],
+      "Checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 0,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "definition_snapshot": {
+        "execution": {
+          "clients": {
+            "mode": "none",
+            "independent_mounts": false,
+            "same_filesystem": false
+          },
+          "capabilities": [
+            "cache.member.observe",
+            "cache.member.control"
+          ],
+          "cache_members": [
+            "member1"
+          ]
+        },
+        "description": "在独立测试缓存组中验证缓存成员正常停止后恢复，不要求客户端挂载。各阶段检查成员身份及状态，框架随后执行会话清理。",
+        "steps": [
+          {
+            "id": "initial-empty",
+            "description": "确认测试组初始没有成员。",
+            "checks": [
+              "initial-empty"
+            ]
+          },
+          {
+            "id": "initial-online",
+            "description": "启动成员并确认注册在线。",
+            "checks": [
+              "initial-online"
+            ]
+          },
+          {
+            "id": "after-signal",
+            "description": "验证发信号后预期的成员归属或锁定状态。",
+            "checks": [
+              "after-signal"
+            ]
+          },
+          {
+            "id": "offline",
+            "description": "等待全量成员列表中目标进入 offline。",
+            "checks": [
+              "offline"
+            ]
+          },
+          {
+            "id": "unlocked",
+            "description": "执行 unlock 并确认 locked=false。",
+            "checks": [
+              "unlocked"
+            ]
+          },
+          {
+            "id": "restarted-online",
+            "description": "重启同一成员并确认注册在线。",
+            "checks": [
+              "restarted-online"
+            ]
+          }
+        ]
+      },
+      "cache_session": {
+        "SessionID": "24058fa5886d2d2290dfb37d533d0a31",
+        "GroupName": "5ca7b02904e7fb5a5ff23a2acac792a3",
+        "Resources": null,
+        "Actions": null,
+        "Quarantined": false
+      },
+      "environment_mode": "managed",
+      "ID": "cache_node.sigterm_restart",
+      "GroupID": "cache-a",
+      "SessionID": "24058fa5886d2d2290dfb37d533d0a31",
+      "InstanceID": "27998da92098fa4fccee532206b3da18",
+      "queue_duration": 0,
+      "run_duration": 58411,
+      "concurrency_mode": "RunAlone",
+      "isolation_reason": "CacheLifecycle",
+      "case_name": "缓存成员正常停止后恢复",
+      "case_definition_version": 1,
+      "case_definition_sha256": "5eb2a19bdc80b215933682e280a025c3a087032d1a51708043bddc936d412a59",
+      "Status": "PASS",
+      "Required": [
+        "initial-empty",
+        "initial-online",
+        "after-signal",
+        "offline",
+        "unlocked",
+        "restarted-online"
+      ],
+      "Checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "after-signal",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "offline",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "unlocked",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "restarted-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 0,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "definition_snapshot": {
+        "execution": {
+          "clients": {
+            "mode": "none",
+            "independent_mounts": false,
+            "same_filesystem": false
+          },
+          "capabilities": [
+            "cache.member.observe",
+            "cache.member.control"
+          ],
+          "cache_members": [
+            "member1"
+          ]
+        },
+        "description": "在独立测试缓存组中验证配置文件启动缓存成员，不要求客户端挂载。各阶段检查成员身份及状态，框架随后执行会话清理。",
+        "steps": [
+          {
+            "id": "initial-empty",
+            "description": "确认测试组初始没有成员。",
+            "checks": [
+              "initial-empty"
+            ]
+          },
+          {
+            "id": "initial-online",
+            "description": "启动成员并确认注册在线。",
+            "checks": [
+              "initial-online"
+            ]
+          }
+        ]
+      },
+      "cache_session": {
+        "SessionID": "a27f393de19c9bddf4bba34b8b84d201",
+        "GroupName": "642aef4ab7c4f096a9b5797a9706f029",
+        "Resources": null,
+        "Actions": null,
+        "Quarantined": false
+      },
+      "environment_mode": "managed",
+      "ID": "cache_node.start_conf",
+      "GroupID": "cache-b",
+      "SessionID": "a27f393de19c9bddf4bba34b8b84d201",
+      "InstanceID": "53c106420e5a6824eccf0d138ee09209",
+      "queue_duration": 0,
+      "run_duration": 86764,
+      "concurrency_mode": "RunAlone",
+      "isolation_reason": "CacheLifecycle",
+      "case_name": "配置文件启动缓存成员",
+      "case_definition_version": 1,
+      "case_definition_sha256": "772b3d596f1e5c1afc277ae9bd375594d36f9221b270f0b8aff2acaedcc94b77",
+      "Status": "PASS",
+      "Required": [
+        "initial-empty",
+        "initial-online"
+      ],
+      "Checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 0,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "definition_snapshot": {
+        "execution": {
+          "clients": {
+            "mode": "none",
+            "independent_mounts": false,
+            "same_filesystem": false
+          },
+          "capabilities": [
+            "cache.member.observe",
+            "cache.member.control"
+          ],
+          "cache_members": [
+            "member1"
+          ]
+        },
+        "description": "在独立测试缓存组中验证缓存成员异常退出后恢复，不要求客户端挂载。各阶段检查成员身份及状态，框架随后执行会话清理。",
+        "steps": [
+          {
+            "id": "initial-empty",
+            "description": "确认测试组初始没有成员。",
+            "checks": [
+              "initial-empty"
+            ]
+          },
+          {
+            "id": "initial-online",
+            "description": "启动成员并确认注册在线。",
+            "checks": [
+              "initial-online"
+            ]
+          },
+          {
+            "id": "after-signal",
+            "description": "验证发信号后预期的成员归属或锁定状态。",
+            "checks": [
+              "after-signal"
+            ]
+          },
+          {
+            "id": "offline",
+            "description": "等待全量成员列表中目标进入 offline。",
+            "checks": [
+              "offline"
+            ]
+          },
+          {
+            "id": "unlocked",
+            "description": "执行 unlock 并确认 locked=false。",
+            "checks": [
+              "unlocked"
+            ]
+          },
+          {
+            "id": "restarted-online",
+            "description": "重启同一成员并确认注册在线。",
+            "checks": [
+              "restarted-online"
+            ]
+          }
+        ]
+      },
+      "cache_session": {
+        "SessionID": "63f8fefdcbc1c711e7f19b83890f1584",
+        "GroupName": "39676a4ddd8498cd923006a4c1345557",
+        "Resources": null,
+        "Actions": null,
+        "Quarantined": false
+      },
+      "environment_mode": "managed",
+      "ID": "cache_node.sigkill_restart",
+      "GroupID": "cache-b",
+      "SessionID": "63f8fefdcbc1c711e7f19b83890f1584",
+      "InstanceID": "55c45d8636a2a6145d681b6aa05142b3",
+      "queue_duration": 0,
+      "run_duration": 33087,
+      "concurrency_mode": "RunAlone",
+      "isolation_reason": "CacheLifecycle",
+      "case_name": "缓存成员异常退出后恢复",
+      "case_definition_version": 1,
+      "case_definition_sha256": "4d8818bd057c1a3050cf92679e4ac08b1a6603cb759e9e5bdb622dc8d42b5b1a",
+      "Status": "PASS",
+      "Required": [
+        "initial-empty",
+        "initial-online",
+        "after-signal",
+        "offline",
+        "unlocked",
+        "restarted-online"
+      ],
+      "Checks": [
+        {
+          "Key": "initial-empty",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "initial-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "after-signal",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "offline",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "unlocked",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        },
+        {
+          "Key": "restarted-online",
+          "Passed": true,
+          "Detail": "expected=true actual=true"
+        }
+      ],
+      "VerifiedBytes": 0,
+      "Errors": null,
+      "Optional": false
+    }
+  ],
+  "Groups": [
+    {
+      "resource_policies": [
+        {
+          "kind": "分布式缓存",
+          "name": "subject",
+          "source": "本次创建",
+          "target": "cache-a",
+          "scope": "case",
+          "cleanup": "框架回收；不安全状态下保留，详见资源日志"
+        }
+      ],
+      "execution_start_offset": 44551,
+      "execution_end_offset": 1469758,
+      "scheduling": {
+        "resource_claims": [
+          "cache-member:127.0.0.1:51351",
+          "cache-slot:resource-concurrency-test:node-a",
+          "port:51351",
+          "work-root:/var/tmp/dingofs-concurrency-example/cache-a"
+        ]
+      },
+      "queue_duration": 5810,
+      "GroupID": "cache-a",
+      "SessionID": "bd8e1deb99bb908639c2e5ea7e362fa4",
+      "State": "Closed",
+      "PrepareCount": 2,
+      "CloseCount": 2,
+      "RestartCount": 0,
+      "Jobs": 1,
+      "PeakJobs": 1,
+      "wall_duration": 1387360,
+      "ResourceJournal": "",
+      "Errors": null
+    },
+    {
+      "resource_policies": [
+        {
+          "kind": "分布式缓存",
+          "name": "subject",
+          "source": "本次创建",
+          "target": "cache-b",
+          "scope": "case",
+          "cleanup": "框架回收；不安全状态下保留，详见资源日志"
+        }
+      ],
+      "execution_start_offset": 34511,
+      "execution_end_offset": 924288,
+      "scheduling": {
+        "resource_claims": [
+          "cache-member:127.0.0.1:51352",
+          "cache-slot:resource-concurrency-test:node-b",
+          "port:51352",
+          "work-root:/var/tmp/dingofs-concurrency-example/cache-b"
+        ]
+      },
+      "queue_duration": 18020,
+      "GroupID": "cache-b",
+      "SessionID": "707ca59aa42dbe8e8169740edff7d0bb",
+      "State": "Closed",
+      "PrepareCount": 2,
+      "CloseCount": 2,
+      "RestartCount": 0,
+      "Jobs": 1,
+      "PeakJobs": 1,
+      "wall_duration": 861694,
+      "ResourceJournal": "",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "filesystem_control_requested": "false",
+    "kind": "cache-only",
+    "output": "/mnt/disk3/sun-ai/go-auto/internal/runner/output/8fc876ffe420031e2d68c28822340b8a",
+    "timeout": "10s"
+  }
+}

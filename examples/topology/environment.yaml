@@ -1,0 +1,33 @@
+# 职责：声明跨主机 Attached/Managed 客户端和远端 helper 所需资源。
+# 非职责：不部署远端程序、不验证 SSH 和挂载可达性。
+# 跨主机资源清单，通过 --environment 与 examples/topology/suite.yaml 配对。
+# 替换 SSH 地址和程序路径；各节点需能访问同一文件系统并安装匹配版本的 helper。
+# Attached 使用已有挂载，Managed 使用主机声明的程序和工作目录。
+environment:
+  mode: attached
+  driver: dingofs
+  filesystem: {mode: existing, name: testfs}
+  mds: [127.0.0.1:6700]
+  dingo_binary: /opt/dingofs/dingo
+  clients:
+    # 同一端口可用于不同主机，但当前跨 Group 调度仍会保守地串行处理。
+    instances:
+      client1: {host: node-a, mount: /mnt/testfs, dummy_server_port: 11135}
+      client2: {host: node-b, mount: /mnt/testfs, dummy_server_port: 11135}
+      client3: {host: node-c, mount: /mnt/testfs, dummy_server_port: 11135}
+  hosts:
+    node-a:
+      address: tester@node-a.example
+      remote_helper: /opt/dingofs-test-runner
+      client_binary: /opt/dingo-client
+      work_root: /var/tmp/dingofs-test
+    node-b:
+      address: tester@node-b.example
+      remote_helper: /opt/dingofs-test-runner
+      client_binary: /opt/dingo-client
+      work_root: /var/tmp/dingofs-test
+    node-c:
+      address: tester@node-c.example
+      remote_helper: /opt/dingofs-test-runner
+      client_binary: /opt/dingo-client
+      work_root: /var/tmp/dingofs-test

@@ -1,0 +1,15 @@
+# Owned client restart and crash recovery
+
+用户确认继续上一步恢复测试，延续直接执行授权。只操作专用客户端，不故障共享MDS、缓存、S3或既有挂载。
+
+第一阶段：沿用已有managed remount场景，四模式验证fsync+close后正常重挂载。writeback分为stage排空后的fresh cache远端持久性与reuse writer cache的stage重启恢复，不将本地stage成功当成远端持久化。
+
+第二阶段：专用单writer在fsync+close、close-only、write FD未关闭三种边界SIGKILL；用原writer缓存重启writer、以fresh cache启动reader。每模式三样本，共12。采用16MiB独立确定性payload，崩溃前没有reader基线读取或额外fsync；.owner标记在payload之前fsync关闭。fsync已确认样本严格要求完整内容、长度、EOF和元数据大小；close-only与未完成发布仅诊断性记录恢复内容/缺失/错误，不强加未声明的持久性保证。
+
+使用现有协议17/r15 helper完成原始帧操作，write未完成状态Final=false，绝不在kill前隐式关闭或fsync。kill后才终止持有FD的本轮helper；正常闭合状态可以先关闭保留namespace的helper，不触发payload再写。fault进程必须匹配PID、boot/start token、exe、任务作用域和mount身份；绝不广泛pkill。保留原writer cache inode/path证明reuse，恢复reader fresh cache。
+
+writeback记录cut前stage及重启后stage清零；无非零stage不声称待上传块被实际恢复。回收使用已有所有权marker与精确文件manifest验证。诊断样本可用观测到的摘要做清理授权，但不得用它作预期数据或判为PASS；严格fsync样本以独立oracle回收，不匹配时保留DFS数据与stage证据。
+
+沿用d7cd候选与0be测试器，无须修改应用协议、产品源码或共享部署。编排脚本及配置先静态校验/局部协议验证和独立审查。所有成功、失败、未覆盖、清理异常独立记录。保持10s首次观测门禁；stage恢复有界2min单独记录，不伪装成首次CTO10s。
+
+Implementation rulings: 正常CLI五实例之外补四个mtime/EOF正常探针，所有客户端stop明确--no-kill。允许Linux复用MountID，使用旧挂载消失+新进程+新路径证明替换。writeback三样本证明残留stage加载/清空，不推断cut时S3对象缺失。先期控制器ERROR单独留档并原oracle补验，不覆盖正式r2结果。

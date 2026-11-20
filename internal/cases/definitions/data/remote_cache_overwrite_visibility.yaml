@@ -1,0 +1,22 @@
+version: 1
+id: data.remote_cache_overwrite_visibility
+name: 远程缓存读端覆盖写可见性
+description: 验证独立远程缓存 reader 在 writer 覆盖写后看到完整新版本，并获得远程缓存路径证据。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, remote-cache, overwrite, visibility]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: version-one
+    description: 发布 v1 并由 reader 读取。
+    checks: [write-complete/v1, reader-converged/v1, reader-length/v1, reader-content/v1]
+  - id: version-two
+    description: 覆盖为 v2，由 reader 在一致性契约窗口内核对完整内容与长度。
+    checks: [write-complete/v2, reader-converged/v2, reader-length/v2, reader-content/v2]
+  - id: measure
+    description: 直接读取 v2 并验证远程缓存路径。
+    checks: [cache-read-length, cache-read-content, cache-path]
+  - id: cleanup
+    description: 删除文件并由 reader 确认不可见。
+    checks: [reader-delete-converged, reader-deleted]
+limitations: [writer 当前不要求使用同一个远程缓存组。]

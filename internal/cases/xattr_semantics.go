@@ -1,0 +1,276 @@
+package cases
+
+import (
+	"context"
+	"dingofs-test/internal/check"
+	"fmt"
+	"slices"
+	"syscall"
+)
+
+const (
+	xattrCreate  = 1
+	xattrReplace = 2
+)
+
+func xattrClient(c *CaseContext) (XattrClient, error) {
+	if c == nil || c.Client == nil || c.Checks == nil {
+		return nil, fmt.Errorf("client and checks required")
+	}
+	x, ok := c.Client.(XattrClient)
+	if !ok {
+		return nil, fmt.Errorf("client lacks xattr capability")
+	}
+	return x, nil
+}
+
+func createXattrFile(ctx context.Context, c *CaseContext, checkKey string) error {
+	r, err := c.Client.WriteFile(ctx, "payload", []byte("xattr-payload"))
+	if err = operation("create xattr file", r, err); err != nil {
+		return err
+	}
+	return c.Checks.Bool(checkKey, true, true)
+}
+
+func XattrCrossClientVisibility(ctx context.Context, c *CaseContext) error {
+	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
+		return fmt.Errorf("writer, reader and checks required")
+	}
+	writer, ok := c.Client.(XattrClient)
+	if !ok {
+		return fmt.Errorf("writer lacks xattr capability")
+	}
+	reader, ok := c.Reader.(XattrClient)
+	if !ok {
+		return fmt.Errorf("reader lacks xattr capability")
+	}
+	name, key := c.paramString("filename", "payload"), c.paramString("key", "user.test")
+	written, err := c.Client.WriteFile(ctx, name, []byte("xattr-payload"))
+	if err = operation("create xattr file", written, err); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("file-created", true, true); err != nil {
+		return err
+	}
+	for index, value := range [][]byte{[]byte("version-one"), []byte("version-two")} {
+		result, e := writer.SetXattr(ctx, name, key, value, 0)
+		if err = operation("set xattr", result, e); err != nil {
+			return err
+		}
+		setKey, readKey := "xattr-set", "reader-value"
+		if index == 1 {
+			setKey, readKey = "xattr-updated", "reader-updated"
+		}
+		if err = c.Checks.Bool(setKey, true, true); err != nil {
+			return err
+		}
+		if barrierErr := finalConsistencyBarrier(ctx, c, "xattr_semantics"); barrierErr != nil {
+			return barrierErr
+		}
+		got, result, e := reader.GetXattr(ctx, name, key)
+		if err = operation("reader get xattr", result, e); err != nil {
+			return err
+		}
+		if err = c.Checks.Content(readKey, value, got); err != nil {
+			return err
+		}
+	}
+	result, e := writer.RemoveXattr(ctx, name, key)
+	if err = operation("remove xattr", result, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("xattr-removed", true, true); err != nil {
+		return err
+	}
+	if barrierErr := finalConsistencyBarrier(ctx, c, "xattr_semantics"); barrierErr != nil {
+		return barrierErr
+	}
+	_, result, e = reader.GetXattr(ctx, name, key)
+	if e != nil {
+		return e
+	}
+	return c.Checks.Errno("reader-removed", int(syscall.ENODATA), result.Errno)
+}
+
+func XattrLifecycleMatrix(ctx context.Context, c *CaseContext) error {
+	x, err := xattrClient(c)
+	if err != nil {
+		return err
+	}
+	if err = createXattrFile(ctx, c, "file-created"); err != nil {
+		return err
+	}
+	key := "user.lifecycle"
+	r, e := x.SetXattr(ctx, "payload", key, []byte("one"), xattrCreate)
+	if err = operation("create xattr", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("create", true, true); err != nil {
+		return err
+	}
+	value, r, e := x.GetXattr(ctx, "payload", key)
+	if err = operation("get created xattr", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Content("create-visible", []byte("one"), value); err != nil {
+		return err
+	}
+	r, e = x.SetXattr(ctx, "payload", key, []byte("two"), xattrReplace)
+	if err = operation("replace xattr", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("replace", true, true); err != nil {
+		return err
+	}
+	value, r, e = x.GetXattr(ctx, "payload", key)
+	if err = operation("get replaced xattr", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Content("replace-visible", []byte("two"), value); err != nil {
+		return err
+	}
+	names, r, e := x.ListXattr(ctx, "payload")
+	if err = operation("list xattrs", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("listed", true, slices.Contains(names, key)); err != nil {
+		return err
+	}
+	r, e = x.RemoveXattr(ctx, "payload", key)
+	if err = operation("remove xattr", r, e); err != nil {
+		return err
+	}
+	_, r, e = x.GetXattr(ctx, "payload", key)
+	if e != nil {
+		return e
+	}
+	return c.Checks.Errno("removed", int(syscall.ENODATA), r.Errno)
+}
+
+func XattrNamespaceMutationMatrix(ctx context.Context, c *CaseContext) error {
+	x, err := xattrClient(c)
+	if err != nil {
+		return err
+	}
+	if err = createXattrFile(ctx, c, "file-created"); err != nil {
+		return err
+	}
+	keys := []string{"user.alpha", "user.middle", "user.omega"}
+	for i, key := range keys {
+		r, e := x.SetXattr(ctx, "payload", key, []byte{byte('a' + i)}, 0)
+		if err = operation("create namespace xattr", r, e); err != nil {
+			return err
+		}
+	}
+	if err = c.Checks.Bool("keys-created", true, true); err != nil {
+		return err
+	}
+	names, r, e := x.ListXattr(ctx, "payload")
+	if err = operation("list namespace xattrs", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("keys-listed", true, slices.Equal(names, keys)); err != nil {
+		return err
+	}
+	r, e = x.SetXattr(ctx, "payload", keys[1], []byte("updated"), xattrReplace)
+	if err = operation("update middle xattr", r, e); err != nil {
+		return err
+	}
+	value, r, e := x.GetXattr(ctx, "payload", keys[1])
+	if err = operation("read middle xattr", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Content("middle-updated", []byte("updated"), value); err != nil {
+		return err
+	}
+	r, e = x.RemoveXattr(ctx, "payload", keys[0])
+	if err = operation("remove edge xattr", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("edge-removed", true, true); err != nil {
+		return err
+	}
+	names, r, e = x.ListXattr(ctx, "payload")
+	if err = operation("list final xattrs", r, e); err != nil {
+		return err
+	}
+	return c.Checks.Bool("final-list", true, slices.Equal(names, keys[1:]))
+}
+
+func XattrUnlinkRecreateIsolation(ctx context.Context, c *CaseContext) error {
+	x, err := xattrClient(c)
+	if err != nil {
+		return err
+	}
+	if err = createXattrFile(ctx, c, "old-created"); err != nil {
+		return err
+	}
+	key := "user.generation"
+	r, e := x.SetXattr(ctx, "payload", key, []byte("old"), 0)
+	if err = operation("set old xattr", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("old-value", true, true); err != nil {
+		return err
+	}
+	r, e = c.Client.Remove(ctx, "payload")
+	if err = operation("unlink old file", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("unlinked", true, true); err != nil {
+		return err
+	}
+	r, e = c.Client.WriteFile(ctx, "payload", []byte("new-generation"))
+	if err = operation("recreate file", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("recreated", true, true); err != nil {
+		return err
+	}
+	_, r, e = x.GetXattr(ctx, "payload", key)
+	if e != nil {
+		return e
+	}
+	if err = c.Checks.Errno("old-xattr-absent", int(syscall.ENODATA), r.Errno); err != nil {
+		return err
+	}
+	r, e = x.SetXattr(ctx, "payload", key, []byte("new"), xattrCreate)
+	if err = operation("set new xattr", r, e); err != nil {
+		return err
+	}
+	value, r, e := x.GetXattr(ctx, "payload", key)
+	if err = operation("get new xattr", r, e); err != nil {
+		return err
+	}
+	return c.Checks.Content("new-value", []byte("new"), value)
+}
+
+func XattrLargeValueBoundary(ctx context.Context, c *CaseContext) error {
+	x, err := xattrClient(c)
+	if err != nil {
+		return err
+	}
+	if err = createXattrFile(ctx, c, "file-created"); err != nil {
+		return err
+	}
+	size := c.paramSize("value_size", 65535)
+	if size < 1 || size > 65535 {
+		return fmt.Errorf("invalid value_size %d", size)
+	}
+	value, err := check.Payload(c.Seed, "large-xattr", 1, 0, size)
+	if err != nil {
+		return err
+	}
+	r, e := x.SetXattr(ctx, "payload", "user.large", value, 0)
+	if err = operation("set large xattr", r, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("large-set", true, true); err != nil {
+		return err
+	}
+	actual, r, e := x.GetXattr(ctx, "payload", "user.large")
+	if err = operation("get large xattr", r, e); err != nil {
+		return err
+	}
+	return c.Checks.Content("large-content", value, actual)
+}

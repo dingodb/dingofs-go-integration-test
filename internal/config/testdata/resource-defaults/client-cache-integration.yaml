@@ -1,0 +1,290 @@
+# 客户端与分布式缓存集成测试：验证实际读写链路、缓存命中及故障处理。
+# CI baseline: writeback flush remains diagnostic until backend completion is observable.
+version: 3
+profiles:
+  joint-fill:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: subject
+    vfs_data_writeback: false
+    fill_group_cache: true
+  joint-lazy:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: subject
+    vfs_data_writeback: false
+    fill_group_cache: false
+  joint-writeback:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: subject
+    vfs_data_writeback: true
+    fill_group_cache: true
+    vfs_data_writeback_suffix: ''
+  joint:remote:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    fill_group_cache: true
+    vfs_data_writeback: false
+    cache_group_ref: subject
+groups:
+  joint-fill-write-read:
+    mode: managed
+    clients:
+      client:
+        binding: alpha
+        profile: joint-fill
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.joint_remote_fill_write_read
+  joint-lazy-fill-read:
+    mode: managed
+    clients:
+      client:
+        binding: alpha
+        profile: joint-lazy
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.joint_remote_lazy_fill_read
+  joint-repeated-hit:
+    mode: managed
+    clients:
+      client:
+        binding: alpha
+        profile: joint-fill
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.joint_remote_repeated_hit
+  joint-direct-read:
+    mode: managed
+    clients:
+      client:
+        binding: alpha
+        profile: joint-fill
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.joint_remote_direct_read
+  joint-remount-persistence:
+    mode: managed
+    clients:
+      client:
+        binding: alpha
+        profile: joint-fill
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.joint_remote_remount_persistence
+  joint-writeback-flush:
+    mode: managed
+    clients:
+      client:
+        binding: alpha
+        profile: joint-writeback
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.joint_remote_writeback_flush
+  joint-overwrite-refresh:
+    mode: managed
+    clients:
+      client:
+        binding: alpha
+        profile: joint-fill
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.joint_remote_overwrite_refresh
+  joint-truncate-refresh:
+    mode: managed
+    clients:
+      client:
+        binding: alpha
+        profile: joint-fill
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.joint_remote_truncate_refresh
+  joint-rename-visibility:
+    mode: managed
+    clients:
+      client:
+        binding: alpha
+        profile: joint-fill
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.joint_remote_rename_visibility
+  joint-delete-recreate:
+    mode: managed
+    clients:
+      client:
+        binding: alpha
+        profile: joint-fill
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.joint_remote_delete_recreate
+  member-outage:
+    clients:
+      client:
+        binding: alpha
+        profile: joint:remote
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.member_outage_read
+    mode: managed
+  member-outage-overwrite:
+    clients:
+      writer:
+        binding: alpha
+        profile: joint:remote
+      reader:
+        binding: beta
+        profile: joint:remote
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    cases:
+    - cache.member_outage_overwrite_visibility
+    mode: managed
+suites:
+  baseline:
+    groups:
+    - joint-fill-write-read
+    - joint-lazy-fill-read
+    - joint-repeated-hit
+    - joint-direct-read
+    - joint-remount-persistence
+    - joint-overwrite-refresh
+    - joint-truncate-refresh
+    - joint-rename-visibility
+    - joint-delete-recreate
+    - member-outage
+    - member-outage-overwrite
+  diagnostic:
+    groups:
+    - joint-writeback-flush
+  all:
+    groups:
+    - joint-fill-write-read
+    - joint-lazy-fill-read
+    - joint-repeated-hit
+    - joint-direct-read
+    - joint-remount-persistence
+    - joint-writeback-flush
+    - joint-overwrite-refresh
+    - joint-truncate-refresh
+    - joint-rename-visibility
+    - joint-delete-recreate
+    - member-outage
+    - member-outage-overwrite
+run:
+  timeout: 30m
+  jobs: 1
+  group_jobs: 1

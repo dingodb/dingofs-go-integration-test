@@ -1,0 +1,14 @@
+version: 1
+id: metadata.readdir_stat_manifest_consistency
+name: readdir stat manifest 一致性
+description: 目录项集合、逐项 inode 元数据与跨客户端 manifest 必须一致。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [inode-attr, dentry-namespace, readdir]
+tags: [multi-client, readdir, manifest]
+parameters: {}
+steps:
+  - id: observe
+    description: 创建固定目录集并比较三种观察结果。
+    checks: [exact-set, stat-identities, manifest-match]
+limitations: [固定小规模目录集，不测并发变更。]

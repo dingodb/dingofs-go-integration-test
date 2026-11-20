@@ -1,0 +1,27 @@
+version: 1
+id: data.close_to_open_extend_visibility
+name: 10-second final consistency extend publication
+description: Warm previous content, perform real in-place extend, verify reader open at the 10-second boundary after close-only and fsync+close. 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr]
+tags: [multi-client, final-consistency, extend, fsync, metadata]
+parameters: {filename: payload, version_sizes: "262144,1048576,2097152"}
+design: {final_consistency_boundary: 10s}
+steps:
+  - id: v1
+    boundary: close-returned
+    description: Publish generation 1, then verify the boundary fresh-open full-file digest before stat, exact length, mtime and EOF; validate the final state at 10 seconds. Intermediate mismatches do not fail.
+    checks: [publish-bytes/v1, writer-size/v1, first-open/v1, content/v1, metadata/v1, eof/v1, read/v1, stable/v1]
+  - id: v2
+    boundary: close-returned
+    description: Publish generation 2, then verify the boundary fresh-open full-file digest before stat, exact length, mtime and EOF; validate the final state at 10 seconds. Intermediate mismatches do not fail.
+    checks: [publish-bytes/v2, writer-size/v2, first-open/v2, content/v2, metadata/v2, eof/v2, read/v2, stable/v2]
+  - id: v3
+    boundary: fsync-and-close-returned
+    description: Publish generation 3, then verify the boundary fresh-open full-file digest before stat, exact length, mtime and EOF; validate the final state at 10 seconds. Intermediate mismatches do not fail.
+    checks: [publish-bytes/v3, writer-size/v3, first-open/v3, content/v3, metadata/v3, eof/v3, read/v3, stable/v3]
+limitations:
+  - All cross-client observations use the 10-second final consistency boundary; this is not strict CTO.
+  - Full digest uses buffered read and does not prove any particular cache hit.
+  - Final boundary samples and read/stat/EOF are not an atomic snapshot; no crash durability guarantee.

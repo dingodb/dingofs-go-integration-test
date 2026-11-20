@@ -1,0 +1,35 @@
+# 40 集群同主机双客户端拓扑：用于 mount_subdir 等要求两个客户端位于同一主机的场景。
+environment:
+  id: cluster40
+  mode: managed
+  driver: dingofs
+  filesystem:
+    mode: existing
+    name: dingofs-main-auto
+    timeout: 60s
+  mds:
+  - 10.220.32.42:26900
+  hosts:
+    node40:
+      address: dingofs@10.220.32.40
+      ssh_password: "dingofs123"
+      ssh_port: 22
+      ssh_connect_timeout: 8s
+  clients:
+    settings:
+      binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+      work_root: /home/dingofs/dingofs-test/work
+      runtime:
+        ports:
+          range: [12000, 12100]
+      lifecycle:
+        health_timeout: 60s
+        unmount_timeout: 10s
+        stop_timeout: 30s
+        cleanup_timeout: 5m
+    instances:
+      client1:
+        host: node40
+      client2:
+        host: node40
+  dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo

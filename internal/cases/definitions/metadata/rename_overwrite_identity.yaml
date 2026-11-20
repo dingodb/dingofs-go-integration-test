@@ -1,0 +1,14 @@
+version: 1
+id: metadata.rename_overwrite_identity
+name: rename 覆盖 inode 身份
+description: 原子覆盖后目标路径必须指向源 inode，不能继续暴露旧目标 inode。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [inode-attr, dentry-namespace]
+tags: [multi-client, rename, inode]
+parameters: {}
+steps:
+  - id: observe
+    description: 创建两个文件并执行 rename replace。
+    checks: [source-identity, old-target-gone]
+limitations: [仅覆盖正常完成的原子替换。]

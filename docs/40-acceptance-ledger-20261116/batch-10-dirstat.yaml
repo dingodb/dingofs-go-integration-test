@@ -1,0 +1,8 @@
+version: 3
+profile_files: [../../profiles/client-cache-modes.yaml]
+groups:
+  dirstat-control:
+    cases: [dirstat.basic_delta_matrix, dirstat.rename_accounting, dirstat.recursive_reconcile]
+    clients: {client1: {profile: cache-mode-no-cache-stage-off}}
+suites: {dirstat: {groups: [dirstat-control]}}
+run: {output: docs/40-acceptance-ledger-20261116/batch-10-dirstat-results, timeout: 60m, seed: 1, jobs: 1, group_jobs: 1}

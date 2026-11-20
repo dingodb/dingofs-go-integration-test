@@ -1,0 +1,17 @@
+version: 3
+profile_files: [../../../profiles/client-cache-modes.yaml]
+groups:
+  rsync-incremental:
+    cases: [metadata.rsync_incremental]
+    clients:
+      client1: {profile: cache-mode-no-cache-stage-off}
+      client2: {profile: cache-mode-no-cache-stage-off}
+  rsync-small-file-dataset:
+    cases: [metadata.rsync_small_file_dataset]
+    clients:
+      client1: {profile: cache-mode-no-cache-stage-off}
+      client2: {profile: cache-mode-no-cache-stage-off}
+suites:
+  rsync-regression:
+    groups: [rsync-incremental, rsync-small-file-dataset]
+run: {output: output/rsync-regression, timeout: 5m, seed: 1, jobs: 1, group_jobs: 1}

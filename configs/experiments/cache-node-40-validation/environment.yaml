@@ -1,0 +1,28 @@
+version: 1
+# 40-dingofs isolated cache-node validation, all three slots on node 40.
+# 使用已部署的 MDS，不配置客户端，不借用或修改现有缓存服务。
+environment:
+  driver: dingofs
+  mds: [10.220.32.42:26900]
+  remote_cache:
+    isolated_pools:
+      member-tests:
+        cluster_id: 40-dingofs
+        dingo_binary: /home/dingofs/.dingo/bin/dingo
+        group_prefix: go-auto-cache-node-20261109
+        nodes:
+          slot1:
+            binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
+            work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot1
+            listen_ip: 10.220.32.40
+            listen_port: 51231
+          slot2:
+            binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
+            work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot2
+            listen_ip: 10.220.32.40
+            listen_port: 51232
+          slot3:
+            binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
+            work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot3
+            listen_ip: 10.220.32.40
+            listen_port: 51233

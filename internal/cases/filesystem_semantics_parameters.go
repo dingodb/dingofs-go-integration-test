@@ -1,0 +1,73 @@
+package cases
+
+import (
+	"dingofs-test/internal/drivers/posix"
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+func validateFilesystemSemanticsParameters(d CaseDefinition) (bool, error) {
+	switch d.ID {
+	case "quota.fs_capacity_boundary", "quota.fs_inode_boundary", "quota.subdir_capacity_inode_matrix", "quota.mutation_reclaim_matrix", "quota.cross_directory_move_accounting", "dirstat.basic_delta_matrix", "dirstat.rename_accounting", "dirstat.recursive_reconcile", "warmup.directory_filelist_matrix", "trash.delete_restore_integrity":
+		return true, validateParameterKeys(d)
+	case "mount_subdir.bidirectional_visibility", "mount_subdir.remount_persistence", "mount_subdir.nested_mapping", "mount_subdir.rename_boundary_visibility":
+		if err := validateParameterKeys(d, "subdir", "version_size"); err != nil {
+			return true, err
+		}
+		if !posix.SafeRelativePath(d.Parameters["subdir"]) {
+			return true, fmt.Errorf("invalid safe relative subdir")
+		}
+		size, err := parseParameterSize(d.Parameters["version_size"])
+		if err != nil || size < 1 || size > 16<<20 {
+			return true, fmt.Errorf("version_size must be in 1B..16MiB")
+		}
+		return true, nil
+	case "metadata.cross_client_manifest_10k":
+		if err := validateParameterKeys(d, "directory", "entry_count"); err != nil {
+			return true, err
+		}
+		if err := validateParameterName(d.Parameters["directory"]); err != nil {
+			return true, err
+		}
+		count, err := strconv.Atoi(d.Parameters["entry_count"])
+		if err != nil || count < 1 || count > 10000 {
+			return true, fmt.Errorf("entry_count must be in 1..10000")
+		}
+		return true, nil
+	case "data.hardlink_inode_coherence":
+		if err := validateParameterKeys(d, "version_size"); err != nil {
+			return true, err
+		}
+		size, err := parseParameterSize(d.Parameters["version_size"])
+		if err != nil || size < 1 || size > 16<<20 {
+			return true, fmt.Errorf("version_size must be in 1B..16MiB")
+		}
+		return true, nil
+	case "data.symlink_semantics", "xattr.lifecycle_matrix", "xattr.namespace_mutation_matrix", "xattr.unlink_recreate_isolation", "xattr.rename_preservation", "xattr.cross_directory_move_preservation", "xattr.truncate_preservation", "xattr.hardlink_inode_sharing":
+		return true, validateParameterKeys(d)
+	case "xattr.cross_client_visibility":
+		if err := validateParameterKeys(d, "filename", "key"); err != nil {
+			return true, err
+		}
+		if err := validateParameterName(d.Parameters["filename"]); err != nil {
+			return true, err
+		}
+		key := d.Parameters["key"]
+		if !strings.HasPrefix(key, "user.") || len(key) <= len("user.") || len(key) > 255 {
+			return true, fmt.Errorf("invalid user xattr key")
+		}
+		return true, nil
+	case "xattr.large_value_boundary":
+		if err := validateParameterKeys(d, "value_size"); err != nil {
+			return true, err
+		}
+		size, err := parseParameterSize(d.Parameters["value_size"])
+		if err != nil || size < 1 || size > 65535 {
+			return true, fmt.Errorf("value_size must be in 1..65535 bytes")
+		}
+		return true, nil
+	default:
+		return false, nil
+	}
+}

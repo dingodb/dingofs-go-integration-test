@@ -1,0 +1,21 @@
+version: 1
+id: cache_node.member_leave
+name: 缓存成员单独离组
+description: 在独立测试缓存组中验证缓存成员单独离组，不要求客户端挂载。各阶段检查成员身份及状态，框架随后执行会话清理。
+category: cache-node
+run_level: regression
+tags: [cache-node, isolated, lifecycle]
+steps:
+  - id: initial-empty
+    description: 确认测试组初始没有成员。
+    checks: [initial-empty]
+  - id: two-online
+    description: 启动两个成员，检查身份、成员数及在线状态。
+    checks: [two-online]
+  - id: left-group
+    description: 仅执行 leave，验证目标不在组内且另一成员仍在线。
+    checks: [left-group]
+limitations:
+  - 不验证客户端读写或回源行为。
+  - 状态契约为 online=1、offline=3；不适配未知服务端状态语义。
+  - 不追加 kill 掩盖心跳重新入组；只验证观察到离组，不证明成员永久不再加入。

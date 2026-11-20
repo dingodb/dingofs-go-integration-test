@@ -1,0 +1,15 @@
+.F
+======================================================================
+FAIL: test_render_pins_inputs_and_refuses_overwrite (test_render_ci_environment.RenderCIEnvironmentTest.test_render_pins_inputs_and_refuses_overwrite)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/disk3/sun-ai/go-auto/tools/test_render_ci_environment.py", line 18, in test_render_pins_inputs_and_refuses_overwrite
+    self.assertEqual(run.returncode, 0, run.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 0 : /home/sunjj/miniforge3/bin/python3: can't open file '/mnt/disk3/sun-ai/go-auto/tools/render_ci_environment.py': [Errno 2] No such file or directory
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.119s
+
+FAILED (failures=1)

@@ -1,0 +1,8 @@
+version: 2
+selections:
+  - config: ../suites/attached/16-tikv.yaml
+    environment: ../environments/16-tikv.yaml
+    suite: attached-regression
+  - config: ../suites/managed/16-tikv.yaml
+    environment: ../environments/16-tikv-managed.yaml
+    suite: managed-regression

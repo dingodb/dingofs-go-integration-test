@@ -1,0 +1,48 @@
+version: 1
+profiles:
+  split-wb-attr:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: true
+    fuse_attr_cache_timeout_s: 0
+  split-wb-entry:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: true
+    fuse_entry_cache_timeout_s: 0
+  split-wb-readdir:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: true
+    fuse_enable_readdir_cache: false
+  split-remote-fuse-inode:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: true
+    vfs_data_writeback: false
+    fuse_attr_cache_timeout_s: 0
+    fuse_entry_cache_timeout_s: 0
+    fuse_enable_readdir_cache: false
+    vfs_meta_inode_attr_ttl_s: 0
+  split-remote-fuse-dentry:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: true
+    vfs_data_writeback: false
+    fuse_attr_cache_timeout_s: 0
+    fuse_entry_cache_timeout_s: 0
+    fuse_enable_readdir_cache: false
+    vfs_meta_dentry_cache_ttl_s: 0

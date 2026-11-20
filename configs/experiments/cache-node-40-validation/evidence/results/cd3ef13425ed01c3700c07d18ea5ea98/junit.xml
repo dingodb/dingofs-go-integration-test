@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="DingoFSTest" tests="9" failures="0" errors="9" skipped="0">
+  <testcase name="cache_node.start_conf" classname="member-lifecycle">
+    <error message="ERROR">start member1: cache member identity or health field missing</error>
+  </testcase>
+  <testcase name="cache_node.member_list" classname="member-lifecycle">
+    <error message="ERROR">cache case failed: start member1: cache member identity or health field missing</error>
+  </testcase>
+  <testcase name="cache_node.member_weight" classname="member-lifecycle">
+    <error message="ERROR">cache case failed: start member1: cache member identity or health field missing</error>
+  </testcase>
+  <testcase name="cache_node.member_unlock" classname="member-lifecycle">
+    <error message="ERROR">cache case failed: start member1: cache member identity or health field missing</error>
+  </testcase>
+  <testcase name="cache_node.member_leave" classname="member-lifecycle">
+    <error message="ERROR">cache case failed: start member1: cache member identity or health field missing</error>
+  </testcase>
+  <testcase name="cache_node.member_delete" classname="member-lifecycle">
+    <error message="ERROR">cache case failed: start member1: cache member identity or health field missing</error>
+  </testcase>
+  <testcase name="cache_node.sigterm_restart" classname="member-lifecycle">
+    <error message="ERROR">cache case failed: start member1: cache member identity or health field missing</error>
+  </testcase>
+  <testcase name="cache_node.sigkill_restart" classname="member-lifecycle">
+    <error message="ERROR">cache case failed: start member1: cache member identity or health field missing</error>
+  </testcase>
+  <testcase name="infrastructure">
+    <error type="infrastructure" message="run infrastructure failure">start member1: cache member identity or health field missing</error>
+  </testcase>
+</testsuite>

@@ -1,0 +1,16 @@
+version: 1
+id: mount_subdir.remount_persistence
+name: 子目录挂载重挂载持久性
+description: 全量挂载发布数据后重启托管挂载，子目录视图仍读取相同内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, subdir-mount, remount]
+parameters: {subdir: scope, version_size: 4KiB}
+steps:
+  - id: publish
+    description: 发布并在重挂载前读取。
+    checks: [published, before-remount]
+  - id: remount
+    description: 重启挂载后10 秒边界读取验证持久性。
+    checks: [remounted, after-remount]
+limitations: [当前重挂载流程重启同组客户端。]

@@ -1,0 +1,16 @@
+version: 1
+id: fs.smoke
+name: 基本文件读写
+description: 验证单客户端能够写入、完整读取并删除一个确定性数据文件。
+category: filesystem-function
+run_level: smoke
+tags: [single-client, read-write, delete]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: publish
+    description: 写入并读取确定性的 v1 内容，检查写入字节数、读取长度和完整内容。
+    checks: [write-complete/v1, length/v1, content/v1]
+  - id: cleanup
+    description: 删除文件并确认路径不存在。
+    checks: [deleted]
+limitations: [不证明跨客户端可见性或持久性。]

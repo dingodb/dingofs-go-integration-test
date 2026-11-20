@@ -1,0 +1,16 @@
+version: 1
+id: mount_subdir.bidirectional_visibility
+name: 子目录挂载双向可见性
+description: 全量挂载与子目录挂载双向创建、覆盖和删除均应立即映射到同一命名空间。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+tags: [multi-client, subdir-mount, visibility]
+parameters: {subdir: scope, version_size: 4KiB}
+steps:
+  - id: forward
+    description: 全量挂载写入，子目录挂载读取并观察覆盖。
+    checks: [full-created, sub-read, full-overwrite, sub-overwrite-read]
+  - id: reverse
+    description: 子目录挂载写入和删除，全量挂载观察。
+    checks: [sub-created, full-read, sub-removed, full-absent]
+limitations: [不覆盖并发冲突。]

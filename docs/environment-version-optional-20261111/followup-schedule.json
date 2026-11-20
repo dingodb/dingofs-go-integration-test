@@ -1,0 +1,13 @@
+{
+  "environment_change_completed_at": "2026-11-11T11:01:14.433082+00:00",
+  "baseline_work_not_before": "2026-11-11T12:01:14.433082+00:00",
+  "status": "complete",
+  "scope": [
+    "full regression and race checks",
+    "frozen binary cluster40 joint suite acceptance",
+    "CI entry and evidence"
+  ],
+  "finished_at": "2026-11-11T12:53:33.777198+00:00",
+  "final_run_id": "464c2568502b2ddaa5a0d0f518c433c8",
+  "result": "11 baseline PASS; diagnostic INCONCLUSIVE; resources clean"
+}

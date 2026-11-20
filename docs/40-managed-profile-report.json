@@ -1,0 +1,223 @@
+{
+  "SchemaVersion": 1,
+  "RunID": "dff09aa8945cf93848a7ac87982e310d",
+  "Seed": 1,
+  "Cases": [
+    {
+      "ID": "fs.smoke",
+      "GroupID": "local-read-off",
+      "SessionID": "ac99da682433f3bf6228f096383d697f",
+      "InstanceID": "b85cef16bf534f6283b1b8838dfc970c",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 65536,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "data.overwrite",
+      "GroupID": "local-read-off",
+      "SessionID": "ac99da682433f3bf6228f096383d697f",
+      "InstanceID": "b9cd1d2c6e699c9afaba0727b72f6c0d",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "write-complete/v2",
+        "length/v2",
+        "content/v2",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "fs.smoke",
+      "GroupID": "local-read-on",
+      "SessionID": "6c37f8c8483894a926105501e5ec0144",
+      "InstanceID": "c1c664d6f92a697273ccc4461ee475cc",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 65536,
+      "Errors": null,
+      "Optional": false
+    },
+    {
+      "ID": "data.overwrite",
+      "GroupID": "local-read-on",
+      "SessionID": "6c37f8c8483894a926105501e5ec0144",
+      "InstanceID": "6a3c87af310d42601e17acb4045d748f",
+      "Status": "PASS",
+      "Required": [
+        "write-complete/v1",
+        "length/v1",
+        "content/v1",
+        "write-complete/v2",
+        "length/v2",
+        "content/v2",
+        "deleted"
+      ],
+      "Checks": [
+        {
+          "Key": "write-complete/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v1",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v1",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "write-complete/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "length/v2",
+          "Passed": true,
+          "Detail": "expected=65536 actual=65536"
+        },
+        {
+          "Key": "content/v2",
+          "Passed": true,
+          "Detail": "content expected=65536 actual=65536"
+        },
+        {
+          "Key": "deleted",
+          "Passed": true,
+          "Detail": "expected=false actual=false"
+        }
+      ],
+      "VerifiedBytes": 131072,
+      "Errors": null,
+      "Optional": false
+    }
+  ],
+  "Groups": [
+    {
+      "GroupID": "local-read-off",
+      "SessionID": "ac99da682433f3bf6228f096383d697f",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/dff09aa8945cf93848a7ac87982e310d/ac99da682433f3bf6228f096383d697f-resources.json",
+      "Errors": null
+    },
+    {
+      "GroupID": "local-read-on",
+      "SessionID": "6c37f8c8483894a926105501e5ec0144",
+      "State": "Closed",
+      "PrepareCount": 1,
+      "CloseCount": 1,
+      "ResourceJournal": "/home/dingofs/dingofs-test/results/dff09aa8945cf93848a7ac87982e310d/6c37f8c8483894a926105501e5ec0144-resources.json",
+      "Errors": null
+    }
+  ],
+  "Errors": null,
+  "CleanupErrors": null,
+  "Cancelled": false,
+  "Environment": {
+    "kind": "managed",
+    "output": "/home/dingofs/dingofs-test/results/dff09aa8945cf93848a7ac87982e310d",
+    "timeout": "5m0s"
+  }
+}

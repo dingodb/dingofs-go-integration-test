@@ -1,0 +1,23 @@
+version: 1
+id: data.unlink_recreate_visibility
+name: 删除后同路径重建可见性
+description: 验证 reader 预热旧对象后，writer 删除并在相同路径创建新对象时不会持续返回删除前的数据。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: regression
+cache_layers: [data-page, inode-attr, dentry-namespace]
+tags: [multi-client, cache-invalidation, unlink, recreate]
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: publish-v1
+    description: 发布 v1 并由 reader 建立旧对象基线。
+    checks: [write-complete/v1, reader-converged/v1, reader-length/v1, reader-content/v1]
+  - id: delete-v1
+    description: 删除旧对象并等待 reader 确认路径不存在。
+    checks: [reader-delete-converged/v1, reader-deleted/v1]
+  - id: recreate-v2
+    description: 在相同路径创建 v2，由 reader 在一致性契约窗口内核对完整内容与长度。
+    checks: [write-complete/v2, reader-converged/v2, reader-length/v2, reader-content/v2]
+  - id: cleanup
+    description: 删除 v2 并确认最终清理可见。
+    checks: [reader-cleanup-converged, reader-cleaned]
+limitations: [不覆盖并发 unlink/create、跨节点或故障恢复。]

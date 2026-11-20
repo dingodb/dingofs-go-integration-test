@@ -1,0 +1,60 @@
+# 跨客户端最终一致性专项，保留历史入口 strict-cto-all。
+# writer 发布完成后，reader 在 10 秒边界开始检查最终内容和元数据。
+version: 3
+profile_files:
+- ../../../profiles/client-cache-modes.yaml
+case_sets:
+  # 同一组最终一致性断言在四种代表性缓存 Profile 下重复执行。
+  strict-cto:
+  - data.close_to_open_visibility
+  - data.close_to_open_overwrite_visibility
+  - data.close_to_open_shrink_visibility
+  - data.close_to_open_extend_visibility
+  - data.close_to_open_append_visibility
+  - data.close_to_open_chunk_visibility
+groups:
+  strict-cto-no-cache:
+    case_sets:
+    - strict-cto
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  strict-cto-local-read:
+    case_sets:
+    - strict-cto
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-on-stage-off-cto
+      client2:
+        profile: cache-mode-local-disk-cache-on-stage-off-cto
+  strict-cto-remote-shared:
+    case_sets:
+    - strict-cto
+    clients:
+      client1:
+        profile: cache-mode-remote-only-fill-true-cto
+      client2:
+        profile: cache-mode-remote-only-fill-true-cto
+  strict-cto-writeback:
+    case_sets:
+    - strict-cto
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-writeback-default-suffix
+      client2:
+        profile: cache-mode-local-disk-cache-writeback-default-suffix
+suites:
+  strict-cto-all:
+    groups:
+    - strict-cto-no-cache
+    - strict-cto-local-read
+    - strict-cto-remote-shared
+    - strict-cto-writeback
+run:
+  output: /home/dingofs/dingofs-test/results
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

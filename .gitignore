@@ -1,29 +1,13 @@
-# Runtime output
-runs/
-logs/
-log/
-*.log
-*.out
-*.err
-*.tmp
-
-# Python caches and test output
+/bin/
+/output/
+/.tools/
+/.codex/
+/.superpowers/
+/.aws/
+/.agents/
 __pycache__/
-*.py[cod]
-.pytest_cache/
-.coverage
-htmlcov/
-
-# Virtual environments
-.venv/
-venv/
-env/
-
-# Local/editor files
-.DS_Store
-.idea/
-.vscode/
-
-# Built workload binaries
-workloads/fs_workload/bin/
-workloads/fs_workload/fs_workload
+*.pyc
+/experiments/**/results-*/
+/docs/**/*-reports/
+/docs/**/*-results/
+/docs/**/results/

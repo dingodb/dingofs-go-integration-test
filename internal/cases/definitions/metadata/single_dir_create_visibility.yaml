@@ -1,0 +1,29 @@
+version: 1
+id: meta.single_dir_create_visibility
+name: 单目录创建过程跨客户端可见性
+description: writer 在热点目录逐个 fsync 临时文件并 rename 发布；reader 并发记录目录状态，在全部发布后 10 秒边界核对精确目录全集及文件内容。
+category: metadata-consistency
+run_level: regression
+cache_layers: [inode-attr, dentry-namespace, readdir]
+tags: [multi-client, directory, create, concurrent-visibility]
+parameters:
+  directory: hotdir
+  file_count: "1000"
+design:
+  filename_pattern: visible_%05d.dat
+  temporary_pattern: .visible_%05d.dat.tmp
+  publication: fsync-close-then-rename
+  final_window: group-consistency-window
+steps:
+  - id: publish-and-scan
+    boundary: temporary-file-fsynced-closed-and-renamed
+    description: reader 扫描与 writer 发布重叠；发布期间的目录或内容不一致仅记录，操作错误立即失败。
+    checks: [writer-published-count, reader-scans-during-create, reader-no-duplicate-entries, reader-published-readable]
+  - id: final-manifest
+    after: publish-and-scan
+    boundary: writer-published-all-files
+    description: 全部发布后等待 10 秒，在边界重新读取精确目录全集，核对每个文件的属性和完整内容；报告保留实际检查耗时。
+    checks: [final-file-count, final-converged, final-manifest-content]
+limitations:
+  - 不覆盖多个 writer 并发创建同名文件或共享远程缓存模式。
+  - 并发采样不证明即时可见性；最终边界观察不证明之后永久稳定。

@@ -1,0 +1,29 @@
+version: 1
+id: meta.negative_dentry_create_publish
+name: 负目录项预热后的跨客户端直接创建
+description: reader 先 stat 目标并确认 ENOENT；writer 按 version_size 直接创建并关闭文件；reader 重新 open/read/stat/readdir 核对内容与目录项。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: metadata-consistency
+run_level: regression
+cache_layers: [dentry-namespace]
+tags: [multi-client, negative-dentry, create, publish, metadata]
+parameters: {filename: published, version_size: 1MiB}
+steps:
+  - id: prime-negative
+    description: 对尚不存在的 published 执行 stat，必须返回 ENOENT。
+    checks: [reader-target-absent]
+  - id: create
+    after: prime-negative
+    boundary: writer-close-complete
+    description: 直接创建 published，写入 seed 和 version_size 确定的内容并关闭，读取写端属性。
+    checks: [write-complete, writer-source-regular]
+  - id: observe
+    after: create
+    description: 在一致性契约窗口内每轮重新 stat/open/read/readdir，同轮验证目标存在、类型权限、尺寸、目录清单和完整内容。
+    checks: [reader-create-converged, reader-target-present, reader-target-size, reader-target-mode, reader-target-directory, reader-target-open, reader-target-length, reader-target-content]
+  - id: cleanup
+    description: 删除 published，由 reader 确认目标不存在。
+    checks: [reader-delete-converged, reader-deleted]
+limitations:
+  - stat 返回 ENOENT 不证明客户端内部一定启用了负目录项缓存。
+  - 验证直接创建路径；rename 发布由独立场景覆盖。
+  - 不覆盖重挂载或故障恢复。

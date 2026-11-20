@@ -1,0 +1,10 @@
+version: 1
+id: quota.cross_directory_move_accounting
+name: 跨目录移动配额记账
+description: 验证目标目录配额的移动记账和恢复。
+category: filesystem-function
+run_level: regression
+tags: [quota, rename]
+parameters: {}
+steps: [{id: quota, description: 验证跨目录记账。, checks: [limit-set, moved, accounted, restored]}]
+limitations: [需要独占可变测试文件系统。]

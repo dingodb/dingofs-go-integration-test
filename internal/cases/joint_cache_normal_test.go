@@ -1,0 +1,319 @@
+package cases
+
+import (
+	"context"
+	"dingofs-test/internal/cachegroup"
+	"dingofs-test/internal/cachepath"
+	"dingofs-test/internal/check"
+	"dingofs-test/internal/executor"
+	"dingofs-test/internal/report"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+)
+
+type jointNormalClient struct {
+	localClient
+	mode                             cachepath.JointMode
+	write, load, hits, object, stage uint64
+	bad                              bool
+	badCount                         bool
+	badAt, reads                     int
+	names                            []string
+}
+
+func (f *jointNormalClient) Truncate(ctx context.Context, p string, n int64) (executor.OpResult, error) {
+	return (localMetadata{f.localClient}).Truncate(ctx, p, n)
+}
+func (f *jointNormalClient) Stat(ctx context.Context, p string) (executor.FileMetadata, executor.OpResult, error) {
+	return (localMetadata{f.localClient}).Stat(ctx, p)
+}
+func (f *jointNormalClient) ReadDir(ctx context.Context) ([]string, executor.OpResult, error) {
+	return (localMetadata{f.localClient}).ReadDir(ctx)
+}
+func (f *jointNormalClient) Rename(ctx context.Context, a, b string) (executor.OpResult, error) {
+	return (localMetadata{f.localClient}).Rename(ctx, a, b)
+}
+
+func jointSuccessContext(t *testing.T, id string, l *check.Ledger) *CaseContext {
+	t.Helper()
+	mode := cachepath.JointFillCTO
+	if strings.HasSuffix(id, "lazy_fill_read") {
+		mode = cachepath.JointLazyCTO
+	}
+	if strings.HasSuffix(id, "writeback_flush") {
+		mode = cachepath.JointWriteback
+	}
+	f := &jointNormalClient{localClient: localClient{t.TempDir()}, mode: mode}
+	control := &jointNormalController{newCacheNodeFixture(), f}
+	_ = control.Start(context.Background(), "member1")
+	var phases []cachepath.JointPhaseEvidence
+	var usage []cachegroup.DiskUsageSnapshot
+	bindings := []report.CacheBindingEvidence{{ExpectedGroup: "fixture", RenderedGroup: "fixture", MountID: 1}}
+	var selected cachegroup.Controller = control
+	if mode == cachepath.JointWriteback {
+		selected = &flushFixture{jointNormalController: control}
+	}
+	return &CaseContext{Client: f, Cache: f, CacheControl: selected, Checks: l, JointPhases: &phases, CacheUsage: &usage, CacheBindings: &bindings, CacheQuietPeriod: time.Nanosecond,
+		SingleRemount: func(context.Context, string, []byte) (Client, CacheClient, error) { return f, f, nil }}
+}
+
+func TestJointNormalCatalogContracts(t *testing.T) {
+	for _, tc := range Catalog() {
+		if tc.Execution.JointMode == "" {
+			continue
+		}
+		t.Run(tc.ID, func(t *testing.T) {
+			l, _ := check.New(tc.Spec)
+			c := jointSuccessContext(t, tc.ID, l)
+			err := tc.Run(context.Background(), c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := l.Finish(); got.Status != report.Pass {
+				t.Fatalf("incomplete read/write contract: %+v", got)
+			}
+			if len(*c.JointPhases) < 3 {
+				t.Fatal("missing measured phases")
+			}
+		})
+	}
+}
+
+func (f *jointNormalClient) WriteFile(ctx context.Context, p string, b []byte) (executor.OpResult, error) {
+	f.names = append(f.names, p)
+	r, e := f.localClient.WriteFile(ctx, p, b)
+	if e == nil {
+		if f.mode == cachepath.JointWriteback {
+			f.stage += uint64(len(b))
+		} else {
+			f.object += uint64(len(b))
+			if f.mode == cachepath.JointFillCTO {
+				f.write += uint64(len(b))
+			}
+		}
+	}
+	return r, e
+}
+
+func TestJointNormalYAMLParametersAndVerifiedBytes(t *testing.T) {
+	for _, original := range Catalog() {
+		if original.Execution.JointMode == "" {
+			continue
+		}
+		t.Run(original.ID, func(t *testing.T) {
+			scenario := strings.TrimPrefix(original.ID, "cache.joint_remote_")
+			path := "definitions/cache/joint_remote_" + scenario + ".yaml"
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			changed := strings.ReplaceAll(string(raw), "filename: payload", "filename: custom.bin")
+			changed = strings.ReplaceAll(changed, "version_size: 64KiB", "version_size: 8KiB")
+			catalog, err := LoadCatalog(fstest.MapFS{path: &fstest.MapFile{Data: []byte(changed)}}, map[string]Registration{original.ID: registrations[original.ID]})
+			if err != nil {
+				t.Fatal(err)
+			}
+			l, _ := check.New(original.Spec)
+			c := jointSuccessContext(t, original.ID, l)
+			err = catalog[0].Run(context.Background(), c)
+			if err != nil && scenario != "writeback_flush" {
+				t.Fatal(err)
+			}
+			for _, name := range c.Client.(*jointNormalClient).names {
+				if name != "custom.bin" {
+					t.Fatalf("parameter ignored: %s", name)
+				}
+			}
+			want := int64(2 * 8192)
+			switch scenario {
+			case "direct_read":
+				want = 2 * (1<<20 + 1)
+			case "repeated_hit":
+				want = 5 * 8192
+			case "overwrite_refresh", "rename_visibility":
+				want = 3 * 8192
+			}
+			if got := l.Finish().VerifiedBytes; got != want {
+				t.Fatalf("verified bytes=%d want=%d", got, want)
+			}
+		})
+	}
+}
+func (f *jointNormalClient) ReadFileDirect(ctx context.Context, p string) ([]byte, executor.OpResult, error) {
+	f.reads++
+	b, r, e := f.localClient.ReadFile(ctx, p)
+	if e == nil {
+		f.load += uint64(len(b))
+		f.hits++
+		if (f.bad || f.badAt == f.reads) && len(b) > 0 {
+			b[0] ^= 1
+		}
+	}
+	if f.badCount {
+		r.Bytes--
+	}
+	return b, r, e
+}
+
+func TestJointNormalSecondReadNeverRetriesCorruption(t *testing.T) {
+	for _, tc := range Catalog() {
+		if tc.Execution.JointMode == "" {
+			continue
+		}
+		t.Run(tc.ID, func(t *testing.T) {
+			l, _ := check.New(tc.Spec)
+			c := jointSuccessContext(t, tc.ID, l)
+			f := c.Client.(*jointNormalClient)
+			f.badAt = 2
+			if err := tc.Run(context.Background(), c); err == nil || l.Finish().Status != report.Fail || f.reads != 2 {
+				t.Fatalf("corrupt read not immediately failed: err=%v reads=%d", err, f.reads)
+			}
+		})
+	}
+}
+
+type gradualJointFill struct {
+	*jointNormalClient
+	samples int
+}
+
+func (f *gradualJointFill) CacheStats(ctx context.Context) ([]byte, executor.OpResult, error) {
+	if f.write == 0 {
+		return f.jointNormalClient.CacheStats(ctx)
+	}
+	f.samples++
+	total := f.write
+	if f.samples < 4 {
+		f.write = total * uint64(f.samples) / 4
+	}
+	raw, op, err := f.jointNormalClient.CacheStats(ctx)
+	f.write = total
+	return raw, op, err
+}
+func TestJointNormalGradualFillConverges(t *testing.T) {
+	tc, _ := Lookup("cache.joint_remote_fill_write_read")
+	l, _ := check.New(tc.Spec)
+	c := jointSuccessContext(t, tc.ID, l)
+	f := &gradualJointFill{jointNormalClient: c.Client.(*jointNormalClient)}
+	c.Client, c.Cache = f, f
+	if err := tc.Run(context.Background(), c); err != nil {
+		t.Fatal(err)
+	}
+	if f.samples < 5 {
+		t.Fatal("fill did not settle")
+	}
+}
+func TestJointNormalRejectsInconsistentReadCount(t *testing.T) {
+	tc, _ := Lookup("cache.joint_remote_fill_write_read")
+	l, _ := check.New(tc.Spec)
+	c := jointSuccessContext(t, tc.ID, l)
+	c.Client.(*jointNormalClient).badCount = true
+	if err := tc.Run(context.Background(), c); err == nil {
+		t.Fatal("inconsistent read count accepted")
+	}
+}
+func (f *jointNormalClient) Identity() executor.Identity {
+	return executor.Identity{HostID: "host", MountID: 1, Source: "fixture", Root: "/"}
+}
+func (f *jointNormalClient) CacheStats(context.Context) ([]byte, executor.OpResult, error) {
+	raw := fmt.Sprintf(`dingo_version: v1
+dingofs_remote_cache_cluster_range_total_bytes: %d
+dingofs_remote_cache_hit_count: %d
+dingofs_remote_cache_miss_count: 0
+dingofs_disk_cache_group_load_total_bytes: 0
+dingofs_disk_cache_group_stage_total_bytes: 0
+dingofs_disk_cache_group_cache_total_bytes: 0
+dingofs_remote_cache_cluster_cache_total_bytes: %d
+dingofs_remote_cache_cluster_put_total_bytes: %d
+dingofs_block_read_block_bps_total_count: 0
+dingofs_block_write_block_bps_total_count: %d
+`, f.load, f.hits, f.write, f.stage, f.object)
+	return []byte(raw), executor.OpResult{}, nil
+}
+
+type jointNormalController struct {
+	*cacheNodeFixture
+	client *jointNormalClient
+}
+
+func (f *jointNormalController) DiskUsage(context.Context, string) (cachegroup.DiskUsageSnapshot, error) {
+	return cachegroup.DiskUsageSnapshot{SessionID: "owned", MemberID: "member1", StartToken: "process1", Bytes: map[int]uint64{0: f.client.write}}, nil
+}
+
+type sequenceJointUsage struct {
+	*jointNormalController
+	snapshots []cachegroup.DiskUsageSnapshot
+}
+
+func (f *sequenceJointUsage) DiskUsage(context.Context, string) (cachegroup.DiskUsageSnapshot, error) {
+	s := f.snapshots[0]
+	if len(f.snapshots) > 1 {
+		f.snapshots = f.snapshots[1:]
+	}
+	return s, nil
+}
+func TestJointNormalUsageGrowthIdentityAndDeadline(t *testing.T) {
+	base := cachegroup.DiskUsageSnapshot{SessionID: "s", MemberID: "m", StartToken: "p", Bytes: map[int]uint64{0: 100, 1: 200}}
+	for _, kind := range []string{"growth", "identity", "missing-directory", "decrease", "deadline"} {
+		t.Run(kind, func(t *testing.T) {
+			after := base
+			after.Bytes = map[int]uint64{0: 101, 1: 200}
+			switch kind {
+			case "identity":
+				after.StartToken = "other"
+			case "missing-directory":
+				after.Bytes = map[int]uint64{0: 101}
+			case "decrease":
+				after.Bytes[1] = 199
+			case "deadline":
+				after = base
+			}
+			var evidence []cachegroup.DiskUsageSnapshot
+			c := &CaseContext{CacheUsage: &evidence, CacheControl: &sequenceJointUsage{snapshots: []cachegroup.DiskUsageSnapshot{after}}}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Millisecond)
+			defer cancel()
+			err := waitJointUsage(ctx, c, base)
+			if (err == nil) != (kind == "growth") {
+				t.Fatalf("unexpected result: %v", err)
+			}
+			if len(evidence) == 0 {
+				t.Fatal("missing usage evidence")
+			}
+		})
+	}
+}
+
+func TestJointNormalReferenceHandlers(t *testing.T) {
+	for _, scenario := range []string{"fill_write_read", "lazy_fill_read", "repeated_hit", "direct_read"} {
+		for _, bad := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/bad=%v", scenario, bad), func(t *testing.T) {
+				mode := cachepath.JointFillCTO
+				if scenario == "lazy_fill_read" {
+					mode = cachepath.JointLazyCTO
+				}
+				f := &jointNormalClient{localClient: localClient{t.TempDir()}, mode: mode, bad: bad}
+				control := &jointNormalController{newCacheNodeFixture(), f}
+				_ = control.Start(context.Background(), "member1")
+				l, _ := check.New(check.Spec{Required: []string{"initial-online", "group-binding", "write-complete", "write-path", "read-content", "read-path", "deleted"}})
+				var phases []cachepath.JointPhaseEvidence
+				var usage []cachegroup.DiskUsageSnapshot
+				bindings := []report.CacheBindingEvidence{{ExpectedGroup: "fixture", RenderedGroup: "fixture", MountID: 1}}
+				c := &CaseContext{Client: f, Cache: f, CacheControl: control, Checks: l, JointPhases: &phases, CacheUsage: &usage, CacheBindings: &bindings, CacheQuietPeriod: time.Nanosecond}
+				err := runJointNormal(context.Background(), c, scenario, mode)
+				if bad && err == nil {
+					t.Fatal("corrupt payload passed")
+				}
+				if !bad && err != nil {
+					t.Fatal(err)
+				}
+				if !bad && len(phases) < 3 {
+					t.Fatalf("phase evidence missing: %v", phases)
+				}
+			})
+		}
+	}
+}
