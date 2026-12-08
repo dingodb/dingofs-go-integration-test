@@ -34,7 +34,7 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
 ```
 
-### 使用 Attached 运行已有挂载上的测试
+### 方式一 · 复用已有挂载（Attached）
 
 单客户端自测可直接传 `--mount`。将 `/mnt/dingofs` 换成可写的实际挂载根，`cluster40` 换成该挂载所属环境的 ID。报告目录放在被测文件系统之外。
 
@@ -55,7 +55,7 @@ suite=tikv-cross-node
 "$runner" run  --config "$config" --environment "$env_file" --suite "$suite"
 ```
 
-### 使用 Managed 管理测试客户端
+### 方式二 · 由 Runner 管理测试客户端（Managed）
 
 下面的 40 集群示例使用已有文件系统（`filesystem.mode: existing`）。运行前核对环境文件中的文件系统名称、MDS 地址、客户端程序和工作目录。套件配置使用 `version: 3`，每个 Group 指定客户端 Profile 和用例，Suite 组合多个 Group。[Managed 客户端配置](docs/environment-yaml-configuration.md#managed-客户端)
 
