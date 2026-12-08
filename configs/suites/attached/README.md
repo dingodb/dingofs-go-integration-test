@@ -1,50 +1,46 @@
-# 16 TiKV Attached 用例选择
+# 16 TiKV 已有挂载测试（Attached）
 
-16 TiKV Attached 使用[套件配置](16-tikv.yaml)和[已有挂载环境](../../environments/16-tikv.yaml)。`tikv-local` 使用 node16，`tikv-cross-node` 和 `cross-node-recheck` 使用 node16/node17 的独立挂载。`attached-regression` 顺序执行这三部分的完整清单。当前各套件的成员和实例数可查[生成的覆盖清单](../../../docs/generated/suite-coverage.md#attached16-tikvyaml)。
+`client1` 使用 node16 的已有挂载，`client2` 使用 node17 的已有挂载。单端套件只用 node16，跨机套件通过两个独立挂载验证同一文件系统。[环境配置](../../environments/16-tikv.yaml) · [套件配置](16-tikv.yaml)
 
-## 元数据与扩展属性专项
+## 1. 选择套件
 
-`cross-node-inode-xattr` 选择以下两个 Group，共 10 项。`tikv-cross-node` 也包含这两个 Group。这两个 Group 的跨客户端检查均在发布后静默等待 10 秒，再检查最终状态。
+| 要验证什么 | `--suite` | 用例实例数 |
+| --- | --- | ---: |
+| 单端基本读写和扩展属性 | `tikv-local` | 6 |
+| 日常跨机回归，包括读写可见性、文件操作、目录和元数据 | `tikv-cross-node` | 35 |
+| 补充跨机场景，包括文件大小变化、打开的文件句柄和目录清单 | `cross-node-recheck` | 17 |
+| 完整回归，依次执行以上三部分 | `attached-regression` | 58 |
+| 只复测跨机文件操作、截断和 fsync | `cross-node-file-operations` | 13 |
+| 只复测跨机 inode、时间戳、目录权限和扩展属性 | `cross-node-inode-xattr` | 10 |
 
-| Group | 检查内容 |
-| --- | --- |
-| cross-node-inode-metadata | ctime、mtime、目录 chmod、rename 覆盖的 inode 身份、unlink 重建的 inode 身份 |
-| cross-node-xattr | 属性创建/更新/删除的跨端可见性、改名/跨目录移动/截断后属性保留、硬链接共享属性 |
+最后两个专项都包含在 `tikv-cross-node` 中。`--suite cross-node-file-operations` 运行文件操作和文件系统语义两个组，共 13 项。改用同名的 `--group cross-node-file-operations`，只运行文件操作组的 6 项。[各组用例清单](../../../docs/generated/suite-coverage.md#attached16-tikvyaml)
 
-两组仅复用 node16/node17 已有挂载，无需客户端重启、重新挂载或文件系统管理操作。独立复测入口：
+单独排查双端写入或远端缓存命中时，可沿用 16 环境，分别选用[双端写入配置](../../experiments/16-tikv-disjoint-pwrite.yaml)的 `--group disjoint-pwrite` 或[缓存观测配置](../../experiments/16-tikv-remote-cache-observation.yaml)的 `--suite remote-cache-observation`。
 
-```bash
-./bin/dingofs-test-runner plan --environment configs/environments/16-tikv.yaml --config configs/suites/attached/16-tikv.yaml --suite cross-node-inode-xattr --describe
-./bin/dingofs-test-runner run --environment configs/environments/16-tikv.yaml --config configs/suites/attached/16-tikv.yaml --suite cross-node-inode-xattr
-```
+## 2. 预检并运行
 
-## 环境与执行条件
+跨机测试前，核对两台主机上的 `/home/sunjj/dingofs-tikv` 都是 `DingoFS:dingofs-main-auto` 的可写挂载，挂载根为 `/`。16 环境已配置 `cluster16` 锁，多台控制机须访问环境文件指定的同一锁目录。[环境锁说明](../../../docs/environment-lock.md)
 
-以下能力会影响 16 TiKV Attached 的用例选择。可用 `cases show ID` 查看单条用例的要求。
-
-| 要求 | 当前 16 Attached 的条件 |
-| --- | --- |
-| writer-readers | 当前环境仅绑定两个客户端；例如 data.multi_reader_visibility |
-| client.remount/crash/role-stop/role-restart/subdir-mount | 框架不拥有已有客户端生命周期 |
-| cache.observe | 环境为两端配置了 `cache_metrics_port`。`cache.remote_read` 使用 client1，`data.remote_cache_overwrite_visibility` 使用 client2。当前 Attached 套件未选择这两项，单独运行还需预检挂载身份、有效缓存配置及指标。 |
-| cache.member.* / cache.disk-fixture | 未配置测试专用缓存资源或故障设施 |
-| control.* | 当前 Attached 不提供文件系统管理能力 |
-| none 客户端模式 | 纯缓存节点测试需独立缓存资源，不属于已有挂载回归 |
-
-全部跨客户端用例已统一为 `final-consistency` / `10s`，包括保留旧 CTO ID 的用例。清单仍是已选择的现场回归范围，不自动纳入所有新近满足能力的用例；新增用例需另行现场验证。
-
-两份 16 环境配置已设置共用锁目录，可直接执行：
+以下以 inode 和扩展属性专项为例。在仓库根目录执行，切换套件只需修改 `suite`。[构建 runner](../../../README.md#构建与查看用例)
 
 ```bash
-./bin/dingofs-test-runner plan --environment configs/environments/16-tikv.yaml --config configs/suites/attached/16-tikv.yaml --group cross-node-file-operations --describe
+runner=./bin/dingofs-test-runner
+config=configs/suites/attached/16-tikv.yaml
+env_file=configs/environments/16-tikv.yaml
+suite=cross-node-inode-xattr
+
+"$runner" validate --config "$config" --environment "$env_file"
+"$runner" plan --config "$config" --environment "$env_file" --suite "$suite" --describe
 ```
 
-`READY` 表示前提检查通过，`SKIP` 表示缺少声明的能力，`BLOCKED` 表示预检受阻。正式执行时将 `plan` 改为 `run` 并移除仅供预检使用的 `--describe`。结果以本次报告及清理状态为准。
+预检中，`SKIP` 会列出缺少的能力或角色，`BLOCKED` 会给出阻塞原因。本例应看到 10 项 `READY`，随后在同一终端执行测试。
 
-16 的两份环境配置已固定 `environment.lock.directory: /mnt/disk3/sun-ai/go-auto/output/environment-locks`，本控制机执行不再需要额外 export。其他控制机需使用同一共享存储才能互斥。单独复测双端写用例时，将上述配置改为 `configs/experiments/16-tikv-disjoint-pwrite.yaml`、Group 改为 `disjoint-pwrite`。
+```bash
+"$runner" run --config "$config" --environment "$env_file" --suite "$suite"
+```
 
-## 历史结果的适用范围
+## 3. 验收结果
 
-2026-11-16，node16/node17 的 inode 与 xattr 专项 10 项全部通过。同日、10 秒契约迁移前的跨机基线为 23 PASS、1 FAIL，失败用例是 `data.truncate_append_visibility`。复核当时的 RunID、清理状态和原始报告位置，可查[当日执行记录](https://github.com/dingodb/dingofs-go-integration-test/blob/cecd584f053e3db700085f29272a5ad66d72ddfe/configs/suites/attached/README.md)。
+启动提示中的 `output` 指向 `output/attached/16-tikv/<RunID>/` 的绝对路径。验收整个 Suite 时，同时确认退出码为 `0`、`report.json` 中的 `suite_complete` 为 `true`。只运行一个 Group 时，查看该组用例结果和清理状态。[报告与退出码](../../../docs/environment-yaml-configuration.md#报告与退出码)
 
-契约迁移后的对照测试中，截断重写后静默等待 10 秒再读的用例通过，持续读取的用例在重写阶段仍失败。当前 `cross-node-filesystem-semantics` 保留这两条用例，分别验收。评估当前版本时，应使用相同定义和读取时序的本次报告。[契约迁移与对照报告](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/cross-client-final-consistency-20261116.md)
+跨机用例失败时，先在 `report.md` 找到对应的 Instance，再查看同目录中该实例已写出的客户端记录。例如，本专项的 `<InstanceID>-client1-events.json`、`<InstanceID>-client2-events.json` 分别记录 node16、node17 的操作。资源准备或清理失败时，按组查会话记录。[用例与资源记录的定位方法](../../../README.md#查看结果)

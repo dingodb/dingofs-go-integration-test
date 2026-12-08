@@ -37,6 +37,8 @@ type Options struct {
 	Seed                                                           uint64
 	Timeout                                                        time.Duration
 	Describe                                                       bool
+	// OnRunDirectoryCreated is called before acquiring the environment lock, with the absolute output path.
+	OnRunDirectoryCreated func(runID, outputDir string)
 }
 
 func ID() string {
@@ -223,6 +225,9 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		return fatal(err)
 	}
 	r.Environment["output"] = output
+	if o.OnRunDirectoryCreated != nil {
+		o.OnRunDirectoryCreated(r.RunID, output)
+	}
 	r.Environment["timeout"] = o.Timeout.String()
 	r.Environment["filesystem_control_requested"] = fmt.Sprint(o.AllowFilesystemControl)
 	r.Environment["kind"] = cfg.Groups[0].Mode

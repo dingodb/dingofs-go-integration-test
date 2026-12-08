@@ -214,7 +214,9 @@ environment:
 
 ## 报告与退出码
 
-每次 Run 在 `<output>/<RunID>/` 写出 `report.json`、`report.md` 和 `junit.xml`，执行期间按需记录操作事件和资源日志。JSON 报告的 `SchemaVersion` 为 3。`selection_scope` 标识选择方式，直接选择 Group 时还会写入 `selected_group`。用例结果记录 `case_name`、`case_definition_version`、`case_definition_sha256`，plan 条目使用 `CaseID`。选择 Suite 或使用 v1 Run 文件时，全部选中用例均为 PASS，且执行、清理及产物写入成功，报告才设置 `suite_complete=true`。v2 Run 文件按批写出各自的报告，命令行汇总各批的退出码和报告路径。
+每次 Run 在 `<output>/<RunID>/` 写出 `report.json`、`report.md` 和 `junit.xml`，执行期间按需记录操作事件和资源日志。JSON 报告的 `SchemaVersion` 为 3。`selection_scope` 标识选择方式，直接选择 Group 时还会写入 `selected_group`。用例结果记录 `case_name`、`case_definition_version`、`case_definition_sha256`，plan 条目使用 `CaseID`。选择 Suite 或使用 v1 Run 文件时，全部选中用例均为 PASS，且执行、清理及产物写入成功，报告才设置 `suite_complete=true`。
+
+CLI 创建运行目录后立即向标准错误（stderr）写入 `run_id=<RunID> output=<绝对目录>`。普通 `run` 结束时向标准输出（stdout）写入 `report: <绝对目录>/report.json` 和用例结果。v2 Run 文件为每批创建独立目录并向 stderr 打印提示，最终在 stdout 输出包含各批退出码和报告路径的 JSON 汇总。
 
 退出码：0 为通过，1 为断言失败，2 为配置/执行/清理错误，3 为覆盖不足、INCONCLUSIVE 或仅作观测的 OBSERVED，130 为取消。能力或角色不匹配产生 SKIP，记录 environment_mode、missing_capabilities、skip_reason；适用项全通过且无错误时退出 0，但存在 SKIP 时 suite_complete=false。全部 SKIP 退出 3；其他未完成的必测项不算通过。成功清理本次已记录的数据；失败保留证据，身份不明或清理失败的组隔离。
 

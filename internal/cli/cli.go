@@ -42,6 +42,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var o runner.Options
 	f.StringVar(&o.RunFile, "run-file", "", "multi-suite run selection file")
 	o.LockNotify = func(message string) { fmt.Fprintln(stderr, message) }
+	o.OnRunDirectoryCreated = func(runID, outputDir string) {
+		fmt.Fprintf(stderr, "run_id=%s output=%s\n", runID, outputDir)
+	}
 	f.StringVar(&o.TaskID, "task-id", "", "task label shown to environment lock waiters")
 	f.DurationVar(&o.LockWait, "lock-wait", 0, "override environment lock wait (0s fails immediately)")
 	f.StringVar(&o.EnvironmentPath, "environment", "", "existing environment file (overrides config environment)")

@@ -5,8 +5,41 @@ import (
 	"context"
 	"dingofs-test/internal/envlock"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestRunAnnouncesOutputBeforeLockWait(t *testing.T) {
+	spec := envlock.Spec{ID: "busy", Directory: t.TempDir()}
+	t.Setenv("DINGOFS_ENVIRONMENT_ID", spec.ID)
+	t.Setenv("DINGOFS_ENV_LOCK_DIR", spec.Directory)
+	lease, err := envlock.Acquire(context.Background(), spec, envlock.Owner{RunID: "other-run"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Close(true, "")
+
+	output := filepath.Join(t.TempDir(), "test results")
+	args := []string{"run", "--mount", "/unused", "--output", output, "--lock-wait", "0s"}
+	var stdout, stderr bytes.Buffer
+	if code := Main(context.Background(), args, &stdout, &stderr); code != 2 {
+		t.Fatalf("expected a busy environment, got exit %d: %s", code, &stderr)
+	}
+	dirs, err := os.ReadDir(output)
+	if err != nil || len(dirs) != 1 || !dirs[0].IsDir() {
+		t.Fatalf("expected one run directory: %v, %v", dirs, err)
+	}
+	runID := dirs[0].Name()
+	dir := filepath.Join(output, runID)
+	if !strings.HasPrefix(stderr.String(), "run_id="+runID+" output="+dir+"\nwaiting for environment busy:") {
+		t.Fatalf("expected run directory before lock wait on stderr, got %q", &stderr)
+	}
+	if !strings.HasPrefix(stdout.String(), "report: "+filepath.Join(dir, "report.json")+"\n") {
+		t.Fatalf("unexpected result on stdout: %q", &stdout)
+	}
+}
 
 func TestEnvironmentStatusAndRecovery(t *testing.T) {
 	dir := t.TempDir()

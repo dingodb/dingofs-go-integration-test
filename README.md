@@ -74,9 +74,31 @@ suite=cross-client-regular-all
 
 ## 查看结果
 
-`run` 创建输出目录后会打印 `report.json` 的路径。同目录的 `report.md` 按步骤展示检查结果，`junit.xml` 供 CI 读取。验收整个 Suite 时，需要退出码为 `0` 且 `report.json` 中的 `suite_complete` 为 `true`。例如一项通过、另一项因缺少能力而跳过时，退出码可以为 `0`，但套件覆盖仍不完整。单挂载或单 Group 自测查看所选用例的结果和退出码。
+`run` 创建报告目录后显示 RunID 和目录的绝对路径，普通运行结束时给出 `report.json` 的路径。v2 run-file 的每个批次都有自己的目录。
 
-本机执行记录与中间数据的索引位于 `docs/.archive/README.md`。其他工作区可查阅[历次计划与执行记录](https://github.com/dingodb/dingofs-go-integration-test/tree/9710c58926f587b73f38e98fcff19849c7efcf1b/docs)和[早期验证报告](https://github.com/dingodb/dingofs-go-integration-test/tree/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs)。
+以一次 16 TiKV Attached 运行为例，报告相对仓库根目录的路径如下。
+
+```text
+output/attached/16-tikv/44a3bcc5b904fb1e18010d20441f8f11/report.json
+```
+
+| 文件 | 什么时候看 |
+| --- | --- |
+| `report.md` | 人工查看用例结果，定位失败步骤，对照预期值和实际值 |
+| `report.json` | 验收整个 Suite，或查找某个用例的检查项、观察记录和清理错误 |
+| `junit.xml` | 在 CI 中展示测试结果 |
+
+### 判断是否通过
+
+- **整个 Suite** 只有在进程退出码为 `0` 且 `report.json` 中的 `suite_complete` 为 `true` 时才算通过。例如，一项通过、另一项因缺少能力而跳过时，退出码可以为 `0`，但 `suite_complete` 为 `false`。
+- **单挂载或单 Group** 按退出码和所选用例的实际结果验收。
+
+### 排查失败
+
+在 `report.md` 找到失败步骤，再用 Group 和用例 ID 定位 `report.json` 中对应的 `Cases` 条目。
+
+- 查客户端读写等操作，用该条目的 `InstanceID` 在同目录匹配 `<InstanceID>*-events.json`。这些记录在组内用例调度结束时写入。
+- 查挂载准备或资源清理，用 `SessionID` 打开 `<SessionID>-resources.json`。报告的 `Groups` 中也给出了对应组的 `ResourceJournal` 路径。
 
 ## 详细设计
 
