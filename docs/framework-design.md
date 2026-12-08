@@ -46,7 +46,7 @@ flowchart TD
 
 ## 2. 客户端所有权决定执行边界
 
-在双客户端用例中，写端和读端各有一个 Helper 和一个独立挂载。实线表示用例发出请求后，文件操作到达 DingoFS 的路径。虚线表示 Session 对挂载的准备与核验。
+在双客户端用例中，写端和读端各有一个 Helper 和一个独立挂载。实线表示用例发出请求后，文件操作到达 DingoFS 的路径。虚线表示 Session 对挂载的准备与核验。组内复用、重启和关闭的规则见 [Session 设计与生命周期](session-design.md)。
 
 ```mermaid
 flowchart TB
