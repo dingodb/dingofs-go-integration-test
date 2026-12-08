@@ -1,12 +1,13 @@
-# Group 并行执行与客户端资源
+# 并行调度与资源隔离
 
-集成测试以 Group 并行为主要提速方式。Group 在 `clients` 中选择 `client1`、`client2`、`client3` 并声明 profile；环境在 `environment.clients.instances` 中提供同名客户端实例。单客户端使用 `client1`，双客户端使用 `client1`、`client2`，三客户端再加入 `client3`。主机、挂载、程序和运行目录由环境维护，不再通过另一层绑定映射。
+一次运行有两层调度。先判断哪些 Group 可以同时占用资源，再判断同一 Group 里哪些 Case 可以共用当前客户端会话并发执行。
 
-`binding`、`client_slots` 和旧的 `client`、`writer`、`reader` 客户端键均被拒绝。固定共享实例必须串行；启用动态运行时资源后，各 Group 可从同名声明创建独立客户端，取得独立端口租约并使用独立运行目录。更多配置与验收说明见[资源配置与并发](resource-concurrency.md)。
+| 要并行的工作 | 配置 | 放行条件 |
+| --- | --- | --- |
+| 不同 Group | `group_jobs` | Group 满足跨组并行策略，且挂载、工作目录、端口及需要独占观测的缓存资源均无冲突。[跨组策略](../internal/runner/group_policy.go) |
+| 同一 Group 中的 Case | `jobs` | 连续的 Case 均已按 ID 和定义版本获准并行。遇到独占 Case，先等在途 Case 收尾，再单独执行。[组内策略](../internal/runner/concurrency_policy.go) |
 
-建议从 `group_jobs: 2`、`jobs: 1` 开始。两者均默认 1、范围 1–4：前者限制正在执行的 Group 数，后者限制同组内经审核的并发用例数。用例内部的多客户端读写不受这两个计数直接限制。总并发用例上限约为两者乘积，实际 I/O 压力还取决于每个用例。
-
-各套件的默认并发值见[正式套件配置](../configs/suites/)。对目标环境运行 `plan` 可查看生效的并发参数和资源限制。
+两个参数均默认 1，可设为 1–4。首次尝试跨组并行可从 `group_jobs: 2`、`jobs: 1` 开始。即使两者都为 1，一个双客户端 Case 仍可同时使用读写两个角色。对目标环境运行 `plan` 可查看实际生效的并发参数和资源限制。[正式套件配置](../configs/suites/) · [客户端会话](session-design.md)
 
 ## 配置
 
@@ -28,7 +29,7 @@ environment:
       client2: {}
 ```
 
-Group 引用同名实例，并选择已定义的 profile：
+Group 在 `clients` 中按角色引用环境里的同名实例，并为每个角色选择 Profile。单客户端使用 `client1`，双客户端增加 `client2`，三客户端再增加 `client3`。配置解析器拒绝 `binding`、`client_slots` 和旧的 `client`、`writer`、`reader` 键。[资源配置与并发](resource-concurrency.md)
 
 ```yaml
 groups:

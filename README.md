@@ -28,24 +28,24 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 
 ## 运行测试
 
-`plan` 和 `run` 按环境 ID 加锁。同一环境的 Attached 和 Managed 任务共用一把锁。锁目录应指向所有控制端共用且支持跨主机 `flock` 的位置。若环境文件已设置 `environment.lock.directory`，则优先使用该值。[环境锁配置](docs/environment-lock.md)
+选择与你的环境对应的示例，在项目根目录执行。使用配置文件时，先用 `validate` 离线检查配置，再用 `plan` 探测环境，最后用 `run` 执行测试。
 
-```bash
-export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
-```
+`plan` 和 `run` 需要环境 ID 和锁目录，优先读取环境文件，缺少的项由环境变量补齐。同一环境的 Attached 和 Managed 任务共用一把锁。单台控制机可使用固定本地目录，多台控制机须使用同一个支持跨主机 `flock` 的共享目录。[环境锁配置](docs/environment-lock.md)
 
 ### 方式一 · 复用已有挂载（Attached）
 
-单客户端自测可直接传 `--mount`。将 `/mnt/dingofs` 换成可写的实际挂载根，`cluster40` 换成该挂载所属环境的 ID。报告目录放在被测文件系统之外。
+单客户端自测可直接传 `--mount`。将 `/mnt/dingofs` 换成可写的实际挂载根，并按该挂载所属环境填写 ID 和锁目录。报告目录放在被测文件系统之外。
 
 ```bash
-DINGOFS_ENVIRONMENT_ID=cluster40 "$runner" run \
+DINGOFS_ENVIRONMENT_ID=cluster40 DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks \
+  ./bin/dingofs-test-runner run \
   --mount /mnt/dingofs --case fs.smoke --output /tmp/dingofs-results
 ```
 
-跨客户端回归使用环境文件指定已有挂载。例如，16 TiKV 的 `tikv-cross-node` 套件使用 node16、node17 上同一文件系统的两个独立挂载。运行前核对环境中的主机、挂载路径和锁目录。[Attached 套件说明](configs/suites/attached/README.md)
+16 TiKV 的 `tikv-cross-node` 套件使用 node16、node17 上同一文件系统的两个独立挂载。环境文件已配置环境 ID `cluster16` 和锁目录。核对主机、挂载路径和锁目录后即可运行。[Attached 套件说明](configs/suites/attached/README.md)
 
 ```bash
+runner=./bin/dingofs-test-runner
 config=configs/suites/attached/16-tikv.yaml
 env_file=configs/environments/16-tikv.yaml
 suite=tikv-cross-node
@@ -57,9 +57,11 @@ suite=tikv-cross-node
 
 ### 方式二 · 由 Runner 管理测试客户端（Managed）
 
-下面的 40 集群示例使用已有文件系统（`filesystem.mode: existing`）。运行前核对环境文件中的文件系统名称、MDS 地址、客户端程序和工作目录。套件配置使用 `version: 3`，每个 Group 指定客户端 Profile 和用例，Suite 组合多个 Group。[Managed 客户端配置](docs/environment-yaml-configuration.md#managed-客户端)
+下面的 40 集群示例使用已有文件系统（`filesystem.mode: existing`）。环境文件已配置环境 ID `cluster40`，请将命令中的 `DINGOFS_ENV_LOCK_DIR` 设为该环境实际使用的锁目录。运行前核对文件系统名称、MDS 地址、客户端程序和工作目录。[Managed 客户端配置](docs/environment-yaml-configuration.md#managed-客户端)
 
 ```bash
+export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
+runner=./bin/dingofs-test-runner
 config=configs/suites/managed/cross-client-consistency.yaml
 env_file=configs/environments/40-dingostore.yaml
 suite=cross-client-regular-all
@@ -70,7 +72,7 @@ suite=cross-client-regular-all
 "$runner" run  --config "$config" --environment "$env_file" --suite "$suite"
 ```
 
-两种模式下，`validate` 都用于离线检查配置，`plan` 探测目标环境，`run` 执行测试。若只运行上述 Managed 套件中的双客户端基线组，可将 `--suite "$suite"` 替换为 `--group writer-reader-baseline`。
+套件配置使用 `version: 3`，每个 Group 指定客户端 Profile 和用例，Suite 组合多个 Group。若只运行上述 Managed 套件中的双客户端基线组，可将 `--suite "$suite"` 替换为 `--group writer-reader-baseline`。
 
 ## 查看结果
 
@@ -105,6 +107,6 @@ output/attached/16-tikv/44a3bcc5b904fb1e18010d20441f8f11/report.json
 - 了解 Case、Group、Suite 的分工，以及如何用读写、缓存和恢复证据判定测试结果。[自动化测试框架设计](docs/framework-design.md)
 - 了解同一 Group 如何复用客户端、何时隔离资源，以及如何从报告追查一次会话。[Session 设计与生命周期](docs/session-design.md)
 - 了解用例如何通过 Helper 操作本机或远端挂载，以及如何按角色追查一次读写。[Helper 设计与执行流程](docs/helper-design.md)
-- 新增用例时，查看如何编写 YAML 步骤、注册 Go handler，并验证必需的检查项。[用例设计与接入约定](internal/cases/README.md#新增用例的接入约定)
+- 跟随 `fs.smoke` 编写检查项、注册 Go handler，并将用例加入目标 Group。[用例设计与接入约定](internal/cases/README.md#新增用例的接入约定)
 - 按测试目标选择回归套件，确认每个 Suite 覆盖哪些 Group 和用例。[套件选择与覆盖边界](docs/suite-selection.md)
-- 判断哪些 Group 可以并行、哪些必须串行，以及并发时如何隔离客户端资源。[并行调度与资源隔离](docs/group-parallel-execution.md)
+- 配置跨 Group 的 `group_jobs` 和组内的 `jobs`，判断哪些用例或资源需要独占。[并行调度与资源隔离](docs/group-parallel-execution.md)

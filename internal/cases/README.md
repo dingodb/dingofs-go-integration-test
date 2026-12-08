@@ -40,7 +40,7 @@ parameters: {filename: sample.bin, version_size: 128KiB}
 
 ## 新增用例的接入约定
 
-以单客户端用例 `fs.smoke` 为例，它在同一个挂载上写入、读回并删除文件。
+以 `fs.smoke` 为例，写入、读回和删除都在同一个挂载上完成。YAML 决定用哪些检查判定结果，Go handler 执行操作并记录证据，Group 决定在哪组客户端上运行。
 
 1. **写 YAML 定义。** 在 `definitions/<分类>/` 下填写用例 ID、用途、步骤和所需参数。每一步在 `checks` 中列出必须通过的检查，例如 `content/v1` 要求读回内容与写入前生成的预期一致。[fs.smoke 定义](definitions/fs/smoke.yaml)
 2. **实现并注册 Go handler。** 按步骤执行操作，逐项记录 YAML 声明的检查，并用单元测试验证结果。在注册表中用同一 ID 声明 handler、所需客户端和能力。`fs.smoke` 的注册项是 `singleRegistration(Smoke)`。[实现](smoke.go) · [单元测试](smoke_test.go) · [注册表](registry.go)
@@ -54,7 +54,9 @@ go test ./internal/cases                              # 验证用例行为
 go run ./cmd/dingofs-test-runner-cases-doc            # 更新用例目录
 ```
 
-普通用例复用现有客户端操作。需要新增文件操作或控制客户端重启时，参见[框架扩展说明](../../docs/framework-design.md#6-扩展与验证)。调整并发时，分别核对组内用例并行和跨组资源占用，见[并发规则](../../docs/group-parallel-execution.md)。
+**何时需要检查并发策略？** 新增用例可以先按默认独占策略接入。需要并行时，再分别核对组内和跨组策略。例如 `fs.smoke` 的组内策略允许并行，但两个 Group 共用同一固定挂载时仍须串行。若用例会重启客户端或读取共享缓存计数，还要把这些资源纳入判断。[并行调度与资源隔离](../../docs/group-parallel-execution.md)
+
+普通用例复用现有客户端操作。需要扩展 Helper 操作或控制客户端重启时，参见[框架扩展说明](../../docs/framework-design.md#5-扩展与验证)。
 
 ## 长期演进边界与三个试点
 
