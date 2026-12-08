@@ -125,6 +125,17 @@ groups:
 - helper 回报内核启动标识，框架据此判断两个 SSH 目标是否实际在同一主机；同机必须是不同的客户端挂载。显式配置 `cross_host_permissions` 时，同机别名会被 `plan` 阻断。报告记录双方的 `host_id`。
 - 自动分发保证控制端与远端使用同一程序。显式预装路径由使用者保证协议匹配；`plan` 会连接远端并核查挂载。`run` 在准备阶段再次比对完整主机与挂载身份，执行用例时由 helper 握手复核，避免 SSH 别名改指其他节点后误报跨节点覆盖。
 
+### 16 TiKV Attached 缓存观测
+
+在环境的 `clients.instances` 中为执行缓存读取的客户端配置 `cache_metrics_port`。端口与该实例的主机绑定。预检通过 `/ClientStatService` 核对文件系统和挂载路径，再从 `/vars` 校验版本与缓存计数器。 然后从只读 `/flags` 读取生效配置，要求读端为 remote-only，且已绑定缓存组。读端启用本地缓存或运行时配置无法确认时，预检报告 BLOCKED，执行入口也会在运行用例前阻塞。用例执行期间仍通过挂载的 `.stats` 采样并判定缓存路径。
+
+Attached Group 可以设置 `cache_metrics_servers`，填写缓存节点的 IP 和端口。runner 采集 `/vars/*disk_cache*` 作为辅助证据，记录采集失败。借用组如果另外声明为用例资源，仍按借用组规则检查成员健康。
+
+```bash
+./bin/dingofs-test-runner plan --config configs/experiments/16-tikv-remote-cache-observation.yaml --environment configs/environments/16-tikv.yaml --suite remote-cache-observation
+./bin/dingofs-test-runner run --config configs/experiments/16-tikv-remote-cache-observation.yaml --environment configs/environments/16-tikv.yaml --suite remote-cache-observation
+```
+
 ## Managed 客户端
 
 ```yaml
@@ -148,7 +159,7 @@ Managed 客户端固定端口（1024–65535）定义在 `environment.clients.in
 
 可在 `groups.NAME.client_binary` 覆盖环境默认客户端程序；未指定时沿用 `environment.clients.settings.binary`。Attached 模式不接受客户端程序覆盖。
 
-远程缓存路径场景的 profile 另需 `cache_group` 非空、`cache_store: none`、`enable_cache: false`、`enable_stage: true` 和 `fill_group_cache: true`。参见[远程缓存读取路径验证](p06-cache-path-usage.md)。
+远程缓存路径场景的 profile 另需 `cache_group` 非空、`cache_store: none`、`enable_cache: false`、`enable_stage: true` 和 `fill_group_cache: true`。参见[远程缓存读取用例定义](../internal/cases/definitions/cache/remote_read.yaml)。
 
 非空的 `profiles.*.cache_group` 必须引用有效环境中已声明的借用缓存组。内联和外部环境统一在 `environment.remote_cache` 下组织资源：
 
@@ -197,6 +208,32 @@ environment:
 退出码：0 为通过，1 为断言失败，2 为配置/执行/清理错误，3 为覆盖不足或 INCONCLUSIVE，130 为取消。能力或角色不匹配产生 SKIP，记录 environment_mode、missing_capabilities、skip_reason；适用项全通过且无错误时退出 0，但存在 SKIP 时 suite_complete=false。全部 SKIP 退出 3；其他未完成的必测项不算通过。成功清理本次已记录的数据；失败保留证据，身份不明或清理失败的组隔离。
 
 Go API 与 CLI 使用同一选择规则：`Options{ConfigPath: path, GroupName: name}` 或 `Options{ConfigPath: path, SuiteName: name}`。显式 realenv 测试同时设置 `DINGOFS_TEST_CONFIG`、`DINGOFS_TEST_HELPER`，并二选一设置 `DINGOFS_TEST_GROUP` / `DINGOFS_TEST_SUITE`。
+
+从 Go 程序运行单挂载自测时，传入已构建的 Runner 绝对路径和位于被测文件系统之外的报告目录。在线执行前需配置[环境 ID 和共享锁目录](environment-lock.md)。
+
+```go
+package example
+
+import (
+    "context"
+    "fmt"
+
+    dingofstest "dingofs-test"
+)
+
+func Smoke(ctx context.Context, mount, output, runnerPath string) error {
+    result, err := dingofstest.Run(ctx, dingofstest.Options{
+        Mount: mount, OutputDir: output, HelperPath: runnerPath,
+    })
+    if err != nil {
+        return err
+    }
+    if !result.Passed() {
+        return fmt.Errorf("fs.smoke exit code %d", result.ExitCode())
+    }
+    return nil
+}
+```
 
 ## 组件配置文件
 
