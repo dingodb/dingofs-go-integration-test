@@ -54,3 +54,10 @@ suite=cross-client-regular-all
 `run` 会打印报告路径。同一目录下的 `report.md` 可查看用例和检查结果，`report.json` 保存详细证据，`junit.xml` 供 CI 读取。验收整个 Suite 时，同时检查进程退出码为 `0` 和 `report.json` 中的 `suite_complete` 为 `true`。
 
 本机执行记录与中间数据的索引位于 `docs/.archive/README.md`。其他工作区可查阅[历次计划与执行记录](https://github.com/dingodb/dingofs-go-integration-test/tree/9710c58926f587b73f38e98fcff19849c7efcf1b/docs)和[早期验证报告](https://github.com/dingodb/dingofs-go-integration-test/tree/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs)。
+
+## 详细设计
+
+- 了解 Case、Group、Suite 如何组织，以及一次测试从预检到生成报告的流程。[测试架构与执行流程](docs/testing-architecture-sharing.md)
+- 新增用例时，查看如何编写 YAML 步骤、注册 Go handler，并验证必需的检查项。[用例设计与接入约定](internal/cases/README.md#新增用例的接入约定)
+- 按测试目标选择回归套件，确认每个 Suite 覆盖哪些 Group 和用例。[套件选择与覆盖边界](docs/suite-selection.md)
+- 判断哪些 Group 可以并行、哪些必须串行，以及并发时如何隔离客户端资源。[并行调度与资源隔离](docs/group-parallel-execution.md)
