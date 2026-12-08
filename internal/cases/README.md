@@ -2,7 +2,7 @@
 
 配置中的客户端统一命名为 `client1/client2/client3`。下文的 writer、reader 表示用例步骤中的操作职责：双客户端用例通常由 client1 写、client2 观察，三客户端用例增加 client3；单客户端用例在 client1 上完成读写。这些描述不是 Suite 的客户端键名。
 
-所有内置用例已省略阶段上的 `actor`，通过描述表达各角色的操作与观察；所需客户端、能力、一致性契约及缓存成员由 Go 注册项声明；YAML 不再包含 `roles` 或 `requirements`。加载器兼容填写 `actor` 的定义，并继续校验该角色。省略它不会改变 handler 的操作对象或顺序。参见[按阶段展示完整检查与失败证据的样例](../../docs/rename-check-presentation.md)。保留含 close_to_open/strict 的旧 Case ID 以兼容选择配置；它们现在表示最终一致性。历史 first-open/stable/converged 检查键表示边界样本或逻辑等待窗口，不再证明首次打开或持续稳定；实际时间以 observations 为准。
+所有内置用例已省略阶段上的 `actor`，通过描述表达各角色的操作与观察；所需客户端、能力、一致性契约及缓存成员由 Go 注册项声明；YAML 不再包含 `roles` 或 `requirements`。加载器兼容填写 `actor` 的定义，并继续校验该角色。省略它不会改变 handler 的操作对象或顺序。参见[按阶段展示完整检查与失败证据的样例](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/rename-check-presentation.md)。保留含 close_to_open/strict 的旧 Case ID 以兼容选择配置；它们现在表示最终一致性。历史 first-open/stable/converged 检查键表示边界样本或逻辑等待窗口，不再证明首次打开或持续稳定；实际时间以 observations 为准。
 
 运行会同时生成 `report.json`、`report.md` 和 `junit.xml`。JSON 中每个用例的 `definition_snapshot` 保存当次参数、阶段说明和检查映射，Markdown 按该快照分组，显示原始检查 ID、PASS/FAIL、预期与实际证据，缺失检查显示“未记录”。它不会推断缺项是尚未执行还是中途未产出结果，也不会重新判定通过状态。用例耗时及各观察阶段最后一轮证据来自 JSON；全部逐轮证据仍在 `observations` 中。复杂缓存、生命周期等详细证据继续保存在 JSON 的原有字段中。
 

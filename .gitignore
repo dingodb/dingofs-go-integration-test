@@ -11,4 +11,4 @@ __pycache__/
 /docs/**/*-reports/
 /docs/**/*-results/
 /docs/**/results/
-/docs/archive/validation/
+/docs/.archive/

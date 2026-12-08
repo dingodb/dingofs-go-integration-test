@@ -1,3 +1,0 @@
-# Executable case parameters
-
-User approved making YAML data parameters drive Go execution and deriving verification expectations from inputs. Keep existing case IDs, required checks and lifecycle safety contracts. All declared parameters must either drive execution or move to a separate design description. Bind validated parameters to a copied CaseContext in LoadCatalog; direct handler calls retain defaults for existing tests. Derive minimum verified bytes before execution from input sizes and the planned verification steps, never from read results. Validate unknown parameters, unsafe paths, invalid sizes/counts and cross-field relationships. Definitions remain embedded and require rebuilding; this change does not introduce a runtime override CLI.

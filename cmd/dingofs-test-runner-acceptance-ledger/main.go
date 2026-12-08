@@ -10,7 +10,7 @@ import (
 
 func main() {
 	root := flag.String("root", ".", "repository root")
-	output := flag.String("output", "docs/40-acceptance-ledger-20261112", "artifact directory")
+	output := flag.String("output", "docs/.archive/40-acceptance-ledger", "artifact directory")
 	groups := flag.Int("groups", 15, "first batch group count (10-20)")
 	program := flag.String("program", "", "optional built dingofs-test-runner binary to hash")
 	flag.Parse()

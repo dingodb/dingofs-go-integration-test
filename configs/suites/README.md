@@ -66,13 +66,13 @@
 
 ## 40 集群验收账本
 
-先构建固定程序，再离线扫描历史报告并生成 127 用例账本及第一批 10～20 Group 补验 Suite：
+先构建固定程序，再离线扫描历史报告并为当前注册用例生成账本及第一批含 10～20 个 Group 的补验 Suite。
 
 ```bash
 go build -buildvcs=false -o /tmp/dingofs-test-acceptance ./cmd/dingofs-test-runner
 go run ./cmd/dingofs-test-runner-acceptance-ledger \
   --root . \
-  --output docs/40-acceptance-ledger-20261112 \
+  --output docs/.archive/40-acceptance-ledger \
   --groups 15 \
   --program /tmp/dingofs-test-acceptance
 ```
@@ -81,6 +81,6 @@ go run ./cmd/dingofs-test-runner-acceptance-ledger \
 
 环境选择见[环境入口与迁移说明](../environments/README.md)：同一集群可提供不同主机拓扑的环境文件，并使用相同环境锁 ID。`filesystem-features.yaml` 中的子目录挂载要求 `40-dingostore-same-host.yaml`；普通跨节点场景使用 `40-dingostore.yaml`。管理操作每次显式授权；CI 使用运行时生成的环境。
 
-跨客户端套件使用 `cross-client`，具体 writer/reader Group 使用 `writer-reader`；旧 `dual` 名称的对应关系见[`dual` 命名迁移](../../docs/cross-client-naming-migration.md)。
+跨客户端套件使用 `cross-client`，具体 writer/reader Group 使用 `writer-reader`；旧 `dual` 名称的对应关系见[跨客户端命名迁移记录](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/cross-client-naming-migration.md)。
 
-活动 Suite 文件按“测试对象—测试目标”命名，不在文件名中携带用例数量或 P0/P1/P2 阶段；旧文件名的对应关系见[Suite 文件名迁移](../../docs/suite-file-naming-migration.md)。
+活动 Suite 文件按“测试对象—测试目标”命名，不在文件名中携带用例数量或 P0/P1/P2 阶段；旧文件名的对应关系见[Suite 文件名迁移](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/suite-file-naming-migration.md)。

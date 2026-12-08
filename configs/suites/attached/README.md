@@ -60,6 +60,6 @@ READY 表示前提检查通过，SKIP 表示缺少能力，BLOCKED 表示现场�
 
 ## 10 秒最终一致性迁移后的专项结果
 
-新 runner 两次正式复测 `data.truncate_append_visibility` 仍 FAIL。完整时间证据显示 rewrite 最终轮在 10.000474 秒开始，client2 仍返回 32 KiB 全零。基线、截断通过，追加未执行；Group Closed、无清理错误。见[迁移说明及报告](../../../docs/cross-client-final-consistency-20261116.md)。迁移前的 23 PASS 不能代替新契约下全套回归结果。
+新 runner 两次正式复测 `data.truncate_append_visibility` 仍 FAIL。完整时间证据显示 rewrite 最终轮在 10.000474 秒开始，client2 仍返回 32 KiB 全零。基线、截断通过，追加未执行；Group Closed、无清理错误。见[迁移说明及报告](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/cross-client-final-consistency-20261116.md)。迁移前的 23 PASS 不能代替新契约下全套回归结果。
 
 上述两轮使用持续轮询。随后按确认修正：原 Case 每阶段静默等待 10 秒再检查，完全取消早期观察，最新 node16/node17 专项五阶段 PASS。同次对照中，持续读取用例在 rewrite 阶段 FAIL。正式回归的 cross-node-filesystem-semantics 组依次执行静默和持续读取两例，分别记录结果。两种读取时序的现场报告见上面的迁移说明。

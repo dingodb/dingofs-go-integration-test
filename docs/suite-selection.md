@@ -36,7 +36,7 @@
 
 以上为配置选择，不代表产品已通过这些测试。不同任务不能同时占用环境中的同一客户端资源池。
 
-16 Attached 的执行位置、环境参数和 Group 名迁移见 [运行说明](16-suite-migration.md)。
+16 TiKV Attached 的执行位置、环境参数和 Group 选择见 [Attached 套件运行说明](../configs/suites/attached/README.md)。
 
 ## 专项入口
 

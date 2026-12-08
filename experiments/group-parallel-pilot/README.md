@@ -57,7 +57,7 @@ python3 run.py --binary /absolute/path/to/dingofs-test \
 | 2 | 221.94 | 3 PASS / 3 FAIL | 93.79 | 3 PASS / 3 FAIL |
 | 3 | 175.17 | 6 INCONCLUSIVE | 88.80 | 3 PASS / 3 INCONCLUSIVE |
 
-合计 15 PASS、12 FAIL、9 INCONCLUSIVE。前两轮两种模式的数据三例全部通过；元数据三例均失败：创建可见性未满足 10 秒收敛契约，两个 rename 场景旧路径仍可见。这与既有[元数据缓存调查](../../docs/40-rename-vfs-cache-root-cause.md)的现象一致，但本次未执行隔离实验，不据此断言新的根因。
+合计 15 PASS、12 FAIL、9 INCONCLUSIVE。前两轮两种模式的数据三例全部通过；元数据三例均失败：创建可见性未满足 10 秒收敛契约，两个 rename 场景旧路径仍可见。这与既有[元数据缓存调查](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/40-rename-vfs-cache-root-cause.md)的现象一致，但本次未执行隔离实验，不据此断言新的根因。
 
 第三轮串行两个 Group 均 helper handshake 超时，数据组还报告客户端停止超时并进入 Quarantined；第三轮并行的数据组通过，元数据组 helper handshake 超时。准备超时的根因尚未查明。
 

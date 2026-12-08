@@ -8,7 +8,7 @@
 
 采用轻量 Go 执行内核，保留 V2 的 Attached/Managed、场景与配置分离、集中调度、所有权和可信报告。修正判定接口、进程协议与首轮验证顺序，不建设通用测试平台。
 
-本文件补充 [V2 完整设计](fstest-design-v2.md)。用户确认本文后，后续实现遇到冲突以本文为准；未涉及部分沿用 V2。现有三份设计文档和 [R0 初版实施计划](docs/superpowers/plans/2026-09-22-fstest-r0.md)保持原样，初版 R0 计划不能未经调整直接作为编码依据。
+本文件补充 [V2 完整设计](fstest-design-v2.md)。用户确认本文后，后续实现遇到冲突以本文为准；未涉及部分沿用 V2。现有三份设计文档和 [R0 初版实施计划](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/superpowers/plans/2026-09-22-fstest-r0.md)保持原样，初版 R0 计划不能未经调整直接作为编码依据。
 
 用户目标不变：开发者少量配置即可测试自己的挂载点或 MDS；自动化可按 client/cache 配置组管理生命周期；相同场景复用不同配置；提高并发效率但不降低检查强度；物理资源与锁不下沉到用例。
 

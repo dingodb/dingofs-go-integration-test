@@ -55,7 +55,7 @@ cache:
 
 迁移后文件来源哈希会变化；运行时集合不再包含完全未使用的预设，因此 `effective_profiles` / `effective_groups` 哈希也可能变化。这不表示所选客户端参数变化，比较历史报告时应对照实际使用的 Profile 字段。
 
-通用缓存模式对应旧项目 `verify_client/cache/mode/` 的参数组合，验收边界见[缓存模式配置覆盖](../docs/40-cache-mode-config-coverage.md)。名称中的 CTO 不替代 Group 的一致性契约。
+通用缓存模式对应旧项目 `verify_client/cache/mode/` 的参数组合，验收边界见[缓存模式配置覆盖](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/40-cache-mode-config-coverage.md)。名称中的 CTO 不替代 Group 的一致性契约。
 
 ## 名称与关键参数
 

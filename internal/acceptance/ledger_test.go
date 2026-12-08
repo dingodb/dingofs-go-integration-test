@@ -64,7 +64,7 @@ func TestScanReportsIncludesCluster40AndAuditsMalformedJSON(t *testing.T) {
 	write("docs/run/results/report.json", `{"environment_source":{"path":"configs/environments/40-dingostore.yaml"},"Cases":[{"ID":"case.one","Status":"PASS","case_definition_version":1,"case_definition_sha256":"same"}]}`)
 	write("output/attached/16-tikv/report.json", `{"environment_source":{"path":"configs/environments/16-tikv.yaml"},"Cases":[{"ID":"case.one","Status":"FAIL"}]}`)
 	write("docs/40-misfiled/report.json", `{"environment_source":{"path":"configs/environments/16-tikv.yaml"},"Cases":[{"ID":"case.one","Status":"FAIL"}]}`)
-	write("docs/40-bundle/report.json", `{"environment_source":{"path":"/copied/bundle/environment.yaml"},"Cases":[{"ID":"case.two","Status":"PASS","case_definition_version":1,"case_definition_sha256":"same"}]}`)
+	write("docs/.archive/40-bundle/report.json", `{"environment_source":{"path":"/copied/bundle/environment.yaml"},"Cases":[{"ID":"case.two","Status":"PASS","case_definition_version":1,"case_definition_sha256":"same"}]}`)
 	write("docs/40-broken/report.json", `{broken`)
 	write("docs/run/bad-type/report.json", `{"environment_source":{"path":"configs/environments/40-dingostore.yaml"},"Cases":[{"ID":"case.one","Status":"PASS","case_definition_version":"bad"}]}`)
 
@@ -89,11 +89,7 @@ func TestGeneratedBatchPreservesFormalGroupOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := os.MkdirTemp(filepath.Join(root, "docs"), "acceptance-order-test-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(out) })
+	out := t.TempDir()
 	if err = WriteArtifacts(root, out, ledger, 15); err != nil {
 		t.Fatal(err)
 	}
@@ -200,15 +196,7 @@ func TestWriteArtifactsCreatesValidBoundedBatchAndStableProvenance(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out1, err := os.MkdirTemp(filepath.Join(root, "docs"), "acceptance-test-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	out2, err := os.MkdirTemp(filepath.Join(root, "docs"), "acceptance-test-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(out1); _ = os.RemoveAll(out2) })
+	out1, out2 := t.TempDir(), t.TempDir()
 	if err = WriteArtifacts(root, out1, ledger, 15); err != nil {
 		t.Fatal(err)
 	}

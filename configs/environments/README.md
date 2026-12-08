@@ -60,6 +60,6 @@ Attached 全量入口包含 9 个 Group。需要客户端重挂载、崩溃控�
 
 CI 的实际环境是每次运行生成并归档的产物，不是日常环境入口。生成模板移至 `configs/ci/environment.template.yaml`；使用 `tools/render_ci_environment.py` 填入已有测试文件系统和专用工作根，详见 [CI 说明](../../docs/client-cache-integration-ci.md)。
 
-原来的 cache、filesystem-admin 入口已合并至 `40-dingostore.yaml`；`16-tikv-attached.yaml` 改名为 `16-tikv.yaml`。迁移前配置保存在[快照](../../docs/single-environment-20261112/previous-environments/)。更早的十份配置仍保存在上一轮归档中。历史机器报告保持原样。
+原来的 cache、filesystem-admin 入口已合并至 `40-dingostore.yaml`；`16-tikv-attached.yaml` 改名为 `16-tikv.yaml`。迁移前配置保存在[快照](https://github.com/dingodb/dingofs-go-integration-test/tree/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/single-environment-20261112/previous-environments)。更早的十份配置仍保存在上一轮归档中。历史机器报告保持原样。
 
 环境中的 `remote_cache` 登记远程缓存服务；`bindings.shared` 将 Profile 的 `cache_group_ref: shared` 映射到实际组名。旧字段 `cache` 仍可读取，但不能与 `remote_cache` 同时使用。

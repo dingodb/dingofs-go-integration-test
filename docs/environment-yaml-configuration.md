@@ -62,7 +62,7 @@ run:
 
 写端完成发布后，读端在 10 秒边界启动最终检查，按用例核对内容、长度或元数据。基础可见性检查在边界前静默等待。专门验证活跃读端的用例按定义在窗口内持续读取，覆盖写等用例的初始基线也可轮询。写入、权限和传输错误按实际操作处理。报告的 `observations` 记录观察起止时间，边界后返回的 RPC 只说明该轮读到了什么。
 
-例如，截断重写的持续读取用例允许第 2 秒看到旧内容；第 10 秒边界启动的读取若仍得到错误内容，该阶段失败。静默对照在同一边界前不读取文件。[两种读取时序的现场对照](cross-client-final-consistency-20261116.md)
+例如，截断重写的持续读取用例允许第 2 秒看到旧内容；第 10 秒边界启动的读取若仍得到错误内容，该阶段失败。静默对照在同一边界前不读取文件。[两种读取时序的现场对照](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/cross-client-final-consistency-20261116.md)
 
 Managed Profile 可选 `fuse_attr_cache_timeout_s`、`fuse_entry_cache_timeout_s`、`fuse_enable_readdir_cache`、`vfs_meta_dentry_cache_ttl_s` 和 `vfs_meta_inode_attr_ttl_s`，用于隔离读端元数据缓存行为。四个秒数字段接受 0–3600 的整数；省略时不覆盖客户端默认值。布尔字段省略时也不覆盖默认值。历史 40 集群配置的 `test:metadata-cache-off` 用于读端对照，显式设置四个秒数字段为 0、readdir 缓存为 false；该 Profile 只保留在 `configs/.legacy/40-dingostore.yaml`，现行双客户端 Suite 不包含该对照。历史结果见[40 集群元数据缓存隔离验证](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-metadata-cache-isolation-validation.md)。
 
