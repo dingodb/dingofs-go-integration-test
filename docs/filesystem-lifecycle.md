@@ -1,6 +1,6 @@
 # 测试文件系统生命周期
 
-客户端的 managed / attached 模式与文件系统的生命周期是两个维度。当前新增策略用于 managed 客户端组；attached 使用现有挂载，纯缓存用例不需要此策略。
+客户端模式决定谁负责挂载，文件系统策略决定谁负责创建和回收文件系统。有客户端的 Managed 组用 `existing` 借用已有文件系统，或用 `create` 为每组创建测试文件系统。Attached 直接使用已有挂载，纯缓存组也无需客户端文件系统生命周期策略。
 
 已有文件系统示例见 [local-managed.yaml](../examples/local-managed.yaml)：
 
@@ -37,8 +37,8 @@ CI 动态创建示例见 [ci-managed-filesystem.yaml](../examples/ci-managed-fil
 - `plan` 检查查询能力及凭据是否存在，记录 `planned-create`，不会创建文件系统；这不代表已经验证创建权限、S3 可用性或客户端网络。
 - `run` 为每个实际执行的组根据 `filesystem.name_prefix` 生成 `<prefix>-<随机 session ID>`，组内客户端与用例共享该文件系统。create 模式使用 `name_prefix`，existing 模式使用 `name`，两者不能混用。
 - 创建前查询同名资源；存在时拒绝采用。创建返回必须包含匹配的文件系统名称，随后轮询列表确认可见。错误 JSON、未知返回格式、超时均阻断。
-- 所有用例成功（允许 SKIP）且客户端 session 正常关闭后删除。失败、取消、创建结果不确定或客户端清理异常时保留现场。
-- 报告 Environment 中 `<group>.filesystem` 保存名称、MDS、归属与状态；EffectiveGroups 保存实际挂载名称。输出目录中的 `filesystem-<session>.json` 在创建、删除前保存意图，使用文件及目录 fsync。
+- 框架仅删除本组确认创建的文件系统。删除要求组状态为 `Closed`、用例结果均为 PASS 或 SKIP，且资源清理无错误。失败、取消、创建结果不确定或客户端清理异常时保留现场。
+- 报告的 `Environment["<group>.filesystem"]` 保存名称、MDS、归属与状态，`effective_groups` 保存执行时绑定的文件系统名称。输出目录中的 `filesystem-<session>.json` 在创建、删除前保存意图，使用文件及目录 fsync。
 - 失败保留的文件系统需要运维按 journal 的名称和 MDS 核查后回收。当前不提供自动扫描重试清理；删除文件系统也不等于对象存储数据立即回收。
 
 兼容性：旧的字符串 `filesystem` 和 `filesystem_lifecycle` 不再支持；managed 配置必须使用统一的 `filesystem` 对象。动态文件系统隔离命名空间，并不隔离共享 MDS、缓存服务和进程级计数器。
@@ -47,7 +47,7 @@ CI 动态创建示例见 [ci-managed-filesystem.yaml](../examples/ci-managed-fil
 
 ## Attached：自动识别已有挂载
 
-Attached 不需要 `filesystem`、`mds` 或 S3 配置。最小示例见 [local-attached.yaml](../examples/local-attached.yaml)。框架从实际挂载读取身份，配置文件中的 attached 组要求 `fuse.dingofs` 类型与非空的 `DingoFS:<名称>` Source。更换环境时只需更新挂载路径及远程访问参数，无需维护重复的文件系统名称。
+Attached 不需要 `filesystem`、`mds` 或 S3 配置。最小示例见 [local-attached.yaml](../examples/local-attached.yaml)。框架从实际挂载读取身份，配置文件中的 attached 组要求 `fuse.dingofs` 类型与非空的 `DingoFS:<名称>` Source。切换实际环境时更新挂载路径、远程访问参数以及对应的[环境锁](environment-lock.md)。
 
 需要限定测试目标时，在 group 中配置可选约束：
 

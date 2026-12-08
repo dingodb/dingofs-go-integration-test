@@ -21,7 +21,7 @@ directory 必须是所有控制端访问的同一共享存储目录，并支持�
 
 字段缺省时分别读取 DINGOFS_ENVIRONMENT_ID、DINGOFS_ENV_LOCK_DIR。配置文件字段优先。run、在线 plan（含直接 --mount）缺少 ID 或目录会报错；静态 validate 不需要锁。旧配置仍能静态解析，但运行前必须补齐两项。
 
-仓库 configs/environments 中 40 系列使用 cluster40，16 系列使用 cluster16，锁目录由部署端通过环境变量提供。不同 YAML、suite 或 attached/managed 模式只要共享实际资源，就必须使用同一 ID。不能通过改 ID 绕过占用。只有实际资源独立的环境才可以采用不同 ID；框架不能自动识别配置别名、共享后端或人工集群操作。
+仓库中的 40 系列环境使用 `cluster40`，锁目录取自 `DINGOFS_ENV_LOCK_DIR`。16 系列的两份环境文件使用 `cluster16`，并在 YAML 中指定 `/mnt/disk3/sun-ai/go-auto/output/environment-locks`。不同 YAML、suite 或 attached/managed 模式只要共享实际资源，就必须使用同一 ID。不能通过改 ID 绕过占用。只有实际资源独立的环境才可以采用不同 ID；框架不能自动识别配置别名、共享后端或人工集群操作。
 
 ## 使用
 
@@ -49,7 +49,9 @@ export DINGOFS_ENVIRONMENT_ID=cluster40
 
 进程正常安全结束后状态为 ready。异常退出后即使 flock 自动释放，running 状态仍保留；不安全清理标记 quarantined。新任务不会根据时间过期自动接管。
 
-先查看 status，核查旧任务确实已结束、客户端/辅助进程、挂载、缓存组、文件系统及共享配置处于可用状态，再执行：
+`environment status` 和 `environment recover` 从 `--id`、`--lock-dir` 或对应环境变量取值。检查或恢复时请指定任务实际使用的目录。例如，查询仓库 16 环境使用 `environment status --id cluster16 --lock-dir /mnt/disk3/sun-ai/go-auto/output/environment-locks`。
+
+先查看状态，确认旧任务已结束，并核查客户端与辅助进程、挂载、缓存组、文件系统和共享配置。以下命令沿用上文设置的 40 环境锁目录。
 
 ```bash
 ./bin/dingofs-test-runner environment recover --id cluster40 \

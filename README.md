@@ -15,26 +15,49 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 
 `cases show` 可查看单个用例的客户端要求、执行步骤和检查项。[按分类浏览用例](docs/generated/case-catalog.md)
 
+## 选择客户端模式
+
+两种模式共用用例、检查项和报告格式。选择时看测试是否需要控制客户端的启动参数和生命周期。
+
+| 模式 | 适合的测试 | 客户端由谁管理 |
+| --- | --- | --- |
+| Attached | 在已有挂载上验证读写，或检查两个现有客户端能否看到同一份数据 | 使用者提供挂载。Runner 通过挂载执行用例，结束后保留原客户端及挂载。 |
+| Managed | 切换缓存 Profile，或验证重挂载、客户端重启和崩溃恢复 | 需要客户端的 Group 由 Runner 启动并挂载专用客户端，组内用例复用它们，组结束时卸载并回收。清理状态不确定时隔离并保留现场。 |
+
+使用配置文件时，`environment.mode` 给出默认模式，Group 可用 `mode` 单独指定。Group 中的 `client1`、`client2` 等名称对应环境里的同名实例。Managed 的文件系统策略单独配置，可以复用已有文件系统，也可以为测试组创建临时文件系统。[客户端拓扑](docs/client-topology.md) · [文件系统生命周期](docs/filesystem-lifecycle.md)
+
 ## 运行测试
 
-`plan` 和 `run` 使用环境 ID 和共享锁，确保同一环境同时只有一个任务。以下以 40 集群为例，锁目录应指向所有控制端共用且支持跨主机 `flock` 的位置。[环境锁配置](docs/environment-lock.md)
+`plan` 和 `run` 按环境 ID 加锁。同一环境的 Attached 和 Managed 任务共用一把锁。锁目录应指向所有控制端共用且支持跨主机 `flock` 的位置。若环境文件已设置 `environment.lock.directory`，则优先使用该值。[环境锁配置](docs/environment-lock.md)
 
 ```bash
 export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
 ```
 
-### 在已有挂载上自测
+### 使用 Attached 运行已有挂载上的测试
 
-将 `/mnt/dingofs` 换成可写的实际挂载根，报告目录放在被测文件系统之外。直接使用 `--mount` 时需指定该挂载所属环境的 ID。
+单客户端自测可直接传 `--mount`。将 `/mnt/dingofs` 换成可写的实际挂载根，`cluster40` 换成该挂载所属环境的 ID。报告目录放在被测文件系统之外。
 
 ```bash
 DINGOFS_ENVIRONMENT_ID=cluster40 "$runner" run \
   --mount /mnt/dingofs --case fs.smoke --output /tmp/dingofs-results
 ```
 
-### 按配置运行回归套件
+跨客户端回归使用环境文件指定已有挂载。例如，16 TiKV 的 `tikv-cross-node` 套件使用 node16、node17 上同一文件系统的两个独立挂载。运行前核对环境中的主机、挂载路径和锁目录。[Attached 套件说明](configs/suites/attached/README.md)
 
-运行配置使用 `version: 3`。Group 指定客户端和测试用例（Case），Suite 组合多个 Group。下面的 Managed 示例从环境文件读取集群 ID、客户端程序和工作目录，运行前请核对这些配置。[配置与执行说明](docs/environment-yaml-configuration.md)
+```bash
+config=configs/suites/attached/16-tikv.yaml
+env_file=configs/environments/16-tikv.yaml
+suite=tikv-cross-node
+
+"$runner" validate --config "$config" --environment "$env_file"
+"$runner" plan --config "$config" --environment "$env_file" --suite "$suite" --describe
+"$runner" run  --config "$config" --environment "$env_file" --suite "$suite"
+```
+
+### 使用 Managed 管理测试客户端
+
+下面的 40 集群示例使用已有文件系统（`filesystem.mode: existing`）。运行前核对环境文件中的文件系统名称、MDS 地址、客户端程序和工作目录。套件配置使用 `version: 3`，每个 Group 指定客户端 Profile 和用例，Suite 组合多个 Group。[Managed 客户端配置](docs/environment-yaml-configuration.md#managed-客户端)
 
 ```bash
 config=configs/suites/managed/cross-client-consistency.yaml
@@ -47,17 +70,17 @@ suite=cross-client-regular-all
 "$runner" run  --config "$config" --environment "$env_file" --suite "$suite"
 ```
 
-`validate` 离线检查配置，`plan` 探测目标环境，`run` 执行测试。只运行一个配置组时，将 `--suite "$suite"` 替换为 `--group writer-reader-baseline`。
+两种模式下，`validate` 都用于离线检查配置，`plan` 探测目标环境，`run` 执行测试。若只运行上述 Managed 套件中的双客户端基线组，可将 `--suite "$suite"` 替换为 `--group writer-reader-baseline`。
 
 ## 查看结果
 
-`run` 会打印报告路径。同一目录下的 `report.md` 可查看用例和检查结果，`report.json` 保存详细证据，`junit.xml` 供 CI 读取。验收整个 Suite 时，同时检查进程退出码为 `0` 和 `report.json` 中的 `suite_complete` 为 `true`。
+`run` 创建输出目录后会打印 `report.json` 的路径。同目录的 `report.md` 按步骤展示检查结果，`junit.xml` 供 CI 读取。验收整个 Suite 时，需要退出码为 `0` 且 `report.json` 中的 `suite_complete` 为 `true`。例如一项通过、另一项因缺少能力而跳过时，退出码可以为 `0`，但套件覆盖仍不完整。单挂载或单 Group 自测查看所选用例的结果和退出码。
 
 本机执行记录与中间数据的索引位于 `docs/.archive/README.md`。其他工作区可查阅[历次计划与执行记录](https://github.com/dingodb/dingofs-go-integration-test/tree/9710c58926f587b73f38e98fcff19849c7efcf1b/docs)和[早期验证报告](https://github.com/dingodb/dingofs-go-integration-test/tree/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs)。
 
 ## 详细设计
 
-- 了解 Case、Group、Suite 如何组织，以及一次测试从预检到生成报告的流程。[测试架构与执行流程](docs/testing-architecture-sharing.md)
+- 了解 Case、Group、Suite 的分工，以及一次覆盖写如何形成验收证据。[自动化测试框架设计](docs/framework-design.md) · [架构分享与流程图](docs/testing-architecture-sharing.md)
 - 新增用例时，查看如何编写 YAML 步骤、注册 Go handler，并验证必需的检查项。[用例设计与接入约定](internal/cases/README.md#新增用例的接入约定)
 - 按测试目标选择回归套件，确认每个 Suite 覆盖哪些 Group 和用例。[套件选择与覆盖边界](docs/suite-selection.md)
 - 判断哪些 Group 可以并行、哪些必须串行，以及并发时如何隔离客户端资源。[并行调度与资源隔离](docs/group-parallel-execution.md)
