@@ -23,4 +23,4 @@ Ruling: 当前目录没有可用Git仓库；在原工作目录实现，已在 `/
 - Final Ruling: 故障确认失败的清理只终止自有helper，保留客户端、挂载和数据，不恢复也不继续派发。payload FD已fsync关闭，终止helper不引入额外发布；避免泄漏活helper。代价：未知writer退出状态下helper先退出，原故障仍为ERROR，任何helper退出不明都会阻止客户端清理。详见spec的Review ruling。
 - Final minor (deferred): Driver mount拒绝单测中的mount分支先被不完整scope拒绝，未独立覆盖真实FUSE mount身份拒绝；实际FUSE失联/挂载拒绝仍须现场验证。本地进程、低层身份拒绝及模拟失联探针有覆盖。
 - Final verification: 全量所有非POSIX包通过；POSIX仅两个基线HTTP socket测试失败，排除该两项后余下全部通过。相关五包race通过，最后mtime夹具扩展后的case race亦通过。CLI计数断言由41同步42后通过；catalog生成check、42项validate和静态四模式配置检查通过。CGO_ENABLED=0构建完成，`bin/dingofs-test`已更新，旧二进制已备份。
-- Final evidence: `docs/managed-crash-recovery-20261106-validation.md` 与同名reports目录。四项现场plan仍BLOCKED，未启动集群测试；当前跳过的持续reader现场任务保持待验证，不影响本次本地框架交付。
+- Final evidence: [docs/managed-crash-recovery-20261106-validation.md](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/managed-crash-recovery-20261106-validation.md) 与同名reports目录。四项现场plan仍BLOCKED，未启动集群测试；当前跳过的持续reader现场任务保持待验证，不影响本次本地框架交付。

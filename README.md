@@ -52,3 +52,5 @@ suite=cross-client-regular-all
 ## 查看结果
 
 `run` 会打印报告路径。同一目录下的 `report.md` 可查看用例和检查结果，`report.json` 保存详细证据，`junit.xml` 供 CI 读取。验收整个 Suite 时，同时检查进程退出码为 `0` 和 `report.json` 中的 `suite_complete` 为 `true`。
+
+本机历史验证索引位于 `docs/archive/validation/README.md`。新检出的工作区可查阅[归档前的验证记录和报告](https://github.com/dingodb/dingofs-go-integration-test/tree/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs)。

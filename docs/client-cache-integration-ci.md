@@ -33,7 +33,7 @@ tools/run_client_cache_integration_ci.sh \
 
 发现环境被隔离或清理失败时，先核查 report 与资源 journal，确认归属和残留，按恢复流程处理。environment recover 本身不能替代清理客户端、缓存和挂载。
 
-2026-11-11：冻结版本的 11 个 baseline 用例已在 40 集群完整执行中全部通过，writeback flush 诊断项为 INCONCLUSIVE。源码、程序哈希、原始失败和最终结果见[验收记录](40-joint-ci-baseline-20261111-validation.md)。
+2026-11-11：冻结版本的 11 个 baseline 用例已在 40 集群完整执行中全部通过，writeback flush 诊断项为 INCONCLUSIVE。源码、程序哈希、原始失败和最终结果见[验收记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-joint-ci-baseline-20261111-validation.md)。
 
 命名迁移：原 `configs/ci/joint-cache.yaml` 和 `tools/run_joint_cache_ci.sh` 分别改名为 `configs/ci/client-cache-integration.yaml` 和 `tools/run_client_cache_integration_ci.sh`。已有 `cache.joint_remote_*` 用例 ID、Group 名、标签和历史验收归档保持不变，便于关联历史结果。
 

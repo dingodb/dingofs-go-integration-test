@@ -20,4 +20,4 @@ Ruling: Direct execution already authorized; no repeated approvals. Do not use s
 - Preflight review raised three Important findings (unbounded stage I/O, cleanup with a live reader worker, loss of earlier bad content on later transport failure); fixed and verified, review confirmed closed.
 - Remote setup command issued but completion unconfirmed. No `continuous.py` live command issued. Current sandbox denies SSH socket creation, exit255; two attempts preserved in execution status. Task3 and Task4 remain pending.
 - Ruling: Preserve setup uncertainty and stop dependent live actions until connectivity is available; do not overwrite the remote root or convert local test success into a live PASS. Cost: matrix and final resource audit remain unverified.
-- Resume details and limitations: `docs/40-continuous-reader-recovery-20261106-validation.md`.
+- Resume details and limitations: [docs/40-continuous-reader-recovery-20261106-validation.md](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-continuous-reader-recovery-20261106-validation.md).

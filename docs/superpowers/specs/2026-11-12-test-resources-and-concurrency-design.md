@@ -1,6 +1,6 @@
 # 集成测试资源配置与并发收敛方案
 
-状态：用户已确认实施。阶段一、二的交付与现场证据见 [实施验证记录](../../resource-concurrency-20261112-validation.md)；阶段三按实测收益逐类推进，不自动解除独占。
+状态：用户已确认实施。阶段一、二的交付与现场证据见 [实施验证记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/resource-concurrency-20261112-validation.md)；阶段三按实测收益逐类推进，不自动解除独占。
 
 ## 1. 目标与已确认范围
 

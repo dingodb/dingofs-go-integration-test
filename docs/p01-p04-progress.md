@@ -2,7 +2,7 @@
 
 用户已确认实施，模块名暂用 `dingofs-test`。旧设计文档保持不变。
 
-后续状态（2026-09-23）：16-tikv Attached 和 40 集群 Managed 已完成有限真实验收；40 集群结果见 [记录](40-managed-profile-validation.md)。以下任务表保留原实施阶段的历史状态。
+后续状态（2026-09-23）：16-tikv Attached 和 40 集群 Managed 已完成有限真实验收；40 集群结果见 [记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-managed-profile-validation.md)。以下任务表保留原实施阶段的历史状态。
 
 ## Pre-flight
 

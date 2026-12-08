@@ -320,7 +320,7 @@ writer 先创建 1 MiB 目标文件，再连续 200 次写入完整暂存文件�
 
 ### `meta.remote_cache_rename_overwrite_atomicity`：远程缓存下并发覆盖最终一致性
 
-沿用上述 200 轮 × 1 MiB 的并发采样与最终完整性检查。最终版本可见后，读端等待计数器静默，再直接读取目标并核对完整内容；只有远程读取字节与命中增加、miss 与本地加载不增加时，`cache-path` 才通过。缓存计数器缺失或静默窗口有背景流量时为 INCONCLUSIVE。40 集群的[实测记录](../../docs/40-rename-overwrite-path-and-writeback-remount-validation.md)包含原始计数器快照。
+沿用上述 200 轮 × 1 MiB 的并发采样与最终完整性检查。最终版本可见后，读端等待计数器静默，再直接读取目标并核对完整内容；只有远程读取字节与命中增加、miss 与本地加载不增加时，`cache-path` 才通过。缓存计数器缺失或静默窗口有背景流量时为 INCONCLUSIVE。40 集群的[实测记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-rename-overwrite-path-and-writeback-remount-validation.md)包含原始计数器快照。
 
 ### `data.truncate_visibility`：双端大文件截断可见性
 

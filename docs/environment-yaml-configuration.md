@@ -64,7 +64,7 @@ run:
 
 例如，截断重写的持续读取用例允许第 2 秒看到旧内容；第 10 秒边界启动的读取若仍得到错误内容，该阶段失败。静默对照在同一边界前不读取文件。[两种读取时序的现场对照](cross-client-final-consistency-20261116.md)
 
-Managed Profile 可选 `fuse_attr_cache_timeout_s`、`fuse_entry_cache_timeout_s`、`fuse_enable_readdir_cache`、`vfs_meta_dentry_cache_ttl_s` 和 `vfs_meta_inode_attr_ttl_s`，用于隔离读端元数据缓存行为。四个秒数字段接受 0–3600 的整数；省略时不覆盖客户端默认值。布尔字段省略时也不覆盖默认值。历史 40 集群配置的 `test:metadata-cache-off` 用于读端对照，显式设置四个秒数字段为 0、readdir 缓存为 false；该 Profile 只保留在 `configs/.legacy/40-dingostore.yaml`，现行双客户端 Suite 不包含该对照。历史结果见[40 集群元数据缓存隔离验证](40-metadata-cache-isolation-validation.md)。
+Managed Profile 可选 `fuse_attr_cache_timeout_s`、`fuse_entry_cache_timeout_s`、`fuse_enable_readdir_cache`、`vfs_meta_dentry_cache_ttl_s` 和 `vfs_meta_inode_attr_ttl_s`，用于隔离读端元数据缓存行为。四个秒数字段接受 0–3600 的整数；省略时不覆盖客户端默认值。布尔字段省略时也不覆盖默认值。历史 40 集群配置的 `test:metadata-cache-off` 用于读端对照，显式设置四个秒数字段为 0、readdir 缓存为 false；该 Profile 只保留在 `configs/.legacy/40-dingostore.yaml`，现行双客户端 Suite 不包含该对照。历史结果见[40 集群元数据缓存隔离验证](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-metadata-cache-isolation-validation.md)。
 
 `meta.rename_visibility` 为避免覆盖已存在的目标文件，要求测试主机及文件系统支持 Linux amd64 的 `renameat2(RENAME_NOREPLACE)`；不支持时安全拒绝改名，用例报告操作错误。当前其他 Linux 架构也按不支持处理。
 
@@ -155,7 +155,7 @@ environment:
 
 `environment.clients.settings.lifecycle` 四个字段分别限制健康 helper 的单次请求、普通卸载命令、客户端收到 SIGTERM 后的等待、组清理总时间；缺省值如示例。每个值须在 1 秒至 10 分钟之间，`cleanup_timeout` 至少覆盖 `unmount_timeout + stop_timeout`。全局 `run.timeout` 可以更早结束准备或用例阶段。Managed 目前只接受一个 MDS 地址；组内可配置 `client1`，或连续编号的 `client1`、`client2`、`client3` 独立客户端，支持本机和 SSH 远端；主机清单与实例身份 见[跨主机拓扑](client-topology.md)。多地址故障切换尚未实现。
 
-Managed 客户端固定端口（1024–65535）定义在 `environment.clients.instances.client1.dummy_server_port` 等实例字段中。也可通过 `environment.clients.settings.runtime.ports.range: [12000, 12100]` 配置动态分配范围，固定实例端口优先。同机同时运行的不同实例端口必须不同；不同机器允许相同端口；同一实例可在串行 Group 间复用端口。端口由环境提供，组中不声明端口。该字段只用于 Managed，渲染为客户端的 `vfs_dummy_server_port`；`plan` 会核查目标二进制支持此参数。双客户端组可以设置不超过 10 秒的 `consistency_window`，并运行 `data.overwrite_visibility`、`meta.rename_visibility`、`data.truncate_visibility` 或 `data.truncate_extend_zero_fill`。当读端使用远程缓存填充 Profile 时，还可以运行 `data.remote_cache_overwrite_visibility`；当写端和读端都使用远程缓存填充 Profile 且引用同一缓存组时，可运行 `data.remote_shared_cache_overwrite_visibility`，分别测量 v1 基线和 v2 路径。40 集群的[原有验收](40-managed-cache-visibility-validation.md)、[共享缓存组验收](40-shared-remote-cache-overwrite-validation.md)、[首批一致性扩展验收](40-first-consistency-expansion-validation.md)和[扩展零填充验收](40-truncate-extend-zero-fill-validation.md)记录了这些配置的结果。
+Managed 客户端固定端口（1024–65535）定义在 `environment.clients.instances.client1.dummy_server_port` 等实例字段中。也可通过 `environment.clients.settings.runtime.ports.range: [12000, 12100]` 配置动态分配范围，固定实例端口优先。同机同时运行的不同实例端口必须不同；不同机器允许相同端口；同一实例可在串行 Group 间复用端口。端口由环境提供，组中不声明端口。该字段只用于 Managed，渲染为客户端的 `vfs_dummy_server_port`；`plan` 会核查目标二进制支持此参数。双客户端组可以设置不超过 10 秒的 `consistency_window`，并运行 `data.overwrite_visibility`、`meta.rename_visibility`、`data.truncate_visibility` 或 `data.truncate_extend_zero_fill`。当读端使用远程缓存填充 Profile 时，还可以运行 `data.remote_cache_overwrite_visibility`；当写端和读端都使用远程缓存填充 Profile 且引用同一缓存组时，可运行 `data.remote_shared_cache_overwrite_visibility`，分别测量 v1 基线和 v2 路径。40 集群的[原有验收](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-managed-cache-visibility-validation.md)、[共享缓存组验收](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-shared-remote-cache-overwrite-validation.md)、[首批一致性扩展验收](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-first-consistency-expansion-validation.md)和[扩展零填充验收](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-truncate-extend-zero-fill-validation.md)记录了这些配置的结果。
 
 可在 `groups.NAME.client_binary` 覆盖环境默认客户端程序；未指定时沿用 `environment.clients.settings.binary`。Attached 模式不接受客户端程序覆盖。
 
@@ -198,7 +198,7 @@ environment:
 
 旧环境文件中的顶层 `hosts`、`clients`、`remote_cache`、`preparation`，以及 `cache_group_bindings`、`borrowed_groups`、`isolated_pools`、`cache_groups`、`cache_pools`、`cache_nodes` 均不再接受。`environment.clients.mounts`、直接放在 `environment.clients` 下的默认参数，以及 `environment.client_binary` 等旧客户端字段也会报未知字段。两个隔离池不能重复声明同名节点。
 
-报告的 `Environment` 字段记录生效的远端 helper、SSH 端口/超时、跨主机权限及 Managed 生命周期时限，便于与 YAML 核对。详细实测见 [17→18 验收](16-tikv-cross-node-validation.md)和 [40 集群验收](40-managed-profile-validation.md)。
+报告的 `Environment` 字段记录生效的远端 helper、SSH 端口/超时、跨主机权限及 Managed 生命周期时限，便于与 YAML 核对。详细实测见 [17→18 验收](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/16-tikv-cross-node-validation.md)和 [40 集群验收](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-managed-profile-validation.md)。
 
 
 ## 报告与退出码

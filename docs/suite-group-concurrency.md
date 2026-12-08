@@ -366,7 +366,7 @@ cluster40 的 `cross-client-regular-all` 使用同一 runner，固定 `jobs=2`�
 
 当前基线 reader 的配置快照显示 `cache_store=none`、`enable_cache=false`、`enable_stage=true`，未覆盖 FUSE 或 VFS 元数据 TTL。两条用例的历史对照都记录过默认元数据缓存失败、关闭读端元数据缓存通过。现有证据支持按读端元数据缓存失效问题跟踪。当前两轮未单独隔离各元数据缓存层，无法据此确认具体缓存层或实际 TTL。验收继续以现有 10 秒断言记录失败。
 
-[文件改名重建历史对照](40-rename-recreate-validation.md) · [目录树改名历史对照](40-directory-tree-rename-validation.md) · [相关 VFS Lookup 机制分析](40-rename-vfs-cache-root-cause.md)
+[文件改名重建历史对照](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-rename-recreate-validation.md) · [目录树改名历史对照](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-directory-tree-rename-validation.md) · [相关 VFS Lookup 机制分析](40-rename-vfs-cache-root-cause.md)
 
 ### 修复后完整常规套件的并发上限
 

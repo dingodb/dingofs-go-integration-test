@@ -8,7 +8,7 @@
 | 2 | writeback 多代失效 | 本地实现待现场验收 | `data.generation_invalidation_matrix` 执行 50 代，热读端逐代检查，冷读端和保留缓存重挂载热读端检查最终版；writeback Group 已配置。 |
 | 3 | writeback rename 立即可见 | 本地实现待现场验收 | `data.writeback_rename_publish` 预热目标，fsync 临时文件后改名替换，热读端首次打开核对全量摘要、大小、EOF。 |
 | 4 | writeback 小文件预热 rename | 本地实现待现场验收 | `data.writeback_rename_held_fd` 使用第三端保留旧 FD，热读端首开新版并核对旧 FD 仍为旧版。 |
-| 5 | writeback fsync 可见性 | 已有 | `data.fsync_visibility` 已在 `dual-writeback` Group 中执行，见 `40-writeback-split-v13-validation.md`。 |
+| 5 | writeback fsync 可见性 | 已有 | `data.fsync_visibility` 已在 `dual-writeback` Group 中执行，见 [40-writeback-split-v13-validation.md](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-writeback-split-v13-validation.md)。 |
 | 6 | writeback 串行严格矩阵 | 本地实现；现场 FAIL | `data.serial_strict_matrix` 的五阶段首开判定；40 集群初次执行在 v2 首开读到 v1。 |
 | 7 | 远程缓存跨端失效 | 已有 | `data.remote_shared_cache_overwrite_visibility` 已在 `dual-remote-shared` Group 中执行。 |
 | 8 | 远程缓存目录树改名 | 已配置待验收 | `meta.directory_tree_rename_visibility` 已在 `normal-remote-tree-rename` Group 中选用远程缓存 Profile；基线读取预热旧树，改名后验证新旧子路径。 |

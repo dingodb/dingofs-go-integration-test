@@ -57,7 +57,7 @@ python3 tools/run_resource_concurrency.py \
 
 `summary.json` 保存各次报告位置、完整命令耗时、并发峰值及排队/Group 耗时之和。并发时各 Group 耗时有重叠，不能将它们相加当总耗时。退出码 0 表示完成配对且总耗时中位数下降，1 表示配对完成但中位数未下降，2 表示验收被阻断，130 表示 SIGINT 取消，143 表示 SIGTERM 取消（均等待测试进程清理后退出）。中位数下降不代表已验证所有套件；还需检查波动、主机内存与 I/O，收益不稳定时继续对照。
 
-工具不清理借用缓存，也不通过延长超时或减少断言获得通过。首次现场结果与推广边界见[验证记录](resource-concurrency-20261112-validation.md)。
+工具不清理借用缓存，也不通过延长超时或减少断言获得通过。首次现场结果与推广边界见[验证记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/resource-concurrency-20261112-validation.md)。
 
 ## 计划与运行证据
 

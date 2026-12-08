@@ -1,6 +1,6 @@
 # 跨客户端目录树改名与子路径可见性设计
 
-日期：2026-10-10。状态：用户已确认设计及实施计划；Native 实施完成，默认缓存组实机 FAIL，关闭读端元数据缓存组两次 PASS。详见 [验收记录](../../40-directory-tree-rename-validation.md)。
+日期：2026-10-10。状态：用户已确认设计及实施计划；Native 实施完成，默认缓存组实机 FAIL，关闭读端元数据缓存组两次 PASS。详见 [验收记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-directory-tree-rename-validation.md)。
 
 ## 目标与已确认范围
 

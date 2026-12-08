@@ -36,7 +36,7 @@ validate 仅做静态校验；plan 检查资源但不创建缓存和客户端，
 
 ## 验证记录
 
-2026-11-11：全项目 go test -buildvcs=false ./... 通过；联合生命周期、配置、故障用例及辅助进程集成测试的竞态检查通过；相关包 go vet 通过。示例通过 CLI 静态校验，二进制已构建。随后已在 40 集群完成该单客户端用例的两轮真实验收，详见[40 集群验收记录](40-joint-cache-20261111-validation.md)。
+2026-11-11：全项目 go test -buildvcs=false ./... 通过；联合生命周期、配置、故障用例及辅助进程集成测试的竞态检查通过；相关包 go vet 通过。示例通过 CLI 静态校验，二进制已构建。随后已在 40 集群完成该单客户端用例的两轮真实验收，详见[40 集群验收记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-joint-cache-20261111-validation.md)。
 
 
 ## 双客户端故障覆盖写
@@ -45,4 +45,4 @@ validate 仅做静态校验；plan 检查资源但不创建缓存和客户端，
 
 writer 和 reader 挂载同一文件系统，绑定同一动态缓存组；reader 首先读取 v1 预热旧内容。缓存成员离线后，writer 覆盖写并关闭 v2，reader 首次重开必须是 v2；成员恢复后再次读取仍须是 v2。整个用例只有三次 reader 完整读取，不重试陈旧结果，不调用 fsync，不证明缓存命中、回源或持久性。限定 close-to-open 和非 writeback；仍保持一个 Group 一个 Case、独占执行。
 
-2026-11-11：该双客户端用例已在 40 集群连续两轮通过，每轮 13 项检查通过，资源正常回收、环境锁恢复 ready。详见[双客户端故障验收记录](40-dual-joint-cache-20261111-validation.md)，其中同时记录了当前工作区并行改动导致的全量回归限制。
+2026-11-11：该双客户端用例已在 40 集群连续两轮通过，每轮 13 项检查通过，资源正常回收、环境锁恢复 ready。详见[双客户端故障验收记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-dual-joint-cache-20261111-validation.md)，其中同时记录了当前工作区并行改动导致的全量回归限制。

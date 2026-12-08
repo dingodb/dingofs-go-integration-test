@@ -43,7 +43,7 @@ CI 动态创建示例见 [ci-managed-filesystem.yaml](../examples/ci-managed-fil
 
 兼容性：旧的字符串 `filesystem` 和 `filesystem_lifecycle` 不再支持；managed 配置必须使用统一的 `filesystem` 对象。动态文件系统隔离命名空间，并不隔离共享 MDS、缓存服务和进程级计数器。
 
-实现使用 `dingo fs list/create/delete --mdsaddr ... --format json`，删除加 `--noconfirm`。支持 JSON 数组及 result/data/fs_infos 等结构中的 fs_name/fsName/fsname。已在 40-dingofs 集群完成 managed/create 与 existing 验收，见 [现场验收记录](40-filesystem-lifecycle-20261111-validation.md)。成功响应支持 error.code=0 envelope；不支持的响应格式会阻断并保留现场，不会被视为空列表。
+实现使用 `dingo fs list/create/delete --mdsaddr ... --format json`，删除加 `--noconfirm`。支持 JSON 数组及 result/data/fs_infos 等结构中的 fs_name/fsName/fsname。已在 40-dingofs 集群完成 managed/create 与 existing 验收，见 [现场验收记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-filesystem-lifecycle-20261111-validation.md)。成功响应支持 error.code=0 envelope；不支持的响应格式会阻断并保留现场，不会被视为空列表。
 
 ## Attached：自动识别已有挂载
 

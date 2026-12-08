@@ -2,9 +2,9 @@
 
 ## 现象
 
-`40-dingostore-v14` 的 `consistency-baseline` 运行中，writer 的访问日志记录 `2026-10-12 15:32:18.336` 将 `old` 改为 `new` 并返回 `OK`。reader 此后目录列表均为 `[new]`，新路径内容和属性正确，但报告中 88 轮旧路径 `stat` 一直返回存在，直到 10.011 秒窗口结束仍未收敛。[运行报告](40-close-to-open-v14-report.json)记录了每轮观察；reader 访问日志中的旧路径 `lookup: OK` 从 15:32:19.449 持续到 15:32:27.717，约每秒出现一次。该组的两个 Managed 客户端均正常停止，无清理错误。
+`40-dingostore-v14` 的 `consistency-baseline` 运行中，writer 的访问日志记录 `2026-10-12 15:32:18.336` 将 `old` 改为 `new` 并返回 `OK`。reader 此后目录列表均为 `[new]`，新路径内容和属性正确，但报告中 88 轮旧路径 `stat` 一直返回存在，直到 10.011 秒窗口结束仍未收敛。[运行报告](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-close-to-open-v14-report.json)记录了每轮观察；reader 访问日志中的旧路径 `lookup: OK` 从 15:32:19.449 持续到 15:32:27.717，约每秒出现一次。该组的两个 Managed 客户端均正常停止，无清理错误。
 
-reader 本次启动日志实际参数为 FUSE 属性和目录项 TTL 各 1 秒、VFS dentry 与 inode 属性 TTL 各 10 秒。`cache_store=disk`、`enable_cache=false`、`enable_stage=false` 只关闭了数据缓存，未关闭元数据缓存。旧[元数据缓存隔离实验](40-metadata-cache-isolation-validation.md)已证明：仅关闭 FUSE 缓存仍失败；FUSE 和两项 VFS TTL 全关闭后通过。
+reader 本次启动日志实际参数为 FUSE 属性和目录项 TTL 各 1 秒、VFS dentry 与 inode 属性 TTL 各 10 秒。`cache_store=disk`、`enable_cache=false`、`enable_stage=false` 只关闭了数据缓存，未关闭元数据缓存。旧[元数据缓存隔离实验](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-metadata-cache-isolation-validation.md)已证明：仅关闭 FUSE 缓存仍失败；FUSE 和两项 VFS TTL 全关闭后通过。
 
 ## 单变量对照
 
@@ -14,8 +14,8 @@ reader 本次启动日志实际参数为 FUSE 属性和目录项 TTL 各 1 秒�
 
 | Reader VFS dentry TTL | Reader VFS inode 属性 TTL | 结果 | 旧路径消失时间 |
 | --- | --- | --- | --- |
-| 0 秒 | 10 秒 | [PASS](40-rename-dentry-off-inode-on-report.json) | 第 9 轮，约 0.955 秒 |
-| 10 秒 | 0 秒 | [PASS](40-rename-dentry-on-inode-off-report.json) | 首轮，约 0.026 秒 |
+| 0 秒 | 10 秒 | [PASS](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-rename-dentry-off-inode-on-report.json) | 第 9 轮，约 0.955 秒 |
+| 10 秒 | 0 秒 | [PASS](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-rename-dentry-on-inode-off-report.json) | 首轮，约 0.026 秒 |
 
 这两次组状态均为 `Closed`，没有执行或清理错误。结合此前“两项均为 10 秒时失败、两项均为 0 秒时通过”的对照，复现条件是 reader 的 dentry 和 inode 属性缓存**同时**允许旧绑定进入 `Lookup` 快路径。
 
@@ -35,6 +35,6 @@ DingoFS [MDSMetaSystem::Lookup](/mnt/disk3/sun-ai/dingofs/src/client/vfs/metasys
 
 ## 对应构建版本的复验（2026-11-04）
 
-[当前版本复验](40-metadata-concurrency-20261104-validation.md) 将核对源码固定到客户端版本标识对应的 `f018b8dc2f5c25f078d18ed21d179840edc708cf`，避免使用本地另一提交的 HEAD。六项元数据场景分别在默认、仅 reader dentry TTL=0、仅 reader inode 属性 TTL=0 下运行两轮，FUSE 和数据缓存参数保持一致，启动实测也只发现目标字段变化。
+[当前版本复验](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-metadata-concurrency-20261104-validation.md) 将核对源码固定到客户端版本标识对应的 `f018b8dc2f5c25f078d18ed21d179840edc708cf`，避免使用本地另一提交的 HEAD。六项元数据场景分别在默认、仅 reader dentry TTL=0、仅 reader inode 属性 TTL=0 下运行两轮，FUSE 和数据缓存参数保持一致，启动实测也只发现目标字段变化。
 
 默认两轮为 1 PASS / 11 FAIL；两个单变量配置合计 24 次全部 PASS，阶段观测 elapsed 的最大值分别约 1.211 秒、1.199 秒。create-publish 默认第一轮失败、第二轮约 9.108 秒通过，再次显示 10 秒契约边界附近的跨次变化。版本匹配的 Lookup 缓存快路径、当前客户端 Rename 失效行为与这些结果相互支持；默认参数回归和原始失败保持不变。

@@ -1,6 +1,6 @@
 # writeback 重挂载后 `.owner` 读取 EIO：日志与源码定位
 
-排查时间：2026-10-12。两次失败分别为 RunID `9961aa82e058a8ef184e11d872769837`（普通写入标记）和 `42982bd083ccb2c9bb2c05c70cbfa9cc`（标记 `fsync` 后关闭）。第二次的[测试报告](40-writeback-remount-fsync-marker-report.json)显示 rename 覆盖和 fsync 跨客户端可见性均通过，`data.remount_persistence` 在新 helper 校验 `.owner` 时返回 `EIO`。
+排查时间：2026-10-12。两次失败分别为 RunID `9961aa82e058a8ef184e11d872769837`（普通写入标记）和 `42982bd083ccb2c9bb2c05c70cbfa9cc`（标记 `fsync` 后关闭）。第二次的[测试报告](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-writeback-remount-fsync-marker-report.json)显示 rename 覆盖和 fsync 跨客户端可见性均通过，`data.remount_persistence` 在新 helper 校验 `.owner` 时返回 `EIO`。
 
 ## 直接证据
 
@@ -24,4 +24,4 @@
 
 可以定位的直接原因是：**writeback 已确认到旧客户端本地 stage、尚未上传的块，在测试框架切换到新缓存目录后失去可达性**。这解释了两次复现及“payload 可读、`.owner` 不可读”的差异。它不能单独证明对象存储自身丢失已成功上传的数据，也不能据此认定 DingoFS 的 `fsync` 语义实现错误。
 
-已在 `40-dingostore-v13` 将测试目标拆开：验证“客户端重启后恢复本地待上传 stage”时，安全复用该 writer 的缓存目录并观察 stage 清零；验证“远端持久性”时，先确认 stage 排空，再切换到全新缓存目录。两项均在 40 集群[实测通过](40-writeback-split-v13-validation.md)。此前 `data.remount_persistence` 在 writeback 配置下混合了这两个目标，`v12` 失败报告仍保留为负例。两个旧失败实例及其 stage 文件继续保留，避免破坏历史故障材料。
+已在 `40-dingostore-v13` 将测试目标拆开：验证“客户端重启后恢复本地待上传 stage”时，安全复用该 writer 的缓存目录并观察 stage 清零；验证“远端持久性”时，先确认 stage 排空，再切换到全新缓存目录。两项均在 40 集群[实测通过](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-writeback-split-v13-validation.md)。此前 `data.remount_persistence` 在 writeback 配置下混合了这两个目标，`v12` 失败报告仍保留为负例。两个旧失败实例及其 stage 文件继续保留，避免破坏历史故障材料。

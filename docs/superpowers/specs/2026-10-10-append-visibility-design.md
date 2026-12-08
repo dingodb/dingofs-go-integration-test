@@ -1,6 +1,6 @@
 # 跨客户端追加写入可见性设计
 
-日期：2026-10-10。状态：用户已确认；Native 实施与 40 集群双组验收完成，详见[验收记录](../../40-append-visibility-validation.md)。
+日期：2026-10-10。状态：用户已确认；Native 实施与 40 集群双组验收完成，详见[验收记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-append-visibility-validation.md)。
 
 ## 目标与范围
 

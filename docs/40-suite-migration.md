@@ -26,10 +26,10 @@ dingofs-test-runner plan --config configs/suites/managed/cross-client-consistenc
 
 单个 Group 用 `--group` 选择；聚合 Suite 用 `--suite` 选择。运行配置只接受 `version: 3`，`--group` 与 `--suite` 互斥。`configs/.legacy/40-*.yaml` 与既有 JSON 报告保持历史证据，不代表当前入口。一次选择的 PASS 只对应其列出的严格必测项。11 个缓存模式的当前用例仍只证明客户端路径检查，不等于旧参考用例的全部对象存储与缓存服务端指标覆盖。
 
-2026-10-16 移除 v1 场景前配置的 40 节点 `plan`、代表性场景和两个完整聚合 Suite 的实跑结果见[当时的模式矩阵验收记录](40-current-mode-matrix-20261016-validation.md)。两个聚合均完成运行，但仍有 FAIL 或 INCONCLUSIVE，严格覆盖没有全部通过。该报告中的 `single-client-all` 为旧版 13 组范围，不代表当前 11 组入口的实跑结果。
+2026-10-16 移除 v1 场景前配置的 40 节点 `plan`、代表性场景和两个完整聚合 Suite 的实跑结果见[当时的模式矩阵验收记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-current-mode-matrix-20261016-validation.md)。两个聚合均完成运行，但仍有 FAIL 或 INCONCLUSIVE，严格覆盖没有全部通过。该报告中的 `single-client-all` 为旧版 13 组范围，不代表当前 11 组入口的实跑结果。
 
-2026-10-15 合并后的 40 节点 `plan` 与实跑结果见[双客户端合并验收记录](40-dual-client-consolidation-20261015-validation.md)。该报告使用替换前的 Profile，属于历史结果；其中的覆盖版本标签已不用于新报告。
+2026-10-15 合并后的 40 节点 `plan` 与实跑结果见[双客户端合并验收记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-dual-client-consolidation-20261015-validation.md)。该报告使用替换前的 Profile，属于历史结果；其中的覆盖版本标签已不用于新报告。
 
-2026-10-15 在此前的三文件布局下运行过三个聚合 Suite，并归档抽样、聚合及重挂载修复前后的报告，详见[历史模式矩阵验收记录](40-mode-matrix-20261015-validation.md)。当时的报告包含旧 `dual-client-all` 九组和 `lifecycle-all` 四组。
+2026-10-15 在此前的三文件布局下运行过三个聚合 Suite，并归档抽样、聚合及重挂载修复前后的报告，详见[历史模式矩阵验收记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-mode-matrix-20261015-validation.md)。当时的报告包含旧 `dual-client-all` 九组和 `lifecycle-all` 四组。
 
 所有正式 40 套件串行复用这两个实例的端口，单客户端组使用 alpha。重挂载、崩溃恢复和诊断依旧各占独立 Group；上一组未安全清理时不能继续复用。不同测试进程需使用独立资源池。
