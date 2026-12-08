@@ -31,7 +31,7 @@
 
 一个 Case 可以在不同 Group 中复用，Suite 将这些配置组合成回归矩阵。例如，覆盖写场景可以分别运行在无数据缓存、本地读缓存、共享远程缓存和 writeback 配置下。复用的是语义检查，变化的是环境条件。
 
-Suite 配置使用 `version: 3`，通过 `--group` 或 `--suite` 选择范围。也可以用 `--run-file` 指定运行清单。报告保留完整选择集合，缺能力或角色的用例记为 SKIP。至少一个用例通过、其余仅因能力缺失而跳过时，退出码仍可为 0。Suite 或版本 1 运行清单只有在退出码为 0 且所选项（含可选项）全部 PASS 时才标记 `suite_complete=true`。版本 2 清单按每条选择单独出报告，Suite 批次沿用相同规则，Group 批次及单挂载自测按用例结果验收。[运行清单](multi-suite-runs.md)
+Suite 配置使用 `version: 3`，通过 `--group` 或 `--suite` 选择范围。也可以用 `--run-file` 指定运行清单。报告保留完整选择集合，缺能力或角色的用例记为 SKIP。至少一个用例通过、其余仅因能力缺失而跳过时，退出码仍可为 0。Suite 或版本 1 运行清单只有在退出码为 0 且所选项（含可选项）全部 PASS 时才标记 `suite_complete=true`。版本 2 清单按每条选择单独出报告，Suite 批次沿用相同规则，Group 批次及单挂载自测按用例结果验收。[运行清单](../multi-suite-runs.md)
 
 用例定义与执行实现也有明确分工：
 
@@ -100,7 +100,7 @@ sequenceDiagram
 
 ## 5 第一项关键设计 显式一致性契约
 
-Attached 复用已有挂载，Managed 管理客户端及其 Profile。两种模式按同一契约校验跨客户端的最终可见性。截断重写的静默与持续读取用例在窗口内产生不同的负载，并在同一边界核对最终大小与内容。判定和时间证据的解读见[一致性契约](environment-yaml-configuration.md#一致性契约)。
+Attached 复用已有挂载，Managed 管理客户端及其 Profile。两种模式按同一契约校验跨客户端的最终可见性。截断重写的静默与持续读取用例在窗口内产生不同的负载，并在同一边界核对最终大小与内容。判定和时间证据的解读见[一致性契约](../environment-yaml-configuration.md#一致性契约)。
 
 跨主机组在 Case 开始前执行可逆访问探针。普通 writer/client2-reader 场景验证 client2 实际可读；`data.disjoint_pwrite` 等显式声明跨客户端写入需求的场景还验证 client2 实际可写。判断以真实操作 errno 为准，UID/GID、补充组和配置 mode 仅作为诊断证据；框架不会自动修改账号、ACL 或远端权限。
 
@@ -108,7 +108,7 @@ Attached 的 plan/run 报告记录挂载身份、Helper 运行身份以及经过
 
 ### 发布基线、窗口内读取与最终判定
 
-多客户端 Group 的契约固定为 `final-consistency`，窗口为 10 秒。以 `data.overwrite_visibility` 为例，读端先在窗口内读到完整 v1，建立覆盖前的基线。写端发布 v2 后重新计时，静默读端等待边界再打开文件。持续读取变体 `data.truncate_append_continuous_visibility` 则在重写后的窗口内反复打开文件，记录中间状态。两种负载均以满 10 秒后新发起的完整观察轮判定最终状态。[观察实现](../internal/cases/visibility.go)
+多客户端 Group 的契约固定为 `final-consistency`，窗口为 10 秒。以 `data.overwrite_visibility` 为例，读端先在窗口内读到完整 v1，建立覆盖前的基线。写端发布 v2 后重新计时，静默读端等待边界再打开文件。持续读取变体 `data.truncate_append_continuous_visibility` 则在重写后的窗口内反复打开文件，记录中间状态。两种负载均以满 10 秒后新发起的完整观察轮判定最终状态。[观察实现](../../internal/cases/visibility.go)
 
 同一轮按用例要求采集内容、长度、属性或目录清单。报告中成功的边界检查值为逻辑窗口 10 秒，`round_started_elapsed` 和 `elapsed` 分别记录实际发起和完成时刻。由此可以判断边界时的状态，首次可见时刻和边界以后的稳定性需要额外取证。
 
@@ -166,17 +166,17 @@ Session 保存资源身份和操作日志，并管理准备、运行、关闭和
 4. 复用原 writer 缓存重启，启用全新 reader。
 5. 新 reader 在恢复后的 10 秒边界检查摘要、读取长度、EOF、文件大小和 mtime，并记录结果。
 
-该场景的故障边界是专用 writer 客户端进程。判断某次集群运行是否通过，需要核对对应报告中的进程身份、恢复步骤和读端检查结果。[用例定义](../internal/cases/definitions/data/fsync_crash_recovery.yaml)
+该场景的故障边界是专用 writer 客户端进程。判断某次集群运行是否通过，需要核对对应报告中的进程身份、恢复步骤和读端检查结果。[用例定义](../../internal/cases/definitions/data/fsync_crash_recovery.yaml)
 
 项目另外提供普通 close 后崩溃和未关闭 FD 时崩溃的诊断用例。它们没有执行 payload fsync，完成观察时记录 `OBSERVED`，保存完整、部分、空、缺失或读取错误等现象，不把这些结果计为持久性 PASS。
 
 ## 10 调度策略与结果模型
 
-`group_jobs` 限制同时执行的 Group 数，`jobs` 限制同组并行用例数，两者默认 1、范围 1 至 4。共享固定客户端的 Group 串行使用该资源，启用动态运行时的 Group 可按同名配置创建独立客户端。组内按用例 ID 和版本审核并行资格，例如 `fs.smoke`、`data.overwrite_visibility` 和 `data.disjoint_pwrite` 的 v1 可并行，共享计数器、生命周期操作及未审核版本独占执行。[组内调度策略](../internal/runner/concurrency_policy.go)
+`group_jobs` 限制同时执行的 Group 数，`jobs` 限制同组并行用例数，两者默认 1、范围 1 至 4。共享固定客户端的 Group 串行使用该资源，启用动态运行时的 Group 可按同名配置创建独立客户端。组内按用例 ID 和版本审核并行资格，例如 `fs.smoke`、`data.overwrite_visibility` 和 `data.disjoint_pwrite` 的 v1 可并行，共享计数器、生命周期操作及未审核版本独占执行。[组内调度策略](../../internal/runner/concurrency_policy.go)
 
-跨组并发与组内并发分别审核：已审核的命名空间用例可以在独立客户端上并行，缓存组/成员共享会限制并行，进程故障及未审核场景使用全局屏障。客户端生命周期的独占范围覆盖本次租用资源，完成清理后才释放。详见 [Group 并行执行与客户端资源](group-parallel-execution.md)。
+跨组并发与组内并发分别审核：已审核的命名空间用例可以在独立客户端上并行，缓存组/成员共享会限制并行，进程故障及未审核场景使用全局屏障。客户端生命周期的独占范围覆盖本次租用资源，完成清理后才释放。详见 [Group 并行执行与客户端资源](../group-parallel-execution.md)。
 
-普通断言失败后可继续其他用例。用例 ERROR、清理错误或资源安全错误会停止该组派发，通知在途用例取消，等待它们退出并隔离相应资源。跨组调度在 Group 收尾后检查 `Quarantined` 状态和清理错误。有任一项时，本轮不再分配该组使用的资源。普通 Group 仍可使用健康的独立资源，所有候选资源均不可用时记为 `Blocked`。全局独占 Group 触发隔离时，所有尚待调度的 Group 都会被阻断。[跨组调度](../internal/runner/group_schedule.go)
+普通断言失败后可继续其他用例。用例 ERROR、清理错误或资源安全错误会停止该组派发，通知在途用例取消，等待它们退出并隔离相应资源。跨组调度在 Group 收尾后检查 `Quarantined` 状态和清理错误。有任一项时，本轮不再分配该组使用的资源。普通 Group 仍可使用健康的独立资源，所有候选资源均不可用时记为 `Blocked`。全局独占 Group 触发隔离时，所有尚待调度的 Group 都会被阻断。[跨组调度](../../internal/runner/group_schedule.go)
 
 | 结果或状态 | 含义 |
 |---|---|
@@ -188,7 +188,7 @@ Session 保存资源身份和操作日志，并管理准备、运行、关闭和
 | OBSERVED | 完成诊断观察，不声明持久性通过 |
 | Blocked | 组准备或前提受阻，是环境组状态，不应混作产品断言失败 |
 
-JSON 保存用例定义、配置摘要、资源日志、操作证据和耗时，Markdown 按步骤展示检查，JUnit 供 CI 读取。含 OBSERVED 的报告覆盖不完整，JUnit 将诊断观察呈现为非绿色。退出码按优先级取值：取消为 130，框架或清理错误为 2，断言失败为 1，剩余未能判定（含 OBSERVED）或无用例通过为 3。[退出码与覆盖判定](../internal/report/model.go)
+JSON 保存用例定义、配置摘要、资源日志、操作证据和耗时，Markdown 按步骤展示检查，JUnit 供 CI 读取。含 OBSERVED 的报告覆盖不完整，JUnit 将诊断观察呈现为非绿色。退出码按优先级取值：取消为 130，框架或清理错误为 2，断言失败为 1，剩余未能判定（含 OBSERVED）或无用例通过为 3。[退出码与覆盖判定](../../internal/report/model.go)
 
 ## 11 设计取舍与演进空间
 
@@ -220,7 +220,7 @@ JSON 保存用例定义、配置摘要、资源日志、操作证据和耗时，
 ./bin/dingofs-test-runner cases validate
 ```
 
-先按部署设置共享锁目录，再对可访问的环境演示在线预检。[环境锁配置](environment-lock.md)
+先按部署设置共享锁目录，再对可访问的环境演示在线预检。[环境锁配置](../environment-lock.md)
 
 ```bash
 export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
@@ -234,17 +234,17 @@ export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
 
 | 阅读入口 | 重点 |
 |---|---|
-| [README](../README.md) | 当前能力与验收边界 |
-| [配置与执行说明](environment-yaml-configuration.md) | 环境、配置组与套件使用方式 |
-| [用例设计说明](../internal/cases/README.md) | 具体步骤、语义与通过条件 |
-| [Runner](../internal/runner/run.go) | 运行编排及结果汇总 |
-| [环境 Session](../internal/environment/session.go) | 生命周期、资源日志和隔离 |
-| [执行协议](../internal/executor/protocol.go) | 操作与身份传递 |
-| [数据生成](../internal/check/payload.go) | 独立确定性预期 |
-| [检查账本](../internal/check/ledger.go) | 必需检查与结果判定 |
+| [README](../../README.md) | 当前能力与验收边界 |
+| [配置与执行说明](../environment-yaml-configuration.md) | 环境、配置组与套件使用方式 |
+| [用例设计说明](../../internal/cases/README.md) | 具体步骤、语义与通过条件 |
+| [Runner](../../internal/runner/run.go) | 运行编排及结果汇总 |
+| [环境 Session](../../internal/environment/session.go) | 生命周期、资源日志和隔离 |
+| [执行协议](../../internal/executor/protocol.go) | 操作与身份传递 |
+| [数据生成](../../internal/check/payload.go) | 独立确定性预期 |
+| [检查账本](../../internal/check/ledger.go) | 必需检查与结果判定 |
 
 分享结束时可以围绕三个问题展开讨论：测试究竟承诺了什么语义，当前证据是否足以支持结论，以及失败之后是否能够重建当时的环境和操作过程。
 
-跨主机资源模型、远程 Managed 及当前故障取证边界详见[客户端拓扑说明](client-topology.md)。
+跨主机资源模型、远程 Managed 及当前故障取证边界详见[客户端拓扑说明](../client-topology.md)。
 
 客户端角色与能力要求集中在 Go 用例注册项，YAML 保留参数、步骤、检查项和其他用例说明。Group 提供实际客户端端点与配置；多读端用例绑定全部已配置 reader，执行前仍校验独立挂载及文件系统身份。CLI 和生成目录从注册项展示这些要求，YAML 导出保持定义 schema。

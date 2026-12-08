@@ -37,6 +37,28 @@ flowchart TD
 
 ## 2. 客户端所有权决定执行边界
 
+在双客户端用例中，写端和读端各有一个 Helper 和一个独立挂载。实线表示用例发出请求后，文件操作到达 DingoFS 的路径。虚线表示 Session 对挂载的准备与核验。
+
+```mermaid
+flowchart TB
+    subgraph Control["控制端"]
+        Runner["Runner"] --> Case["Case 按角色发起操作"]
+        Runner --> Session["Group Session"]
+    end
+    subgraph Writer["client1 · 写端"]
+        WH["写端 Helper"] -->|写入| WM["写端挂载"]
+    end
+    subgraph Reader["client2 · 读端"]
+        RH["读端 Helper"] -->|读取| RM["读端挂载"]
+    end
+    Case -->|写请求| WH
+    Case -->|读请求| RH
+    Session -. "准备与核验" .-> WM
+    Session -. "准备与核验" .-> RM
+    WM --> FS[("同一 DingoFS 文件系统")]
+    RM --> FS
+```
+
 | 设计问题 | Attached | Managed |
 | --- | --- | --- |
 | 谁准备客户端 | 使用者提供可写的实际挂载根。单端自测可直接传 `--mount`，配置化运行通过 `client1`、`client2` 等引用环境实例。 | 环境描述主机、程序和工作目录，Group 选择客户端及 Profile。Runner 准备组专用客户端，组内用例复用它们。 |
@@ -45,7 +67,23 @@ flowchart TD
 
 若 writer 和 reader 实际落到同一挂载，读到新内容也不能证明跨客户端可见性。Runner 对配置化的双端组核对文件系统来源、挂载根、主机和挂载身份，对要求跨主机的组还要确认主机确实不同。启动、通信和回收错误进入错误或隔离路径。能力跳过由用例声明的要求和环境实际提供的能力决定。[挂载身份校验](../internal/runner/plan.go)、[能力匹配](../internal/applicability/)、[文件系统生命周期](filesystem-lifecycle.md)
 
+当 `client1` 和 `client2` 位于不同主机时，Runner 在用例开始前实测共享目录的访问权限。`client1` 写入探针文件，`client2` 从自己的挂载读回并核对内容。如果组中有 `data.disjoint_pwrite` 等要求跨客户端写入的用例，`client2` 还要创建自己的探针文件。预检结束时清理探针。权限不足时，报告保留失败的操作、errno 和两端 Helper 的进程身份，便于按实际执行账号排查。[跨主机访问预检](../internal/runner/cross_host_preflight.go)、[Helper 设计与执行流程](helper-design.md)
+
 ### 并发和故障隔离
+
+调度器为每个待运行的 Group 检查候选资源。资源暂被占用时，Group 可以等待下一轮调度。所有候选都已被隔离时，本次运行会记录 `Blocked`。
+
+```mermaid
+flowchart TB
+    Scan["检查候选资源、并发名额和独占要求"]
+    Scan -->|无健康候选| Blocked["记录 Blocked"]
+    Scan -->|资源占用、并发已满或需独占| Wait["等待在途 Group 收尾"]
+    Wait -. "重新检查" .-> Scan
+    Scan -->|可调度| Run["占用资源，执行用例并清理"]
+    Run -->|正常收尾| Release["释放资源，后续 Group 可用"]
+    Run -->|被隔离或清理出错| Quarantine["本轮停用该组资源"]
+    Quarantine -->|全局独占 Group| Stop["阻断所有待调度 Group"]
+```
 
 | 范围 | 控制机制 | 设计原因 |
 | --- | --- | --- |
@@ -54,6 +92,8 @@ flowchart TD
 | 一个 Group 内的多个 Case | `jobs` 限制连续可并行用例的并发数。并发策略按用例 ID 和定义版本审核，独占项构成屏障。单条用例内部仍可组织多客户端操作。 | 读写私有文件与观测共享计数器需要不同的隔离条件。增大并发上限也应保留这些条件。[版本化并发策略](../internal/runner/concurrency_policy.go)、[Case 调度](../internal/runner/case_schedule.go) |
 
 内容断言失败通常可保留结果并继续后续用例。执行错误、清理错误或资源安全错误会停止本组继续派发，取消并等待在途任务。若客户端或文件系统状态无法确认，框架保留现场，记录隔离状态，供操作者核查后恢复环境。[组结果与隔离](../internal/runner/group_outcomes.go)、[环境恢复说明](environment-lock.md)
+
+Group 收尾时，调度器检查隔离状态和清理错误。遇到任一项，本轮停止分配该组占用的资源。其他普通 Group 仍可使用健康的独立资源，候选资源全部不可用的 Group 标记为 `Blocked`。如果出问题的是全局独占 Group，所有等待调度的 Group 都会被阻断。[跨组调度](../internal/runner/group_schedule.go)
 
 ## 3. 如何设计预热后的跨客户端覆盖写用例
 
@@ -80,11 +120,36 @@ sequenceDiagram
 2. **固定观察时机。** 本例在各代发布完成后静默等待，在 10 秒边界启动读操作，随后采集读端属性。handler 核对完整内容、读取长度和读端 stat 大小，并比较两端 mtime。观察记录以发布为计时原点，`round_started_elapsed` 记录本轮开始时刻，`elapsed` 包含读取与 stat 全部完成的耗时。旧 ID 中的 `close_to_open` 沿用历史命名，本例验收的是边界时这一轮观察到的最终状态。[一致性观察实现](../internal/cases/visibility.go)
 3. **解释失败。** 即使两端 stat 恰好都返回相同的错误长度，独立的长度预期仍能检出问题。若边界读到完整 v1 而预期是 v2，这是目标语义失败。若传输中断以致读不到结果，应追查执行错误。若 handler 漏记一个必需检查，账本会给出证据不全。以上三种情况对应不同的排查方向。[检查完成规则](../internal/check/ledger.go)、[运行错误分类](../internal/runner/run.go)
 
-要证明“从远端缓存读取”，除文件内容外还需要路径证据。远端读取检查比较静默期和测量期的计数器。可归因的测量窗口里，远端读取字节和命中数都增加、本地读取量和远端未命中数均无增量，路径检查才通过。出现本地读取或远端未命中记为 `FAIL`。若静默期已有背景流量、计数器重置、挂载身份或版本变化，或没有可归因的远端读取，则记为 `INCONCLUSIVE`。[路径判定实现](../internal/cachepath/evaluate.go)、[不可归因窗口的反例](../internal/cachepath/evaluate_test.go)
+同一 Group 复用客户端时，缓存状态可能从上一条用例延续下来。要证明这次读取命中了远端缓存，用例先记录静默期基线，再比较测量期的计数器。可归因的测量窗口里，远端读取字节和命中数都增加、本地读取量和远端未命中数均无增量，路径检查才通过。出现本地读取或远端未命中记为 `FAIL`。若静默期已有背景流量、计数器重置、挂载身份或版本变化，或没有可归因的远端读取，则记为 `INCONCLUSIVE`。[路径判定实现](../internal/cachepath/evaluate.go)、[不可归因窗口的反例](../internal/cachepath/evaluate_test.go)
 
 ## 4. 报告如何支持回归验收
 
 运行过程中，`check.Ledger` 接收 YAML 契约声明的检查键。全部必需项记录且通过才能得到账本级 `PASS`。发现断言不满足时为 `FAIL`，仅缺少证据时为 `INCONCLUSIVE`，未知或重复键产生账本错误。Runner 再结合执行错误、能力跳过和诊断结果汇总用例。诊断用例可产生 `OBSERVED`，例如记录未同步写入发生客户端崩溃后的可见状态。[账本实现](../internal/check/ledger.go)、[结果模型](../internal/report/model.go)
+
+### 如何判读客户端恢复结果
+
+恢复后读到了完整文件，这次观察能支持什么结论，取决于写端确认了什么、故障发生在哪个进程，以及恢复时保留了哪些缓存。
+
+| 要验证什么 | 故障或重启前提 | 恢复后如何判定 |
+| --- | --- | --- |
+| 已经确认的 fsync 写入能否经受 writer 崩溃 | Managed writer 写入默认 16 MiB 的确定性数据，完成 fsync 和关闭，记录大小与 mtime。Runner 核验所有权，通过 pidfd 向本组 writer 发送 SIGKILL 并确认退出。 | writer 复用原缓存，reader 使用全新缓存。在恢复后 10 秒边界，reader 重新打开文件，核对摘要、读取长度、EOF、大小和 mtime。通过时，结论限于这次客户端进程故障。[fsync 崩溃恢复用例](../internal/cases/definitions/data/fsync_crash_recovery.yaml) |
+| 本地 writeback 待上传块是否在重启后重放 | 停止旧 writer 后，记录其缓存中仍待上传的块 ID。新 writer 复用同一缓存目录。 | 需要对应块上传成功、待上传队列排空以及独立 reader 内容正确三项证据。若未观测到积压，即使读回内容正确，重放结论仍为 `INCONCLUSIVE`。[writeback 重放用例](../internal/cases/definitions/data/writeback_restart_recovery.yaml) |
+| 普通 close 或文件仍打开时崩溃，reader 会看到什么 | 两类诊断用例都在数据文件尚未执行 fsync 时终止 writer，分别保留已关闭和未关闭两种条件。 | 新 reader 记录完整、部分、空文件、路径缺失或读取错误等实际结果。完成诊断记为 `OBSERVED`，持久性验收使用上面的 fsync 用例。[普通 close 诊断](../internal/cases/definitions/data/close_only_crash_diagnostic.yaml)、[未关闭文件诊断](../internal/cases/definitions/data/open_unsynced_crash_diagnostic.yaml) |
+
+### 从报告追溯证据
+
+CI 读取每份报告时，先看本次选择范围。多环境运行清单中的每个批次单独判定。
+
+```mermaid
+flowchart TB
+    Scope["读取报告的 selection_scope"]
+    Scope -->|单挂载或单 Group| Cases["按退出码和所选用例结果验收"]
+    Scope -->|suite 或 run-file| Exit["检查退出码"]
+    Exit -->|非 0| Incomplete["suite_complete = false"]
+    Exit -->|0| All["逐项核对入选用例，含可选项"]
+    All -->|含 SKIP| Incomplete
+    All -->|全部 PASS| Complete["suite_complete = true"]
+```
 
 | 要回答的问题 | 使用的产物 | 判读方式 |
 | --- | --- | --- |
