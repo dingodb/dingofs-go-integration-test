@@ -40,21 +40,21 @@ parameters: {filename: sample.bin, version_size: 128KiB}
 
 ## 新增用例的接入约定
 
-1. 在 [definitions](definitions/) 中声明用例 ID、用途、默认参数、步骤及 `steps[].checks`。每个检查 ID 对应一个必须记录的断言。
-2. 在本目录实现 Go handler，由输入生成独立预期，在 [registry.go](registry.go) 按同一 ID 注册 handler、客户端和所需能力。用对应的 Go 测试覆盖行为与检查契约。
-3. 在目标 Group 的 `cases` 中选择用例，或在顶层 `case_sets` 定义集合并由 Group 引用。重新生成目录，核对新定义是否可发现。
+以单客户端用例 `fs.smoke` 为例，它在同一个挂载上写入、读回并删除文件。
+
+1. **写 YAML 定义。** 在 `definitions/<分类>/` 下填写用例 ID、用途、步骤和所需参数。每一步在 `checks` 中列出必须通过的检查，例如 `content/v1` 要求读回内容与写入前生成的预期一致。[fs.smoke 定义](definitions/fs/smoke.yaml)
+2. **实现并注册 Go handler。** 按步骤执行操作，逐项记录 YAML 声明的检查，并用单元测试验证结果。在注册表中用同一 ID 声明 handler、所需客户端和能力。`fs.smoke` 的注册项是 `singleRegistration(Smoke)`。[实现](smoke.go) · [单元测试](smoke_test.go) · [注册表](registry.go)
+3. **加入目标 Group。** 把用例 ID 加到 Group 的 `cases`。多个 Group 共用时，可在顶层 `case_sets` 中定义集合，再由各组引用。`fs.smoke` 就在 `single-basic` 集合中。[套件配置示例](../../configs/suites/managed/single-client-cache-modes.yaml)
+
+在仓库根目录运行以下命令。第一条中的 `fs.smoke` 替换为新用例 ID。
 
 ```bash
-go run ./cmd/dingofs-test-runner-cases-doc
-go run ./cmd/dingofs-test-runner cases show fs.smoke  # 替换为新用例 ID
+go run ./cmd/dingofs-test-runner cases show fs.smoke  # 核对注册信息和检查项
+go test ./internal/cases                              # 验证用例行为
+go run ./cmd/dingofs-test-runner-cases-doc            # 更新用例目录
 ```
 
-先检查现有执行路径能否提供用例需要的客户端、文件操作和资源隔离条件。条件满足时，在 Case 的 Go handler 中实现操作顺序、读取时机和结果断言，runner 复用现有执行路径。例如，截断重写的两条用例共用一写一读的客户端配置，一条让读端静默等待，另一条在重写阶段持续打开文件读取。两条用例分别判定 10 秒边界的内容和大小。
-
-评审新增用例时，核对两个问题：
-
-- **为什么需要改 runner？** 如果现有能力不足，在变更说明中写明缺少的操作或资源控制能力。例如，测试要求在写端仍持有文件描述符时终止并重启客户端。Case 决定何时触发故障，runner 负责确认进程归属、执行重启和清理资源。
-- **每处调度声明决定什么？** 同一项调度决定只在一处维护。组内用例能否共用客户端并发执行、两个 Group 能否同时占用同一资源，是两个独立问题，可以分别声明。
+普通用例复用现有客户端操作。需要新增文件操作或控制客户端重启时，参见[框架扩展说明](../../docs/framework-design.md#6-扩展与验证)。调整并发时，分别核对组内用例并行和跨组资源占用，见[并发规则](../../docs/group-parallel-execution.md)。
 
 ## 长期演进边界与三个试点
 
