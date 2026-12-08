@@ -40,11 +40,14 @@ groups:
     case_sets: [base]
     cases: [data.overwrite]
     clients: {client1: {}}
-suites: {regular: {groups: [local]}}
+  second:
+    cases: [fs.smoke]
+    clients: {client1: {}}
+suites: {regular: {groups: [second, local]}}
 `
 	for _, tc := range []struct{ from, to string }{
 		{"", ""}, {"[base]", "[missing]"}, {"[data.overwrite]", "[fs.smoke]"},
-		{"[data.overwrite]", "[unknown.case]"}, {"[local]", "[missing]"}, {"[local]", "[local, local]"},
+		{"[data.overwrite]", "[unknown.case]"}, {"[second, local]", "[missing]"}, {"[second, local]", "[local, local]"},
 	} {
 		input := raw
 		if tc.from != "" {
@@ -63,9 +66,25 @@ suites: {regular: {groups: [local]}}
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, want := range []string{"| `regular` | 2 | local |", "| `fs.smoke` |\n| `data.overwrite` |", "Case 实例：2"} {
-			if !strings.Contains(string(content), want) {
-				t.Errorf("missing %q", want)
+		summary, rest, found := strings.Cut(string(content), "\n## Suite 总览\n")
+		if !found || !strings.Contains(summary, "- `cache.remote_read`\n") || strings.Contains(summary, "- `fs.smoke`\n") {
+			t.Fatal("summary should list unselected cases before the suite overview")
+		}
+		overview, rest, found := strings.Cut(rest, "\n## Group 明细\n")
+		if !found || !strings.Contains(overview, "| `managed/example.yaml` | [regular](#suite-1) | 2 | 3 |") {
+			t.Fatal("suite overview should link to the selection and count shared cases in each group")
+		}
+		detail, index, found := strings.Cut(rest, "\n## Case 覆盖索引\n")
+		if !found || !strings.Contains(index, "| `fs.smoke` | 已选择 | [managed/example.yaml/local](#group-1)<br>[managed/example.yaml/second](#group-2) |") {
+			t.Fatal("expected the case-to-group index after the group details")
+		}
+		for _, want := range []string{
+			`<a id="suite-1"></a>`, "[second](#group-2)<br>[local](#group-1)",
+			`<a id="group-1"></a>`, `<a id="group-2"></a>`,
+			"| `fs.smoke` |\n| `data.overwrite` |",
+		} {
+			if !strings.Contains(detail, want) {
+				t.Errorf("group details missing %q", want)
 			}
 		}
 	}
