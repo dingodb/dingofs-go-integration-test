@@ -1,7 +1,7 @@
 version: 1
 id: data.unlink_open_fd
 name: unlink 后打开 FD 保持可读
-description: reader 打开文件后 writer 删除路径，旧 FD 仍读取完整原内容，新路径打开返回 ENOENT。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 读端持有文件句柄期间，写端删除原路径。删除成功后的 10 秒边界，旧句柄须仍能读到完整原内容，同时重新打开原路径须返回 ENOENT。
 category: data-consistency
 run_level: regression
 cache_layers: [dentry-namespace, open-fd]
@@ -10,12 +10,12 @@ parameters: {filename: payload, version_size: 4MiB}
 steps:
   - id: create-and-open
     boundary: reader-fd-open
-    description: writer 发布完整文件，reader 打开并保持 FD。
+    description: 写端创建文件并写入 version_size 字节。读端在创建后的 10 秒边界打开文件并保持句柄。
     checks: [write-complete]
   - id: unlink-and-read
     after: create-and-open
     boundary: unlink-returned
-    description: writer 删除路径；reader 从原 FD 读取完整内容，新路径在一致性窗口内重新打开须返回 ENOENT，在 10 秒边界检查最终状态。
+    description: 写端删除文件。到达删除后的边界时，读端先用旧句柄读回完整原内容，再保持该句柄打开，按原路径重新打开文件，须返回 ENOENT。完成检查后关闭旧句柄。
     checks: [held-content, path-enoent, path-converged]
 limitations:
   - 不覆盖文件在删除前已经被 reader 缓存的其他读取路径。

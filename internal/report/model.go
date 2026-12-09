@@ -45,6 +45,8 @@ type VisibilityObservation struct {
 	PathMismatches       []string            `json:"path_mismatches,omitempty"`
 }
 type CaseResult struct {
+	FsyncExecution                 string                         `json:"fsync_execution,omitempty"`
+	PhaseJournal                   string                         `json:"phase_journal,omitempty"`
 	StageFiles                     []StageFileEvidence            `json:"stage_files,omitempty"`
 	DiskMetrics                    []cachegroup.MetricsEvidence   `json:"disk_metrics,omitempty"`
 	JointPhases                    []cachepath.JointPhaseEvidence `json:"joint_phases,omitempty"`

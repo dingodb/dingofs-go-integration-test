@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"dingofs-test/internal/drivers/posix"
+	"dingofs-test/internal/payload"
 	"errors"
 	"fmt"
 	"io"
@@ -197,8 +198,22 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 						e = closeErr
 					}
 				}
+			case "write_seeded_sync_open":
+				if root == nil || file != nil || held != nil || !posix.SafeRelativePath(f.Path) || f.Size <= 0 || f.Size > maxSeededFileSize || len(f.Data) != 0 {
+					e = fmt.Errorf("invalid seeded write")
+					break
+				}
+				file, e = root.OpenFile(f.Path, true)
+				if e == nil {
+					mode = f.Op
+					r.Result.Bytes, e = writeSeededAndSync(file, f.Path, f.Seed, f.Size)
+					if e != nil {
+						_ = file.Close()
+						file = nil
+					}
+				}
 			case "release_file":
-				if file == nil || !(strings.HasPrefix(mode, "write_sync:") || strings.HasPrefix(mode, "write_datasync:")) || f.Path != "" {
+				if file == nil || !(mode == "write_seeded_sync_open" || strings.HasPrefix(mode, "write_sync:") || strings.HasPrefix(mode, "write_datasync:")) || f.Path != "" {
 					return fmt.Errorf("invalid release state")
 				}
 				e = file.Close()
@@ -572,4 +587,19 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 		}
 	}
 	return scan.Err()
+}
+
+func writeSeededAndSync(file *os.File, path string, seed uint64, size int64) (int64, error) {
+	buf := make([]byte, min(int64(chunkSize), size))
+	var total int64
+	for total < size {
+		chunk := buf[:min(int64(len(buf)), size-total)]
+		payload.Fill(chunk, seed, path, 1, uint64(total))
+		n, err := posix.FullWrite(file, chunk)
+		total += n
+		if err != nil {
+			return total, err
+		}
+	}
+	return total, file.Sync()
 }

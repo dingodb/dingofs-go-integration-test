@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 type twoWriterLocal struct{ serialMatrixWriter }
@@ -115,6 +116,24 @@ func TestNormalPublicationRejectsStalePublishedVersion(t *testing.T) {
 			e = testCase.Run(context.Background(), c)
 			if e == nil || ledger.Finish().Status != report.Fail {
 				t.Fatalf("stale published version accepted: %v %+v", e, ledger.Finish())
+			}
+		})
+	}
+}
+
+func TestTwoWriterStopsAtFirstStaleStage(t *testing.T) {
+	for stage, nth := range map[string]int{"truncate": 2, "rewrite": 3, "append": 4} {
+		t.Run(stage, func(t *testing.T) {
+			tc, _ := Lookup("data.two_writer_truncate_append")
+			ledger, _ := check.New(tc.Spec)
+			c := successfulCaseContext(t, tc.ID, ledger)
+			c.ConsistencyContract = "final-consistency"
+			c.ConsistencyWindow = 10 * time.Millisecond
+			reader := &staleNthReader{serialMatrixReader: c.Reader.(*serialMatrixReader), nth: nth}
+			c.Reader, c.Clients["client2"] = reader, reader
+			err := tc.Run(context.Background(), c)
+			if err == nil || ledger.Finish().Status != report.Fail || reader.calls != nth {
+				t.Fatalf("expected failure at %s, reads=%d err=%v", stage, reader.calls, err)
 			}
 		})
 	}

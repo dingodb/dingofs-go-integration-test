@@ -1,7 +1,7 @@
 version: 1
 id: metadata.unlink_recreate_identity
 name: unlink 重建 inode 身份
-description: 删除并重建同名文件后不得继续暴露旧 inode 或旧长度。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 读端记录并持有旧文件，写端随后删除文件并在同一路径重建。读端持有旧句柄期间，新路径的 inode 须与旧文件不同，文件大小须为 9 字节。
 category: metadata-consistency
 run_level: regression
 cache_layers: [inode-attr, dentry-namespace]
@@ -9,6 +9,6 @@ tags: [multi-client, unlink, inode]
 parameters: {}
 steps:
   - id: observe
-    description: 删除旧文件并以同名创建新内容。
+    description: 写端创建 3 字节旧文件。读端在创建后的 10 秒边界记录 inode 并打开旧句柄。写端删除并重建同名文件，读端在重建后的 10 秒边界先对新路径执行 stat，通过 inode 和大小检查后才释放旧句柄。
     checks: [new-inode, new-size]
-limitations: [不覆盖 inode 编号最终循环复用。]
+limitations: [只在旧句柄仍打开期间比较 inode。]

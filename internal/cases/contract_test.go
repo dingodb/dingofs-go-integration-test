@@ -118,7 +118,15 @@ func successfulCaseContext(t *testing.T, id string, ledger *check.Ledger) *CaseC
 		common.WriterMetadata, common.ReaderMetadata = client, client
 		common.WriterMutation, common.WriterDirectory = client, client
 		return common
-	case "metadata.readdir_stat_manifest_consistency", "metadata.three_client_convergence", "metadata.permission_change_visibility":
+	case "meta.negative_dentry_rename_publish":
+		common.Reader = &negativePublishReader{localMetadata: baseMetadata}
+		return common
+	case "metadata.readdir_stat_manifest_consistency":
+		client := newIdentityManifestClient(t)
+		common.Client, common.Reader = client, client
+		common.WriterDirectory, common.ReaderDirectory, common.ReaderMetadata = client, client, client
+		return common
+	case "metadata.three_client_convergence", "metadata.permission_change_visibility":
 		h := &heldLocal{localClient: baseClient}
 		common.Client, common.Reader = h, h
 		common.Clients = map[string]Client{"client1": h, "client2": h, "client3": h}

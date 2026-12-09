@@ -1,18 +1,18 @@
 version: 1
 id: data.multi_reader_visibility
-name: Multiple independent reader visibility
-description: Publish one deterministic payload and verify identical content from every independent reader. 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+name: 多个独立读端的跨客户端可见性
+description: client1 写入并关闭文件后，所有已配置的独立读端共用同一个发布时间。每个读端都须在 10 秒边界读到完整的预期数据。
 category: data-consistency
 run_level: regression
 tags: [multi-client, visibility]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: publish
-    description: Publish deterministic version_size bytes of content and close.
+    description: 确认至少有两个独立读端。client1 写入 version_size 字节的确定性数据并关闭文件，记录发布时刻。
     checks: [reader-count, write-complete]
   - id: readers
     after: publish
-    description: At least two independent configured readers each verify the entire published content and exact length within the publication consistency window.
+    description: 从同一发布时刻计时，各读端并发等待 10 秒边界，再分别打开并读取文件。每个读端的读取长度均须为 version_size 字节，内容须与写入数据完全一致。任一读端缺失文件或读到错误内容，整条用例即失败。
     checks: [all-readers-converged, all-readers-content]
 limitations:
-  - Normal operation visibility only; no crash or remount recovery.
+  - 仅覆盖客户端正常运行期间的可见性。

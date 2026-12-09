@@ -1,7 +1,7 @@
 version: 1
 id: data.truncate_append_visibility
 name: 截断重写后追加的跨客户端可见性
-description: writer 创建 initial_size 大小的 文件，截断至零并由 reader 先证实空文件，再重写 rewrite_size 大小的，以 O_APPEND 追加 append_size 大小的；每阶段发布后静默等待 10 秒，期间不执行 reader stat/read，随后独立 reader 核对大小、完整内容和最终追加位置。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 写端依次创建文件、截断至零、重写、追加和删除。每次操作成功返回后分别计时，独立读端静默等待 10 秒，到达边界时才对同一路径执行 stat 并读取文件。每个阶段核验通过后才进入下一阶段。
 category: data-consistency
 run_level: regression
 cache_layers: [data-page, inode-attr]
@@ -9,19 +9,19 @@ tags: [multi-client, truncate, append, content, metadata]
 parameters: {filename: payload, initial_size: 64KiB, rewrite_size: 32KiB, append_size: 16KiB}
 steps:
   - id: baseline
-    description: writer 写入并关闭 initial_size 大小的 基线；reader 同轮 stat 并完整读取。
+    description: 写端写入 initial_size 字节并关闭文件。读端核验文件大小和读取长度均为 initial_size 字节，完整内容与初始写入一致。
     checks: [baseline/write-complete, baseline/converged, baseline/size, baseline/length, baseline/content]
   - id: truncate
-    description: writer 将文件截断至零；reader 在重写之前确认大小为零且读取为空，防止后续重写掩盖无效截断。
+    description: 写端将文件截断至零。读端须确认文件仍存在、大小为 0，且读取成功并返回 0 字节，写端随后才能重写。
     checks: [truncate/complete, truncate/converged, truncate/size, truncate/length, truncate/content]
   - id: rewrite
-    description: writer 重写 rewrite_size 大小的；reader 核对精确大小与完整内容，确保旧尾部未残留。
+    description: 写端重写同一文件并关闭。读端核验文件大小和读取长度均为 rewrite_size 字节，完整内容与本次重写的数据一致。
     checks: [rewrite/write-complete, rewrite/converged, rewrite/size, rewrite/length, rewrite/content]
   - id: append
-    description: writer 通过 O_APPEND 追加并关闭 append_size 大小的；reader 核对 rewrite_size + append_size 大小的 文件的大小、重写前缀、追加尾部和完整内容。
+    description: 写端使用 O_APPEND 追加 append_size 字节并关闭文件。读端核验文件大小和读取长度均为 rewrite_size + append_size 字节，前缀与重写数据一致，尾部与追加数据一致，完整内容等于两者按此顺序拼接的结果。
     checks: [append/write-complete, append/converged, append/size, append/length, append/prefix, append/suffix, append/content]
   - id: cleanup
-    description: writer 删除文件；reader 的 stat 和读取均须返回 ENOENT。
+    description: 写端删除文件。读端在同一轮对原路径执行 stat 和读取，两者均须返回 ENOENT。
     checks: [cleanup/remove-complete, cleanup/converged, cleanup/absent]
 limitations:
   - writer 是唯一修改者；不覆盖参考用例中两个客户端轮流修改同一文件的行为。

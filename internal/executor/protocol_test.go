@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -247,6 +248,26 @@ func (w faultWriter) Write(b []byte) (int, error) {
 	if json.Unmarshal(bytes.TrimSpace(b), &f) != nil {
 		return w.out.Write(b)
 	}
+	// The controller-kill test checks these exact helper process identities after
+	// killing its own child. Capture them after the successful case handshake.
+	if dir := os.Getenv("DINGOFS_TEST_FSYNC_RUNNER_DIR"); dir != "" && f.Op == "hello" && f.Error == "" && w.spec != nil && !w.spec.ProbeOnly {
+		stat, err := os.ReadFile("/proc/self/stat")
+		if err != nil {
+			return 0, err
+		}
+		if err := os.WriteFile(filepath.Join(dir, f.InstanceID+"-"+f.ActorID+".stat"), stat, 0600); err != nil {
+			return 0, err
+		}
+	}
+	if (f.Op == "write_seeded_sync_open" || f.Op == "write_sync") && w.spec != nil && f.Error == "" && f.Result.Errno == 0 && os.Getenv("DINGOFS_TEST_TRUNCATE_FSYNC_REPLY") == "1" {
+		// The streamed writer also emits intermediate acknowledgements. Drop
+		// the reply only once the fixture's entire 4 MiB file exists.
+		payload := filepath.Join(w.spec.Mount, ".dingofs-test", f.RunID, f.InstanceID, "payload")
+		if info, err := os.Stat(payload); err == nil && info.Size() == 4<<20 {
+			_, _ = w.out.Write(b[:len(b)/2])
+			os.Exit(9)
+		}
+	}
 	if w.spec != nil && f.Result.Errno == 0 && (f.Op == "write" || f.Op == "read_direct") {
 		if _, err := os.Stat(filepath.Join(w.spec.Mount, ".fixture-joint-normal")); err == nil {
 			path := filepath.Join(w.spec.Mount, ".stats")
@@ -320,6 +341,9 @@ func (w faultWriter) Write(b []byte) (int, error) {
 	if (f.Op == "write_sync" || f.Op == "rename_replace") && w.mode == "mutation-die" {
 		os.Exit(9)
 	}
+	if w.mode == "lose-"+f.Op {
+		os.Exit(9)
+	}
 	return w.out.Write(b)
 }
 
@@ -356,6 +380,9 @@ func TestLostSyncWriteAndRenameReplaceAreUnknown(t *testing.T) {
 			}
 			if err == nil {
 				t.Fatal("accepted a lost mutation response")
+			}
+			if tc.op == "write_sync" && !errors.Is(err, ErrMutationUnknown) {
+				t.Errorf("lost sync write did not return unknown outcome: %v", err)
 			}
 			requests := 0
 			for _, event := range s.Events() {

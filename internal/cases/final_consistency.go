@@ -12,6 +12,10 @@ import (
 // loop. Call immediately after successful publication, before reader access.
 // Legacy contracts remain available only to low-level compatibility tests.
 func finalConsistencyBarrier(ctx context.Context, c *CaseContext, phase string) error {
+	return finalConsistencyBarrierAt(ctx, c, phase, time.Now())
+}
+
+func finalConsistencyBarrierAt(ctx context.Context, c *CaseContext, phase string, start time.Time) error {
 	if c.ConsistencyContract != "final-consistency" {
 		return nil
 	}
@@ -19,7 +23,6 @@ func finalConsistencyBarrier(ctx context.Context, c *CaseContext, phase string) 
 	if err != nil {
 		return err
 	}
-	start := time.Now()
 	if err = waitFinalBoundary(ctx, start, window); err != nil {
 		return err
 	}

@@ -89,3 +89,25 @@ sequenceDiagram
 | 请求超时、连接中断或退出状态无法确认 | 查看事件的 `Error` 和 `Unknown`。已发出的 `write`、`remove` 等修改操作若缺少可信响应，会标记 `Unknown=true`，Supervisor 不会自动重发。若还涉及退出或回收失败，查看报告的 `CleanupErrors` 和该 Group 的 `ResourceJournal`，后者指向 `<SessionID>-resources.json`。 |
 
 角色事件在组内用例调度收尾时写入。单纯的断言 `FAIL` 可以保留实例数据供比对。用例 `ERROR`、清理错误或会话安全错误会触发 Group 隔离。例如 SSH 意外断开时，本地 SSH 进程可能已经退出，远端 Helper 却仍在运行。若清理结果表明进程可能残留，Runner 会保留相关资源。[事件写入与隔离处理](../internal/runner/group_outcomes.go) · [报告字段](../internal/report/model.go)
+
+## fsync 可见性用例的阶段记录
+
+`data.fsync_visibility` 在本次运行目录内写入 `<InstanceID>-phases.jsonl`，每条记录追加后同步到磁盘。运行结束后，对应用例的 `phase_journal` 字段给出文件名，`fsync_execution` 给出执行方式。运行中也可以对该文件使用 `tail -f`。
+
+| 在日志中看到的记录 | 能确认什么 |
+| --- | --- |
+| `startup` | 两个角色分别记录握手的意图和结果。A 创建实例目录、B 在自己的挂载上打开该目录，两端都成功后才下发写任务。 |
+| `sync-open / intent` | Runner 准备派发写任务。若在此处中断，写入是否生效仍待核查。 |
+| `sync-open / succeeded` | A 已确认写入并完成 fsync。若后面还没有 `reader-open / intent`，B 的观察尚未派发。 |
+| `reader-open`、`release` | 分别记录 B 的观察和 A 释放写描述符的意图与结果。可信的读端结果带有实际字节数和摘要。 |
+| `unknown` 或缺少结果 | 修改操作丢失可信响应时记为 `unknown`，Runner 不会重发。进程被强停时，末尾可能只有意图，应以最后一条完整记录为准。 |
+| `cleanup` | 每个角色分别记录 Helper 关闭的意图和结果。客户端或挂载的回收情况应继续查该 Group 的 `ResourceJournal`。 |
+
+默认 `--fsync-execution operations` 通过协议分块传输数据，由 Runner 逐字节核对。选择 `--fsync-execution stages` 时，A 在挂载所在节点按种子生成数据、写入并同步，B 首次打开文件后就地读取并计算 SHA-256。Runner 独立计算预期，核对摘要和长度。两种方式均保留原有四项检查，正式多客户端契约从写端同步成功响应起计时，满 10 秒才发起读端观察，期间 A 保持原描述符打开。该开关仅影响选中 Group 或 Suite 中的 `data.fsync_visibility`。[用例实现](../internal/cases/fsync_visibility.go)
+
+要做对照，使用相同的配置和种子分别运行下面两条命令。每次 `run` 会生成独立的运行目录。如果环境显式配置了 `remote_helper`，升级时须同步更新各执行节点上该路径的程序，使其协议版本和构建标识与 Runner 一致。
+
+```bash
+"$runner" run --config "$config" --environment "$env_file" --group "$group" --fsync-execution operations
+"$runner" run --config "$config" --environment "$env_file" --group "$group" --fsync-execution stages
+```

@@ -360,7 +360,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 			tasks = append(tasks, caseTask{Index: i, Case: testCase, InstanceID: ID(), Policy: policyFor(testCase)})
 		}
 		outcomes, peak := scheduleCases(ctx, jobs, tasks, func(caseCtx context.Context, task caseTask) caseOutcome {
-			outcome := executeGroupCase(caseCtx, task, cfg, g, byRole, o.HelperPath, output, r.RunID, o.Timeout, cfg.Seed, session)
+			outcome := executeGroupCase(caseCtx, task, cfg, g, byRole, o, output, r.RunID, cfg.Seed, session)
 			afterLifecycleCase(task, &outcome, byRole, session)
 			return outcome
 		})

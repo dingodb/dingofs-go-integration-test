@@ -25,6 +25,7 @@ import (
 )
 
 type Options struct {
+	FsyncExecution                                                 string // data.fsync_visibility only; empty selects operations.
 	RunFile                                                        string
 	AllowFilesystemControl                                         bool
 	TaskID                                                         string
@@ -49,6 +50,12 @@ func ID() string {
 	return hex.EncodeToString(b[:])
 }
 func defaults(o Options) (Options, error) {
+	if err := cases.ValidateFsyncExecution(o.FsyncExecution); err != nil {
+		return o, err
+	}
+	if o.FsyncExecution == "" {
+		o.FsyncExecution = "operations"
+	}
 	if o.Timeout < 0 {
 		return o, fmt.Errorf("timeout must be positive")
 	}

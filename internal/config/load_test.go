@@ -688,3 +688,30 @@ func TestEnvironmentLockConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestFsyncVisibilityNeedsSameNamespaceRoot(t *testing.T) {
+	for _, tc := range []struct {
+		name, first, second, selected string
+		wantError                     bool
+	}{
+		{name: "same namespace", selected: "data.fsync_visibility"},
+		{name: "reader sees subtree", second: ", subdir_source_role: client1, subdir: scope", selected: "data.fsync_visibility", wantError: true},
+		{name: "writer sees subtree", first: ", subdir_source_role: client2, subdir: scope", selected: "data.fsync_visibility", wantError: true},
+		{name: "subtree-aware case", second: ", subdir_source_role: client1, subdir: scope", selected: "mount_subdir.bidirectional_visibility"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := strings.Replace(valid, `client1: {profile: "test:local-read-on"}`,
+				`client1: {profile: "test:local-read-on", dummy_server_port: 11101`+tc.first+"}\n"+
+					`      client2: {profile: "test:local-read-on", dummy_server_port: 11102`+tc.second+"}", 1)
+			input = strings.Replace(input, "cases: [fs.smoke]", "cases: ["+tc.selected+"]", 1)
+			_, err := Load(strings.NewReader(input))
+			if tc.wantError {
+				if err == nil || !strings.Contains(err.Error(), "same namespace root") || !strings.Contains(err.Error(), tc.selected) {
+					t.Fatalf("fsync with different namespace roots: %v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

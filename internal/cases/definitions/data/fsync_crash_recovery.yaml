@@ -1,7 +1,7 @@
 version: 1
 id: data.fsync_crash_recovery
 name: fsync 已确认数据的 writer 崩溃恢复
-description: Managed 组先准备所有权标记，发布并关闭version_size 字节文件，仅SIGKILL本组writer，复用writer缓存重启两端，在fresh reader10 秒边界读取校验已确认数据。清理结果由 runner 单独记录。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: Managed 组在写端 fsync 并关闭文件后，对本组写端发送 SIGKILL，确认退出并重启两端。写端复用原缓存，新读端在恢复后的 10 秒边界核验已确认的数据。清理结果单独记录。
 category: data-consistency
 run_level: regression
 tags: [multi-client, fsync, crash, persistence]
@@ -9,19 +9,19 @@ parameters: {filename: payload, version_size: 16MiB}
 design: {lifecycle: managed}
 steps:
   - id: ownership
-    description: 先准备fsync关闭的所有权标记，故障前不做reader预热。
+    description: 写入所有权标记，执行 fsync 并关闭。故障前读端不读取测试文件。
     checks: [ownership-prepared]
   - id: publish
     after: ownership
-    description: 写入独立确定性version_size 字节数据，fsync关闭并记录大小与mtime。
+    description: 写端写入 version_size 字节的确定性数据，执行 fsync 并关闭文件，记录文件大小和 mtime。
     checks: [fsync-write-complete, writer-closed, writer-metadata]
   - id: crash-restart
     after: publish
-    description: 校验进程与挂载所有权后通过pidfd发送SIGKILL，确认退出后关闭helper并重启，writer复用缓存且reader使用全新缓存。
+    description: 校验写端进程与挂载的所有权，通过 pidfd 发送 SIGKILL。确认退出后关闭旧 helper 并重启两端，写端复用原缓存，读端使用全新缓存。
     checks: [client-restarted]
   - id: verify
     after: crash-restart
-    description: fresh reader 在恢复后 10 秒边界重新打开先读取完整摘要，再检查大小、mtime、类型和 EOF，均须匹配故障前独立生成的预期数据与写端元数据；边界仍不匹配即失败，不改变故障前 fsync 的持久性要求。
+    description: 恢复后等待 10 秒，新读端打开文件并计算完整 SHA-256，核对读取长度、文件大小、类型和故障前的 mtime。摘要须匹配预期数据，读取长度和文件大小均须为 version_size 字节，从预期 EOF 位置读取 1 字节须返回 0 字节。
     checks: [first-open/after-recovery, content/after-recovery, metadata/after-recovery, eof/after-recovery, read/after-recovery, stable/after-recovery]
 limitations:
   - 仅支持Managed双客户端，不故障共享MDS、缓存或S3服务。

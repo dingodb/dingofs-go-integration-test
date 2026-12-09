@@ -1,7 +1,7 @@
 version: 1
 id: meta.rename_recreate_old_visibility
 name: 改名后旧路径重建的双路径可见性
-description: reader 预热 old 的 v1 内容后，writer 将其改名为 new 并在 old 创建不同长度的 v2；各阶段按所选一致性契约验证 old 与 new 不会串读旧缓存或共享错误内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 读端先读到旧路径的 v1。写端将它改名后，须等读端确认旧路径消失、新路径可读 v1，才在旧路径创建 v2。每个阶段分别在发布后的 10 秒边界核验，最终同一轮中旧路径须为 v2、新路径仍为 v1。
 category: metadata-consistency
 run_level: regression
 cache_layers: [data-page, inode-attr, dentry-namespace]

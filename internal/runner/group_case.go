@@ -43,7 +43,8 @@ func afterLifecycleCase(task caseTask, outcome *caseOutcome, byRole map[string]e
 	}
 }
 
-func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config, g environment.GroupSpec, byRole map[string]environment.Resource, helper, output, runID string, timeout time.Duration, seed uint64, session *environment.Session) (outcome caseOutcome) {
+func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config, g environment.GroupSpec, byRole map[string]environment.Resource, options Options, output, runID string, seed uint64, session *environment.Session) (outcome caseOutcome) {
+	helper, timeout := options.HelperPath, options.Timeout
 	testCase := task.Case
 	instanceID := task.InstanceID
 	outcome = caseOutcome{Index: task.Index, InstanceID: instanceID, Policy: task.Policy}
@@ -126,7 +127,7 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 			if usesRemountRunner(task) {
 				result, eventFiles, cleanupErr = runRemountCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, g.ConsistencyWindow, g.ConsistencyContract, session, g.Profiles[writerClient.Profile].Writeback)
 			} else {
-				result, eventFiles, cleanupErr = runDualCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, g.ConsistencyWindow, g.ConsistencyContract, g.Lifecycle.WithDefaults().CleanupTimeout)
+				result, eventFiles, cleanupErr = runDualCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, g.ConsistencyWindow, g.ConsistencyContract, g.Lifecycle.WithDefaults().CleanupTimeout, options.FsyncExecution)
 			}
 		}
 	} else if testCase.Execution.Clients.Mode == cases.SingleClient {

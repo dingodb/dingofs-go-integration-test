@@ -100,6 +100,7 @@ output/attached/16-tikv/44a3bcc5b904fb1e18010d20441f8f11/report.json
 在 `report.md` 找到失败步骤，再用 Group 和用例 ID 定位 `report.json` 中对应的 `Cases` 条目。
 
 - 查客户端读写等操作，用该条目的 `InstanceID` 在同目录匹配 `<InstanceID>*-events.json`。这些记录在组内用例调度结束时写入。
+- `data.fsync_visibility` 执行期间可直接查看 `<InstanceID>-phases.jsonl`，定位最后确认的阶段。[阶段记录与两种执行方式](docs/helper-design.md#fsync-可见性用例的阶段记录)
 - 查挂载准备或资源清理，用 `SessionID` 打开 `<SessionID>-resources.json`。报告的 `Groups` 中也给出了对应组的 `ResourceJournal` 路径。
 
 ## 详细设计

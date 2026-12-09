@@ -13,7 +13,7 @@ steps:
     description: 启动成员并确认注册在线。
     checks: [initial-online]
   - id: after-signal
-    description: 验证发信号后预期的成员归属或锁定状态。
+    description: 向成员发送 SIGKILL 后，等待并确认该成员被标记为 locked=true。
     checks: [after-signal]
   - id: offline
     description: 等待全量成员列表中目标进入 offline。

@@ -73,6 +73,7 @@ func NegativeDentryRenamePublish(ctx context.Context, c *CaseContext) error {
 	var names []string
 	var elapsed time.Duration
 	var readResult executor.OpResult
+	var sourceRead executor.OpResult
 	var progress visibilityProgress
 	for attempt := 1; ; attempt++ {
 		if err := waitBeforeObservation(ctx, c.ConsistencyContract, mutationDone, window); err != nil {
@@ -114,6 +115,10 @@ func NegativeDentryRenamePublish(ctx context.Context, c *CaseContext) error {
 		if readResult.Errno != 0 {
 			actual = nil
 		}
+		_, sourceRead, e = c.Reader.ReadFile(ctx, c.paramString("source", "staging"))
+		if e = appendReadResult("reader staging open", sourceRead, e); e != nil {
+			return e
+		}
 		elapsed = time.Since(mutationDone)
 		if c.Observations != nil {
 			digest := sha256.Sum256(actual)
@@ -125,8 +130,12 @@ func NegativeDentryRenamePublish(ctx context.Context, c *CaseContext) error {
 				return errors.Join(err, c.Checks.Content("reader-target-content", data, actual))
 			}
 		}
-		done, e := progress.advance(!oldExists && exists && !meta.IsDir && meta.Mode == source.Mode && meta.Size == int64(len(data)) && slices.Equal(names, []string{c.paramString("destination", "published")}) && readResult.Errno == 0 && bytes.Equal(actual, data), elapsed, window, c.ConsistencyContract)
+		sourceAbsent := !oldExists && sourceRead.Errno == int(syscall.ENOENT)
+		done, e := progress.advance(sourceAbsent && exists && !meta.IsDir && meta.Mode == source.Mode && meta.Size == int64(len(data)) && slices.Equal(names, []string{c.paramString("destination", "published")}) && readResult.Errno == 0 && bytes.Equal(actual, data), elapsed, window, c.ConsistencyContract)
 		if e != nil {
+			if sourceRead.Errno == 0 {
+				return errors.Join(e, c.Checks.Errno("reader-source-open-absent", int(syscall.ENOENT), sourceRead.Errno))
+			}
 			return e
 		}
 		if done {
@@ -140,6 +149,7 @@ func NegativeDentryRenamePublish(ctx context.Context, c *CaseContext) error {
 	if err = errors.Join(
 		c.Checks.Duration("reader-publish-converged", window, elapsed),
 		c.Checks.Bool("reader-source-absent", false, oldExists),
+		c.Checks.Errno("reader-source-open-absent", int(syscall.ENOENT), sourceRead.Errno),
 		c.Checks.Bool("reader-target-present", true, exists),
 		c.Checks.Length("reader-target-size", int64(len(data)), meta.Size),
 		c.Checks.Bool("reader-target-mode", true, exists && !meta.IsDir && meta.Mode == source.Mode),

@@ -226,3 +226,29 @@ func TestUnlinkOpenFDBoundedPathConvergence(t *testing.T) {
 		t.Fatalf("result=%+v err=%v", ledger.Finish(), err)
 	}
 }
+
+type pathVisibleUntilClose struct{ *heldLocal }
+
+func (r pathVisibleUntilClose) ReadFile(ctx context.Context, path string) ([]byte, executor.OpResult, error) {
+	if r.file != nil {
+		return r.stalePayload, executor.OpResult{Bytes: int64(len(r.stalePayload))}, nil
+	}
+	return r.heldLocal.ReadFile(ctx, path)
+}
+
+func TestUnlinkOpenFDRejectsPathVisibleUntilClose(t *testing.T) {
+	base := localClient{t.TempDir()}
+	reader := pathVisibleUntilClose{&heldLocal{localClient: base}}
+	tc, _ := Lookup("data.unlink_open_fd")
+	ledger, _ := check.New(tc.Spec)
+	err := tc.Run(context.Background(), &CaseContext{
+		Client: base, Reader: reader, Checks: ledger, Seed: 7,
+		ConsistencyContract: "final-consistency", ConsistencyWindow: 10 * time.Millisecond,
+	})
+	if err == nil || ledger.Finish().Status != report.Fail {
+		t.Fatalf("expected failure when unlink only becomes visible after close, got %v", err)
+	}
+	if reader.file != nil {
+		t.Fatal("held descriptor was not closed after the failed path check")
+	}
+}

@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --mount PATH [--output DIR] [--seed N] [--timeout 30s]\n       dingofs-test-runner run|plan --config FILE (--group NAME | --suite NAME) [--timeout 30s]\n       dingofs-test-runner cases list|show|validate\n       dingofs-test-runner cache recover --journal ABSOLUTE_PATH\n       dingofs-test-runner environment status|recover --id ID --lock-dir DIR [--expected-run ID --reason TEXT]\n       dingofs-test-runner validate --config FILE [--environment FILE]\n       dingofs-test-runner groups|suites list --config FILE\nOptions: --task-id NAME, --lock-wait 10m, --environment FILE, --upgrade (explicit unified upgrade), --allow-filesystem-control (explicit per-run filesystem management permission), --case ID (with --mount)\n"
+const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --mount PATH [--output DIR] [--seed N] [--timeout 30s]\n       dingofs-test-runner run|plan --config FILE (--group NAME | --suite NAME) [--timeout 30s]\n       dingofs-test-runner cases list|show|validate\n       dingofs-test-runner cache recover --journal ABSOLUTE_PATH\n       dingofs-test-runner environment status|recover --id ID --lock-dir DIR [--expected-run ID --reason TEXT]\n       dingofs-test-runner validate --config FILE [--environment FILE]\n       dingofs-test-runner groups|suites list --config FILE\nOptions: --task-id NAME, --lock-wait 10m, --environment FILE, --upgrade (explicit unified upgrade), --allow-filesystem-control (explicit per-run filesystem management permission), --case ID (with --mount), --fsync-execution operations|stages (data.fsync_visibility)\n"
 
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
@@ -40,6 +40,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	f := flag.NewFlagSet("run", flag.ContinueOnError)
 	f.SetOutput(stderr)
 	var o runner.Options
+	f.StringVar(&o.FsyncExecution, "fsync-execution", "operations", "execution mode for data.fsync_visibility: operations or stages")
 	f.StringVar(&o.RunFile, "run-file", "", "multi-suite run selection file")
 	o.LockNotify = func(message string) { fmt.Fprintln(stderr, message) }
 	o.OnRunDirectoryCreated = func(runID, outputDir string) {
@@ -59,7 +60,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	f.StringVar(&o.GroupName, "group", "", "run one named group from YAML")
 	f.StringVar(&o.SuiteName, "suite", "", "select a named acceptance suite")
 	f.BoolVar(&o.Describe, "describe", false, "include case descriptions in plan output")
-	for _, name := range []string{"run-file", "mount", "config", "group", "suite", "describe", "environment", "case", "upgrade", "allow-filesystem-control", "task-id", "lock-wait"} {
+	for _, name := range []string{"run-file", "mount", "config", "group", "suite", "describe", "environment", "case", "upgrade", "allow-filesystem-control", "task-id", "lock-wait", "fsync-execution"} {
 		count := 0
 		for _, arg := range args[1:] {
 			if arg == "--"+name || strings.HasPrefix(arg, "--"+name+"=") || arg == "-"+name || strings.HasPrefix(arg, "-"+name+"=") {

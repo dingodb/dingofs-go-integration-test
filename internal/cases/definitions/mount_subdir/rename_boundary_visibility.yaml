@@ -1,17 +1,17 @@
 version: 1
 id: mount_subdir.rename_boundary_visibility
 name: 子目录 rename 边界可见性
-description: 文件 rename 进入或离开挂载子树后，subdir 视图首次观察必须准确。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 全量挂载通过 rename 将文件移入或移出挂载子树，允许子目录视图在 10 秒内收敛。每次 rename 成功返回后分别计时，在各自的 10 秒边界核验路径和内容。
 category: data-consistency
 run_level: regression
 tags: [managed, subdir, rename]
 parameters: {subdir: nested/scope, version_size: 4KiB}
 steps:
   - id: rename-in
-    description: 从子树外 rename 进入并立即读取。
+    description: 文件移入子树后，子目录挂载在观察边界读取新路径，内容须与移入前完全一致。
     checks: [rename-in-visible]
   - id: rename-out
     after: rename-in
-    description: rename 离开子树后原相对路径消失且 full mount 可读。
+    description: 文件移出子树后，在观察边界从子目录挂载读取原相对路径须返回 ENOENT，从全量挂载读取移出后的目标路径须得到原文件的完整内容。
     checks: [rename-out-absent, rename-out-full]
 limitations: [仅支持本地 Managed 子目录挂载。]

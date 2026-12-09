@@ -24,7 +24,7 @@ steps:
   - id: verify
     after: crash
     boundary: fresh-reader-first-open
-    description: 新 reader 10 秒边界读取完整摘要，再检查大小和 EOF，并观察稳定性。
+    description: 恢复后等待 10 秒，由新读端打开文件，在同一轮核验完整内容的 SHA-256、文件大小和 EOF。任一项与预期不符即失败。
     checks: [first-open/after-recovery, content/after-recovery, metadata/after-recovery, eof/after-recovery, read/after-recovery, stable/after-recovery]
 limitations:
   - reader 在故障后使用新挂载；不验证原 reader 挂载在故障期间连续读取。

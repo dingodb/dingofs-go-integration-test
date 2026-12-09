@@ -1,7 +1,7 @@
 version: 1
 id: data.truncate_open_fd_visibility
 name: truncate 对打开句柄可见
-description: 已打开句柄立即观察到截断后的长度和 EOF。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 写端截断文件后，允许读端在 10 秒内收敛。在 truncate 成功返回后的 10 秒边界，通过截断前已打开的句柄核验内容和文件大小。
 category: data-consistency
 run_level: regression
 cache_layers: [data-page, inode-attr, open-fd]
@@ -9,6 +9,6 @@ tags: [multi-client, held-fd, truncate]
 parameters: {filename: payload}
 steps:
   - id: observe
-    description: 截断后从原句柄读取并 stat。
+    description: 读端打开内容为 abcdefgh 的文件，写端将其截断至 3 字节。到达观察边界时，从原句柄读取的完整内容须为 abc，对该句柄执行 stat 得到的大小须为 3 字节。
     checks: [truncated-content, truncated-size]
 limitations: [不覆盖故障注入。]

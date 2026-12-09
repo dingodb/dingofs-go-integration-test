@@ -5,16 +5,22 @@ import (
 	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/drivers/posix"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"time"
 )
 
-const Protocol = 24
-const Build = "dingofs-test-runner-r22"
+const Protocol = 25
+const Build = "dingofs-test-runner-r23"
 const maxFrame = 1 << 20
 const chunkSize = 64 << 10
+const maxSeededFileSize = 16 << 20
+
+// ErrMutationUnknown means a dispatched mutation may have applied and its
+// result could not be confirmed. The operation must not be replayed.
+var ErrMutationUnknown = errors.New("mutation outcome unknown")
 
 type FileMutation = posix.FileMutation
 type ManifestEntry = posix.ManifestEntry
@@ -75,6 +81,7 @@ type frame struct {
 	XattrKey            string           `json:"xattr_key,omitempty"`
 	XattrFlags          int              `json:"xattr_flags,omitempty"`
 	Size                int64
+	Seed                uint64 `json:"seed,omitempty"`
 	Permissions         uint32 `json:"permissions,omitempty"`
 	Offset              int64
 	Digest              string `json:",omitempty"`
@@ -139,13 +146,17 @@ func decode(b []byte) (frame, error) {
 	return f, nil
 }
 func encode(w io.Writer, f frame) error {
+	_, err := writeFrame(w, f)
+	return err
+}
+
+func writeFrame(w io.Writer, f frame) (int64, error) {
 	b, err := json.Marshal(f)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if len(b) > maxFrame {
-		return fmt.Errorf("oversized frame")
+		return 0, fmt.Errorf("oversized frame")
 	}
-	_, err = posix.FullWrite(w, append(b, '\n'))
-	return err
+	return posix.FullWrite(w, append(b, '\n'))
 }

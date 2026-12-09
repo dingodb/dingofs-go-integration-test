@@ -1,7 +1,7 @@
 version: 1
 id: metadata.readdir_stat_manifest_consistency
 name: readdir stat manifest 一致性
-description: 目录项集合、逐项 inode 元数据与跨客户端 manifest 必须一致。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 写端创建 alpha、beta、gamma 三个文件。10 秒边界，读端列出的名称须与预设集合一致，逐项 stat 返回的 inode 须非零且互不相同，随后分别按创建时的预期核验两端清单，再比较整份清单摘要。
 category: metadata-consistency
 run_level: regression
 cache_layers: [inode-attr, dentry-namespace, readdir]
@@ -9,6 +9,6 @@ tags: [multi-client, readdir, manifest]
 parameters: {}
 steps:
   - id: observe
-    description: 创建固定目录集并比较三种观察结果。
-    checks: [exact-set, stat-identities, manifest-match]
-limitations: [固定小规模目录集，不测并发变更。]
+    description: 读端核对三个名称并确认各条目不是目录，检查 inode 身份。两端清单各须恰好包含 alpha、beta、gamma 三个普通文件，每个条目的大小和内容 SHA-256 须匹配写入的 content-<文件名>。两端整份清单的 SHA-256 也须相同。
+    checks: [exact-set, stat-identities, writer-manifest-expected, reader-manifest-expected, manifest-match]
+limitations: [固定的三个文件均在清单返回的样本内。]

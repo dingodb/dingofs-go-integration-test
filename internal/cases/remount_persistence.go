@@ -29,7 +29,6 @@ func RemountPersistence(ctx context.Context, c *CaseContext) error {
 	}
 	written, err := c.WriterSync.WriteFileSyncOpen(ctx, c.paramString("filename", "payload"), data)
 	finishSample()
-	syncedAt := time.Now()
 	if err = operation("writer fsync", written, err); err != nil {
 		return err
 	}
@@ -37,13 +36,14 @@ func RemountPersistence(ctx context.Context, c *CaseContext) error {
 		return err
 	}
 	released, err := c.WriterSync.ReleaseFile(ctx)
+	closedAt := time.Now()
 	if err = operation("writer release", released, err); err != nil {
 		return err
 	}
 	if err = c.Checks.Bool("writer-closed", true, true); err != nil {
 		return err
 	}
-	actual, result, elapsed, err := waitContent(ctx, c.Reader, c.paramString("filename", "payload"), data, window, syncedAt, c.ConsistencyContract, "before-remount", c.Observations)
+	actual, result, elapsed, err := waitContent(ctx, c.Reader, c.paramString("filename", "payload"), data, window, closedAt, c.ConsistencyContract, "before-remount", c.Observations)
 	if err != nil {
 		return err
 	}

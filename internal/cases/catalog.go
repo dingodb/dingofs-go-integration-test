@@ -133,6 +133,9 @@ type DirectoryClient interface {
 	Rmdir(context.Context, string) (executor.OpResult, error)
 }
 type CaseContext struct {
+	FsyncExecution        string
+	RecordPhase           func(report.PhaseRecord) error
+	CleanupTimeout        time.Duration
 	JointPhases           *[]cachepath.JointPhaseEvidence
 	CacheBindings         *[]report.CacheBindingEvidence
 	CacheUsage            *[]cachegroup.DiskUsageSnapshot

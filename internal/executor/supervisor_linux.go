@@ -221,6 +221,9 @@ func startCommand(ctx context.Context, cmd *exec.Cmd, spec StartSpec, remoteHost
 		}
 	}()
 	r, err := s.exchange(ctx, frame{header: header{Op: "hello"}, Spec: &spec})
+	if r.Result.Errno != 0 {
+		err = errors.Join(err, syscall.Errno(r.Result.Errno))
+	}
 	if err != nil {
 		cleanupErr := settle(s)
 		if remoteHost != "" && strings.Contains(s.stderr.String(), "No such file or directory") && strings.Contains(s.stderr.String(), cmd.Args[len(cmd.Args)-2]) {
@@ -260,12 +263,23 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 	defer cancel()
 	s.seq++
 	f.header = header{Version: Protocol, Build: Build, RunID: s.spec.RunID, SessionID: s.spec.SessionID, InstanceID: s.spec.InstanceID, ActorID: s.spec.ActorID, Seq: s.seq, Op: f.Op}
-	written := make(chan error, 1)
-	go func() { written <- encode(s.in, f) }()
+	type writeResult struct {
+		bytes int64
+		err   error
+	}
+	written := make(chan writeResult, 1)
+	go func() {
+		n, err := writeFrame(s.in, f)
+		written <- writeResult{n, err}
+	}()
 	var r frame
 	var err error
+	// A write still in flight at cancellation can reach the helper later.
+	mayHaveDispatched := true
 	select {
-	case err = <-written:
+	case result := <-written:
+		mayHaveDispatched = result.bytes > 0
+		err = result.err
 	case <-ctx.Done():
 		err = ctx.Err()
 	}
@@ -283,7 +297,10 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 		err = fmt.Errorf("response identity/sequence mismatch")
 	}
 	knownResponse := err == nil
-	if err == nil && r.Error != "" {
+	if !knownResponse {
+		// Failed decoding or identity checks leave all response fields untrusted.
+		r = frame{}
+	} else if r.Error != "" {
 		err = errors.New(r.Error)
 	}
 	requestCompleted := time.Now()
@@ -320,7 +337,19 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 	if err != nil {
 		s.broken = true
 		event.Error = err.Error()
-		event.Unknown = !knownResponse && (f.Op == "publish_mutation" || f.Op == "write" || f.Op == "write_sync" || f.Op == "write_datasync" || f.Op == "append" || f.Op == "remove" || f.Op == "rename" || f.Op == "rename_replace" || f.Op == "truncate" || f.Op == "pwrite_sync" || f.Op == "pwrite_shared_sync" || f.Op == "truncate_sync" || f.Op == "mkdir" || f.Op == "rmdir" || (f.Op == "rsync_incremental" && f.Pattern == "write"))
+		if !knownResponse {
+			switch f.Op {
+			case "hello", "close", "write_sync", "write_seeded_sync_open", "release_file":
+				event.Unknown = mayHaveDispatched
+				if event.Unknown {
+					err = fmt.Errorf("%w: %w", ErrMutationUnknown, err)
+				}
+			case "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir":
+				event.Unknown = true
+			case "rsync_incremental":
+				event.Unknown = f.Pattern == "write"
+			}
+		}
 	}
 	s.events = append(s.events, event)
 	return r, err
@@ -390,6 +419,18 @@ func (s *Supervisor) WriteFileSyncOpen(ctx context.Context, p string, b []byte) 
 		b = b[n:]
 	}
 	return total, nil
+}
+
+// WriteSeededSyncOpen generates a generation-1 payload on the helper, fsyncs
+// it and holds the descriptor until ReleaseFile.
+func (s *Supervisor) WriteSeededSyncOpen(ctx context.Context, path string, seed uint64, size int) (OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !posix.SafeRelativePath(path) || size <= 0 || size > maxSeededFileSize {
+		return OpResult{}, fmt.Errorf("invalid seeded write path or size")
+	}
+	r, err := s.exchange(ctx, frame{header: header{Op: "write_seeded_sync_open"}, Path: path, Seed: seed, Size: int64(size)})
+	return r.Result, err
 }
 
 // WriteFileDataSyncOpen writes all bytes and fdatasyncs the file while

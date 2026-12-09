@@ -42,7 +42,7 @@ func TestCaseDefinitionMetadataSurvivesDualStartupFailure(t *testing.T) {
 		t.Fatal("case missing")
 	}
 	spec := executor.StartSpec{InstanceID: "i", SessionID: "s", Mount: t.TempDir(), OutputDir: t.TempDir()}
-	result, _, _ := runDualCase(context.Background(), "/missing/dingofs-test", executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, testCase, 1, 0, "close-to-open", time.Second)
+	result, _, _ := runDualCase(context.Background(), "/missing/dingofs-test", executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, testCase, 1, 0, "close-to-open", time.Second, "")
 	assertCaseMetadata(t, result.CaseName, result.CaseDefinitionVersion, result.CaseDefinitionSHA256, testCase)
 }
 

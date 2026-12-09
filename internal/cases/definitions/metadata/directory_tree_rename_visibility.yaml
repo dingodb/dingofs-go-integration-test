@@ -1,7 +1,7 @@
 version: 1
 id: meta.directory_tree_rename_visibility
 name: 跨客户端目录树改名与子路径可见性
-description: writer 创建两层目录树，reader 预热后改名顶层目录；检查旧子路径消失、新树结构属性和完整内容，并验证清理。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 写端改名包含三个文件的目录树，独立读端分别在基线建立、改名和清理后的 10 秒边界核验整棵树。改名后须同时确认旧子路径消失、新目录结构正确以及每个文件的内容完整。
 category: metadata-consistency
 run_level: regression
 cache_layers: [data-page, inode-attr, dentry-namespace, readdir]

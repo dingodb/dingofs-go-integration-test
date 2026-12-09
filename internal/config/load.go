@@ -670,6 +670,9 @@ func validateSingleModeDocument(cfg document, configPath string) (environment.Co
 				group.Cases = append(group.Cases, c)
 				continue
 			}
+			if c == "data.fsync_visibility" && (group.DeferredClient("client1") || group.DeferredClient("client2")) {
+				return out, fmt.Errorf("group %q case %q requires client1 and client2 to open the same filename at the same namespace root; a deferred subdirectory mount changes that root", name, c)
+			}
 			if multiClient && !slices.Contains(testCase.Execution.ConsistencyContracts, contract) {
 				return out, fmt.Errorf("group %q case %q does not support consistency_contract %q", g.Name, c, contract)
 			}

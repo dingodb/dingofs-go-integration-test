@@ -19,7 +19,7 @@ type heldReader interface {
 
 func UnlinkOpenFD(ctx context.Context, c *CaseContext) error { return unlinkOpenFD(ctx, c) }
 
-func unlinkOpenFD(ctx context.Context, c *CaseContext) error {
+func unlinkOpenFD(ctx context.Context, c *CaseContext) (err error) {
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and checks required")
 	}
@@ -46,7 +46,12 @@ func unlinkOpenFD(ctx context.Context, c *CaseContext) error {
 	if e = operation("reader open held FD", opened, e); e != nil {
 		return e
 	}
-	defer held.CloseReadHeld(context.WithoutCancel(ctx))
+	defer func() {
+		closed, closeErr := held.CloseReadHeld(context.WithoutCancel(ctx))
+		if closeErr = operation("reader close held FD", closed, closeErr); closeErr != nil {
+			err = errors.Join(err, closeErr)
+		}
+	}()
 	removed, e := c.Client.Remove(ctx, name)
 	mutationDone := time.Now()
 	if e = operation("writer unlink", removed, e); e != nil {
@@ -66,10 +71,6 @@ func unlinkOpenFD(ctx context.Context, c *CaseContext) error {
 		return e
 	}
 	if e = c.Checks.Content("held-content", payload, actual); e != nil {
-		return e
-	}
-	closed, e := held.CloseReadHeld(ctx)
-	if e = operation("reader close held FD", closed, e); e != nil {
 		return e
 	}
 	var progress visibilityProgress

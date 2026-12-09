@@ -18,6 +18,7 @@ type negativePublishReader struct {
 	localMetadata
 	stale                                       int
 	forever, corrupt, wrongMode, staleDirectory bool
+	sourceStillReadable                         bool
 }
 
 func (r *negativePublishReader) Stat(ctx context.Context, path string) (executor.FileMetadata, executor.OpResult, error) {
@@ -35,7 +36,13 @@ func (r *negativePublishReader) Stat(ctx context.Context, path string) (executor
 }
 
 func (r *negativePublishReader) ReadFile(ctx context.Context, path string) ([]byte, executor.OpResult, error) {
+	if r.sourceStillReadable && path == "staging" {
+		return []byte("stale"), executor.OpResult{Bytes: 5}, nil
+	}
 	data, result, err := r.localMetadata.ReadFile(ctx, path)
+	if os.IsNotExist(err) {
+		return nil, result, nil
+	}
 	if r.corrupt && path == "published" && len(data) > 0 {
 		data[0] ^= 1
 	}
@@ -54,6 +61,7 @@ func TestNegativeDentryRenamePublish(t *testing.T) {
 		name, contract                              string
 		stale                                       int
 		forever, corrupt, wrongMode, staleDirectory bool
+		sourceStillReadable                         bool
 		want                                        report.Status
 	}{
 		{name: "immediate", contract: "close-to-open", want: report.Pass},
@@ -63,6 +71,7 @@ func TestNegativeDentryRenamePublish(t *testing.T) {
 		{name: "wrong content", contract: "close-to-open", corrupt: true, want: report.Fail},
 		{name: "wrong mode", contract: "close-to-open", wrongMode: true, want: report.Fail},
 		{name: "stale directory", contract: "close-to-open", staleDirectory: true, want: report.Fail},
+		{name: "source still readable", contract: "final-consistency", sourceStillReadable: true, want: report.Fail},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			testCase, ok := Lookup("meta.negative_dentry_rename_publish")
@@ -71,6 +80,7 @@ func TestNegativeDentryRenamePublish(t *testing.T) {
 			}
 			base := localMetadata{localClient{t.TempDir()}}
 			reader := &negativePublishReader{localMetadata: base, stale: test.stale, forever: test.forever, corrupt: test.corrupt, wrongMode: test.wrongMode, staleDirectory: test.staleDirectory}
+			reader.sourceStillReadable = test.sourceStillReadable
 			ledger, err := check.New(testCase.Spec)
 			if err != nil {
 				t.Fatal(err)

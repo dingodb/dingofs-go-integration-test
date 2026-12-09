@@ -1,7 +1,7 @@
 version: 1
 id: data.append_visibility
 name: 跨客户端追加写入可见性
-description: writer 发布 initial_size 大小的 基线后，reader 预热；writer 用 O_APPEND 追加 append_size 大小的，reader 同轮核对大小、旧前缀、新尾部和完整内容，最后验证删除。 初始基线在发布后 10 秒内轮询，完整匹配后进入追加；追加及删除在发布后 10 秒检查最终状态。
+description: 读端在初始文件关闭后 10 秒内轮询确认基线。写端随后追加数据并关闭文件，读端在关闭后的 10 秒边界核验文件大小和完整内容；写端删除文件后，读端在删除成功后的 10 秒边界确认原路径已消失。
 category: data-consistency
 run_level: regression
 cache_layers: [data-page, inode-attr]
@@ -9,10 +9,10 @@ tags: [multi-client, append, content, metadata]
 parameters: {filename: payload, initial_size: 64KiB, append_size: 96KiB}
 steps:
   - id: baseline
-    description: writer 写入并关闭 initial_size 大小的 文件；reader 同轮 stat 和完整读取，建立内容基线。
+    description: 写端写入 initial_size 字节并关闭文件。读端在 10 秒内轮询，每轮先执行 stat，再读取整个文件。同一轮中文件大小和读取长度均为 initial_size 字节，且内容与写入数据完全一致时，进入追加步骤。
     checks: [baseline/write-complete, baseline/converged, baseline/size, baseline/length, baseline/content]
   - id: append
-    description: writer 用 O_APPEND 追加并关闭 append_size 大小的；reader 同一轮读取 initial_size + append_size 大小的，核对属性、旧前缀、新尾部及完整内容。
+    description: 写端使用 O_APPEND 追加 append_size 字节并关闭文件。关闭成功后等待 10 秒，读端在同一轮核对文件大小和实际读取长度，两者均须为 initial_size + append_size 字节。原前缀须与追加前一致，新增尾部须与追加数据一致，完整内容须等于两者按此顺序拼接的结果。
     checks: [append/write-complete, append/converged, append/size, append/length, append/prefix, append/suffix, append/content]
   - id: cleanup
     description: writer 删除文件；reader 同轮 stat 和读取均须返回 ENOENT。

@@ -1,7 +1,7 @@
 version: 1
 id: data.remount_persistence
 name: fsync 后重挂载持久性
-description: Managed 双客户端组在 fsync+close 和基线读取后受控重启两端客户端，重新挂载并验证同一路径的完整内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: Managed 组验证原挂载上的数据，受控重启两端客户端后，通过新读端核验同一文件。原挂载和新挂载分别计时。
 category: data-consistency
 run_level: regression
 tags: [multi-client, fsync, remount, persistence]
@@ -15,7 +15,7 @@ steps:
   - id: baseline
     after: publish
     boundary: original-mount-read-complete
-    description: 在原挂载读取并核对完整内容。
+    description: 从写端关闭文件成功返回开始计时。原挂载的读端在 10 秒边界核对完整读取长度和内容。
     checks: [baseline-converged, baseline-length, baseline-content]
   - id: remount
     after: baseline
@@ -25,7 +25,7 @@ steps:
   - id: verify-new-mount
     after: remount
     boundary: new-mount-read-complete
-    description: 在新挂载首次重新打开原路径，核对完整内容；验证完成后按所有权证据清理保留目录。
+    description: 重挂载完成并取得新读端后重新计时。到达 10 秒边界时，新读端打开原文件，核对完整长度和内容。完成后按所有权证据清理保留目录。
     checks: [remount-read-within-window, remount-length, remount-content]
 limitations:
   - 只支持 Managed 双客户端组；不操作 Attached 外部客户端。

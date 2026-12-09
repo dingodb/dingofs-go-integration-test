@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -120,5 +121,26 @@ func TestFilesystemControlAuthorizationCLI(t *testing.T) {
 	out.Reset()
 	if code := Main(context.Background(), []string{"plan", "--mount", "/tmp", "--allow-filesystem-control"}, &out, &out); code != 2 || !strings.Contains(out.String(), "require --config") {
 		t.Fatalf("mount flag accepted: %d %s", code, out.String())
+	}
+}
+
+// The opt-in changes how fsync is executed on a real run. Unknown modes must
+// fail before loading any configuration or contacting the targets.
+func TestFsyncExecutionOption(t *testing.T) {
+	for _, command := range []string{"plan", "run"} {
+		for _, mode := range []string{"operations", "stages", "invalid"} {
+			t.Run(command+"/"+mode, func(t *testing.T) {
+				var out, errOut bytes.Buffer
+				path := filepath.Join(t.TempDir(), "missing.yaml")
+				code := Main(context.Background(), []string{command, "--config", path, "--group", "probe", "--fsync-execution", mode}, &out, &errOut)
+				if mode == "invalid" {
+					if code != 2 || !strings.Contains(errOut.String(), "operations") || !strings.Contains(errOut.String(), "stages") || strings.Contains(errOut.String(), path) {
+						t.Fatalf("expected an invalid mode error before config loading, got %d %s", code, errOut.String())
+					}
+				} else if code != 2 || !strings.Contains(errOut.String(), path) {
+					t.Fatalf("valid mode did not reach config loading: %d %s", code, errOut.String())
+				}
+			})
+		}
 	}
 }

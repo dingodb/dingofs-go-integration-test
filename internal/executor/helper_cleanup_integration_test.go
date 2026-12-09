@@ -1,6 +1,7 @@
 package executor_test
 
 import (
+	"bufio"
 	"context"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
@@ -10,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,7 +46,7 @@ environment:
   mode: managed
   driver: dingofs
   filesystem: {mode: existing, name: fixture}
-  dingo_binary: ` + fixtureDingo(t) + `
+  dingo_binary: `+fixtureDingo(t)+`
   mds: ["127.0.0.1:6700"]
   clients:
     instances: {client1: {}, client2: {}, client3: {}}
@@ -139,6 +141,36 @@ func assertCleanupCloseEvent(t *testing.T, result report.Report, role string) {
 	}
 }
 
+// Read the same instance journal exposed to operators through report.json.
+func phaseProgress(t *testing.T, r report.Report) []string {
+	t.Helper()
+	c := r.Cases[0]
+	f, err := os.Open(filepath.Join(r.Environment["output"], c.PhaseJournal))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var progress []string
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		var rec report.PhaseRecord
+		if err := json.Unmarshal(scanner.Bytes(), &rec); err != nil {
+			t.Fatal(err)
+		}
+		if rec.RunID != r.RunID || rec.SessionID != c.SessionID || rec.InstanceID != c.InstanceID || rec.CaseID != c.ID {
+			t.Fatalf("journal belongs to another case: %+v", rec)
+		}
+		if (rec.State == "unknown" || rec.State == "failed") && rec.Error == "" {
+			t.Fatalf("journal lost operation error: %+v", rec)
+		}
+		progress = append(progress, rec.Phase+"/"+rec.ActorID+"/"+rec.State)
+	}
+	if err := scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return progress
+}
+
 func TestDualHelperCleanupUsesConfiguredBudget(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
@@ -175,6 +207,11 @@ func TestDualHelperCleanupTimeoutRetainsEvidenceAndQuarantines(t *testing.T) {
 		t.Fatalf("unsafe continuation after cleanup failure: %+v", r.Cases)
 	}
 	assertCleanupCloseEvent(t, r, "client1")
+	phases := phaseProgress(t, r)
+	tail := []string{"cleanup/client2/intent", "cleanup/client2/unknown", "cleanup/client1/intent", "cleanup/client1/succeeded"}
+	if len(phases) < len(tail) || !slices.Equal(phases[len(phases)-len(tail):], tail) {
+		t.Fatalf("unconfirmed reader cleanup: %v", phases)
+	}
 	payload := filepath.Join(fsroot, ".dingofs-test", r.RunID, r.Cases[0].InstanceID, "payload")
 	if info, err := os.Stat(payload); err != nil || info.Size() != 4<<20 {
 		t.Fatalf("writer evidence lost after reader cleanup failure: %v", err)
@@ -189,6 +226,10 @@ func TestDualHelperCleanupAfterReaderStartFailure(t *testing.T) {
 		t.Fatalf("writer rollback ignored cleanup budget: cases=%+v cleanup=%v", r.Cases, r.CleanupErrors)
 	}
 	assertCleanupCloseEvent(t, r, "client1")
+	want := []string{"startup/client1/intent", "startup/client1/succeeded", "startup/client2/intent", "startup/client2/failed", "cleanup/client1/intent", "cleanup/client1/succeeded"}
+	if phases := phaseProgress(t, r); !slices.Equal(phases, want) {
+		t.Fatalf("reader startup failure: %v", phases)
+	}
 	if _, err := os.Stat(filepath.Join(fsroot, ".dingofs-test", r.RunID, r.Cases[0].InstanceID)); !os.IsNotExist(err) {
 		t.Fatalf("writer rollback retained namespace: %v", err)
 	}

@@ -1,7 +1,7 @@
 version: 1
 id: data.disjoint_pwrite
 name: 双客户端不重叠定位写
-description: 两个独立客户端并发向同一文件的交错、不重叠 4 KiB 区段写入，校验完整摘要和每段内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 两个独立客户端并发发起定位写，各写同一文件中的四个不同区段。全部写入成功后等待 10 秒，核验八段数据是否各自在正确的位置。
 category: data-consistency
 run_level: regression
 cache_layers: [data-page, inode-attr]
@@ -10,17 +10,17 @@ parameters: {filename: disjoint}
 steps:
   - id: prepare
     boundary: initial-file
-    description: writer 创建 32 KiB 初始文件。
+    description: 创建 32 KiB 的全零文件，等待 10 秒后开始定位写。
     checks: [initial-size]
   - id: concurrent-write
     after: prepare
     boundary: both-clients-fsynced
-    description: writer 和 reader 各写四个不重叠区段。
+    description: 将文件从头到尾分为编号 0 至 7 的八段。两个客户端分别写偶数段和奇数段，每段使用不同的预期数据，每次同步定位写均须成功写入 4 KiB。
     checks: [write-count]
   - id: verify
     after: concurrent-write
     boundary: reader-observed
-    description: 独立期望数据逐段比较并校验最终完整摘要。
+    description: 从全部写请求成功完成后计时。到达 10 秒边界时，第二个客户端核验文件长度为 32 KiB、整文件 SHA-256 与按段顺序拼接的预期数据一致，再按偏移读回八段并逐段比较内容。
     checks: [final-digest, reader-converged, block-content]
 limitations:
-  - 不验证重叠写的冲突顺序。
+  - 请求并发发起，底层可串行完成。用例只覆盖互不重叠的区段。
