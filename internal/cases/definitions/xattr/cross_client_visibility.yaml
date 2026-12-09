@@ -1,7 +1,7 @@
 version: 1
 id: xattr.cross_client_visibility
 name: 扩展属性跨客户端可见性
-description: writer 创建、更新和删除属性，reader 每轮验证最新状态。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 写端依次创建、更新和删除同一扩展属性。每次操作成功满 10 秒后，读端通过同一路径读取该键并核对本轮结果。
 category: metadata-consistency
 run_level: regression
 cache_layers: [xattr]
@@ -9,9 +9,9 @@ tags: [multi-client, xattr, visibility]
 parameters: {filename: payload, key: user.test}
 steps:
   - id: create
-    description: 创建文件和首版属性。
+    description: 写端创建文件，将指定键写为 version-one。满 10 秒后，读端须读到 version-one。
     checks: [file-created, xattr-set, reader-value]
   - id: mutate
-    description: 更新并删除属性。
+    description: 写端将该键改为 version-two，满 10 秒后读端须读到 version-two。随后写端删除该键，再过 10 秒，读端读取须返回 ENODATA。
     checks: [xattr-updated, reader-updated, xattr-removed, reader-removed]
 limitations: [不覆盖故障恢复。]

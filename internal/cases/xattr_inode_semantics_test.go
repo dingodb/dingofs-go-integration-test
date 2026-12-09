@@ -16,7 +16,7 @@ func TestXattrInodeHandlersExist(t *testing.T) {
 		{"xattr.rename_preservation", XattrRenamePreservation, []string{"inode-preserved", "xattr-preserved"}},
 		{"xattr.cross_directory_move_preservation", XattrCrossDirectoryMovePreservation, []string{"inode-preserved", "xattr-preserved"}},
 		{"xattr.truncate_preservation", XattrTruncatePreservation, []string{"inode-preserved", "xattr-preserved", "size-truncated"}},
-		{"xattr.hardlink_inode_sharing", XattrHardlinkInodeSharing, []string{"shared-inode", "source-xattr", "alias-xattr"}},
+		{"xattr.hardlink_inode_sharing", XattrHardlinkInodeSharing, []string{"shared-inode", "source-xattr", "alias-xattr", "alias-updated"}},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			ledger, err := check.New(check.Spec{Required: tc.checks})
@@ -40,7 +40,7 @@ func TestXattrInodeHandlersRejectCorruptValues(t *testing.T) {
 		{"rename", XattrRenamePreservation, []string{"inode-preserved", "xattr-preserved"}},
 		{"move", XattrCrossDirectoryMovePreservation, []string{"inode-preserved", "xattr-preserved"}},
 		{"truncate", XattrTruncatePreservation, []string{"inode-preserved", "xattr-preserved", "size-truncated"}},
-		{"hardlink", XattrHardlinkInodeSharing, []string{"shared-inode", "source-xattr", "alias-xattr"}},
+		{"hardlink", XattrHardlinkInodeSharing, []string{"shared-inode", "source-xattr", "alias-xattr", "alias-updated"}},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			client := newSemanticsClient()

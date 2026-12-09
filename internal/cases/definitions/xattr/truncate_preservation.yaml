@@ -1,7 +1,7 @@
 version: 1
 id: xattr.truncate_preservation
 name: truncate 保留 xattr
-description: 截断文件数据不改变 inode 或 user xattr。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 写端将带有 user 属性的 8 字节文件截短至 3 字节。截断完成满 10 秒后，读端核对文件长度、身份和属性值。
 category: metadata-consistency
 run_level: regression
 cache_layers: [data-page, inode-attr, xattr]
@@ -9,6 +9,6 @@ tags: [multi-client, xattr, truncate]
 parameters: {}
 steps:
   - id: observe
-    description: 截断带 xattr 文件并验证长度与属性。
+    description: 写端记录原 inode 并执行截断。读端在 10 秒边界检查文件大小为 3 字节，inode 与原非零 inode 相同，属性值与写端设置的值逐字节一致。
     checks: [inode-preserved, xattr-preserved, size-truncated]
 limitations: [不覆盖故障注入。]

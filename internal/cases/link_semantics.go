@@ -5,6 +5,7 @@ import (
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
 	"fmt"
+	"syscall"
 )
 
 type lstatClient interface {
@@ -19,6 +20,10 @@ func HardlinkInodeCoherence(ctx context.Context, c *CaseContext) error {
 	if !ok {
 		return fmt.Errorf("writer lacks hardlink capability")
 	}
+	writerMeta, ok := c.Client.(lstatClient)
+	if !ok {
+		return fmt.Errorf("writer lacks lstat capability")
+	}
 	readerMeta, ok := c.Reader.(lstatClient)
 	if !ok {
 		return fmt.Errorf("reader lacks lstat capability")
@@ -32,6 +37,10 @@ func HardlinkInodeCoherence(ctx context.Context, c *CaseContext) error {
 		return err
 	}
 	if err = c.Checks.Bool("source-published", true, written.Bytes == int64(len(payload))); err != nil {
+		return err
+	}
+	original, result, e := writerMeta.Lstat(ctx, "source")
+	if err = operation("writer lstat source", result, e); err != nil {
 		return err
 	}
 	linked, e := linker.Link(ctx, "source", "alias")
@@ -52,7 +61,7 @@ func HardlinkInodeCoherence(ctx context.Context, c *CaseContext) error {
 	if err = operation("reader lstat alias", aliasResult, e); err != nil {
 		return err
 	}
-	if err = c.Checks.Bool("same-inode", true, source.Inode != 0 && source.Inode == alias.Inode); err != nil {
+	if err = c.Checks.Bool("same-inode", true, original.Inode != 0 && source.Inode == original.Inode && alias.Inode == original.Inode); err != nil {
 		return err
 	}
 	if err = c.Checks.Bool("nlink-two", true, source.Nlink == 2 && alias.Nlink == 2); err != nil {
@@ -71,6 +80,23 @@ func HardlinkInodeCoherence(ctx context.Context, c *CaseContext) error {
 	}
 	if barrierErr := finalConsistencyBarrier(ctx, c, "link_semantics"); barrierErr != nil {
 		return barrierErr
+	}
+	_, result, e = readerMeta.Lstat(ctx, "source")
+	if e != nil {
+		return e
+	}
+	if err = c.Checks.Errno("source-absent", int(syscall.ENOENT), result.Errno); err != nil {
+		return err
+	}
+	remaining, result, e := readerMeta.Lstat(ctx, "alias")
+	if err = operation("lstat remaining alias", result, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("remaining-inode", true, remaining.Inode == original.Inode); err != nil {
+		return err
+	}
+	if err = c.Checks.Length("remaining-nlink", 1, int64(remaining.Nlink)); err != nil {
+		return err
 	}
 	actual, read, e = c.Reader.ReadFile(ctx, "alias")
 	if err = operation("read remaining link", read, e); err != nil {

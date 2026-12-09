@@ -1,7 +1,7 @@
 version: 1
 id: xattr.cross_directory_move_preservation
 name: 跨目录移动保留 xattr
-description: 文件跨目录移动后 inode 与 user xattr 精确值保持不变。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 将带有 user 属性的文件移动到同一文件系统的另一个目录。移动完成满 10 秒后，读端在目标目录验证文件身份和属性值。
 category: metadata-consistency
 run_level: regression
 cache_layers: [dentry-namespace, xattr]
@@ -9,6 +9,6 @@ tags: [multi-client, xattr, rename]
 parameters: {}
 steps:
   - id: observe
-    description: 在两个目录间移动带 xattr 的文件。
+    description: 写端记录 left/source 的 inode，并将文件移至 right/target。读端在 10 秒边界检查目标路径的 inode 与原非零 inode 相同，并读回写端设置的完整属性值。
     checks: [inode-preserved, xattr-preserved]
 limitations: [不覆盖跨文件系统移动。]

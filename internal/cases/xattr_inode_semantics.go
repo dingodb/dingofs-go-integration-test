@@ -49,7 +49,7 @@ func verifyInodeXattr(ctx context.Context, c *CaseContext, path string, before e
 	if err = operation("getxattr", r, err); err != nil {
 		return false, false, err
 	}
-	return before.Inode == after.Inode, bytes.Equal(value, inodeXattrValue), nil
+	return before.Inode != 0 && before.Inode == after.Inode, bytes.Equal(value, inodeXattrValue), nil
 }
 
 func XattrRenamePreservation(ctx context.Context, c *CaseContext) error {
@@ -140,17 +140,34 @@ func XattrHardlinkInodeSharing(ctx context.Context, c *CaseContext) error {
 	if err != nil {
 		return err
 	}
+	source, r, err := m.Lstat(ctx, "source")
+	if err = operation("source lstat", r, err); err != nil {
+		return err
+	}
 	alias, r, err := m.Lstat(ctx, "alias")
 	if err = operation("alias lstat", r, err); err != nil {
 		return err
 	}
-	a, r, err := x.GetXattr(ctx, "source", inodeXattrKey)
-	if err = operation("source xattr", r, err); err != nil {
+	if err = c.Checks.Bool("shared-inode", true, before.Inode != 0 && source.Inode == before.Inode && alias.Inode == before.Inode); err != nil {
 		return err
 	}
-	b, r, err := x.GetXattr(ctx, "alias", inodeXattrKey)
-	if err = operation("alias xattr", r, err); err != nil {
+	if err = checkXattrValue(ctx, c.Checks, x, "source", inodeXattrKey, "source-xattr", inodeXattrValue); err != nil {
 		return err
 	}
-	return errorsJoin(c.Checks.Bool("shared-inode", true, before.Inode == alias.Inode), c.Checks.Bool("source-xattr", true, bytes.Equal(a, inodeXattrValue)), c.Checks.Bool("alias-xattr", true, bytes.Equal(b, inodeXattrValue)))
+	if err = checkXattrValue(ctx, c.Checks, x, "alias", inodeXattrKey, "alias-xattr", inodeXattrValue); err != nil {
+		return err
+	}
+	writer, err := xattrClient(c)
+	if err != nil {
+		return err
+	}
+	updated := []byte("updated-through-source")
+	r, err = writer.SetXattr(ctx, "source", inodeXattrKey, updated, xattrReplace)
+	if err = operation("replace source xattr", r, err); err != nil {
+		return err
+	}
+	if err = finalConsistencyBarrier(ctx, c, "hardlink-xattr-replaced"); err != nil {
+		return err
+	}
+	return checkXattrValue(ctx, c.Checks, x, "alias", inodeXattrKey, "alias-updated", updated)
 }

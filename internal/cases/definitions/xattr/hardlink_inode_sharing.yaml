@@ -1,7 +1,7 @@
 version: 1
 id: xattr.hardlink_inode_sharing
 name: hardlink 共享 inode xattr
-description: 两个硬链接名字必须指向相同 inode 并读取相同 user xattr。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 写端为带有 user 属性的文件创建硬链接，读端核对两个名称的 inode 和属性值。写端再通过源名称替换属性，读端须能通过别名读到新值。
 category: metadata-consistency
 run_level: regression
 cache_layers: [inode-attr, dentry-namespace, xattr]
@@ -9,6 +9,6 @@ tags: [multi-client, xattr, hardlink]
 parameters: {}
 steps:
   - id: observe
-    description: 创建硬链接并从两个路径读取 xattr。
-    checks: [shared-inode, source-xattr, alias-xattr]
+    description: 创建硬链接满 10 秒后，读端检查 source、alias 的 inode 均等于写端记录的非零原 inode，且两个名称均读到原属性值。写端通过 source 替换该值，再过 10 秒，读端通过 alias 须读到完整新值。
+    checks: [shared-inode, source-xattr, alias-xattr, alias-updated]
 limitations: [仅覆盖 user namespace。]

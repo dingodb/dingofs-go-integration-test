@@ -1,13 +1,13 @@
 version: 1
 id: xattr.lifecycle_matrix
 name: 扩展属性生命周期矩阵
-description: 验证扩展属性创建、读取、替换、列举和删除生命周期。
+description: 在普通文件上创建并替换 user.lifecycle，验证两次读回值、属性列表和删除后的读取结果。
 category: filesystem-function
 run_level: regression
 tags: [xattr, lifecycle]
 parameters: {}
 steps:
   - id: lifecycle
-    description: 在普通文件上执行完整生命周期。
+    description: 以创建模式写入 one 并读回，以替换模式写入 two 并读回，两次值均须与写入值完全相同。属性列表须包含 user.lifecycle，删除后读取须返回 ENODATA。
     checks: [file-created, create, create-visible, replace, replace-visible, listed, removed]
 limitations: [仅覆盖 user 命名空间。]

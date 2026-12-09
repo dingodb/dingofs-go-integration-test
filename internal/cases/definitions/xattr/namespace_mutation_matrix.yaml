@@ -1,13 +1,13 @@
 version: 1
 id: xattr.namespace_mutation_matrix
 name: 扩展属性命名空间变更矩阵
-description: 验证多个 user 属性的排序列举、独立更新和选择性删除。
+description: 在同一文件上设置三个 user 属性，验证替换一个属性和删除另一个属性时，其余键和值均保持正确。
 category: filesystem-function
 run_level: regression
 tags: [xattr, namespace]
 parameters: {}
 steps:
   - id: mutate
-    description: 创建多个键并执行更新删除。
-    checks: [file-created, keys-created, keys-listed, middle-updated, edge-removed, final-list]
+    description: 创建 user.alpha、user.middle、user.omega，分别写入 a、b、c，列举结果须与三个键一致。将 middle 替换为 updated，读回三个值须为 a、updated、c。删除 alpha 后，读取该键须返回 ENODATA，列举须仅余 middle 和 omega，值分别为 updated 和 c。
+    checks: [file-created, keys-created, keys-listed, middle-updated, alpha-unchanged, omega-unchanged, edge-removed, final-list, final-middle, final-omega]
 limitations: [仅覆盖 user 命名空间。]

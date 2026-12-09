@@ -32,6 +32,14 @@ func createXattrFile(ctx context.Context, c *CaseContext, checkKey string) error
 	return c.Checks.Bool(checkKey, true, true)
 }
 
+func checkXattrValue(ctx context.Context, checks Checks, client XattrClient, path, key, checkID string, want []byte) error {
+	got, result, err := client.GetXattr(ctx, path, key)
+	if err = operation("get "+key+" on "+path, result, err); err != nil {
+		return err
+	}
+	return checks.Content(checkID, want, got)
+}
+
 func XattrCrossClientVisibility(ctx context.Context, c *CaseContext) error {
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and checks required")
@@ -176,25 +184,37 @@ func XattrNamespaceMutationMatrix(ctx context.Context, c *CaseContext) error {
 	if err = operation("update middle xattr", r, e); err != nil {
 		return err
 	}
-	value, r, e := x.GetXattr(ctx, "payload", keys[1])
-	if err = operation("read middle xattr", r, e); err != nil {
+	if err = checkXattrValue(ctx, c.Checks, x, "payload", keys[1], "middle-updated", []byte("updated")); err != nil {
 		return err
 	}
-	if err = c.Checks.Content("middle-updated", []byte("updated"), value); err != nil {
+	if err = checkXattrValue(ctx, c.Checks, x, "payload", keys[0], "alpha-unchanged", []byte("a")); err != nil {
+		return err
+	}
+	if err = checkXattrValue(ctx, c.Checks, x, "payload", keys[2], "omega-unchanged", []byte("c")); err != nil {
 		return err
 	}
 	r, e = x.RemoveXattr(ctx, "payload", keys[0])
 	if err = operation("remove edge xattr", r, e); err != nil {
 		return err
 	}
-	if err = c.Checks.Bool("edge-removed", true, true); err != nil {
+	_, r, e = x.GetXattr(ctx, "payload", keys[0])
+	if e != nil {
+		return e
+	}
+	if err = c.Checks.Errno("edge-removed", int(syscall.ENODATA), r.Errno); err != nil {
 		return err
 	}
 	names, r, e = x.ListXattr(ctx, "payload")
 	if err = operation("list final xattrs", r, e); err != nil {
 		return err
 	}
-	return c.Checks.Bool("final-list", true, slices.Equal(names, keys[1:]))
+	if err = c.Checks.Bool("final-list", true, slices.Equal(names, keys[1:])); err != nil {
+		return err
+	}
+	if err = checkXattrValue(ctx, c.Checks, x, "payload", keys[1], "final-middle", []byte("updated")); err != nil {
+		return err
+	}
+	return checkXattrValue(ctx, c.Checks, x, "payload", keys[2], "final-omega", []byte("c"))
 }
 
 func XattrUnlinkRecreateIsolation(ctx context.Context, c *CaseContext) error {
@@ -210,7 +230,7 @@ func XattrUnlinkRecreateIsolation(ctx context.Context, c *CaseContext) error {
 	if err = operation("set old xattr", r, e); err != nil {
 		return err
 	}
-	if err = c.Checks.Bool("old-value", true, true); err != nil {
+	if err = checkXattrValue(ctx, c.Checks, x, "payload", key, "old-value", []byte("old")); err != nil {
 		return err
 	}
 	r, e = c.Client.Remove(ctx, "payload")
