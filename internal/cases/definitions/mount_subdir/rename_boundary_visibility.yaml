@@ -9,9 +9,15 @@ parameters: {subdir: nested/scope, version_size: 4KiB}
 steps:
   - id: rename-in
     description: 文件移入子树后，子目录挂载在观察边界读取新路径，内容须与移入前完全一致。
-    checks: [rename-in-visible]
+    checks:
+      - expect: 移入后子目录挂载端可读到原文件的完整内容。
+        id: rename-in-visible
   - id: rename-out
     after: rename-in
     description: 文件移出子树后，在观察边界从子目录挂载读取原相对路径须返回 ENOENT，从全量挂载读取移出后的目标路径须得到原文件的完整内容。
-    checks: [rename-out-absent, rename-out-full]
+    checks:
+      - expect: 移出后子目录挂载端访问原路径返回 ENOENT。
+        id: rename-out-absent
+      - expect: 移出后完整挂载端通过新路径读到原文件内容。
+        id: rename-out-full
 limitations: [仅支持本地 Managed 子目录挂载。]

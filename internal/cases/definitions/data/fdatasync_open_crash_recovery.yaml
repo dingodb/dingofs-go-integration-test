@@ -10,22 +10,40 @@ design: {lifecycle: managed}
 steps:
   - id: ownership
     description: 故障前准备测试实例所有权标记。
-    checks: [ownership-prepared]
+    checks:
+      - expect: 在写入数据文件之前，所有权标记已成功写入、同步并关闭。
+        id: ownership-prepared
   - id: datasync
     after: ownership
     boundary: fdatasync-returned-fd-open
     description: 写入完整数据并调用 fdatasync；保持 payload FD 打开。
-    checks: [fdatasync-write-complete]
+    checks:
+      - expect: 写端在保持文件打开时完成 fdatasync，写入字节数等于 version_size。
+        id: fdatasync-write-complete
   - id: crash
     after: datasync
     boundary: owned-client-sigkill
     description: 精确终止本组 writer 客户端，重建独立挂载并记录进程身份。
-    checks: [client-restarted]
+    checks:
+      - expect: 本组受控重启完成，重挂载回调确认客户端已替换。
+        id: client-restarted
   - id: verify
     after: crash
     boundary: fresh-reader-first-open
     description: 恢复后等待 10 秒，由新读端打开文件，在同一轮核验完整内容的 SHA-256、文件大小和 EOF。任一项与预期不符即失败。
-    checks: [first-open/after-recovery, content/after-recovery, metadata/after-recovery, eof/after-recovery, read/after-recovery, stable/after-recovery]
+    checks:
+      - expect: 恢复后的新读端：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/after-recovery
+      - expect: 恢复后的新读端：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/after-recovery
+      - expect: 恢复后的新读端：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/after-recovery
+      - expect: 恢复后的新读端：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/after-recovery
+      - expect: 恢复后的新读端：整文件摘要读取返回 errno 0。
+        id: read/after-recovery
+      - expect: 恢复后的新读端：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/after-recovery
 limitations:
   - reader 在故障后使用新挂载；不验证原 reader 挂载在故障期间连续读取。
   - fdatasync 用例不把 mtime 与故障前相等作为持久性条件。

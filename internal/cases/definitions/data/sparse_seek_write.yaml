@@ -11,11 +11,27 @@ steps:
   - id: sparse-write
     boundary: pwrite-fsynced
     description: 创建空文件并在 hole_offset 写入固定尾部内容。
-    checks: [empty-created, tail-write]
+    checks:
+      - expect: 创建空文件成功，返回写入字节数为零。
+        id: empty-created
+      - expect: 在 hole_offset 定位写入成功，返回字节数等于完整尾部长度。
+        id: tail-write
   - id: reader-verify
     after: sparse-write
     boundary: reader-observed
     description: 从定位写入并同步成功返回开始计时。在 10 秒边界核对文件大小和完整 SHA-256，预期内容为 hole_offset 个零字节后紧接写入的尾部。随后抽查空洞为零，在指定偏移读回完整尾部，并从预期文件末尾读取 1 字节，须返回 0 字节。
-    checks: [reader-size, reader-digest, reader-converged, hole-zero, tail-content, eof]
+    checks:
+      - expect: 读端 stat 的大小等于本阶段预期文件长度。
+        id: reader-size
+      - expect: 读得的 SHA-256 与 hole_offset 个零字节拼接尾部后的摘要相同，读取长度也匹配。
+        id: reader-digest
+      - expect: 到达本阶段的 10 秒观察边界时，读端可读到完整预期数据。
+        id: reader-converged
+      - expect: 从空洞抽查的每个区段均为预期长度且全为零字节。
+        id: hole-zero
+      - expect: 从 hole_offset 读回的完整尾部与定位写入的数据一致。
+        id: tail-content
+      - expect: 从预期文件末尾再读取 1 字节成功，返回空数据。
+        id: eof
 limitations:
   - 只验证稀疏文件读出的零填充语义，不验证底层物理块分配。

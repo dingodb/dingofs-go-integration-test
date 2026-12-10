@@ -9,15 +9,35 @@ parameters: {filename: payload, version_size: 8MiB, read_count: '20'}
 steps:
   - id: old-version
     description: 旧写端写入并同步 v1，冷读端验证 v1，新写端预先校验 v1 全文及所有权标记并保留文件身份；再重写同版 v1 但不再 fsync，确认存在待清空 stage。
-    checks: [v1-published, v1-visible, old-stage-write, stage-pending]
+    checks:
+      - expect: 旧写端成功同步写入并关闭 v1。
+        id: v1-published
+      - expect: 读端读回的全部字节与 v1 相同。
+        id: v1-visible
+      - expect: 旧写端再次写入 v1，返回写入字节数等于 v1 的长度。
+        id: old-stage-write
+      - expect: 检查旧写端的 stage 时发现至少一个待上传的数据块。
+        id: stage-pending
   - id: new-version
     after: old-version
     description: 旧写端助手交还所有权后，新写端复核目录、标记、文件身份及大小，写入并同步 v2，确认仍有同一旧块待上传。
-    checks: [v2-published, v2-visible]
+    checks:
+      - expect: 新写端成功写入并同步 v2。
+        id: v2-published
+      - expect: 读端读回的全部字节与 v2 相同。
+        id: v2-visible
   - id: drain
     after: new-version
     description: 正常卸载旧写端，确认其成功上传先前跟踪的旧块，冷读端持续读取 v2；复用其缓存目录正常重挂载，10 秒边界打开仍须为 v2。
-    checks: [old-writer-stopped, v2-stable, cold-reader-remounted, v2-after-remount]
+    checks:
+      - expect: 旧写端客户端已成功正常卸载。
+        id: old-writer-stopped
+      - expect: 确认旧块上传后，冷读端连续 read_count 次读取成功，每次均得到完整 v2。
+        id: v2-stable
+      - expect: 冷读端客户端已成功重挂载。
+        id: cold-reader-remounted
+      - expect: 重挂载后读回的全部字节与 v2 相同。
+        id: v2-after-remount
 limitations:
   - 未观测到非零旧 stage 块时结果为 INCONCLUSIVE。
   - 正常卸载仅验证 stage 清空顺序，不覆盖异常崩溃。

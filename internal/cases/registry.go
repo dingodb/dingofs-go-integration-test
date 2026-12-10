@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"slices"
@@ -32,7 +33,7 @@ var registrations = map[string]Registration{
 	"cache.member_outage_overwrite_visibility":           withCacheMembers(withContracts(pairRegistration(CacheMemberOutageOverwriteVisibility, "cache.member.observe", "cache.member.control"), "final-consistency"), "member1"),
 	"cache.member_outage_read":                           withCacheMembers(singleRegistration(CacheMemberOutageRead, "cache.member.observe", "cache.member.control"), "member1"),
 	"io.block_size_integrity_matrix":                     pairRegistration(BlockSizeIntegrityMatrix),
-	"io.random_sequential_pattern_matrix":                pairRegistration(RandomSequentialPatternMatrix),
+	"io.random_sequential_pattern_matrix":                withBehaviorRevision(pairRegistration(RandomSequentialPatternMatrix), 1),
 	"mount_subdir.nested_mapping":                        withContracts(pairRegistration(NestedSubdirMapping, "client.subdir-mount"), "final-consistency"),
 	"mount_subdir.rename_boundary_visibility":            withContracts(pairRegistration(SubdirRenameBoundaryVisibility, "client.subdir-mount"), "final-consistency"),
 	"xattr.rename_preservation":                          withContracts(pairRegistration(XattrRenamePreservation), "final-consistency"),
@@ -193,15 +194,21 @@ func LoadCatalog(fsys fs.FS, registered map[string]Registration) ([]Case, error)
 		if err := validateRegisteredDefinition(definition, registration.Execution); err != nil {
 			return nil, fmt.Errorf("case %s: %w", definition.ID, err)
 		}
+		required := definition.RequiredChecks()
+		contractDigest, err := registration.contractDigest(definition, required)
+		if err != nil {
+			return nil, fmt.Errorf("case %s: hash execution contract: %w", definition.ID, err)
+		}
 		seen[definition.ID] = path
 		digest := sha256.Sum256(data)
 		catalog = append(catalog, Case{
 			ID:               definition.ID,
 			Execution:        registration.Execution.Clone(),
-			Spec:             check.Spec{Required: definition.RequiredChecks()},
+			Spec:             check.Spec{Required: required},
 			Run:              bindParameters(registration.Handler, definition.Parameters),
 			Definition:       definition,
 			DefinitionDigest: fmt.Sprintf("%x", digest),
+			ContractDigest:   contractDigest,
 		})
 	}
 	for id := range registered {
@@ -213,6 +220,24 @@ func LoadCatalog(fsys fs.FS, registered map[string]Registration) ([]Case, error)
 	return catalog, nil
 }
 
+func (r Registration) contractDigest(d CaseDefinition, required []string) (string, error) {
+	if r.BehaviorRevision == 0 {
+		return "", nil
+	}
+	contract := struct {
+		ID         string
+		Revision   uint
+		Parameters map[string]string
+		Checks     []string
+		Execution  ExecutionRequirements
+	}{d.ID, r.BehaviorRevision, d.Parameters, required, r.Execution}
+	b, err := json.Marshal(contract)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(b)), nil
+}
+
 func cloneDefinition(d CaseDefinition) CaseDefinition {
 	d.Tags = slices.Clone(d.Tags)
 	d.CacheLayers = slices.Clone(d.CacheLayers)
@@ -221,6 +246,7 @@ func cloneDefinition(d CaseDefinition) CaseDefinition {
 	d.Steps = slices.Clone(d.Steps)
 	for i := range d.Steps {
 		d.Steps[i].Checks = slices.Clone(d.Steps[i].Checks)
+		d.Steps[i].Expectations = cloneMap(d.Steps[i].Expectations)
 	}
 	d.Limitations = slices.Clone(d.Limitations)
 	return d

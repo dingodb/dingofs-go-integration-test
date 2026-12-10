@@ -9,10 +9,24 @@ parameters: {filename: payload, version_size: 4KiB}
 steps:
   - id: baseline
     description: 预热旧版并保留旧句柄
-    checks: [old-published, old-warmed, old-fd-held]
+    checks:
+      - expect: 写端已成功同步写入并关闭旧版本。
+        id: old-published
+      - expect: 读端在观察边界成功核验旧版本的摘要、长度、大小及 EOF。
+        id: old-warmed
+      - expect: 读端成功打开旧文件并保留句柄。
+        id: old-fd-held
   - id: publish
     after: baseline
     description: 同步新版后改名替换
-    checks: [temporary-fsynced, rename-published, new-first-open, old-fd-content]
+    checks:
+      - expect: 新版本已写入临时文件，fsync 和关闭均成功。
+        id: temporary-fsynced
+      - expect: 写端成功将临时文件改名并替换目标路径。
+        id: rename-published
+      - expect: 替换后的 10 秒边界，从目标路径读到新版本的预期摘要、长度、大小及 EOF。
+        id: new-first-open
+      - expect: 通过变更前打开的旧句柄读回的全部字节仍等于旧版本。
+        id: old-fd-content
 limitations:
   - 只覆盖正常完成的串行操作；不注入故障。

@@ -9,10 +9,18 @@ parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: publish
     description: 确认至少有两个独立读端。client1 写入 version_size 字节的确定性数据并关闭文件，记录发布时刻。
-    checks: [reader-count, write-complete]
+    checks:
+      - expect: 至少有两个独立读端参与观测。
+        id: reader-count
+      - expect: 实际写入字节数等于提交的全部数据长度。
+        id: write-complete
   - id: readers
     after: publish
     description: 从同一发布时刻计时，各读端并发等待 10 秒边界，再分别打开并读取文件。每个读端的读取长度均须为 version_size 字节，内容须与写入数据完全一致。任一读端缺失文件或读到错误内容，整条用例即失败。
-    checks: [all-readers-converged, all-readers-content]
+    checks:
+      - expect: 所有读端从同一发布时间计时，在 10 秒边界均能读到预期数据。
+        id: all-readers-converged
+      - expect: 每个读端读回的完整内容都与写入负载逐字节相同。
+        id: all-readers-content
 limitations:
   - 仅覆盖客户端正常运行期间的可见性。

@@ -9,18 +9,36 @@ parameters: {filename: payload, version_size: 4KiB}
 steps:
   - id: initial
     description: client1 写入 version_size 字节的初始内容，执行 fsync 并关闭。client2 在本阶段边界核验初始版本，成功后才交接写入权限。
-    checks: [writer-a-published, writer-a-visible]
+    checks:
+      - expect: 第一写端成功同步发布并关闭初始版本。
+        id: writer-a-published
+      - expect: 独立读端在边界读到初始版本的预期摘要、长度、大小及 EOF。
+        id: writer-a-visible
   - id: transfer
     after: initial
     description: 将测试目录的所有权从 client1 交给 client3。client3 将文件同步截断至零，client2 在边界须能打开原文件，确认大小为 0、读取内容为空，才允许重写。
-    checks: [writer-b-owned, truncate-published, truncate-visible]
+    checks:
+      - expect: 目录所有权已从第一写端成功交接给第二写端。
+        id: writer-b-owned
+      - expect: 第二写端将同一文件同步截断至零并成功返回。
+        id: truncate-published
+      - expect: 独立读端在边界读到空文件，摘要、大小和 EOF 均与空文件相符。
+        id: truncate-visible
   - id: rewrite
     after: transfer
     description: client3 重写长度为初始版本一半的新内容，执行 fsync 并关闭。client2 在边界核验新版本的精确长度和内容，成功后才允许追加。
-    checks: [rewrite-published, rewrite-visible]
+    checks:
+      - expect: 第二写端在原路径写入半长的新版本并成功同步关闭。
+        id: rewrite-published
+      - expect: 边界读取得到重写版本的预期摘要、长度、大小及 EOF。
+        id: rewrite-visible
   - id: append
     after: rewrite
     description: client3 同步追加 128 字节。client2 在边界核验文件长度比重写版本增加 128 字节，内容等于重写数据与追加数据依次拼接的结果。
-    checks: [append-complete, append-visible]
+    checks:
+      - expect: 同步追加返回的字节数等于提交的尾部字节数。
+        id: append-complete
+      - expect: 边界读取的摘要、长度、大小及 EOF 与重写数据拼接追加数据后的版本相符。
+        id: append-visible
 limitations:
   - 只覆盖正常完成的串行操作；不注入故障。

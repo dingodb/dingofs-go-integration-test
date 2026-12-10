@@ -10,5 +10,9 @@ parameters: {}
 steps:
   - id: observe
     description: 记录 source 和 target 的写端 inode，执行 rename 替换后，用这两个基准核对读端的 target 身份。
-    checks: [source-identity, old-target-gone]
+    checks:
+      - expect: 覆盖改名后目标路径的 inode 等于原源文件的 inode。
+        id: source-identity
+      - expect: 覆盖改名后目标路径的 inode 与原目标的 inode 不同。
+        id: old-target-gone
 limitations: [仅覆盖正常完成的原子替换。]

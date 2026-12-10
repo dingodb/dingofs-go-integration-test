@@ -10,5 +10,7 @@ parameters: {}
 steps:
   - id: observe
     description: 创建硬链接、打开句柄、删除两路径后读取。
-    checks: [held-content]
+    checks:
+      - expect: 从变更前保持打开的文件描述符读回的全部字节等于原始内容。
+        id: held-content
 limitations: [不覆盖故障注入。]

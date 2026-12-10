@@ -44,7 +44,7 @@ func TestCasesShowHumanAndYAML(t *testing.T) {
 	if !strings.Contains(output, "execution inputs; expected data are derived from parameters") {
 		t.Fatalf("parameter semantics missing: %q", output)
 	}
-	for _, want := range []string{"删除后同路径重建可见性", "Roles:", "client1: required=true", "client2: required=true", "Requirements:", "same filesystem: true", "Parameters:", "Steps", "publish-v1", "Required checks:", "write-complete/v1", "Limitations"} {
+	for _, want := range []string{"删除后同路径重建可见性", "Roles:", "client1: required=true", "client2: required=true", "Requirements:", "same filesystem: true", "Parameters:", "Steps", "publish-v1", "通过条件", "实际写入字节数等于提交的全部数据长度", "write-complete/v1", "reader-converged/v1", "Limitations"} {
 		if code != 0 || !strings.Contains(output, want) {
 			t.Fatalf("code=%d missing %q in %q", code, want, output)
 		}
@@ -69,6 +69,70 @@ func TestCasesShowNoAdjustableParameters(t *testing.T) {
 	}
 	if _, err := cases.ParseDefinition("export.yaml", []byte(output)); err != nil {
 		t.Fatalf("exported YAML rejected: %v", err)
+	}
+}
+
+func TestIOPatternCasePresentationAndTagCompatibility(t *testing.T) {
+	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
+	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
+	const id = "io.random_sequential_pattern_matrix"
+	for _, format := range []string{"text", "yaml"} {
+		code, output := runCLI("cases", "show", id, "--format", format)
+		if code != 0 || strings.Contains(strings.ToLower(output), "tags:") || strings.Contains(strings.ToLower(output), "limitations:") {
+			t.Errorf("%s show should omit unused metadata: %s", format, output)
+		}
+	}
+	for _, tag := range []string{"multi-client", "io", "random", "integrity"} {
+		code, output := runCLI("cases", "list", "--tag", tag, "--format", "json")
+		var rows []cases.CaseDefinition
+		if code != 0 || json.Unmarshal([]byte(output), &rows) != nil {
+			t.Fatalf("query %s failed: %s", tag, output)
+		}
+		found := false
+		for _, row := range rows {
+			if row.ID == id && containsString(row.Tags, tag) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("query %s no longer returns %s and its filter tag", tag, id)
+		}
+	}
+}
+
+func TestCasesShowCheckExpectationsAcrossFormats(t *testing.T) {
+	const id = "io.random_sequential_pattern_matrix"
+	const check = "client2/overlap"
+	code, out := runCLI("cases", "show", id, "--format", "yaml")
+	if code != 0 {
+		t.Fatal(out)
+	}
+	def, err := cases.ParseDefinition("export.yaml", []byte(out))
+	if err != nil {
+		t.Fatalf("could not reload exported YAML: %v", err)
+	}
+	expect := def.Steps[0].Expectations[check]
+	if strings.TrimSpace(expect) == "" {
+		t.Fatalf("exported YAML lacks the expectation for %s", check)
+	}
+
+	code, out = runCLI("cases", "show", id)
+	if code != 0 || !strings.Contains(out, strings.TrimSpace(expect)+" ["+check+"]") {
+		t.Fatalf("human view should show the expected outcome next to its ID: %s", out)
+	}
+
+	code, out = runCLI("cases", "show", id, "--format", "json")
+	var view struct {
+		Steps []struct {
+			Checks       []string
+			Expectations map[string]string
+		}
+	}
+	if code != 0 || json.Unmarshal([]byte(out), &view) != nil || len(view.Steps) == 0 {
+		t.Fatalf("expected an ID list in the JSON view: %s", out)
+	}
+	if !containsString(view.Steps[0].Checks, check) || view.Steps[0].Expectations[check] != expect {
+		t.Fatalf("JSON view lost the ID or expectation: %+v", view.Steps[0])
 	}
 }
 

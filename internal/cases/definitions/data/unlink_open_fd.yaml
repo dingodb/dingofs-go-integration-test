@@ -11,11 +11,19 @@ steps:
   - id: create-and-open
     boundary: reader-fd-open
     description: 写端创建文件并写入 version_size 字节。读端在创建后的 10 秒边界打开文件并保持句柄。
-    checks: [write-complete]
+    checks:
+      - expect: 实际写入字节数等于提交的全部数据长度。
+        id: write-complete
   - id: unlink-and-read
     after: create-and-open
     boundary: unlink-returned
     description: 写端删除文件。到达删除后的边界时，读端先用旧句柄读回完整原内容，再保持该句柄打开，按原路径重新打开文件，须返回 ENOENT。完成检查后关闭旧句柄。
-    checks: [held-content, path-enoent, path-converged]
+    checks:
+      - expect: 从变更前保持打开的文件描述符读回的全部字节等于原始内容。
+        id: held-content
+      - expect: 删除后通过原路径重新打开文件返回 ENOENT。
+        id: path-enoent
+      - expect: 删除后的 10 秒边界，读端重新打开原路径返回 ENOENT。
+        id: path-converged
 limitations:
   - 不覆盖文件在删除前已经被 reader 缓存的其他读取路径。

@@ -10,8 +10,22 @@ parameters: {filename: payload, key: user.test}
 steps:
   - id: create
     description: 写端创建文件，将指定键写为 version-one。满 10 秒后，读端须读到 version-one。
-    checks: [file-created, xattr-set, reader-value]
+    checks:
+      - expect: 创建用于扩展属性检查的文件成功。
+        id: file-created
+      - expect: 写端成功设置本轮扩展属性值。
+        id: xattr-set
+      - expect: 读端获取的扩展属性值等于 version-one。
+        id: reader-value
   - id: mutate
     description: 写端将该键改为 version-two，满 10 秒后读端须读到 version-two。随后写端删除该键，再过 10 秒，读端读取须返回 ENODATA。
-    checks: [xattr-updated, reader-updated, xattr-removed, reader-removed]
+    checks:
+      - expect: 写端成功设置本轮扩展属性值。
+        id: xattr-updated
+      - expect: 读端获取的扩展属性值等于 version-two。
+        id: reader-updated
+      - expect: 写端成功删除扩展属性。
+        id: xattr-removed
+      - expect: 删除后读取该扩展属性返回 ENODATA。
+        id: reader-removed
 limitations: [不覆盖故障恢复。]

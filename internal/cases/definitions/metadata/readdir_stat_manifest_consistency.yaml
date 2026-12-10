@@ -10,5 +10,15 @@ parameters: {}
 steps:
   - id: observe
     description: 读端核对三个名称并确认各条目不是目录，检查 inode 身份。两端清单各须恰好包含 alpha、beta、gamma 三个普通文件，每个条目的大小和内容 SHA-256 须匹配写入的 content-<文件名>。两端整份清单的 SHA-256 也须相同。
-    checks: [exact-set, stat-identities, writer-manifest-expected, reader-manifest-expected, manifest-match]
+    checks:
+      - expect: 读端目录清单与创建时的文件名集合完全相符。
+        id: exact-set
+      - expect: 每个目录项均为非目录文件，inode 非零且互不相同。
+        id: stat-identities
+      - expect: 对应客户端的清单与独立生成的预期文件清单一致。
+        id: writer-manifest-expected
+      - expect: 对应客户端的清单与独立生成的预期文件清单一致。
+        id: reader-manifest-expected
+      - expect: 写端和读端生成的清单 SHA-256 相同。
+        id: manifest-match
 limitations: [固定的三个文件均在清单返回的样本内。]

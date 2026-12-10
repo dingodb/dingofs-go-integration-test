@@ -8,10 +8,14 @@ tags: [cache-node, isolated, lifecycle]
 steps:
   - id: initial-empty
     description: 确认测试组初始没有成员。
-    checks: [initial-empty]
+    checks:
+      - expect: "启动前缓存组的成员数为 0。"
+        id: initial-empty
   - id: initial-online
     description: 启动成员并确认注册在线。
-    checks: [initial-online]
+    checks:
+      - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
+        id: initial-online
 limitations:
   - 不验证客户端读写或回源行为。
   - 状态契约为 online=1、offline=3；不适配未知服务端状态语义。

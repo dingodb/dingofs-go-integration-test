@@ -10,19 +10,41 @@ design: {lifecycle: managed}
 steps:
   - id: ownership
     description: 写入所有权标记，执行 fsync 并关闭。故障前读端不读取测试文件。
-    checks: [ownership-prepared]
+    checks:
+      - expect: 在写入数据文件之前，所有权标记已成功写入、同步并关闭。
+        id: ownership-prepared
   - id: publish
     after: ownership
     description: 写端写入 version_size 字节的确定性数据，执行 fsync 并关闭文件，记录文件大小和 mtime。
-    checks: [fsync-write-complete, writer-closed, writer-metadata]
+    checks:
+      - expect: 写端 fsync 成功，返回的写入字节数等于 version_size。
+        id: fsync-write-complete
+      - expect: 写端成功释放已同步的数据文件句柄。
+        id: writer-closed
+      - expect: 写端 stat 成功，目标不是目录，大小为 version_size 字节且 mtime 纳秒值大于零。
+        id: writer-metadata
   - id: crash-restart
     after: publish
     description: 校验写端进程与挂载的所有权，通过 pidfd 发送 SIGKILL。确认退出后关闭旧 helper 并重启两端，写端复用原缓存，读端使用全新缓存。
-    checks: [client-restarted]
+    checks:
+      - expect: 本组写端被终止后，重挂载回调确认客户端已替换并返回新读端。
+        id: client-restarted
   - id: verify
     after: crash-restart
     description: 恢复后等待 10 秒，新读端打开文件并计算完整 SHA-256，核对读取长度、文件大小、类型和故障前的 mtime。摘要须匹配预期数据，读取长度和文件大小均须为 version_size 字节，从预期 EOF 位置读取 1 字节须返回 0 字节。
-    checks: [first-open/after-recovery, content/after-recovery, metadata/after-recovery, eof/after-recovery, read/after-recovery, stable/after-recovery]
+    checks:
+      - expect: 恢复后的新读端等待 10 秒边界后采样；此项记录的逻辑等待时长为 10 秒，上限为 10 秒。
+        id: first-open/after-recovery
+      - expect: 恢复后的新读端：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取 version_size 字节。
+        id: content/after-recovery
+      - expect: 恢复后的新读端：stat 成功，目标不是目录，大小等于 version_size 字节，mtime 与写端记录的纳秒值相同。
+        id: metadata/after-recovery
+      - expect: 恢复后的新读端：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/after-recovery
+      - expect: 恢复后的新读端：整文件摘要读取返回 errno 0。
+        id: read/after-recovery
+      - expect: 恢复后的新读端：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/after-recovery
 limitations:
   - 仅支持Managed双客户端，不故障共享MDS、缓存或S3服务。
   - 不证明故障时存在待上传stage或远端对象缺失，不覆盖仅close及未关闭FD的持久性。

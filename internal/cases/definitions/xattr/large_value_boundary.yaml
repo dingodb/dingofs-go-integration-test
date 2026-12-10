@@ -9,5 +9,11 @@ parameters: {value_size: 65535B}
 steps:
   - id: boundary
     description: 根据 value_size 生成预期字节序列并写入 user.large。写入和读取均须成功，读回长度及全部字节须与预期一致。
-    checks: [file-created, large-set, large-content]
+    checks:
+      - expect: 创建用于扩展属性检查的文件成功。
+        id: file-created
+      - expect: 成功设置指定长度的大扩展属性值。
+        id: large-set
+      - expect: 读回的大扩展属性与写入值逐字节一致。
+        id: large-content
 limitations: [底层文件系统必须支持该属性大小。]

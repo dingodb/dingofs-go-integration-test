@@ -9,8 +9,16 @@ parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: publish
     description: 写入并读取确定性的 v1 内容，检查写入字节数、读取长度和完整内容。
-    checks: [write-complete/v1, length/v1, content/v1]
+    checks:
+      - expect: 写入返回的字节数等于本次数据长度。
+        id: write-complete/v1
+      - expect: 同一客户端读回的字节数等于 v1 长度。
+        id: length/v1
+      - expect: 同一客户端读回的内容与 v1 逐字节一致。
+        id: content/v1
   - id: cleanup
     description: 删除文件并确认路径不存在。
-    checks: [deleted]
+    checks:
+      - expect: 删除后查询文件返回不存在。
+        id: deleted
 limitations: [不证明跨客户端可见性或持久性。]

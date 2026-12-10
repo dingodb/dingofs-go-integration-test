@@ -1,5 +1,12 @@
 package cases
 
+import (
+	"fmt"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
 type CaseDefinition struct {
 	SourcePath  string            `yaml:"-" json:"-"`
 	Version     int               `yaml:"version" json:"version"`
@@ -9,11 +16,11 @@ type CaseDefinition struct {
 	Category    string            `yaml:"category" json:"category"`
 	RunLevel    string            `yaml:"run_level" json:"run_level"`
 	CacheLayers []string          `yaml:"cache_layers,omitempty" json:"cache_layers,omitempty"`
-	Tags        []string          `yaml:"tags" json:"tags"`
+	Tags        []string          `yaml:"tags,omitempty" json:"tags,omitempty"`
 	Design      map[string]string `yaml:"design,omitempty" json:"design,omitempty"`
 	Parameters  map[string]string `yaml:"parameters,omitempty" json:"parameters,omitempty"`
 	Steps       []StepDefinition  `yaml:"steps" json:"steps"`
-	Limitations []string          `yaml:"limitations" json:"limitations"`
+	Limitations []string          `yaml:"limitations,omitempty" json:"limitations,omitempty"`
 }
 
 type StepDefinition struct {
@@ -23,7 +30,72 @@ type StepDefinition struct {
 	After       string `yaml:"after,omitempty" json:"after,omitempty"`
 	Description string `yaml:"description" json:"description"`
 	// Checks lists required ledger check IDs. The handler performs the comparisons.
-	Checks []string `yaml:"checks" json:"checks"`
+	Checks       []string          `yaml:"-" json:"checks"`
+	Expectations map[string]string `yaml:"-" json:"expectations,omitempty"`
+}
+
+// The YAML check list mixes bare ledger IDs and IDs with a display expectation.
+// Keep the existing ordered ID list in memory and in JSON exports.
+type stepFields StepDefinition
+type yamlStep struct {
+	stepFields `yaml:",inline"`
+	Checks     []yamlCheck `yaml:"checks"`
+}
+
+type yamlCheck struct {
+	Expect string `yaml:"expect"`
+	ID     string `yaml:"id"`
+}
+
+func (c *yamlCheck) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode && node.ShortTag() == "!!str" {
+		*c = yamlCheck{ID: node.Value}
+		return nil
+	}
+	type fields yamlCheck
+	var v fields
+	if err := node.Decode(&v); err != nil {
+		return err
+	}
+	if strings.TrimSpace(v.Expect) == "" || strings.TrimSpace(v.ID) == "" {
+		return fmt.Errorf("check at line %d requires a nonempty id and expect", node.Line)
+	}
+	*c = yamlCheck(v)
+	return nil
+}
+
+func (c yamlCheck) MarshalYAML() (any, error) {
+	if c.Expect == "" {
+		return c.ID, nil
+	}
+	type fields yamlCheck
+	return fields(c), nil
+}
+
+func (s *StepDefinition) UnmarshalYAML(node *yaml.Node) error {
+	var raw yamlStep
+	if err := node.Decode(&raw); err != nil {
+		return err
+	}
+	*s = StepDefinition(raw.stepFields)
+	for _, c := range raw.Checks {
+		s.Checks = append(s.Checks, c.ID)
+		if c.Expect != "" {
+			if s.Expectations == nil {
+				s.Expectations = make(map[string]string)
+			}
+			s.Expectations[c.ID] = c.Expect
+		}
+	}
+	return nil
+}
+
+func (s StepDefinition) MarshalYAML() (any, error) {
+	raw := yamlStep{stepFields: stepFields(s)}
+	for _, id := range s.Checks {
+		raw.Checks = append(raw.Checks, yamlCheck{Expect: s.Expectations[id], ID: id})
+	}
+	return raw, nil
 }
 
 func (d CaseDefinition) RequiredChecks() []string {

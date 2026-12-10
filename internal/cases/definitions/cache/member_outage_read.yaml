@@ -9,25 +9,49 @@ parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: initial
     description: 确认本次测试拥有的 member1 已在线。
-    checks: [initial-online]
+    checks:
+      - expect: "故障前可查到 member1，且该成员在组内，状态为在线（1）。"
+        id: initial-online
   - id: write
     description: 写入并读回确定性内容。
-    checks: [write-complete/v1, length/v1, content/v1]
+    checks:
+      - expect: "写操作报告的字节数等于 v1 完整载荷长度。"
+        id: write-complete/v1
+      - expect: "基线读取所得字节数等于 v1 的长度。"
+        id: length/v1
+      - expect: "基线读取所得数据与 v1 的完整载荷逐字节一致。"
+        id: content/v1
   - id: fault
     description: 强制停止 member1，等待离线并解除成员锁。
-    checks: [offline, unlocked]
+    checks:
+      - expect: "member1 仍存在，状态变为离线（3）。"
+        id: offline
+      - expect: "member1 仍存在，锁标志为假。"
+        id: unlocked
   - id: read-offline
     description: 成员离线时读回原文件，验证长度与完整内容。
-    checks: [length/offline, content/offline]
+    checks:
+      - expect: "成员离线期间读取所得字节数等于 v1 的长度。"
+        id: length/offline
+      - expect: "成员离线期间读取所得数据与 v1 的完整载荷逐字节一致。"
+        id: content/offline
   - id: recover
     description: 重启同一成员并确认在线。
-    checks: [restarted-online]
+    checks:
+      - expect: "重启后可查到 member1，且该成员在组内，状态为在线（1）。"
+        id: restarted-online
   - id: read-recovered
     description: 恢复后再次读取原文件，验证内容不变。
-    checks: [length/recovered, content/recovered]
+    checks:
+      - expect: "成员恢复后读取所得字节数等于 v1 的长度。"
+        id: length/recovered
+      - expect: "成员恢复后读取所得数据与 v1 的完整载荷逐字节一致。"
+        id: content/recovered
   - id: cleanup
     description: 删除文件并确认不存在。
-    checks: [deleted]
+    checks:
+      - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
+        id: deleted
 limitations:
   - 不证明读取命中远程缓存或回源路径，内核缓存也可能满足读取。
   - 仅支持非 writeback 配置，不证明写回持久性。

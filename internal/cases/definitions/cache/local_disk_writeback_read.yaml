@@ -9,14 +9,36 @@ parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: write
     description: 写入确定性内容，要求本地 stage 写入字节增加，远程组填充和暂存字节不增加。
-    checks: [write-complete, write-local-stage, write-no-remote-cache, write-no-remote-stage]
+    checks:
+      - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
+        id: write-complete
+      - expect: "写入期间客户端本地 stage 的写入字节数增加。"
+        id: write-local-stage
+      - expect: "写入前后客户端向远程缓存组填充的字节计数相同。"
+        id: write-no-remote-cache
+      - expect: "写入前后客户端向远程缓存组暂存的字节计数相同。"
+        id: write-no-remote-stage
   - id: first-read
     description: 静默计数器后直接读取，要求本地加载字节增加，远程读取字节不增加，同时核对完整内容和长度。
-    checks: [first-length, first-content, first-cache-path]
+    checks:
+      - expect: "首次直接读返回的字节数等于写入载荷长度。"
+        id: first-length
+      - expect: "首次直接读得到的完整内容与写入载荷逐字节一致。"
+        id: first-content
+      - expect: "直接读取期间本地加载字节增加，远程读取字节无增量。"
+        id: first-cache-path
   - id: second-read
     description: 再次静默计数器后直接读取，要求本地加载字节增加，远程读取字节不增加，同时核对完整内容和长度。
-    checks: [second-length, second-content, second-cache-path]
+    checks:
+      - expect: "第二次直接读返回的字节数等于写入载荷长度。"
+        id: second-length
+      - expect: "第二次直接读得到的完整内容与写入载荷逐字节一致。"
+        id: second-content
+      - expect: "直接读取期间本地加载字节增加，远程读取字节无增量。"
+        id: second-cache-path
   - id: cleanup
     description: 删除文件并确认不存在。
-    checks: [deleted]
+    checks:
+      - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
+        id: deleted
 limitations: [客户端指标无法证明 S3 请求次数或上传完成；数据规模由 version_size 指定。]

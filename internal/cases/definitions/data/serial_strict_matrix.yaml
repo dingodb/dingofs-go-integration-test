@@ -10,23 +10,97 @@ parameters: {filename: payload, version_size: 4KiB}
 steps:
   - id: create
     description: 创建并同步 v1，读端10 秒边界打开。
-    checks: [publish/v1, first-open/v1, content/v1, metadata/v1, eof/v1, read/v1, stable/v1]
+    checks:
+      - expect: 写端成功同步写入并关闭初始文件。
+        id: publish/v1
+      - expect: v1：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/v1
+      - expect: v1：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/v1
+      - expect: v1：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/v1
+      - expect: v1：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/v1
+      - expect: v1：整文件摘要读取返回 errno 0。
+        id: read/v1
+      - expect: v1：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/v1
   - id: overwrite
     after: create
     description: 同路径同步覆盖 v2，读端10 秒边界打开。
-    checks: [publish/v2, first-open/v2, content/v2, metadata/v2, eof/v2, read/v2, stable/v2]
+    checks:
+      - expect: 写端成功同步覆盖并关闭同一路径。
+        id: publish/v2
+      - expect: v2：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/v2
+      - expect: v2：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/v2
+      - expect: v2：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/v2
+      - expect: v2：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/v2
+      - expect: v2：整文件摘要读取返回 errno 0。
+        id: read/v2
+      - expect: v2：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/v2
   - id: shrink
     after: overwrite
     description: 同步收缩到半长，读端10 秒边界打开。
-    checks: [publish/v3, first-open/v3, content/v3, metadata/v3, eof/v3, read/v3, stable/v3]
+    checks:
+      - expect: 写端成功同步截断到初始长度的一半。
+        id: publish/v3
+      - expect: v3：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/v3
+      - expect: v3：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/v3
+      - expect: v3：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/v3
+      - expect: v3：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/v3
+      - expect: v3：整文件摘要读取返回 errno 0。
+        id: read/v3
+      - expect: v3：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/v3
   - id: rename
     after: shrink
     description: 改名发布，旧路径消失，新路径读到 v3。
-    checks: [publish/v4, old-path-absent, first-open/v4, content/v4, metadata/v4, eof/v4, read/v4, stable/v4]
+    checks:
+      - expect: 写端成功将文件改名到新路径。
+        id: publish/v4
+      - expect: 改名后读端查询旧路径，结果为不存在。
+        id: old-path-absent
+      - expect: v4：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/v4
+      - expect: v4：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/v4
+      - expect: v4：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/v4
+      - expect: v4：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/v4
+      - expect: v4：整文件摘要读取返回 errno 0。
+        id: read/v4
+      - expect: v4：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/v4
   - id: recreate
     after: rename
     description: 删除后同路径重建 v5，确认删除边界和新文件完整内容。
-    checks: [deleted-path-absent, publish/v5, first-open/v5, content/v5, metadata/v5, eof/v5, read/v5, stable/v5]
+    checks:
+      - expect: 重建前读端查询已删除的路径，结果为不存在。
+        id: deleted-path-absent
+      - expect: 写端成功在删除后的路径上同步写入新版本。
+        id: publish/v5
+      - expect: v5：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/v5
+      - expect: v5：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/v5
+      - expect: v5：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/v5
+      - expect: v5：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/v5
+      - expect: v5：整文件摘要读取返回 errno 0。
+        id: read/v5
+      - expect: v5：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/v5
 limitations:
   - 单个 Case 的数据与命名空间操作序列相同；不同缓存 Profile 在各自 Managed Group 中运行。
   - 不包含故障注入或持续并发写入。

@@ -9,5 +9,11 @@ parameters: {}
 steps:
   - id: observe
     description: client2 和 client3 分别列目录，均须恰好包含 alpha、beta、gamma。两端分别对每个名称执行 stat，所得 inode 和大小须各自与写端记录的同名文件匹配。
-    checks: [reader1-set, reader2-set, identity-convergence]
+    checks:
+      - expect: 对应读端列出的文件名集合与写端创建的集合完全一致。
+        id: reader1-set
+      - expect: 对应读端列出的文件名集合与写端创建的集合完全一致。
+        id: reader2-set
+      - expect: 两个读端观察到的每个文件的 inode 和大小均与写端一致。
+        id: identity-convergence
 limitations: [覆盖文件创建后的目录、inode 和大小可见性。]

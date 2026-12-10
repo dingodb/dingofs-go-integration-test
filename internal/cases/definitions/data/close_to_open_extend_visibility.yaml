@@ -12,15 +12,63 @@ steps:
   - id: v1
     boundary: close-returned
     description: Publish generation 1, then verify the boundary fresh-open full-file digest before stat, exact length, mtime and EOF; validate the final state at 10 seconds. Intermediate mismatches do not fail.
-    checks: [publish-bytes/v1, writer-size/v1, first-open/v1, content/v1, metadata/v1, eof/v1, read/v1, stable/v1]
+    checks:
+      - expect: v1 发布返回的字节数等于初始版本的数据长度。
+        id: publish-bytes/v1
+      - expect: v1：写端 stat 的大小等于该版本的预期文件长度。
+        id: writer-size/v1
+      - expect: v1：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/v1
+      - expect: v1：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/v1
+      - expect: v1：stat 成功，目标不是目录，大小等于本阶段预期长度，mtime 与写端记录的纳秒值相同。
+        id: metadata/v1
+      - expect: v1：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/v1
+      - expect: v1：整文件摘要读取返回 errno 0。
+        id: read/v1
+      - expect: v1：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/v1
   - id: v2
     boundary: close-returned
     description: Publish generation 2, then verify the boundary fresh-open full-file digest before stat, exact length, mtime and EOF; validate the final state at 10 seconds. Intermediate mismatches do not fail.
-    checks: [publish-bytes/v2, writer-size/v2, first-open/v2, content/v2, metadata/v2, eof/v2, read/v2, stable/v2]
+    checks:
+      - expect: v2 发布返回的字节数等于本次变更提交的数据长度（仅调整大小时为零）。
+        id: publish-bytes/v2
+      - expect: v2：写端 stat 的大小等于该版本的预期文件长度。
+        id: writer-size/v2
+      - expect: v2：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/v2
+      - expect: v2：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/v2
+      - expect: v2：stat 成功，目标不是目录，大小等于本阶段预期长度，mtime 与写端记录的纳秒值相同。
+        id: metadata/v2
+      - expect: v2：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/v2
+      - expect: v2：整文件摘要读取返回 errno 0。
+        id: read/v2
+      - expect: v2：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/v2
   - id: v3
     boundary: fsync-and-close-returned
     description: Publish generation 3, then verify the boundary fresh-open full-file digest before stat, exact length, mtime and EOF; validate the final state at 10 seconds. Intermediate mismatches do not fail.
-    checks: [publish-bytes/v3, writer-size/v3, first-open/v3, content/v3, metadata/v3, eof/v3, read/v3, stable/v3]
+    checks:
+      - expect: v3 发布返回的字节数等于本次变更提交的数据长度（仅调整大小时为零）。
+        id: publish-bytes/v3
+      - expect: v3：写端 stat 的大小等于该版本的预期文件长度。
+        id: writer-size/v3
+      - expect: v3：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/v3
+      - expect: v3：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/v3
+      - expect: v3：stat 成功，目标不是目录，大小等于本阶段预期长度，mtime 与写端记录的纳秒值相同。
+        id: metadata/v3
+      - expect: v3：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/v3
+      - expect: v3：整文件摘要读取返回 errno 0。
+        id: read/v3
+      - expect: v3：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/v3
 limitations:
   - All cross-client observations use the 10-second final consistency boundary; this is not strict CTO.
   - Full digest uses buffered read and does not prove any particular cache hit.

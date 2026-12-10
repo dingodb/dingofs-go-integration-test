@@ -67,6 +67,7 @@ type CaseResult struct {
 	CaseName                       string        `json:"case_name,omitempty"`
 	CaseDefinitionVersion          int           `json:"case_definition_version,omitempty"`
 	CaseDefinitionSHA256           string        `json:"case_definition_sha256,omitempty"`
+	CaseContractSHA256             string        `json:"case_contract_sha256,omitempty"`
 	Status                         Status
 	Required                       []string
 	Checks                         []CheckResult

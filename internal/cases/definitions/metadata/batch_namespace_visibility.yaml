@@ -11,13 +11,61 @@ design: {mutation: rename-first-N-and-delete-remaining, source_pattern: original
 steps:
   - id: baseline
     description: 按 file_count 顺序创建 original-NN 文件，各写入 file_size 指定大小的不同数据；reader 同轮按固定路径顺序逐个验证属性、长度、完整内容和精确目录集合，不得遗漏、重复或出现多余项。
-    checks: [baseline/write-complete, baseline/writer-regular, baseline/converged, baseline/directory, baseline/paths, baseline/sizes, baseline/modes, baseline/open, baseline/lengths, baseline/content]
+    checks:
+      - expect: 本阶段实际写入的总字节数等于计划写入的数据长度。
+        id: baseline/write-complete
+      - expect: 写端 stat 显示本阶段创建的文件均为非目录文件。
+        id: baseline/writer-regular
+      - expect: 一致性窗口结束时，读端目录与基线清单相符，基线文件可读且属性和内容正确。
+        id: baseline/converged
+      - expect: 读端目录清单与本阶段预期保留的文件名集合完全一致。
+        id: baseline/directory
+      - expect: 读端 stat 观察到的路径存在性与本阶段预期一致。
+        id: baseline/paths
+      - expect: 各文件的 stat 大小等于各自预期数据的长度。
+        id: baseline/sizes
+      - expect: 读端 stat 返回的权限位分别与写端记录的权限位相同。
+        id: baseline/modes
+      - expect: 读端成功打开并读取本阶段应存在的所有文件。
+        id: baseline/open
+      - expect: 每个文件的读回长度等于其预期数据长度。
+        id: baseline/lengths
+      - expect: 读端按路径顺序拼接的文件内容与预期数据逐字节一致。
+        id: baseline/content
   - id: mutate
     description: 将前 rename_count 个 original-NN 改名为 new-NN，删除剩余文件；reader 检查全部旧路径不存在、目录精确匹配新名且无重复，每个新文件的属性、长度和完整内容正确。
-    checks: [mutate/rename-complete, mutate/unlink-complete, mutate/converged, mutate/directory, mutate/paths, mutate/sizes, mutate/modes, mutate/open, mutate/lengths, mutate/content]
+    checks:
+      - expect: 成功改名的文件数等于配置的 rename_count。
+        id: mutate/rename-complete
+      - expect: 成功删除的文件数等于本阶段计划删除的文件数。
+        id: mutate/unlink-complete
+      - expect: 一致性窗口结束时，目录只包含已改名保留的文件，各路径的属性和内容符合预期。
+        id: mutate/converged
+      - expect: 读端目录清单与本阶段预期保留的文件名集合完全一致。
+        id: mutate/directory
+      - expect: 读端 stat 观察到的路径存在性与本阶段预期一致。
+        id: mutate/paths
+      - expect: 各文件的 stat 大小等于各自预期数据的长度。
+        id: mutate/sizes
+      - expect: 读端 stat 返回的权限位分别与写端记录的权限位相同。
+        id: mutate/modes
+      - expect: 读端成功打开并读取本阶段应存在的所有文件。
+        id: mutate/open
+      - expect: 每个文件的读回长度等于其预期数据长度。
+        id: mutate/lengths
+      - expect: 读端按路径顺序拼接的文件内容与预期数据逐字节一致。
+        id: mutate/content
   - id: cleanup
     description: 删除所有剩余文件，reader 同轮确认所有原始及新路径均不存在、目录清单为空。
-    checks: [cleanup/unlink-complete, cleanup/converged, cleanup/directory, cleanup/paths]
+    checks:
+      - expect: 成功删除的文件数等于本阶段计划删除的文件数。
+        id: cleanup/unlink-complete
+      - expect: 一致性窗口结束时，已清理的路径均不存在，目录清单符合清理后的预期。
+        id: cleanup/converged
+      - expect: 读端列出的测试目录为空。
+        id: cleanup/directory
+      - expect: 读端查询本阶段应已删除的路径时均返回 ENOENT。
+        id: cleanup/paths
 limitations:
   - 只检查顺序批量变更结束后的收敛，不覆盖并发扫描、目录分页或目录树。
   - 同一轮的路径检查是顺序查询，不是原子快照；预热不证明实际缓存命中。

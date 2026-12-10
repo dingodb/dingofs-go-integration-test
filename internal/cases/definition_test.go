@@ -2,9 +2,60 @@ package cases
 
 import (
 	"os"
+	"reflect"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
+
+func TestStructuredCheckRoundTrip(t *testing.T) {
+	b, err := os.ReadFile("testdata/definitions/valid.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := strings.Replace(string(b), "[reader-content]", "[reader-length, {expect: 数据内容一致, id: reader-content}]", 1)
+	d, err := ParseDefinition("mixed.yaml", []byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"write-complete", "reader-length", "reader-content"}; !reflect.DeepEqual(d.RequiredChecks(), want) {
+		t.Fatalf("required checks = %v", d.RequiredChecks())
+	}
+	out, err := yaml.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "- reader-length") || !strings.Contains(string(out), "expect: 数据内容一致") {
+		t.Fatalf("lost check format: %s", out)
+	}
+	restored, err := ParseDefinition("export.yaml", out)
+	if err != nil || !reflect.DeepEqual(d, restored) {
+		t.Fatalf("round trip: %+v, %v", restored, err)
+	}
+	cloned := cloneDefinition(d)
+	cloned.Steps[1].Expectations["reader-content"] = "已修改"
+	if d.Steps[1].Expectations["reader-content"] != "数据内容一致" {
+		t.Fatal("cloning a definition must isolate its check expectations")
+	}
+}
+
+func TestStructuredCheckRejectsInvalidFields(t *testing.T) {
+	b, err := os.ReadFile("testdata/definitions/valid.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, checks := range []string{
+		"[{id: c}]", "[{expect: some-text}]", "[{expect: ' ', id: c}]", "[{expect: ok, id: ''}]",
+		"[{expect: false, id: c}]", "[{expect: ok, id: 1}]", "[{expect: ok, id: c, typo: x}]",
+		"[{expect: ok, id: c, id: d}]", "[c, {id: c, expect: ok}]", "[{id: write-complete, expect: ok}]",
+	} {
+		raw := strings.Replace(string(b), "[reader-content]", checks, 1)
+		if _, err := ParseDefinition("invalid.yaml", []byte(raw)); err == nil {
+			t.Errorf("accepted %s", checks)
+		}
+	}
+}
 
 func TestParseDefinitionValid(t *testing.T) {
 	b, err := os.ReadFile("testdata/definitions/valid.yaml")
@@ -21,6 +72,21 @@ func TestParseDefinitionValid(t *testing.T) {
 	want := []string{"write-complete", "reader-content"}
 	if got := d.RequiredChecks(); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("checks=%v want=%v", got, want)
+	}
+}
+
+func TestDefinitionAllowsOptionalTagsAndLimitations(t *testing.T) {
+	raw, err := os.ReadFile("testdata/definitions/valid.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fields := range []string{"", "tags: []\nlimitations: []\n"} {
+		input := strings.Replace(string(raw), "tags: [multi-client, example]\n", "", 1)
+		input = strings.Replace(input, "limitations:\n  - 不覆盖故障恢复\n", fields, 1)
+		d, err := ParseDefinition("optional.yaml", []byte(input))
+		if err != nil || len(d.Tags) != 0 || len(d.Limitations) != 0 {
+			t.Fatalf("fields=%q tags=%v limitations=%v err=%v", fields, d.Tags, d.Limitations, err)
+		}
 	}
 }
 
@@ -132,7 +198,7 @@ func TestParseDefinitionRejectsInvalidInput(t *testing.T) {
 		"duplicate step id":  replace("  - id: read", "  - id: write"),
 		"empty checks":       replace("checks: [reader-content]", "checks: []"),
 		"duplicate check":    replace("checks: [reader-content]", "checks: [write-complete]"),
-		"empty limitations":  replace("limitations:\n  - 不覆盖故障恢复", "limitations: []"),
+		"blank limitation":   replace("limitations:\n  - 不覆盖故障恢复", "limitations: ['  ']"),
 	}
 	for name, input := range tests {
 		t.Run(name, func(t *testing.T) {

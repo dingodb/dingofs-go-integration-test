@@ -9,14 +9,40 @@ parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: write
     description: 写入确定性内容，验证远程 stage 增加，本地 stage/cache 和客户端对象存储 GET/PUT 计数器不增加。
-    checks: [write-complete, write-no-client-object, write-remote-stage, write-no-local-stage, write-no-local-cache]
+    checks:
+      - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
+        id: write-complete
+      - expect: "写入期间客户端对象存储 GET、PUT 字节数均无增量。"
+        id: write-no-client-object
+      - expect: "写入期间客户端向远程缓存组暂存的字节数增加。"
+        id: write-remote-stage
+      - expect: "写入前后客户端本地 stage 写入字节计数相同。"
+        id: write-no-local-stage
+      - expect: "写入前后客户端本地缓存写入字节计数相同。"
+        id: write-no-local-cache
   - id: first-read
     description: 首次直接读取并核对完整内容与长度，要求远程返回数据且无本地加载。
-    checks: [first-length, first-content, first-cache-path]
+    checks:
+      - expect: "首次直接读返回的字节数等于写入载荷长度。"
+        id: first-length
+      - expect: "首次直接读得到的完整内容与写入载荷逐字节一致。"
+        id: first-content
+      - expect: "直接读取期间远程读取字节和客户端命中次数均增加，未命中次数和本地加载字节均无增量。"
+        id: first-cache-path
   - id: second-read
     description: 再次直接读取并核对完整内容与长度，要求远程返回数据且无本地加载；整个读取测量窗口内客户端对象存储 GET/PUT 均不增加。
-    checks: [second-length, second-content, second-cache-path, read-no-client-object]
+    checks:
+      - expect: "第二次直接读返回的字节数等于写入载荷长度。"
+        id: second-length
+      - expect: "第二次直接读得到的完整内容与写入载荷逐字节一致。"
+        id: second-content
+      - expect: "直接读取期间远程读取字节和客户端命中次数均增加，未命中次数和本地加载字节均无增量。"
+        id: second-cache-path
+      - expect: "从写后基线至两轮读取结束，客户端对象存储 GET、PUT 字节数均无增量。"
+        id: read-no-client-object
   - id: cleanup
     description: 删除文件并确认不存在。
-    checks: [deleted]
+    checks:
+      - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
+        id: deleted
 limitations: [客户端对象存储计数器无法观测远程缓存服务上传或回源；客户端命中不区分远程节点内部命中与回源；未验证远程缓存节点占用；数据规模由 version_size 指定。]

@@ -9,5 +9,7 @@ tags: [multi-client, metadata, manifest, tar]
 steps:
   - id: archive
     description: 将备份归档恢复到 DingoFS 并从独立挂载比对清单。
-    checks: [archive-manifest]
+    checks:
+      - expect: 读端生成的目录树清单与该阶段独立生成的预期清单逐项一致。
+        id: archive-manifest
 limitations: [需要 Python 3.9+ 和支持 xattr 的 GNU tar。仅验证用户 xattr。]

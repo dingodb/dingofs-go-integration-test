@@ -11,16 +11,34 @@ design: {component_pattern: "d%03d"}
 steps:
   - id: initial
     description: 按 source 和 depth 排他创建顶层及子目录，写入叶文件；检查文件类型、长度和完整内容。
-    checks: [initial/depth, initial/stat, initial/content]
+    checks:
+      - expect: 深路径的目录分量数等于配置深度。
+        id: initial/depth
+      - expect: 深路径下文件的 stat 显示为非目录且大小等于初始数据长度。
+        id: initial/stat
+      - expect: 读回的内容与初始写入的数据逐字节一致。
+        id: initial/content
   - id: renamed
     description: 改名顶层目录，确认原深路径消失、新路径保留内容；在新路径追加数据并再次读取完整内容。
-    checks: [renamed/old-absent, renamed/content, renamed/appended]
+    checks:
+      - expect: 原路径查询返回 ENOENT。
+        id: renamed/old-absent
+      - expect: 读回的内容与初始写入的数据逐字节一致。
+        id: renamed/content
+      - expect: 追加后读回的完整内容等于初始数据与追加数据的拼接。
+        id: renamed/appended
   - id: removed
     description: 删除叶文件后由深到浅逐个 rmdir，确认改名后的顶层目录不存在。
-    checks: [removed/absent]
+    checks:
+      - expect: 写端 stat 已清理的顶层目录返回 ENOENT。
+        id: removed/absent
   - id: final
     description: writer 按 final 和 depth 重建目录并写入最终叶文件；独立 reader 在一致性窗口内读取完整内容。
-    checks: [final/converged, final/content]
+    checks:
+      - expect: 最终写入后，读端在一致性窗口边界读到完整的预期文件内容。
+        id: final/converged
+      - expect: 读回的内容与最终写入的数据逐字节一致。
+        id: final/content
 limitations:
   - 初始、改名和清理阶段的检查由 writer 执行，reader 只校验重建后的最终深路径。
   - 逐层 rmdir 仅删除测试创建的对象，不执行不受控的递归删除。

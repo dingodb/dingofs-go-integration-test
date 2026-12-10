@@ -10,5 +10,9 @@ parameters: {block_sizes: "4KiB,128KiB,4MiB,16MiB,64MiB"}
 steps:
   - id: matrix
     description: 逐个大小写入并由 reader 计算摘要。
-    checks: [all-block-sizes, repeatable]
+    checks:
+      - expect: 每种块大小的读回长度和 SHA-256 均与预期一致。
+        id: all-block-sizes
+      - expect: 重写首种块大小时，读回长度和摘要正确，两次生成的预期摘要相同。
+        id: repeatable
 limitations: [性能数据仅作诊断，不设吞吐阈值。]

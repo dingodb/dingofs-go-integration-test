@@ -6,5 +6,20 @@ category: filesystem-function
 run_level: regression
 tags: [quota, capacity]
 parameters: {}
-steps: [{id: quota, description: 验证容量配额。, checks: [limit-set, under-limit, equal-limit, over-limit, usage-visible, restored]}]
+steps:
+  - id: quota
+    description: 验证容量配额。
+    checks:
+      - expect: 控制器返回的容量和 inode 配额上限均等于本次设置值。
+        id: limit-set
+      - expect: 未达到配额时写入成功，返回的字节数等于请求长度。
+        id: under-limit
+      - expect: 达到配额边界的写入成功，返回的字节数等于请求长度。
+        id: equal-limit
+      - expect: 超过配额的写入返回 EDQUOT。
+        id: over-limit
+      - expect: 查询结果中的已用字节数和已用 inode 数均为非负值。
+        id: usage-visible
+      - expect: 清除本用例设置的配额成功。
+        id: restored
 limitations: [需要独占可变测试文件系统。]

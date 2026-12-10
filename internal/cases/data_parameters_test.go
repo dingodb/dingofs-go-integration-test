@@ -149,6 +149,27 @@ func TestDataParametersRejectInvalidRelationships(t *testing.T) {
 	}
 }
 
+func TestPatternMatrixFileSizeWithFixedPatterns(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		params map[string]string
+		valid  bool
+	}{
+		{"size-only", map[string]string{"file_size": "2MiB"}, true},
+		{"legacy-full-matrix", map[string]string{"file_size": "2MiB", "patterns": "sequential,reverse,random,overlap"}, true},
+		{"incomplete-matrix", map[string]string{"file_size": "2MiB", "patterns": "sequential"}, false},
+		{"oversized", map[string]string{"file_size": "65MiB"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := CaseDefinition{ID: "io.random_sequential_pattern_matrix", Parameters: tc.params}
+			handled, err := validateDataParameters(d)
+			if !handled || (err == nil) != tc.valid {
+				t.Fatalf("handled=%t err=%v, want valid=%t", handled, err, tc.valid)
+			}
+		})
+	}
+}
+
 func TestDataParametersRespectBackendLimits(t *testing.T) {
 	for _, params := range []map[string]string{
 		{"filename": "x", "version_sizes": "1MiB,2MiB,3MiB"},

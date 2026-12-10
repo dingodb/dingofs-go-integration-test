@@ -11,16 +11,26 @@ steps:
   - id: prepare
     boundary: initial-file
     description: 创建 32 KiB 的全零文件，等待 10 秒后开始定位写。
-    checks: [initial-size]
+    checks:
+      - expect: 创建全零文件返回的写入字节数等于全部定位写区段的总长度。
+        id: initial-size
   - id: concurrent-write
     after: prepare
     boundary: both-clients-fsynced
     description: 将文件从头到尾分为编号 0 至 7 的八段。两个客户端分别写偶数段和奇数段，每段使用不同的预期数据，每次同步定位写均须成功写入 4 KiB。
-    checks: [write-count]
+    checks:
+      - expect: 两端分配到的全部定位写均成功，每次返回该段的完整字节数。
+        id: write-count
   - id: verify
     after: concurrent-write
     boundary: reader-observed
     description: 从全部写请求成功完成后计时。到达 10 秒边界时，第二个客户端核验文件长度为 32 KiB、整文件 SHA-256 与按段顺序拼接的预期数据一致，再按偏移读回八段并逐段比较内容。
-    checks: [final-digest, reader-converged, block-content]
+    checks:
+      - expect: 整文件 SHA-256 与按区段拼接的数据一致，读取长度等于所有区段总长。
+        id: final-digest
+      - expect: 到达本阶段的 10 秒观察边界时，读端可读到完整预期数据。
+        id: reader-converged
+      - expect: 从每个区段的偏移读回的数据均与分配给该段的数据相同。
+        id: block-content
 limitations:
   - 请求并发发起，底层可串行完成。用例只覆盖互不重叠的区段。

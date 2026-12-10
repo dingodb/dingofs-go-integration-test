@@ -9,11 +9,25 @@ parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: version-one
     description: 写入并读取 v1，核对写入字节数、读取长度和完整内容。
-    checks: [write-complete/v1, length/v1, content/v1]
+    checks:
+      - expect: v1：实际写入字节数等于提交的全部数据长度。
+        id: write-complete/v1
+      - expect: v1：本客户端读回的字节数等于写入版本的完整长度。
+        id: length/v1
+      - expect: v1：本客户端读回的全部字节与写入版本逐字节相同。
+        id: content/v1
   - id: version-two
     description: 覆盖写入并读取 v2，核对写入字节数、读取长度和完整内容，不能返回旧版本。
-    checks: [write-complete/v2, length/v2, content/v2]
+    checks:
+      - expect: v2：实际写入字节数等于提交的全部数据长度。
+        id: write-complete/v2
+      - expect: v2：本客户端读回的字节数等于写入版本的完整长度。
+        id: length/v2
+      - expect: v2：本客户端读回的全部字节与写入版本逐字节相同。
+        id: content/v2
   - id: cleanup
     description: 删除文件并确认路径不存在。
-    checks: [deleted]
+    checks:
+      - expect: 删除后在同一客户端检查路径，结果为不存在。
+        id: deleted
 limitations: [不证明独立客户端缓存失效。]

@@ -10,16 +10,96 @@ parameters: {source: old, destination: new, v1_size: 64KiB, v2_size: 96KiB}
 steps:
   - id: baseline
     description: 创建 old=v1，reader 验证属性、完整内容和仅含 old 的目录清单，建立旧路径基线。
-    checks: [baseline/write-complete, baseline/writer-regular, baseline/converged, baseline/directory, baseline/old/present, baseline/old/size, baseline/old/mode, baseline/old/open, baseline/old/length, baseline/old/content]
+    checks:
+      - expect: 本阶段实际写入的总字节数等于计划写入的数据长度。
+        id: baseline/write-complete
+      - expect: 写端 stat 显示本阶段创建的文件均为非目录文件。
+        id: baseline/writer-regular
+      - expect: 一致性窗口结束时，读端目录与基线清单相符，基线文件可读且属性和内容正确。
+        id: baseline/converged
+      - expect: 读端目录清单仅包含旧名。
+        id: baseline/directory
+      - expect: 读端能成功 stat 旧路径。
+        id: baseline/old/present
+      - expect: 读端旧路径的 stat 大小等于 v1 的长度。
+        id: baseline/old/size
+      - expect: 读端确认旧路径为非目录且权限位与写端一致。
+        id: baseline/old/mode
+      - expect: 读端成功打开并读取旧路径。
+        id: baseline/old/open
+      - expect: 读端从旧路径读回的字节数等于 v1 的长度。
+        id: baseline/old/length
+      - expect: 读端从旧路径读回的内容与 v1 逐字节一致。
+        id: baseline/old/content
   - id: rename
     description: 将 old 改名为 new；reader 在同一轮观察中确认 old 消失，new 的属性与 v1 内容正确。
-    checks: [rename/complete, rename/converged, rename/directory, rename/old/absent, rename/new/present, rename/new/size, rename/new/mode, rename/new/open, rename/new/length, rename/new/content]
+    checks:
+      - expect: 写端改名操作成功。
+        id: rename/complete
+      - expect: 一致性窗口结束时，旧路径消失，新路径的属性和内容符合改名前的文件。
+        id: rename/converged
+      - expect: 读端目录清单仅包含新名。
+        id: rename/directory
+      - expect: 读端查询旧路径时文件已不存在。
+        id: rename/old/absent
+      - expect: 读端能成功 stat 新路径。
+        id: rename/new/present
+      - expect: 读端新路径的 stat 大小等于 v1 的长度。
+        id: rename/new/size
+      - expect: 读端确认新路径为非目录且权限位与写端一致。
+        id: rename/new/mode
+      - expect: 读端成功打开并读取新路径。
+        id: rename/new/open
+      - expect: 读端从新路径读回的字节数等于 v1 的长度。
+        id: rename/new/length
+      - expect: 读端从新路径读回的内容与 v1 逐字节一致。
+        id: rename/new/content
   - id: recreate
     description: 按 v2_size 在 source 创建 v2；reader 同一轮观察两个路径，要求 old=v2、new=v1，属性、长度、完整内容和目录清单均正确。
-    checks: [recreate/write-complete, recreate/writer-regular, recreate/converged, recreate/directory, recreate/old/present, recreate/old/size, recreate/old/mode, recreate/old/open, recreate/old/length, recreate/old/content, recreate/new/present, recreate/new/size, recreate/new/mode, recreate/new/open, recreate/new/length, recreate/new/content]
+    checks:
+      - expect: 本阶段实际写入的总字节数等于计划写入的数据长度。
+        id: recreate/write-complete
+      - expect: 写端 stat 显示本阶段创建的文件均为非目录文件。
+        id: recreate/writer-regular
+      - expect: 一致性窗口结束时，旧路径读到 v2，新路径仍读到 v1，两者属性符合预期。
+        id: recreate/converged
+      - expect: 读端目录清单恰好包含旧名和新名。
+        id: recreate/directory
+      - expect: 读端能成功 stat 旧路径。
+        id: recreate/old/present
+      - expect: 读端旧路径的 stat 大小等于 v2 的长度。
+        id: recreate/old/size
+      - expect: 读端确认旧路径为非目录且权限位与写端一致。
+        id: recreate/old/mode
+      - expect: 读端成功打开并读取旧路径。
+        id: recreate/old/open
+      - expect: 读端从旧路径读回的字节数等于 v2 的长度。
+        id: recreate/old/length
+      - expect: 读端从旧路径读回的内容与 v2 逐字节一致。
+        id: recreate/old/content
+      - expect: 读端能成功 stat 新路径。
+        id: recreate/new/present
+      - expect: 读端新路径的 stat 大小等于 v1 的长度。
+        id: recreate/new/size
+      - expect: 读端确认新路径为非目录且权限位与写端一致。
+        id: recreate/new/mode
+      - expect: 读端成功打开并读取新路径。
+        id: recreate/new/open
+      - expect: 读端从新路径读回的字节数等于 v1 的长度。
+        id: recreate/new/length
+      - expect: 读端从新路径读回的内容与 v1 逐字节一致。
+        id: recreate/new/content
   - id: cleanup
     description: 删除 old 与 new，reader 按契约确认两个路径均不存在且目录清单为空。
-    checks: [cleanup/converged, cleanup/directory, cleanup/old/absent, cleanup/new/absent]
+    checks:
+      - expect: 一致性窗口结束时，已清理的路径均不存在，目录清单符合清理后的预期。
+        id: cleanup/converged
+      - expect: 读端列出的测试目录为空。
+        id: cleanup/directory
+      - expect: 读端查询旧路径时文件已不存在。
+        id: cleanup/old/absent
+      - expect: 读端查询新路径时文件已不存在。
+        id: cleanup/new/absent
 limitations:
   - 不覆盖并发 rename/create、目录树发布、打开文件描述符或 inode 身份验证。
   - 预热读取不证明实际命中本地或远程缓存，本用例不使用缓存指标判定。

@@ -9,27 +9,53 @@ parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: initial
     description: 确认测试拥有的 member1 在线。
-    checks: [initial-online]
+    checks:
+      - expect: "故障前可查到 member1，且该成员在组内，状态为在线（1）。"
+        id: initial-online
   - id: warm-v1
     boundary: close-returned
     description: writer 写入并关闭 v1，reader 10 秒边界打开并校验完整 v1，以预热旧数据。
-    checks: [write-complete/v1, reader-length/v1, reader-content/v1]
+    checks:
+      - expect: "写操作报告的字节数等于 v1 完整载荷长度。"
+        id: write-complete/v1
+      - expect: "读客户端在一致性边界重新打开文件，基线读取所得字节数等于 v1 的长度。"
+        id: reader-length/v1
+      - expect: "读客户端在一致性边界重新打开文件，基线读取所得数据与 v1 的完整载荷逐字节一致。"
+        id: reader-content/v1
   - id: fault
     description: 强制停止 member1，等待离线并解锁。
-    checks: [offline, unlocked]
+    checks:
+      - expect: "member1 仍存在，状态变为离线（3）。"
+        id: offline
+      - expect: "member1 仍存在，锁标志为假。"
+        id: unlocked
   - id: overwrite-v2
     boundary: close-returned
     description: member1 离线期间 writer 覆盖写并关闭 v2；reader 10 秒边界重开必须读到完整 v2，边界仍陈旧则失败。
-    checks: [write-complete/v2, reader-length/v2, reader-content/v2]
+    checks:
+      - expect: "写操作报告的字节数等于 v2 完整载荷长度。"
+        id: write-complete/v2
+      - expect: "读客户端在一致性边界重新打开文件，成员离线期间覆盖写后读取所得字节数等于 v2 的长度。"
+        id: reader-length/v2
+      - expect: "读客户端在一致性边界重新打开文件，成员离线期间覆盖写后读取所得数据与 v2 的完整载荷逐字节一致。"
+        id: reader-content/v2
   - id: recover
     description: 重启 member1 并确认在线。
-    checks: [restarted-online]
+    checks:
+      - expect: "重启后可查到 member1，且该成员在组内，状态为在线（1）。"
+        id: restarted-online
   - id: read-recovered
     description: reader 再次打开原路径，验证仍为 v2，不能返回 v1。
-    checks: [reader-length/recovered, reader-content/recovered]
+    checks:
+      - expect: "读客户端在一致性边界重新打开文件，成员恢复后读取所得字节数等于 v2 的长度。"
+        id: reader-length/recovered
+      - expect: "读客户端在一致性边界重新打开文件，成员恢复后读取所得数据与 v2 的完整载荷逐字节一致。"
+        id: reader-content/recovered
   - id: cleanup
     description: writer 删除文件并确认不存在。
-    checks: [deleted]
+    checks:
+      - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
+        id: deleted
 limitations:
   - 仅支持非 writeback，采用 10 秒最终一致性边界。
   - 不证明实际缓存命中或回源路径，内核缓存也可能满足读取。

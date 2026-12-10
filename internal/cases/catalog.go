@@ -198,6 +198,7 @@ type Case struct {
 	Run              Handler
 	Definition       CaseDefinition
 	DefinitionDigest string
+	ContractDigest   string
 }
 
 func Catalog() []Case {

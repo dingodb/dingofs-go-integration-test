@@ -6,15 +6,21 @@
 
 运行期间更新 `report.json` 和 `report.md`，收尾时写出 `junit.xml`。JSON 中每个用例的 `definition_snapshot` 保存当次参数、阶段说明和检查映射，Markdown 按该快照分组，显示原始检查 ID、PASS/FAIL、预期与实际证据，缺失检查显示“未记录”。它不会推断缺项是尚未执行还是中途未产出结果，也不会重新判定通过状态。用例耗时及各观察阶段最后一轮证据来自 JSON；全部逐轮证据仍在 `observations` 中。复杂缓存、生命周期等详细证据继续保存在 JSON 的原有字段中。
 
-可用 `go run ./cmd/dingofs-test-runner-report --input /path/report.json --output /path/report.md` 从保存的 JSON 重新生成展示，无需连接集群或读取当前用例 YAML。旧报告没有快照时仅显示原始检查和观察证据，不补写历史步骤。当前检查名称仍使用 ID，尚未另建一份可读名称清单。
+可用 `go run ./cmd/dingofs-test-runner-report --input /path/report.json --output /path/report.md` 从保存的 JSON 重新生成展示，无需连接集群或读取当前用例 YAML。旧报告没有快照时仅显示原始检查和观察证据，不补写历史步骤。带有通过条件的快照在同一行显示当时的中文条件、检查 ID、结果和证据。
 
-这里的 YAML `steps` 是设计与检查契约，不是逐条解释执行的脚本。`steps[].checks` 列出必须出现且通过的检查项；Go handler 执行操作、采集同轮证据并用 `check.Ledger` 记录这些检查。Ledger 拒绝未知或重复检查，缺少必需检查时不能 PASS。用例的整体验收意图写在 `description`，具体步骤的要求写在对应步骤的 `description`，不再使用顶层 `verification`。描述文字供阅读，不参与执行；修改检查项或参数必须与 handler 和测试同步。
+这里的 YAML `steps` 是设计与检查契约，不是逐条解释执行的脚本。`steps[].checks` 列出必须出现且通过的检查项；Go handler 执行操作、采集同轮证据并用 `check.Ledger` 记录这些检查。Ledger 拒绝未知或重复检查，缺少必需检查时不能 PASS。用例的 `description` 说明整体目标，步骤的 `description` 说明操作。仓库内的每个检查先写中文通过条件 `expect`，下一行写稳定的 `id`。加载器也兼容历史定义中的纯 ID。用 `expect` 写通过条件，用 `id` 关联 Go 记录的结果。两种写法可以在同一步混用，检查 ID 在用例内须唯一。修改检查 ID 或参数时，同步更新 handler 和测试。
 
 本目录的 `*.go` 是用例执行实现，`definitions/` 中的 YAML 是用例设计、步骤和检查契约的唯一来源。同目录的 `*_test.go` 是对应的 Go 单元测试，只在 `go test` 时编译运行；它们不是集群回归用例。Suite 配置使用 `version: 3`，通过 `groups.NAME.cases` 与可选的 `case_sets` 选择用例；`--group` 执行单组，Suite 通过 `groups` 列表聚合配置组。见[缓存模式配置](../../configs/suites/managed/single-client-cache-modes.yaml)。
 
 `definitions/` 中的 `parameters` 是 Go handler 的执行输入：文件名、数据大小、数量等修改后，实际写入、读取和预期校验随之改变。定义通过 `go:embed` 编入程序，修改 YAML 后必须重新构建；当前不提供运行命令的参数覆盖入口。`design` 保存固定的发布顺序、生命周期和文件布局等说明，修改它不会改变执行逻辑。
 
 没有可调参数的用例省略 `parameters`；`cases show` 会显示“无可调参数”。
+
+用例可以省略 `tags`、`cache_layers` 和 `limitations`。需要说明测试结论的适用边界时，可在 `limitations` 中写明，例如故障发生前数据是否已经同步。
+
+在[四种写入模式的跨端读回用例](definitions/io/random_sequential_pattern_matrix.yaml)中，作者只配置文件大小。写入模式固定为顺序、逆序、随机和重叠。报告按读端和模式展示实际读回的字节数、SHA-256 及其期望值。例如 `client2/overlap` 失败时，可以直接区分短读与等长内容损坏。原有的 `--tag multi-client`、`io`、`random`、`integrity` 查询仍可找到此用例。
+
+此用例的报告保留原始 YAML 摘要，并通过 `case_contract_sha256` 识别执行契约。仅润色文字可以复用同一契约的证据。修改 Go 实现中影响判定的行为时，在注册项中递增行为修订号。执行参数、必需检查和注册的执行要求参与契约摘要计算。缺少契约摘要的旧报告，仅在其原始 YAML 摘要与迁移基线匹配、且当前契约仍与该基线一致时可复用。IO 样板未登记旧基线，其验收报告须带契约摘要。
 
 YAML 不维护单独的操作清单；具体操作可从用例描述与步骤查看，实际执行以 Go handler 为准。配置组可运行性所需的一致性契约与缓存成员名单由 Go 注册项声明，并通过 `cases show` 和报告展示。
 

@@ -10,5 +10,11 @@ parameters: {}
 steps:
   - id: observe
     description: 创建目录并修改权限。
-    checks: [directory, same-inode, mode-visible]
+    checks:
+      - expect: 读端 stat 确认该路径为目录。
+        id: directory
+      - expect: 修改后观察到的 inode 编号与修改前相同。
+        id: same-inode
+      - expect: 读端观察到的权限位等于写端设置的值。
+        id: mode-visible
 limitations: [不覆盖 ACL、sticky bit。]

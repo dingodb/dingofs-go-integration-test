@@ -6,5 +6,14 @@ category: filesystem-function
 run_level: regression
 tags: [dirstat, rename]
 parameters: {}
-steps: [{id: stat, description: 验证重命名记账。, checks: [baseline, delta, reconciled]}]
+steps:
+  - id: stat
+    description: 验证重命名记账。
+    checks:
+      - expect: 空目录的文件数、子目录数和总长度均为零。
+        id: baseline
+      - expect: 文件数和子目录数各增加 1，inode 数增加 2，总长度增加 1024 字节。
+        id: delta
+      - expect: 扣除被查询目录本身后，递归扫描的文件数、目录数、inode 数和总长度均与维护的计数一致。
+        id: reconciled
 limitations: [需要目录统计控制能力。]

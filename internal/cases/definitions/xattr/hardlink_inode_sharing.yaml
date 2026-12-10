@@ -10,5 +10,13 @@ parameters: {}
 steps:
   - id: observe
     description: 创建硬链接满 10 秒后，读端检查 source、alias 的 inode 均等于写端记录的非零原 inode，且两个名称均读到原属性值。写端通过 source 替换该值，再过 10 秒，读端通过 alias 须读到完整新值。
-    checks: [shared-inode, source-xattr, alias-xattr, alias-updated]
+    checks:
+      - expect: 源文件和硬链接别名的 inode 均等于源文件原来的非零 inode。
+        id: shared-inode
+      - expect: 通过对应路径读取的扩展属性与初始设置值一致。
+        id: source-xattr
+      - expect: 通过对应路径读取的扩展属性与初始设置值一致。
+        id: alias-xattr
+      - expect: 通过硬链接别名读取的扩展属性等于源路径更新后的值。
+        id: alias-updated
 limitations: [仅覆盖 user namespace。]

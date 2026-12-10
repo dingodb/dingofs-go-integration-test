@@ -35,6 +35,9 @@ type ExecutionRequirements struct {
 type Registration struct {
 	Handler   Handler
 	Execution ExecutionRequirements
+	// Increment when a change to Go behavior or its dependencies invalidates prior evidence.
+	// A zero revision retains exact YAML matching for this case.
+	BehaviorRevision uint
 }
 
 func (e ExecutionRequirements) Clone() ExecutionRequirements {
@@ -181,16 +184,20 @@ func (c ClientRequirements) BindRoles(available []string) ([]string, error) {
 	return roles, nil
 }
 func singleRegistration(h Handler, caps ...string) Registration {
-	return Registration{h, ExecutionRequirements{Clients: ClientRequirements{Mode: SingleClient}, Capabilities: caps}}
+	return Registration{Handler: h, BehaviorRevision: 1, Execution: ExecutionRequirements{Clients: ClientRequirements{Mode: SingleClient}, Capabilities: caps}}
 }
 func pairRegistration(h Handler, caps ...string) Registration {
-	return Registration{h, ExecutionRequirements{Clients: ClientRequirements{Mode: WriterReader, IndependentMounts: true, SameFilesystem: true}, Capabilities: caps, ConsistencyContracts: []string{"final-consistency"}, CrossClientAccess: CrossClientRead}}
+	return Registration{Handler: h, BehaviorRevision: 1, Execution: ExecutionRequirements{Clients: ClientRequirements{Mode: WriterReader, IndependentMounts: true, SameFilesystem: true}, Capabilities: caps, ConsistencyContracts: []string{"final-consistency"}, CrossClientAccess: CrossClientRead}}
 }
 func readersRegistration(h Handler, caps ...string) Registration {
-	return Registration{h, ExecutionRequirements{Clients: ClientRequirements{Mode: WriterReaders, MinReaders: 2, IndependentMounts: true, SameFilesystem: true}, Capabilities: caps, ConsistencyContracts: []string{"final-consistency"}, CrossClientAccess: CrossClientRead}}
+	return Registration{Handler: h, BehaviorRevision: 1, Execution: ExecutionRequirements{Clients: ClientRequirements{Mode: WriterReaders, MinReaders: 2, IndependentMounts: true, SameFilesystem: true}, Capabilities: caps, ConsistencyContracts: []string{"final-consistency"}, CrossClientAccess: CrossClientRead}}
 }
 func cacheRegistration(h Handler, caps ...string) Registration {
-	return Registration{h, ExecutionRequirements{Clients: ClientRequirements{Mode: NoClients}, Capabilities: caps}}
+	return Registration{Handler: h, BehaviorRevision: 1, Execution: ExecutionRequirements{Clients: ClientRequirements{Mode: NoClients}, Capabilities: caps}}
+}
+func withBehaviorRevision(r Registration, revision uint) Registration {
+	r.BehaviorRevision = revision
+	return r
 }
 func withContracts(r Registration, contracts ...string) Registration {
 	r.Execution.ConsistencyContracts = slices.Clone(contracts)

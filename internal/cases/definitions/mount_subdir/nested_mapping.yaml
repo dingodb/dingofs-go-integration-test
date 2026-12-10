@@ -9,5 +9,11 @@ parameters: {subdir: nested/scope, version_size: 4KiB}
 steps:
   - id: observe
     description: 从两个挂载视图分别写入并交叉读取。
-    checks: [sub-read, full-read, mapping-exact]
+    checks:
+      - expect: 子目录挂载端读到完整挂载端写入的全部内容。
+        id: sub-read
+      - expect: 完整挂载端读到子目录挂载端写入的全部内容。
+        id: full-read
+      - expect: 完整挂载端通过映射路径读到的字节与子目录端写入的字节一致。
+        id: mapping-exact
 limitations: [仅支持本地 Managed 子目录挂载。]

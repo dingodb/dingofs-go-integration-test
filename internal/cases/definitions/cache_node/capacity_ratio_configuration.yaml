@@ -9,13 +9,21 @@ steps:
   - id: initial-empty
     actor: cache
     description: 确认隔离缓存组初始为空。
-    checks: [initial-empty]
+    checks:
+      - expect: "启动前缓存组的成员数为 0。"
+        id: initial-empty
   - id: initial-online
     actor: cache
     description: 启动缓存成员并确认在线。
-    checks: [initial-online]
+    checks:
+      - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
+        id: initial-online
   - id: capacity-ratio
     actor: cache
     description: 验证两个目录的配置容量约分后严格为一比二。
-    checks: [two-cache-directories, capacity-ratio-1-to-2]
+    checks:
+      - expect: "member1 的目录配置恰有两项，索引依次为 0 和 1，路径均非空且互不相同。"
+        id: two-cache-directories
+      - expect: "目录 0 的配置容量大于零，目录 1 的配置容量恰为其两倍。"
+        id: capacity-ratio-1-to-2
 limitations: [不验证运行时已用容量或 IO 分布比例。]

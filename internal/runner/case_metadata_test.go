@@ -5,9 +5,27 @@ import (
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
+	"encoding/json"
 	"testing"
 	"time"
 )
+
+func TestPatternMatrixReportsExecutionContract(t *testing.T) {
+	result := pendingCaseResult("io.random_sequential_pattern_matrix", "group-a", "not executed")
+	raw, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var metadata struct {
+		Contract string `json:"case_contract_sha256"`
+	}
+	if err := json.Unmarshal(raw, &metadata); err != nil {
+		t.Fatal(err)
+	}
+	if len(metadata.Contract) != 64 || metadata.Contract == result.CaseDefinitionSHA256 {
+		t.Fatalf("expected a separate execution contract digest, got %q", metadata.Contract)
+	}
+}
 
 func TestPendingCaseResultIncludesCaseDefinitionMetadata(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
@@ -64,6 +82,18 @@ func TestCaseDefinitionSnapshotIsIndependentOfLaterChanges(t *testing.T) {
 	testCase.Definition.Parameters["source"] = "changed"
 	if result.DefinitionSnapshot.Steps[0].Checks[0] != original || result.DefinitionSnapshot.Parameters["source"] == "changed" || len(result.DefinitionSnapshot.Operations) != 0 {
 		t.Fatal("snapshot aliases live definition")
+	}
+}
+
+func TestCaseDefinitionSnapshotSavesCheckExpectations(t *testing.T) {
+	step := cases.StepDefinition{ID: "read", Checks: []string{"overlap"}, Expectations: map[string]string{"overlap": "读回最终内容"}}
+	testCase := cases.Case{Definition: cases.CaseDefinition{Steps: []cases.StepDefinition{step}}}
+	var result report.CaseResult
+	addCaseMetadata(&result, testCase)
+	step.Expectations["overlap"] = "updated wording"
+	snap := result.DefinitionSnapshot.Steps[0]
+	if snap.Expectations["overlap"] != "读回最终内容" {
+		t.Fatalf("missing expected condition in snapshot: %+v", snap)
 	}
 }
 

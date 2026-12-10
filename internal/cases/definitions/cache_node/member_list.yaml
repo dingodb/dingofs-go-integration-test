@@ -8,13 +8,19 @@ tags: [cache-node, isolated, lifecycle]
 steps:
   - id: initial-empty
     description: 确认测试组初始没有成员。
-    checks: [initial-empty]
+    checks:
+      - expect: "启动前缓存组的成员数为 0。"
+        id: initial-empty
   - id: two-online
     description: 启动两个成员，检查身份、成员数及在线状态。
-    checks: [two-online]
+    checks:
+      - expect: "组内恰有 member1 和 member2，两个成员的状态均为在线（1）。"
+        id: two-online
   - id: three-online
     description: 增加第三个成员并验证三成员在线。
-    checks: [three-online]
+    checks:
+      - expect: "组内恰有 member1、member2 和 member3，三个成员的状态均为在线（1）。"
+        id: three-online
 limitations:
   - 不验证客户端读写或回源行为。
   - 状态契约为 online=1、offline=3；不适配未知服务端状态语义。

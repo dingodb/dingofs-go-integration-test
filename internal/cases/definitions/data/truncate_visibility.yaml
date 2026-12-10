@@ -10,11 +10,33 @@ parameters: {filename: payload, initial_size: 4MiB, truncated_size: 1MiB+1}
 steps:
   - id: baseline
     description: 写端写入 initial_size 字节。读端在 10 秒内轮询，读取长度和完整内容与基线匹配后才继续。
-    checks: [write-complete, reader-baseline-converged, reader-baseline-length, reader-baseline-content]
+    checks:
+      - expect: 实际写入字节数等于提交的全部数据长度。
+        id: write-complete
+      - expect: 写入后 10 秒内轮询，至少一次读回完整的初始版本。
+        id: reader-baseline-converged
+      - expect: 读端读取初始文件得到 initial_size 字节。
+        id: reader-baseline-length
+      - expect: 读端读取的全部初始字节与写端负载相同。
+        id: reader-baseline-content
   - id: truncate
     description: 写端将文件缩小至 truncated_size 字节。读端在边界完整读取后执行 stat，读取长度和文件大小均须为 truncated_size 字节，内容须等于原文件相应长度的前缀。
-    checks: [truncate-complete, reader-truncate-converged, reader-truncated-size, reader-truncated-length, reader-truncated-content]
+    checks:
+      - expect: 写端将文件缩至 truncated_size 字节，操作返回 errno 0。
+        id: truncate-complete
+      - expect: 截断成功后的 10 秒边界，读端可见截断后的完整版本。
+        id: reader-truncate-converged
+      - expect: 读端 stat 的文件大小等于 truncated_size。
+        id: reader-truncated-size
+      - expect: 整文件读取实际返回 truncated_size 字节。
+        id: reader-truncated-length
+      - expect: 完整读取结果等于原始数据的前 truncated_size 字节。
+        id: reader-truncated-content
   - id: cleanup
     description: 删除成功后等待 10 秒，读端确认原路径已消失。
-    checks: [reader-delete-converged, reader-deleted]
+    checks:
+      - expect: 删除成功后到达 10 秒边界时，读端查不到原路径。
+        id: reader-delete-converged
+      - expect: 读端检查原路径，结果为不存在。
+        id: reader-deleted
 limitations: [不覆盖保持打开的文件描述符或并发追加。]

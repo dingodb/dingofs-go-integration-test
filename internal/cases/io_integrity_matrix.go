@@ -2,6 +2,7 @@ package cases
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -18,30 +19,42 @@ func parseIOMatrixSizes(raw string) ([]int64, error) {
 	}
 	return out, nil
 }
-func ioPatternRoundtrip(ctx context.Context, c *CaseContext, name string, size int64, pattern string) (string, bool, error) {
+
+type ioPatternReadback struct {
+	expectedSHA256 string
+	actualSHA256   string
+	readSize       int64
+}
+
+func (r ioPatternReadback) matches(size int64) bool {
+	return r.readSize == size && r.actualSHA256 == r.expectedSHA256
+}
+
+func ioPatternRoundtrip(ctx context.Context, c *CaseContext, name string, size int64, pattern string) (ioPatternReadback, error) {
 	w, ok := c.Client.(IOPatternClient)
 	if !ok {
-		return "", false, fmt.Errorf("writer io pattern capability required")
+		return ioPatternReadback{}, fmt.Errorf("client1 io pattern capability required")
 	}
 	if c.ReaderBoundary == nil {
-		return "", false, fmt.Errorf("reader digest capability required")
+		return ioPatternReadback{}, fmt.Errorf("client2 digest capability required")
 	}
 	want, n, r, e := w.WriteIOPattern(ctx, name, size, c.Seed, pattern)
-	if e = operation("io pattern write", r, e); e != nil {
-		return "", false, e
+	if e = operation("client1 io pattern write", r, e); e != nil {
+		return ioPatternReadback{}, e
 	}
 	if n != size {
-		return "", false, fmt.Errorf("io pattern writer length %d, want %d", n, size)
+		return ioPatternReadback{}, fmt.Errorf("client1 io pattern writer length %d, want %d", n, size)
 	}
 	if err := finalConsistencyBarrier(ctx, c, "io-pattern/"+name); err != nil {
-		return "", false, err
+		return ioPatternReadback{}, err
 	}
 	got, readN, r, e := c.ReaderBoundary.DigestFile(ctx, name)
-	if e = operation("io pattern digest", r, e); e != nil {
-		return "", false, e
+	if e = operation("client2 io pattern digest", r, e); e != nil {
+		return ioPatternReadback{}, e
 	}
-	return want, n == size && readN == size && got == want, nil
+	return ioPatternReadback{expectedSHA256: want, actualSHA256: got, readSize: readN}, nil
 }
+
 func BlockSizeIntegrityMatrix(ctx context.Context, c *CaseContext) error {
 	sizes, err := parseIOMatrixSizes(c.paramString("block_sizes", "4KiB,128KiB,4MiB,16MiB,64MiB"))
 	if err != nil {
@@ -50,43 +63,52 @@ func BlockSizeIntegrityMatrix(ctx context.Context, c *CaseContext) error {
 	all := true
 	var first string
 	for i, size := range sizes {
-		d, ok, e := ioPatternRoundtrip(ctx, c, fmt.Sprintf("block-%d", i), size, "sequential")
+		result, e := ioPatternRoundtrip(ctx, c, fmt.Sprintf("block-%d", i), size, "sequential")
 		if e != nil {
 			return e
 		}
-		all = all && ok
+		all = all && result.matches(size)
 		if i == 0 {
-			first = d
+			first = result.expectedSHA256
 		}
 	}
-	again, ok, e := ioPatternRoundtrip(ctx, c, "block-repeat", sizes[0], "sequential")
+	again, e := ioPatternRoundtrip(ctx, c, "block-repeat", sizes[0], "sequential")
 	if e != nil {
 		return e
 	}
-	return errorsJoin(c.Checks.Bool("all-block-sizes", true, all), c.Checks.Bool("repeatable", true, ok && again == first))
+	return errorsJoin(c.Checks.Bool("all-block-sizes", true, all), c.Checks.Bool("repeatable", true, again.matches(sizes[0]) && again.expectedSHA256 == first))
 }
+
 func RandomSequentialPatternMatrix(ctx context.Context, c *CaseContext) error {
 	sizeList, err := parseIOMatrixSizes(c.paramString("file_size", "4MiB"))
 	if err != nil || len(sizeList) != 1 {
 		return fmt.Errorf("invalid pattern file size")
 	}
-	patterns := strings.Split(c.paramString("patterns", "sequential,reverse,random,overlap"), ",")
-	all := true
-	var random string
-	for i, p := range patterns {
-		p = strings.TrimSpace(p)
-		d, ok, e := ioPatternRoundtrip(ctx, c, fmt.Sprintf("pattern-%d", i), sizeList[0], p)
-		if e != nil {
-			return e
+	size := sizeList[0]
+	var checkErr error
+	verifyRead := func(name, pattern, key string) (string, error) {
+		result, err := ioPatternRoundtrip(ctx, c, name, size, pattern)
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", key, err)
 		}
-		all = all && ok
-		if p == "random" {
-			random = d
+		err = c.Checks.Digest(key, result.expectedSHA256, result.actualSHA256, size, result.readSize)
+		checkErr = errors.Join(checkErr, err)
+		return result.expectedSHA256, nil
+	}
+
+	var firstRandom string
+	for i, pattern := range ioMatrixPatterns {
+		digest, err := verifyRead(fmt.Sprintf("pattern-%d", i), pattern, "client2/"+pattern)
+		if err != nil {
+			return errors.Join(checkErr, err)
+		}
+		if pattern == "random" {
+			firstRandom = digest
 		}
 	}
-	again, ok, e := ioPatternRoundtrip(ctx, c, "pattern-repeat", sizeList[0], "random")
-	if e != nil {
-		return e
+	repeated, err := verifyRead("pattern-repeat", "random", "client2/random-repeat")
+	if err != nil {
+		return errors.Join(checkErr, err)
 	}
-	return errorsJoin(c.Checks.Bool("all-patterns", true, all), c.Checks.Bool("repeatable", true, ok && again == random))
+	return errors.Join(checkErr, c.Checks.Bool("repeatable", true, repeated == firstRandom))
 }

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 
@@ -56,7 +57,7 @@ func casesList(args []string, stdout, stderr io.Writer) int {
 	definitions := cases.Definitions()
 	filtered := definitions[:0]
 	for _, definition := range definitions {
-		if tag != "" && !hasValue(definition.Tags, tag) || category != "" && definition.Category != category || level != "" && definition.RunLevel != level {
+		if tag != "" && !hasValue(queryTags(definition), tag) || category != "" && definition.Category != category || level != "" && definition.RunLevel != level {
 			continue
 		}
 		filtered = append(filtered, definition)
@@ -137,7 +138,10 @@ func encodeDefinitions(w io.Writer, format string, definitions []cases.CaseDefin
 
 func writeDefinitionText(w io.Writer, d cases.CaseDefinition) {
 	fmt.Fprintf(w, "%s — %s\n\n%s\n\n", d.ID, d.Name, strings.TrimSpace(d.Description))
-	fmt.Fprintf(w, "Category: %s\nRun level: %s\nTags: %s\n", d.Category, d.RunLevel, strings.Join(d.Tags, ", "))
+	fmt.Fprintf(w, "Category: %s\nRun level: %s\n", d.Category, d.RunLevel)
+	if len(d.Tags) > 0 {
+		fmt.Fprintf(w, "Tags: %s\n", strings.Join(d.Tags, ", "))
+	}
 	fmt.Fprintln(w, "\nRoles:")
 	execution, _ := cases.ExecutionFor(d.ID)
 	fmt.Fprintf(w, "- client mode: %s\n", execution.Clients.Mode)
@@ -190,11 +194,25 @@ func writeDefinitionText(w io.Writer, d cases.CaseDefinition) {
 		if step.Actor != "" {
 			actor = " [" + step.Actor + "]"
 		}
-		fmt.Fprintf(w, "%d. %s%s %s\n   Required checks: %s\n", i+1, step.ID, actor, step.Description, strings.Join(step.Checks, ", "))
+		fmt.Fprintf(w, "%d. %s%s %s\n", i+1, step.ID, actor, step.Description)
+		if len(step.Expectations) == 0 {
+			fmt.Fprintf(w, "   Required checks: %s\n", strings.Join(step.Checks, ", "))
+			continue
+		}
+		fmt.Fprintln(w, "   通过条件")
+		for _, id := range step.Checks {
+			if expect, ok := step.Expectations[id]; ok {
+				fmt.Fprintf(w, "   - %s [%s]\n", strings.TrimSpace(expect), id)
+			} else {
+				fmt.Fprintf(w, "   - %s\n", id)
+			}
+		}
 	}
-	fmt.Fprintln(w, "\nLimitations:")
-	for _, limitation := range d.Limitations {
-		fmt.Fprintf(w, "- %s\n", limitation)
+	if len(d.Limitations) > 0 {
+		fmt.Fprintln(w, "\nLimitations:")
+		for _, limitation := range d.Limitations {
+			fmt.Fprintf(w, "- %s\n", limitation)
+		}
 	}
 }
 
@@ -258,8 +276,24 @@ type caseDefinitionView struct {
 	Execution cases.ExecutionRequirements `json:"execution"`
 }
 
+// Keep published query tags available to CLI and JSON consumers after the
+// corresponding author-facing annotations are removed.
+func queryTags(d cases.CaseDefinition) []string {
+	if d.ID != "io.random_sequential_pattern_matrix" {
+		return d.Tags
+	}
+	tags := slices.Clone(d.Tags)
+	for _, legacy := range []string{"multi-client", "io", "random", "integrity"} {
+		if !slices.Contains(tags, legacy) {
+			tags = append(tags, legacy)
+		}
+	}
+	return tags
+}
+
 func definitionView(d cases.CaseDefinition) caseDefinitionView {
 	e, _ := cases.ExecutionFor(d.ID)
+	d.Tags = queryTags(d)
 	return caseDefinitionView{d, e}
 }
 func definitionViews(ds []cases.CaseDefinition) []caseDefinitionView {

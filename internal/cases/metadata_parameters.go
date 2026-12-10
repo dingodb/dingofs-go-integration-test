@@ -11,7 +11,7 @@ import (
 func validateMetadataParameters(d CaseDefinition) (bool, error) {
 	var keys []string
 	switch d.ID {
-	case "metadata.ctime_cross_client", "metadata.mtime_cross_client", "metadata.directory_attr_roundtrip", "metadata.rename_overwrite_identity", "metadata.unlink_recreate_identity", "metadata.readdir_stat_manifest_consistency", "metadata.three_client_convergence", "metadata.permission_change_visibility":
+	case "metadata.rsync_incremental", "metadata.rsync_small_file_dataset", "metadata.tar_backup_restore", "metadata.ctime_cross_client", "metadata.mtime_cross_client", "metadata.directory_attr_roundtrip", "metadata.rename_overwrite_identity", "metadata.unlink_recreate_identity", "metadata.readdir_stat_manifest_consistency", "metadata.three_client_convergence", "metadata.permission_change_visibility":
 		return true, validateParameterKeys(d)
 	case "meta.readdir_mutation":
 		if e := validateParameterKeys(d, "directory"); e != nil {

@@ -12,17 +12,59 @@ steps:
   - id: warm-v1
     boundary: close-returned
     description: 创建并关闭 v1。读端须读到完整 v1，读取长度和两端 stat 大小均须为 version_size 字节，两端 mtime 须相同。
-    checks: [write-complete/v1, writer-size/v1, reader-converged/v1, reader-length/v1, reader-content/v1, reader-size/v1, reader-mtime/v1]
+    checks:
+      - expect: v1：实际写入字节数等于提交的全部数据长度。
+        id: write-complete/v1
+      - expect: v1：写端 stat 的大小等于该版本的预期文件长度。
+        id: writer-size/v1
+      - expect: 到达本阶段的 10 秒观察边界时，读端可读到v1 的完整预期数据。
+        id: reader-converged/v1
+      - expect: v1：整文件实际读取长度等于写入数据的长度。
+        id: reader-length/v1
+      - expect: v1：读端整文件内容与写入的预期版本一致。
+        id: reader-content/v1
+      - expect: v1：读端 stat 的大小等于本阶段预期文件长度。
+        id: reader-size/v1
+      - expect: v1：读端成功读取并 stat 到非目录文件，mtime 与写端记录的纳秒值相同。
+        id: reader-mtime/v1
   - id: close-v2
     after: warm-v1
     boundary: close-returned
     description: 写端覆盖为 v2，直接关闭文件。读端在本次边界须读到完整 v2，并核对读取长度、两端文件大小和 mtime。通过后才允许写入 v3。
-    checks: [write-complete/v2, writer-size/v2, reader-converged/v2, reader-length/v2, reader-content/v2, reader-size/v2, reader-mtime/v2]
+    checks:
+      - expect: v2：实际写入字节数等于提交的全部数据长度。
+        id: write-complete/v2
+      - expect: v2：写端 stat 的大小等于该版本的预期文件长度。
+        id: writer-size/v2
+      - expect: 到达本阶段的 10 秒观察边界时，读端可读到v2 的完整预期数据。
+        id: reader-converged/v2
+      - expect: v2：整文件实际读取长度等于写入数据的长度。
+        id: reader-length/v2
+      - expect: v2：读端整文件内容与写入的预期版本一致。
+        id: reader-content/v2
+      - expect: v2：读端 stat 的大小等于本阶段预期文件长度。
+        id: reader-size/v2
+      - expect: v2：读端成功读取并 stat 到非目录文件，mtime 与写端记录的纳秒值相同。
+        id: reader-mtime/v2
   - id: sync-close-v3
     after: close-v2
     boundary: fsync-and-close-returned
     description: 写端覆盖为 v3，执行 fsync 后关闭文件。读端在本次边界须读到完整 v3，并按前两阶段相同的长度、大小和 mtime 条件核验。
-    checks: [write-complete/v3, writer-size/v3, reader-converged/v3, reader-length/v3, reader-content/v3, reader-size/v3, reader-mtime/v3]
+    checks:
+      - expect: v3：实际写入字节数等于提交的全部数据长度。
+        id: write-complete/v3
+      - expect: v3：写端 stat 的大小等于该版本的预期文件长度。
+        id: writer-size/v3
+      - expect: 到达本阶段的 10 秒观察边界时，读端可读到v3 的完整预期数据。
+        id: reader-converged/v3
+      - expect: v3：整文件实际读取长度等于写入数据的长度。
+        id: reader-length/v3
+      - expect: v3：读端整文件内容与写入的预期版本一致。
+        id: reader-content/v3
+      - expect: v3：读端 stat 的大小等于本阶段预期文件长度。
+        id: reader-size/v3
+      - expect: v3：读端成功读取并 stat 到非目录文件，mtime 与写端记录的纳秒值相同。
+        id: reader-mtime/v3
 limitations:
   - 仅支持 final-consistency，发布后 10 秒边界验证最终状态。
   - 预热证明客户端读取了旧版，不证明实际命中了某个内部缓存层；不验证崩溃持久性。

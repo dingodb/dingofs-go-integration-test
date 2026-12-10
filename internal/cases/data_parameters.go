@@ -37,6 +37,8 @@ func parseDataSizeList(raw string) ([]int, error) {
 	return sizes, nil
 }
 
+var ioMatrixPatterns = [...]string{"sequential", "reverse", "random", "overlap"}
+
 // validateDataParameters checks executable inputs and backend limits before execution.
 func validateDataParameters(d CaseDefinition) (bool, error) {
 	if d.ID == "io.block_size_integrity_matrix" {
@@ -51,15 +53,20 @@ func validateDataParameters(d CaseDefinition) (bool, error) {
 		return true, nil
 	}
 	if d.ID == "io.random_sequential_pattern_matrix" {
-		if err := validateParameterKeys(d, "file_size", "patterns"); err != nil {
+		keys := []string{"file_size"}
+		// Older definitions spelled out the fixed matrix as an input.
+		if patterns, ok := d.Parameters["patterns"]; ok {
+			if patterns != strings.Join(ioMatrixPatterns[:], ",") {
+				return true, fmt.Errorf("invalid io patterns")
+			}
+			keys = append(keys, "patterns")
+		}
+		if err := validateParameterKeys(d, keys...); err != nil {
 			return true, err
 		}
 		sizes, err := parseIOMatrixSizes(d.Parameters["file_size"])
 		if err != nil || len(sizes) != 1 || sizes[0] <= 0 || sizes[0] > 64<<20 {
 			return true, fmt.Errorf("invalid io pattern file_size")
-		}
-		if d.Parameters["patterns"] != "sequential,reverse,random,overlap" {
-			return true, fmt.Errorf("invalid io patterns")
 		}
 		return true, nil
 	}

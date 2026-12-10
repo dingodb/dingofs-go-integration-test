@@ -35,19 +35,21 @@ const (
 )
 
 type Definition struct {
-	ID      string `json:"id"`
-	Name    string `json:"name,omitempty"`
-	Version int    `json:"version"`
-	SHA256  string `json:"sha256"`
+	ID             string `json:"id"`
+	Name           string `json:"name,omitempty"`
+	Version        int    `json:"version"`
+	SHA256         string `json:"sha256"`
+	ContractSHA256 string `json:"contract_sha256,omitempty"`
 }
 
 type Evidence struct {
-	Status     string `json:"status"`
-	Version    int    `json:"case_definition_version,omitempty"`
-	SHA256     string `json:"case_definition_sha256,omitempty"`
-	ReportPath string `json:"report_path"`
-	GroupID    string `json:"group_id,omitempty"`
-	RunID      string `json:"run_id,omitempty"`
+	Status         string `json:"status"`
+	Version        int    `json:"case_definition_version,omitempty"`
+	SHA256         string `json:"case_definition_sha256,omitempty"`
+	ContractSHA256 string `json:"case_contract_sha256,omitempty"`
+	ReportPath     string `json:"report_path"`
+	GroupID        string `json:"group_id,omitempty"`
+	RunID          string `json:"run_id,omitempty"`
 }
 
 type ScanIssue struct {
@@ -130,7 +132,7 @@ func Build(root string) (Ledger, error) {
 		if !isAcceptanceCase(testCase) {
 			continue
 		}
-		definition := Definition{ID: testCase.ID, Name: testCase.Definition.Name, Version: testCase.Definition.Version, SHA256: testCase.DefinitionDigest}
+		definition := Definition{ID: testCase.ID, Name: testCase.Definition.Name, Version: testCase.Definition.Version, SHA256: testCase.DefinitionDigest, ContractSHA256: testCase.ContractDigest}
 		status, reason := classify(definition, evidence[testCase.ID])
 		row := CaseRow{Definition: definition, Status: status, GapReason: reason, Risk: riskReasons(testCase.ID, testCase.Definition.Tags), FormalGroups: byCase[testCase.ID], Evidence: evidence[testCase.ID]}
 		sort.Slice(row.FormalGroups, func(i, j int) bool {
@@ -485,7 +487,11 @@ func renderMarkdown(l Ledger, source string, groups []string) string {
 				paths = append(paths, "`"+evidence.ReportPath+"`")
 			}
 		}
-		fmt.Fprintf(&b, "| `%s` | v%d `%s` | %s | %s | %s | %s | %s |\n", r.Definition.ID, r.Definition.Version, r.Definition.SHA256, r.Status, r.GapReason, strings.Join(r.Risk, ", "), strings.Join(refs, "<br>"), strings.Join(paths, "<br>"))
+		fingerprints := fmt.Sprintf("v%d `%s`", r.Definition.Version, r.Definition.SHA256)
+		if r.Definition.ContractSHA256 != "" {
+			fingerprints += "<br>契约 `" + r.Definition.ContractSHA256 + "`"
+		}
+		fmt.Fprintf(&b, "| `%s` | %s | %s | %s | %s | %s | %s |\n", r.Definition.ID, fingerprints, r.Status, r.GapReason, strings.Join(r.Risk, ", "), strings.Join(refs, "<br>"), strings.Join(paths, "<br>"))
 	}
 	if len(l.ScanIssues) > 0 {
 		b.WriteString("\n## 扫描问题\n\n")
@@ -499,7 +505,11 @@ func renderMarkdown(l Ledger, source string, groups []string) string {
 func catalogBytes(l Ledger) []byte {
 	var b strings.Builder
 	for _, r := range l.Cases {
-		fmt.Fprintf(&b, "%s\t%d\t%s\n", r.Definition.ID, r.Definition.Version, r.Definition.SHA256)
+		fmt.Fprintf(&b, "%s\t%d\t%s", r.Definition.ID, r.Definition.Version, r.Definition.SHA256)
+		if r.Definition.ContractSHA256 != "" {
+			fmt.Fprintf(&b, "\t%s", r.Definition.ContractSHA256)
+		}
+		b.WriteByte('\n')
 	}
 	return []byte(b.String())
 }
@@ -575,7 +585,7 @@ func atomicWrite(path string, data []byte) error {
 func classify(current Definition, evidence []Evidence) (CoverageStatus, GapReason) {
 	matching := make([]Evidence, 0, len(evidence))
 	for _, item := range evidence {
-		if item.Version == current.Version && item.SHA256 != "" && item.SHA256 == current.SHA256 {
+		if current.matches(item) {
 			matching = append(matching, item)
 		}
 	}
@@ -598,6 +608,20 @@ func classify(current Definition, evidence []Evidence) (CoverageStatus, GapReaso
 	return status, GapNone
 }
 
+func (d Definition) matches(e Evidence) bool {
+	if e.Version != d.Version || e.SHA256 == "" {
+		return false
+	}
+	if d.ContractSHA256 != "" {
+		if e.ContractSHA256 != "" {
+			return e.ContractSHA256 == d.ContractSHA256
+		}
+		prior, ok := preExpectDefinitions[d.ID]
+		return ok && e.SHA256 == prior.source && d.ContractSHA256 == prior.contract
+	}
+	return e.SHA256 == d.SHA256
+}
+
 type rawReport struct {
 	RunID             string `json:"RunID"`
 	EnvironmentSource struct {
@@ -605,11 +629,12 @@ type rawReport struct {
 	} `json:"environment_source"`
 	Environment map[string]string `json:"Environment"`
 	Cases       []struct {
-		ID      string `json:"ID"`
-		Status  string `json:"Status"`
-		Version int    `json:"case_definition_version"`
-		SHA256  string `json:"case_definition_sha256"`
-		GroupID string `json:"GroupID"`
+		ID             string `json:"ID"`
+		Status         string `json:"Status"`
+		Version        int    `json:"case_definition_version"`
+		SHA256         string `json:"case_definition_sha256"`
+		ContractSHA256 string `json:"case_contract_sha256"`
+		GroupID        string `json:"GroupID"`
 	} `json:"Cases"`
 }
 
@@ -657,7 +682,7 @@ func scanReports(root string) (map[string][]Evidence, []ScanIssue, error) {
 				issues = append(issues, ScanIssue{Path: filepath.ToSlash(rel), Error: "case result has empty ID"})
 				continue
 			}
-			out[item.ID] = append(out[item.ID], Evidence{Status: item.Status, Version: item.Version, SHA256: item.SHA256, ReportPath: filepath.ToSlash(rel), GroupID: item.GroupID, RunID: report.RunID})
+			out[item.ID] = append(out[item.ID], Evidence{Status: item.Status, Version: item.Version, SHA256: item.SHA256, ContractSHA256: item.ContractSHA256, ReportPath: filepath.ToSlash(rel), GroupID: item.GroupID, RunID: report.RunID})
 		}
 	}
 	return out, issues, nil

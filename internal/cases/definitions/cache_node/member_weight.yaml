@@ -8,19 +8,29 @@ tags: [cache-node, isolated, lifecycle]
 steps:
   - id: initial-empty
     description: 确认测试组初始没有成员。
-    checks: [initial-empty]
+    checks:
+      - expect: "启动前缓存组的成员数为 0。"
+        id: initial-empty
   - id: initial-online
     description: 启动成员并确认注册在线。
-    checks: [initial-online]
+    checks:
+      - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
+        id: initial-online
   - id: weight-50
     description: 设置权重为 50 并查询验证。
-    checks: [weight-50]
+    checks:
+      - expect: "member1 仍在组内且在线，观测到的权重为 50。"
+        id: weight-50
   - id: weight-200
     description: 设置权重为 200 并查询验证。
-    checks: [weight-200]
+    checks:
+      - expect: "member1 仍在组内且在线，观测到的权重为 200。"
+        id: weight-200
   - id: weight-restored
     description: 恢复本用例最初观测到的权重。
-    checks: [weight-restored]
+    checks:
+      - expect: "member1 仍在组内且在线，权重与修改前记录的值相同。"
+        id: weight-restored
 limitations:
   - 不验证客户端读写或回源行为。
   - 状态契约为 online=1、offline=3；不适配未知服务端状态语义。

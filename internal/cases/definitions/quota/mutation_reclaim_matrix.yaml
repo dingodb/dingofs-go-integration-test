@@ -6,5 +6,16 @@ category: filesystem-function
 run_level: regression
 tags: [quota, reclaim]
 parameters: {}
-steps: [{id: quota, description: 验证配额回收。, checks: [limit-set, accounted, reclaimed, restored]}]
+steps:
+  - id: quota
+    description: 验证配额回收。
+    checks:
+      - expect: 控制器返回的配额路径与设置的目录路径相同。
+        id: limit-set
+      - expect: 目标目录的已用字节数至少为 1024，已用 inode 数至少为 1。
+        id: accounted
+      - expect: 删除文件后，目标目录的已用字节数和已用 inode 数均低于删除前。
+        id: reclaimed
+      - expect: 清除本用例设置的配额成功。
+        id: restored
 limitations: [需要独占可变测试文件系统。]

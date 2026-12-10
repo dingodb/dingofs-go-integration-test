@@ -54,6 +54,9 @@ func ParseDefinition(name string, data []byte) (CaseDefinition, error) {
 // Check the schema before decoding: yaml.v3 otherwise coerces floats to
 // integers and numbers/booleans to strings, weakening the static contract.
 func validateYAMLType(node *yaml.Node, typ reflect.Type, path string) error {
+	if typ == reflect.TypeFor[yamlCheck]() && node.Kind == yaml.ScalarNode {
+		typ = reflect.TypeFor[string]()
+	}
 	kind, tag := yaml.ScalarNode, ""
 	switch typ.Kind() {
 	case reflect.Struct, reflect.Map:
@@ -81,6 +84,9 @@ func validateYAMLType(node *yaml.Node, typ reflect.Type, path string) error {
 			if name != "-" {
 				fields[name] = field.Type
 			}
+		}
+		if typ == reflect.TypeFor[StepDefinition]() {
+			fields["checks"] = reflect.TypeFor[[]yamlCheck]()
 		}
 		for i := 0; i < len(node.Content); i += 2 {
 			key := node.Content[i]
@@ -158,9 +164,6 @@ func ValidateDefinition(d CaseDefinition) error {
 	if !contains([]string{"smoke", "regression", "nightly"}, d.RunLevel) {
 		return fmt.Errorf("unsupported run_level %q", d.RunLevel)
 	}
-	if len(d.Tags) == 0 {
-		return fmt.Errorf("at least one tag is required")
-	}
 	seenTags := map[string]bool{}
 	for _, tag := range d.Tags {
 		if !tokenID.MatchString(tag) || seenTags[tag] {
@@ -201,9 +204,6 @@ func ValidateDefinition(d CaseDefinition) error {
 			}
 			checks[check] = true
 		}
-	}
-	if len(d.Limitations) == 0 {
-		return fmt.Errorf("at least one limitation is required")
 	}
 	for _, limitation := range d.Limitations {
 		if strings.TrimSpace(limitation) == "" {

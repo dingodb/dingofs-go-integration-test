@@ -10,5 +10,11 @@ parameters: {}
 steps:
   - id: observe
     description: 跨越时间分辨率后验证元数据。
-    checks: [same-inode, mtime-forward, size-visible]
+    checks:
+      - expect: 修改后观察到的 inode 编号与修改前相同。
+        id: same-inode
+      - expect: 写入后的 mtime 严格大于写入前的值。
+        id: mtime-forward
+      - expect: 读端 stat 得到的文件大小为 11 字节。
+        id: size-visible
 limitations: [不测故障恢复。]

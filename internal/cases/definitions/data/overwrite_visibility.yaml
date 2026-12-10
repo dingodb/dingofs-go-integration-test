@@ -10,11 +10,31 @@ parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: version-one
     description: 发布 v1 后，读端在 10 秒内轮询，读回的长度和完整内容与 v1 匹配时才开始覆盖。
-    checks: [write-complete/v1, reader-converged/v1, reader-length/v1, reader-content/v1]
+    checks:
+      - expect: v1：实际写入字节数等于提交的全部数据长度。
+        id: write-complete/v1
+      - expect: 写入 v1 后 10 秒内至少一次读到完整且匹配的 v1。
+        id: reader-converged/v1
+      - expect: v1：整文件实际读取长度等于写入数据的长度。
+        id: reader-length/v1
+      - expect: v1：读端整文件内容与写入的预期版本一致。
+        id: reader-content/v1
   - id: version-two
     description: 覆盖成功后等待 10 秒。读端须读到 version_size 字节，完整内容须与 v2 一致。
-    checks: [write-complete/v2, reader-converged/v2, reader-length/v2, reader-content/v2]
+    checks:
+      - expect: v2：实际写入字节数等于提交的全部数据长度。
+        id: write-complete/v2
+      - expect: 到达本阶段的 10 秒观察边界时，读端可读到v2 的完整预期数据。
+        id: reader-converged/v2
+      - expect: v2：整文件实际读取长度等于写入数据的长度。
+        id: reader-length/v2
+      - expect: v2：读端整文件内容与写入的预期版本一致。
+        id: reader-content/v2
   - id: cleanup
     description: 删除成功后等待 10 秒，读端须确认原路径已不存在。
-    checks: [reader-delete-converged, reader-deleted]
+    checks:
+      - expect: 删除成功后到达 10 秒边界时，读端查不到原路径。
+        id: reader-delete-converged
+      - expect: 读端检查原路径，结果为不存在。
+        id: reader-deleted
 limitations: [不覆盖并发读写或客户端故障。]

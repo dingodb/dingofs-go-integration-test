@@ -9,11 +9,25 @@ parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: write-and-warmup
     description: 写入并预热确定性内容。
-    checks: [write-complete, warm-length, warm-content]
+    checks:
+      - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
+        id: write-complete
+      - expect: "预热读取返回的字节数等于写入载荷长度。"
+        id: warm-length
+      - expect: "预热读取得到的完整内容与写入载荷逐字节一致。"
+        id: warm-content
   - id: measure
     description: 在计数器静默后直接读取，核对完整内容与长度，要求远程读取字节和命中增加，miss 与本地加载不增加。
-    checks: [read-length, read-content, cache-path]
+    checks:
+      - expect: "直接读取返回的字节数等于写入载荷长度。"
+        id: read-length
+      - expect: "直接读取得到的完整内容与写入载荷逐字节一致。"
+        id: read-content
+      - expect: "直接读取期间远程读取字节和客户端命中次数均增加，未命中次数和本地加载字节均无增量。"
+        id: cache-path
   - id: cleanup
     description: 删除文件并确认不存在。
-    checks: [deleted]
+    checks:
+      - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
+        id: deleted
 limitations: [客户端指标不能证明缓存服务端从未回源。]

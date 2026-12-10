@@ -10,18 +10,54 @@ parameters: {filename: payload, version_size: 4KiB}
 steps:
   - id: create
     description: 同步创建
-    checks: [create-published, created-stat, created-content, created-directory]
+    checks:
+      - expect: 创建并同步文件成功。
+        id: create-published
+      - expect: 创建后两端 stat 大小等于预期长度，权限位和 inode 相同，读端确认是非目录文件。
+        id: created-stat
+      - expect: 创建后读端文件内容与本阶段预期数据逐字节一致。
+        id: created-content
+      - expect: 创建后读端目录清单包含当前文件名。
+        id: created-directory
   - id: overwrite
     after: create
     description: 同步覆盖
-    checks: [overwrite-published, overwritten-stat, overwritten-content, overwritten-directory]
+    checks:
+      - expect: 覆盖并同步文件成功。
+        id: overwrite-published
+      - expect: 覆盖后两端 stat 大小等于预期长度，权限位和 inode 相同，读端确认是非目录文件。
+        id: overwritten-stat
+      - expect: 覆盖后读端文件内容与本阶段预期数据逐字节一致。
+        id: overwritten-content
+      - expect: 覆盖后读端目录清单包含当前文件名。
+        id: overwritten-directory
   - id: truncate
     after: overwrite
     description: 同步截断
-    checks: [truncate-published, truncated-stat, truncated-content, truncated-directory]
+    checks:
+      - expect: 将文件截短到原长度的一半并同步成功。
+        id: truncate-published
+      - expect: 截断后两端 stat 大小等于预期长度，权限位和 inode 相同，读端确认是非目录文件。
+        id: truncated-stat
+      - expect: 截断后读端文件内容与本阶段预期数据逐字节一致。
+        id: truncated-content
+      - expect: 截断后读端目录清单包含当前文件名。
+        id: truncated-directory
   - id: rename
     after: truncate
     description: 改名后核对旧名和新名
-    checks: [rename-published, old-path-enoent, renamed-stat, renamed-content, renamed-directory, directory-renamed]
+    checks:
+      - expect: 写端改名操作返回成功。
+        id: rename-published
+      - expect: 改名后读端首次 stat 旧路径返回 ENOENT。
+        id: old-path-enoent
+      - expect: 改名后两端 stat 大小等于预期长度，权限位和 inode 相同，读端确认是非目录文件。
+        id: renamed-stat
+      - expect: 改名后读端文件内容与本阶段预期数据逐字节一致。
+        id: renamed-content
+      - expect: 改名后读端目录清单包含当前文件名。
+        id: renamed-directory
+      - expect: 读端目录清单包含新名且不含旧名。
+        id: directory-renamed
 limitations:
   - 只覆盖正常完成的串行操作；不注入故障。

@@ -9,13 +9,19 @@ steps:
   - id: initial-empty
     actor: cache
     description: 确认隔离缓存组初始为空。
-    checks: [initial-empty]
+    checks:
+      - expect: "启动前缓存组的成员数为 0。"
+        id: initial-empty
   - id: initial-online
     actor: cache
     description: 启动缓存成员并确认在线。
-    checks: [initial-online]
+    checks:
+      - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
+        id: initial-online
   - id: disk-layout
     actor: cache
     description: 验证两个不同的受管缓存目录及其稳定索引。
-    checks: [two-cache-directories]
+    checks:
+      - expect: "member1 的目录配置恰有两项，索引依次为 0 和 1，路径均非空且互不相同。"
+        id: two-cache-directories
 limitations: [不验证目录状态、客户端 IO 放置或容量分布；逐目录状态由 multi_dir_independent_status 覆盖。]

@@ -12,9 +12,9 @@ func TestIOPatternFinalBoundary(t *testing.T) {
 	var observations []report.VisibilityObservation
 	c := &CaseContext{Client: f, ReaderBoundary: f, ConsistencyContract: "final-consistency", ConsistencyWindow: 5 * time.Millisecond, Observations: &observations}
 	start := time.Now()
-	_, ok, err := ioPatternRoundtrip(context.Background(), c, "final", 4096, "sequential")
-	if err != nil || !ok {
-		t.Fatalf("ok=%v err=%v", ok, err)
+	result, err := ioPatternRoundtrip(context.Background(), c, "final", 4096, "sequential")
+	if err != nil || !result.matches(4096) {
+		t.Fatalf("readback=%+v err=%v", result, err)
 	}
 	if time.Since(start) < c.ConsistencyWindow || len(observations) != 1 {
 		t.Fatal("missing final boundary")

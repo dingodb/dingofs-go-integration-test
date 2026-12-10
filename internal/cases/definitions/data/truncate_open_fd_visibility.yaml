@@ -10,5 +10,9 @@ parameters: {filename: payload}
 steps:
   - id: observe
     description: 读端打开内容为 abcdefgh 的文件，写端将其截断至 3 字节。到达观察边界时，从原句柄读取的完整内容须为 abc，对该句柄执行 stat 得到的大小须为 3 字节。
-    checks: [truncated-content, truncated-size]
+    checks:
+      - expect: 从截断前打开的句柄读回的完整内容为 abc。
+        id: truncated-content
+      - expect: 对原句柄查询得到的大小为 3 字节。
+        id: truncated-size
 limitations: [不覆盖故障注入。]

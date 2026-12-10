@@ -17,22 +17,102 @@ steps:
   - id: publish
     boundary: all-six-files-fsynced-and-closed
     description: 三个 A 文件分别用 B/C/D 在三个 offset 定位覆盖 overwrite_size 字节，三个 Q/R/S 文件分别截断到三个目标长度；每次变更 fsync+close。
-    checks: [writer-published]
+    checks:
+      - expect: 三个定位覆盖和三个截断文件均已按指定偏移及长度完成同步变更。
+        id: writer-published
   - id: baseline
     after: publish
     boundary: original-mount-verified
     description: 10 秒内等待六文件尺寸可见，再各读取一次完整 SHA-256，核对覆盖前后字节或截断尾字节与 EOF。
-    checks: [baseline-converged, baseline-overwrite-minus-1-size, baseline-overwrite-minus-1-digest, baseline-overwrite-minus-1-guard, baseline-overwrite-exact-size, baseline-overwrite-exact-digest, baseline-overwrite-exact-guard, baseline-overwrite-plus-1-size, baseline-overwrite-plus-1-digest, baseline-overwrite-plus-1-guard, baseline-truncate-minus-1-size, baseline-truncate-minus-1-digest, baseline-truncate-minus-1-guard, baseline-truncate-exact-size, baseline-truncate-exact-digest, baseline-truncate-exact-guard, baseline-truncate-plus-1-size, baseline-truncate-plus-1-digest, baseline-truncate-plus-1-guard]
+    checks:
+      - expect: 在原挂载的观察边界，六个文件的大小均与清单相符。
+        id: baseline-converged
+      - expect: 原挂载上边界前 1 字节覆盖文件：stat 大小等于此文件在清单中的预期字节数。
+        id: baseline-overwrite-minus-1-size
+      - expect: 原挂载上边界前 1 字节覆盖文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: baseline-overwrite-minus-1-digest
+      - expect: 原挂载上边界前 1 字节覆盖文件：覆盖段内全为新字节，紧邻的左右各 1 字节仍为原值。
+        id: baseline-overwrite-minus-1-guard
+      - expect: 原挂载上边界处覆盖文件：stat 大小等于此文件在清单中的预期字节数。
+        id: baseline-overwrite-exact-size
+      - expect: 原挂载上边界处覆盖文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: baseline-overwrite-exact-digest
+      - expect: 原挂载上边界处覆盖文件：覆盖段内全为新字节，紧邻的左右各 1 字节仍为原值。
+        id: baseline-overwrite-exact-guard
+      - expect: 原挂载上边界后 1 字节覆盖文件：stat 大小等于此文件在清单中的预期字节数。
+        id: baseline-overwrite-plus-1-size
+      - expect: 原挂载上边界后 1 字节覆盖文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: baseline-overwrite-plus-1-digest
+      - expect: 原挂载上边界后 1 字节覆盖文件：覆盖段内全为新字节，紧邻的左右各 1 字节仍为原值。
+        id: baseline-overwrite-plus-1-guard
+      - expect: 原挂载上边界前 1 字节截断文件：stat 大小等于此文件在清单中的预期字节数。
+        id: baseline-truncate-minus-1-size
+      - expect: 原挂载上边界前 1 字节截断文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: baseline-truncate-minus-1-digest
+      - expect: 原挂载上边界前 1 字节截断文件：最后一个保留字节等于原值，从截断位置读取 1 字节返回空。
+        id: baseline-truncate-minus-1-guard
+      - expect: 原挂载上边界处截断文件：stat 大小等于此文件在清单中的预期字节数。
+        id: baseline-truncate-exact-size
+      - expect: 原挂载上边界处截断文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: baseline-truncate-exact-digest
+      - expect: 原挂载上边界处截断文件：最后一个保留字节等于原值，从截断位置读取 1 字节返回空。
+        id: baseline-truncate-exact-guard
+      - expect: 原挂载上边界后 1 字节截断文件：stat 大小等于此文件在清单中的预期字节数。
+        id: baseline-truncate-plus-1-size
+      - expect: 原挂载上边界后 1 字节截断文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: baseline-truncate-plus-1-digest
+      - expect: 原挂载上边界后 1 字节截断文件：最后一个保留字节等于原值，从截断位置读取 1 字节返回空。
+        id: baseline-truncate-plus-1-guard
   - id: remount
     after: baseline
     boundary: managed-clients-restarted
     description: 写入并同步 .owner，按六文件摘要 manifest 接管保留目录，重启本组 writer 和 reader 客户端，并由 runner 验证两端进程与挂载身份受控更新。
-    checks: [client-restarted]
+    checks:
+      - expect: 本组受控重启完成，重挂载回调确认客户端已替换。
+        id: client-restarted
   - id: verify-new-mount
     after: remount
     boundary: new-mount-verified
     description: 新挂载再校验六文件尺寸、完整摘要、guard 与 EOF，随后由 runner 按接管的所有权完成清理并检查清理结果。
-    checks: [remount-converged, remount-overwrite-minus-1-size, remount-overwrite-minus-1-digest, remount-overwrite-minus-1-guard, remount-overwrite-exact-size, remount-overwrite-exact-digest, remount-overwrite-exact-guard, remount-overwrite-plus-1-size, remount-overwrite-plus-1-digest, remount-overwrite-plus-1-guard, remount-truncate-minus-1-size, remount-truncate-minus-1-digest, remount-truncate-minus-1-guard, remount-truncate-exact-size, remount-truncate-exact-digest, remount-truncate-exact-guard, remount-truncate-plus-1-size, remount-truncate-plus-1-digest, remount-truncate-plus-1-guard]
+    checks:
+      - expect: 新挂载读端在观察边界能核验六个文件的预期状态。
+        id: remount-converged
+      - expect: 重挂载后边界前 1 字节覆盖文件：stat 大小等于此文件在清单中的预期字节数。
+        id: remount-overwrite-minus-1-size
+      - expect: 重挂载后边界前 1 字节覆盖文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: remount-overwrite-minus-1-digest
+      - expect: 重挂载后边界前 1 字节覆盖文件：覆盖段内全为新字节，紧邻的左右各 1 字节仍为原值。
+        id: remount-overwrite-minus-1-guard
+      - expect: 重挂载后边界处覆盖文件：stat 大小等于此文件在清单中的预期字节数。
+        id: remount-overwrite-exact-size
+      - expect: 重挂载后边界处覆盖文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: remount-overwrite-exact-digest
+      - expect: 重挂载后边界处覆盖文件：覆盖段内全为新字节，紧邻的左右各 1 字节仍为原值。
+        id: remount-overwrite-exact-guard
+      - expect: 重挂载后边界后 1 字节覆盖文件：stat 大小等于此文件在清单中的预期字节数。
+        id: remount-overwrite-plus-1-size
+      - expect: 重挂载后边界后 1 字节覆盖文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: remount-overwrite-plus-1-digest
+      - expect: 重挂载后边界后 1 字节覆盖文件：覆盖段内全为新字节，紧邻的左右各 1 字节仍为原值。
+        id: remount-overwrite-plus-1-guard
+      - expect: 重挂载后边界前 1 字节截断文件：stat 大小等于此文件在清单中的预期字节数。
+        id: remount-truncate-minus-1-size
+      - expect: 重挂载后边界前 1 字节截断文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: remount-truncate-minus-1-digest
+      - expect: 重挂载后边界前 1 字节截断文件：最后一个保留字节等于原值，从截断位置读取 1 字节返回空。
+        id: remount-truncate-minus-1-guard
+      - expect: 重挂载后边界处截断文件：stat 大小等于此文件在清单中的预期字节数。
+        id: remount-truncate-exact-size
+      - expect: 重挂载后边界处截断文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: remount-truncate-exact-digest
+      - expect: 重挂载后边界处截断文件：最后一个保留字节等于原值，从截断位置读取 1 字节返回空。
+        id: remount-truncate-exact-guard
+      - expect: 重挂载后边界后 1 字节截断文件：stat 大小等于此文件在清单中的预期字节数。
+        id: remount-truncate-plus-1-size
+      - expect: 重挂载后边界后 1 字节截断文件：整文件 SHA-256 和实际读取长度均与清单一致。
+        id: remount-truncate-plus-1-digest
+      - expect: 重挂载后边界后 1 字节截断文件：最后一个保留字节等于原值，从截断位置读取 1 字节返回空。
+        id: remount-truncate-plus-1-guard
 limitations:
   - 只支持 Managed 生命周期的无本地缓存、无远程缓存、无 writeback 双客户端组。
   - 不覆盖并发写、稀疏写、断电或服务端故障。

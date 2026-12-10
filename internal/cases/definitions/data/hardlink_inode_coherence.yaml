@@ -10,11 +10,29 @@ parameters: {version_size: 4KiB}
 steps:
   - id: publish
     description: 写端写入预期内容，记录 source 的 inode，再创建硬链接 alias。
-    checks: [source-published, link-created]
+    checks:
+      - expect: 源文件写入成功且返回的字节数等于完整负载长度。
+        id: source-published
+      - expect: 创建链接的操作成功返回。
+        id: link-created
   - id: verify
     description: 创建链接满 10 秒后，读端检查两个名称均指向写端记录的非零 inode，链接计数均为 2，从 alias 读回的内容须与原文件一致。
-    checks: [same-inode, nlink-two, alias-content]
+    checks:
+      - expect: 读端查到源路径及别名的 inode 均等于写端记录的非零 inode。
+        id: same-inode
+      - expect: 源路径与别名的硬链接数均为 2。
+        id: nlink-two
+      - expect: 从别名读出的全部字节等于源文件数据。
+        id: alias-content
   - id: unlink
     description: 写端删除 source。满 10 秒后，读端查询 source 须返回 ENOENT，alias 仍须指向原 inode，链接计数须为 1，读回内容须与原文件一致。
-    checks: [source-absent, remaining-inode, remaining-nlink, remaining-link]
+    checks:
+      - expect: 移除源路径后查询它返回 ENOENT。
+        id: source-absent
+      - expect: 剩余硬链接的 inode 等于源文件原 inode。
+        id: remaining-inode
+      - expect: 剩余硬链接的链接数为 1。
+        id: remaining-nlink
+      - expect: 从剩余硬链接读回的全部字节等于源文件原内容。
+        id: remaining-link
 limitations: [不覆盖并发 unlink。]

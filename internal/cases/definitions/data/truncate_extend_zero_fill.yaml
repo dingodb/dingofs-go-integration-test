@@ -10,11 +10,37 @@ parameters: {filename: payload, initial_size: 1MiB, extended_size: 8MiB}
 steps:
   - id: baseline
     description: 写端写入 initial_size 字节。读端在基线边界核对读取长度和完整内容。
-    checks: [write-complete, reader-baseline-converged, reader-baseline-length, reader-baseline-content]
+    checks:
+      - expect: 实际写入字节数等于提交的全部数据长度。
+        id: write-complete
+      - expect: 读端在初始写入后的 10 秒边界读到完整初始内容。
+        id: reader-baseline-converged
+      - expect: 读端读取初始文件得到 initial_size 字节。
+        id: reader-baseline-length
+      - expect: 读端读取的全部初始字节与写端负载相同。
+        id: reader-baseline-content
   - id: extend
     description: 写端将文件扩展至 extended_size 字节。读端在边界完整读取并执行 stat，读取长度和文件大小均须为 extended_size 字节。前 initial_size 字节须与原内容一致，其余字节须全部为零。
-    checks: [extend-complete, reader-extend-converged, reader-extended-exists, reader-extended-size, reader-extended-length, reader-extended-prefix, reader-extended-zero-fill]
+    checks:
+      - expect: 写端扩展到 extended_size 字节的操作返回 errno 0。
+        id: extend-complete
+      - expect: 扩展成功后的 10 秒边界，读端看见完整的扩展后文件。
+        id: reader-extend-converged
+      - expect: 对扩展后的路径读取和 stat 均成功，目标不是目录。
+        id: reader-extended-exists
+      - expect: 读端 stat 的文件大小等于 extended_size。
+        id: reader-extended-size
+      - expect: 读端的整文件读取返回 extended_size 字节。
+        id: reader-extended-length
+      - expect: 扩展前的 initial_size 字节与原始数据逐字节相同。
+        id: reader-extended-prefix
+      - expect: 从原 EOF 到扩展后 EOF 的全部新增字节均为零。
+        id: reader-extended-zero-fill
   - id: cleanup
     description: 读端在删除后的边界确认原路径已消失。
-    checks: [reader-delete-converged, reader-deleted]
+    checks:
+      - expect: 删除成功后到达 10 秒边界时，读端查不到原路径。
+        id: reader-delete-converged
+      - expect: 读端检查原路径，结果为不存在。
+        id: reader-deleted
 limitations: [不覆盖稀疏块分配或扩展期间的并发读取。]

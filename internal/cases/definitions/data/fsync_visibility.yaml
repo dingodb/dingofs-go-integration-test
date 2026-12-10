@@ -11,12 +11,20 @@ steps:
   - id: sync-open
     boundary: fsync-returned-fd-open
     description: 创建 filename 指定的文件，写入完整 version_size 字节，执行 fsync 且保持 FD 打开。
-    checks: [fsync-write-complete]
+    checks:
+      - expect: 写端 fsync 成功，返回的写入字节数等于 version_size。
+        id: fsync-write-complete
   - id: reader-open
     after: sync-open
     boundary: reader-open-complete
     description: 从写端 fsync 成功返回开始计时。到达 10 秒边界时，独立读端打开文件一次并完整读取。读取长度须为 version_size 字节，内容须与写入数据一致。读端核验结束后，写端关闭句柄。
-    checks: [reader-converged, reader-length, reader-content]
+    checks:
+      - expect: 到达本阶段的 10 秒观察边界时，读端可读到完整预期数据。
+        id: reader-converged
+      - expect: 整文件实际读取长度等于写入数据的长度。
+        id: reader-length
+      - expect: 读端整文件内容与写入的预期版本一致。
+        id: reader-content
 limitations:
   - 仅证明 fsync 后跨客户端可见性；不证明客户端重挂载或服务故障后的持久性。
   - 最终一致性判定仅使用 10 秒边界的这一次读取。

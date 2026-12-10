@@ -9,5 +9,25 @@ parameters: {}
 steps:
   - id: mutate
     description: 创建 user.alpha、user.middle、user.omega，分别写入 a、b、c，列举结果须与三个键一致。将 middle 替换为 updated，读回三个值须为 a、updated、c。删除 alpha 后，读取该键须返回 ENODATA，列举须仅余 middle 和 omega，值分别为 updated 和 c。
-    checks: [file-created, keys-created, keys-listed, middle-updated, alpha-unchanged, omega-unchanged, edge-removed, final-list, final-middle, final-omega]
+    checks:
+      - expect: 创建用于扩展属性检查的文件成功。
+        id: file-created
+      - expect: 成功创建 alpha、middle 和 omega 三个用户扩展属性。
+        id: keys-created
+      - expect: 列出的属性名依次为 user.alpha、user.middle 和 user.omega。
+        id: keys-listed
+      - expect: user.middle 的值等于 updated。
+        id: middle-updated
+      - expect: user.alpha 的值仍为 a。
+        id: alpha-unchanged
+      - expect: user.omega 的值仍为 c。
+        id: omega-unchanged
+      - expect: 删除 user.alpha 后读取它返回 ENODATA。
+        id: edge-removed
+      - expect: 最终列出的属性名依次为 user.middle 和 user.omega。
+        id: final-list
+      - expect: user.middle 的值等于 updated。
+        id: final-middle
+      - expect: user.omega 的值仍为 c。
+        id: final-omega
 limitations: [仅覆盖 user 命名空间。]

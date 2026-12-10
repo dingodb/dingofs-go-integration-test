@@ -11,22 +11,40 @@ steps:
   - id: publish
     boundary: fsync-and-close-returned
     description: 写入完整 version_size 字节，执行 fsync，关闭写端 FD。
-    checks: [fsync-write-complete, writer-closed]
+    checks:
+      - expect: 写端 fsync 成功，返回的写入字节数等于 version_size。
+        id: fsync-write-complete
+      - expect: 写端成功释放已同步的数据文件句柄。
+        id: writer-closed
   - id: baseline
     after: publish
     boundary: original-mount-read-complete
     description: 从写端关闭文件成功返回开始计时。原挂载的读端在 10 秒边界核对完整读取长度和内容。
-    checks: [baseline-converged, baseline-length, baseline-content]
+    checks:
+      - expect: 原读端在关闭文件后的 10 秒边界读到已同步的数据。
+        id: baseline-converged
+      - expect: 原挂载上读得的字节数等于已同步版本长度。
+        id: baseline-length
+      - expect: 原挂载上读得的整文件内容等于写端同步的数据。
+        id: baseline-content
   - id: remount
     after: baseline
     boundary: managed-clients-restarted
     description: 关闭 helper，保留隔离目录；停止并重新启动本组两端客户端，校验新进程与挂载身份。
-    checks: [client-restarted]
+    checks:
+      - expect: 本组受控重启完成，重挂载回调确认客户端已替换。
+        id: client-restarted
   - id: verify-new-mount
     after: remount
     boundary: new-mount-read-complete
     description: 重挂载完成并取得新读端后重新计时。到达 10 秒边界时，新读端打开原文件，核对完整长度和内容。完成后按所有权证据清理保留目录。
-    checks: [remount-read-within-window, remount-length, remount-content]
+    checks:
+      - expect: 取得新挂载读端后的 10 秒边界，读端能读到已同步的数据。
+        id: remount-read-within-window
+      - expect: 新挂载读端实际读得的字节数等于已同步版本长度。
+        id: remount-length
+      - expect: 新挂载读端读得的全部字节等于重启前同步的数据。
+        id: remount-content
 limitations:
   - 只支持 Managed 双客户端组；不操作 Attached 外部客户端。
   - 不覆盖服务节点故障、S3 故障或未确认写入的恢复语义。

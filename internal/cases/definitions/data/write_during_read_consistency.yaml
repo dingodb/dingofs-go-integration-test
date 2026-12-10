@@ -10,5 +10,9 @@ parameters: {filename: payload, version_size: 4MiB}
 steps:
   - id: observe
     description: 打开旧版本句柄并预读；覆盖发布后记录旧句柄观察，随后关闭并重新打开，从偏移 0 完整读取新版。
-    checks: [reopen-length, reopen-content]
+    checks:
+      - expect: 重新打开路径后，读得的字节数等于新版本长度。
+        id: reopen-length
+      - expect: 重新打开路径后读出的全部字节等于新版本内容。
+        id: reopen-content
 limitations: [不覆盖故障注入。]

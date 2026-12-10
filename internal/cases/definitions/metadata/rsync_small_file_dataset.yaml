@@ -9,5 +9,7 @@ tags: [multi-client, metadata, manifest, rsync, small-files]
 steps:
   - id: dataset
     description: 导入数据集后比较读端与独立生成的预期清单。
-    checks: [dataset-manifest]
+    checks:
+      - expect: 读端生成的目录树清单与该阶段独立生成的预期清单逐项一致。
+        id: dataset-manifest
 limitations: [执行节点需要 Python 3.9+，写端需要 rsync。]

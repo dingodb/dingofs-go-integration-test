@@ -10,10 +10,22 @@ parameters: {filename: payload, version_size: 4KiB}
 steps:
   - id: baseline
     description: 建立并预热旧版
-    checks: [baseline-published, baseline-visible]
+    checks:
+      - expect: 写端成功同步发布旧版本作为基线。
+        id: baseline-published
+      - expect: 读端在边界核验旧版本的整文件摘要、长度、大小及 EOF。
+        id: baseline-visible
   - id: publish
     after: baseline
     description: 同步临时文件后改名替换
-    checks: [temporary-fsynced, rename-published, first-open-new, temporary-absent]
+    checks:
+      - expect: 新版本已写入临时文件，fsync 和关闭均成功。
+        id: temporary-fsynced
+      - expect: 写端成功将临时文件改名并替换目标路径。
+        id: rename-published
+      - expect: 替换后的 10 秒边界，从目标路径读到新版本的预期摘要、长度、大小及 EOF。
+        id: first-open-new
+      - expect: 改名后查询临时路径，结果为不存在。
+        id: temporary-absent
 limitations:
   - 只覆盖正常完成的串行操作；不注入故障。

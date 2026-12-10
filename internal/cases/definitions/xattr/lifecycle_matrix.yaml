@@ -9,5 +9,19 @@ parameters: {}
 steps:
   - id: lifecycle
     description: 以创建模式写入 one 并读回，以替换模式写入 two 并读回，两次值均须与写入值完全相同。属性列表须包含 user.lifecycle，删除后读取须返回 ENODATA。
-    checks: [file-created, create, create-visible, replace, replace-visible, listed, removed]
+    checks:
+      - expect: 创建用于扩展属性检查的文件成功。
+        id: file-created
+      - expect: 以创建模式设置新扩展属性成功。
+        id: create
+      - expect: 创建后读回的属性值等于 one。
+        id: create-visible
+      - expect: 以替换模式更新已有扩展属性成功。
+        id: replace
+      - expect: 替换后读回的属性值等于 two。
+        id: replace-visible
+      - expect: 属性列表中包含本次创建并替换的键。
+        id: listed
+      - expect: 删除后读取该扩展属性返回 ENODATA。
+        id: removed
 limitations: [仅覆盖 user 命名空间。]

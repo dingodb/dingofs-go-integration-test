@@ -6,5 +6,16 @@ category: filesystem-function
 run_level: regression
 tags: [trash, restore]
 parameters: {}
-steps: [{id: restore, description: 删除、列举并恢复。, checks: [created, listed, restored, entry-gone]}]
+steps:
+  - id: restore
+    description: 删除、列举并恢复。
+    checks:
+      - expect: 待回收的文件创建成功。
+        id: created
+      - expect: 查询回收站得到恰好一条匹配记录。
+        id: listed
+      - expect: 恢复后从原路径读出的文件内容与删除前完全一致。
+        id: restored
+      - expect: 恢复后再次查询回收站，匹配记录为零。
+        id: entry-gone
 limitations: [需要独占可变测试文件系统。]

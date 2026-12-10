@@ -9,13 +9,25 @@ steps:
   - id: initial-empty
     actor: cache
     description: 确认隔离缓存组初始为空。
-    checks: [initial-empty]
+    checks:
+      - expect: "启动前缓存组的成员数为 0。"
+        id: initial-empty
   - id: initial-online
     actor: cache
     description: 启动使用隔离磁盘夹具的缓存成员并确认在线。
-    checks: [initial-online]
+    checks:
+      - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
+        id: initial-online
   - id: threshold-observation
     actor: cache
     description: 验证夹具空闲率、cache_full、高使用率停止标记和 90.00 水位标记。
-    checks: [fixture-below-threshold, disk-0-full, high-usage-stop, threshold-marker]
+    checks:
+      - expect: "member1 的测试盘大小为 500 MiB，设备号非零，实测可用空间比例大于等于零且低于 10%。"
+        id: fixture-below-threshold
+      - expect: "member1 的磁盘 0 上报 cache_full 为 1。"
+        id: disk-0-full
+      - expect: "member1 的缓存日志包含 stop(cache=Y。"
+        id: high-usage-stop
+      - expect: "member1 的缓存日志中出现字面值 90.00。"
+        id: threshold-marker
 limitations: [要求本机 loop、ext4、mount 权限及 cache.disk-fixture 能力；不验证客户端 IO 降级。]

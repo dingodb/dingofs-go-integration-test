@@ -9,19 +9,29 @@ parameters: {filename: payload, version_size: 4MiB, shrink_size: 1MiB, iteration
 steps:
   - id: initial
     description: 同步写入初始版本并由热读端10 秒边界打开。
-    checks: [initial-published]
+    checks:
+      - expect: 写端成功同步写入并关闭初始版本。
+        id: initial-published
   - id: generations
     after: initial
     description: 严格串行执行 50 代版本转换；每代由热读端10 秒边界打开并核对摘要、大小和 EOF。
-    checks: [hot-all-generations]
+    checks:
+      - expect: 热读端逐代在观察边界读到对应版本的整文件摘要、读取长度、文件大小及 EOF。
+        id: hot-all-generations
   - id: cold
     after: generations
     description: 未预热的独立冷读端10 秒边界打开最终版。
-    checks: [cold-final]
+    checks:
+      - expect: 冷读端在最终边界读到最后一代的预期摘要、长度、大小和 EOF。
+        id: cold-final
   - id: remount
     after: cold
     description: 热读端复用原缓存目录正常重挂载，10 秒边界打开仍是最终版。
-    checks: [hot-remounted, hot-after-remount]
+    checks:
+      - expect: 热读端受控重挂载成功，取得新的读端句柄。
+        id: hot-remounted
+      - expect: 重挂载后的热读端在边界读到最后一代的预期摘要、长度、大小和 EOF。
+        id: hot-after-remount
 limitations:
   - 每代检查在 handler 中逐次执行，报告以 generation phase 记录观测；必需检查聚合 50 代的成功结果。
   - 无异常注入；重挂载是正常缓存生命周期操作。

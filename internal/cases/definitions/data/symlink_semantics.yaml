@@ -10,8 +10,20 @@ parameters: {}
 steps:
   - id: create
     description: 创建目标和相对符号链接。
-    checks: [target-created, link-created]
+    checks:
+      - expect: 写端成功创建并写入符号链接的目标文件。
+        id: target-created
+      - expect: 创建链接的操作成功返回。
+        id: link-created
   - id: verify
     description: reader 分别验证链接和目标。
-    checks: [readlink-target, lstat-link, stat-target, content-through-link]
+    checks:
+      - expect: readlink 返回的目标字符串为 target。
+        id: readlink-target
+      - expect: 对链接本身执行 lstat，结果标记为符号链接。
+        id: lstat-link
+      - expect: 跟随链接执行 stat，结果不是符号链接且 inode 非零。
+        id: stat-target
+      - expect: 通过符号链接读出的全部字节与目标文件内容一致。
+        id: content-through-link
 limitations: [仅覆盖安全相对目标。]

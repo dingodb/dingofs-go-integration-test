@@ -1,14 +1,34 @@
 version: 1
 id: io.random_sequential_pattern_matrix
-name: 随机与顺序 IO 模式矩阵
-description: 验证顺序、逆序、确定性随机和重叠写的最终长度与 SHA-256。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+name: 跨客户端校验四种写入模式的文件长度和内容
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr]
-tags: [multi-client, io, random, integrity]
-parameters: {file_size: 4MiB, patterns: "sequential,reverse,random,overlap"}
+
+description: >
+  client1 和 client2 独立挂载同一文件系统。
+  每次 client1 写入、同步并关闭文件后，client2 等待 10 秒再读回。
+  读回长度应等于 file_size，SHA-256 应等于该文件最终内容的预期摘要。
+
+parameters:
+  file_size: 4MiB
+
 steps:
   - id: matrix
-    description: 运行四种写入模式并重复相同 seed。
-    checks: [all-patterns, repeatable]
-limitations: [性能数据仅作诊断，不设吞吐阈值。]
+    description: client1 分别按四种模式各写一个文件，client2 逐个读回。
+    checks:
+      - expect: 顺序写入后，读回长度和摘要均匹配。
+        id: client2/sequential
+      - expect: 逆序写入后，读回长度和摘要均匹配。
+        id: client2/reverse
+      - expect: 随机写入后，读回长度和摘要均匹配。
+        id: client2/random
+      - expect: 重叠写入后，读回长度正确，摘要与最后一次覆盖后的内容匹配。
+        id: client2/overlap
+
+  - id: repeat-random
+    description: client1 用第一次随机写的种子再写一个新文件，client2 读回。
+    checks:
+      - expect: 新文件的读回长度和摘要均与本次写入的预期匹配。
+        id: client2/random-repeat
+      - expect: 两次随机写生成的预期摘要相同。
+        id: repeatable

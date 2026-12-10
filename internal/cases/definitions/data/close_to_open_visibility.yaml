@@ -11,12 +11,26 @@ steps:
   - id: sync-close
     boundary: writer-close-complete
     description: 创建 filename 指定的文件，写入 version_size 字节，fsync 后关闭写入 FD，并检查写端 stat 大小独立等于 version_size 字节。
-    checks: [write-complete, writer-size]
+    checks:
+      - expect: 实际写入字节数等于提交的全部数据长度。
+        id: write-complete
+      - expect: 写端 stat 的大小等于该版本的预期文件长度。
+        id: writer-size
   - id: reader-open
     after: sync-close
     boundary: reader-open-complete
     description: 到达边界时，读端先打开并完整读取文件，再执行 stat。读取长度和文件大小均须为 version_size 字节，内容须与写入数据一致，mtime 须与写端一致。
-    checks: [reader-converged, reader-length, reader-content, reader-size, reader-mtime]
+    checks:
+      - expect: 到达本阶段的 10 秒观察边界时，读端可读到完整预期数据。
+        id: reader-converged
+      - expect: 整文件实际读取长度等于写入数据的长度。
+        id: reader-length
+      - expect: 读端整文件内容与写入的预期版本一致。
+        id: reader-content
+      - expect: 读端 stat 的大小等于本阶段预期文件长度。
+        id: reader-size
+      - expect: 读端成功读取并 stat 到非目录文件，mtime 与写端记录的纳秒值相同。
+        id: reader-mtime
 limitations:
   - 正常客户端运行期间的可见性测试；不覆盖重挂载、断电或服务故障恢复。
   - 边界时先读后查，分别观察文件内容和元数据。

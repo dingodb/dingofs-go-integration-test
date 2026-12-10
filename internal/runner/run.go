@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -499,6 +500,7 @@ func addCaseMetadata(result *report.CaseResult, testCase cases.Case) {
 	result.CaseName = testCase.Definition.Name
 	result.CaseDefinitionVersion = testCase.Definition.Version
 	result.CaseDefinitionSHA256 = testCase.DefinitionDigest
+	result.CaseContractSHA256 = testCase.ContractDigest
 	d := testCase.Definition
 	snapshot := &report.DefinitionSnapshot{Description: d.Description, CacheLayers: append([]string(nil), d.CacheLayers...), Parameters: make(map[string]string)}
 	clients := testCase.Execution.Clients
@@ -507,7 +509,12 @@ func addCaseMetadata(result *report.CaseResult, testCase cases.Case) {
 		snapshot.Parameters[key] = value
 	}
 	for _, step := range d.Steps {
-		snapshot.Steps = append(snapshot.Steps, report.StepSnapshot{ID: step.ID, Description: step.Description, Checks: append([]string(nil), step.Checks...)})
+		snapshot.Steps = append(snapshot.Steps, report.StepSnapshot{
+			ID:           step.ID,
+			Description:  step.Description,
+			Checks:       append([]string(nil), step.Checks...),
+			Expectations: maps.Clone(step.Expectations),
+		})
 	}
 	result.DefinitionSnapshot = snapshot
 }

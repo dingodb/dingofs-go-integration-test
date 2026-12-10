@@ -9,10 +9,28 @@ parameters: {filename: payload, version_size: 4KiB}
 steps:
   - id: baseline
     description: 同步旧版并保留旧 inode 句柄
-    checks: [old-published, old-visible, old-inode-known, old-fd-held]
+    checks:
+      - expect: 写端已成功同步写入并关闭旧版本。
+        id: old-published
+      - expect: 读端在观察边界成功核验旧版本的摘要、长度、大小及 EOF。
+        id: old-visible
+      - expect: 写端 stat 旧文件成功且得到非零 inode。
+        id: old-inode-known
+      - expect: 读端成功打开旧文件并保留句柄。
+        id: old-fd-held
   - id: recreate
     after: baseline
     description: 删除重建并核对身份和内容
-    checks: [path-absent, new-published, new-visible, inode-changed, old-fd-content]
+    checks:
+      - expect: 重建前读端查询原路径，结果为不存在。
+        id: path-absent
+      - expect: 写端在相同路径成功同步发布新版本。
+        id: new-published
+      - expect: 读端在观察边界成功核验新版本的摘要、长度、大小及 EOF。
+        id: new-visible
+      - expect: 重建路径的 inode 非零且不同于原文件的 inode。
+        id: inode-changed
+      - expect: 通过变更前打开的旧句柄读回的全部字节仍等于旧版本。
+        id: old-fd-content
 limitations:
   - 只覆盖正常完成的串行操作；不注入故障。

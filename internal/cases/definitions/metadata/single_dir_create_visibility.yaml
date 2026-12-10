@@ -18,12 +18,26 @@ steps:
   - id: publish-and-scan
     boundary: temporary-file-fsynced-closed-and-renamed
     description: reader 扫描与 writer 发布重叠；发布期间的目录或内容不一致仅记录，操作错误立即失败。
-    checks: [writer-published-count, reader-scans-during-create, reader-no-duplicate-entries, reader-published-readable]
+    checks:
+      - expect: 写端成功发布的文件数等于配置数量。
+        id: writer-published-count
+      - expect: 创建文件期间读端至少扫描目录一次。
+        id: reader-scans-during-create
+      - expect: 全部发布后的最终目录扫描中没有重复文件名。
+        id: reader-no-duplicate-entries
+      - expect: 读端已观察并成功读取配置数量的不同文件。
+        id: reader-published-readable
   - id: final-manifest
     after: publish-and-scan
     boundary: writer-published-all-files
     description: 全部发布后等待 10 秒，在边界重新读取精确目录全集，核对每个文件的属性和完整内容；报告保留实际检查耗时。
-    checks: [final-file-count, final-converged, final-manifest-content]
+    checks:
+      - expect: 最终目录清单的文件数等于配置数量。
+        id: final-file-count
+      - expect: 发布完成后，读端在一致性窗口边界观察到完整的预期文件集合。
+        id: final-converged
+      - expect: 按清单顺序拼接的读回内容与预期数据逐字节一致。
+        id: final-manifest-content
 limitations:
   - 不覆盖多个 writer 并发创建同名文件或共享远程缓存模式。
   - 并发采样不证明即时可见性；最终边界观察不证明之后永久稳定。

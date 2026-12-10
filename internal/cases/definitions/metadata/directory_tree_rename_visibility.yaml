@@ -11,13 +11,75 @@ design: {directories: "3", files: "3", tree: "root.bin,left/data.bin,right/data.
 steps:
   - id: baseline
     description: 按 source 创建顶层及 left、right 三个目录，按 file_sizes 顺序写入 root.bin、left/data.bin、right/data.bin；reader 同轮核对六个路径的属性、三个文件的长度与完整内容，四个目录清单不得遗漏、重复或出现多余项，并确认 destination 不存在。
-    checks: [baseline/mkdir-complete, baseline/write-complete, baseline/converged, baseline/directories, baseline/paths, baseline/types, baseline/modes, baseline/sizes, baseline/open, baseline/lengths, baseline/content, baseline/new-absent]
+    checks:
+      - expect: 写端成功创建目录树中的三个目录。
+        id: baseline/mkdir-complete
+      - expect: 本阶段实际写入的总字节数等于计划写入的数据长度。
+        id: baseline/write-complete
+      - expect: 一致性窗口结束时，读端目录与基线清单相符，基线文件可读且属性和内容正确。
+        id: baseline/converged
+      - expect: 读端枚举各目录得到的条目与对应目录的预期清单完全一致。
+        id: baseline/directories
+      - expect: 读端 stat 观察到的路径存在性与本阶段预期一致。
+        id: baseline/paths
+      - expect: 读端 stat 返回的文件或目录类型均与写端相同。
+        id: baseline/types
+      - expect: 读端 stat 返回的权限位分别与写端记录的权限位相同。
+        id: baseline/modes
+      - expect: 各文件的 stat 大小等于各自预期数据的长度。
+        id: baseline/sizes
+      - expect: 读端成功打开并读取本阶段应存在的所有文件。
+        id: baseline/open
+      - expect: 每个文件的读回长度等于其预期数据长度。
+        id: baseline/lengths
+      - expect: 读端按路径顺序拼接的文件内容与预期数据逐字节一致。
+        id: baseline/content
+      - expect: 读端 stat 尚未使用的新树根路径返回 ENOENT。
+        id: baseline/new-absent
   - id: rename
     description: 将 source 原子不覆盖改名为 destination；reader 同轮确认六个旧路径 stat、三个旧文件读取、三个旧目录列举均返回 ENOENT，新树六个路径属性正确、逐文件长度和完整内容保持不变，四个目录清单不得遗漏、重复或出现多余项。
-    checks: [rename/complete, rename/converged, rename/directories, rename/paths, rename/types, rename/modes, rename/sizes, rename/open, rename/lengths, rename/content, rename/old-absent, rename/old-open, rename/old-directories]
+    checks:
+      - expect: 写端改名操作成功。
+        id: rename/complete
+      - expect: 一致性窗口结束时，旧路径消失，新路径的属性和内容符合改名前的文件。
+        id: rename/converged
+      - expect: 读端枚举各目录得到的条目与对应目录的预期清单完全一致。
+        id: rename/directories
+      - expect: 读端 stat 观察到的路径存在性与本阶段预期一致。
+        id: rename/paths
+      - expect: 读端 stat 返回的文件或目录类型均与写端相同。
+        id: rename/types
+      - expect: 读端 stat 返回的权限位分别与写端记录的权限位相同。
+        id: rename/modes
+      - expect: 各文件的 stat 大小等于各自预期数据的长度。
+        id: rename/sizes
+      - expect: 读端成功打开并读取本阶段应存在的所有文件。
+        id: rename/open
+      - expect: 每个文件的读回长度等于其预期数据长度。
+        id: rename/lengths
+      - expect: 读端按路径顺序拼接的文件内容与预期数据逐字节一致。
+        id: rename/content
+      - expect: 读端 stat 原目录树中的旧路径均返回 ENOENT。
+        id: rename/old-absent
+      - expect: 读端打开原树下的旧文件路径均返回 ENOENT。
+        id: rename/old-open
+      - expect: 读端枚举原树下的旧目录均返回 ENOENT。
+        id: rename/old-directories
   - id: cleanup
     description: 删除三个新文件，再由深到浅删除 left、right、destination 空目录；reader 确认十二个新旧路径均不存在、六个新旧文件不能打开、实例根目录为空。
-    checks: [cleanup/unlink-complete, cleanup/rmdir-complete, cleanup/converged, cleanup/directories, cleanup/paths, cleanup/open]
+    checks:
+      - expect: 成功删除的文件数等于本阶段计划删除的文件数。
+        id: cleanup/unlink-complete
+      - expect: 写端成功删除三个目录。
+        id: cleanup/rmdir-complete
+      - expect: 一致性窗口结束时，已清理的路径均不存在，目录清单符合清理后的预期。
+        id: cleanup/converged
+      - expect: 读端枚举各目录得到的条目与对应目录的预期清单完全一致。
+        id: cleanup/directories
+      - expect: 读端查询本阶段应已删除的路径时均返回 ENOENT。
+        id: cleanup/paths
+      - expect: 读端尝试打开已清理的文件路径时均返回 ENOENT。
+        id: cleanup/open
 limitations:
   - 同轮路径和目录查询是顺序观察，不是原子快照，不验证并发改名或持有旧目录 FD 的语义。
   - 预热不证明内部缓存命中；不覆盖目录分页、跨目录覆盖改名、跨文件系统改名、故障恢复。

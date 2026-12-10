@@ -10,5 +10,9 @@ parameters: {}
 steps:
   - id: observe
     description: 写端创建 3 字节旧文件。读端在创建后的 10 秒边界记录 inode 并打开旧句柄。写端删除并重建同名文件，读端在重建后的 10 秒边界先对新路径执行 stat，通过 inode 和大小检查后才释放旧句柄。
-    checks: [new-inode, new-size]
+    checks:
+      - expect: 同名重建后 inode 编号与删除前不同。
+        id: new-inode
+      - expect: 重建文件的大小为 9 字节。
+        id: new-size
 limitations: [只在旧句柄仍打开期间比较 inode。]

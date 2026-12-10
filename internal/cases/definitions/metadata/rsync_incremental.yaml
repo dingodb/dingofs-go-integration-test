@@ -9,8 +9,12 @@ tags: [multi-client, metadata, manifest, rsync]
 steps:
   - id: initial
     description: 首次同步并比较读端清单。
-    checks: [initial-manifest]
+    checks:
+      - expect: 读端生成的目录树清单与该阶段独立生成的预期清单逐项一致。
+        id: initial-manifest
   - id: incremental
     description: 增量同步新增、覆盖、删除和元数据变化并比较读端清单。
-    checks: [incremental-manifest]
+    checks:
+      - expect: 读端生成的目录树清单与该阶段独立生成的预期清单逐项一致。
+        id: incremental-manifest
 limitations: [执行节点需要 Python 3.9+，写端需要 rsync，两个客户端使用同一个执行用户。]

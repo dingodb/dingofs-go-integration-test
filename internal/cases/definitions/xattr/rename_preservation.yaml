@@ -10,5 +10,9 @@ parameters: {}
 steps:
   - id: observe
     description: 写端记录 source 的 inode 并将其改名为 target。读端在 10 秒边界检查 target 的 inode 与原非零 inode 相同，并从 target 读回写端设置的完整属性值。
-    checks: [inode-preserved, xattr-preserved]
+    checks:
+      - expect: 操作后文件 inode 编号与操作前相同且非零。
+        id: inode-preserved
+      - expect: 操作后读取的扩展属性值与操作前设置的字节一致。
+        id: xattr-preserved
 limitations: [仅覆盖 user namespace。]

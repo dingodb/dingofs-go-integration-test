@@ -10,8 +10,14 @@ parameters: {directory: manifest, entry_count: "10000"}
 steps:
   - id: create
     description: writer 创建目录和一万文件。
-    checks: [writer-created]
+    checks:
+      - expect: 写端成功创建配置数量的文件。
+        id: writer-created
   - id: compare
     description: 两端构建清单并比较。
-    checks: [writer-manifest, reader-manifest]
+    checks:
+      - expect: 写端清单条目数等于配置数量且 SHA-256 字符串长 64 位。
+        id: writer-manifest
+      - expect: 读端清单的条目数、文件数、目录数和 SHA-256 均与写端相同。
+        id: reader-manifest
 limitations: [不覆盖并发目录变更。]

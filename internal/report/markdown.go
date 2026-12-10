@@ -33,9 +33,10 @@ type DefinitionSnapshot struct {
 	MinVerifiedBytes  *int64 `json:"min_verified_bytes,omitempty"`
 }
 type StepSnapshot struct {
-	ID          string   `json:"id"`
-	Description string   `json:"description"`
-	Checks      []string `json:"checks"`
+	ID           string            `json:"id"`
+	Description  string            `json:"description"`
+	Checks       []string          `json:"checks"`
+	Expectations map[string]string `json:"expectations,omitempty"`
 }
 
 func md(s string) string {
@@ -53,7 +54,7 @@ func WriteMarkdown(dir string, r Report) error {
 func RenderMarkdown(r Report) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# DingoFS 测试报告\n\nRunID：%s；Suite：%s；Suite 完整性标记：%t；取消：%t。\n\n", md(r.RunID), md(r.SuiteName), r.SuiteComplete, r.Cancelled)
-	b.WriteString("检查名称使用原始检查 ID。缺失结果显示为未记录，不推断已经通过或尚未执行。内容检查的 Detail 中数字是长度，Passed 来自 checker 的内容判定。耗时只展示报告已有的用例耗时和观察时间，不推算单项检查耗时。\n\n")
+	b.WriteString("检查表保留检查 ID。通过条件取自本次运行保存的定义快照。缺失结果显示为未记录，不推断已经通过或尚未执行。内容检查的 Detail 中数字是长度，Passed 来自 checker 的内容判定。耗时只展示报告已有的用例耗时和观察时间，不推算单项检查耗时。\n\n")
 	for _, c := range r.Cases {
 		if c.ConsistencyContract == "final-consistency" {
 			b.WriteString("跨客户端采用 10 秒最终一致性：发布后 10 秒边界启动最终观察。静默等待或持续采样的方式以本次用例定义为准，不能将两种负载的结果混同。结果不证明严格 CTO。历史 first-open/stable/converged 检查键表示边界样本或逻辑窗口，真实读取起止时间见 observations；边界读取的 RPC 可以稍后完成。\n\n")
@@ -111,6 +112,9 @@ func RenderMarkdown(r Report) string {
 	for _, c := range r.Cases {
 		fmt.Fprintf(&b, "## %s — %s\n\n结果：%s；Group：%s；Instance：%s；耗时：%s；已验证字节：%d。\n\n", md(c.ID), md(c.CaseName), md(string(c.Status)), md(c.GroupID), md(c.InstanceID), c.RunDuration, c.VerifiedBytes)
 		fmt.Fprintf(&b, "定义版本：%d；SHA-256：%s。\n\n", c.CaseDefinitionVersion, md(c.CaseDefinitionSHA256))
+		if c.CaseContractSHA256 != "" {
+			fmt.Fprintf(&b, "执行契约 SHA-256：%s。\n\n", md(c.CaseContractSHA256))
+		}
 		snapshot := c.DefinitionSnapshot
 		if snapshot != nil {
 			fmt.Fprintf(&b, "%s\n\n", md(snapshot.Description))
@@ -158,13 +162,21 @@ func RenderMarkdown(r Report) string {
 			checks[v.Key] = append(checks[v.Key], v)
 		}
 		shown := map[string]bool{}
-		table := func(keys []string) {
-			b.WriteString("| 检查 | 结果 | 预期与实际 / 证据原文 |\n|---|---|---|\n")
+		table := func(keys []string, expectations map[string]string) {
+			if len(expectations) > 0 {
+				b.WriteString("| 通过条件 | 检查 ID | 结果 | 预期与实际 / 证据原文 |\n|---|---|---|---|\n")
+			} else {
+				b.WriteString("| 检查 | 结果 | 预期与实际 / 证据原文 |\n|---|---|---|\n")
+			}
 			for _, k := range keys {
 				shown[k] = true
+				label := md(k)
+				if len(expectations) > 0 {
+					label = md(expectations[k]) + " | " + label
+				}
 				values := checks[k]
 				if len(values) == 0 {
-					fmt.Fprintf(&b, "| %s | 未记录 | 不可计为通过；请结合用例状态及错误判断原因。 |\n", md(k))
+					fmt.Fprintf(&b, "| %s | 未记录 | 不可计为通过；请结合用例状态及错误判断原因。 |\n", label)
 					continue
 				}
 				for _, v := range values {
@@ -172,7 +184,7 @@ func RenderMarkdown(r Report) string {
 					if v.Passed {
 						state = "PASS"
 					}
-					fmt.Fprintf(&b, "| %s | %s | %s |\n", md(k), state, md(v.Detail))
+					fmt.Fprintf(&b, "| %s | %s | %s |\n", label, state, md(v.Detail))
 				}
 			}
 			b.WriteString("\n")
@@ -180,7 +192,7 @@ func RenderMarkdown(r Report) string {
 		if snapshot != nil {
 			for _, s := range snapshot.Steps {
 				fmt.Fprintf(&b, "### %s：%s\n\n", md(s.ID), md(s.Description))
-				table(s.Checks)
+				table(s.Checks, s.Expectations)
 			}
 		}
 		var remaining []string
@@ -199,7 +211,7 @@ func RenderMarkdown(r Report) string {
 		}
 		if len(remaining) > 0 {
 			b.WriteString("### 未分组检查\n\n")
-			table(remaining)
+			table(remaining, nil)
 		}
 		if len(c.Observations) > 0 {
 			b.WriteString("### 观察证据\n\n完整逐轮证据见 report.json 的 observations；下表保留每个观察阶段的最后一轮。观察阶段名称来自执行器，不自动等同 YAML 步骤 ID。\n\n| 观察阶段 | 轮次 | 距阶段开始 | 最后一轮证据 |\n|---|---|---|---|\n")

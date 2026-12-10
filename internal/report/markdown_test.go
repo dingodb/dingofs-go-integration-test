@@ -35,6 +35,28 @@ func TestMarkdownLegacyReportDoesNotInventSteps(t *testing.T) {
 	}
 }
 
+func TestMarkdownRestoresExpectedConditionsAlongsideEvidence(t *testing.T) {
+	const saved = `{"Cases":[{"ID":"io.example","definition_snapshot":{"steps":[
+		{"id":"read","checks":["overlap","repeat","legacy"],"expectations":{
+			"overlap":"摘要应匹配 | 保留 <原文>","repeat":"两次摘要应相同"
+		}}
+	]},"Checks":[{"Key":"overlap","Passed":false,"Detail":"size=4194304 sha256=bad"},{"Key":"legacy","Passed":true,"Detail":"matched"}]}]}`
+	var restored Report
+	if err := json.Unmarshal([]byte(saved), &restored); err != nil {
+		t.Fatal(err)
+	}
+	view := RenderMarkdown(restored)
+	for _, row := range []string{
+		`| 摘要应匹配 \| 保留 &lt;原文&gt; | overlap | FAIL | size=4194304 sha256=bad |`,
+		"| 两次摘要应相同 | repeat | 未记录 |",
+		"|  | legacy | PASS | matched |",
+	} {
+		if !strings.Contains(view, row) {
+			t.Fatalf("missing snapshot row %q in report:\n%s", row, view)
+		}
+	}
+}
+
 func TestMarkdownShowsRegisteredRequirementsAndHistoricalOperations(t *testing.T) {
 	r := Report{Cases: []CaseResult{{ID: "cache_node.member_list", Status: Pass, DefinitionSnapshot: &DefinitionSnapshot{Operations: []string{"cache-member-query"}, Execution: &ExecutionSnapshot{Clients: ClientRequirementsSnapshot{Mode: "none"}, CacheMembers: []string{"member1", "member2"}}}}}}
 	out := RenderMarkdown(r)

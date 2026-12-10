@@ -7,7 +7,9 @@ import (
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -37,12 +39,14 @@ func (f *ioPatternFixture) ReadAt(context.Context, string, int64, int) ([]byte, 
 	return nil, executor.OpResult{}, nil
 }
 
+var patternMatrixCheckIDs = []string{"client2/sequential", "client2/reverse", "client2/random", "client2/overlap", "client2/random-repeat", "repeatable"}
+
 func TestIOIntegrityMatrixHandlersExist(t *testing.T) {
 	for _, tc := range []struct {
 		id     string
 		run    Handler
 		checks []string
-	}{{"io.block_size_integrity_matrix", BlockSizeIntegrityMatrix, []string{"all-block-sizes", "repeatable"}}, {"io.random_sequential_pattern_matrix", RandomSequentialPatternMatrix, []string{"all-patterns", "repeatable"}}} {
+	}{{"io.block_size_integrity_matrix", BlockSizeIntegrityMatrix, []string{"all-block-sizes", "repeatable"}}, {"io.random_sequential_pattern_matrix", RandomSequentialPatternMatrix, patternMatrixCheckIDs}} {
 		t.Run(tc.id, func(t *testing.T) {
 			ledger, _ := check.New(check.Spec{Required: tc.checks})
 			f := &ioPatternFixture{localClient: localClient{t.TempDir()}, digests: map[string]string{}, sizes: map[string]int64{}}
@@ -51,5 +55,80 @@ func TestIOIntegrityMatrixHandlersExist(t *testing.T) {
 				t.Fatalf("result=%+v err=%v", ledger.Finish(), err)
 			}
 		})
+	}
+}
+
+type fourthReadFault struct {
+	*ioPatternFixture
+	reads   int
+	readErr error
+}
+
+func (r *fourthReadFault) DigestFile(ctx context.Context, name string) (string, int64, executor.OpResult, error) {
+	digest, n, op, err := r.ioPatternFixture.DigestFile(ctx, name)
+	r.reads++
+	if r.reads == 4 {
+		return strings.Repeat("0", 64), n, op, r.readErr
+	}
+	return digest, n, op, err
+}
+
+func runPatternMatrixReadFault(t *testing.T, readErr error) (report.CaseResult, error) {
+	t.Helper()
+	testCase, ok := Lookup("io.random_sequential_pattern_matrix")
+	if !ok {
+		t.Fatal("missing pattern matrix")
+	}
+	ledger, err := check.New(testCase.Spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := &ioPatternFixture{localClient: localClient{t.TempDir()}, digests: map[string]string{}, sizes: map[string]int64{}}
+	reader := &fourthReadFault{ioPatternFixture: writer, readErr: readErr}
+	c := &CaseContext{Client: writer, ReaderBoundary: reader, Checks: ledger, Seed: 9}
+	err = testCase.Run(context.Background(), c)
+	return ledger.Finish(), err
+}
+
+func TestPatternMatrixReportsWrongDigestWithCorrectLength(t *testing.T) {
+	result, err := runPatternMatrixReadFault(t, nil)
+	if err == nil || result.Status != report.Fail {
+		t.Fatalf("expected failed digest check, got %v, err=%v", result, err)
+	}
+	if len(result.Checks) != len(patternMatrixCheckIDs) {
+		t.Fatalf("missing check evidence: %+v", result.Checks)
+	}
+	expected := fmt.Sprintf("%x", sha256.Sum256([]byte("4194304:9:overlap")))
+	detail := fmt.Sprintf("expected sha256=%s size=4194304 actual sha256=%s size=4194304", expected, strings.Repeat("0", 64))
+	for _, record := range result.Checks {
+		if record.Key != "client2/overlap" {
+			if !record.Passed {
+				t.Fatalf("unaffected check failed: %+v", record)
+			}
+			continue
+		}
+		if record.Passed || record.Detail != detail {
+			t.Fatalf("wrong failure evidence: %+v", record)
+		}
+	}
+	markdown := report.RenderMarkdown(report.Report{Cases: []report.CaseResult{result}})
+	if !strings.Contains(markdown, "| client2/overlap | FAIL | "+detail+" |") {
+		t.Fatalf("report missing overlap diagnosis: %s", markdown)
+	}
+}
+
+func TestPatternMatrixReadErrorPreservesCompletedChecks(t *testing.T) {
+	broken := errors.New("reader disconnected")
+	result, err := runPatternMatrixReadFault(t, broken)
+	if !errors.Is(err, broken) || !strings.Contains(err.Error(), "client2/overlap") {
+		t.Fatalf("missing read failure or mode: %v", err)
+	}
+	if len(result.Checks) != 3 {
+		t.Fatalf("expected three completed reads: %+v", result.Checks)
+	}
+	for i, record := range result.Checks {
+		if record.Key != patternMatrixCheckIDs[i] || !record.Passed {
+			t.Fatalf("unexpected completed check: %+v", record)
+		}
 	}
 }

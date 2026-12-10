@@ -6,5 +6,14 @@ category: cache
 run_level: regression
 tags: [warmup, cache]
 parameters: {}
-steps: [{id: warm, description: 执行两种预热。, checks: [directory-warm, filelist-warm, content-intact]}]
+steps:
+  - id: warm
+    description: 执行两种预热。
+    checks:
+      - expect: 目录预热请求返回非空请求 ID。
+        id: directory-warm
+      - expect: 文件清单预热返回的文件数至少为 2。
+        id: filelist-warm
+      - expect: 预热后读回的两个目标文件及对照文件均与各自原始内容一致。
+        id: content-intact
 limitations: [需要预热控制能力。]

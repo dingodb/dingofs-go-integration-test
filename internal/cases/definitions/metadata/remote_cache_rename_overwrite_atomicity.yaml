@@ -10,20 +10,42 @@ steps:
   - id: baseline
     boundary: reader-baseline-visible
     description: 创建已有目标，独立 reader 验证完整基线。
-    checks: [baseline-write-complete, baseline-visible, baseline-content]
+    checks:
+      - expect: 写入返回的字节数等于本次数据长度。
+        id: baseline-write-complete
+      - expect: 读端在基线发布后的最终状态检查中读到初始版本。
+        id: baseline-visible
+      - expect: 读端读回的基线内容与初始版本逐字节一致。
+        id: baseline-content
   - id: concurrent-overwrite
     after: baseline
     boundary: reader-open-overlaps-rename-loop
     description: writer 反复发布完整版本，reader 并发采样；窗口内暂时缺失或内容不一致只记录，权限和传输错误立即失败。
-    checks: [concurrent-reads-recorded, concurrent-read-sampled]
+    checks:
+      - expect: 并发读取完成且没有传输错误，返回码为成功或最终一致性契约允许的 ENOENT。
+        id: concurrent-reads-recorded
+      - expect: 至少一次读操作在写端执行覆盖循环期间开始。
+        id: concurrent-read-sampled
   - id: final
     after: concurrent-overwrite
     description: reader 在一致性窗口内读到最终完整版本。
-    checks: [final-visible, final-length, final-content]
+    checks:
+      - expect: 读端在最后一次覆盖后的最终状态检查中读到最终版本。
+        id: final-visible
+      - expect: 读端读取目标文件的字节数等于最终版本长度。
+        id: final-length
+      - expect: 读端读取的内容与最后发布的版本逐字节一致。
+        id: final-content
   - id: remote-cache-path
     after: final
     description: 静默窗口后直接读目标，核对最终版本及远程缓存命中、远程读取字节增加，且无 miss 和本地缓存加载。
-    checks: [cache-read-length, cache-read-content, cache-path]
+    checks:
+      - expect: 读端读取目标文件的字节数等于最终版本长度。
+        id: cache-read-length
+      - expect: 读端读取的内容与最后发布的版本逐字节一致。
+        id: cache-read-content
+      - expect: 测量读取期间远程读取字节数和命中数增加，未命中数和本地加载计数未增加。
+        id: cache-path
 limitations:
   - 缓存计数器属于客户端；静默窗口存在其他流量或计数器缺失时结果为 INCONCLUSIVE。
   - 不覆盖崩溃恢复，也不证明读端每一轮都观察到新版本。

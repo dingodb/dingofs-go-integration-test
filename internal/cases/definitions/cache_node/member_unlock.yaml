@@ -8,22 +8,34 @@ tags: [cache-node, isolated, lifecycle]
 steps:
   - id: initial-empty
     description: 确认测试组初始没有成员。
-    checks: [initial-empty]
+    checks:
+      - expect: "启动前缓存组的成员数为 0。"
+        id: initial-empty
   - id: initial-online
     description: 启动成员并确认注册在线。
-    checks: [initial-online]
+    checks:
+      - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
+        id: initial-online
   - id: initial-locked
     description: 确认初始锁定状态。
-    checks: [initial-locked]
+    checks:
+      - expect: "member1 的锁标志为真。"
+        id: initial-locked
   - id: offline
     description: 等待全量成员列表中目标进入 offline。
-    checks: [offline]
+    checks:
+      - expect: "member1 仍存在，状态变为离线（3）。"
+        id: offline
   - id: unlocked
     description: 执行 unlock 并确认 locked=false。
-    checks: [unlocked]
+    checks:
+      - expect: "member1 仍存在，锁标志为假。"
+        id: unlocked
   - id: restarted-online
     description: 重启同一成员并确认注册在线。
-    checks: [restarted-online]
+    checks:
+      - expect: "重启后组内只有 member1，在线数为 1，member1 的状态为 1。"
+        id: restarted-online
 limitations:
   - 不验证客户端读写或回源行为。
   - 状态契约为 online=1、offline=3；不适配未知服务端状态语义。

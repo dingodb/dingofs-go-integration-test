@@ -9,18 +9,90 @@ parameters: {filename: payload}
 steps:
   - id: baseline
     description: 初始 64MiB+ 尺寸文件发布并预热热读端。
-    checks: [publish/v1, first-open/hot-v1, content/hot-v1, metadata/hot-v1, eof/hot-v1, read/hot-v1, stable/hot-v1]
+    checks:
+      - expect: 同步初始写入的返回字节数等于完整初始数据长度。
+        id: publish/v1
+      - expect: 热读端 v1：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/hot-v1
+      - expect: 热读端 v1：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/hot-v1
+      - expect: 热读端 v1：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/hot-v1
+      - expect: 热读端 v1：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/hot-v1
+      - expect: 热读端 v1：整文件摘要读取返回 errno 0。
+        id: read/hot-v1
+      - expect: 热读端 v1：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/hot-v1
   - id: patch-1
     after: baseline
     description: 第一次跨边界同步定位写，热读端10 秒边界打开。
-    checks: [publish/v2, first-open/hot-v2, content/hot-v2, metadata/hot-v2, eof/hot-v2, read/hot-v2, stable/hot-v2]
+    checks:
+      - expect: 第一次同步定位写返回的字节数等于补丁长度。
+        id: publish/v2
+      - expect: 热读端 v2：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/hot-v2
+      - expect: 热读端 v2：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/hot-v2
+      - expect: 热读端 v2：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/hot-v2
+      - expect: 热读端 v2：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/hot-v2
+      - expect: 热读端 v2：整文件摘要读取返回 errno 0。
+        id: read/hot-v2
+      - expect: 热读端 v2：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/hot-v2
   - id: patch-2
     after: patch-1
     description: 第二次跨边界同步定位写，热读端10 秒边界打开。
-    checks: [publish/v3, first-open/hot-v3, content/hot-v3, metadata/hot-v3, eof/hot-v3, read/hot-v3, stable/hot-v3]
+    checks:
+      - expect: 第二次同步定位写返回的字节数等于补丁长度。
+        id: publish/v3
+      - expect: 热读端 v3：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/hot-v3
+      - expect: 热读端 v3：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/hot-v3
+      - expect: 热读端 v3：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/hot-v3
+      - expect: 热读端 v3：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/hot-v3
+      - expect: 热读端 v3：整文件摘要读取返回 errno 0。
+        id: read/hot-v3
+      - expect: 热读端 v3：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/hot-v3
   - id: truncate
     after: patch-2
     description: 截断至 64MiB-1；热读端及冷读端10 秒边界打开，并校验最终 guard 字节。
-    checks: [publish/v4, first-open/hot-v4, content/hot-v4, metadata/hot-v4, eof/hot-v4, read/hot-v4, stable/hot-v4, first-open/cold-v4, content/cold-v4, metadata/cold-v4, eof/cold-v4, read/cold-v4, stable/cold-v4, guard/hot, guard/cold]
+    checks:
+      - expect: 同步截断成功，目标长度为块边界减 1 字节。
+        id: publish/v4
+      - expect: 热读端 v4：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/hot-v4
+      - expect: 热读端 v4：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/hot-v4
+      - expect: 热读端 v4：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/hot-v4
+      - expect: 热读端 v4：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/hot-v4
+      - expect: 热读端 v4：整文件摘要读取返回 errno 0。
+        id: read/hot-v4
+      - expect: 热读端 v4：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/hot-v4
+      - expect: 冷读端 v4：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+        id: first-open/cold-v4
+      - expect: 冷读端 v4：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
+        id: content/cold-v4
+      - expect: 冷读端 v4：stat 成功，目标不是目录，大小等于本阶段预期长度。
+        id: metadata/cold-v4
+      - expect: 冷读端 v4：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
+        id: eof/cold-v4
+      - expect: 冷读端 v4：整文件摘要读取返回 errno 0。
+        id: read/cold-v4
+      - expect: 冷读端 v4：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+        id: stable/cold-v4
+      - expect: 热读端在最终文件末字节位置读到预期保留的一个字节。
+        id: guard/hot
+      - expect: 冷读端在最终文件末字节位置读到预期保留的一个字节。
+        id: guard/cold
 limitations:
   - 64MiB 全量摘要使本用例适合专项或 nightly 运行。

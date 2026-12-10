@@ -10,13 +10,43 @@ parameters: {filename: payload, initial_size: 64KiB, append_size: 96KiB}
 steps:
   - id: baseline
     description: 写端写入 initial_size 字节并关闭文件。读端在 10 秒内轮询，每轮先执行 stat，再读取整个文件。同一轮中文件大小和读取长度均为 initial_size 字节，且内容与写入数据完全一致时，进入追加步骤。
-    checks: [baseline/write-complete, baseline/converged, baseline/size, baseline/length, baseline/content]
+    checks:
+      - expect: 写端返回的写入字节数等于 initial_size。
+        id: baseline/write-complete
+      - expect: 读端在 10 秒内轮询，至少一轮的大小、读取长度和内容均匹配初始文件。
+        id: baseline/converged
+      - expect: stat 成功，目标不是目录，文件大小为 initial_size 字节。
+        id: baseline/size
+      - expect: 读端成功读取整个文件，得到 initial_size 字节。
+        id: baseline/length
+      - expect: 读回的全部字节等于初始写入的数据。
+        id: baseline/content
   - id: append
     description: 写端使用 O_APPEND 追加 append_size 字节并关闭文件。关闭成功后等待 10 秒，读端在同一轮核对文件大小和实际读取长度，两者均须为 initial_size + append_size 字节。原前缀须与追加前一致，新增尾部须与追加数据一致，完整内容须等于两者按此顺序拼接的结果。
-    checks: [append/write-complete, append/converged, append/size, append/length, append/prefix, append/suffix, append/content]
+    checks:
+      - expect: 写端返回的写入字节数等于 append_size。
+        id: append/write-complete
+      - expect: 到达本阶段 10 秒边界时，读端同一轮观察到大小为 initial_size + append_size 字节且内容等于追加前数据与追加尾部依次拼接的结果。
+        id: append/converged
+      - expect: stat 成功，目标不是目录，文件大小为 initial_size + append_size 字节。
+        id: append/size
+      - expect: 读端成功读取整个文件，得到 initial_size + append_size 字节。
+        id: append/length
+      - expect: 读回数据的前缀与追加前的完整数据逐字节相同。
+        id: append/prefix
+      - expect: 读回数据的尾部与本次追加的数据逐字节相同。
+        id: append/suffix
+      - expect: 读回的全部字节等于追加前数据与追加尾部依次拼接的结果。
+        id: append/content
   - id: cleanup
     description: writer 删除文件；reader 同轮 stat 和读取均须返回 ENOENT。
-    checks: [cleanup/remove-complete, cleanup/converged, cleanup/absent]
+    checks:
+      - expect: 写端删除原路径返回 errno 0。
+        id: cleanup/remove-complete
+      - expect: 删除后 10 秒边界，读端的 stat 和读取均返回 ENOENT。
+        id: cleanup/converged
+      - expect: 读端同一轮对原路径执行 stat 和读取，均返回 ENOENT。
+        id: cleanup/absent
 limitations:
   - 基线读取不证明本地缓存命中，不能等同参考项目的本地缓存一致性测试。
   - 不覆盖并发追加原子性、截断后追加或故障恢复。

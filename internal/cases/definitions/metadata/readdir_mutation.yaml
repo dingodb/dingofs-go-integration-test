@@ -11,16 +11,26 @@ steps:
   - id: seed
     boundary: all-files-closed
     description: 写端创建 500 个文件，每个文件写入一个预定字节。
-    checks: [seed-count]
+    checks:
+      - expect: 初始文件清单条目数等于配置的初始文件数。
+        id: seed-count
   - id: concurrent-scan
     after: seed
     boundary: concurrent-namespace-mutations
     description: 写端每轮改名一个文件、删除另一个文件并新建一个文件，共执行 200 轮。读端循环分页遍历，每次遍历须成功，且至少完成一次。此阶段允许同一次遍历中出现重复名称。
-    checks: [concurrent-scan]
+    checks:
+      - expect: 修改目录期间至少完成一次目录扫描。
+        id: concurrent-scan
   - id: final-verify
     after: concurrent-scan
     boundary: reader-observed
     description: 从写端完成第 200 轮变更起计时，满 10 秒后读端重新遍历目录。每页须有 1 至 128 项，所有页合起来须恰好包含预期清单中的每个名称一次，无额外名称。逐个检查文件大小为 1 字节，并读回内容与该文件的预期字节比对。
-    checks: [final-pages-valid, final-manifest, final-file-content]
+    checks:
+      - expect: 最终清单每页非空且未超过分页上限，所有文件名均无重复。
+        id: final-pages-valid
+      - expect: 最终分页得到的文件名集合与修改后的预期集合完全一致。
+        id: final-manifest
+      - expect: 最终清单中每个文件均为非目录、大小为 1 字节，读回字节等于各自的预期值。
+        id: final-file-content
 limitations:
   - 当前接口按整次扫描返回，无法定位某次写操作发生在哪两页之间。

@@ -9,11 +9,33 @@ parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: write
     description: 写入确定性内容，检查对象存储 PUT 增加且本地和远程缓存写计数器均不增加。
-    checks: [write-complete, write-object-put, write-no-local-stage, write-no-local-cache, write-no-remote-cache, write-no-remote-stage]
+    checks:
+      - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
+        id: write-complete
+      - expect: "写入期间客户端对象存储 PUT 字节数增加。"
+        id: write-object-put
+      - expect: "写入前后客户端本地 stage 写入字节计数相同。"
+        id: write-no-local-stage
+      - expect: "写入前后客户端本地缓存写入字节计数相同。"
+        id: write-no-local-cache
+      - expect: "写入前后客户端向远程缓存组填充的字节计数相同。"
+        id: write-no-remote-cache
+      - expect: "写入前后客户端向远程缓存组暂存的字节计数相同。"
+        id: write-no-remote-stage
   - id: read
     description: 静默采样后直接读取并核对完整内容与长度，要求客户端对象存储 GET 增加，本地与远程缓存路径计数器均不增加。
-    checks: [read-length, read-content, read-object-get, read-no-cache-path]
+    checks:
+      - expect: "直接读取返回的字节数等于写入载荷长度。"
+        id: read-length
+      - expect: "直接读取得到的完整内容与写入载荷逐字节一致。"
+        id: read-content
+      - expect: "直接读取期间客户端对象存储 GET 字节数增加。"
+        id: read-object-get
+      - expect: "直接读取期间远程读取字节、命中次数、未命中次数和本地加载字节均无增量。"
+        id: read-no-cache-path
   - id: cleanup
     description: 删除文件并确认不存在。
-    checks: [deleted]
+    checks:
+      - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
+        id: deleted
 limitations: [对象存储计数器属于客户端进程，若同挂载有其他异步 I/O 则无法按文件唯一归因；数据规模由 version_size 指定。]

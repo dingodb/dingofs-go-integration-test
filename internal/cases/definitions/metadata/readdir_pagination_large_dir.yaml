@@ -11,16 +11,28 @@ steps:
   - id: create
     boundary: all-files-closed
     description: 写端在测试目录下创建 file_count 个名称唯一的文件，每个写入 1 字节。
-    checks: [writer-count]
+    checks:
+      - expect: 写端成功创建的文件数等于配置数量。
+        id: writer-count
   - id: scan
     after: create
     boundary: both-clients-paged-scan
     description: 写端先按 page_size 分页核对名称；该检查完成后等待 10 秒，读端再独立扫描。每个返回页须有 1 至 page_size 项，所有页合起来须恰好包含每个预期名称一次。
-    checks: [writer-pages-valid, writer-manifest, reader-pages-valid, reader-manifest]
+    checks:
+      - expect: 写端的每页非空且未超过分页上限，所有文件名均在预期集合中且无重复。
+        id: writer-pages-valid
+      - expect: 写端分页枚举的文件名完整覆盖预期集合。
+        id: writer-manifest
+      - expect: 读端的每页非空且未超过分页上限，所有文件名均在预期集合中且无重复。
+        id: reader-pages-valid
+      - expect: 读端分页枚举的文件名完整覆盖预期集合。
+        id: reader-manifest
   - id: sample
     after: scan
     boundary: reader-sample-stat
     description: reader 对分布在目录中的样本文件执行 stat，核对类型与大小。
-    checks: [sample-stat]
+    checks:
+      - expect: 读端抽样 stat 的文件均为非目录且大小为 1 字节。
+        id: sample-stat
 limitations:
   - 不覆盖创建、改名或删除与 readdir 同时进行的并发变化。

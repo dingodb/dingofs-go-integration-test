@@ -9,8 +9,24 @@ parameters: {subdir: scope, version_size: 4KiB}
 steps:
   - id: forward
     description: 全量挂载创建文件并在后续覆盖其内容。子目录挂载在两次操作各自的观察边界读取同一路径，内容须分别与首次写入和覆盖写入的数据完全一致。
-    checks: [full-created, sub-read, full-overwrite, sub-overwrite-read]
+    checks:
+      - expect: 完整挂载端创建文件成功。
+        id: full-created
+      - expect: 子目录挂载端读到完整挂载端写入的全部内容。
+        id: sub-read
+      - expect: 完整挂载端覆盖文件成功。
+        id: full-overwrite
+      - expect: 子目录挂载端读回的内容与覆盖后的数据一致。
+        id: sub-overwrite-read
   - id: reverse
     description: 子目录挂载创建另一个文件。全量挂载在创建后的观察边界须读到完整写入内容，在子目录挂载删除该文件后的观察边界读取原路径须返回 ENOENT。
-    checks: [sub-created, full-read, sub-removed, full-absent]
+    checks:
+      - expect: 子目录挂载端创建文件成功。
+        id: sub-created
+      - expect: 完整挂载端读到子目录挂载端写入的全部内容。
+        id: full-read
+      - expect: 子目录挂载端删除文件成功。
+        id: sub-removed
+      - expect: 完整挂载端访问相应路径时返回 ENOENT。
+        id: full-absent
 limitations: [不覆盖并发冲突。]

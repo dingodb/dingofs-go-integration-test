@@ -11,20 +11,38 @@ steps:
   - id: publish
     boundary: fsync-and-close-returned
     description: 写入完整 version_size 字节，执行 fsync，关闭写端 FD。
-    checks: [fsync-write-complete, writer-closed]
+    checks:
+      - expect: 写端 fsync 成功，返回的写入字节数等于 version_size。
+        id: fsync-write-complete
+      - expect: 写端成功释放已同步的数据文件句柄。
+        id: writer-closed
   - id: baseline
     after: publish
     description: 从写端关闭文件成功返回开始计时。原挂载的读端在 10 秒边界核对完整读取长度和内容。
-    checks: [baseline-converged, baseline-length, baseline-content]
+    checks:
+      - expect: 原读端在关闭文件后的 10 秒边界读到已同步的数据。
+        id: baseline-converged
+      - expect: 原挂载上读得的字节数等于已同步版本长度。
+        id: baseline-length
+      - expect: 原挂载上读得的整文件内容等于写端同步的数据。
+        id: baseline-content
   - id: restart-reuse
     after: baseline
     boundary: managed-clients-restarted
     description: 同内容重写产生多块积压，记录旧 writer 停止后仍留存的块 ID。新 writer 复用缓存目录，须有对应块上传成功并排空 stage 的证据。
-    checks: [client-restarted]
+    checks:
+      - expect: 本组受控重启完成，重挂载回调确认客户端已替换。
+        id: client-restarted
   - id: verify
     after: restart-reuse
     description: 重挂载完成并取得新读端后重新计时。到达 10 秒边界时，新读端打开原文件，核对完整长度和内容。
-    checks: [remount-read-within-window, remount-length, remount-content]
+    checks:
+      - expect: 取得新挂载读端后的 10 秒边界，读端能读到已同步的数据。
+        id: remount-read-within-window
+      - expect: 新挂载读端实际读得的字节数等于已同步版本长度。
+        id: remount-length
+      - expect: 新挂载读端读得的全部字节等于重启前同步的数据。
+        id: remount-content
 limitations:
   - 未观测到非零 stage 时结果为 INCONCLUSIVE，因为没有实际覆盖待上传块恢复。
   - 不证明在完全丢失本地缓存时仍可恢复数据。

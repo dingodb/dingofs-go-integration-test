@@ -10,16 +10,48 @@ parameters: {source: staging, destination: published, version_size: 64KiB}
 steps:
   - id: prime-negative
     description: 读端对 destination 指定的路径执行 stat，须返回 ENOENT。
-    checks: [reader-target-absent]
+    checks:
+      - expect: 发布前读端查询目标路径返回 ENOENT。
+        id: reader-target-absent
   - id: stage
     description: 写端创建 source 指定的文件，写入 version_size 字节的确定性数据，记录源文件权限和类型。
-    checks: [write-complete, writer-source-regular]
+    checks:
+      - expect: 写入返回的字节数等于本次数据长度。
+        id: write-complete
+      - expect: 写端 stat 显示源路径为非目录文件。
+        id: writer-source-regular
   - id: publish
     description: 写端将源文件改名为目标文件。到达边界时，对源路径执行 stat 和按名打开均须返回 ENOENT，目录中只有目标名称。目标须为文件，权限与改名前一致，大小和读回长度均为 version_size 字节，内容与写入数据相同。
-    checks: [rename-complete, reader-publish-converged, reader-source-absent, reader-source-open-absent, reader-target-present, reader-target-size, reader-target-mode, reader-target-directory, reader-target-open, reader-target-length, reader-target-content]
+    checks:
+      - expect: 写端改名操作返回成功。
+        id: rename-complete
+      - expect: 一致性窗口结束时，源路径消失，目标的目录项、文件属性和读回内容均符合预期。
+        id: reader-publish-converged
+      - expect: 读端查询旧路径时文件已不存在。
+        id: reader-source-absent
+      - expect: 读端尝试打开并读取旧路径时返回 ENOENT。
+        id: reader-source-open-absent
+      - expect: 读端 stat 目标路径成功。
+        id: reader-target-present
+      - expect: 读端 stat 显示的大小等于写入的数据长度。
+        id: reader-target-size
+      - expect: 读端 stat 成功，文件为非目录且权限位与写端源文件一致。
+        id: reader-target-mode
+      - expect: 读端目录清单恰好只含目标文件名。
+        id: reader-target-directory
+      - expect: 读端通过目标路径打开并读取文件成功。
+        id: reader-target-open
+      - expect: 读端读回的字节数等于写入长度。
+        id: reader-target-length
+      - expect: 读端读回的内容与源文件写入的数据逐字节一致。
+        id: reader-target-content
   - id: cleanup
     description: 删除目标文件，读端在删除成功后的 10 秒边界确认路径不存在。
-    checks: [reader-delete-converged, reader-deleted]
+    checks:
+      - expect: 一致性窗口结束时，读端查询已删除的文件时返回不存在。
+        id: reader-delete-converged
+      - expect: 读端查询已删除的路径时返回不存在。
+        id: reader-deleted
 limitations:
   - 验证负查询预热后的可见性；stat 返回 ENOENT 不能证明客户端内部一定启用了负目录项缓存。
   - 不覆盖并发 rename 原子性、目录树发布、重新挂载和故障恢复。

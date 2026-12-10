@@ -10,5 +10,9 @@ parameters: {filename: payload}
 steps:
   - id: observe
     description: 持有句柄后改名并核对 inode 和内容。
-    checks: [held-content, held-inode]
+    checks:
+      - expect: 从变更前保持打开的文件描述符读回的全部字节等于原始内容。
+        id: held-content
+      - expect: 变更前后对同一打开句柄查询得到的 inode 相同。
+        id: held-inode
 limitations: [不覆盖故障注入。]

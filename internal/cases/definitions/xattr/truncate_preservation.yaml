@@ -10,5 +10,11 @@ parameters: {}
 steps:
   - id: observe
     description: 写端记录原 inode 并执行截断。读端在 10 秒边界检查文件大小为 3 字节，inode 与原非零 inode 相同，属性值与写端设置的值逐字节一致。
-    checks: [inode-preserved, xattr-preserved, size-truncated]
+    checks:
+      - expect: 操作后文件 inode 编号与操作前相同且非零。
+        id: inode-preserved
+      - expect: 操作后读取的扩展属性值与操作前设置的字节一致。
+        id: xattr-preserved
+      - expect: 截断后的文件大小为 3 字节。
+        id: size-truncated
 limitations: [不覆盖故障注入。]

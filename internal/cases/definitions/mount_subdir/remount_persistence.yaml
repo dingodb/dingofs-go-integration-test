@@ -9,8 +9,16 @@ parameters: {subdir: scope, version_size: 4KiB}
 steps:
   - id: publish
     description: 发布并在重挂载前读取。
-    checks: [published, before-remount]
+    checks:
+      - expect: 写端成功写入待重挂验证的数据。
+        id: published
+      - expect: 对应挂载阶段读回的文件内容与写入数据一致。
+        id: before-remount
   - id: remount
     description: 重启挂载后10 秒边界读取验证持久性。
-    checks: [remounted, after-remount]
+    checks:
+      - expect: 子目录挂载端重新挂载成功。
+        id: remounted
+      - expect: 对应挂载阶段读回的文件内容与写入数据一致。
+        id: after-remount
 limitations: [当前重挂载流程重启同组客户端。]

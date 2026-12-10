@@ -12,11 +12,45 @@ steps:
   # checks 中的 ID 均为必需检查，必须全部产生并通过。
   - id: baseline
     description: 创建 old，并由两端确认类型、内容、大小、权限和目录项。
-    checks: [write-complete, writer-source-regular, reader-baseline-converged, reader-baseline-length, reader-baseline-content, reader-baseline-size, reader-baseline-mode, reader-baseline-directory]
+    checks:
+      - expect: 写入返回的字节数等于本次数据长度。
+        id: write-complete
+      - expect: 写端 stat 显示源路径为非目录文件。
+        id: writer-source-regular
+      - expect: 一致性窗口结束时，读端目录与基线清单相符，基线文件可读且属性和内容正确。
+        id: reader-baseline-converged
+      - expect: 读端读回的字节数等于写入长度。
+        id: reader-baseline-length
+      - expect: 读端读回的内容与源文件写入的数据逐字节一致。
+        id: reader-baseline-content
+      - expect: 读端 stat 显示的大小等于写入的数据长度。
+        id: reader-baseline-size
+      - expect: 读端 stat 成功，文件为非目录且权限位与写端源文件一致。
+        id: reader-baseline-mode
+      - expect: 读端目录清单恰好只含源文件名。
+        id: reader-baseline-directory
   - id: rename
     description: 将 old 改名为 new，reader 验证旧名消失、目录仅含 new，且新路径的属性和完整内容与改名前对象一致。
-    checks: [rename-complete, reader-rename-converged, reader-old-absent, reader-new-size, reader-new-mode, reader-new-directory, reader-new-content]
+    checks:
+      - expect: 写端改名操作返回成功。
+        id: rename-complete
+      - expect: 一致性窗口结束时，旧路径消失，新路径的属性和内容符合改名前的文件。
+        id: reader-rename-converged
+      - expect: 读端查询旧路径时文件已不存在。
+        id: reader-old-absent
+      - expect: 读端 stat 显示的大小等于写入的数据长度。
+        id: reader-new-size
+      - expect: 读端 stat 成功，文件为非目录且权限位与写端源文件一致。
+        id: reader-new-mode
+      - expect: 读端目录清单恰好只含改名后的文件名。
+        id: reader-new-directory
+      - expect: 读端读回的内容与源文件写入的数据逐字节一致。
+        id: reader-new-content
   - id: cleanup
     description: 删除 new 并由 reader 确认不可见。
-    checks: [reader-delete-converged, reader-deleted]
+    checks:
+      - expect: 一致性窗口结束时，读端查询已删除的文件时返回不存在。
+        id: reader-delete-converged
+      - expect: 读端查询已删除的路径时返回不存在。
+        id: reader-deleted
 limitations: [只执行一次文件改名，不覆盖并发 rename 或目录树发布。]
