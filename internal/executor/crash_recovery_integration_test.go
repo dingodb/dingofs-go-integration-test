@@ -140,7 +140,7 @@ run:
 		t.Fatal(e)
 	}
 	engine := runner.Engine{DriverFactory: func(environment.GroupSpec) environment.Driver { return d }}
-	result, e := engine.Run(context.Background(), runner.Options{ConfigPath: p, GroupName: "crash", HelperPath: bin})
+	result, e := engine.Run(context.Background(), runner.Options{AllowProcessFault: true, ConfigPath: p, GroupName: "crash", HelperPath: bin})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -187,7 +187,7 @@ func TestManagedCrashFailuresStopLaterCasesAndPreserveEvidence(t *testing.T) {
 	for _, mode := range []string{"fault-error", "restart-error", "stop-error"} {
 		t.Run(mode, func(t *testing.T) {
 			r, d, root := runCrashFixture(t, mode)
-			if len(r.Cases) != 2 || r.Cases[0].Status != report.Error || r.Cases[1].Status != report.Inconclusive || d.faults != 1 || r.Groups[0].State != "Quarantined" {
+			if len(r.Cases) != 2 || r.Cases[0].Status != report.Error || r.Cases[1].Status != report.Blocked || d.faults != 1 || r.Groups[0].State != "Quarantined" {
 				t.Fatalf("unsafe recovery: %+v faults=%d groups=%+v", r.Cases, d.faults, r.Groups)
 			}
 			if _, e := os.Stat(filepath.Join(root, ".dingofs-test", r.RunID, r.Cases[0].InstanceID, "payload")); e != nil {

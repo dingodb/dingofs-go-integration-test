@@ -1,0 +1,40 @@
+version: 2
+id: data.overwrite_reopen_visibility
+name: 覆盖写后关闭旧句柄并重新打开可见性
+description: 打开并读取旧版本的少量数据，覆盖写后等待 10 秒，关闭旧句柄并重新打开，必须读到完整新版。
+category: data-consistency
+run_level: regression
+parameters: {filename: payload, version_size: 4MiB}
+steps:
+  - id: open-read-v1
+    operation: 打开并读取旧版本
+    description: client1 写入 v1。发布满 10 秒后，client2 打开旧版本，读取最多 64 KiB 并保留句柄。
+    checks:
+      - expect: 首次读取的字节与 v1 的前 64 KiB 一致，文件更小时核对整个文件。
+        id: v1-prefix-content
+  - id: overwrite-v2
+    actor: client1
+    after: open-read-v1
+    operation: 覆盖写入新版本
+    description: 写端覆盖同一路径并记录写入完成时间，读端继续持有旧句柄。
+    checks:
+      - expect: 覆盖写返回的字节数等于新版本的完整长度。
+        id: overwrite-length
+  - id: reopen-after-window
+    actor: client2
+    after: overwrite-v2
+    operation: 等待观察窗口并重新打开
+    description: 从覆盖写完成起满 10 秒后，读端关闭旧句柄并重新打开同一路径。
+    checks:
+      - expect: 旧句柄成功关闭，重新打开路径返回成功。
+        id: reopened
+  - id: verify-v2
+    actor: client2
+    after: reopen-after-window
+    operation: 通过新句柄校验新版
+    description: 通过上一步打开的新句柄从头读取，核对长度和内容。
+    checks:
+      - expect: 重新打开路径后，读得的字节数等于新版本长度。
+        id: reopen-length
+      - expect: 重新打开路径后读出的全部字节等于新版本内容。
+        id: reopen-content

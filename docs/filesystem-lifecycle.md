@@ -17,7 +17,13 @@ environment:
 
 `existing` 在 plan 和 run 中查询文件系统，不存在或查询失败会阻断；不会自动创建、删除已有文件系统。统一使用 `environment.dingo_binary`，它在框架控制端执行并且必须能访问指定 MDS；`filesystem` 对象内不接受重复的 `dingo_binary`。远程客户端的网络和实际读写能力仍由挂载后的健康检查验证。
 
-CI 动态创建示例见 [ci-managed-filesystem.yaml](../examples/ci-managed-filesystem.yaml)：
+CI 动态创建示例见 [ci-managed-filesystem.yaml](../examples/ci-managed-filesystem.yaml)。默认 `smoke` 运行两个用例。要单独验证无缓存客户端的创建、读写和清理流程，可先离线查看计划。
+
+```bash
+./bin/dingofs-test-runner plan --dry-run --config examples/ci-managed-filesystem.yaml --suite integration --environment-profile no-cache
+```
+
+实际执行前将示例复制到私有目录，替换站点信息与以下占位凭据。
 
 ```yaml
   filesystem:

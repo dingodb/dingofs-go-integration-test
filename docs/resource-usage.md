@@ -12,39 +12,22 @@
 - 已有文件系统不删除；动态文件系统只在用例成功且客户端正常关闭后删除，失败或不确定时保留。
 - 新建不代表机器、磁盘、MDS 或后端存储完全独占。策略也不授予文件系统管理权限。
 
-不改变默认资源选择，不删除角色绑定，不缩减参数矩阵。以下可选默认声明仅减少文本重复，不通过隐式资源选择改变测试目标；新 YAML 格式迁移尚未启用。
-
-## 同一套件复用默认资源
-
-version 3 可选 `group_defaults.resources`，用于省去各 Group 重复的缓存声明：
+## 环境 Profile 的缓存作用域
 
 ```yaml
-group_defaults:
-  resources:
-    cache:
-      subject:
-        mode: isolated
-        pool: lifecycle-tests
-        scope: group
-        members: [member1]
-        initial_online: [member1]
-groups:
-  fill-read:
+version: 1
+environment_profiles:
+  fill:
     clients:
-      client: {profile: joint-fill}
-    cases: [cache.joint_remote_fill_write_read]
+      client1: {profile: remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members: [member1]
+          initial_online: [member1]
 ```
 
-此片段需与环境、Profile 和 run 配置组合使用，完整示例见 `configs/suites/managed/cache-client-lifecycle.yaml`。
-
-规则只有一层：
-
-- Group 省略 `resources` 时使用默认资源。
-- Group 显式填写 `resources` 时整块替换，不按缓存名或字段深度合并。
-- `resources: {}` 表示本组不采用默认资源；`resources: {cache: null}` 同样是显式替换为空，不会继承。后续仍须满足所选用例的能力要求。
-- 存在 `group_defaults` 时，`resources: null` 不合法，避免将“取消”误读为“继承”。
-- `group_defaults` 目前只接受 `resources`。客户端、Profile、角色和 mode 不自动填充。
-
-默认资源在环境绑定前展开，各组得到独立副本。缓存池、成员、作用域和客户端配置继续经过原有验证。默认声明并不意味着各组共用一个动态缓存组，也不改变创建或回收次数。原始套件快照保存默认声明，EffectiveGroups 和资源使用策略保存展开后的配置。
-
-没有 `group_defaults` 的旧配置行为保持不变。YAML 锚点、合并、未知字段和重复键仍然不受支持。
+这段配置定义了一个环境 Profile。`scope: group` 表示专用缓存随执行批次回收，`scope: case` 表示每个用例单独准备和回收缓存资源。Suite 通过覆盖规则中的 `profiles: [fill]` 选择该组合，客户端使用写时填充预设 `remote-fill-on-write`。实际启动、验证和清理都记录在资源日志中。[环境 Profile 矩阵](../configs/profiles/topologies/distributed-cache.yaml) · [套件选择](../configs/suites/managed/cache-integration.yaml)

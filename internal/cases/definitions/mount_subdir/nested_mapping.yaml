@@ -1,19 +1,41 @@
-version: 1
+version: 2
 id: mount_subdir.nested_mapping
 name: 嵌套子目录映射
-description: full mount 的嵌套路径与 subdir mount 根目录双向映射到相同数据。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: client1 挂载完整文件系统，client2 挂载其中的嵌套子目录。两个客户端各写一次，另一端在写入完成满 10 秒后从对应路径核对内容。本用例使用固定标记，version_size 为历史参数。
 category: data-consistency
 run_level: regression
-tags: [managed, subdir, nested]
 parameters: {subdir: nested/scope, version_size: 4KiB}
 steps:
-  - id: observe
-    description: 从两个挂载视图分别写入并交叉读取。
+  - id: full-write
+    actor: client1
+    operation: 通过完整挂载写入正向文件
+    description: client1 在完整挂载的 subdir 参数指定目录中创建 forward，写入固定标记 from-full-mount。
+    checks:
+      - expect: 正向文件写入的字节数等于正向载荷长度。
+        id: full-write
+  - id: sub-read
+    actor: client2
+    after: full-write
+    operation: 通过子目录挂载核验正向文件
+    description: 写入完成满 10 秒后，client2 从子目录挂载根读取 forward，逐字节核对正向内容。
     checks:
       - expect: 子目录挂载端读到完整挂载端写入的全部内容。
         id: sub-read
+  - id: sub-write
+    actor: client2
+    after: sub-read
+    operation: 通过子目录挂载写入反向文件
+    description: client2 在子目录挂载根创建 reverse，写入固定标记 from-subdir-mount。
+    checks:
+      - expect: 反向文件写入的字节数等于反向载荷长度。
+        id: sub-write
+  - id: full-read
+    actor: client1
+    after: sub-write
+    operation: 通过完整挂载核验反向文件
+    description: 反向写入完成满 10 秒后，client1 从完整挂载下的对应嵌套路径读取 reverse，核对反向内容和映射。
+    checks:
       - expect: 完整挂载端读到子目录挂载端写入的全部内容。
         id: full-read
       - expect: 完整挂载端通过映射路径读到的字节与子目录端写入的字节一致。
         id: mapping-exact
-limitations: [仅支持本地 Managed 子目录挂载。]

@@ -1,7 +1,7 @@
 version: 3
 environment_file: ../environments/40-dingostore.yaml
 profile_files:
-- ../../../profiles/.legacy/40-dingostore.yaml
+- ../../profiles/.legacy/40-dingostore.yaml
 groups:
   crash-recovery-no-cache:
     consistency_contract: final-consistency

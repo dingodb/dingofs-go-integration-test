@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>DingoFS · {{.Result.Verdict}} · {{if .RunName}}{{.RunName}}{{else}}{{.RunID}}{{end}}</title>
+<style>
+#original[hidden]{display:none} @media(min-width:1001px){body.interactive #original{max-width:1500px;padding-left:238px}}
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#1d3045;font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1216px;margin:auto;padding:26px 4% 60px}h1,h2,p{margin:0}h1{font-size:26px;line-height:1.3}h2{font-size:18px;margin:21px 0 10px}a{color:#155aaa;text-decoration:underline;text-underline-offset:3px}
+header,.row,.actions,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{margin-bottom:21px}nav{font-size:13px;gap:17px}.brand{font-weight:750;letter-spacing:.6px}.icon{display:inline-block;vertical-align:-1px;width:15px;height:15px;background:linear-gradient(135deg,#167762 45%,transparent 45% 55%,#235a99 55%);border-radius:3px;margin-right:9px}
+.hero{background:#152b43;color:white;padding:24px;border-radius:14px 14px 0 0}.hero p{color:#bed2e5;font-size:13px;margin-top:9px}.hero strong{font-size:17px;padding:6px 17px}
+code,.code,small,.badge{font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}.stats{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid #dbe2ea;border-top:0;background:white;padding:19px 0;border-radius:0 0 14px 14px}
+.stats div{border-left:1px solid #e2e8ef;padding:0 19px;font-size:13px;color:#52677e}.stats div:first-child{border:0}.stats b{display:block;font-size:26px;color:#172c41;line-height:1.3;font-variant-numeric:tabular-nums}
+.note,small{color:#5b7087;font-size:13px}.note{margin:10px 0}.alert{border-left:4px solid #b24734;background:#fff3ed;color:#832e19;margin:14px 0;padding:12px 16px;overflow-wrap:anywhere}
+.badge{display:inline-block;border-radius:6px;padding:3px 9px;font-weight:700;color:#932e25;background:#ffe3de}.PASS{background:#d6f5e9;color:#10634c}.OBSERVED,.SKIP,.INCOMPLETE,.UNFINISHED,.INCONCLUSIVE{background:#ffefc9;color:#834c03}
+.actions{justify-content:flex-start;padding:6px 0 12px}input,select,button{font:inherit;font-size:14px;color:inherit;background:white;border:1px solid #bfcbd9;padding:9px 12px;border-radius:7px;max-width:100%}input{flex:1;min-width:200px}button,summary{cursor:pointer}.actions span{margin-left:auto}
+details{background:white;border:1px solid #d9e1ea;border-radius:9px;margin-bottom:8px;overflow-wrap:anywhere}summary{padding:13px 16px}summary:hover{background:#f8fbff;border-radius:9px}
+summary.task{display:grid;grid-template-columns:34px 112px minmax(160px,1.55fr) minmax(130px,1fr) 90px 18px;align-items:center;gap:10px}summary.task::-webkit-details-marker{display:none}.task::after{content:"＋";color:#517397;font-weight:bold}details[open] .task::after{content:"－"}.task b{font-size:14px}.task .badge{justify-self:start}.task small{display:block}.duration{text-align:right}.problem{grid-column:3/-1;color:#913726;font-size:13px;max-height:4.8em;overflow:hidden;white-space:pre-wrap;grid-row:2}
+.body{padding:15px 20px;background:#f9fbfd;border-top:1px solid #e1e8f0;border-radius:0 0 9px 9px;font-size:14px}.body p{margin:4px 0}.body a{display:inline-block;margin-right:14px}.body code{font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed;margin:10px 0}td,th{padding:7px 8px;text-align:left;border-bottom:1px solid #e0e7ee;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}th{color:#556b82}th:first-child{width:27%}th:nth-child(2){width:20%}tr.bad{background:#fff0e9}
+[hidden]{display:none!important}
+@media(max-width:760px){main{padding:18px 3%}.hero{padding:18px}.stats{grid-template-columns:repeat(3,1fr);gap:12px 0}.stats div{padding:0 9px;border:none}.stats b{font-size:21px}summary.task{grid-template-columns:104px minmax(0,1fr) 16px;gap:6px;padding:12px}.task::after{grid-column:3;grid-row:1}.task .num{display:none}.profile{grid-column:2;grid-row:2}.duration{text-align:left;grid-column:1;grid-row:2}.problem{grid-column:1/-1;grid-row:3}.body{padding:10px}.task b{font-size:13px}}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#edf1f6;border-radius:6px;max-height:320px;overflow:auto}.trace{margin:7px 0}.trace summary{padding:9px 12px}.trace .badge{margin-right:8px}.trace .duration{float:right}.trace .body{background:white}.ops{padding:9px 0;border-top:1px solid #e0e7ee}.hint{border-left:3px solid #2573ac;padding:6px 10px;background:#ecf4ff}.build{margin:10px 0}.trace td:nth-child(3){white-space:pre-wrap}.trace td{width:25%}
+@media(max-width:560px){
+.step-checks,.step-checks tbody,.step-checks tr{display:block;width:100%}
+.step-checks thead{display:none}.step-checks td{width:100%;display:grid;grid-template-columns:50px minmax(0,1fr);border:0;padding:4px 0}
+.step-checks td:first-child{display:block;font-weight:600;border-top:1px solid #dbe2ea}
+.step-checks td small{font-weight:400}
+.step-checks td:nth-child(2)::before{content:"预期";color:#536b83}
+.step-checks td:nth-child(3)::before{content:"实际";color:#536b83}
+.step-checks td:nth-child(4)::before{content:"结果";color:#536b83}
+}
+</style>
+</head>
+<body><div id="portal"></div><main id="original">
+<header><div class="brand"><span class="icon"></span>DingoFS　/　测试报告</div>
+<nav>{{if .RunName}}<a href="./manifest.json">执行清单</a>{{end}}{{if .HasDiagnostics}}<a href="./diagnostics.json">失败现场</a>{{end}}<a href="./summary.json">结果摘要</a><a href="./report.json">完整证据</a><a href="./report.md">Markdown</a><a href="./junit.xml">JUnit</a></nav></header>
+<section class="hero">
+<div class="row"><h1 style="overflow-wrap:anywhere;min-width:0">{{if .RunName}}{{.RunName}}{{else if .SuiteName}}{{.SuiteName}}{{else if .SelectionScope}}{{.SelectionScope}}{{else}}测试运行{{end}}</h1><strong class="badge {{.Result.Verdict}}">{{.Result.Verdict}}</strong></div>
+{{if .RunName}}<p class="code">{{.RunType}}{{if .KeepReport}}　长期保留{{end}}　{{.RunEnvironment}}　{{.SuiteName}}{{with .TaskID}}　任务 {{.}}{{end}}{{if .Batch}}　批次 {{.Batch}} / {{.Batches}}　执行 {{.ExecutionID}}{{end}}{{if .Retry}}　第 {{.Retry}} 次复测　首次运行 {{.RootRun}}{{end}}</p>{{end}}
+<p class="code">Run ID　{{.RunID}}{{with .ParentRun}}　·　上次运行 {{.}}{{end}}</p>
+<p>{{if .SelectionScope}}范围 {{.SelectionScope}}　·　{{end}}种子 {{.Seed}}{{with .EnvironmentLock}}　·　环境 {{.EnvironmentID}}　{{.Status}}{{end}}{{if .StrictCoverage}}　·　严格覆盖{{end}}{{if not .StartedAt.IsZero}}　·　{{when .StartedAt}}{{if not .FinishedAt.IsZero}}　·　总耗时 {{elapsed (.FinishedAt.Sub .StartedAt)}}{{end}}{{end}}</p>
+</section>
+<div class="stats">
+<div>通过 / 任务<b>{{index .Result.Statuses "PASS"}} / {{.Result.Tasks}}</b></div>
+<div>不同用例<b>{{.Result.UniqueCases}}</b></div>
+<div>验证失败<b>{{index .Result.Statuses "FAIL"}}</b></div>
+<div>执行批次<b>{{.ObservedEfficiency.Batches}}</b></div>
+<div>静态排除<b>{{.Result.Excluded}}</b></div>
+</div>
+{{if eq .Result.Verdict "UNFINISHED"}}<div class="alert">运行尚未定稿。当前文件仅记录初始选择，不能作为验收结果。请检查步骤日志和资源状态。</div>
+{{else}}<p class="note">退出码 {{.Result.ExitCode}}　·　{{if or (eq .SelectionScope "suite") (eq .SelectionScope "run-file")}}整套验收{{if .SuiteComplete}}完成{{else}}未完成{{end}}{{else}}仅评估本次选择，不能作为整套验收结论{{end}}　·　{{range $k,$n := .Result.Statuses}}{{$k}} {{$n}}　{{end}}</p>{{end}}
+{{with .ConfigFiles}}<details><summary>本次配置快照 · {{len .}} 份</summary><div class="body">
+{{range .}}<p class="code">{{if archivePath .Path}}<a href="./{{.Path}}">{{.Path}}</a>{{else}}{{.Path}}{{end}}{{with .Source}}　原文件 {{.Path}}　原始 SHA256 {{.SHA256}}{{end}}　归档 SHA256 {{.SHA256}}</p>{{end}}
+</div></details>{{end}}
+{{with .Context}}<p class="note">运行信息{{with .Revision}}　版本 {{.}}{{end}}{{with .Branch}}　分支 {{.}}{{end}}{{with .BuiltAt}}　构建 {{.}}{{end}}{{with .Trigger}}　触发方式 {{.}}{{end}}{{with .Filesystem}}　文件系统 {{.}}{{end}}{{with .Storage}}　存储 {{.}}{{end}}</p>{{end}}
+<details class="build"><summary>组件版本与运行环境 · {{len .Result.Versions}} 条记录</summary><div class="body">
+<p>Runner SHA256　<code>{{.RunnerSHA256}}</code></p>
+{{with .Result.Versions}}<table><tr><th>组件</th><th>角色或实例</th><th>版本</th><th>来源</th></tr>{{range .}}<tr><td>{{.Component}}</td><td>{{.Target}}</td><td>{{.Version}}</td><td>{{.Source}}</td></tr>{{end}}</table>{{else}}<p>未采集到组件版本。请核对启动证据、准备记录或 CI 声明。</p>{{end}}
+{{with .ClientConfigs}}<table><tr><th>批次</th><th>主机与角色</th><th>配置证据</th></tr>{{range .}}<tr><td>{{.GroupID}}</td><td>{{.Host}} {{.Role}}</td><td>{{.Status}} {{.Reason}}{{with .Snapshot}}<br>{{.Path}}<br>SHA256 {{.SHA256}}{{end}}</td></tr>{{end}}</table>{{end}}
+</div></details>
+{{with .AttachedMounts}}<details><summary>实测挂载身份 · {{len .}} 条</summary><div class="body">{{range .}}<p><code>{{.GroupID}} / {{.Role}}</code>　{{.Host}} {{.Mount}}　{{.Identity.FSType}}　{{.Identity.Source}}　根目录 {{.Identity.Root}}</p>{{end}}</div></details>{{end}}
+{{with .EnvironmentSource}}<p class="note">环境文件　<code>{{.Path}}</code></p>{{end}}
+{{with .SuiteSource}}<p class="note">选择文件　<code>{{.Path}}</code></p>{{end}}
+{{with .Result.Errors}}<div class="alert"><b>运行、批次与清理异常</b>{{range .}}<p>{{.}}</p>{{end}}</div>{{end}}
+{{with .Result.Gaps}}<div class="alert"><b>未通过的必测项</b>{{range .}}<p>{{.}}</p>{{end}}</div>{{end}}
+{{if eq .SelectionScope "mount"}}<p class="note">单挂载自测允许本地 POSIX 挂载根目录。确认挂载身份后再判断是否覆盖 DingoFS。</p>{{end}}
+<h2>任务与证据</h2>
+<div class="actions"><input id="query" type="search" aria-label="搜索任务" placeholder="查找用例、步骤、客户端、会话或错误">
+<select id="status" aria-label="按结果筛选"><option value="">全部结果</option><option value="!">仅未通过</option>{{range $k,$n := .Result.Statuses}}<option value="{{$k}}">{{$k}} · {{$n}}</option>{{end}}</select>
+<select id="profile" aria-label="按环境组合筛选"><option value="">全部环境组合</option>{{range .Profiles}}<option>{{.}}</option>{{end}}</select>
+<button type="button" id="clear">重置</button><span class="note" id="count" aria-live="polite"></span></div>
+<div id="tasks">
+{{range .Rows}}
+<details id="evidence-{{.Number}}" data-result="{{.Status}}" data-profile="{{.EnvironmentProfile}}">
+<summary class="task"><small class="num">#{{.Number}}</small><span class="badge {{.Status}}">{{.Status}}</span>
+<div><b class="code">{{.ID}}</b><small>{{.CaseName}}</small>{{range .Known}}<small>{{.Issue}} · {{if eq .Status "PASS"}}本次通过，待复核{{else}}已知问题匹配{{end}}</small>{{end}}{{with .Previous}}<small>复测前 {{.Status}}　{{.Step}} {{.Check}}</small>{{end}}</div>
+<div class="profile">{{if .EnvironmentProfile}}{{.EnvironmentProfile}}{{else}}{{.GroupID}}{{end}}<small>{{if ne .EnvironmentMode .GroupID}}{{.EnvironmentMode}}{{end}} {{.Suite}}</small></div>
+<small class="duration">{{elapsed .RunDuration}}</small>
+{{with .Focus}}<div class="problem">{{if .Step}}{{.Step}} {{.Actor}}　{{end}}{{if .Check}}{{.Check}}　{{end}}{{.Reason}}</div>{{end}}</summary>
+<div class="body">
+<p>批次 <code>{{.GroupID}}</code>　{{.Batch.State}}　{{.Batch.SlotID}}</p>
+<p>会话 <code>{{.SessionID}}</code>　实例 <code>{{.InstanceID}}</code></p>
+{{range $role,$host:=.Batch.ClientHosts}}<p><code>{{$role}}</code>　{{$host}}</p>{{end}}
+{{range .SelectionSources}}<p data-source="{{.EnvironmentProfile}}">来源　{{.Source.Path}}　{{.Suite}}　{{.EnvironmentProfile}}</p>{{end}}
+{{with .Previous}}<p>上次结果　{{.Status}}　{{.Step}}　{{.Check}}　{{.Reason}}　<code>{{.Instance}}</code></p>{{end}}
+{{with .Remount}}<p>重挂记录　{{.CacheMode}}　写端挂载 ID {{.BeforeWriter.MountID}} → {{.AfterWriter.MountID}}　读端挂载 ID {{.BeforeReader.MountID}} → {{.AfterReader.MountID}}</p>{{end}}
+{{range .Known}}<p class="hint">{{.Issue}}　{{.Reason}} · {{.Step}} {{.Check}} · {{.Status}}</p>{{end}}
+{{with .DefinitionSnapshot}}<p>{{.Description}}</p>
+{{if .Parameters}}<details><summary>用例参数</summary><div class="body">{{range $key,$value:=.Parameters}}<p><code>{{$key}} = {{$value}}</code></p>{{end}}</div></details>{{end}}{{end}}
+{{with .Focus}}{{if or .Expected .Actual}}<p>预期 <code>{{.Expected}}</code>　实际 <code>{{.Actual}}</code></p>{{end}}{{end}}
+{{range .Errors}}<p>{{.}}</p>{{end}}
+{{with .SkipReason}}<p>{{.}}</p>{{end}}
+{{$case:=.CaseResult}}{{with .StepExecutions}}<h3>执行步骤</h3>
+{{range .}}<details class="trace" {{if and (ne .Status "PASS") (ne .Status "NOT_RUN")}}open{{end}}>
+<summary><small class="duration">{{elapsed .Duration}}</small><span class="badge {{.Status}}">{{.Status}}</span><code>{{.ID}}</code>　{{.Actor}}　{{.Description}}</summary>
+<div class="body"><p>操作　<code>{{.Operation}} {{.Path}}</code>{{if .Generation}}　版本 v{{.Generation}}{{end}}{{if .Attempt}}　尝试 {{.Attempt}}{{end}}{{with .ParentID}}　父步骤 {{.}}{{end}}</p>
+{{if not .StartedAt.IsZero}}<p class="note">开始　{{when .StartedAt}}</p>{{end}}
+{{$rules:=$case.Expectations .ID}}{{if .Results}}<table class="step-checks"><thead><tr><th>检查项</th><th>预期</th><th>实际</th><th>结果与说明</th></tr></thead><tbody>
+{{range .Results}}<tr {{if not .Passed}}class="bad"{{end}}><td>{{.Key}}{{with index $rules .Key}}<br><small>{{.}}</small>{{end}}</td><td>{{if .Expected}}{{.Expected}}{{else}}未记录{{end}}</td><td>{{if .Actual}}{{.Actual}}{{else}}未记录{{end}}</td><td>{{if .Passed}}PASS{{else}}FAIL{{end}} {{.Detail}}</td></tr>{{end}}</tbody></table>
+{{else}}{{with .Checks}}<p>待核对检查项　{{range .}}<code>{{.}}</code> {{index $rules .}}<br>{{end}}</p>{{end}}{{end}}
+{{with .HelperEvents}}<div class="ops">Helper 操作 · {{len .}} 条{{range calls .}}<p class="code">{{.}}</p>{{end}}</div>{{end}}
+{{with .Detail}}<pre>{{.}}</pre>{{end}}</div></details>{{end}}{{end}}
+{{with .Observations}}<details><summary>可见性观察 · 最近 8 条以内，共 {{len .}} 条</summary><div class="body">{{range recent .}}<p>{{.Phase}} · 第 {{.Attempt}} 次 · {{elapsed .Elapsed}} · errno {{.Errno}} · {{.Length}} 字节　<code>{{.Digest}}</code></p>{{end}}</div></details>{{end}}
+{{with .CachePath}}<p>远程缓存 · {{.Status}}　命中 {{.Hits}}　未命中 {{.Misses}}　远程 {{.RemoteBytes}} B　本地 {{.LocalBytes}} B　{{.Reason}}</p>{{end}}
+{{with .LocalCachePath}}<p>本地缓存 · {{.Status}}　加载 {{.LoadBytes}} B　{{.Reason}}</p>{{end}}
+{{with .LocalWritePath}}<p>写回 · {{.Status}}　暂存 {{.StageBytes}} B　远程写入 {{.RemotePutBytes}} B　{{.Reason}}</p>{{end}}
+{{with .CacheClear}}<p>本地缓存清理前后用量 {{.BeforeBytes}} → {{.AfterBytes}} B　参数恢复 {{.FlagsRestored}}</p>{{end}}
+{{range .NodeReads}}<p>缓存节点　{{.Phase}} · {{.Status}}　命中 {{.Delta.Hits}} 次　未命中 {{.Delta.Misses}} 次　回源 {{.Delta.GetBytes}} 字节　{{.Reason}}</p>{{end}}
+{{with .ServerFlush}}<p>节点上传　{{.FaultWindow}}　{{.Status}}　{{.Reason}}</p>{{end}}
+{{range .JointPhases}}<p>客户端　{{.StepID}}　{{.Phase}} · {{.Status}}　本地加载 {{.ReadDelta.LocalBytes}} B　远程读取 {{.ReadDelta.RemoteBytes}} B　对象 GET {{.ObjectDelta.GetBytes}} B　对象 PUT {{.ObjectDelta.PutBytes}} B　远端填充 {{.WriteDelta.RemoteCacheBytes}} B　远端暂存 {{.WriteDelta.RemotePutBytes}} B　{{.Reason}}</p>{{end}}
+{{range .Members}}<p>清理前成员记录　{{.Role}}　{{.Member}}　运行中 {{.Running}}　{{when .At}}</p>{{end}}
+{{if .NeedsDiagnosis}}{{range .Batch.Logs}}<details><summary>批次日志　{{.Host}} {{.Role}} · {{.Note}}</summary><div class="body"><code>{{.Directory}}</code>{{with .Text}}<pre>{{.}}</pre>{{end}}</div></details>{{end}}{{end}}
+{{with .Checks}}<table><thead><tr><th>检查项</th><th>判定</th><th>检查证据</th></tr></thead><tbody>
+{{range .}}<tr {{if not .Passed}}class="bad"{{end}}><td>{{.Key}}</td><td>{{if .Passed}}PASS{{else}}FAIL{{end}}</td><td>{{if or .Expected .Actual}}预期 {{.Expected}}　实际 {{.Actual}}　{{end}}{{.Detail}}</td></tr>{{end}}</tbody></table>{{end}}
+<p>已验证 {{.VerifiedBytes}} 字节　{{.ConsistencyContract}}　{{.IsolationReason}}</p>
+{{range .Files}}<a class="code" href="./{{.}}">{{.}}</a>{{end}}
+</div></details>
+{{else}}<p>没有任务记录，请检查运行错误。</p>{{end}}
+</div>
+{{if .ProfileExclusions}}<h2>静态排除</h2><details><summary>共 {{.Result.Excluded}} 项，其中必测 {{.Result.RequiredExcluded}} 项。展开查看匹配原因</summary><div class="body">
+{{range $group,$items:=.ProfileExclusions}}{{range $items}}<p>{{if .Required}}【必测】{{end}}<code>{{$group}} / {{.CaseID}}</code>　{{.Reason}}</p>{{end}}{{end}}
+</div></details>{{end}}
+<p class="note">任务按异常、跳过或观察、通过排列。编号保留原选择顺序。静态排除不计入执行任务。</p>
+</main>
+<script>
+const byID = id => document.getElementById(id);
+const q=byID('query'),s=byID('status'),p=byID('profile');
+const tasks=Array.from(byID('tasks').children).filter(el=>el.tagName==='DETAILS').map(el=>({el,text:el.textContent.toLowerCase(),profiles:[el.dataset.profile,...Array.from(el.querySelectorAll('[data-source]'),e=>e.dataset.source)]}));
+function filterRows(){
+  const term=q.value.trim().toLowerCase();
+  let n=0;
+  for(const {el,text,profiles} of tasks){
+    const match=!s.value || (s.value==='!'?el.dataset.result!=='PASS':el.dataset.result===s.value);
+    el.hidden=!(match && (!p.value || profiles.includes(p.value)) && text.includes(term));
+    if(!el.hidden)n++;
+  }
+  byID('count').textContent=n+' / '+tasks.length;
+}
+for(const el of [q,s,p]) el.addEventListener('input',filterRows);
+byID('clear').addEventListener('click',()=>{q.value=s.value=p.value='';filterRows();q.focus()});
+filterRows();
+</script><script id="portal-data" type="application/json">{{.Portal}}</script>
+<template id="portal-style"><style>{{portalCSS}}</style></template>
+<script>{{portalJS}}</script>
+</body></html>

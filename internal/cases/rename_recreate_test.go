@@ -87,7 +87,7 @@ func TestRenameRecreateOldVisibility(t *testing.T) {
 				t.Fatalf("result=%+v err=%v", result, err)
 			}
 			if test.want == report.Pass {
-				if result.VerifiedBytes != 294912 || len(result.Checks) != 40 {
+				if result.VerifiedBytes != 294912 || len(result.Checks) != len(testCase.Spec.Required) {
 					t.Fatalf("incomplete verification: %+v", result)
 				}
 				entries, err := os.ReadDir(base.dir)

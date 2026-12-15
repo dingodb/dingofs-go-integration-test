@@ -117,7 +117,7 @@ func TestCacheVariantsUseParameterizedPayloads(t *testing.T) {
 				expected = 8192
 			case "cache.member_outage_overwrite_visibility", "cache.member_outage_read", "data.remote_cache_overwrite_visibility", "cache.local_stage_remote_fill_true_writeback_read":
 				expected = 24576
-			case "data.remote_shared_cache_overwrite_visibility":
+			case "cache.layered_read", "data.remote_shared_cache_overwrite_visibility":
 				expected = 32768
 			}
 			if result.VerifiedBytes != expected {

@@ -1,18 +1,48 @@
-version: 1
+version: 2
 id: data.write_during_read_consistency
 name: 覆盖写后重新打开可见性
-description: 读句柄跨越完整覆盖写时记录非门禁诊断；新版本发布后关闭旧句柄并重新打开，必须读到完整新版。
+description: client2 打开旧文件后，client1 覆盖写入新版。旧句柄读出的版本仅供诊断；通过同一路径重新打开后，内容和长度必须与新版一致。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr, open-fd]
-tags: [multi-client, held-fd, normal-operation]
 parameters: {filename: payload, version_size: 4MiB}
 steps:
-  - id: observe
-    description: 打开旧版本句柄并预读；覆盖发布后记录旧句柄观察，随后关闭并重新打开，从偏移 0 完整读取新版。
+  - id: open-read-v1
+    operation: 打开并读取旧版本
+    description: client1 写入 v1。发布满 10 秒后，client2 打开旧版本，读取最多 64 KiB 并保留句柄。
+    checks:
+      - expect: 首次读取的字节与 v1 的前 64 KiB 一致，文件更小时核对整个文件。
+        id: v1-prefix-content
+  - id: overwrite-v2
+    actor: client1
+    after: open-read-v1
+    operation: 覆盖写入新版本
+    description: 写端覆盖同一路径并记录写入完成时间，读端继续持有旧句柄。
+    checks:
+      - expect: 覆盖写返回的字节数等于新版本的完整长度。
+        id: overwrite-length
+  - id: observe-held
+    actor: client2
+    after: overwrite-v2
+    operation: 观察覆盖后的旧句柄
+    description: 覆盖写成功满 10 秒后，通过旧句柄读取。报告 observations 中的 held-fd-diagnostic 记录读回长度、SHA-256 和版本分类；分类只供诊断。
+    checks:
+      - expect: 旧句柄读取完成，允许观察到不同版本内容。
+        id: held-read
+  - id: reopen
+    actor: client2
+    after: observe-held
+    operation: 关闭旧句柄并重新打开
+    description: 完成旧句柄诊断后关闭它，并通过原路径打开新句柄。
+    checks:
+      - expect: 关闭旧句柄后重新打开路径成功。
+        id: reopened
+  - id: verify-v2
+    actor: client2
+    after: reopen
+    operation: 通过新句柄校验新版
+    description: 通过上一步打开的新句柄从头读取，核对长度和内容。
     checks:
       - expect: 重新打开路径后，读得的字节数等于新版本长度。
         id: reopen-length
       - expect: 重新打开路径后读出的全部字节等于新版本内容。
         id: reopen-content
-limitations: [不覆盖故障注入。]

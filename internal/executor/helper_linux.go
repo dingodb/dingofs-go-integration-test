@@ -265,6 +265,10 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				r.Data, e = held.ReadAt(f.Offset, int(f.Size))
 				r.Result.Bytes = int64(len(r.Data))
+				// An EOF probe is a successful short read. Keep the handle open.
+				if e == io.EOF {
+					e = nil
+				}
 			case "write_held_at":
 				if held == nil || f.Offset < 0 || len(f.Data) == 0 || len(f.Data) > chunkSize {
 					return fmt.Errorf("invalid held write state")

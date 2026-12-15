@@ -19,6 +19,15 @@ import (
 // RenameRecreateOldVisibility checks that recreating a renamed source does not
 // alias the old object's content at either path. It observes post-return states.
 func RenameRecreateOldVisibility(ctx context.Context, c *CaseContext) error {
+	return phasesRenameRecreateOldVisibility(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesRenameRecreateOldVisibility(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("写入旧路径的第一版文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, metadata clients and checks are required")
 	}
@@ -54,8 +63,16 @@ func RenameRecreateOldVisibility(ctx context.Context, c *CaseContext) error {
 	if err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("核验旧路径的第一版文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = observeRenameRecreate(ctx, c, "baseline", map[string][]byte{c.paramString("source", "old"): v1}, map[string]uint32{c.paramString("source", "old"): mode1}, window, start, nil); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("将旧路径改名为新路径")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	renamed, err := c.WriterMetadata.Rename(ctx, c.paramString("source", "old"), c.paramString("destination", "new"))
 	start = time.Now()
@@ -65,23 +82,49 @@ func RenameRecreateOldVisibility(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Errno("rename/complete", 0, renamed.Errno); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("确认旧名消失且新名可读")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = observeRenameRecreate(ctx, c, "rename", map[string][]byte{c.paramString("source", "old"): nil, c.paramString("destination", "new"): v1}, map[string]uint32{c.paramString("destination", "new"): mode1}, window, start, nil); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("在旧路径重建第二版文件")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	mode2, start, err := write(v2, "recreate")
 	if err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("同时核验新旧路径的版本")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = observeRenameRecreate(ctx, c, "recreate", map[string][]byte{c.paramString("source", "old"): v2, c.paramString("destination", "new"): v1}, map[string]uint32{c.paramString("source", "old"): mode2, c.paramString("destination", "new"): mode1}, window, start, map[string][]byte{c.paramString("source", "old"): v1}); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("删除新旧路径")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	var removedCount int64
 	for _, path := range []string{c.paramString("source", "old"), c.paramString("destination", "new")} {
 		removed, e := c.Client.Remove(ctx, path)
 		if e = operation("writer cleanup "+path, removed, e); e != nil {
 			return e
 		}
+		removedCount++
 	}
-	return observeRenameRecreate(ctx, c, "cleanup", map[string][]byte{c.paramString("source", "old"): nil, c.paramString("destination", "new"): nil}, nil, window, time.Now(), nil)
+	start = time.Now()
+	if err = c.Checks.Length("cleanup/unlink-complete", 2, removedCount); err != nil {
+		return err
+	}
+	ctx, phaseErr = begin("核验新旧路径均已删除")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	return observeRenameRecreate(ctx, c, "cleanup", map[string][]byte{c.paramString("source", "old"): nil, c.paramString("destination", "new"): nil}, nil, window, start, nil)
 }
 
 type recreateObservation struct {

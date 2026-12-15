@@ -15,6 +15,9 @@ import (
 
 func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, resources map[string]environment.Resource, output, runID, instanceID string, timeout time.Duration, testCase cases.Case, seed uint64, session *environment.Session) (report.CaseResult, map[string][]executor.Event, error) {
 	ledger, _ := check.New(testCase.Spec)
+	journalSpec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, OutputDir: output}
+	ctx, journal, journalErr := newStepJournal(ctx, journalSpec, testCase, ledger)
+	dispatched := false
 	var observations []report.VisibilityObservation
 	var trace stageTrace
 	defer trace.close()
@@ -26,7 +29,12 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 		r.SessionID = g.SessionID
 		r.Observations = observations
 		r.StageFiles = trace.evidence
-		return applyCaseError(r, err)
+		r = applyCaseError(r, err)
+		journal.finish(ctx, &r, dispatched)
+		return r
+	}
+	if journalErr != nil {
+		return finish(journalErr), nil, nil
 	}
 	clients := map[string]environment.ClientSpec{}
 	available := make([]string, 0, len(g.Clients))
@@ -162,6 +170,7 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 			started[role], caseClients[role] = client, client
 			return client, nil
 		}
+		dispatched = true
 		runErr = testCase.Run(ctx, attachControlContext(ctx, &cases.CaseContext{Clients: caseClients, Client: caseClients["client1"], Reader: caseClients["client2"], StopClient: stopClient, StageFileCheckpoint: stageCheckpoint, PrepareOwnerTransfer: prepareOwnerTransfer, TransferOwner: transferOwner, RestartClient: restartClient, Checks: ledger, Seed: seed, ConsistencyWindow: g.ConsistencyWindow, ConsistencyContract: g.ConsistencyContract, Observations: &observations}))
 	}
 	if runErr != nil && started[ownerRole] != nil {

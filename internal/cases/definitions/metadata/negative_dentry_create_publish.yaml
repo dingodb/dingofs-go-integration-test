@@ -1,19 +1,19 @@
-version: 1
+version: 2
 id: meta.negative_dentry_create_publish
 name: 负目录项预热后的跨客户端直接创建
 description: 读端先对目标路径执行 stat 并确认 ENOENT。写端在该路径创建文件后，读端在关闭成功后的 10 秒边界同时核对目录项、属性和按名读回的内容。
 category: metadata-consistency
 run_level: regression
-cache_layers: [dentry-namespace]
-tags: [multi-client, negative-dentry, create, publish, metadata]
 parameters: {filename: published, version_size: 1MiB}
 steps:
   - id: prime-negative
+    operation: 查询尚未创建的文件
     description: 读端对 filename 指定的路径执行 stat，须返回 ENOENT，随后写端才能创建文件。
     checks:
       - expect: 发布前读端查询目标路径返回 ENOENT。
         id: reader-target-absent
   - id: create
+    operation: 写入并关闭目标文件
     after: prime-negative
     boundary: writer-close-complete
     description: 写端创建该文件，写入 version_size 字节的确定性数据并关闭，记录文件属性。
@@ -23,6 +23,7 @@ steps:
       - expect: 写端 stat 显示源路径为非目录文件。
         id: writer-source-regular
   - id: observe
+    operation: 核验新文件属性和内容
     after: create
     description: 到达边界后，读端在同一轮依次执行 stat、列目录和按名读取。目标须为文件，权限与写端一致，文件大小和读取长度均为 version_size 字节，目录中只有目标名称，读回内容与写入数据相同。
     checks:
@@ -43,13 +44,10 @@ steps:
       - expect: 读端读回的内容与源文件写入的数据逐字节一致。
         id: reader-target-content
   - id: cleanup
+    operation: 删除并核验目标路径
     description: 删除目标文件，读端在删除成功后的 10 秒边界确认路径不存在。
     checks:
       - expect: 一致性窗口结束时，读端查询已删除的文件时返回不存在。
         id: reader-delete-converged
       - expect: 读端查询已删除的路径时返回不存在。
         id: reader-deleted
-limitations:
-  - stat 返回 ENOENT 不证明客户端内部一定启用了负目录项缓存。
-  - 验证直接创建路径；rename 发布由独立场景覆盖。
-  - 不覆盖重挂载或故障恢复。

@@ -8,24 +8,29 @@ import (
 )
 
 type CaseDefinition struct {
-	SourcePath  string            `yaml:"-" json:"-"`
-	Version     int               `yaml:"version" json:"version"`
-	ID          string            `yaml:"id" json:"id"`
-	Name        string            `yaml:"name" json:"name"`
-	Description string            `yaml:"description" json:"description"`
-	Category    string            `yaml:"category" json:"category"`
-	RunLevel    string            `yaml:"run_level" json:"run_level"`
-	CacheLayers []string          `yaml:"cache_layers,omitempty" json:"cache_layers,omitempty"`
-	Tags        []string          `yaml:"tags,omitempty" json:"tags,omitempty"`
-	Design      map[string]string `yaml:"design,omitempty" json:"design,omitempty"`
-	Parameters  map[string]string `yaml:"parameters,omitempty" json:"parameters,omitempty"`
-	Steps       []StepDefinition  `yaml:"steps" json:"steps"`
-	Limitations []string          `yaml:"limitations,omitempty" json:"limitations,omitempty"`
+	FreshClientSession bool              `yaml:"fresh_client_session,omitempty" json:"fresh_client_session,omitempty"`
+	SourcePath         string            `yaml:"-" json:"-"`
+	Version            int               `yaml:"version" json:"version"`
+	ID                 string            `yaml:"id" json:"id"`
+	Name               string            `yaml:"name" json:"name"`
+	Description        string            `yaml:"description" json:"description"`
+	Category           string            `yaml:"category" json:"category"`
+	RunLevel           string            `yaml:"run_level" json:"run_level"`
+	CacheLayers        []string          `yaml:"cache_layers,omitempty" json:"cache_layers,omitempty"`
+	Tags               []string          `yaml:"tags,omitempty" json:"tags,omitempty"`
+	Design             map[string]string `yaml:"design,omitempty" json:"design,omitempty"`
+	Parameters         map[string]string `yaml:"parameters,omitempty" json:"parameters,omitempty"`
+	Steps              []StepDefinition  `yaml:"steps" json:"steps"`
+	Limitations        []string          `yaml:"limitations,omitempty" json:"limitations,omitempty"`
 }
 
 type StepDefinition struct {
 	ID          string `yaml:"id" json:"id"`
 	Actor       string `yaml:"actor,omitempty" json:"actor,omitempty"`
+	Operation   string `yaml:"operation,omitempty" json:"operation,omitempty"`
+	Generation  int    `yaml:"generation,omitempty" json:"generation,omitempty"`
+	Include     string `yaml:"include,omitempty" json:"include,omitempty"`
+	Source      string `yaml:"-" json:"source,omitempty"`
 	Boundary    string `yaml:"boundary,omitempty" json:"boundary,omitempty"`
 	After       string `yaml:"after,omitempty" json:"after,omitempty"`
 	Description string `yaml:"description" json:"description"`
@@ -78,6 +83,18 @@ func (s *StepDefinition) UnmarshalYAML(node *yaml.Node) error {
 		return err
 	}
 	*s = StepDefinition(raw.stepFields)
+	for i := 0; i < len(node.Content); i += 2 {
+		key := node.Content[i].Value
+		if key == "generation" && s.Generation <= 0 {
+			return fmt.Errorf("step %q: generation must be positive", s.ID)
+		}
+		if key == "include" && s.Include == "" || key == "operation" && s.Operation == "" {
+			return fmt.Errorf("step %q: %s must be nonempty", s.ID, key)
+		}
+		if s.Include != "" && key != "id" && key != "include" && key != "generation" && key != "after" {
+			return fmt.Errorf("step %q: unexpected %q on fragment include", s.ID, key)
+		}
+	}
 	for _, c := range raw.Checks {
 		s.Checks = append(s.Checks, c.ID)
 		if c.Expect != "" {

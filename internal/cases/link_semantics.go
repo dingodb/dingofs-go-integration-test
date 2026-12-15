@@ -13,6 +13,15 @@ type lstatClient interface {
 }
 
 func HardlinkInodeCoherence(ctx context.Context, c *CaseContext) error {
+	return hardlinkInodeCoherencePhases(ctx, c, directDataPhases(ctx))
+}
+
+func hardlinkInodeCoherencePhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("发布文件并建立硬链接")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and checks required")
 	}
@@ -53,6 +62,10 @@ func HardlinkInodeCoherence(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Bool("link-created", true, true); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("核对两个路径的 inode 和内容")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	source, sourceResult, e := readerMeta.Lstat(ctx, "source")
 	if err = operation("reader lstat source", sourceResult, e); err != nil {
 		return err
@@ -73,6 +86,10 @@ func HardlinkInodeCoherence(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Content("alias-content", payload, actual); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("删除原路径并核对剩余链接")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	removed, e := c.Client.Remove(ctx, "source")
 	if err = operation("remove original link", removed, e); err != nil {
@@ -106,6 +123,15 @@ func HardlinkInodeCoherence(ctx context.Context, c *CaseContext) error {
 }
 
 func SymlinkSemantics(ctx context.Context, c *CaseContext) error {
+	return symlinkSemanticsPhases(ctx, c, directDataPhases(ctx))
+}
+
+func symlinkSemanticsPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建文件和符号链接")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and checks required")
 	}
@@ -134,6 +160,10 @@ func SymlinkSemantics(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Bool("link-created", true, true); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("核对链接及其目标")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	target, result, e := reader.Readlink(ctx, "symbolic")
 	if err = operation("read symlink", result, e); err != nil {

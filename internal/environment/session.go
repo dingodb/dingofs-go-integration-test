@@ -17,6 +17,7 @@ import (
 )
 
 type Resource struct {
+	BinaryVersion                                                        string               `json:"binary_version,omitempty"`
 	CacheGroup                                                           string               `json:"cache_group,omitempty"`
 	ConfigFile                                                           *configfile.Snapshot `json:",omitempty"`
 	BaseConfig                                                           *configfile.Snapshot `json:",omitempty"`
@@ -124,7 +125,7 @@ func (m *Manager) Prepare(ctx context.Context, g GroupSpec, d Driver) (*Session,
 		ready, err := d.Ready(ctx, r)
 		if ready.ID != "" {
 			s.resources[len(s.resources)-1] = ready
-			err = errors.Join(err, s.record("ready", ready))
+			err = errors.Join(err, s.recordError("ready", ready, err))
 		}
 		if err != nil {
 			failure = err
@@ -203,7 +204,7 @@ func (s *Session) StartDeferredRole(ctx context.Context, role, effectiveSubdir s
 	ready, err := s.driver.Ready(ctx, r)
 	if ready.ID != "" {
 		s.resources[len(s.resources)-1] = ready
-		err = errors.Join(err, s.record("case-ready", ready))
+		err = errors.Join(err, s.recordError("case-ready", ready, err))
 	}
 	if err != nil {
 		s.state, s.tainted, s.holdErr = "Quarantined", true, err
@@ -229,6 +230,61 @@ func (s *Session) recordError(action string, r Resource, failure error) error {
 func (s *Session) Journal() string {
 	return filepath.Join(s.spec.OutputDir, s.spec.SessionID+"-resources.json")
 }
+
+// LifecycleEvidence counts observations in this session, including partial
+// preparation and later replacements. Attached resources belong to the caller.
+func (s *Session) LifecycleEvidence() report.ClientLifecycleCounts {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var counts report.ClientLifecycleCounts
+	for _, entry := range s.entries {
+		if s.spec.Mode != "managed" || !entry.Resource.Owned {
+			continue
+		}
+		switch entry.Action {
+		case "started", "case-started", "restart-started", "role-restart-started":
+			if entry.Resource.PID > 0 {
+				counts.Started++
+			}
+		case "ready", "case-ready", "restart-ready", "role-restart-ready":
+			if entry.Error == "" && entry.Resource.MountID != 0 {
+				counts.ReadyMounts++
+			}
+		case "stopped", "role-stopped", "restart-stopped", "role-restart-stopped":
+			counts.Released++
+			if entry.Resource.MountID != 0 {
+				counts.ReleasedMounts++
+			}
+		}
+	}
+	return counts
+}
+
+// ClientConfigEvidence returns one pair of file snapshots per managed launch,
+// including replacements and clients removed during rollback or cleanup.
+func (s *Session) ClientConfigEvidence() []report.ClientConfigEvidence {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var configs []report.ClientConfigEvidence
+	if s.spec.Mode != "managed" {
+		return configs
+	}
+	for _, entry := range s.entries {
+		switch entry.Action {
+		case "started", "case-started", "role-restart-started", "restart-started":
+			r := entry.Resource
+			if r.Owned && r.ConfigFile != nil && r.ConfigFile.Kind == "generated_config" {
+				configs = append(configs, report.ClientConfigEvidence{
+					GroupID: s.spec.ID, SlotID: s.spec.SlotID, SessionID: s.spec.SessionID,
+					Role: r.Role, Host: r.Host, Status: "generated", Version: r.BinaryVersion,
+					BaseConfig: r.BaseConfig, Snapshot: r.ConfigFile, ConfigOverrides: r.ConfigOverrides,
+				})
+			}
+		}
+	}
+	return configs
+}
+
 func (s *Session) Running() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -377,7 +433,7 @@ func (s *Session) RestartRole(ctx context.Context, role string, reuseCache bool)
 	ready, err := s.driver.Ready(ctx, r)
 	if ready.ID != "" {
 		s.resources[index] = ready
-		err = errors.Join(err, s.record("role-restart-ready", ready))
+		err = errors.Join(err, s.recordError("role-restart-ready", ready, err))
 	}
 	if err != nil {
 		return Resource{}, fmt.Errorf("ready role %q: %w", role, err)
@@ -522,7 +578,7 @@ func (s *Session) restart(ctx context.Context, reuseWriterCache bool, observe fu
 		ready, err := s.driver.Ready(ctx, r)
 		if ready.ID != "" {
 			s.resources[len(s.resources)-1] = ready
-			err = errors.Join(err, s.record("restart-ready", ready))
+			err = errors.Join(err, s.recordError("restart-ready", ready, err))
 		}
 		if err != nil {
 			var residual *executor.ResidualError

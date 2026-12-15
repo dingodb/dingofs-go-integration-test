@@ -20,6 +20,15 @@ import (
 // 新名的大小、权限、内容及目录清单；删除 new 后检查读端不再可见。
 // 判定：任何一项超出约定窗口仍不一致为 FAIL，执行或传输错误为 ERROR。
 func RenameVisibility(ctx context.Context, c *CaseContext) error {
+	return phasesRenameVisibility(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesRenameVisibility(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建并核验改名前基线")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, metadata clients and checks are required")
 	}
@@ -104,6 +113,10 @@ func RenameVisibility(ctx context.Context, c *CaseContext) error {
 	}
 	if err = errors.Join(c.Checks.Length("reader-baseline-length", int64(len(data)), int64(len(actual))), c.Checks.Content("reader-baseline-content", data, actual), c.Checks.Duration("reader-baseline-converged", window, baselineElapsed), c.Checks.Length("reader-baseline-size", int64(len(data)), baseline.Size), c.Checks.Bool("reader-baseline-mode", true, baselineErrno == 0 && !baseline.IsDir && baseline.Mode == writerSource.Mode), c.Checks.Bool("reader-baseline-directory", true, baselineErrno == 0 && slices.Equal(names, []string{c.paramString("source", "old")}))); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("改名并核验目录项及文件内容")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	renamed, err := c.WriterMetadata.Rename(ctx, c.paramString("source", "old"), c.paramString("destination", "new"))
 	mutationDone = time.Now()
@@ -194,6 +207,10 @@ func RenameVisibility(ctx context.Context, c *CaseContext) error {
 		c.Checks.Content("reader-new-content", data, newData),
 	); err != nil {
 		return fmt.Errorf("reader rename did not converge: %w", err)
+	}
+	ctx, phaseErr = begin("删除目标并核验不可见")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	removed, err := c.Client.Remove(ctx, c.paramString("destination", "new"))
 	mutationDone = time.Now()

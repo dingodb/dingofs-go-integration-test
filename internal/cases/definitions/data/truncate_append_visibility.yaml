@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: data.truncate_append_visibility
 name: 截断重写后追加的跨客户端可见性
 description: 写端依次创建文件、截断至零、重写、追加和删除。每次操作成功返回后分别计时，独立读端静默等待 10 秒，到达边界时才对同一路径执行 stat 并读取文件。每个阶段核验通过后才进入下一阶段。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr]
-tags: [multi-client, truncate, append, content, metadata]
 parameters: {filename: payload, initial_size: 64KiB, rewrite_size: 32KiB, append_size: 16KiB}
 steps:
   - id: baseline
+    operation: 写入并观察初始文件
     description: 写端写入 initial_size 字节并关闭文件。读端核验文件大小和读取长度均为 initial_size 字节，完整内容与初始写入一致。
     checks:
       - expect: 写端返回的写入字节数等于 initial_size。
@@ -22,6 +21,7 @@ steps:
       - expect: 读回的全部字节等于初始写入的数据。
         id: baseline/content
   - id: truncate
+    operation: 截断并验证空文件
     description: 写端将文件截断至零。读端须确认文件仍存在、大小为 0，且读取成功并返回 0 字节，写端随后才能重写。
     checks:
       - expect: 写端将文件截断至零，操作返回 errno 0。
@@ -35,6 +35,7 @@ steps:
       - expect: 读回的全部字节等于空字节串。
         id: truncate/content
   - id: rewrite
+    operation: 重写并核对文件
     description: 写端重写同一文件并关闭。读端核验文件大小和读取长度均为 rewrite_size 字节，完整内容与本次重写的数据一致。
     checks:
       - expect: 写端返回的写入字节数等于 rewrite_size。
@@ -48,6 +49,7 @@ steps:
       - expect: 读回的全部字节等于本次重写的数据。
         id: rewrite/content
   - id: append
+    operation: 追加并核对前缀和尾部
     description: 写端使用 O_APPEND 追加 append_size 字节并关闭文件。读端核验文件大小和读取长度均为 rewrite_size + append_size 字节，前缀与重写数据一致，尾部与追加数据一致，完整内容等于两者按此顺序拼接的结果。
     checks:
       - expect: 写端返回的写入字节数等于 append_size。
@@ -65,6 +67,7 @@ steps:
       - expect: 读回的全部字节等于追加前数据与追加尾部依次拼接的结果。
         id: append/content
   - id: cleanup
+    operation: 删除并核对路径消失
     description: 写端删除文件。读端在同一轮对原路径执行 stat 和读取，两者均须返回 ENOENT。
     checks:
       - expect: 写端删除原路径返回 errno 0。
@@ -73,6 +76,3 @@ steps:
         id: cleanup/converged
       - expect: 读端同一轮对原路径执行 stat 和读取，均返回 ENOENT。
         id: cleanup/absent
-limitations:
-  - writer 是唯一修改者；不覆盖参考用例中两个客户端轮流修改同一文件的行为。
-  - 不验证缓存命中、fsync 持久性或并发追加原子性。

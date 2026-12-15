@@ -76,7 +76,7 @@ environment:
   mode: managed
   driver: dingofs
   filesystem: {mode: existing, name: fixture}
-  dingo_binary: ` + fixtureDingo(t) + `
+  dingo_binary: `+fixtureDingo(t)+`
   mds: ["127.0.0.1:6700"]
   clients:
     instances: {client1: {}, client2: {}, client3: {}}
@@ -110,7 +110,7 @@ run:
 		t.Fatal(e)
 	}
 	engine := runner.Engine{DriverFactory: func(environment.GroupSpec) environment.Driver { return d }}
-	result, e := engine.Run(context.Background(), runner.Options{ConfigPath: p, SuiteName: "observations", HelperPath: bin})
+	result, e := engine.Run(context.Background(), runner.Options{AllowProcessFault: true, ConfigPath: p, SuiteName: "observations", HelperPath: bin})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -128,7 +128,7 @@ func TestDiagnosticLifecycleRetainsObservedDataAndNeverPassesSuite(t *testing.T)
 				}
 				c := r.Cases[0]
 				if outcome == "fault-error" {
-					if c.Status != report.Error || r.Cases[1].Status != report.Inconclusive || r.ExitCode() != 2 {
+					if c.Status != report.Error || r.Cases[1].Status != report.Blocked || r.ExitCode() != 2 {
 						t.Fatalf("unknown fault observed: %+v", r.Cases)
 					}
 				} else {
@@ -190,7 +190,7 @@ func TestDiagnosticCleanupFailureCannotRemainObserved(t *testing.T) {
 	if r.Cases[0].Status != report.Error || r.ExitCode() != 2 || r.Cases[0].Diagnostic == nil || !r.Cases[0].Diagnostic.Completed || len(r.CleanupErrors) == 0 {
 		t.Fatalf("cleanup error hidden by observation: status=%s diagnostic=%+v cleanup=%v", r.Cases[0].Status, r.Cases[0].Diagnostic, r.CleanupErrors)
 	}
-	if r.Cases[1].Status != report.Inconclusive {
+	if r.Cases[1].Status != report.Blocked {
 		t.Fatal("next case was dispatched after cleanup failure")
 	}
 }

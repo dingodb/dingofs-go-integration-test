@@ -11,6 +11,15 @@ import (
 // SerialStrictMatrix verifies five completed publication boundaries with a
 // fresh first-open digest on an independent client at every generation.
 func SerialStrictMatrix(ctx context.Context, c *CaseContext) error {
+	return serialStrictMatrixPhases(ctx, c, directDataPhases(ctx))
+}
+
+func serialStrictMatrixPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("发布初始版本并验证")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterSync == nil || c.WriterBoundary == nil || c.WriterMetadata == nil || c.ReaderCTO == nil || c.ReaderMetadata == nil || c.ReaderBoundary == nil || c.Checks == nil {
 		return fmt.Errorf("strict serial matrix requires writer, reader, sync, metadata and boundary operations")
 	}
@@ -54,6 +63,10 @@ func SerialStrictMatrix(ctx context.Context, c *CaseContext) error {
 	if err = verify("v1", name, v1); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("覆盖并验证")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = writeStageVersion(ctx, c.WriterSync, name, v2); err != nil {
 		return err
 	}
@@ -62,6 +75,10 @@ func SerialStrictMatrix(ctx context.Context, c *CaseContext) error {
 	}
 	if err = verify("v2", name, v2); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("缩短并验证")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	shrink := int64(size / 2)
 	r, e := c.WriterBoundary.TruncateSync(ctx, name, shrink)
@@ -74,6 +91,10 @@ func SerialStrictMatrix(ctx context.Context, c *CaseContext) error {
 	v3 := v2[:shrink]
 	if err = verify("v3", name, v3); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("改名并核对旧路径")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	moved := name + "-moved"
 	r, e = c.WriterMetadata.Rename(ctx, name, moved)
@@ -92,6 +113,10 @@ func SerialStrictMatrix(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Bool("old-path-absent", false, exists); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("删除重建并核对新版本")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	r, e = c.Client.Remove(ctx, moved)
 	if err = operation("writer remove moved path", r, e); err != nil {

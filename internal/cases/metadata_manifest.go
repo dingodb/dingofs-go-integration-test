@@ -7,6 +7,15 @@ import (
 )
 
 func MetadataCrossClientManifest(ctx context.Context, c *CaseContext) error {
+	return phasesMetadataCrossClientManifest(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesMetadataCrossClientManifest(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建清单数据集")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and checks required")
 	}
@@ -47,6 +56,10 @@ func MetadataCrossClientManifest(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Bool("writer-created", true, true); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("生成并比对两端清单")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	want, result, err := writerManifest.BuildManifest(ctx, root)
 	if err = operation("writer manifest", result, err); err != nil {

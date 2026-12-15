@@ -689,7 +689,7 @@ func TestEnvironmentLockConfig(t *testing.T) {
 	}
 }
 
-func TestFsyncVisibilityNeedsSameNamespaceRoot(t *testing.T) {
+func TestCasesRequiringSameNamespaceRoot(t *testing.T) {
 	for _, tc := range []struct {
 		name, first, second, selected string
 		wantError                     bool
@@ -697,6 +697,9 @@ func TestFsyncVisibilityNeedsSameNamespaceRoot(t *testing.T) {
 		{name: "same namespace", selected: "data.fsync_visibility"},
 		{name: "reader sees subtree", second: ", subdir_source_role: client1, subdir: scope", selected: "data.fsync_visibility", wantError: true},
 		{name: "writer sees subtree", first: ", subdir_source_role: client2, subdir: scope", selected: "data.fsync_visibility", wantError: true},
+		{name: "disjoint common root", selected: "data.disjoint_pwrite"},
+		{name: "disjoint reader subtree", second: ", subdir_source_role: client1, subdir: scope", selected: "data.disjoint_pwrite", wantError: true},
+		{name: "disjoint writer subtree", first: ", subdir_source_role: client2, subdir: scope", selected: "data.disjoint_pwrite", wantError: true},
 		{name: "subtree-aware case", second: ", subdir_source_role: client1, subdir: scope", selected: "mount_subdir.bidirectional_visibility"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -707,7 +710,7 @@ func TestFsyncVisibilityNeedsSameNamespaceRoot(t *testing.T) {
 			_, err := Load(strings.NewReader(input))
 			if tc.wantError {
 				if err == nil || !strings.Contains(err.Error(), "same namespace root") || !strings.Contains(err.Error(), tc.selected) {
-					t.Fatalf("fsync with different namespace roots: %v", err)
+					t.Fatalf("%s with different namespace roots: %v", tc.selected, err)
 				}
 			} else if err != nil {
 				t.Fatal(err)

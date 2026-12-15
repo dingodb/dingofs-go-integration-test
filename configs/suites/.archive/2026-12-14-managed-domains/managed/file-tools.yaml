@@ -1,0 +1,22 @@
+# 功能说明 · 验证跨客户端 rsync 增量同步、小文件数据集和 tar 备份恢复。
+# rsync 和 tar 可以单独运行，integration 合并三项。三种入口都只使用关闭 stage 的 writer-reader 双端组合。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/no-cache-clients.yaml
+
+suites:
+  rsync:
+    run_on_profiles: [writer-reader]
+    cases: [metadata.rsync_incremental, metadata.rsync_small_file_dataset]
+  tar:
+    run_on_profiles: [writer-reader]
+    cases: [metadata.tar_backup_restore]
+  integration:
+    run_on_profiles: [writer-reader]
+    cases: [metadata.rsync_incremental, metadata.rsync_small_file_dataset, metadata.tar_backup_restore]
+run:
+  timeout: 10m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

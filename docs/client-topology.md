@@ -20,13 +20,17 @@ environment:
 
 ```yaml
 # suite
-version: 3
-groups:
-  visibility:
+version: 4
+environment_profiles:
+  pair:
     clients:
       client1: {}
       client2: {}
-    cases: [data.overwrite_visibility]
+suites:
+  integration:
+    coverage_rules:
+      - profiles: all
+        cases: [data.overwrite_visibility]
 ```
 
 Attached 实例引用已有挂载；Managed 实例描述框架要创建和回收的客户端，并从 `clients.settings` 继承程序、工作目录、端口范围和生命周期配置。
@@ -40,13 +44,13 @@ Attached 实例引用已有挂载；Managed 实例描述框架要创建和回收
 
 主机关系属于 Environment。同一 Suite 若既包含同主机要求又包含跨主机要求，应拆分入口并分别选择拓扑环境。当前 `mount_subdir` 使用 `40-dingostore-same-host.yaml`；40 集群常规跨节点场景使用 `40-dingostore.yaml`。
 
-16 TiKV Attached 的 `tikv-local` 在 node16 上运行，`tikv-cross-node` 和 `cross-node-recheck` 使用 node16、node17 两台主机。`attached-regression` 串行执行该配置的完整清单。[Suite 配置](../configs/suites/attached/16-tikv.yaml) · [环境实例](../configs/environments/16-tikv.yaml) · [Suite 成员与实例数](generated/suite-coverage.md)
+16 TiKV Attached 的 `single-client` 环境组合在 node16 上运行，`cross-client` 使用 node16、node17 两台主机。`integration` 串行执行该配置的完整清单。[Suite 配置](../configs/suites/attached/16-tikv.yaml) · [环境实例](../configs/environments/16-tikv.yaml) · [Suite 成员与实例数](generated/suite-coverage.md)
 
 ## 执行校验
 
 常规多客户端用例核对 DingoFS 的文件系统来源和挂载根，并要求每个实例拥有独立挂载。同一主机上的实例须使用不同的挂载 ID、设备和挂载点；不同主机可以使用相同的路径或数值挂载 ID。显式设置 `cross_host_permissions` 时，框架还检查实际主机标识，至少须有两台不同主机。
 
-Managed 的子目录挂载专项通过 `subdir_source_role` 和 `subdir` 声明映射。例如 `subdir-nested` 先由 `client1` 准备 `nested/scope` 子树，再由 `client2` 将该子树作为自己的挂载入口。[子目录专项配置](../configs/suites/managed/filesystem-features.yaml)
+Managed 的子目录挂载专项通过 `subdir_source_role` 和 `subdir` 声明映射。例如 `subdir-nested` 先由 `client1` 准备 `nested/scope` 子树，再由 `client2` 将该子树作为自己的挂载入口。[子目录专项配置](../configs/suites/managed/filesystem-management.yaml)
 
 Managed 远端客户端由 SSH helper 管理启动、就绪检查、停止和清理。资源状态不明时保留并隔离，不把 SSH、启动或挂载错误降级为 SKIP。
 

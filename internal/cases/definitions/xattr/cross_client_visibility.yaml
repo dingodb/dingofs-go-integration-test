@@ -1,15 +1,14 @@
-version: 1
+version: 2
 id: xattr.cross_client_visibility
 name: 扩展属性跨客户端可见性
 description: 写端依次创建、更新和删除同一扩展属性。每次操作成功满 10 秒后，读端通过同一路径读取该键并核对本轮结果。
 category: metadata-consistency
 run_level: regression
-cache_layers: [xattr]
-tags: [multi-client, xattr, visibility]
 parameters: {filename: payload, key: user.test}
 steps:
   - id: create
-    description: 写端创建文件，将指定键写为 version-one。满 10 秒后，读端须读到 version-one。
+    operation: 设置扩展属性并跨端读取
+    description: client1 创建文件并设置 version-one，满 10 秒后 client2 读回相同值。
     checks:
       - expect: 创建用于扩展属性检查的文件成功。
         id: file-created
@@ -17,15 +16,21 @@ steps:
         id: xattr-set
       - expect: 读端获取的扩展属性值等于 version-one。
         id: reader-value
-  - id: mutate
-    description: 写端将该键改为 version-two，满 10 秒后读端须读到 version-two。随后写端删除该键，再过 10 秒，读端读取须返回 ENODATA。
+  - id: update
+    after: create
+    operation: 更新扩展属性并跨端核验新值
+    description: client1 将同一个键更新为 version-two，满 10 秒后 client2 读回新版。
     checks:
       - expect: 写端成功设置本轮扩展属性值。
         id: xattr-updated
       - expect: 读端获取的扩展属性值等于 version-two。
         id: reader-updated
+  - id: remove
+    after: update
+    operation: 删除扩展属性并跨端确认键消失
+    description: client1 删除该键，满 10 秒后 client2 通过同一路径读取属性应返回 ENODATA。
+    checks:
       - expect: 写端成功删除扩展属性。
         id: xattr-removed
       - expect: 删除后读取该扩展属性返回 ENODATA。
         id: reader-removed
-limitations: [不覆盖故障恢复。]

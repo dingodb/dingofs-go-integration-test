@@ -106,6 +106,16 @@ func TestFlushReactorUsesPersistentStageCoverage(t *testing.T) {
 	if err != nil || s.UploadModel != "reactor-stage" || s.QueueGaugesObserved {
 		t.Fatalf("reactor contract: %+v %v", s, err)
 	}
+	s.SessionID, s.MemberID, s.StartToken = "session", "member", "process"
+	for version, want := range map[string]string{"main-1c98d6ee1 [local]": "PASS", "main-1c98d6ee1f": "INCONCLUSIVE"} {
+		s.Version = version
+		after := s
+		after.SuccessBytes += 65536
+		after.SuccessRequests++
+		if got := EvaluateFlush(s, after, 65536); got.Status != want {
+			t.Errorf("%s: %s (%s)", version, got.Status, got.Reason)
+		}
+	}
 }
 func TestFlushVerdict(t *testing.T) {
 	before, _ := parseFlush([]byte(flushMetrics), 1)

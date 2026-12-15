@@ -308,7 +308,7 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 	}
 	log.Close()
 	id, identityErr := processIdentity(cmd.Process.Pid)
-	r := environment.Resource{CacheGroup: rendered.Flags["cache_group"], ConfigFile: finalConfig, BaseConfig: rendered.BaseConfig, ConfigOverrides: rendered.Overrides, Kind: "client", ID: g.SessionID + "-" + c.Role, Role: c.Role, Path: paths.Mount, CacheDir: paths.CacheDir, PID: cmd.Process.Pid, StartToken: id.StartToken, Executable: id.Executable, Owned: true, Subdir: c.Subdir, SubdirInode: subdirInode}
+	r := environment.Resource{BinaryVersion: rendered.Version, CacheGroup: rendered.Flags["cache_group"], ConfigFile: finalConfig, BaseConfig: rendered.BaseConfig, ConfigOverrides: rendered.Overrides, Kind: "client", ID: g.SessionID + "-" + c.Role, Role: c.Role, Path: paths.Mount, CacheDir: paths.CacheDir, PID: cmd.Process.Pid, StartToken: id.StartToken, Executable: id.Executable, Owned: true, Subdir: c.Subdir, SubdirInode: subdirInode}
 	p := &process{cmd: cmd, done: make(chan struct{}), resource: r, group: g, rendered: rendered, logPath: logPath}
 	d.mu.Lock()
 	if d.processes == nil {

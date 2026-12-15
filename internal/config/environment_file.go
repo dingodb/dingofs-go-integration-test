@@ -1,10 +1,11 @@
 package config
 
 import (
-	"crypto/sha256"
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/preparation"
+	"dingofs-test/internal/report"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,15 +14,16 @@ import (
 )
 
 type hostDocument struct {
-	BaseConfig        string `yaml:"base_config"`
-	Address           string `yaml:"address"`
-	RemoteHelper      string `yaml:"remote_helper"`
-	SSHPort           *int   `yaml:"ssh_port"`
-	SSHConnectTimeout string `yaml:"ssh_connect_timeout"`
-	SSHPasswordFile   string `yaml:"ssh_password_file"`
-	SSHPassword       string `yaml:"ssh_password"`
-	ClientBinary      string `yaml:"client_binary"`
-	WorkRoot          string `yaml:"work_root"`
+	Overrides         configfile.Overrides `yaml:"base_config_overrides"`
+	BaseConfig        string               `yaml:"base_config"`
+	Address           string               `yaml:"address"`
+	RemoteHelper      string               `yaml:"remote_helper"`
+	SSHPort           *int                 `yaml:"ssh_port"`
+	SSHConnectTimeout string               `yaml:"ssh_connect_timeout"`
+	SSHPasswordFile   string               `yaml:"ssh_password_file"`
+	SSHPassword       string               `yaml:"ssh_password"`
+	ClientBinary      string               `yaml:"client_binary"`
+	WorkRoot          string               `yaml:"work_root"`
 }
 type cacheLayoutDocument struct {
 	Bindings       map[string]string               `yaml:"bindings"`
@@ -70,7 +72,7 @@ func readEnvironment(path string) (*environmentFileDocument, environment.Profile
 	if doc.Environment == nil {
 		return nil, source, fmt.Errorf("environment file requires environment")
 	}
-	source = environment.ProfileSource{Path: real, SHA256: fmt.Sprintf("%x", sha256.Sum256(b))}
+	source = report.NewSource(real, b)
 	return &doc, source, nil
 }
 
@@ -83,6 +85,16 @@ func adaptEnvironmentLayout(doc *environmentFileDocument) error {
 	doc.Preparation = e.Preparation
 	if e.Clients != nil {
 		settings := e.Clients.Settings
+		for name, b := range doc.Environment.Clients.Instances {
+			b.Overrides = configfile.MergeOverrides(settings.Overrides, e.Hosts[b.Host].Overrides, b.Overrides)
+			if err := b.Overrides.ValidateOwned("client"); err != nil {
+				return fmt.Errorf("client %s: %w", name, err)
+			}
+			if e.Mode == "attached" && len(b.Overrides) > 0 {
+				return fmt.Errorf("attached client %s cannot apply base_config_overrides", name)
+			}
+			doc.Environment.Clients.Instances[name] = b
+		}
 		e.ClientBinary = settings.Binary
 		e.ClientBaseConfig = settings.BaseConfig
 		e.WorkRoot = settings.WorkRoot
@@ -145,6 +157,9 @@ func bindEnvironment(doc *document, env *environmentFileDocument) error {
 			mode = doc.Environment.Mode
 		}
 		for role, c := range g.Clients {
+			if len(c.Overrides) > 0 {
+				return fmt.Errorf("group %s client %s: declare base_config_overrides in environment.clients", name, role)
+			}
 			key := role
 			b, ok := env.Clients[key]
 			if !ok {
@@ -153,6 +168,7 @@ func bindEnvironment(doc *document, env *environmentFileDocument) error {
 			if ok {
 				// A client identity is a complete endpoint, not a partial merge of two hosts.
 				c.ComponentID = b.ComponentID
+				c.Overrides = b.Overrides
 				c.BaseConfig, c.ConfigFile = b.BaseConfig, b.ConfigFile
 				c.CacheMetricsPort = b.CacheMetricsPort
 				if mode == "managed" && c.BaseConfig == "" && b.HostName != "" {
@@ -219,6 +235,10 @@ func bindEnvironment(doc *document, env *environmentFileDocument) error {
 // Existing documents retain their strict validation. Explicit group modes let
 // one environment serve both borrowed mounts and dynamically owned clients.
 func validateDocument(doc document, path string) (environment.Config, error) {
+	sources, err := doc.resolveProfileSources(path)
+	if err != nil {
+		return environment.Config{}, err
+	}
 	if doc.Environment != nil && doc.Environment.ClientRuntime != nil {
 		bounds := doc.Environment.ClientRuntime.Ports.Range
 		if len(bounds) != 2 || bounds[0] < 1024 || bounds[1] > 65535 || bounds[0] > bounds[1] {
@@ -259,7 +279,9 @@ func validateDocument(doc document, path string) (environment.Config, error) {
 		explicit = explicit || g.Mode != ""
 	}
 	if !explicit {
-		return validateSingleModeDocument(doc, path)
+		cfg, err := validateSingleModeDocument(doc)
+		cfg.ProfileSources = sources
+		return cfg, err
 	}
 	var result environment.Config
 	// Validate each mode with all suites/case sets still checked after merging.
@@ -304,7 +326,7 @@ func validateDocument(doc document, path string) (environment.Config, error) {
 			env.Lifecycle.CleanupTimeout = cleanupTimeout
 			env.ClientBaseConfig = ""
 		}
-		cfg, err := validateSingleModeDocument(sub, path)
+		cfg, err := validateSingleModeDocument(sub)
 		if err != nil {
 			return result, err
 		}
@@ -312,6 +334,12 @@ func validateDocument(doc document, path string) (environment.Config, error) {
 			result = cfg
 		} else {
 			result.Groups = append(result.Groups, cfg.Groups...)
+			for k, v := range cfg.ProfileExclusions {
+				if result.ProfileExclusions == nil {
+					result.ProfileExclusions = map[string][]environment.ProfileExclusion{}
+				}
+				result.ProfileExclusions[k] = v
+			}
 			for k, v := range cfg.Required {
 				result.Required[k] = v
 			}
@@ -323,13 +351,13 @@ func validateDocument(doc document, path string) (environment.Config, error) {
 			}
 			if mode == "managed" {
 				result.CacheGroups = cfg.CacheGroups
-				result.ProfileSources = cfg.ProfileSources
 			}
 		}
 	}
 	if err := doc.validateSelectionReferences(); err != nil {
 		return result, err
 	}
+	result.ProfileSources = sources
 	sort.Slice(result.Groups, func(i, j int) bool { return result.Groups[i].ID < result.Groups[j].ID })
 	return result, nil
 }
@@ -351,24 +379,36 @@ func ValidateFile(path, external string) (environment.Config, error) {
 	return cfg, err
 }
 
+type SessionListing struct {
+	EnvironmentProfile string   `json:"environment_profile,omitempty"`
+	Session            string   `json:"session"`
+	Cases              []string `json:"cases"`
+}
+
 type Listing struct {
-	Groups map[string][]string `json:"groups"`
-	Suites map[string][]string `json:"suites"`
+	ConfigVersion int                         `json:"-"`
+	Selections    map[string][]SessionListing `json:"selections,omitempty"`
+	Groups        map[string][]string         `json:"groups"`
+	Suites        map[string][]string         `json:"suites"`
 }
 
 func ListFile(path string) (Listing, error) {
-	out := Listing{Groups: map[string][]string{}, Suites: map[string][]string{}}
+	out := Listing{Selections: map[string][]SessionListing{}, Groups: map[string][]string{}, Suites: map[string][]string{}}
 	f, err := os.Open(path)
 	if err != nil {
 		return out, err
 	}
 	defer f.Close()
 	var doc document
-	if _, err = decodeDocument(f, &doc); err != nil {
+	if _, err = decodeDocumentAt(f, &doc, path); err != nil {
 		return out, err
 	}
+	out.ConfigVersion = doc.Version
+	if doc.setupNames != nil {
+		out.ConfigVersion = 4
+	}
 	if doc.Version != 3 {
-		return out, fmt.Errorf("run config requires version 3")
+		return out, fmt.Errorf("run config requires version 4")
 	}
 	for name, g := range doc.Groups {
 		ids := []string{}
@@ -388,6 +428,7 @@ func ListFile(path string) (Listing, error) {
 				return out, fmt.Errorf("invalid suite group %s", g)
 			}
 			seen[g] = true
+			out.Selections[name] = append(out.Selections[name], SessionListing{EnvironmentProfile: doc.setupNames[g].name, Session: g, Cases: out.Groups[g]})
 		}
 		out.Suites[name] = s.Groups
 	}

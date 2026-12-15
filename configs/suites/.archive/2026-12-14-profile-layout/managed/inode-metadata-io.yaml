@@ -1,0 +1,80 @@
+# inode、元数据（含 xattr）、链接与基础 I/O；按客户端拓扑复用生命周期。
+# 子目录挂载统一见 filesystem-features.yaml 的 subdir-scope/subdir-nested。
+version: 4
+profile_files:
+- ../../../profiles/client-cache-modes.yaml
+environment_profiles_file: ../../../profiles/inode-metadata-io-configs.yaml
+suites:
+  integration:
+    coverage:
+      specific:
+      - writer-reader
+    cases:
+    - data.write_during_read_consistency
+    - data.rename_open_fd_persistence
+    - data.truncate_open_fd_visibility
+    - data.hardlink_open_fd_lifecycle
+    - io.block_size_integrity_matrix
+    - io.random_sequential_pattern_matrix
+    - id: metadata.ctime_cross_client
+      coverage:
+        specific:
+        - writer-two-readers
+    - id: metadata.mtime_cross_client
+      coverage:
+        specific:
+        - writer-two-readers
+    - id: metadata.directory_attr_roundtrip
+      coverage:
+        specific:
+        - writer-two-readers
+    - id: metadata.rename_overwrite_identity
+      coverage:
+        specific:
+        - writer-two-readers
+    - id: metadata.unlink_recreate_identity
+      coverage:
+        specific:
+        - writer-two-readers
+    - id: metadata.readdir_stat_manifest_consistency
+      coverage:
+        specific:
+        - writer-two-readers
+    - id: metadata.three_client_convergence
+      coverage:
+        specific:
+        - writer-two-readers
+    - id: metadata.permission_change_visibility
+      coverage:
+        specific:
+        - writer-two-readers
+    - xattr.rename_preservation
+    - xattr.cross_directory_move_preservation
+    - xattr.truncate_preservation
+    - xattr.hardlink_inode_sharing
+    - metadata.cross_client_manifest_10k
+    - data.hardlink_inode_coherence
+    - data.symlink_semantics
+    - id: xattr.lifecycle_matrix
+      coverage:
+        specific:
+        - single
+    - id: xattr.namespace_mutation_matrix
+      coverage:
+        specific:
+        - single
+    - id: xattr.unlink_recreate_isolation
+      coverage:
+        specific:
+        - single
+    - id: xattr.large_value_boundary
+      coverage:
+        specific:
+        - single
+    - xattr.cross_client_visibility
+run:
+  output: /home/dingofs/dingofs-test/inode-metadata-io-20-results
+  timeout: 180m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

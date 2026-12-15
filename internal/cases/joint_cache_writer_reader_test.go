@@ -38,6 +38,9 @@ func TestJointCacheDualRejectsFirstStaleObservation(t *testing.T) {
 		ledger, _ := check.New(c.Spec)
 		err := c.Run(context.Background(), &CaseContext{Client: client, Reader: reader, CacheControl: f, Checks: ledger, Seed: 13, ConsistencyContract: "close-to-open"})
 		result := ledger.Finish()
+		if f.members["member1"].State != 1 {
+			t.Fatalf("member not recovered on read %d", staleAt)
+		}
 		if staleAt == 0 && (err != nil || result.Status != report.Pass || reader.calls != 3 || result.VerifiedBytes != 3*65536) {
 			t.Fatalf("success: %v %+v reads=%d", err, result, reader.calls)
 		}

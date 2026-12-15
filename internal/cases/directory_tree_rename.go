@@ -23,6 +23,15 @@ type treeObject struct {
 }
 
 func DirectoryTreeRenameVisibility(ctx context.Context, c *CaseContext) error {
+	return phasesDirectoryTreeRenameVisibility(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesDirectoryTreeRenameVisibility(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建并写入源目录树")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.WriterDirectory == nil || c.ReaderDirectory == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, metadata, directory clients and checks required")
 	}
@@ -73,8 +82,16 @@ func DirectoryTreeRenameVisibility(ctx context.Context, c *CaseContext) error {
 	if err = errors.Join(c.Checks.Length("baseline/mkdir-complete", 3, int64(len(dirs))), c.Checks.Length("baseline/write-complete", int64(sizes[0]+sizes[1]+sizes[2]), written)); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("核验源目录树基线")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = observeTree(ctx, c, "baseline", present, []string{c.paramString("destination", "new-tree")}, nil, nil, treeListings(c.paramString("source", "old-tree")), window, start); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("改名整棵目录树")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	result, err := c.WriterMetadata.Rename(ctx, c.paramString("source", "old-tree"), c.paramString("destination", "new-tree"))
 	start = time.Now()
@@ -91,8 +108,16 @@ func DirectoryTreeRenameVisibility(ctx context.Context, c *CaseContext) error {
 		absent = append(absent, p)
 	}
 	sort.Strings(absent)
+	ctx, phaseErr = begin("核验改名后的新旧目录树")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = observeTree(ctx, c, "rename", renamed, absent, files, dirs, treeListings(c.paramString("destination", "new-tree")), window, start); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("删除新树的文件和目录")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	removed := int64(0)
 	for _, old := range files {
@@ -124,6 +149,10 @@ func DirectoryTreeRenameVisibility(ctx context.Context, c *CaseContext) error {
 	}
 	sort.Strings(absent)
 	sort.Strings(absentFiles)
+	ctx, phaseErr = begin("确认两棵目录树均已清理")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	return observeTree(ctx, c, "cleanup", nil, absent, absentFiles, nil, map[string][]string{"": {}}, window, start)
 }
 

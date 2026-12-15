@@ -1,9 +1,5 @@
-# 职责：在已有文件系统上动态创建本机 Managed 客户端，对照本地读缓存开关。
-# 非职责：不创建文件系统、不验证缓存命中率、不提供生产环境默认参数。
-# 本机动态客户端示例：对照关闭和开启本地读缓存。
-# 替换文件系统、MDS、程序路径；Managed 负责测试客户端的启动与回收。
-# 入口：--config examples/local-managed.yaml --group local-read-off，或选择 local-read-on。
-version: 3
+# smoke 在关闭本地读缓存的配置下运行，integration 在开、关两种配置下执行相同用例。
+version: 4
 environment:
   mode: managed
   driver: dingofs
@@ -17,7 +13,6 @@ environment:
       work_root: /var/tmp/dingofs-test-work
     instances:
       client1: {}
-# 两份预设仅改变 enable_cache；本例不单独断言缓存命中率。
 profiles:
   test:local-read-off:
     cache_store: disk
@@ -31,21 +26,28 @@ profiles:
     enable_stage: false
     cache_group: ''
     vfs_data_writeback: false
-groups:
+environment_profiles:
   local-read-off:
     clients:
       client1:
         profile: test:local-read-off
-    cases:
-    - fs.smoke
-    - data.overwrite
   local-read-on:
     clients:
       client1:
         profile: test:local-read-on
-    cases:
-    - fs.smoke
-    - data.overwrite
+suites:
+  smoke:
+    coverage_rules:
+      - profiles: [local-read-off]
+        cases:
+          - fs.smoke
+          - data.overwrite
+  integration:
+    coverage_rules:
+      - profiles: all
+        cases:
+          - fs.smoke
+          - data.overwrite
 run:
   output: /tmp/dingofs-test-results
   timeout: 60s

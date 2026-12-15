@@ -1,0 +1,26 @@
+# 功能说明 · 将单客户端绑定到 11 种参数组合，覆盖无缓存、本地磁盘、本地暂存和纯远程缓存。
+# 名称依次表示客户端数量、缓存路径和策略。远程组合使用已有的 shared 组。
+version: 1
+environment_profiles:
+  single.no-cache.stage-on:
+    clients: {client1: {profile: no-cache}}
+  single.local-read.stage-on:
+    clients: {client1: {profile: local-read-cache}}
+  single.local-writeback.all-suffixes:
+    clients: {client1: {profile: local-writeback}}
+  single.local-stage-shared-remote.fill-on-read:
+    clients: {client1: {profile: local-stage-shared-remote-fill-on-read}}
+  single.local-stage-shared-remote.writeback-fill-off:
+    clients: {client1: {profile: local-stage-shared-remote-writeback-fill-off}}
+  single.local-stage-shared-remote.fill-on-write:
+    clients: {client1: {profile: local-stage-shared-remote-fill-on-write}}
+  single.local-stage-shared-remote.writeback-fill-on:
+    clients: {client1: {profile: local-stage-shared-remote-writeback-fill-on}}
+  single.shared-remote.fill-on-read:
+    clients: {client1: {profile: shared-remote-fill-on-read}}
+  single.shared-remote.writeback-fill-off:
+    clients: {client1: {profile: shared-remote-writeback-fill-off}}
+  single.shared-remote.fill-on-write:
+    clients: {client1: {profile: shared-remote-fill-on-write}}
+  single.shared-remote.writeback-fill-on:
+    clients: {client1: {profile: shared-remote-writeback-fill-on}}

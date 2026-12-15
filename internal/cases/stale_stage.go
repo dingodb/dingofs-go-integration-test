@@ -15,6 +15,15 @@ import (
 // WritebackStaleStageNoReplay verifies that draining an older writer's local
 // stage cannot replace a later fsynced version published by another client.
 func WritebackStaleStageNoReplay(ctx context.Context, c *CaseContext) error {
+	return writebackStaleStageNoReplayPhases(ctx, c, directDataPhases(ctx))
+}
+
+func writebackStaleStageNoReplayPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("发布旧版并确认旧块待上传")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Clients["client3"] == nil || c.Checks == nil || c.StageFileCheckpoint == nil || c.PrepareOwnerTransfer == nil || c.TransferOwner == nil || c.StopClient == nil || c.RestartClient == nil {
 		return fmt.Errorf("three clients, stage observation and normal lifecycle control required")
 	}
@@ -81,6 +90,10 @@ func WritebackStaleStageNoReplay(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Bool("stage-pending", true, true); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("移交所有权并发布新版")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	owner, err := c.TransferOwner(ctx, "client1", "client3", token, v1)
 	if err != nil {
 		return fmt.Errorf("transfer publication ownership: %w", err)
@@ -106,6 +119,10 @@ func WritebackStaleStageNoReplay(ctx context.Context, c *CaseContext) error {
 	}
 	if err = checkStageReader(ctx, c, name, v2, window, "v2-visible"); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("卸载旧写端并确认新版稳定")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	if err = c.StopClient(ctx, "client1"); err != nil {
 		return fmt.Errorf("normal old-writer unmount: %w", err)

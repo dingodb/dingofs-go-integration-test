@@ -9,7 +9,7 @@ import (
 
 func TestJointCIBaselineAndDiagnosticCoverage(t *testing.T) {
 	template := "../../configs/ci/environment.template.yaml"
-	if _, err := LoadSelectionEnvironmentFile("../../configs/ci/client-cache-integration.yaml", "", "baseline", template); err == nil {
+	if _, err := LoadSelectionEnvironmentFile("../../configs/ci/client-cache-integration.yaml", "", "integration", template); err == nil {
 		t.Fatal("unrendered CI template must not be executable")
 	}
 	data, err := os.ReadFile(template)
@@ -27,7 +27,7 @@ func TestJointCIBaselineAndDiagnosticCoverage(t *testing.T) {
 		count      int
 		diagnostic bool
 	}{
-		{"baseline", 11, false}, {"diagnostic", 1, true}, {"all", 12, true},
+		{"integration", 11, false}, {"diagnostics", 1, true}, {"full", 12, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg, err := LoadSelectionEnvironmentFile("../../configs/ci/client-cache-integration.yaml", "", tt.name, rendered)
@@ -46,7 +46,7 @@ func TestJointCIBaselineAndDiagnosticCoverage(t *testing.T) {
 			if len(seen) != tt.count || seen["cache.joint_remote_writeback_flush"] != tt.diagnostic {
 				t.Fatalf("unexpected coverage: %v", seen)
 			}
-			if tt.name != "diagnostic" && (!seen["cache.member_outage_read"] || !seen["cache.member_outage_overwrite_visibility"]) {
+			if tt.name != "diagnostics" && (!seen["cache.member_outage_read"] || !seen["cache.member_outage_overwrite_visibility"]) {
 				t.Fatal("fault coverage missing")
 			}
 		})

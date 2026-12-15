@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: data.sparse_seek_write
 name: 稀疏文件 seek 写与空洞一致性
 description: 写端在空文件的 hole_offset 偏移处（默认 64 MiB）写入尾部数据。读端核验整个文件的摘要，并检查空洞样本、尾部位置和 EOF。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr]
-tags: [multi-client, sparse, seek, zero-fill]
 parameters: {filename: sparse, hole_offset: 64MiB}
 steps:
   - id: sparse-write
+    operation: 定位写入稀疏文件
     boundary: pwrite-fsynced
     description: 创建空文件并在 hole_offset 写入固定尾部内容。
     checks:
@@ -17,6 +16,7 @@ steps:
       - expect: 在 hole_offset 定位写入成功，返回字节数等于完整尾部长度。
         id: tail-write
   - id: reader-verify
+    operation: 核验空洞尾部与摘要
     after: sparse-write
     boundary: reader-observed
     description: 从定位写入并同步成功返回开始计时。在 10 秒边界核对文件大小和完整 SHA-256，预期内容为 hole_offset 个零字节后紧接写入的尾部。随后抽查空洞为零，在指定偏移读回完整尾部，并从预期文件末尾读取 1 字节，须返回 0 字节。
@@ -33,5 +33,3 @@ steps:
         id: tail-content
       - expect: 从预期文件末尾再读取 1 字节成功，返回空数据。
         id: eof
-limitations:
-  - 只验证稀疏文件读出的零填充语义，不验证底层物理块分配。

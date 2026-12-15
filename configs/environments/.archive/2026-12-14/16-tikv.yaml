@@ -1,0 +1,38 @@
+# 16 TiKV 集群：复用已有挂载，只清理测试数据，不卸载客户端或删除文件系统。
+environment:
+  # 本控制机的 16 集群任务统一使用此固定磁盘目录。
+  id: cluster16
+  lock:
+    directory: /mnt/disk3/sun-ai/go-auto/output/environment-locks
+  mode: attached
+  driver: dingofs
+  clients:
+    settings:
+      # Attached 模式只清理测试数据，不控制已有客户端的启停。
+      lifecycle:
+        cleanup_timeout: 5m
+    # 对应主机上的已有普通挂载。
+    instances:
+      client1:
+        host: node16
+        mount: /home/sunjj/dingofs-tikv
+        cache_metrics_port: 10062
+        config_file: /mnt/disk7/jenkins/jenkins_workdir/dingofs-client-tikv/client1/client.conf
+      client2:
+        host: node17
+        mount: /home/sunjj/dingofs-tikv
+        cache_metrics_port: 10062
+        config_file: /mnt/disk7/jenkins/jenkins_workdir/dingofs-client-tikv/client1/client.conf
+  hosts:
+    node16:
+      address: sunjj@10.220.32.16
+      ssh_port: 22
+      ssh_connect_timeout: 8s
+    node17:
+      address: sunjj@10.220.32.17
+      ssh_port: 22
+      ssh_connect_timeout: 8s
+    node18:
+      address: sunjj@10.220.32.18
+      ssh_port: 22
+      ssh_connect_timeout: 8s

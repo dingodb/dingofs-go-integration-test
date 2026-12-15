@@ -1,0 +1,115 @@
+# 功能说明 · 通过逐层或逐项关闭 FUSE 和 VFS 元数据缓存，定位截断追加及远程元数据可见性差异。
+# writeback 使用三端，remote 使用双端和已有 shared 组。保留原参数基线，以便和诊断结果比较。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+- ../../profiles/clients/metadata.yaml
+
+environment_profiles:
+  wb-baseline:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-default-suffix}
+      client3: {profile: local-writeback-default-suffix}
+  wb-fuse:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-off}
+      client3: {profile: local-writeback-default-suffix}
+  wb-vfs:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-vfs-off}
+      client3: {profile: local-writeback-default-suffix}
+  wb-both:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-vfs-off}
+      client3: {profile: local-writeback-default-suffix}
+  wb-attr:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-attr-off}
+      client3: {profile: local-writeback-default-suffix}
+  wb-entry:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-entry-off}
+      client3: {profile: local-writeback-default-suffix}
+  wb-readdir:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-readdir-off}
+      client3: {profile: local-writeback-default-suffix}
+  remote-baseline:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fill-on-write}
+  remote-fuse:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fuse-off}
+  remote-vfs:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-vfs-off}
+  remote-both:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fuse-vfs-off}
+  remote-fuse-inode:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fuse-inode-off}
+  remote-fuse-dentry:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fuse-dentry-off}
+
+suites:
+  integration:
+    run_on_profiles:
+      - wb-baseline
+      - wb-fuse
+      - wb-vfs
+      - wb-both
+      - wb-attr
+      - wb-entry
+      - wb-readdir
+    cases:
+    - data.two_writer_truncate_append
+    - id: meta.remote_metadata_matrix
+      run_on_profiles:
+        - remote-baseline
+        - remote-fuse
+        - remote-vfs
+        - remote-both
+        - remote-fuse-inode
+        - remote-fuse-dentry
+  writeback:
+    run_on_profiles:
+      - wb-baseline
+      - wb-fuse
+      - wb-vfs
+      - wb-both
+      - wb-attr
+      - wb-entry
+      - wb-readdir
+    cases:
+    - data.two_writer_truncate_append
+  remote:
+    run_on_profiles:
+      - remote-baseline
+      - remote-fuse
+      - remote-vfs
+      - remote-both
+      - remote-fuse-inode
+      - remote-fuse-dentry
+    cases:
+    - meta.remote_metadata_matrix
+run:
+  timeout: 30m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

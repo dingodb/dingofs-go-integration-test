@@ -1,0 +1,89 @@
+package regression
+
+import (
+	"dingofs-test/internal/report"
+	"dingofs-test/internal/runner"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+// Simulate a finished child whose parent stopped before saving the attempt.
+func TestReviewImport(t *testing.T) {
+	for _, name := range []string{"normal", "cancelled-child", "missing-check", "missing-steps", "missing-lock", "quarantined", "cancelled-parent"} {
+		t.Run(name, func(t *testing.T) {
+			e := testEngine(t)
+			s := e.state
+			r := child(runner.Options{Batch: 1, SuiteName: "integration", ExecutionID: s.ID, ExpectedDigest: "digest"})
+			r.Cases = []report.CaseResult{pass("g", "local"), pass("g2", "remote")}
+			for i := range r.Cases {
+				r.Cases[i].Required = []string{"check"}
+				r.Cases[i].Checks = []report.CheckResult{{Key: "check", Passed: true}}
+			}
+			switch name {
+			case "cancelled-child":
+				r.Cancelled = true
+			case "missing-check":
+				r.Cases[0].Checks = nil
+			case "missing-steps":
+				r.Cases[0].StepExecutions = nil
+			case "missing-lock":
+				r.EnvironmentLock = nil
+			case "quarantined":
+				r.EnvironmentLock.Status = "quarantined"
+			case "cancelled-parent":
+				s.Cancelled = true
+			}
+			raw, err := json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(e.db.dir, "child.json")
+			if err = os.WriteFile(path, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			s.Attempts = []Attempt{{Batch: 1, Indices: []int{0, 1}, RunID: r.RunID, Path: path}}
+			if err = e.reconcile(); err != nil {
+				t.Fatal(err)
+			}
+			saved, err := e.db.load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved.Ended = time.Now().UTC()
+			x := saved.summary()
+			waiting := pending(saved.Plan.Batches[0], saved.latest(1), false)
+			t.Logf("child=%d parent=%d statuses=%v pending=%v", r.ExitCode(), x.ExitCode, x.Statuses, waiting)
+		})
+	}
+}
+
+// Only simulate verdicts. The planner reads local configuration without a lease.
+func TestReviewGate(t *testing.T) {
+	p, err := Build(t.Context(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingostore.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, allowUnsupported := range []bool{false, true} {
+		s := State{Plan: p, Ended: time.Now()}
+		for i, b := range p.Batches {
+			a := Attempt{Batch: i + 1, Ended: s.Ended}
+			for j, task := range b.Tasks {
+				if task.Unsupported != "" && !allowUnsupported {
+					continue
+				}
+				v := report.Pass
+				if b.Suite == "diagnostics" {
+					v = report.Observed
+				}
+				a.Indices = append(a.Indices, j)
+				a.Results = append(a.Results, Result{Status: v, Executed: true})
+			}
+			s.Attempts = append(s.Attempts, a)
+		}
+		x := s.summary()
+		t.Logf("assume capability gaps resolved=%v statuses=%v exit=%d", allowUnsupported, x.Statuses, x.ExitCode)
+	}
+}

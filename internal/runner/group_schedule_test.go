@@ -11,6 +11,50 @@ import (
 func scheduleTask(id string, keys ...string) groupTask {
 	return groupTask{Candidates: []groupCandidate{{Spec: environment.GroupSpec{ID: id}, Keys: keys}}}
 }
+
+func TestQuarantineWithoutFixedKeysBlocksExclusiveWindow(t *testing.T) {
+	for _, failure := range []report.Report{
+		{CleanupErrors: []string{"unconfirmed unmount"}},
+		{Groups: []report.GroupResult{{State: "Quarantined"}}},
+	} {
+		tasks := []groupTask{scheduleTask("dynamic"), scheduleTask("strict"), scheduleTask("independent")}
+		tasks[1].Candidates[0].Exclusive = true
+		out, _ := scheduleGroups(context.Background(), 2, tasks, func(_ context.Context, g environment.GroupSpec) report.Report {
+			if g.ID == "dynamic" {
+				return failure
+			}
+			return report.Report{}
+		})
+		if !out[0].Started || out[1].Started || out[1].BlockReason == "" || !out[2].Started {
+			t.Fatalf("unexpected dispatch after quarantine: %+v", out)
+		}
+	}
+}
+
+func TestDynamicRootQuarantineSurvivesPortReallocation(t *testing.T) {
+	spec := func(id, root string, port int) environment.GroupSpec {
+		return environment.GroupSpec{
+			ID: id, Mode: "managed", WorkRoot: root, Cases: []string{"fs.smoke"},
+			Clients: []environment.ClientSpec{{Role: "client1", PortRange: []int{port, port + 1}}},
+		}
+	}
+	cfg := environment.Config{Groups: []environment.GroupSpec{
+		spec("failed", "/work", 12100), spec("same-root", "/work/", 12200), spec("other", "/other", 12300),
+	}}
+	tasks := makeGroupTasks(cfg)
+	if haveSharedKey(tasks[0].Candidates[0].Keys, tasks[1].Candidates[0].Keys) {
+		t.Fatal("healthy dynamic clients should still overlap")
+	}
+	out, _ := scheduleGroups(context.Background(), 1, tasks, func(_ context.Context, g environment.GroupSpec) report.Report {
+		if g.ID == "failed" {
+			return report.Report{Groups: []report.GroupResult{{State: "Quarantined"}}}
+		}
+		return report.Report{}
+	})
+	if out[1].Started || out[1].BlockReason == "" || !out[2].Started {
+		t.Fatalf("unsafe reuse or unnecessary global block: %+v", out)
+	}
+}
 func receiveGroup(t *testing.T, ch <-chan string) string {
 	t.Helper()
 	select {

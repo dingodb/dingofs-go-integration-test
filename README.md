@@ -2,6 +2,8 @@
 
 DingoFSTest 是用 Go 编写的 DingoFS 自动化测试运行器，用于验证文件读写、跨客户端一致性和缓存行为。它支持复用已有挂载（Attached），也支持按配置启动和回收测试客户端（Managed）。
 
+[执行结果审计与发布必测](docs/regression-quality.md) · [40 集群全量回归与断点续跑](docs/full-regression.md) · [日常回归清单](configs/runs/README.md)
+
 ## 构建与查看用例
 
 在 Linux 上安装 Go 1.24 或更高版本，在项目根目录的同一终端执行以下命令。
@@ -10,27 +12,67 @@ DingoFSTest 是用 Go 编写的 DingoFS 自动化测试运行器，用于验证�
 runner=./bin/dingofs-test-runner
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases list
+"$runner" cases audit
+"$runner" cases show fs.smoke
 "$runner" cases show data.overwrite_visibility
 ```
 
 `cases show` 可查看单个用例的客户端要求、执行步骤和检查项。[按分类浏览用例](docs/generated/case-catalog.md)
 
+`fs.smoke` 的三步依次是 `write-v1` 写入 64 KiB、`read-v1` 读回并核对长度和内容、`cleanup` 删除并查询文件。用 `"$runner" cases show fs.smoke --format yaml` 可以查看当前程序内置的用例定义。结合实际环境查看计划时给 `plan` 加上 `--describe`。[用例 YAML](internal/cases/definitions/fs/smoke.yaml) · [步骤说明](internal/cases/README.md#fssmoke基本读写)
+
 ## 选择客户端模式
+
+已有站点可直接选择[正式套件](configs/suites/README.md)和[环境](configs/environments/README.md)。接入新环境时从[配置示例](examples/README.md)复制模板。用例以 [internal/cases/definitions](internal/cases/definitions) 为准，Runner 自测输入放在相应包的 `testdata` 下。
 
 两种模式共用用例、检查项和报告格式。选择时看测试是否需要控制客户端的启动参数和生命周期。
 
 | 模式 | 适合的测试 | 客户端由谁管理 |
 | --- | --- | --- |
 | Attached | 在已有挂载上验证读写，或检查两个现有客户端能否看到同一份数据 | 使用者提供挂载。Runner 通过挂载执行用例，结束后保留原客户端及挂载。 |
-| Managed | 切换缓存 Profile，或验证重挂载、客户端重启和崩溃恢复 | 需要客户端的 Group 由 Runner 启动并挂载专用客户端，组内用例复用它们，组结束时卸载并回收。清理状态不确定时隔离并保留现场。 |
+| Managed | 切换缓存 Profile，或验证重挂载、客户端重启和崩溃恢复 | Runner 按环境批次启动和挂载客户端。普通用例在独立目录中复用挂载，批次结束时卸载并回收。清理状态不确定时隔离并保留现场。 |
 
-使用配置文件时，`environment.mode` 给出默认模式，Group 可用 `mode` 单独指定。Group 中的 `client1`、`client2` 等名称对应环境里的同名实例。Managed 的文件系统策略单独配置，可以复用已有文件系统，也可以为测试组创建临时文件系统。[客户端拓扑](docs/client-topology.md) · [文件系统生命周期](docs/filesystem-lifecycle.md)
+使用配置文件时，`environment.mode` 给出默认模式，每个环境 Profile 可用 `mode` 单独指定。Profile 的 `client1`、`client2` 对应运行环境中登记的实例。Managed 的文件系统策略单独配置，可以复用已有文件系统，也可以为测试组创建临时文件系统。[客户端拓扑](docs/client-topology.md) · [文件系统生命周期](docs/filesystem-lifecycle.md)
+
+## Case、Suite 和环境 Profile
+
+Case 在 YAML 里描述步骤与必需检查，在 Go 中实现操作和验证。Suite 的 `coverage_rules` 把环境组合（`profiles`）与用例（`cases`）配对。环境 Profile 指定每个角色的客户端参数或缓存资源。一条 Case 在两个不同的 Profile 上执行，就有两个可分别排查的任务。同一 Profile 下相邻的普通任务可以共享客户端批次。
+
+正式 Suite 采用 v4。新增用例时，在覆盖范围相同的规则中追加 ID。`profiles: [single.isolated-remote.fill-on-read]` 只选择读时填充组合，`profiles: all` 遍历当前矩阵。`profile_files` 引用[客户端参数库](configs/profiles/README.md)，`environment_profiles_file` 引用公共组合，也可用 `environment_profiles` 内联专项角色和资源。物理主机、二进制、端口及缓存池由 `--environment` 指定。[Suite 配置与旧版迁移](configs/suites/README.md#按-profile-生成任务) · [选择指南](docs/suite-selection.md)
+
+### 开发自测、回归与故障授权
+
+每次执行都会生成可读名称和 `manifest.json`。可用 `--run-name issue-1234` 指定标签，通过 `./bin/dingofs-test-runner-report --history output --lookup issue-1234` 查找唯一运行。[执行命名与复测](docs/reporting.md#识别一次执行)
+
+[测试报告与失败定位](docs/reporting.md) 介绍组件版本、已知缺陷、失败现场、历史对比、日报和 Allure 导出。执行 `./bin/dingofs-test-runner-report --history output` 后打开 [离线报告中心](output/index.html)。选择“测试套件”，按套件、环境组合和任务查看步骤及证据。
+
+在工作机上可运行 `./bin/dingofs-test-runner-report --history output --serve 127.0.0.1:8890`，打开[报告中心](http://127.0.0.1:8890/)或[故障套件](http://127.0.0.1:8890/#suites/fault)。从其他电脑访问时，可使用 [SSH 隧道](docs/reporting.md#从浏览器访问)或[内网临时预览链接](docs/reporting.md#内网临时预览)。
+
+首页的“历史归档”可查看已移出的旧报告。运行 `python3 tools/archive_reports.py` 可预览超过保留期的记录。[保留策略、校验与恢复](docs/report-archiving.md)
+
+[功能回归与定位指南](docs/functional-test-workflow.md) 提供单挂载自测、双端冒烟、日常集成、报告归档与失败复测的完整步骤。已有挂载可用 `--mount /mnt/dingofs --suite smoke` 一次执行基本读写和覆盖写。Managed 双端缓存冒烟使用 [smoke.yaml](configs/runs/smoke.yaml)。
+
+开发自测可以直接复用已有挂载。需要重挂时，在同一个测试文件系统上启动一组 Managed 客户端。普通重挂无需故障授权。完整回归使用 `--strict-coverage` 核对各个必测配置，单项复现保留普通模式。
+
+```bash
+runner=./bin/dingofs-test-runner
+"$runner" plan --dry-run --strict-coverage --run-file configs/runs/smoke.yaml \
+  --environment configs/environments/40-dingostore.yaml
+"$runner" plan --dry-run --strict-coverage --run-file configs/runs/regular.yaml \
+  --environment configs/environments/40-dingostore.yaml
+"$runner" plan --dry-run --strict-coverage --run-file configs/runs/process-fault.yaml \
+  --environment examples/joint-cache/environment.yaml
+```
+
+想快速查看每批共用哪些客户端、哪些用例独占以及预计挂载次数，可将上面的 `plan --dry-run` 改为 `plan --summary`。两者都只读取配置。前者输出 JSON，后者输出中文摘要。详见[客户端生命周期与串并行验收](docs/resource-concurrency.md#受控客户端的串并行验收)。
+
+离线计划的 `process_fault_cases` 会列出客户端崩溃和缓存成员停机用例。选择这些任务时，实际执行需要独立资源和 `run --allow-process-fault`，包括 16 集群全量回归。授权只对本次运行有效。详见[接入和故障边界](docs/integration-test-strategy.md)、[回归清单](configs/runs/README.md)与[归档迁移](configs/suites/.archive/README.md)。
 
 ## 运行测试
 
-选择与你的环境对应的示例，在项目根目录执行。使用配置文件时，先用 `validate` 离线检查配置，再用 `plan` 探测环境，最后用 `run` 执行测试。
+选择与你的环境对应的示例，在项目根目录执行。使用配置文件时，先用 `validate` 检查配置，用 `plan --dry-run` 离线预览批次、跳过原因和预计初始挂载数，再用 `plan` 探测现场、用 `run` 执行测试。
 
-`plan` 和 `run` 需要环境 ID 和锁目录，优先读取环境文件，缺少的项由环境变量补齐。同一环境的 Attached 和 Managed 任务共用一把锁。单台控制机可使用固定本地目录，多台控制机须使用同一个支持跨主机 `flock` 的共享目录。[环境锁配置](docs/environment-lock.md)
+现场预检和执行需要环境 ID 和锁目录，优先读取环境文件，缺少的项由环境变量补齐。同一环境的 Attached 和 Managed 任务共用一把锁。单台控制机可使用固定本地目录，多台控制机须使用同一个支持跨主机 `flock` 的共享目录。[环境锁配置](docs/environment-lock.md)
 
 ### 方式一 · 复用已有挂载（Attached）
 
@@ -39,53 +81,65 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 ```bash
 DINGOFS_ENVIRONMENT_ID=cluster40 DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks \
   ./bin/dingofs-test-runner run \
-  --mount /mnt/dingofs --case fs.smoke --output /tmp/dingofs-results
+  --mount /mnt/dingofs --case fs.smoke
 ```
 
-16 TiKV 的 `tikv-cross-node` 套件使用 node16、node17 上同一文件系统的两个独立挂载。环境文件已配置环境 ID `cluster16` 和锁目录。核对主机、挂载路径和锁目录后即可运行。[Attached 套件说明](configs/suites/attached/README.md)
+16 TiKV 的 `integration` 套件中，`cross-client` 环境组合使用 node16、node17 上同一文件系统的两个独立挂载。环境文件已配置环境 ID `cluster16` 和锁目录。核对主机、挂载路径和锁目录后即可运行。[Attached 套件说明](configs/suites/attached/README.md)
 
 ```bash
 runner=./bin/dingofs-test-runner
 config=configs/suites/attached/16-tikv.yaml
 env_file=configs/environments/16-tikv.yaml
-suite=tikv-cross-node
+suite=integration
 
 "$runner" validate --config "$config" --environment "$env_file"
-"$runner" plan --config "$config" --environment "$env_file" --suite "$suite" --describe
-"$runner" run  --config "$config" --environment "$env_file" --suite "$suite"
+"$runner" plan --config "$config" --environment "$env_file" --suite "$suite" --environment-profile cross-client --describe
+"$runner" run  --config "$config" --environment "$env_file" --suite "$suite" --environment-profile cross-client
 ```
 
 ### 方式二 · 由 Runner 管理测试客户端（Managed）
 
-下面的 40 集群示例使用已有文件系统（`filesystem.mode: existing`）。环境文件已配置环境 ID `cluster40`，请将命令中的 `DINGOFS_ENV_LOCK_DIR` 设为该环境实际使用的锁目录。运行前核对文件系统名称、MDS 地址、客户端程序和工作目录。[Managed 客户端配置](docs/environment-yaml-configuration.md#managed-客户端)
+下面的 40 集群示例使用已有文件系统（`filesystem.mode: existing`）。环境文件已配置环境 ID `cluster40`，请将命令中的 `DINGOFS_ENV_LOCK_DIR` 设为该环境实际使用的锁目录。首次运行前将仓库的 `client-base.conf` 安装到客户端节点，并核对文件系统名称、MDS 地址、客户端程序和工作目录。[40 环境安装命令](configs/environments/README.md#40-客户端基础配置) · [Managed 客户端配置](docs/environment-yaml-configuration.md#managed-客户端)
 
 ```bash
 export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
 runner=./bin/dingofs-test-runner
-config=configs/suites/managed/cross-client-consistency.yaml
+config=configs/suites/managed/consistency.yaml
 env_file=configs/environments/40-dingostore.yaml
-suite=cross-client-regular-all
+suite=integration
 
 "$runner" suites list --config "$config"
+"$runner" plan --dry-run --config "$config" --environment "$env_file" --suite "$suite"
 "$runner" validate --config "$config" --environment "$env_file"
 "$runner" plan --config "$config" --environment "$env_file" --suite "$suite" --describe
 "$runner" run  --config "$config" --environment "$env_file" --suite "$suite"
 ```
 
-套件配置使用 `version: 3`，每个 Group 指定客户端 Profile 和用例，Suite 组合多个 Group。若只运行上述 Managed 套件中的双客户端基线组，可将 `--suite "$suite"` 替换为 `--group writer-reader-baseline`。
+在上述跨客户端套件中，将 `suite` 设为 `smoke` 执行两个冒烟用例，设为 `integration` 执行四种客户端组合下的 26 个用例实例，其中包含重挂载。追加 `--case data.remount_persistence` 可单独选择该用例。单 Suite 也可按 `--tag`、`--environment-profile` 和 `--client-profile client2=预设名` 组合筛选。[Suite 编写说明](configs/suites/README.md)
+
+在一个 Run 中执行 40 集群日常回归，可直接传 `--run-file configs/runs/regular.yaml --environment configs/environments/40-dingostore.yaml` 给 `plan --dry-run`、`plan` 或 `run`。同一用例从多份 Suite 选入兼容环境时，任务只运行一次，报告记录全部来源。
+
+合并前可在仓库根目录运行 `python3 tools/check_regression_quality.py`，离线核对检查契约、历史失败组合、磁盘授权和发布清单。40 环境的日常回归包含 tar 恢复检查，需要客户端具备 tar。共享配置默认使用 SSH 密钥。
 
 ## 查看结果
 
+每份普通运行报告附带 `resources.json`。失败时可查看 `diagnostics.json` 中的步骤时间线与复测参数。用 `"$runner" audit --report "$report_json"` 复核判定依据。详见[审计与复测](docs/regression-quality.md)。
+
 `run` 创建报告目录后显示 RunID 和目录的绝对路径，普通运行结束时给出 `report.json` 的路径。v2 run-file 的每个批次都有自己的目录。
 
-以一次 16 TiKV Attached 运行为例，报告相对仓库根目录的路径如下。
+开发自测、冒烟、集成和故障测试共用 `output/runs/`。每次运行只保存一份原始结果。通过 `output/by-name/` 按类型、北京时间日期和名称查找同一份结果。
 
 ```text
-output/attached/16-tikv/44a3bcc5b904fb1e18010d20441f8f11/report.json
+output/runs/<RunID>/report.json
+output/by-name/<类型>/<日期>/<运行名称>/report.json
 ```
+
+单挂载可用 `--output DIR` 自定义存放位置。自定义输出直接写入 `DIR/<RunID>/`。正式验收时，在集成回归命令后追加 `--run-type integration --run-name release-5.0-acceptance --keep-report`。首页选择“长期保留”可查找这些记录。运行类型和保留标记不影响执行权限或判定标准。
 
 | 文件 | 什么时候看 |
 | --- | --- |
+| `report.html` | 离线筛选结果、查看实测挂载，展开失败步骤并打开日志 |
+| `summary.json` | 收集 CI 结论、任务计数、覆盖缺口与同一任务的前后状态 |
 | `report.md` | 人工查看用例结果，定位失败步骤，对照预期值和实际值 |
 | `report.json` | 验收整个 Suite，或查找某个用例的检查项、观察记录和清理错误 |
 | `junit.xml` | 在 CI 中展示测试结果 |
@@ -93,21 +147,26 @@ output/attached/16-tikv/44a3bcc5b904fb1e18010d20441f8f11/report.json
 ### 判断是否通过
 
 - **整个 Suite** 只有在进程退出码为 `0` 且 `report.json` 中的 `suite_complete` 为 `true` 时才算通过。例如，一项通过、另一项因缺少能力而跳过时，退出码可以为 `0`，但 `suite_complete` 为 `false`。
-- **单挂载或单 Group** 按退出码和所选用例的实际结果验收。
+- **单挂载或按 Case 筛选** 按退出码和所选用例的实际结果验收。
 
 ### 排查失败
 
-在 `report.md` 找到失败步骤，再用 Group 和用例 ID 定位 `report.json` 中对应的 `Cases` 条目。
+在 `report.html` 筛选未通过任务，或在 `report.md` 找到失败步骤，再用批次 ID（`GroupID`）、环境 Profile 和用例 ID 定位 `report.json` 中对应的 `Cases` 条目。
 
+- `fs.smoke`、`data.overwrite` 和 `data.disjoint_pwrite` 在操作开始前将 `START` 写入终端和本次运行目录的 `<InstanceID>-steps.jsonl`。运行中可用 `tail -f` 跟踪同一文件。每个并发分支有自己的步骤 ID、客户端和偏移，定位等待中的分支时按 ID 配对开始和结束记录。
+- 结束后查看该实例的 `step_executions`。例如 `read-v1` 的 `length/v1` 通过、`content/v1` 失败表示等长错读，证据给出第一个不同字节的偏移。后续步骤因前一步失败而跳过时记作 `NOT_RUN`，缺少结束证据的步骤结果为 `UNKNOWN`。JUnit 的用例输出使用相同的步骤 ID。若 Runner 被强制终止而未能写出最终报告，以 JSONL 中只有 `START` 的步骤定位中断现场，其执行结果待确认。
 - 查客户端读写等操作，用该条目的 `InstanceID` 在同目录匹配 `<InstanceID>*-events.json`。这些记录在组内用例调度结束时写入。
 - `data.fsync_visibility` 执行期间可直接查看 `<InstanceID>-phases.jsonl`，定位最后确认的阶段。[阶段记录与两种执行方式](docs/helper-design.md#fsync-可见性用例的阶段记录)
 - 查挂载准备或资源清理，用 `SessionID` 打开 `<SessionID>-resources.json`。报告的 `Groups` 中也给出了对应组的 `ResourceJournal` 路径。
+- 查 Managed 客户端用了哪份配置，在 `report.md` 的“客户端配置证据”按节点和角色对照基础文件与本次生成的 `client.conf`。日志目录见生成配置的 `log_dir`。
+
+用原选择复测失败任务时，在相同的 Suite、环境和种子条件下给 `plan --dry-run` 或 `run` 追加 `--failed-from /absolute/path/to/report.json`。原报告须含选择摘要、用例定义和契约证据。重跑的 `parent_run` 指向原 Run。
 
 ## 详细设计
 
-- 了解 Case、Group、Suite 的分工，以及如何用读写、缓存和恢复证据判定测试结果。[自动化测试框架设计](docs/framework-design.md)
-- 了解同一 Group 如何复用客户端、何时隔离资源，以及如何从报告追查一次会话。[Session 设计与生命周期](docs/session-design.md)
+- 了解 Case、Profile、Suite 的分工，以及如何用读写、缓存和恢复证据判定测试结果。[自动化测试框架设计](docs/framework-design.md)
+- 了解同一环境批次如何复用客户端、何时隔离资源，以及如何从报告追查一次会话。[Session 设计与生命周期](docs/session-design.md)
 - 了解用例如何通过 Helper 操作本机或远端挂载，以及如何按角色追查一次读写。[Helper 设计与执行流程](docs/helper-design.md)
-- 跟随 `fs.smoke` 编写检查项、注册 Go handler，并将用例加入目标 Group。[用例设计与接入约定](internal/cases/README.md#新增用例的接入约定)
-- 按测试目标选择回归套件，确认每个 Suite 覆盖哪些 Group 和用例。[套件选择与覆盖边界](docs/suite-selection.md)
+- 参照 `fs.smoke` 逐步写出读写动作和检查项，并将用例加入目标 Suite。[用例设计与接入约定](internal/cases/README.md#新增用例的接入约定)
+- 按测试目标选择回归套件，确认每个 Suite 覆盖哪些环境和用例。[套件选择与覆盖边界](docs/suite-selection.md)
 - 配置跨 Group 的 `group_jobs` 和组内的 `jobs`，判断哪些用例或资源需要独占。[并行调度与资源隔离](docs/group-parallel-execution.md)

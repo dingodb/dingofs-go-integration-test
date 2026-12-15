@@ -35,6 +35,9 @@ func cacheDiskTopology(ctx context.Context, c *CaseContext, mode cacheTopologyMo
 	if err := cacheSingle(ctx, c); err != nil {
 		return err
 	}
+	return observeDiskTopology(ctx, c, mode)
+}
+func observeDiskTopology(ctx context.Context, c *CaseContext, mode cacheTopologyMode) error {
 	disks, ok := c.CacheControl.(cachegroup.DiskController)
 	if !ok {
 		return fmt.Errorf("cache disk observation controller required")

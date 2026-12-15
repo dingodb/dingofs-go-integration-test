@@ -1,0 +1,24 @@
+version: 1
+environment_profiles:
+  no-cache:
+    clients: {client1: {profile: cache-mode-no-cache}}
+  local-disk-cache-cto:
+    clients: {client1: {profile: cache-mode-local-disk-cache-cto}}
+  local-disk-cache-writeback:
+    clients: {client1: {profile: cache-mode-local-disk-cache-writeback}}
+  local-stage-remote-fill-false-cto:
+    clients: {client1: {profile: cache-mode-local-stage-remote-fill-false-cto}}
+  local-stage-remote-fill-false-writeback:
+    clients: {client1: {profile: cache-mode-local-stage-remote-fill-false-writeback}}
+  local-stage-remote-fill-true-cto:
+    clients: {client1: {profile: cache-mode-local-stage-remote-fill-true-cto}}
+  local-stage-remote-fill-true-writeback:
+    clients: {client1: {profile: cache-mode-local-stage-remote-fill-true-writeback}}
+  remote-only-fill-false-cto:
+    clients: {client1: {profile: cache-mode-remote-only-fill-false-cto}}
+  remote-only-fill-false-writeback:
+    clients: {client1: {profile: cache-mode-remote-only-fill-false-writeback}}
+  remote-only-fill-true-cto:
+    clients: {client1: {profile: cache-mode-remote-only-fill-true-cto}}
+  remote-only-fill-true-writeback:
+    clients: {client1: {profile: cache-mode-remote-only-fill-true-writeback}}

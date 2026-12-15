@@ -1,25 +1,51 @@
-version: 1
+version: 2
 id: quota.fs_capacity_boundary
 name: 文件系统容量配额边界
 description: 设置容量配额并验证用量可查询及基线恢复。
 category: filesystem-function
 run_level: regression
-tags: [quota, capacity]
-parameters: {}
 steps:
-  - id: quota
-    description: 验证容量配额。
+  - id: set
+    operation: 设置并核验文件系统配额
+    description: 设置容量上限和 inode 上限，并核对返回的两个限值。
     checks:
       - expect: 控制器返回的容量和 inode 配额上限均等于本次设置值。
         id: limit-set
+  - id: under-limit
+    actor: client1
+    after: set
+    operation: 写入低于配额上限的数据
+    description: 写入 4096 字节文件，当前用量低于 8192 字节上限。
+    checks:
       - expect: 未达到配额时写入成功，返回的字节数等于请求长度。
         id: under-limit
+  - id: at-limit
+    actor: client1
+    after: under-limit
+    operation: 写入恰好到达配额上限的数据
+    description: 创建第二个 4096 字节文件，两个文件合计 8192 字节。
+    checks:
       - expect: 达到配额边界的写入成功，返回的字节数等于请求长度。
         id: equal-limit
+  - id: over-limit
+    actor: client1
+    after: at-limit
+    operation: 尝试超过配额上限的写入
+    description: 尝试向新文件写入 1 字节，检查返回的 errno。
+    checks:
       - expect: 超过配额的写入返回 EDQUOT。
         id: over-limit
+  - id: usage
+    after: over-limit
+    operation: 读取配额用量
+    description: 查询根目录已使用的容量和 inode 数。
+    checks:
       - expect: 查询结果中的已用字节数和已用 inode 数均为非负值。
         id: usage-visible
+  - id: clear
+    after: usage
+    operation: 清除文件系统配额
+    description: 清除本次测试设置的根目录配额。
+    checks:
       - expect: 清除本用例设置的配额成功。
         id: restored
-limitations: [需要独占可变测试文件系统。]

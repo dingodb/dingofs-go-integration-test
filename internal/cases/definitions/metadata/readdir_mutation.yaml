@@ -1,20 +1,20 @@
-version: 1
+version: 2
 id: meta.readdir_mutation
 name: 目录改名、删除和创建后的跨端分页遍历与最终收敛
 description: 写端对含 500 个文件的目录执行 200 轮改名、删除和创建，读端同时发起分页扫描。变更期间允许暂时读到重复名称。写端完成后，读端在 10 秒边界重新扫描，每个预期名称须恰好出现一次，无额外名称，且每个文件的大小和内容均须符合预期。
 category: metadata-consistency
 run_level: regression
-cache_layers: [dentry-namespace, readdir]
-tags: [multi-client, directory, readdir, concurrency]
 parameters: {directory: changing}
 steps:
   - id: seed
+    operation: 创建目录变更基线
     boundary: all-files-closed
     description: 写端创建 500 个文件，每个文件写入一个预定字节。
     checks:
       - expect: 初始文件清单条目数等于配置的初始文件数。
         id: seed-count
   - id: concurrent-scan
+    operation: 并发变更和分页扫描
     after: seed
     boundary: concurrent-namespace-mutations
     description: 写端每轮改名一个文件、删除另一个文件并新建一个文件，共执行 200 轮。读端循环分页遍历，每次遍历须成功，且至少完成一次。此阶段允许同一次遍历中出现重复名称。
@@ -22,6 +22,7 @@ steps:
       - expect: 修改目录期间至少完成一次目录扫描。
         id: concurrent-scan
   - id: final-verify
+    operation: 核验最终目录与文件内容
     after: concurrent-scan
     boundary: reader-observed
     description: 从写端完成第 200 轮变更起计时，满 10 秒后读端重新遍历目录。每页须有 1 至 128 项，所有页合起来须恰好包含预期清单中的每个名称一次，无额外名称。逐个检查文件大小为 1 字节，并读回内容与该文件的预期字节比对。
@@ -32,5 +33,3 @@ steps:
         id: final-manifest
       - expect: 最终清单中每个文件均为非目录、大小为 1 字节，读回字节等于各自的预期值。
         id: final-file-content
-limitations:
-  - 当前接口按整次扫描返回，无法定位某次写操作发生在哪两页之间。

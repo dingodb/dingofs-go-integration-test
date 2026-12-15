@@ -89,13 +89,17 @@ func TestGroupResourceDefaultsRejectAmbiguity(t *testing.T) {
 }
 
 func TestGroupResourceDefaultsMigratedSuitesEquivalent(t *testing.T) {
-	for _, path := range []string{"../../configs/suites/managed/cache-client-lifecycle.yaml", "../../configs/ci/client-cache-integration.yaml"} {
-		got, err := LoadSelectionEnvironmentFile(path, "", "all", "../../configs/environments/40-dingostore.yaml")
+	for _, path := range []string{"../../configs/suites/managed/cache-integration.yaml", "../../configs/ci/client-cache-integration.yaml"} {
+		suite := "full"
+		if filepath.Base(path) == "cache-integration.yaml" {
+			suite = "integration"
+		}
+		got, err := LoadSelectionEnvironmentFile(path, "", suite, "../../configs/environments/40-dingostore.yaml")
 		if err != nil {
 			t.Fatal(err)
 		}
 		old := "testdata/resource-defaults/" + filepath.Base(path)
-		if filepath.Base(path) == "cache-client-lifecycle.yaml" {
+		if filepath.Base(path) == "cache-integration.yaml" {
 			old = "testdata/resource-defaults/cache-client-lifecycle-10.yaml"
 		}
 		raw, err := os.ReadFile(old)
@@ -112,9 +116,24 @@ func TestGroupResourceDefaultsMigratedSuitesEquivalent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got.SuiteSource = want.SuiteSource
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("migration changed effective configuration: %s", path)
+		alignHistoricalClientPresets(t, want, true)
+		if len(got.Groups) != len(want.Groups) {
+			t.Fatalf("%s group count %d, want %d", path, len(got.Groups), len(want.Groups))
+		}
+		for _, group := range got.Groups {
+			found := false
+			for _, previous := range want.Groups {
+				if reflect.DeepEqual(group.Cases, previous.Cases) {
+					group.ID = previous.ID
+					if !reflect.DeepEqual(group, previous) {
+						t.Fatalf("%s resource configuration changed: %+v != %+v", path, group, previous)
+					}
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("%s unexpected cases %v", path, group.Cases)
+			}
 		}
 	}
 }

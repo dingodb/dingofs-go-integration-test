@@ -12,6 +12,10 @@ import (
 // FsyncCrashRecovery publishes a single version before an explicit writer
 // crash. There is no reader warmup or convergence retry after recovery.
 func FsyncCrashRecovery(ctx context.Context, c *CaseContext) error {
+	ctx, phaseErr := recoveryPhase(ctx, c, 0)
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.WriterSync == nil || c.WriterMetadata == nil || c.Checks == nil || c.PrepareRecovery == nil || c.Remount == nil {
 		return fmt.Errorf("managed crash recovery dependencies required")
 	}
@@ -27,6 +31,10 @@ func FsyncCrashRecovery(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Bool("ownership-prepared", true, true); err != nil {
 		return err
+	}
+	ctx, phaseErr = recoveryPhase(ctx, c, 1)
+	if phaseErr != nil {
+		return phaseErr
 	}
 	data, err := check.Payload(c.Seed, c.paramString("filename", "payload"), 1, 0, c.paramSize("version_size", 16<<20))
 	if err != nil {
@@ -53,12 +61,20 @@ func FsyncCrashRecovery(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Bool("writer-metadata", true, !meta.IsDir && meta.Size == int64(len(data)) && meta.ModTimeUnixNano > 0); err != nil {
 		return err
 	}
+	ctx, phaseErr = recoveryPhase(ctx, c, 2)
+	if phaseErr != nil {
+		return phaseErr
+	}
 	reader, replaced, err := c.Remount(ctx, data)
 	if err != nil {
 		return fmt.Errorf("writer crash recovery: %w", err)
 	}
 	if err = c.Checks.Bool("client-restarted", true, replaced); err != nil {
 		return err
+	}
+	ctx, phaseErr = recoveryPhase(ctx, c, 3)
+	if phaseErr != nil {
+		return phaseErr
 	}
 	cto, ctoOK := reader.(CTOReader)
 	metadata, metaOK := reader.(MetadataClient)

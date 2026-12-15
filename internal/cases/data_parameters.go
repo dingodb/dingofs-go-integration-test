@@ -79,7 +79,7 @@ func validateDataParameters(d CaseDefinition) (bool, error) {
 		}
 		return true, validateParameterName(d.Parameters["filename"])
 	}
-	if d.ID == "data.write_during_read_consistency" {
+	if d.ID == "data.write_during_read_consistency" || d.ID == "data.overwrite_reopen_visibility" {
 		if err := validateParameterKeys(d, "filename", "version_size"); err != nil {
 			return true, err
 		}

@@ -22,6 +22,15 @@ func SparseSeekWrite(ctx context.Context, c *CaseContext) error {
 }
 
 func sparseSeekWrite(ctx context.Context, c *CaseContext, offset int64) error {
+	return sparseSeekWritePhases(ctx, c, offset, directDataPhases(ctx))
+}
+
+func sparseSeekWritePhases(ctx context.Context, c *CaseContext, offset int64, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("定位写入稀疏文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c.Client == nil || c.Reader == nil || c.WriterBoundary == nil || c.ReaderBoundary == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("sparse writer, reader, positioned I/O, metadata and checks required")
 	}
@@ -45,6 +54,10 @@ func sparseSeekWrite(ctx context.Context, c *CaseContext, offset int64) error {
 	}
 	if e = c.Checks.Length("tail-write", int64(len(sparseTail)), result.Bytes); e != nil {
 		return e
+	}
+	ctx, phaseErr = begin("核验空洞尾部与摘要")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	window, e := visibilityWindow(c.ConsistencyWindow)
 	if e != nil {

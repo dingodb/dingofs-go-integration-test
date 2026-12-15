@@ -1,0 +1,51 @@
+# 客户端崩溃边界专项：区分已 fsync/fdatasync 的恢复断言与未同步写的诊断观察。
+# 用例会强制终止并重启测试客户端，必须使用 Managed 环境和测试专用工作目录。
+version: 4
+profile_files:
+- ../../../profiles/client-cache-modes.yaml
+environment_profiles_file: ../../../profiles/crash-boundaries-configs.yaml
+suites:
+  fdatasync:
+    coverage:
+      specific:
+      - no-cache-stage-off
+    cases:
+    - data.fdatasync_open_crash_recovery
+  recovery:
+    coverage:
+      specific:
+      - no-cache
+      - local-read
+      - remote-shared
+      - writeback
+    cases:
+    - data.fsync_crash_recovery
+  diagnostics:
+    coverage:
+      specific:
+      - no-cache
+      - local-read
+      - remote-shared
+      - writeback
+    cases:
+    - data.close_only_crash_diagnostic
+    - data.open_unsynced_crash_diagnostic
+  integration:
+    coverage:
+      specific:
+      - no-cache-stage-off
+    cases:
+    - data.fdatasync_open_crash_recovery
+    - id: data.fsync_crash_recovery
+      coverage:
+        specific:
+        - no-cache
+        - local-read
+        - remote-shared
+        - writeback
+run:
+  output: /home/dingofs/dingofs-test/results
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

@@ -1,0 +1,84 @@
+# 功能说明 · 验证不同缓存组合下的跨端可见性、元数据原子性、写回重启及旧 stage 处理。
+# smoke 选择日常双端检查，integration 增加三端和写回恢复。重放与更换缓存目录分别验证。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/multi-client-cache.yaml
+
+suites:
+  smoke:
+    run_on_profiles: all
+    cases:
+    - id: data.overwrite_visibility
+      run_on_profiles: [pair-remote-reader]
+    - id: data.remote_cache_overwrite_visibility
+      run_on_profiles: [pair-remote-reader]
+    - id: data.unlink_recreate_visibility
+      run_on_profiles: [pair-local-read, pair-remote-reader]
+    - id: data.remote_shared_cache_overwrite_visibility
+      run_on_profiles: [pair-remote-shared]
+    - id: meta.rename_overwrite_atomicity
+      run_on_profiles: [pair-local-read, pair-writeback]
+    - id: data.fsync_visibility
+      run_on_profiles: [pair-writeback]
+    - id: data.close_to_open_visibility
+      run_on_profiles: [pair-local-read, pair-remote-shared, pair-writeback]
+    - id: meta.remote_cache_rename_overwrite_atomicity
+      run_on_profiles: [pair-remote-shared]
+  integration:
+    run_on_profiles: all
+    cases:
+    - id: data.overwrite_visibility
+      run_on_profiles: [pair-remote-reader, pair-local-read]
+    - id: data.remote_cache_overwrite_visibility
+      run_on_profiles: [pair-remote-reader]
+    - id: data.unlink_recreate_visibility
+      run_on_profiles: [pair-local-read, pair-remote-reader]
+    - id: data.remote_shared_cache_overwrite_visibility
+      run_on_profiles: [pair-remote-shared]
+    - id: meta.rename_overwrite_atomicity
+      run_on_profiles: [pair-local-read, pair-writeback]
+    - id: data.fsync_visibility
+      run_on_profiles: [pair-writeback]
+    - id: data.close_to_open_visibility
+      run_on_profiles: [pair-local-read, pair-remote-shared, pair-writeback]
+    - id: meta.remote_cache_rename_overwrite_atomicity
+      run_on_profiles: [pair-remote-shared]
+    - id: data.chunk_cache_matrix
+      run_on_profiles: [three-writeback, three-local-read]
+    - id: data.generation_invalidation_matrix
+      run_on_profiles: [three-writeback, three-layered]
+    - id: data.size_transition_matrix
+      run_on_profiles: [pair-writeback, pair-no-cache]
+    - id: data.serial_strict_matrix
+      run_on_profiles: [pair-writeback, pair-remote-shared, pair-local-read]
+    - id: meta.directory_tree_rename_visibility
+      run_on_profiles: [pair-remote-shared]
+    - id: data.writeback_stale_stage_no_replay
+      run_on_profiles: [three-writeback-all-suffixes]
+    - id: data.writeback_rename_publish
+      run_on_profiles: [pair-writeback]
+    - id: data.writeback_rename_held_fd
+      run_on_profiles: [three-writeback]
+    - id: data.writeback_recreate_inode
+      run_on_profiles: [three-writeback]
+    - id: data.two_writer_truncate_append
+      run_on_profiles: [three-writeback]
+    - id: meta.remote_metadata_matrix
+      run_on_profiles: [pair-remote-shared]
+    - id: data.sparse_seek_write
+      run_on_profiles: [pair-local-read, pair-remote-shared, pair-writeback]
+    - id: data.disjoint_pwrite
+      run_on_profiles: [pair-local-read, pair-remote-shared, pair-writeback]
+    - id: meta.readdir_mutation
+      run_on_profiles: [pair-local-read, pair-remote-shared, pair-writeback]
+    - id: data.writeback_restart_recovery
+      run_on_profiles: [pair-writeback-all-suffixes]
+    - id: data.writeback_remote_persistence
+      run_on_profiles: [pair-writeback-all-suffixes]
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 1

@@ -12,10 +12,10 @@ func TestDirectFinalBoundaries(t *testing.T) {
 	for _, name := range []string{"metadata", "xattr", "bidirectional", "held"} {
 		t.Run(name, func(t *testing.T) {
 			keys := map[string][]string{
-				"metadata":      {"same-inode", "ctime-forward", "mode-visible"},
+				"metadata":      {"baseline", "mutation", "same-inode", "ctime-forward", "mode-visible"},
 				"xattr":         {"file-created", "xattr-set", "reader-value", "xattr-updated", "reader-updated", "xattr-removed", "reader-removed"},
 				"bidirectional": {"full-created", "sub-read", "sub-created", "full-read", "full-overwrite", "sub-overwrite-read", "sub-removed", "full-absent"},
-				"held":          {"reopen-length", "reopen-content"},
+				"held":          {"v1-prefix-content", "overwrite-length", "held-read", "reopened", "reopen-length", "reopen-content"},
 			}
 			ledger, err := check.New(check.Spec{Required: keys[name]})
 			if err != nil {
@@ -46,7 +46,7 @@ func TestDirectFinalBoundaries(t *testing.T) {
 				h := &heldLocal{localClient: localClient{t.TempDir()}, snapshotReads: true}
 				c.Client, c.Reader = h, h
 				run = WriteDuringReadConsistency
-				want = 3
+				want = 2
 			}
 			start := time.Now()
 			if err := run(context.Background(), c); err != nil {
@@ -54,7 +54,7 @@ func TestDirectFinalBoundaries(t *testing.T) {
 			}
 			expectedObservations := want
 			if name == "held" {
-				expectedObservations++
+				expectedObservations += 2
 			}
 			if len(observations) != expectedObservations {
 				t.Fatalf("boundaries=%d want %d", len(observations), expectedObservations)

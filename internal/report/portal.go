@@ -1,0 +1,179 @@
+package report
+
+import (
+	_ "embed"
+	"fmt"
+	"html/template"
+	"strings"
+	"time"
+
+	"dingofs-test/internal/steptrace"
+)
+
+// The shell is shared by offline runs and the history page. Only compiled-in
+// assets are trusted. html/template JSON-encodes all recorded values separately.
+//
+//go:embed portal/app.js
+var portalJS string
+
+//go:embed portal/style.css
+var portalCSS string
+
+func portalAssets() template.FuncMap {
+	return template.FuncMap{
+		"portalJS":  func() template.JS { return template.JS(portalJS) },
+		"portalCSS": func() template.CSS { return template.CSS(portalCSS) },
+	}
+}
+
+// Keep the history index independent of raw logs, helper events, credentials
+// and arbitrary journal paths. The original report remains the evidence store.
+type portalData struct {
+	History *History
+	Runs    []*portalRun
+	Reviews []review
+}
+
+type portalRun struct {
+	S                                  Summary
+	URL, Environment, File, Mode, Seed string
+	Groups                             []portalGroup
+	Tasks                              []portalTask
+	Excluded                           map[string][]ProfileExclusion
+}
+
+type portalGroup struct {
+	ID, State, Session                   string
+	Hosts                                map[string]string
+	Start, End, Duration, Prepare, Close int64
+	Restarts                             int
+	Lifecycle                            *ClientLifecycleCounts
+	Errors                               []string
+}
+
+type portalTask struct {
+	ID, Name, Profile, Group, Suite, Mode, Session, Instance, Contract string
+	Status                                                             Status
+	Number                                                             int
+	Millis                                                             float64
+	Issue                                                              *Issue
+	Previous                                                           *Issue
+	Sources                                                            []SelectionSource
+	Steps                                                              []portalStep
+	Checks                                                             []CheckResult
+	Cache, Known, Files                                                []string
+	Remount                                                            string
+}
+
+type portalStep struct {
+	ID, Actor, Operation, Description, Path, Status, Detail, Parent string
+	Start                                                           int64
+	Millis                                                          float64
+	Results                                                         []steptrace.Check
+}
+
+func (h *History) Portal() portalData {
+	data := portalData{History: h, Reviews: h.reviews}
+	for i := range h.Runs {
+		if r := h.Runs[i].portal; r != nil {
+			data.Runs = append(data.Runs, r)
+		}
+	}
+	return data
+}
+
+func millis(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
+
+func portalSnapshot(r Report, s Summary, link string) *portalRun {
+	out := &portalRun{S: s, URL: link, Environment: s.EnvironmentID, Mode: r.Environment["kind"], Seed: fmt.Sprint(r.Seed), Excluded: r.ProfileExclusions}
+	out.S.Issues = nil // Individual issues are carried by the corresponding tasks.
+	if out.Environment == "" {
+		out.Environment = r.RunEnvironment
+	}
+	if r.SuiteSource != nil {
+		out.File = r.SuiteSource.Path
+	}
+	groups := map[string]GroupResult{}
+	for _, g := range r.Groups {
+		groups[g.GroupID] = g
+		out.Groups = append(out.Groups, portalGroup{
+			ID: g.GroupID, State: g.State, Session: g.SessionID, Hosts: g.ClientHosts,
+			Start: g.ExecutionStartOffset.Milliseconds(), End: g.ExecutionEndOffset.Milliseconds(),
+			Duration: g.WallDuration.Milliseconds(), Prepare: g.PrepareDuration.Milliseconds(),
+			Close: g.CloseDuration.Milliseconds(), Restarts: g.RestartCount, Lifecycle: g.ClientLifecycle, Errors: g.Errors,
+		})
+	}
+	for i, c := range r.Cases {
+		t := portalTask{ID: c.ID, Name: c.CaseName, Profile: c.EnvironmentProfile, Group: c.GroupID, Suite: c.Suite,
+			Mode: c.EnvironmentMode, Session: c.SessionID, Instance: c.InstanceID, Contract: c.ConsistencyContract,
+			Status: c.Status, Number: i + 1, Millis: millis(c.RunDuration), Previous: c.Previous, Sources: c.SelectionSources,
+			Checks: c.Checks, Files: journals(c, groups[c.GroupID]), Cache: cacheFacts(c)}
+		if t.Suite == "" {
+			t.Suite = s.Suite
+		}
+		if r.unfinished() {
+			t.Status = "UNFINISHED"
+		}
+		if c.Status != Pass && !r.unfinished() {
+			issue := c.Issue()
+			t.Issue = &issue
+		}
+		if m := c.Remount; m != nil {
+			t.Remount = fmt.Sprintf("写端 %d → %d · 读端 %d → %d · %s", m.BeforeWriter.MountID, m.AfterWriter.MountID, m.BeforeReader.MountID, m.AfterReader.MountID, m.CacheMode)
+		}
+		for _, m := range r.Matches(c) {
+			t.Known = append(t.Known, m.Issue)
+		}
+		for _, step := range c.StepExecutions {
+			item := portalStep{ID: step.ID, Actor: step.Actor, Operation: step.Operation, Description: step.Description, Path: step.Path, Status: step.Status, Detail: step.Detail, Parent: step.ParentID, Millis: millis(step.Duration), Results: step.Results}
+			if !step.StartedAt.IsZero() {
+				item.Start = step.StartedAt.UnixMilli()
+			}
+			t.Steps = append(t.Steps, item)
+		}
+		out.Tasks = append(out.Tasks, t)
+	}
+	return out
+}
+
+// Cache paths require recorded observations. A profile name alone is not evidence.
+func cacheFacts(c CaseResult) []string {
+	var facts []string
+	add := func(format string, args ...any) {
+		facts = append(facts, strings.TrimSpace(fmt.Sprintf(format, args...)))
+	}
+	if v := c.CachePath; v != nil {
+		add("远程缓存 %s · 命中 %v · 未命中 %v · 远程 %v B · 本地 %v B %s", v.Status, v.Hits, v.Misses, v.RemoteBytes, v.LocalBytes, v.Reason)
+	}
+	if v := c.LocalCachePath; v != nil {
+		add("本地缓存 %s · 加载 %v B %s", v.Status, v.LoadBytes, v.Reason)
+	}
+	if v := c.LocalWritePath; v != nil {
+		add("写回 %s · 暂存 %v B · 远程写入 %v B %s", v.Status, v.StageBytes, v.RemotePutBytes, v.Reason)
+	}
+	if v := c.WritePlacementPath; v != nil {
+		add("写入路径 %s · 暂存 %v B %s", v.Status, v.StageBytes, v.Reason)
+	}
+	if v := c.ObjectReadPath; v != nil {
+		add("对象读取 %s · GET %v B %s", v.Status, v.GetBytes, v.Reason)
+	}
+	if v := c.ObjectWritePath; v != nil {
+		add("对象写入 %s · PUT %v B %s", v.Status, v.PutBytes, v.Reason)
+	}
+	if v := c.CacheClear; v != nil {
+		add("本地清理 %v → %v B · 参数恢复 %t", v.BeforeBytes, v.AfterBytes, v.FlagsRestored)
+	}
+	for _, v := range c.NodeReads {
+		add("节点 %s · %s · 命中 %v · 未命中 %v · 回源 %v B %s", v.Phase, v.Status, v.Delta.Hits, v.Delta.Misses, v.Delta.GetBytes, v.Reason)
+	}
+	if v := c.ServerFlush; v != nil {
+		add("节点上传 %s · %s %s", v.FaultWindow, v.Status, v.Reason)
+	}
+	for _, v := range c.JointPhases {
+		add("%s · %s %s · 本地 %v B · 远程 %v B · 对象 GET %v B · PUT %v B", v.StepID, v.Phase, v.Status, v.ReadDelta.LocalBytes, v.ReadDelta.RemoteBytes, v.ObjectDelta.GetBytes, v.ObjectDelta.PutBytes)
+	}
+	for _, v := range c.Members {
+		add("清理前 %s · %s · 运行中 %t", v.Role, v.Member, v.Running)
+	}
+	return facts
+}

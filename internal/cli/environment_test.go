@@ -15,9 +15,9 @@ func TestOfflineValidateAndList(t *testing.T) {
 	d := t.TempDir()
 	p := filepath.Join(d, "suite.yaml")
 	e := filepath.Join(d, "env.yaml")
-	os.WriteFile(p, []byte("version: 3\ngroups:\n  dev:\n    clients: {client1: {}}\n    cases: [fs.smoke]\nsuites:\n  all: {groups: [dev]}\n"), 0600)
+	os.WriteFile(p, []byte("version: 4\nenvironment_profiles: {dev: {clients: {client1: {}}}}\nsuites: {all: {run_on_profiles: all, cases: [fs.smoke]}}\n"), 0600)
 	os.WriteFile(e, []byte("version: 1\nenvironment: {mode: attached, driver: dingofs, clients: {instances: {client1: {mount: /does-not-exist}}}}\n"), 0600)
-	for _, args := range [][]string{{"validate", "--config", p, "--environment", e}, {"groups", "list", "--config", p}, {"suites", "list", "--config", p}} {
+	for _, args := range [][]string{{"validate", "--config", p, "--environment", e}, {"suites", "list", "--config", p}} {
 		var out bytes.Buffer
 		if n := Main(context.Background(), args, &out, &out); n != 0 {
 			t.Fatalf("%v: %d %s", args, n, out.String())

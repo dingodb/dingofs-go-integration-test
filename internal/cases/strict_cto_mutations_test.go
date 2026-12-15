@@ -7,6 +7,7 @@ import (
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
+	"dingofs-test/internal/steptrace"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -159,8 +160,20 @@ func TestStrictCTOMutationsFirstReadAndBoundaries(t *testing.T) {
 				ledger, _ := check.New(testCase.Spec)
 				var obs []report.VisibilityObservation
 				// Separate writer metadata avoids confusing writer Stat with reader ordering.
-				err := testCase.Run(context.Background(), &CaseContext{Client: f, Reader: f, WriterMetadata: f.localMetadata, ReaderMetadata: f, WriterCTOMutation: f, ReaderBoundary: f, ReaderCTO: f, Checks: ledger, Seed: 7, ConsistencyContract: "close-to-open", ConsistencyWindow: 10 * time.Second, Observations: &obs})
+				recorder := &steptrace.Recorder{Checks: ledger.StepChecks}
+				ctx := steptrace.WithRecorder(context.Background(), recorder)
+				err := testCase.Run(ctx, &CaseContext{Client: f, Reader: f, WriterMetadata: f.localMetadata, ReaderMetadata: f, WriterCTOMutation: f, ReaderBoundary: f, ReaderCTO: f, Checks: ledger, Seed: 7, ConsistencyContract: "close-to-open", ConsistencyWindow: 10 * time.Second, Observations: &obs})
 				result := ledger.Finish()
+				if mode == "publish-error" || mode == "corrupt" || mode == "stale-sync" {
+					records := recorder.Snapshot()
+					failAt := 1
+					if mode == "stale-sync" {
+						failAt = 2
+					}
+					if len(records) != 3 || records[0].Status != "PASS" || records[failAt].ID != testCase.Definition.Steps[failAt].ID || records[failAt].Status == "PASS" || (failAt == 1 && records[2].Status != "NOT_RUN") {
+						t.Fatalf("unexpected step trace: %+v", records)
+					}
+				}
 				if mode == "ok" {
 					if err != nil || result.Status != report.Pass || len(f.mutations) != 2 || f.mutations[0].Sync || !f.mutations[1].Sync {
 						t.Fatalf("boundaries/checks %+v err=%v", result, err)

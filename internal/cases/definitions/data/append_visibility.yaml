@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: data.append_visibility
 name: 跨客户端追加写入可见性
 description: 读端在初始文件关闭后 10 秒内轮询确认基线。写端随后追加数据并关闭文件，读端在关闭后的 10 秒边界核验文件大小和完整内容；写端删除文件后，读端在删除成功后的 10 秒边界确认原路径已消失。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr]
-tags: [multi-client, append, content, metadata]
 parameters: {filename: payload, initial_size: 64KiB, append_size: 96KiB}
 steps:
   - id: baseline
+    operation: 写入并观察基线
     description: 写端写入 initial_size 字节并关闭文件。读端在 10 秒内轮询，每轮先执行 stat，再读取整个文件。同一轮中文件大小和读取长度均为 initial_size 字节，且内容与写入数据完全一致时，进入追加步骤。
     checks:
       - expect: 写端返回的写入字节数等于 initial_size。
@@ -22,6 +21,7 @@ steps:
       - expect: 读回的全部字节等于初始写入的数据。
         id: baseline/content
   - id: append
+    operation: 追加并观察结果
     description: 写端使用 O_APPEND 追加 append_size 字节并关闭文件。关闭成功后等待 10 秒，读端在同一轮核对文件大小和实际读取长度，两者均须为 initial_size + append_size 字节。原前缀须与追加前一致，新增尾部须与追加数据一致，完整内容须等于两者按此顺序拼接的结果。
     checks:
       - expect: 写端返回的写入字节数等于 append_size。
@@ -39,6 +39,7 @@ steps:
       - expect: 读回的全部字节等于追加前数据与追加尾部依次拼接的结果。
         id: append/content
   - id: cleanup
+    operation: 删除并观察消失
     description: writer 删除文件；reader 同轮 stat 和读取均须返回 ENOENT。
     checks:
       - expect: 写端删除原路径返回 errno 0。
@@ -47,6 +48,3 @@ steps:
         id: cleanup/converged
       - expect: 读端同一轮对原路径执行 stat 和读取，均返回 ENOENT。
         id: cleanup/absent
-limitations:
-  - 基线读取不证明本地缓存命中，不能等同参考项目的本地缓存一致性测试。
-  - 不覆盖并发追加原子性、截断后追加或故障恢复。

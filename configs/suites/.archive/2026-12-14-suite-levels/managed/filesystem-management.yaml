@@ -1,0 +1,84 @@
+# 功能说明 · 验证子目录挂载与重挂、配额边界、目录统计、预热和回收站管理。
+# accounting 单测目录统计。管理操作需专用文件系统和 --allow-filesystem-control，子目录场景需同机双端拓扑。
+# integration 的配额边界需要 4–8 KiB。仅支持整数 GiB 的 dingo quota 无法通过该项预检。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+
+environment_profiles:
+  subdir-scope:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2:
+        profile: no-cache-stage-off
+        subdir_source_role: client1
+        subdir: scope
+  subdir-nested:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2:
+        profile: no-cache-stage-off
+        subdir_source_role: client1
+        subdir: nested/scope
+  quota-control:
+    clients:
+      client1: {profile: no-cache-stage-off}
+  dirstat-control:
+    clients:
+      client1: {profile: no-cache-stage-off}
+  warmup-control:
+    clients:
+      client1: {profile: no-cache-stage-off}
+  trash-control:
+    clients:
+      client1: {profile: no-cache-stage-off}
+
+suites:
+  accounting:
+    run_on_profiles:
+      - dirstat-control
+    cases:
+    - dirstat.basic_delta_matrix
+    - dirstat.rename_accounting
+    - dirstat.recursive_reconcile
+  integration:
+    run_on_profiles:
+      - quota-control
+    cases:
+    - id: mount_subdir.bidirectional_visibility
+      run_on_profiles:
+        - subdir-scope
+    - id: mount_subdir.remount_persistence
+      run_on_profiles:
+        - subdir-scope
+    - id: mount_subdir.nested_mapping
+      run_on_profiles:
+        - subdir-nested
+    - id: mount_subdir.rename_boundary_visibility
+      run_on_profiles:
+        - subdir-nested
+    - quota.fs_capacity_boundary
+    - quota.fs_inode_boundary
+    - quota.subdir_capacity_inode_matrix
+    - quota.mutation_reclaim_matrix
+    - quota.cross_directory_move_accounting
+    - id: dirstat.basic_delta_matrix
+      run_on_profiles:
+        - dirstat-control
+    - id: dirstat.rename_accounting
+      run_on_profiles:
+        - dirstat-control
+    - id: dirstat.recursive_reconcile
+      run_on_profiles:
+        - dirstat-control
+    - id: warmup.directory_filelist_matrix
+      run_on_profiles:
+        - warmup-control
+    - id: trash.delete_restore_integrity
+      run_on_profiles:
+        - trash-control
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

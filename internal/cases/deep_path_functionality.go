@@ -16,6 +16,15 @@ func DeepPathFunctionality(ctx context.Context, c *CaseContext) error {
 }
 
 func deepPathFunctionality(ctx context.Context, c *CaseContext, depth int) error {
+	return phasesDeepPathFunctionality(ctx, c, depth, directMetadataPhase(ctx))
+}
+
+func phasesDeepPathFunctionality(ctx context.Context, c *CaseContext, depth int, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建深目录和叶文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.WriterDirectory == nil || c.ReaderDirectory == nil || c.WriterAppend == nil || c.Checks == nil || depth < 1 || depth > 100 {
 		return fmt.Errorf("deep path requires two clients, metadata, directory and append operations, and depth 1..100")
 	}
@@ -70,6 +79,10 @@ func deepPathFunctionality(ctx context.Context, c *CaseContext, depth int) error
 	if err = c.Checks.Content("initial/content", initial, got); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("改名目录并追加叶文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	res, err = c.WriterMetadata.Rename(ctx, c.paramString("source", "tree"), c.paramString("renamed", "tree_renamed"))
 	if err = operation("rename deep tree", res, err); err != nil {
 		return err
@@ -106,6 +119,10 @@ func deepPathFunctionality(ctx context.Context, c *CaseContext, depth int) error
 	if err = c.Checks.Content("renamed/appended", appended, got); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("逐层删除深目录")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	res, err = c.Client.Remove(ctx, renamedLeaf)
 	if err = operation("remove renamed leaf", res, err); err != nil {
 		return err
@@ -131,6 +148,10 @@ func deepPathFunctionality(ctx context.Context, c *CaseContext, depth int) error
 	}
 	if err = c.Checks.Bool("removed/absent", true, oldResult.Errno == int(syscall.ENOENT)); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("重建深目录并核验内容")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	if err = makeTree(c.paramString("final", "final_tree")); err != nil {
 		return err

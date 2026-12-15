@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"syscall"
 	"time"
@@ -18,6 +19,7 @@ import (
 const configFileFrameLimit = 2 << 20
 
 type configFileRequest struct {
+	SHA256  string `json:"sha256,omitempty"`
 	Version int    `json:"version"`
 	Action  string `json:"action"`
 	Path    string `json:"path"`
@@ -28,6 +30,25 @@ type configFileResponse struct {
 	Error    *string              `json:"error"`
 	Data     *[]byte              `json:"data,omitempty"`
 	Snapshot *configfile.Snapshot `json:"snapshot,omitempty"`
+}
+
+// RemoteConsoleTail requests only the console of the generated configuration
+// from the live session. No report-supplied log path crosses the wire.
+func RemoteConsoleTail(ctx context.Context, endpoint RemoteEndpoint, s configfile.Snapshot) (string, string) {
+	const unavailable = "远端控制台不可用，仅记录日志目录"
+	if endpoint.Host == "" || s.Kind != "generated_config" || len(s.SHA256) != 64 || filepath.Base(s.Path) != "client.conf" || s.Flags["log_dir"] != filepath.Join(filepath.Dir(s.Path), "log") {
+		return "", unavailable
+	}
+	cmd, err := RemoteCommand(ctx, endpoint, "--internal-config-file")
+	if err != nil {
+		return "", unavailable
+	}
+	r, err := configFileCommand(ctx, cmd, configFileRequest{Version: 1, Action: "console", Path: s.Path, SHA256: s.SHA256})
+	if err != nil {
+		return "", unavailable
+	}
+	text, note := configfile.RedactConsole(*r.Data)
+	return text, "远端 " + note
 }
 
 // ReadConfigFile retrieves bounded configuration bytes without logging contents.
@@ -88,13 +109,27 @@ func ServeConfigFile(in io.Reader, out io.Writer) error {
 	if err := decodeConfigFile(in, &q); err != nil {
 		return err
 	}
-	if q.Version != 1 || q.Path == "" || (q.Action != "read" && q.Action != "inspect") {
+	if q.Version != 1 || q.Path == "" || (q.Action != "read" && q.Action != "inspect" && q.Action != "console") || (q.Action != "console" && q.SHA256 != "") {
 		return fmt.Errorf("invalid config file request")
 	}
 	message := ""
 	r := configFileResponse{Version: 1, Action: q.Action, Error: &message}
 	var err error
-	if q.Action == "read" {
+	if q.Action == "console" {
+		if len(q.SHA256) != 64 || !filepath.IsAbs(q.Path) || filepath.Clean(q.Path) != q.Path || filepath.Base(q.Path) != "client.conf" {
+			return fmt.Errorf("invalid console request")
+		}
+		s, e := configfile.Inspect(q.Path)
+		if e != nil || s.SHA256 != q.SHA256 {
+			return fmt.Errorf("unverified launch configuration")
+		}
+		text, _ := configfile.ConsoleTail(q.Path, s.Flags["log_dir"])
+		if text == "" {
+			return fmt.Errorf("console unavailable")
+		}
+		data := []byte(text)
+		r.Data = &data
+	} else if q.Action == "read" {
 		var b []byte
 		b, err = configfile.Read(q.Path)
 		if b == nil {
@@ -185,7 +220,11 @@ func configFileCommand(ctx context.Context, cmd *exec.Cmd, q configFileRequest) 
 	if *r.Error != "" {
 		return configFileResponse{}, errors.New("remote configuration read or inspection failed")
 	}
-	if q.Action == "read" {
+	if q.Action == "console" {
+		if r.Data == nil || r.Snapshot != nil || len(*r.Data) > configfile.MaxConsoleTail {
+			return configFileResponse{}, fmt.Errorf("invalid console response")
+		}
+	} else if q.Action == "read" {
 		if r.Data == nil || r.Snapshot != nil || len(*r.Data) > configfile.MaxSize {
 			return configFileResponse{}, fmt.Errorf("invalid config file data")
 		}

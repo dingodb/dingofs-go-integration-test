@@ -1,11 +1,14 @@
 package runner
 
 import (
+	"bufio"
 	"context"
+	"dingofs-test/internal/steptrace"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -54,6 +57,42 @@ func (f *fakeCacheController) Evidence() cachegroup.SessionEvidence { return f.e
 func isolatedTestGroup() environment.GroupSpec {
 	return environment.GroupSpec{ID: "members", MDS: []string{"127.0.0.1:6700"}, Cases: []string{"cache_node.start_conf", "cache_node.sigkill_restart"}, CacheResources: map[string]cachegroup.Resource{"subject": {Request: cachegroup.Request{Mode: "isolated", Pool: "test", Scope: "case", Members: []string{"member1"}}, Pool: cachegroup.Pool{Name: "test", ClusterID: "test", GroupPrefix: "test", DingoBinary: "/bin/false", Nodes: []cachegroup.Node{{ID: "n1", Binary: "/bin/false", WorkRoot: "/tmp/cache-node-test", ListenIP: "127.0.0.1", ListenPort: 51020}}}}}}
 }
+func assertCacheStepJournal(t *testing.T, dir string, c report.CaseResult, want string) {
+	t.Helper()
+	if c.StepJournal == "" || c.DefinitionSnapshot == nil || len(c.StepExecutions) != len(c.DefinitionSnapshot.Steps) || len(c.StepExecutions) == 0 {
+		t.Fatalf("missing case steps: %+v", c)
+	}
+	f, err := os.Open(filepath.Join(dir, c.StepJournal))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var final []steptrace.Record
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		var row steptrace.Record
+		if err := json.Unmarshal(scanner.Bytes(), &row); err != nil {
+			t.Fatal(err)
+		}
+		if row.InstanceID != c.InstanceID || row.CaseID != c.ID || row.SessionID != c.SessionID {
+			t.Fatalf("wrong journal identity: %+v", row.Identity)
+		}
+		if row.Status != "START" {
+			final = append(final, row)
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(final) != len(c.StepExecutions) {
+		t.Fatalf("journal=%+v report=%+v", final, c.StepExecutions)
+	}
+	for i, rec := range c.StepExecutions {
+		if rec.ID != c.DefinitionSnapshot.Steps[i].ID || final[i].ID != rec.ID || final[i].Status != rec.Status || rec.Status != want {
+			t.Fatalf("journal=%+v report=%+v expected %s", final[i], rec, want)
+		}
+	}
+}
 func TestCacheResourceCasesHaveIndependentSessions(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
@@ -93,7 +132,10 @@ func TestCacheCleanupFailureBlocksRemainingCases(t *testing.T) {
 		calls++
 		return &fakeCacheController{closeErr: errors.New("residual member"), ev: cachegroup.SessionEvidence{SessionID: ID()}}, nil
 	}}
-	r := e.executeGroup(context.Background(), environment.Config{}, g, Options{Timeout: time.Second}, t.TempDir(), ID(), []report.CaseResult{{ID: g.Cases[0]}, {ID: g.Cases[1]}}, environment.NewManager(), nil)
+	dir := t.TempDir()
+	r := e.executeGroup(context.Background(), environment.Config{}, g, Options{Timeout: time.Second}, dir, ID(), []report.CaseResult{{ID: g.Cases[0]}, {ID: g.Cases[1]}}, environment.NewManager(), nil)
+	assertCacheStepJournal(t, dir, r.Cases[0], "PASS")
+	assertCacheStepJournal(t, dir, r.Cases[1], "NOT_RUN")
 	if calls != 1 || len(r.CleanupErrors) != 1 || r.Groups[0].State != "Quarantined" || r.Cases[0].Status != report.Error || r.Cases[1].Status == report.Pass {
 		t.Fatalf("calls=%d result=%+v", calls, r)
 	}
@@ -171,7 +213,11 @@ func TestCachePartialPreparationIsClosed(t *testing.T) {
 		calls++
 		return f, errors.New("second node unavailable")
 	}}
-	r := e.executeGroup(context.Background(), environment.Config{}, g, Options{Timeout: time.Second}, t.TempDir(), ID(), []report.CaseResult{{ID: g.Cases[0]}, {ID: g.Cases[1]}}, environment.NewManager(), nil)
+	dir := t.TempDir()
+	r := e.executeGroup(context.Background(), environment.Config{}, g, Options{Timeout: time.Second}, dir, ID(), []report.CaseResult{{ID: g.Cases[0]}, {ID: g.Cases[1]}}, environment.NewManager(), nil)
+	for _, c := range r.Cases {
+		assertCacheStepJournal(t, dir, c, "NOT_RUN")
+	}
 	if !f.closed || calls != 1 || r.Cases[0].Status != report.Error || r.Cases[0].CacheSession == nil {
 		t.Fatalf("closed=%v calls=%d report=%+v", f.closed, calls, r)
 	}
@@ -222,7 +268,12 @@ run:
 	e := Engine{CacheFactory: func(context.Context, cachegroup.SessionOptions) (cachegroup.Controller, error) {
 		return &fakeCacheController{ev: cachegroup.SessionEvidence{SessionID: ID(), GroupName: ID()}}, nil
 	}, DriverFactory: func(environment.GroupSpec) environment.Driver { t.Fatal("unexpected client"); return nil }}
-	r, err := e.Run(context.Background(), Options{ConfigPath: path, EnvironmentPath: env, SuiteName: "all"})
+	options := Options{ConfigPath: path, EnvironmentPath: env, SuiteName: "all", StrictCoverage: true}
+	if _, err := e.Run(context.Background(), options); err == nil || !strings.Contains(err.Error(), "--allow-process-fault") {
+		t.Fatalf("unguarded cache signal: %v", err)
+	}
+	options.AllowProcessFault = true
+	r, err := e.Run(context.Background(), options)
 	if err != nil || r.ExitCode() != 0 || !r.SuiteComplete || len(r.Cases) != 2 {
 		t.Fatalf("err=%v report=%+v", err, r)
 	}
@@ -233,6 +284,9 @@ run:
 	var saved report.Report
 	if err = json.Unmarshal(b, &saved); err != nil || saved.Cases[0].CacheSession == nil {
 		t.Fatalf("report: %v %+v", err, saved)
+	}
+	for _, c := range saved.Cases {
+		assertCacheStepJournal(t, r.Environment["output"], c, "PASS")
 	}
 }
 

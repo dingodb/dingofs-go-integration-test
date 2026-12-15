@@ -18,6 +18,9 @@ func cacheDiskThreshold(ctx context.Context, c *CaseContext, threshold float64, 
 	if err := cacheSingle(ctx, c); err != nil {
 		return err
 	}
+	return observeDiskThreshold(ctx, c, threshold, marker)
+}
+func observeDiskThreshold(ctx context.Context, c *CaseContext, threshold float64, marker string) error {
 	disks, ok := c.CacheControl.(cachegroup.DiskController)
 	if !ok {
 		return fmt.Errorf("cache disk observation controller required")

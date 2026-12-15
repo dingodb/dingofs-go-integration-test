@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/environment"
+	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
 )
 
@@ -62,14 +64,6 @@ func (engine Engine) executeCacheGroup(ctx context.Context, cfg environment.Conf
 		result.ID, result.GroupID, result.InstanceID = id, g.ID, ID()
 		result.ConcurrencyMode = string(cacheLifecyclePolicy.Mode)
 		result.IsolationReason = string(cacheLifecyclePolicy.Reason)
-		if reason != "" || ctx.Err() != nil {
-			if reason == "" {
-				reason = ctx.Err().Error()
-			}
-			result.Status = report.Error
-			result.Errors = []string{reason}
-			continue
-		}
 		testCase, ok := cases.Lookup(id)
 		if !ok {
 			result.Status = report.Error
@@ -85,35 +79,66 @@ func (engine Engine) executeCacheGroup(ctx context.Context, cfg environment.Conf
 		}
 		caseCtx, cancel := context.WithTimeout(ctx, timeout)
 		opts := cacheSessionOptions(g, resource, runID, id, output, timeout)
-		group.PrepareCount++
-		controller, err := factory(caseCtx, opts)
-		if controller == nil && err == nil {
-			err = fmt.Errorf("cache factory returned no session")
+		ledger, ledgerErr := check.New(testCase.Spec)
+		result.SessionID = group.SessionID
+		spec := executor.StartSpec{RunID: runID, SessionID: result.SessionID, InstanceID: result.InstanceID, OutputDir: output}
+		caseCtx, journal, journalErr := newStepJournal(caseCtx, spec, testCase, ledger)
+		err := errors.Join(ledgerErr, journalErr)
+		alreadyBlocked := reason != ""
+		if alreadyBlocked {
+			err = errors.Join(err, errors.New(reason))
+		} else {
+			err = errors.Join(err, ctx.Err())
 		}
+		var controller cachegroup.Controller
 		if err == nil {
-			group.PeakJobs = 1
-			ledger, ledgerErr := check.New(testCase.Spec)
-			if ledgerErr != nil {
-				err = ledgerErr
-			} else {
-				err = testCase.Run(caseCtx, &cases.CaseContext{CacheControl: controller, Checks: ledger, Seed: cfg.Seed})
-				checked := ledger.Finish()
-				result.Status, result.Required, result.Checks, result.VerifiedBytes, result.Errors = checked.Status, checked.Required, checked.Checks, checked.VerifiedBytes, checked.Errors
+			group.PrepareCount++
+			controller, err = factory(caseCtx, opts)
+			if controller == nil && err == nil {
+				err = fmt.Errorf("cache factory returned no session")
+			}
+			if err != nil {
+				err = fmt.Errorf("cache preparation: %w", err)
 			}
 		}
+		if controller != nil {
+			if sessionID := controller.Evidence().SessionID; sessionID != "" {
+				result.SessionID = sessionID
+			}
+		}
+		if journal != nil {
+			journal.recorder.SessionID = result.SessionID
+			journal.recorder.GroupID = g.ID
+		}
+		dispatched := err == nil
+		if dispatched {
+			group.PeakJobs = 1
+			err = testCase.Run(caseCtx, &cases.CaseContext{CacheControl: controller, Checks: ledger, Seed: cfg.Seed})
+			checked := ledger.Finish()
+			result.Status, result.Required, result.Checks, result.VerifiedBytes, result.Errors = checked.Status, checked.Required, checked.Checks, checked.VerifiedBytes, checked.Errors
+		} else {
+			result.Errors = nil
+		}
 		*result = applyCaseError(*result, err)
-		if err != nil && result.Status == "" {
-			result.Status = report.Error
+		if alreadyBlocked {
+			result.Status = unstartedStatus(ctx.Err())
+		}
+		journal.finish(caseCtx, result, dispatched)
+		if err == nil && result.Status == report.Error {
+			// A journal may fail while persisting the final record or closing.
+			err = errors.New(strings.Join(result.Errors, ", "))
 		}
 		cancel()
 		if controller != nil {
+			if result.NeedsDiagnosis() {
+				result.CaptureMembers(controller.Evidence())
+			}
 			cleanup, cc := context.WithTimeout(context.Background(), opts.CleanupTimeout)
 			cleanupErr := controller.Close(cleanup)
 			cc()
 			group.CloseCount++
 			ev := controller.Evidence()
 			result.CacheSession = &ev
-			result.SessionID = ev.SessionID
 			if cleanupErr == nil && ev.Quarantined {
 				cleanupErr = fmt.Errorf("cache session remains quarantined: %s", ev.CleanupError)
 			}
@@ -126,10 +151,10 @@ func (engine Engine) executeCacheGroup(ctx context.Context, cfg environment.Conf
 				result.Errors = append(result.Errors, reason)
 			}
 		}
-		if err != nil {
+		if err != nil && !alreadyBlocked {
 			group.Errors = append(group.Errors, err.Error())
 			// Infrastructure errors stop this group even if teardown succeeded.
-			if result.Status == report.Error && reason == "" {
+			if (result.Status == report.Error || result.Status == report.Timeout || result.Status == report.CancelledStatus) && reason == "" {
 				reason = "cache case failed: " + err.Error()
 				if group.State != "Quarantined" {
 					group.State = "Blocked"

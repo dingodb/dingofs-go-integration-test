@@ -18,6 +18,8 @@ import (
 
 func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEndpoint executor.RemoteEndpoint, writerSpec, readerSpec executor.StartSpec, testCase cases.Case, seed uint64, window time.Duration, contract string, session *environment.Session, writerWriteback bool) (report.CaseResult, map[string][]executor.Event, error) {
 	ledger, _ := check.New(testCase.Spec)
+	ctx, journal, journalErr := newStepJournal(ctx, writerSpec, testCase, ledger)
+	dispatched := false
 	var observations []report.VisibilityObservation
 	var remountEvidence *report.RemountEvidence
 	crashMode := cases.CrashBoundary(testCase.ID) != ""
@@ -30,6 +32,7 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 	freshMode := testCase.ID == "data.writeback_remote_persistence"
 	var recoveryStageBefore uint64
 	var recoveryGap string
+	var uploadedBefore []string
 	var trace stageTrace
 	defer trace.close()
 	var trackedKeys, handoffKeys []string
@@ -52,7 +55,11 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 				r.Status = report.Inconclusive
 			}
 		}
+		journal.finish(ctx, &r, dispatched)
 		return r
+	}
+	if journalErr != nil {
+		return finish(journalErr), nil, nil
 	}
 	if session == nil {
 		return finish(fmt.Errorf("managed session required")), nil, nil
@@ -72,11 +79,11 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 	var nextWriter, nextReader *executor.Supervisor
 	var token string
 	faultAttempted := false
-	closeOldHelpers := func() error {
+	closeOldHelpers := func(ownerCtx context.Context) error {
 		started := time.Now()
 		var closed error
 		for _, helper := range []*executor.Supervisor{reader, writer} {
-			clean, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			clean, cancel := context.WithTimeout(context.WithoutCancel(ownerCtx), 5*time.Second)
 			if faultAttempted && (helper == writer || readerEndpoint.Host == "") {
 				closed = errors.Join(closed, helper.AbortRetained(clean))
 			} else {
@@ -179,10 +186,19 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 			if _, e = waitStageDrained(ctx, writer); e != nil {
 				return nil, false, &cases.InconclusiveError{Reason: e.Error()}
 			}
+			// Zero pending blocks alone can also mean that no upload occurred.
+			if recoveryGap == "" {
+				after, err := trace.capture(ctx, writerEndpoint, oldByRole["client1"], "writer-drained")
+				if err != nil {
+					recoveryGap = err.Error()
+				} else if !confirmedStageUpload(uploadedBefore, after) {
+					recoveryGap = "no confirmed new writer PUT with an empty stage before remount"
+				}
+			}
 		}
 		reader.Retain()
 		writer.Retain()
-		closeErr := closeOldHelpers()
+		closeErr := closeOldHelpers(ctx)
 		if closeErr != nil {
 			session.HoldCleanup(closeErr)
 			return nil, false, closeErr
@@ -364,6 +380,24 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 		}
 		return r, changed, e
 	}
+	if freshMode {
+		recoveryGap = "missing original writer for stage baseline"
+		for _, resource := range session.Resources() {
+			if resource.Role != "client1" {
+				continue
+			}
+			base, err := trace.capture(ctx, writerEndpoint, resource, "writer-before-publish")
+			if err != nil {
+				recoveryGap = err.Error()
+			} else if len(base.Pending) != 0 {
+				recoveryGap = "writer stage not empty before publish"
+			} else {
+				recoveryGap, uploadedBefore = "", base.Uploaded
+			}
+			break
+		}
+	}
+	dispatched = true
 	err = testCase.Run(ctx, attachControlContext(ctx, &cases.CaseContext{Client: writer, Reader: reader, WriterMetadata: writer, ReaderMetadata: reader, PrepareRecovery: prepareOwnership, WriterSync: writer, WriterDataSync: writer, WriterUnsynced: writer, Diagnostic: diagnostic, WriterBoundary: writer, ReaderBoundary: reader, Checks: ledger, Seed: seed, ConsistencyWindow: window, ConsistencyContract: contract, Observations: &observations, Remount: wrappedRestart, RemountFiles: restartFiles}))
 	if crashMode && !verifyStarted.IsZero() {
 		remountEvidence.Crash.VerifyDuration = time.Since(verifyStarted)
@@ -393,7 +427,7 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 		}
 		cleanup = errors.Join(cleanup, e)
 	}
-	oldCleanup := closeOldHelpers()
+	oldCleanup := closeOldHelpers(ctx)
 	if oldCleanup != nil {
 		session.HoldCleanup(oldCleanup)
 	}

@@ -226,13 +226,9 @@ func TestCacheNodeDefinitionRejectsInvalidMemberRequirements(t *testing.T) {
 		func(r *Registration) { r.Execution.CacheMembers = []string{"member1", "member1"} },
 	} {
 		d := cloneDefinition(c.Definition)
-		r := registrations[d.ID]
+		r := memberRecipes[d.ID].registration
 		change(&r)
-		data, err := yaml.Marshal(d)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = LoadCatalog(fstest.MapFS{"definitions/cache_node/case.yaml": {Data: data}}, map[string]Registration{d.ID: r})
+		err := validateRegisteredDefinition(d, r.Execution)
 		if err == nil {
 			t.Fatal("invalid cache-node registration accepted")
 		}

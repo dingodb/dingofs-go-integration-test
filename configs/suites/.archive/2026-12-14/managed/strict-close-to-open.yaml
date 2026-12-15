@@ -1,0 +1,21 @@
+# writer 发布完成后，reader 在 10 秒边界检查内容和元数据。
+version: 4
+profile_files:
+- ../../../profiles/client-cache-modes.yaml
+environment_profiles_file: ../../../profiles/close-to-open-client-configs.yaml
+suites:
+  integration:
+    coverage: all
+    cases:
+    - data.close_to_open_visibility
+    - data.close_to_open_overwrite_visibility
+    - data.close_to_open_shrink_visibility
+    - data.close_to_open_extend_visibility
+    - data.close_to_open_append_visibility
+    - data.close_to_open_chunk_visibility
+run:
+  output: /home/dingofs/dingofs-test/results
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

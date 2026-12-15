@@ -6,6 +6,8 @@ import (
 	"dingofs-test/internal/cases"
 	"encoding/json"
 	"fmt"
+	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -16,6 +18,41 @@ func runCLI(args ...string) (int, string) {
 	var output bytes.Buffer
 	code := Main(context.Background(), args, &output, &output)
 	return code, output.String()
+}
+
+func TestSmokeShowsExpandedExecutableSteps(t *testing.T) {
+	code, out := runCLI("cases", "show", "fs.smoke")
+	if code != 0 {
+		t.Fatal(out)
+	}
+	for _, want := range []string{"write-v1", "read-v1", "写入文件", "读回校验", "删除并确认", "client1", "payload", "content/v1"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in expanded plan:\n%s", want, out)
+		}
+	}
+	if strings.Index(out, "read-v1") < strings.Index(out, "write-v1") {
+		t.Fatalf("read is shown ahead of write:\n%s", out)
+	}
+}
+
+func TestCaseExportsMatchSourceDefinitions(t *testing.T) {
+	for _, id := range []string{"fs.smoke", "data.overwrite"} {
+		t.Run(id, func(t *testing.T) {
+			b, err := os.ReadFile("../cases/definitions/" + strings.Replace(id, ".", "/", 1) + ".yaml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			source, err := cases.ParseDefinition(id+".yaml", b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			code, exported := runCLI("cases", "show", id, "--format", "yaml")
+			planned, err := cases.ParseDefinition(id+".yaml", []byte(exported))
+			if code != 0 || err != nil || !reflect.DeepEqual(source, planned) {
+				t.Fatalf("source definition differs from the runner's executable steps: %v\n%s", err, exported)
+			}
+		})
+	}
 }
 
 func TestCasesListFiltersAndSorts(t *testing.T) {
@@ -44,12 +81,17 @@ func TestCasesShowHumanAndYAML(t *testing.T) {
 	if !strings.Contains(output, "execution inputs; expected data are derived from parameters") {
 		t.Fatalf("parameter semantics missing: %q", output)
 	}
-	for _, want := range []string{"删除后同路径重建可见性", "Roles:", "client1: required=true", "client2: required=true", "Requirements:", "same filesystem: true", "Parameters:", "Steps", "publish-v1", "通过条件", "实际写入字节数等于提交的全部数据长度", "write-complete/v1", "reader-converged/v1", "Limitations"} {
+	for _, want := range []string{"删除后同路径重建可见性", "Roles:", "client1: required=true", "client2: required=true", "Requirements:", "same filesystem: true", "Parameters:", "Steps", "publish-v1", "通过条件", "实际写入字节数等于提交的全部数据长度", "write-complete/v1", "reader-converged/v1"} {
 		if code != 0 || !strings.Contains(output, want) {
 			t.Fatalf("code=%d missing %q in %q", code, want, output)
 		}
 	}
 	code, output = runCLI("cases", "show", "data.unlink_recreate_visibility", "--format", "yaml")
+	for _, field := range []string{"tags:", "limitations:", "cache_layers:"} {
+		if strings.Contains("\n"+output, "\n"+field) {
+			t.Fatalf("unexpected YAML field %s", field)
+		}
+	}
 	var definition cases.CaseDefinition
 	if code != 0 || yaml.Unmarshal([]byte(output), &definition) != nil || definition.ID != "data.unlink_recreate_visibility" || strings.Contains(output, "DefinitionDigest") || strings.Contains(output, "verification:") {
 		t.Fatalf("yaml code=%d definition=%+v output=%q", code, definition, output)

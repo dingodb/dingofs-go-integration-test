@@ -1,17 +1,21 @@
-# One process and one environment lease for all selections. Config paths are
-# relative to this file. Output is relative to the invocation directory.
+# 日常回归。单端缓存、双端可见性、缓存冒烟和一写两读，共用一个环境锁。
+# 需要三个受控客户端、tar 工具和已有的 shared 缓存组。配置路径相对于本文件。
 version: 1
 selections:
-  - config: ../suites/managed/single-client-cache-modes.yaml
-    suite: single-client-all
-  - config: ../suites/managed/cross-client-consistency.yaml
-    suite: cross-client-regular-all
-  - config: ../suites/managed/cache-consistency.yaml
-    suite: cache-cross-client-regular-all
-  - config: ../suites/managed/multi-reader-visibility.yaml
+  - config: ../suites/managed/client-cache.yaml
+    suite: integration
+  - config: ../suites/managed/consistency.yaml
+    suite: integration
+  - config: ../suites/managed/consistency.yaml
+    suite: cache-smoke
+  - config: ../suites/managed/consistency.yaml
     suite: multi-reader
+  - config: ../suites/managed/filesystem.yaml
+    suite: regression
+  - config: ../suites/managed/consistency.yaml
+    suite: regression
 run:
-  output: output/regular-run
+  type: integration
   timeout: 180m
   seed: 1
   group_jobs: 2

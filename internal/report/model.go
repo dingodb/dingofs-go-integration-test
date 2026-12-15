@@ -8,6 +8,7 @@ import (
 	"dingofs-test/internal/envlock"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/preparation"
+	"dingofs-test/internal/steptrace"
 	"encoding/json"
 	"time"
 )
@@ -15,18 +16,23 @@ import (
 type Status string
 
 const (
-	Pass         Status = "PASS"
-	Fail         Status = "FAIL"
-	Skip         Status = "SKIP"
-	Error        Status = "ERROR"
-	Inconclusive Status = "INCONCLUSIVE"
-	Observed     Status = "OBSERVED"
+	Blocked         Status = "BLOCKED"
+	Timeout         Status = "TIMEOUT"
+	CancelledStatus Status = "CANCELLED"
+	Pass            Status = "PASS"
+	Fail            Status = "FAIL"
+	Skip            Status = "SKIP"
+	Error           Status = "ERROR"
+	Inconclusive    Status = "INCONCLUSIVE"
+	Observed        Status = "OBSERVED"
 )
 
 type CheckResult struct {
-	Key    string
-	Passed bool
-	Detail string
+	Expected string `json:"expected,omitempty"`
+	Actual   string `json:"actual,omitempty"`
+	Key      string
+	Passed   bool
+	Detail   string
 }
 type VisibilityObservation struct {
 	PhaseStartedUnixNano int64               `json:"phase_started_unix_nano,omitempty"`
@@ -44,7 +50,24 @@ type VisibilityObservation struct {
 	MetadataSize         int64               `json:"metadata_size,omitempty"`
 	PathMismatches       []string            `json:"path_mismatches,omitempty"`
 }
+
+// SelectionSource records the suite and configuration that requested one task.
+type SelectionSource struct {
+	Suite              string        `json:"suite,omitempty"`
+	EnvironmentProfile string        `json:"environment_profile,omitempty"`
+	Source             ProfileSource `json:"source"`
+	Group              string        `json:"group"`
+}
+
 type CaseResult struct {
+	Members                        []MemberState                  `json:"members_before_cleanup,omitempty"`
+	Previous                       *Issue                         `json:"previous_result,omitempty"`
+	EventJournals                  []string                       `json:"event_journals,omitempty"`
+	SelectionSources               []SelectionSource              `json:"selection_sources,omitempty"`
+	Suite                          string                         `json:"suite,omitempty"`
+	EnvironmentProfile             string                         `json:"environment_profile,omitempty"`
+	StepExecutions                 []steptrace.Record             `json:"step_executions,omitempty"`
+	StepJournal                    string                         `json:"step_journal,omitempty"`
 	FsyncExecution                 string                         `json:"fsync_execution,omitempty"`
 	PhaseJournal                   string                         `json:"phase_journal,omitempty"`
 	StageFiles                     []StageFileEvidence            `json:"stage_files,omitempty"`
@@ -52,6 +75,7 @@ type CaseResult struct {
 	JointPhases                    []cachepath.JointPhaseEvidence `json:"joint_phases,omitempty"`
 	CacheBindings                  []CacheBindingEvidence         `json:"cache_bindings,omitempty"`
 	CacheUsage                     []cachegroup.DiskUsageSnapshot `json:"cache_usage,omitempty"`
+	NodeReads                      []cachegroup.NodeReadEvidence  `json:"node_reads,omitempty"`
 	ServerFlush                    *cachegroup.FlushEvidence      `json:"server_flush,omitempty"`
 	DefinitionSnapshot             *DefinitionSnapshot            `json:"definition_snapshot,omitempty"`
 	CacheSession                   *cachegroup.SessionEvidence    `json:"cache_session,omitempty"`
@@ -156,7 +180,21 @@ type ResourcePolicy struct {
 	Cleanup string `json:"cleanup"`
 }
 
+// Counts are confirmed lifecycle observations for resources this run owned.
+// Released counts successful driver cleanup, including already exited clients.
+type ClientLifecycleCounts struct {
+	Started        int `json:"started_processes"`
+	ReadyMounts    int `json:"ready_mounts"`
+	Released       int `json:"released_clients"`
+	ReleasedMounts int `json:"released_mounts"`
+}
+
 type GroupResult struct {
+	Logs            []LogExcerpt           `json:"failure_logs,omitempty"`
+	ClientLifecycle *ClientLifecycleCounts `json:"client_lifecycle,omitempty"`
+	PrepareDuration time.Duration          `json:"client_prepare_duration_ns,omitempty"`
+	CloseDuration   time.Duration          `json:"client_close_duration_ns,omitempty"`
+
 	ClientPorts                            map[string]int      `json:"client_ports,omitempty"`
 	ResourcePolicies                       []ResourcePolicy    `json:"resource_policies,omitempty"`
 	ExecutionStartOffset                   time.Duration       `json:"execution_start_offset,omitempty"`
@@ -189,24 +227,57 @@ type CrossHostAccessEvidence struct {
 	GroupID                        string                    `json:"group_id,omitempty"`
 	Requirement, Status, Operation string                    `json:",omitempty"`
 	Errno                          int                       `json:"errno,omitempty"`
-	DirectoryMode, FileMode        uint32                    `json:"directory_mode,omitempty"`
-	Client1, Client2               *executor.ProcessIdentity `json:"client1,omitempty"`
+	DirectoryMode                  uint32                    `json:"directory_mode,omitempty"`
+	FileMode                       uint32                    `json:"file_mode,omitempty"`
+	Client1                        *executor.ProcessIdentity `json:"client1,omitempty"`
+	Client2                        *executor.ProcessIdentity `json:"client2,omitempty"`
 }
 type ClientConfigEvidence struct {
-	GroupID  string               `json:"group_id"`
-	SlotID   string               `json:"slot_id,omitempty"`
-	Role     string               `json:"role"`
-	Host     string               `json:"host,omitempty"`
-	Status   string               `json:"status"`
-	Reason   string               `json:"reason,omitempty"`
-	Snapshot *configfile.Snapshot `json:"snapshot,omitempty"`
-	Planned  json.RawMessage      `json:"planned,omitempty"`
+	Version         string               `json:"version,omitempty"`
+	GroupID         string               `json:"group_id"`
+	SessionID       string               `json:"session_id,omitempty"`
+	SlotID          string               `json:"slot_id,omitempty"`
+	Role            string               `json:"role"`
+	Host            string               `json:"host,omitempty"`
+	Status          string               `json:"status"`
+	Reason          string               `json:"reason,omitempty"`
+	BaseConfig      *configfile.Snapshot `json:"base_config,omitempty"`
+	Snapshot        *configfile.Snapshot `json:"snapshot,omitempty"`
+	ConfigOverrides []string             `json:"config_overrides,omitempty"`
+	Planned         json.RawMessage      `json:"planned,omitempty"`
 }
+type ProfileExclusion struct {
+	Required bool              `json:"required,omitempty"`
+	CaseID   string            `json:"case_id"`
+	Reason   string            `json:"reason"`
+	Sources  []SelectionSource `json:"selection_sources,omitempty"`
+}
+
+type SuiteFilters struct {
+	Case               string            `json:"case,omitempty"`
+	Tag                string            `json:"tag,omitempty"`
+	EnvironmentProfile string            `json:"environment_profile,omitempty"`
+	ClientProfiles     map[string]string `json:"client_profiles,omitempty"`
+}
+
 type Report struct {
-	EnvironmentLock *envlock.State            `json:"environment_lock,omitempty"`
-	AttachedMounts  []AttachedMount           `json:"attached_mounts,omitempty"`
-	CrossHostAccess []CrossHostAccessEvidence `json:"cross_host_access,omitempty"`
-	ClientConfigs   []ClientConfigEvidence    `json:"client_configs,omitempty"`
+	RunInfo
+	ReplayPlan        []string                      `json:"replay_plan_args,omitempty"`
+	ConfigFiles       []ArchivedFile                `json:"config_files,omitempty"`
+	Context           *Context                      `json:"report_context,omitempty"`
+	StartedAt         time.Time                     `json:"started_at,omitzero"`
+	FinishedAt        time.Time                     `json:"finished_at,omitzero"`
+	StrictCoverage    bool                          `json:"strict_coverage,omitempty"`
+	SuiteFilters      *SuiteFilters                 `json:"suite_filters,omitempty"`
+	Efficiency        ExecutionEfficiency           `json:"execution_efficiency"`
+	RunnerSHA256      string                        `json:"runner_sha256,omitempty"`
+	ProfileExclusions map[string][]ProfileExclusion `json:"profile_exclusions,omitempty"`
+	SelectionDigest   string                        `json:"selection_digest,omitempty"`
+	ParentRun         string                        `json:"parent_run,omitempty"`
+	EnvironmentLock   *envlock.State                `json:"environment_lock,omitempty"`
+	AttachedMounts    []AttachedMount               `json:"attached_mounts,omitempty"`
+	CrossHostAccess   []CrossHostAccessEvidence     `json:"cross_host_access,omitempty"`
+	ClientConfigs     []ClientConfigEvidence        `json:"client_configs,omitempty"`
 
 	GroupJobs               int                   `json:"group_jobs"`
 	PeakGroupJobs           int                   `json:"peak_group_jobs"`
@@ -235,15 +306,19 @@ type Report struct {
 	Environment             map[string]string
 }
 type ProfileSource struct {
-	Path   string `json:"path"`
-	SHA256 string `json:"sha256"`
+	archive string // redacted input captured at validation, never serialized
+	Path    string `json:"path"`
+	SHA256  string `json:"sha256"`
 }
 
 func (r Report) ExitCode() int {
+	if r.unfinished() {
+		return 3
+	}
 	if r.Cancelled {
 		return 130
 	}
-	if len(r.Errors) > 0 || len(r.CleanupErrors) > 0 {
+	if r.quarantined() || len(r.Errors) > 0 || len(r.CleanupErrors) > 0 {
 		return 2
 	}
 	fail, incomplete, passed := false, len(r.Cases) == 0, 0
@@ -254,7 +329,7 @@ func (r Report) ExitCode() int {
 	}
 	for _, c := range r.Cases {
 		switch c.Status {
-		case Error:
+		case Error, Blocked, Timeout, CancelledStatus:
 			return 2
 		case Fail:
 			fail = true
@@ -263,7 +338,7 @@ func (r Report) ExitCode() int {
 		case Observed:
 			incomplete = true
 		case Skip:
-			incomplete = incomplete || (!c.Optional && len(c.MissingCapabilities) == 0)
+			incomplete = incomplete || r.StrictCoverage || (!c.Optional && len(c.MissingCapabilities) == 0)
 		case Pass:
 			passed++
 		default:
@@ -272,6 +347,9 @@ func (r Report) ExitCode() int {
 	}
 	if fail {
 		return 1
+	}
+	if len(r.strictGaps()) > 0 {
+		return 3
 	}
 	if incomplete || passed == 0 {
 		return 3
@@ -285,9 +363,26 @@ func (r Report) CoverageComplete() bool {
 	if !r.Passed() {
 		return false
 	}
+	type goal struct{ source, suite, id string }
+	passed := map[goal]bool{}
 	for _, c := range r.Cases {
-		if c.Status != Pass {
+		if c.Status == Pass {
+			for _, s := range c.SelectionSources {
+				passed[goal{s.Source.Path, s.Suite, c.ID}] = true
+			}
+		}
+	}
+	for _, c := range r.Cases {
+		if c.Status == Pass {
+			continue
+		}
+		if c.Status != Skip || len(c.MissingCapabilities) == 0 || len(c.SelectionSources) == 0 {
 			return false
+		}
+		for _, s := range c.SelectionSources {
+			if !passed[goal{s.Source.Path, s.Suite, c.ID}] {
+				return false
+			}
 		}
 	}
 	return true

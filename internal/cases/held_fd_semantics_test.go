@@ -54,7 +54,8 @@ func TestClassifyHeldVersion(t *testing.T) {
 func TestWriteDuringReadFailsWhenReopenIsStale(t *testing.T) {
 	base := &heldLocal{localClient: localClient{t.TempDir()}, snapshotReads: true}
 	h := &staleReopenHeld{heldLocal: base}
-	ledger, err := check.New(check.Spec{Required: []string{"reopen-length", "reopen-content"}})
+	tc, _ := Lookup("data.write_during_read_consistency")
+	ledger, err := check.New(tc.Spec)
 	if err != nil {
 		t.Fatal(err)
 	}

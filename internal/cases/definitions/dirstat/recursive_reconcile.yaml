@@ -1,19 +1,25 @@
-version: 1
+version: 2
 id: dirstat.recursive_reconcile
 name: 目录统计递归校准
 description: 验证普通查询、同步和递归统计一致。
 category: filesystem-function
 run_level: regression
-tags: [dirstat, recursive]
-parameters: {}
 steps:
-  - id: stat
-    description: 验证递归校准。
+  - id: baseline
+    operation: 读取空目录统计基线
+    description: 创建 scope，读取普通目录统计并核验初始值。
     checks:
       - expect: 空目录的文件数、子目录数和总长度均为零。
         id: baseline
+  - id: delta
+    operation: 变更目录并核验同步统计
+    description: 在 scope 下写入一个文件并创建子目录，执行统计同步并核验各项增量。
+    checks:
       - expect: 文件数和子目录数各增加 1，inode 数增加 2，总长度增加 1024 字节。
         id: delta
+  - id: reconcile
+    operation: 以递归扫描核验目录统计
+    description: 递归扫描 scope，扣除目录自身后逐项比对维护的计数。
+    checks:
       - expect: 扣除被查询目录本身后，递归扫描的文件数、目录数、inode 数和总长度均与维护的计数一致。
         id: reconciled
-limitations: [需要目录统计控制能力。]

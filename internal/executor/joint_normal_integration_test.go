@@ -95,7 +95,7 @@ environment:
   mode: managed
   driver: dingofs
   filesystem: {mode: existing, name: fixture}
-  dingo_binary: ` + fixtureDingo(t) + `
+  dingo_binary: `+fixtureDingo(t)+`
   mds: ["127.0.0.1:6700"]
   clients:
     instances: {client1: {}, client2: {}, client3: {}}
@@ -145,8 +145,18 @@ run: {output: %s/output, jobs: 1, timeout: 20s}
 				return
 			}
 			c := r.Cases[0]
+			requireHelperStep(t, c, "read", "client1", "read_direct")
+			requireHelperStep(t, c, "initial-read", "client1", "read_direct")
+			requireHelperStep(t, c, "remount", "client1", "close")
+			requireHelperStep(t, c, "remount", "client1", "hello")
+			requireHelperStep(t, c, "cleanup", "client1", "remove")
 			if !r.Passed() || d.starts != 2 || d.stops != 2 || len(c.CacheBindings) != 2 || len(c.JointPhases) != 3 {
 				t.Fatalf("remount: %+v starts=%d stops=%d", r, d.starts, d.stops)
+			}
+			for i, wantStep := range []string{"write", "initial-read", "read"} {
+				if got := c.JointPhases[i].StepID; got != wantStep {
+					t.Fatalf("joint phase %d step_id=%q, want %q", i, got, wantStep)
+				}
 			}
 			if c.CacheBindings[0].MountID == c.CacheBindings[1].MountID || c.JointPhases[1].Before.Read.Epoch == c.JointPhases[2].Before.Read.Epoch {
 				t.Fatal("stale mount or metric epoch")

@@ -17,16 +17,18 @@ import (
 
 // Version 3 carries the ready source identity for deferred subdirectory clients.
 const managedVersion = 3
+const managedOverrideVersion = 4
 const managedMaxFrame = 4 << 20
 
 type managedRequest struct {
-	Version  int
-	Op       string
-	Timeout  time.Duration
-	Group    environment.GroupSpec
-	Client   environment.ClientSpec
-	Resource environment.Resource
-	Binary   string
+	OverrideFlags map[string]string `json:",omitempty"`
+	Version       int
+	Op            string
+	Timeout       time.Duration
+	Group         environment.GroupSpec
+	Client        environment.ClientSpec
+	Resource      environment.Resource
+	Binary        string
 }
 type managedResponse struct {
 	Stage    *StageFiles
@@ -116,6 +118,9 @@ func (s *remoteManaged) call(ctx context.Context, r managedRequest) (managedResp
 	deadline, _ := ctx.Deadline()
 	r.Timeout = time.Until(deadline)
 	r.Version = managedVersion
+	if len(r.OverrideFlags) > 0 {
+		r.Version = managedOverrideVersion
+	}
 	done := make(chan error, 1)
 	go func() {
 		if e := writeManagedFrame(s.in, r); e != nil {
@@ -136,7 +141,7 @@ func (s *remoteManaged) call(ctx context.Context, r managedRequest) (managedResp
 		s.close()
 		return managedResponse{}, s.failed
 	}
-	if result.Version != managedVersion {
+	if result.Version != r.Version {
 		s.failed = s.uncertain(r, fmt.Errorf("remote managed protocol mismatch"))
 		s.close()
 		return managedResponse{}, s.failed
@@ -175,7 +180,7 @@ func (d *Driver) startRemote(ctx context.Context, g environment.GroupSpec, c env
 	if e != nil {
 		return environment.Resource{}, e
 	}
-	r, e := s.call(ctx, managedRequest{Op: "start", Group: g, Client: c})
+	r, e := s.call(ctx, managedRequest{OverrideFlags: c.OverrideFlags, Op: "start", Group: g, Client: c})
 	r.Resource.Host = c.Host
 	if r.Resource.ID != "" {
 		d.mu.Lock()
@@ -253,11 +258,11 @@ func ServeManaged(ctx context.Context, in io.Reader, out io.Writer) error {
 			}
 			return e
 		}
-		if req.Version != managedVersion || req.Timeout <= 0 || req.Timeout > time.Minute {
+		if (req.Version != managedVersion && req.Version != managedOverrideVersion) || req.Timeout <= 0 || req.Timeout > time.Minute {
 			return fmt.Errorf("invalid managed request")
 		}
 		bounded, cancel := context.WithTimeout(ctx, req.Timeout)
-		res := managedResponse{Version: managedVersion}
+		res := managedResponse{Version: req.Version}
 		var callErr error
 		switch req.Op {
 		case "inspect-writer-stage":
@@ -269,6 +274,7 @@ func ServeManaged(ctx context.Context, in io.Reader, out io.Writer) error {
 				callErr = fmt.Errorf("managed supervisor already owns a client")
 				break
 			}
+			req.Client.OverrideFlags = req.OverrideFlags
 			req.Client.Host = ""
 			var dir string
 			dir, callErr = os.MkdirTemp("", "dingofs-managed-evidence-")

@@ -3,14 +3,13 @@ package config
 import (
 	"go.yaml.in/yaml/v3"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 )
 
 func TestFormalSuitesDeclareRolesOrExistingBindings(t *testing.T) {
-	files, err := filepath.Glob("../../configs/suites/*/*.yaml")
+	files, err := FormalSuiteFiles("../..")
 	if err != nil {
 		t.Fatal(err)
 	}

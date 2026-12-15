@@ -29,6 +29,15 @@ func SingleDirCreateVisibility(ctx context.Context, c *CaseContext) error {
 }
 
 func singleDirCreateVisibility(ctx context.Context, c *CaseContext, fileCount int) error {
+	return phasesSingleDirCreateVisibility(ctx, c, fileCount, directMetadataPhase(ctx))
+}
+
+func phasesSingleDirCreateVisibility(ctx context.Context, c *CaseContext, fileCount int, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("并发发布文件与扫描目录")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.WriterSync == nil || c.WriterDirectory == nil || c.ReaderDirectory == nil || c.Checks == nil || fileCount < 2 || fileCount > 1000 {
 		return fmt.Errorf("single-directory visibility requires two clients, directory and sync operations, and 2..1000 files")
 	}
@@ -88,11 +97,16 @@ func singleDirCreateVisibility(ctx context.Context, c *CaseContext, fileCount in
 			}
 		}
 	}()
-	readerFinished := make(chan singleDirReadResult, 1)
-	go func() {
-		readerFinished <- scanSingleDir(workCtx, c, fileCount, window, firstScan, firstPublishedSeen, writerFinished, &writerErr, &writerCompletedAt)
-	}()
-	read := <-readerFinished
+	finalScan := func(during int) (context.Context, error) {
+		if err := c.Checks.Length("writer-published-count", int64(fileCount), int64(published)); err != nil {
+			return nil, err
+		}
+		if err := c.Checks.Bool("reader-scans-during-create", true, during > 0); err != nil {
+			return nil, err
+		}
+		return begin("核验最终目录清单与完整内容")
+	}
+	read := scanSingleDirPhases(workCtx, c, fileCount, window, firstScan, firstPublishedSeen, writerFinished, &writerErr, &writerCompletedAt, finalScan)
 	if read.err != nil {
 		cancel()
 	}
@@ -111,12 +125,6 @@ func singleDirCreateVisibility(ctx context.Context, c *CaseContext, fileCount in
 	}
 	if writerErr != nil {
 		return writerErr
-	}
-	if err = c.Checks.Length("writer-published-count", int64(fileCount), int64(published)); err != nil {
-		return err
-	}
-	if err = c.Checks.Bool("reader-scans-during-create", true, read.during > 0); err != nil {
-		return err
 	}
 	if err = c.Checks.Bool("reader-no-duplicate-entries", true, true); err != nil {
 		return err
@@ -140,6 +148,10 @@ func singleDirCreateVisibility(ctx context.Context, c *CaseContext, fileCount in
 }
 
 func scanSingleDir(ctx context.Context, c *CaseContext, fileCount int, window time.Duration, firstScan, firstPublishedSeen chan struct{}, writerFinished <-chan struct{}, writerErr *error, writerCompletedAt *time.Time) singleDirReadResult {
+	return scanSingleDirPhases(ctx, c, fileCount, window, firstScan, firstPublishedSeen, writerFinished, writerErr, writerCompletedAt, nil)
+}
+
+func scanSingleDirPhases(ctx context.Context, c *CaseContext, fileCount int, window time.Duration, firstScan, firstPublishedSeen chan struct{}, writerFinished <-chan struct{}, writerErr *error, writerCompletedAt *time.Time, finalScan func(int) (context.Context, error)) singleDirReadResult {
 	r := singleDirReadResult{seen: make(map[string][]byte, fileCount)}
 	expected := make(map[string]bool, fileCount)
 	expectedTemp := make(map[string]bool, fileCount)
@@ -168,6 +180,18 @@ scanLoop:
 		case <-writerFinished:
 			if writerDoneAt.IsZero() {
 				writerDoneAt = *writerCompletedAt
+				if finalScan != nil && *writerErr == nil {
+					next, err := finalScan(r.during)
+					if err != nil {
+						return fail("final", "start final scan", err)
+					}
+					if deadline, ok := ctx.Deadline(); ok {
+						var cancel context.CancelFunc
+						next, cancel = context.WithDeadline(next, deadline)
+						defer cancel()
+					}
+					ctx = next
+				}
 			}
 			if *writerErr != nil {
 				return fail("client1", "publish", *writerErr)

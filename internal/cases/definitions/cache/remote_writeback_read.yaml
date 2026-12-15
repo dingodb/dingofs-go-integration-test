@@ -1,13 +1,14 @@
-version: 1
+version: 2
 id: cache.remote_writeback_read
 name: 仅远程缓存 writeback 连续读取
 description: 写入远程 stage 且不使用本地 stage/cache，两次直接读取均经远程缓存组。
 category: cache
 run_level: nightly
-tags: [single-client, remote-cache, writeback, path-evidence]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: write
+    actor: client1
+    operation: 写入并验证缓存路径
     description: 写入确定性内容，验证远程 stage 增加，本地 stage/cache 和客户端对象存储 GET/PUT 计数器不增加。
     checks:
       - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
@@ -21,6 +22,8 @@ steps:
       - expect: "写入前后客户端本地缓存写入字节计数相同。"
         id: write-no-local-cache
   - id: first-read
+    actor: client1
+    operation: 测量首次直接读取
     description: 首次直接读取并核对完整内容与长度，要求远程返回数据且无本地加载。
     checks:
       - expect: "首次直接读返回的字节数等于写入载荷长度。"
@@ -30,6 +33,8 @@ steps:
       - expect: "直接读取期间远程读取字节和客户端命中次数均增加，未命中次数和本地加载字节均无增量。"
         id: first-cache-path
   - id: second-read
+    actor: client1
+    operation: 测量第二次直接读取
     description: 再次直接读取并核对完整内容与长度，要求远程返回数据且无本地加载；整个读取测量窗口内客户端对象存储 GET/PUT 均不增加。
     checks:
       - expect: "第二次直接读返回的字节数等于写入载荷长度。"
@@ -41,8 +46,9 @@ steps:
       - expect: "从写后基线至两轮读取结束，客户端对象存储 GET、PUT 字节数均无增量。"
         id: read-no-client-object
   - id: cleanup
+    actor: client1
+    operation: 删除缓存用例文件
     description: 删除文件并确认不存在。
     checks:
       - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
         id: deleted
-limitations: [客户端对象存储计数器无法观测远程缓存服务上传或回源；客户端命中不区分远程节点内部命中与回源；未验证远程缓存节点占用；数据规模由 version_size 指定。]

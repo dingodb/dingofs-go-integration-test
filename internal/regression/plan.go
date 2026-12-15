@@ -1,0 +1,439 @@
+// Package regression coordinates independent managed suites. Only runner owns
+// case execution, client lifecycles, cache cleanup and environment lock state.
+package regression
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"dingofs-test/internal/cases"
+	"dingofs-test/internal/config"
+	"dingofs-test/internal/control"
+	"dingofs-test/internal/envlock"
+	"dingofs-test/internal/executor"
+	"dingofs-test/internal/report"
+	"dingofs-test/internal/runner"
+	"go.yaml.in/yaml/v3"
+)
+
+type manifest struct {
+	Release    *releasePolicy `yaml:"release"`
+	Context    string         `yaml:"report_context"`
+	Version    int
+	RequireAll bool `yaml:"require_all_cases"`
+	Retries    int  `yaml:"startup_retries"`
+	Routes     map[string]route
+	Selections []struct {
+		Config           string
+		Suites, Profiles []string
+		Route            string
+	}
+}
+type route struct {
+	Environment, Controller string
+	Root                    string `yaml:"work_root"`
+	endpoint                executor.RemoteEndpoint
+}
+type inventory struct {
+	ID, Mode   string
+	MDS        []string
+	Filesystem struct{ Name, Mode string }
+	Hosts      map[string]struct {
+		Address  string
+		Port     int    `yaml:"ssh_port"`
+		Timeout  string `yaml:"ssh_connect_timeout"`
+		Password string `yaml:"ssh_password"`
+		File     string `yaml:"ssh_password_file"`
+	}
+	Lock *envlock.Spec
+}
+
+func readInventory(path string) (inventory, error) {
+	var d struct{ Environment inventory }
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return inventory{}, err
+	}
+	if yaml.Unmarshal(b, &d) != nil || d.Environment.ID == "" || d.Environment.Mode != "managed" || len(d.Environment.MDS) == 0 {
+		return inventory{}, fmt.Errorf("invalid managed environment %s", path)
+	}
+	return d.Environment, nil
+}
+
+func IsManifest(path string) bool {
+	if path == "" {
+		return false
+	}
+	b, e := os.ReadFile(path)
+	var header struct{ Version int }
+	return e == nil && yaml.Unmarshal(b, &header) == nil && header.Version == 3
+}
+
+func digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+func hashFile(path string) (string, error) {
+	f, e := os.Open(path)
+	if e != nil {
+		return "", e
+	}
+	defer f.Close()
+	h := sha256.New()
+	_, e = io.Copy(h, f)
+	return fmt.Sprintf("%x", h.Sum(nil)), e
+}
+
+type Plan struct {
+	MatrixSHA256  string        `json:"matrix_sha256"`
+	Release       *ReleaseScope `json:"release,omitempty"`
+	annotations   *report.Context
+	RunFile       string            `json:"run_file"`
+	Environment   string            `json:"environment"`
+	EnvironmentID string            `json:"environment_id"`
+	Retries       int               `json:"startup_retries"`
+	Unique        int               `json:"unique_cases"`
+	Pairs         int               `json:"unique_case_profiles"`
+	Tasks         int               `json:"tasks"`
+	Unsupported   int               `json:"unsupported"`
+	Batches       []Batch           `json:"batches"`
+	Hashes        map[string]string `json:"input_sha256"`
+	lock          envlock.Spec
+}
+type Batch struct {
+	Timeout       time.Duration `json:"timeout_ns"`
+	DiskFixture   bool          `json:"privileged_disk_fixture,omitempty"`
+	Config        string        `json:"config"`
+	Suite         string        `json:"suite"`
+	Route         string        `json:"route"`
+	Controller    string        `json:"controller,omitempty"`
+	Profile       string        `json:"profile,omitempty"`
+	Jobs          int           `json:"jobs"`
+	GroupJobs     int           `json:"group_jobs"`
+	InitialMounts int           `json:"initial_mounts"`
+	Fault         bool          `json:"requires_process_fault,omitempty"`
+	Control       bool          `json:"requires_filesystem_control,omitempty"`
+	Digest        string        `json:"selection_digest,omitempty"`
+	Tasks         []Task        `json:"tasks"`
+	target        route
+	sources       []report.ProfileSource
+}
+type Task struct {
+	Contract    string `json:"contract_sha256"`
+	Definition  string `json:"definition_sha256"`
+	Disposition string `json:"disposition"`
+	runner.TaskRef
+	Profile     string `json:"profile"`
+	Unsupported string `json:"unsupported,omitempty"`
+}
+
+func plannedTask(c cases.Case, group, profile, unsupported string) Task {
+	t := Task{TaskRef: runner.TaskRef{Group: group, Case: c.ID}, Profile: profile, Unsupported: unsupported, Contract: c.ContractDigest, Definition: c.DefinitionDigest, Disposition: requiredTask}
+	if unsupported != "" {
+		t.Disposition = gapTask
+	} else if cases.CrashDiagnosticBoundary(c.ID) != "" {
+		t.Disposition = diagnosticTask
+	}
+	return t
+}
+
+var rootPattern = regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`)
+
+func (r *route) bind(base inventory) error {
+	inv, err := readInventory(r.Environment)
+	if err != nil {
+		return err
+	}
+	if inv.ID != base.ID || !slices.Equal(inv.MDS, base.MDS) || inv.Filesystem.Name != "" && inv.Filesystem != base.Filesystem {
+		return fmt.Errorf("route %s points to a different environment, filesystem or MDS", r.Environment)
+	}
+	if r.Controller == "" {
+		if inv.Lock != nil && (base.Lock == nil || inv.Lock.Directory != base.Lock.Directory) || inv.Lock == nil && base.Lock != nil && base.Lock.Directory != "" {
+			return errors.New("route uses different lock directory")
+		}
+		if r.Root != "" {
+			return errors.New("work_root requires a controller")
+		}
+		for id, h := range inv.Hosts {
+			p, ok := base.Hosts[id]
+			if !ok || h.Address != p.Address || h.Port != p.Port {
+				return fmt.Errorf("route host %q differs from main environment", id)
+			}
+		}
+		return nil
+	}
+	h, ok := base.Hosts[r.Controller]
+	if !ok || h.Address == "" || len(inv.Hosts) != 0 || inv.Lock != nil || !rootPattern.MatchString(r.Root) || filepath.Clean(r.Root) != r.Root {
+		return fmt.Errorf("invalid local controller route %q", r.Controller)
+	}
+	var timeout time.Duration
+	if h.Timeout != "" {
+		timeout, err = time.ParseDuration(h.Timeout)
+		if err != nil {
+			return err
+		}
+	}
+	r.endpoint = executor.RemoteEndpoint{Host: h.Address, Port: h.Port, ConnectTimeout: timeout, Password: h.Password, PasswordFile: h.File}
+	return nil
+}
+
+func (b Batch) options() runner.Options {
+	return runner.Options{ConfigPath: b.Config, EnvironmentPath: b.target.Environment, SuiteName: b.Suite, EnvironmentProfile: b.Profile, RequireSuite: true, StrictCoverage: b.Profile == "", KeepReport: true}
+}
+
+func (b *Batch) compile(ctx context.Context) error {
+	opts := b.options()
+	// Inspect control capabilities without granting real execution permissions.
+	opts.DryRun = true
+	opts.AllowFilesystemControl = true
+	preview, err := runner.Plan(ctx, opts)
+	if err != nil {
+		// Native control support is checked before Plan emits its item list.
+		// Only explicitly unsupported profiles can become preflight BLOCKED.
+		listing, e := config.ListFile(b.Config)
+		if e != nil {
+			return err
+		}
+		for _, g := range listing.Selections[b.Suite] {
+			if b.Profile != "" && b.Profile != g.EnvironmentProfile {
+				continue
+			}
+			for _, id := range g.Cases {
+				c, ok := cases.Lookup(id)
+				if !ok {
+					return err
+				}
+				var reason string
+				for _, cap := range c.Execution.Capabilities {
+					if strings.HasPrefix(cap, "control.") {
+						if problem := control.CapabilityError(cap); problem != nil {
+							reason = problem.Error()
+						}
+					}
+				}
+				if reason == "" {
+					return err
+				}
+				b.Control = true
+				b.Tasks = append(b.Tasks, plannedTask(c, g.Session, g.EnvironmentProfile, reason))
+			}
+		}
+		if len(b.Tasks) == 0 || !strings.Contains(err.Error(), b.Tasks[0].Unsupported) {
+			return err
+		}
+		return nil
+	}
+	b.sources = preview.Sources
+	for i, src := range b.sources {
+		if !filepath.IsAbs(src.Path) {
+			b.sources[i].Path = filepath.Join(filepath.Dir(b.Config), src.Path)
+		}
+	}
+	b.Digest = preview.SelectionDigest
+	b.Timeout = preview.EffectiveTimeout
+	b.Jobs, b.GroupJobs, b.InitialMounts = preview.Jobs, preview.GroupJobs, preview.DryRun.EstimatedInitialMounts
+	b.Fault = len(preview.ProcessFaultCases) > 0
+	b.DiskFixture = preview.UsesDiskFixture
+	for _, i := range preview.Items {
+		if i.Applicability == "SKIP" {
+			continue
+		}
+		if i.Applicability != "PENDING_PROBE" {
+			return fmt.Errorf("unexpected plan status %s", i.Applicability)
+		}
+		c, _ := cases.Lookup(i.CaseID)
+		for _, cap := range c.Execution.Capabilities {
+			if strings.HasPrefix(cap, "control.") {
+				b.Control = true
+			}
+		}
+		b.Tasks = append(b.Tasks, plannedTask(c, i.GroupID, i.EnvironmentProfile, ""))
+	}
+	if len(b.Tasks) == 0 {
+		return errors.New("empty selection")
+	}
+	return nil
+}
+
+func Build(ctx context.Context, path, environment string) (Plan, error) {
+	return build(ctx, path, environment, false)
+}
+
+func build(ctx context.Context, path, environment string, fullSource bool) (Plan, error) {
+	var p Plan
+	if environment == "" {
+		return p, errors.New("version 3 requires --environment")
+	}
+	resolved, err := filepath.Abs(path)
+	if err != nil {
+		return p, err
+	}
+	p.RunFile = resolved
+	p.Environment, err = filepath.Abs(environment)
+	if err != nil {
+		return p, err
+	}
+	data, err := os.ReadFile(resolved)
+	if err != nil {
+		return p, err
+	}
+	d := yaml.NewDecoder(bytes.NewReader(data))
+	d.KnownFields(true)
+	var m manifest
+	if err = d.Decode(&m); err != nil {
+		return p, err
+	}
+	if d.Decode(new(any)) != io.EOF || m.Version != 3 {
+		return p, errors.New("expected one version 3 manifest")
+	}
+	if m.Release != nil {
+		if fullSource || m.RequireAll || len(m.Selections) != 0 || len(m.Routes) != 0 || m.Context != "" || m.Retries != 0 {
+			return p, errors.New("release must reference one complete regression without overriding its selections")
+		}
+		return m.Release.compile(ctx, p, digest(data))
+	}
+	if fullSource && !m.RequireAll {
+		return p, errors.New("release source requires require_all_cases")
+	}
+	if m.Retries < 0 || m.Retries > 2 || len(m.Selections) == 0 {
+		return p, errors.New("expected one version 3 manifest with selections and 0–2 startup retries")
+	}
+	base, err := readInventory(p.Environment)
+	if err != nil {
+		return p, err
+	}
+	p.Retries = m.Retries
+	p.EnvironmentID = base.ID
+	if base.Lock != nil {
+		p.lock = *base.Lock
+	}
+	p.lock.ID = base.ID
+	if p.lock.Directory == "" {
+		p.lock.Directory = os.Getenv("DINGOFS_ENV_LOCK_DIR")
+	}
+	if p.lock.WaitTimeout == "" {
+		p.lock.WaitTimeout = "10m"
+	}
+	p.Hashes = map[string]string{resolved: digest(data)}
+	dir := filepath.Dir(resolved)
+	if m.Context != "" {
+		p.annotations, err = report.LoadContext(filepath.Join(dir, m.Context))
+		if err != nil {
+			return p, err
+		}
+		p.Hashes[p.annotations.Source.Path] = p.annotations.Source.SHA256
+	}
+	if m.Routes == nil {
+		m.Routes = map[string]route{}
+	}
+	for name, r := range m.Routes {
+		if name == "" || name == "main" || r.Environment == "" || filepath.IsAbs(r.Environment) {
+			return p, fmt.Errorf("invalid route %q", name)
+		}
+		r.Environment = filepath.Join(dir, r.Environment)
+		if err = r.bind(base); err != nil {
+			return p, err
+		}
+		m.Routes[name] = r
+	}
+	m.Routes["main"] = route{Environment: p.Environment}
+	for _, r := range m.Routes {
+		p.Hashes[r.Environment], err = hashFile(r.Environment)
+		if err != nil {
+			return p, err
+		}
+	}
+	ids := map[string]bool{}
+	pairs := map[[2]string]bool{}
+	seen := map[[5]string]bool{}
+	for _, s := range m.Selections {
+		if s.Route == "" {
+			s.Route = "main"
+		}
+		r, ok := m.Routes[s.Route]
+		if !ok || len(s.Suites) == 0 || s.Config == "" || filepath.IsAbs(s.Config) {
+			return p, fmt.Errorf("invalid selection %q route %q", s.Config, s.Route)
+		}
+		if len(s.Profiles) == 0 {
+			s.Profiles = []string{""}
+		}
+		for _, suite := range s.Suites {
+			for _, profile := range s.Profiles {
+				b := Batch{Config: filepath.Join(dir, s.Config), Suite: suite, Route: s.Route, Controller: r.Controller, Profile: profile, target: r}
+				if err = b.compile(ctx); err != nil {
+					return p, fmt.Errorf("%s/%s/%s: %w", s.Config, suite, profile, err)
+				}
+				for _, src := range b.sources {
+					if old, ok := p.Hashes[src.Path]; ok && old != src.SHA256 {
+						return p, fmt.Errorf("source changed during plan: %s", src.Path)
+					}
+					p.Hashes[src.Path] = src.SHA256
+				}
+				for _, t := range b.Tasks {
+					key := [5]string{b.Config, suite, s.Route, t.Group, t.Case}
+					if seen[key] {
+						return p, fmt.Errorf("duplicate task %s/%s", t.Group, t.Case)
+					}
+					seen[key] = true
+					ids[t.Case] = true
+					pairs[[2]string{t.Case, t.Profile}] = true
+					p.Tasks++
+					if t.Unsupported != "" {
+						p.Unsupported++
+					}
+				}
+				if b.Controller != "" {
+					if _, err := (&State{Plan: p}).payload(b, b.options(), "preflight"); err != nil {
+						return p, err
+					}
+				}
+				p.Batches = append(p.Batches, b)
+			}
+		}
+	}
+	if m.RequireAll {
+		for _, c := range cases.Definitions() {
+			if !ids[c.ID] {
+				return p, fmt.Errorf("full regression is missing %s", c.ID)
+			}
+		}
+	}
+	p.Unique, p.Pairs = len(ids), len(pairs)
+	p.MatrixSHA256 = p.matrixDigest()
+	return p, nil
+}
+
+func (p Plan) Fingerprint() string { data, _ := json.Marshal(p); return digest(data) }
+func (p Plan) Summary(w io.Writer) error {
+	var out strings.Builder
+	if r := p.Release; r != nil {
+		fmt.Fprintf(&out, "发布必测 · 仅验收可断言任务 · 另列 %d 项诊断、%d 项能力缺口 · 不计通过\n", r.Diagnostics, r.Gaps)
+	}
+	fmt.Fprintf(&out, "环境 %s · %d 个套件选择 · %d 个独立用例 · %d 个用例与配置组合 · %d 个任务 · %d 个能力受限\n", p.EnvironmentID, len(p.Batches), p.Unique, p.Pairs, p.Tasks, p.Unsupported)
+	for i, b := range p.Batches {
+		needs := ""
+		if b.DiskFixture {
+			needs += " --allow-disk-fixture（需要 sudo 和专用磁盘夹具）"
+		}
+		if b.Fault {
+			needs += " --allow-process-fault"
+		}
+		if b.Control {
+			needs += " --allow-filesystem-control"
+		}
+		if reason := b.Tasks[0].Unsupported; reason != "" {
+			needs = " BLOCKED " + reason
+		}
+		fmt.Fprintf(&out, "%02d %-15s %-22s %-23s %s  %d 项  初始挂载 %d  并发 %d/%d%s\n", i+1, b.Route, filepath.Base(b.Config), b.Suite, b.Profile, len(b.Tasks), b.InitialMounts, b.Jobs, b.GroupJobs, needs)
+	}
+	_, err := io.WriteString(w, out.String())
+	return err
+}

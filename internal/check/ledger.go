@@ -3,6 +3,7 @@ package check
 import (
 	"bytes"
 	"dingofs-test/internal/report"
+	"dingofs-test/internal/steptrace"
 	"fmt"
 	"slices"
 	"strings"
@@ -35,7 +36,7 @@ func New(s Spec) (*Ledger, error) {
 	s.Required = slices.Clone(s.Required)
 	return &Ledger{spec: s, seen: map[string]bool{}, result: report.CaseResult{Required: slices.Clone(s.Required)}}, nil
 }
-func (l *Ledger) record(key string, ok bool, n int64, detail string) error {
+func (l *Ledger) record(key string, ok bool, n int64, detail, expected, actual string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.frozen {
@@ -47,15 +48,39 @@ func (l *Ledger) record(key string, ok bool, n int64, detail string) error {
 		return err
 	}
 	l.seen[key] = true
-	l.result.Checks = append(l.result.Checks, report.CheckResult{Key: key, Passed: ok, Detail: detail})
+	l.result.Checks = append(l.result.Checks, report.CheckResult{Key: key, Passed: ok, Detail: detail, Expected: expected, Actual: actual})
 	if ok {
 		l.result.VerifiedBytes += n
 		return nil
 	}
 	return fmt.Errorf("check %s failed: %s", key, detail)
 }
+
+// FirstMismatch returns the first differing byte offset, the end of the shorter
+// slice if it is a prefix, or -1 when the byte sequences are identical.
+func FirstMismatch(expected, actual []byte) int {
+	if bytes.Equal(expected, actual) {
+		return -1
+	}
+	shared := min(len(expected), len(actual))
+	for i := range shared {
+		if expected[i] != actual[i] {
+			return i
+		}
+	}
+	return shared
+}
+
 func (l *Ledger) Content(key string, expected, actual []byte) error {
-	return l.record(key, bytes.Equal(expected, actual), int64(len(expected)), fmt.Sprintf("content expected=%d actual=%d", len(expected), len(actual)))
+	i := FirstMismatch(expected, actual)
+	want, got := fmt.Sprint(len(expected)), fmt.Sprint(len(actual))
+	detail := fmt.Sprintf("content expected=%s actual=%s", want, got)
+	if i >= 0 && i < min(len(expected), len(actual)) {
+		detail += fmt.Sprintf(" offset=%d expected_byte=0x%02x actual_byte=0x%02x", i, expected[i], actual[i])
+		want = fmt.Sprintf("%d bytes, offset=%d byte=0x%02x", len(expected), i, expected[i])
+		got = fmt.Sprintf("%d bytes, offset=%d byte=0x%02x", len(actual), i, actual[i])
+	}
+	return l.record(key, i == -1, int64(len(expected)), detail, want, got)
 }
 func (l *Ledger) Digest(key, expectedSHA256, actualSHA256 string, expectedSize, actualSize int64) error {
 	valid := func(s string) bool {
@@ -74,19 +99,30 @@ func (l *Ledger) Digest(key, expectedSHA256, actualSHA256 string, expectedSize, 
 	if ok {
 		credit = actualSize
 	}
-	return l.record(key, ok, credit, fmt.Sprintf("expected sha256=%s size=%d actual sha256=%s size=%d", expectedSHA256, expectedSize, actualSHA256, actualSize))
+	return l.record(key, ok, credit, fmt.Sprintf("expected sha256=%s size=%d actual sha256=%s size=%d", expectedSHA256, expectedSize, actualSHA256, actualSize), fmt.Sprintf("%s (%d bytes)", expectedSHA256, expectedSize), fmt.Sprintf("%s (%d bytes)", actualSHA256, actualSize))
 }
 func (l *Ledger) Length(key string, expected, actual int64) error {
-	return l.record(key, expected == actual, 0, fmt.Sprintf("expected=%d actual=%d", expected, actual))
+	return l.record(key, expected == actual, 0, fmt.Sprintf("expected=%d actual=%d", expected, actual), fmt.Sprint(expected), fmt.Sprint(actual))
 }
 func (l *Ledger) Errno(key string, expected, actual int) error {
-	return l.record(key, expected == actual, 0, fmt.Sprintf("expected errno=%d actual=%d", expected, actual))
+	return l.record(key, expected == actual, 0, fmt.Sprintf("expected errno=%d actual=%d", expected, actual), fmt.Sprint(expected), fmt.Sprint(actual))
 }
 func (l *Ledger) Bool(key string, expected, actual bool) error {
-	return l.record(key, expected == actual, 0, fmt.Sprintf("expected=%t actual=%t", expected, actual))
+	return l.record(key, expected == actual, 0, fmt.Sprintf("expected=%t actual=%t", expected, actual), fmt.Sprint(expected), fmt.Sprint(actual))
 }
 func (l *Ledger) Duration(key string, max, actual time.Duration) error {
-	return l.record(key, max > 0 && actual >= 0 && actual <= max, 0, fmt.Sprintf("max=%s actual=%s", max, actual))
+	return l.record(key, max > 0 && actual >= 0 && actual <= max, 0, fmt.Sprintf("max=%s actual=%s", max, actual), max.String(), actual.String())
+}
+
+// StepChecks snapshots completed checks without closing the ledger.
+func (l *Ledger) StepChecks() []steptrace.Check {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	checks := make([]steptrace.Check, 0, len(l.result.Checks))
+	for _, c := range l.result.Checks {
+		checks = append(checks, steptrace.Check{Key: c.Key, Passed: c.Passed, Detail: c.Detail, Expected: c.Expected, Actual: c.Actual})
+	}
+	return checks
 }
 func (l *Ledger) Finish() report.CaseResult {
 	l.mu.Lock()

@@ -1,20 +1,25 @@
-version: 1
+version: 2
 id: meta.rename_recreate_old_visibility
 name: 改名后旧路径重建的双路径可见性
 description: 读端先读到旧路径的 v1。写端将它改名后，须等读端确认旧路径消失、新路径可读 v1，才在旧路径创建 v2。每个阶段分别在发布后的 10 秒边界核验，最终同一轮中旧路径须为 v2、新路径仍为 v1。
 category: metadata-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr, dentry-namespace]
-tags: [multi-client, rename, recreate, metadata, cache-invalidation]
 parameters: {source: old, destination: new, v1_size: 64KiB, v2_size: 96KiB}
 steps:
   - id: baseline
-    description: 创建 old=v1，reader 验证属性、完整内容和仅含 old 的目录清单，建立旧路径基线。
+    actor: client1
+    operation: 写入旧路径的第一版文件
+    description: 在 source 写入 v1，记录权限并确认写入长度和文件类型。
     checks:
       - expect: 本阶段实际写入的总字节数等于计划写入的数据长度。
         id: baseline/write-complete
       - expect: 写端 stat 显示本阶段创建的文件均为非目录文件。
         id: baseline/writer-regular
+  - id: verify-baseline
+    actor: client2
+    operation: 核验旧路径的第一版文件
+    description: 同轮核对旧路径属性、完整内容以及仅含旧名的目录清单。
+    checks:
       - expect: 一致性窗口结束时，读端目录与基线清单相符，基线文件可读且属性和内容正确。
         id: baseline/converged
       - expect: 读端目录清单仅包含旧名。
@@ -32,10 +37,17 @@ steps:
       - expect: 读端从旧路径读回的内容与 v1 逐字节一致。
         id: baseline/old/content
   - id: rename
-    description: 将 old 改名为 new；reader 在同一轮观察中确认 old 消失，new 的属性与 v1 内容正确。
+    actor: client1
+    operation: 将旧路径改名为新路径
+    description: 将 source 改名为 destination，检查系统调用结果。
     checks:
       - expect: 写端改名操作成功。
         id: rename/complete
+  - id: verify-rename
+    actor: client2
+    operation: 确认旧名消失且新名可读
+    description: 同轮确认旧路径不存在，新路径的属性和完整内容对应 v1。
+    checks:
       - expect: 一致性窗口结束时，旧路径消失，新路径的属性和内容符合改名前的文件。
         id: rename/converged
       - expect: 读端目录清单仅包含新名。
@@ -55,12 +67,19 @@ steps:
       - expect: 读端从新路径读回的内容与 v1 逐字节一致。
         id: rename/new/content
   - id: recreate
-    description: 按 v2_size 在 source 创建 v2；reader 同一轮观察两个路径，要求 old=v2、new=v1，属性、长度、完整内容和目录清单均正确。
+    actor: client1
+    operation: 在旧路径重建第二版文件
+    description: 在 source 写入 v2，记录权限并确认写入长度和文件类型。
     checks:
       - expect: 本阶段实际写入的总字节数等于计划写入的数据长度。
         id: recreate/write-complete
       - expect: 写端 stat 显示本阶段创建的文件均为非目录文件。
         id: recreate/writer-regular
+  - id: verify-recreate
+    actor: client2
+    operation: 同时核验新旧路径的版本
+    description: 同轮确认旧路径为 v2、新路径仍为 v1，并核对各自属性和目录清单。
+    checks:
       - expect: 一致性窗口结束时，旧路径读到 v2，新路径仍读到 v1，两者属性符合预期。
         id: recreate/converged
       - expect: 读端目录清单恰好包含旧名和新名。
@@ -90,7 +109,16 @@ steps:
       - expect: 读端从新路径读回的内容与 v1 逐字节一致。
         id: recreate/new/content
   - id: cleanup
-    description: 删除 old 与 new，reader 按契约确认两个路径均不存在且目录清单为空。
+    actor: client1
+    operation: 删除新旧路径
+    description: 删除 source 和 destination，记录成功删除的路径数。
+    checks:
+      - expect: 写端成功删除预期路径。
+        id: cleanup/unlink-complete
+  - id: verify-cleanup
+    actor: client2
+    operation: 核验新旧路径均已删除
+    description: 确认两个路径都不存在，目录清单为空。
     checks:
       - expect: 一致性窗口结束时，已清理的路径均不存在，目录清单符合清理后的预期。
         id: cleanup/converged
@@ -100,7 +128,3 @@ steps:
         id: cleanup/old/absent
       - expect: 读端查询新路径时文件已不存在。
         id: cleanup/new/absent
-limitations:
-  - 不覆盖并发 rename/create、目录树发布、打开文件描述符或 inode 身份验证。
-  - 预热读取不证明实际命中本地或远程缓存，本用例不使用缓存指标判定。
-  - 当前用例扩展为双客户端且使用 64/96 KiB，不等同于参考项目单客户端 6/4 MiB 本地缓存路径验收。

@@ -1,18 +1,32 @@
-version: 1
+version: 2
 id: data.truncate_open_fd_visibility
 name: truncate 对打开句柄可见
 description: 写端截断文件后，允许读端在 10 秒内收敛。在 truncate 成功返回后的 10 秒边界，通过截断前已打开的句柄核验内容和文件大小。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr, open-fd]
-tags: [multi-client, held-fd, truncate]
 parameters: {filename: payload}
 steps:
-  - id: observe
-    description: 读端打开内容为 abcdefgh 的文件，写端将其截断至 3 字节。到达观察边界时，从原句柄读取的完整内容须为 abc，对该句柄执行 stat 得到的大小须为 3 字节。
+  - id: open-original
+    operation: 发布文件并保留读句柄
+    description: client1 写入 abcdefgh；满观察窗口后 client2 打开并持有该文件。
+    checks:
+      - expect: client2 成功打开已发布的文件。
+        id: opened
+  - id: truncate
+    actor: client1
+    after: open-original
+    operation: 将文件截断至三字节
+    description: 保持读句柄打开，将路径对应的文件截断至 3 字节。
+    checks:
+      - expect: 截断操作成功。
+        id: truncated
+  - id: verify-held
+    actor: client2
+    after: truncate
+    operation: 从原句柄核对截断结果
+    description: 截断成功满观察窗口后，通过原句柄读回 abc，并检查句柄大小为 3 字节。
     checks:
       - expect: 从截断前打开的句柄读回的完整内容为 abc。
         id: truncated-content
       - expect: 对原句柄查询得到的大小为 3 字节。
         id: truncated-size
-limitations: [不覆盖故障注入。]

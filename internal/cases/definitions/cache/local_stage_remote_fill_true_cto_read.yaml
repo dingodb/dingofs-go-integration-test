@@ -1,13 +1,14 @@
-version: 1
+version: 2
 id: cache.local_stage_remote_fill_true_cto_read
 name: 本地 stage 远程缓存 fill=true CTO 连续读取
 description: CTO 写入向远程组填充且不使用本地 stage/cache，两次直接读取均经过远程缓存组。
 category: cache
 run_level: nightly
-tags: [single-client, local-stage, remote-cache, fill-true, cto, path-evidence]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: write
+    actor: client1
+    operation: 写入并验证缓存路径
     description: 写入确定性内容，验证远程组 cache 指标增加且本地 stage/cache 和远程 stage 不增加。
     checks:
       - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
@@ -19,6 +20,8 @@ steps:
       - expect: "写入期间客户端向远程缓存组填充的字节数增加，远程暂存字节数无增量。"
         id: write-remote-fill
   - id: first-read
+    actor: client1
+    operation: 测量首次直接读取
     description: 静默计数器后首次直接读取，验证远程读取和客户端命中，且无本地加载，同时核对完整内容和长度。
     checks:
       - expect: "首次直接读返回的字节数等于写入载荷长度。"
@@ -28,6 +31,8 @@ steps:
       - expect: "直接读取期间远程读取字节和客户端命中次数均增加，未命中次数和本地加载字节均无增量。"
         id: first-cache-path
   - id: second-read
+    actor: client1
+    operation: 测量第二次直接读取
     description: 再次静默计数器后直接读取，验证远程读取和客户端命中，且无本地加载，同时核对完整内容和长度。
     checks:
       - expect: "第二次直接读返回的字节数等于写入载荷长度。"
@@ -37,8 +42,9 @@ steps:
       - expect: "直接读取期间远程读取字节和客户端命中次数均增加，未命中次数和本地加载字节均无增量。"
         id: second-cache-path
   - id: cleanup
+    actor: client1
+    operation: 删除缓存用例文件
     description: 删除文件并确认不存在。
     checks:
       - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
         id: deleted
-limitations: [客户端命中不区分缓存节点内部命中与回源；无法证明 S3 GET/PUT 或缓存节点占用；数据规模由 version_size 指定。]

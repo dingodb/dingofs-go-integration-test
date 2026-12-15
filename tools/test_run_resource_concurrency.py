@@ -11,10 +11,11 @@ import tempfile
 import time
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import yaml
 
-from run_resource_concurrency import compare_reports, run, summarize, validate_inputs
+from run_resource_concurrency import check_resources, compare_reports, run, summarize, validate_inputs
 
 
 def report(jobs):
@@ -38,6 +39,73 @@ def report(jobs):
 
 
 class ComparisonTest(unittest.TestCase):
+    fixtures = Path(__file__).resolve().parents[1] / "internal/runner/testdata/resource-concurrency"
+
+    def test_dry_run_checks_all_plans_without_resource_access(self):
+        def offline(args, prefix):
+            if args[1] == "validate":
+                return
+            self.assertEqual(args[1:3], ["plan", "--dry-run"])
+            settings = yaml.safe_load((prefix.parent / "suite.yaml").read_text())["run"]
+            items = [{"GroupID": g, "CaseID": c, "Applicability": "PENDING_PROBE"}
+                     for g, c in [("data", "data.append_visibility"), ("metadata", "meta.rename_visibility")]]
+            summary = {"selected_tasks": 2, "inapplicable_tasks": 0, "unmet_required_selections": 0}
+            prefix.with_suffix(".stdout").write_text(json.dumps(
+                dict(settings, dry_run=summary, Items=items)))
+
+        with tempfile.TemporaryDirectory() as directory, patch("run_resource_concurrency.command", offline), \
+                patch("run_resource_concurrency.dependency_hashes") as hashes, \
+                patch("run_resource_concurrency.check_resources") as probe:
+            args = SimpleNamespace(binary=sys.executable, config=self.fixtures / "data-metadata.yaml",
+                                   environment=self.fixtures / "environment.yaml", suite="pilot",
+                                   rounds=3, dry_run=True, check_resources=True)
+            state = {"trials": []}
+            run(args, Path(directory), state)
+            hashes.assert_not_called()
+            probe.assert_not_called()
+            self.assertEqual(state["status"], "static_validation_only")
+            self.assertNotIn("median_improved", state)
+            self.assertEqual([t["group_jobs"] for t in state["trials"]], [1, 2, 2, 1, 1, 2])
+
+    def test_residual_check_limits_evidence_to_dedicated_resources(self):
+        env = yaml.safe_load((self.fixtures / "environment.yaml").read_text())
+        root = env["environment"]["clients"]["settings"]["work_root"]
+        sockets = "\n".join(f"LISTEN 0 128 [::]:{port} [::]:*" for port in (11251, 51352, 51353))
+        with tempfile.TemporaryDirectory() as directory, \
+                patch("run_resource_concurrency.subprocess.run", return_value=SimpleNamespace(stdout=sockets)), \
+                patch.object(Path, "glob", return_value=[Path("/proc/7/cmdline")]), \
+                patch.object(Path, "read_bytes", return_value=f"test\0--dir={root}/a\0secret".encode()), \
+                patch.object(Path, "read_text", return_value=f"1 2 3 / {root}/mnt\n4 5 6 / {root}-other"):
+            path = Path(directory) / "before.json"
+            with self.assertRaisesRegex(ValueError, "not idle"):
+                check_resources(env, path)
+            with path.open() as f:
+                self.assertEqual(json.load(f), {"busy_ports": [11251, 51352], "mounts": [root + "/mnt"],
+                                                "process_ids": [7]})
+
+    def test_failed_run_keeps_original_error_and_checks_residuals(self):
+        def fake(args, prefix):
+            if args[1] == "run":
+                self.assertIn("--allow-process-fault", args)
+                raise ValueError("runner failed")
+            self.assertNotIn("--allow-process-fault", args)
+            if args[1] == "plan":
+                items = [{"GroupID": g, "CaseID": "cache_node.start_conf", "Applicability": "READY"}
+                         for g in ("a", "b")]
+                prefix.with_suffix(".stdout").write_text(json.dumps({"Items": items}))
+
+        with tempfile.TemporaryDirectory() as directory, patch("run_resource_concurrency.command", fake), \
+                patch("run_resource_concurrency.dependency_hashes", return_value={}), \
+                patch("run_resource_concurrency.check_resources", side_effect=[None, ValueError("port busy")]) as check:
+            args = SimpleNamespace(binary=sys.executable, config=self.fixtures / "cache.yaml",
+                                   environment=self.fixtures / "environment.yaml", suite="pilot",
+                                   rounds=3, check_resources=True, allow_process_fault=True)
+            state = {"trials": []}
+            with self.assertRaisesRegex(ValueError, "runner failed"), contextlib.redirect_stdout(io.StringIO()):
+                run(args, Path(directory), state)
+            self.assertEqual([call[0][1].name for call in check.call_args_list], ["before.json", "after.json"])
+            self.assertEqual(state["resource_error"], "port busy")
+
     def test_equal_coverage_with_distinct_runtime_identity(self):
         a, b = report(1), report(2)
         b["effective_groups"]["a"]["SessionID"] = "different"
@@ -55,6 +123,7 @@ class ComparisonTest(unittest.TestCase):
             "longer-timeout": lambda r: r["Environment"].update(timeout="1h"),
             "profile": lambda r: r["effective_profiles"]["a"]["local"].update(EnableCache=True),
             "contract": lambda r: r["effective_groups"]["a"].update(ConsistencyContract="close-to-open"),
+            "case-contract": lambda r: r["Cases"][0].update(case_contract_sha256="changed-behavior"),
             "no-overlap": lambda r: r.update(peak_group_jobs=1),
             "dispatch-only-overlap": lambda r: r["Groups"][1].update(execution_start_offset=101, execution_end_offset=201),
             "residue": lambda r: r.update(CleanupErrors=["residual member"]),
@@ -82,15 +151,20 @@ class ComparisonTest(unittest.TestCase):
         self.assertFalse(summarize([dict(t, wall_seconds=10) for t in trials])["median_improved"])
 
     def test_rejects_imports_remote_resources_and_incomplete_selection(self):
-        config = {"version": 3, "groups": {"a": {}, "b": {}}, "suites": {"pilot": {"groups": ["a", "b"]}}}
+        config = {"version": 4, "environment_profiles": {"a": {}, "b": {}}, "suites": {"pilot": {"run_on_profiles": "all", "cases": ["fs.smoke"]}}}
         env = {"environment": {"id": "test", "mode": "managed"}}
         validate_inputs(config, env, "pilot")
-        for key, value in (("profile_files", ["../p.yaml"]), ("environment_file", "old.yaml")):
+        for key, value in (("profile_files", ["../p.yaml"]), ("environment_file", "old.yaml"), ("environment_profiles_file", "../external.yaml")):
             with self.assertRaises(ValueError): validate_inputs(dict(config, **{key: value}), env, "pilot")
         with self.assertRaises(ValueError): validate_inputs(config, dict(env, hosts={"node": {"address": "remote"}}), "pilot")
         bad = copy.deepcopy(config)
-        bad["suites"]["pilot"]["groups"] = ["a"]
+        del bad["environment_profiles"]["b"]
         with self.assertRaises(ValueError): validate_inputs(bad, env, "pilot")
+
+    def test_requires_selected_suite(self):
+        config = {"version": 4, "environment_profiles": {"a": {}, "b": {}}, "suites": {}}
+        with self.assertRaises(ValueError):
+            validate_inputs(config, {}, "missing")
 
     def test_orchestration_pins_inputs_alternates_and_stops_on_nonready(self):
         # Synthetic CLI exercises subprocess/file handling only, not performance.
@@ -118,7 +192,7 @@ else:
 ''')
                 fake.chmod(0o700)
                 config = root / "input.yaml"
-                config.write_text(yaml.safe_dump({"version": 3, "groups": {"a": {}, "b": {}}, "suites": {"pilot": {"groups": ["a", "b"]}}}))
+                config.write_text(yaml.safe_dump({"version": 4, "environment_profiles": {"a": {}, "b": {}}, "suites": {"pilot": {"run_on_profiles": "all", "cases": ["fs.smoke"]}}}))
                 original = config.read_bytes()
                 env = root / "env.yaml"
                 env.write_text("environment: {id: test, mode: managed}\n")

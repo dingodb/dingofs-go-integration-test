@@ -32,7 +32,3 @@ environment:
       address: sunjj@10.220.32.17
       ssh_port: 22
       ssh_connect_timeout: 8s
-    node18:
-      address: sunjj@10.220.32.18
-      ssh_port: 22
-      ssh_connect_timeout: 8s

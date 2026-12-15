@@ -2,12 +2,14 @@ package config
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 )
 
 func TestResourceConcurrencyPilotsUseExistingIndependentResources(t *testing.T) {
 	root := filepath.Join("..", "runner", "testdata", "resource-concurrency")
-	for _, name := range []string{"clients", "cache"} {
+	for _, name := range []string{"clients", "data-metadata", "cache"} {
 		t.Run(name, func(t *testing.T) {
 			cfg, err := LoadSelectionEnvironmentFile(filepath.Join(root, name+".yaml"), "", "pilot", filepath.Join(root, "environment.yaml"))
 			if err != nil {
@@ -20,7 +22,8 @@ func TestResourceConcurrencyPilotsUseExistingIndependentResources(t *testing.T) 
 			if a.Mode != "managed" || b.Mode != "managed" {
 				t.Fatal("environment default not inherited")
 			}
-			if name == "clients" {
+			switch name {
+			case "clients":
 				if len(a.Clients) != 1 || len(b.Clients) != 1 || a.Clients[0].ID != "client1" || b.Clients[0].ID != "client1" || len(a.Clients[0].PortRange) != 2 || len(b.Clients[0].PortRange) != 2 {
 					t.Fatal("client groups must instantiate the canonical template with allocated ports")
 				}
@@ -31,7 +34,19 @@ func TestResourceConcurrencyPilotsUseExistingIndependentResources(t *testing.T) 
 						}
 					}
 				}
-			} else {
+			case "data-metadata":
+				want := map[string][]string{
+					"pilot--data":     {"data.append_visibility", "data.overwrite_visibility", "data.truncate_visibility"},
+					"pilot--metadata": {"meta.single_dir_create_visibility", "meta.rename_visibility", "meta.rename_recreate_old_visibility"},
+				}
+				for _, g := range cfg.Groups {
+					if len(g.Clients) != 2 || g.ConsistencyWindow != 10*time.Second || g.ConsistencyContract != "final-consistency" ||
+						!slices.Equal(g.Cases, want[g.ID]) || len(g.Cases) == 0 {
+						t.Fatalf("unexpected visibility group %s: %v", g.ID, g.Cases)
+					}
+					delete(want, g.ID)
+				}
+			case "cache":
 				if len(a.Clients)+len(b.Clients) != 0 {
 					t.Fatal("pure cache pilot mounted clients")
 				}

@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: data.truncate_visibility
 name: 跨客户端截断缩小可见性
 description: 读端在 10 秒内轮询确认初始文件。截断成功后，在 10 秒边界核验缩小后的文件，整文件读取须恰好结束于截断位置。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr]
-tags: [multi-client, truncate, eof]
 parameters: {filename: payload, initial_size: 4MiB, truncated_size: 1MiB+1}
 steps:
   - id: baseline
+    operation: 写入并读回截断前文件
     description: 写端写入 initial_size 字节。读端在 10 秒内轮询，读取长度和完整内容与基线匹配后才继续。
     checks:
       - expect: 实际写入字节数等于提交的全部数据长度。
@@ -20,6 +19,7 @@ steps:
       - expect: 读端读取的全部初始字节与写端负载相同。
         id: reader-baseline-content
   - id: truncate
+    operation: 截断并校验大小和内容
     description: 写端将文件缩小至 truncated_size 字节。读端在边界完整读取后执行 stat，读取长度和文件大小均须为 truncated_size 字节，内容须等于原文件相应长度的前缀。
     checks:
       - expect: 写端将文件缩至 truncated_size 字节，操作返回 errno 0。
@@ -33,10 +33,10 @@ steps:
       - expect: 完整读取结果等于原始数据的前 truncated_size 字节。
         id: reader-truncated-content
   - id: cleanup
+    operation: 删除并确认读端不可见
     description: 删除成功后等待 10 秒，读端确认原路径已消失。
     checks:
       - expect: 删除成功后到达 10 秒边界时，读端查不到原路径。
         id: reader-delete-converged
       - expect: 读端检查原路径，结果为不存在。
         id: reader-deleted
-limitations: [不覆盖保持打开的文件描述符或并发追加。]

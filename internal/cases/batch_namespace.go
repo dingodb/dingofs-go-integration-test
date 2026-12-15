@@ -22,6 +22,15 @@ const batchFileBytes = 4096
 // BatchNamespaceVisibility observes the stable state after sequential batch
 // mutations. It does not scan concurrently with mutations or test pagination.
 func BatchNamespaceVisibility(ctx context.Context, c *CaseContext) error {
+	return phasesBatchNamespaceVisibility(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesBatchNamespaceVisibility(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("批量创建原始文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, metadata clients and checks are required")
 	}
@@ -34,6 +43,7 @@ func BatchNamespaceVisibility(ctx context.Context, c *CaseContext) error {
 	renameCount := c.paramInt("rename_count", batchFileCount/2)
 	expected := map[string][]byte{}
 	modes := map[string]uint32{}
+	var start time.Time
 	var writtenBytes int64
 	regular := true
 	for i := 0; i < fileCount; i++ {
@@ -46,6 +56,7 @@ func BatchNamespaceVisibility(ctx context.Context, c *CaseContext) error {
 			return e
 		}
 		result, e := c.Client.WriteFile(ctx, name, data)
+		start = time.Now()
 		if e = operation("writer create "+name, result, e); e != nil {
 			return e
 		}
@@ -57,12 +68,19 @@ func BatchNamespaceVisibility(ctx context.Context, c *CaseContext) error {
 		regular = regular && !meta.IsDir
 		expected[name], modes[name] = data, meta.Mode
 	}
-	start := time.Now()
 	if err = errors.Join(c.Checks.Length("baseline/write-complete", int64(fileCount)*int64(fileBytes), writtenBytes), c.Checks.Bool("baseline/writer-regular", true, regular)); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("核验原始文件与目录清单")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = observeBatchNamespace(ctx, c, "baseline", expected, modes, window, start); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("批量改名并删除剩余原文件")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	renamed, removed := int64(0), int64(0)
 	for i := 0; i < fileCount; i++ {
@@ -91,8 +109,16 @@ func BatchNamespaceVisibility(ctx context.Context, c *CaseContext) error {
 	if err = errors.Join(c.Checks.Length("mutate/rename-complete", int64(renameCount), renamed), c.Checks.Length("mutate/unlink-complete", int64(fileCount-renameCount), removed)); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("核验改名后的目录和数据")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = observeBatchNamespace(ctx, c, "mutate", expected, modes, window, start); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("删除剩余的新文件")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	removed = 0
 	for i := 0; i < renameCount; i++ {
@@ -107,6 +133,10 @@ func BatchNamespaceVisibility(ctx context.Context, c *CaseContext) error {
 	start = time.Now()
 	if err = c.Checks.Length("cleanup/unlink-complete", int64(renameCount), removed); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("确认批量清理完成")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	return observeBatchNamespace(ctx, c, "cleanup", expected, modes, window, start)
 }

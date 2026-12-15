@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>DingoFS · 回归历史</title>
+<style>
+#original[hidden]{display:none} @media(min-width:1001px){body.interactive #original{max-width:1500px;padding-left:238px}}
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#1c334c;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1240px;margin:auto;padding:28px 4% 60px}header,.bar{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap}a{color:#205da2;text-underline-offset:4px}h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:18px;margin:24px 0 10px}header{margin-bottom:22px}small,.note{font-size:13px;color:#536b83}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:#162f49;color:#fff;padding:18px 24px;border-radius:14px}.card b{display:block;font-size:32px;font-variant-numeric:tabular-nums}.card p{color:#cfdeec;font-size:14px}
+.panel,details,.run{background:white;border:1px solid #dbe3eb;padding:15px 18px;border-radius:10px;margin:9px 0;overflow-wrap:anywhere}.days{display:flex;gap:5px;align-items:end;height:94px}.day{flex:1;background:#edf2f7;height:86px;display:flex;align-items:end;border-radius:4px;overflow:hidden}.day i{display:block;width:100%;background:#12836d}.day.active{background:#f7c49e}summary{cursor:pointer}code{font:13px/1.6 ui-monospace,Consolas,monospace}input,select,button{max-width:100%;background:white;color:inherit;font:inherit;border:1px solid #c7d2de;border-radius:8px;padding:8px 10px}input{flex:1;min-width:200px}button{cursor:pointer}.tag{background:#ffe6df;color:#952d21;border-radius:6px;display:inline-block;font-weight:700;padding:2px 9px;font-size:13px}.PASS{background:#d5f5e9;color:#10624e}.INCOMPLETE,.UNFINISHED{background:#fff0ce;color:#7f4e00}.meta{margin:6px 0}.warn{color:#9a4323}.ok{color:#11765d}.row{padding:8px 0;border-bottom:1px solid #e5eaf0}.last{color:#186b98}.run .bar{justify-content:start}.run a{margin-left:auto}
+.card:first-child{background:#175c63}.note{margin-top:10px}.run details{padding:6px 12px}.run .note{margin-top:4px}@media(max-width:780px){main{padding:14px 3%}.grid{grid-template-columns:1fr}.card{padding:12px 16px}.days{gap:2px}.bar{gap:9px}.run a{margin:0}}
+.run .name{font:600 16px/1.5 ui-monospace,Consolas,monospace;color:#183d62;overflow-wrap:anywhere}.run .scope{display:flex;gap:10px;flex-wrap:wrap;padding-top:5px;color:#536b83;font-size:13px}.run .chain{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}.run .chain a{margin:0}.batch{padding:0;border:0;color:#205da2;text-decoration:underline;overflow-wrap:anywhere}.run .scope span{min-width:0}.filter{margin:10px 0}.filter input[type=date]{min-width:130px;flex:0 1 auto}
+</style></head>
+<body><div id="portal"></div><main id="original">
+<header><div><small>DingoFS　/　测试质量</small><h1>回归历史</h1></div>
+<div class="bar"><small>{{when .GeneratedAt}} UTC</small><a href="daily/daily.md">当日日报</a><a href="history.json">统计数据</a></div></header>
+{{if .Archives}}<details><summary>历史归档 · {{len .Archives}} 批，未计入当前统计</summary>
+{{range .Archives}}<div class="row"><a href="./.archive/{{.}}/index.html">{{.}}</a></div>{{end}}</details>{{end}}
+<div class="grid">
+<div class="card">当前记录 · 含自测与复测<b>{{.Archive.Runs}} 次</b><p>通过 {{.Archive.Passed}}　失败 {{.Archive.Failed}}　其他 {{.Archive.Other}}</p></div>
+{{range $title,$w:=.Periods}}<div class="card">{{if eq $title 0}}最近 7 天{{else}}最近 30 天{{end}} · 整套通过{{if $w.Runs}}<b>{{$w.Passed}} / {{$w.Runs}}</b><p>验证失败 {{$w.Failed}}　其他未通过 {{$w.Other}}</p>{{else}}<b>—</b><p>暂无整套记录</p>{{end}}</div>{{end}}
+</div>
+{{if .Month.Runs}}
+<section class="panel"><div class="bar"><b>近 30 天整套通过比例</b><small>绿色为通过，橙色为其他结果，灰色为无记录</small></div>
+<div class="days">{{range .ByDay}}<div title="{{.Day}} · 通过 {{.Passed}} / {{.Runs}}" class="day {{if .Runs}}active{{end}}"><i style="height:{{ratio .}}%"></i></div>{{end}}</div>
+<div class="bar"><small>{{(index .ByDay 0).Day}}</small><small>{{(index .ByDay 29).Day}}</small></div></section>{{end}}
+<p class="note">趋势按 UTC 日期汇总。仅统计有完成时间、环境 ID 与选择摘要的整套执行。自测、筛选和复测单独列出。同一分支内比较任务时核对批次、模式、环境组合、用例定义和契约。跳过、阻塞、观察项不参与通过与失败的转换统计。</p>
+<details><summary>近 30 天失败频次 · {{len .Failures}} 项</summary>
+{{range .Failures}}<div class="row"><b>{{.Environment}} · {{.Suite}}</b>　{{.Branch}} <code>{{printf "%.12s" .Selection}}</code>　<span class="warn">失败 {{.Failures}} / {{.Samples}}</span>　状态切换 {{.Changes}} 次 {{if ge .Changes 2}} · <b class="warn">波动待查</b>{{end}}<br><code>{{.Task}}</code><br><small>最近失败 {{.LastFailure}}</small></div>{{else}}暂无可比较的失败任务。{{end}}
+</details>
+{{with .Warnings}}<details open><summary>统计时排除了 {{len .}} 条异常记录</summary>{{range .}}<p class="warn">{{.}}</p>{{end}}</details>{{end}}
+<h2>运行记录</h2>
+<div class="bar filter"><input type="search" id="q" placeholder="执行名称、短 ID、环境、版本、用例或检查项" aria-label="查找运行">
+<select id="kind" aria-label="测试类型"><option value="">全部类型</option><option value="dev">开发自测</option><option value="smoke">冒烟</option><option value="integration">集成</option><option value="fault">故障</option></select>
+<label>开始日期（北京时间） <input type="date" id="day"></label>
+<select id="mode" aria-label="筛选范围"><option value="">全部运行</option><option value="kept">长期保留</option><option value="latest">每种配置最近一次整套执行</option><option value="regressed">有新增失败</option><option value="failed">仅验证失败</option><option value="other">仅未通过</option></select><button type="button" id="reset">重置</button><small id="count"></small></div>
+{{$refs:=.References}}
+{{range .Runs}}
+<article class="run" data-kind="{{.RunType}}" data-kept="{{.KeepReport}}" data-day="{{localDay .Start}}" data-failed="{{eq .Verdict "FAIL"}}" data-latest="{{.Latest}}" data-regressed="{{if .New}}true{{else}}false{{end}}" data-state="{{.Verdict}}">
+<div class="bar"><span class="tag {{.Verdict}}">{{.Verdict}}</span>{{if .RunName}}<b class="name">{{.RunName}}</b>{{else}}<b>{{.Environment}} · {{.Suite}}</b><code>{{.Scope}}</code>{{end}}{{if .KeepReport}}<small class="last">长期保留</small>{{end}}{{if .Latest}}<small class="last">最近整套</small>{{end}}<a href="{{.URL}}">查看 {{.Format}} ↗</a></div>
+{{if .RunName}}<div class="scope"><b>{{.RunType}}</b><span>{{.Environment}} · {{.Suite}} · {{.Scope}} {{.ClientMode}}</span>{{with .TaskID}}<span>任务 {{.}}</span>{{end}}{{if .Batch}}<span>批次 {{.Batch}} / {{.Batches}} · <button class="batch" data-execution="{{.ExecutionID}}">查看同次执行 {{.ExecutionID}}</button></span>{{end}}</div>{{end}}
+<p class="meta">通过 {{.Passed}} / {{.Tasks}}　{{if .Baseline}}<span class="warn">新增失败 {{len .New}}　持续失败 {{len .Persistent}}</span>　<span class="ok">恢复 {{len .Recovered}}</span>　{{end}}已知问题匹配 {{.Known}}</p>
+<small>{{if .Start.IsZero}}{{when .At}} UTC{{else}}{{if .Migrated}}历史验收 · 环境锁开始{{else}}开始{{end}} {{localStart .Start}} 北京时间{{if not .At.IsZero}}　耗时 {{elapsed .Start .At}}{{end}}{{end}}　{{.Branch}} {{.Revision}}　{{with .Selection}}配置 <code>{{printf "%.12s" .}}</code>　{{end}}<code>{{.ID}}</code></small>
+{{if .Parent}}<div class="chain">{{if .Retry}}第 {{.Retry}} 次复测{{end}}
+{{with $parent:=index $refs .Parent}}<a href="{{$parent.URL}}">上一次 · {{$parent.Verdict}} · {{if $parent.RunName}}{{$parent.RunName}}{{else}}{{$parent.ID}}{{end}}</a>{{else}}上次运行 {{.Parent}}{{end}}
+{{if and .RootRun (ne .RootRun .Parent)}}{{with $root:=index $refs .RootRun}}<a href="{{$root.URL}}">首次运行 · {{$root.Verdict}} · {{$root.ID}}</a>{{else}}首次运行 {{.RootRun}}{{end}}{{end}}</div>{{end}}
+{{with .Problems}}<details><summary class="warn">异常任务 · {{len .}} 项</summary>{{range .}}<p><code>{{.}}</code></p>{{end}}</details>{{end}}
+{{if .Baseline}}<details><summary>与 {{.Baseline}} 对比 · 可比任务 {{.Compared}} 项</summary>
+{{range .New}}<p class="warn">新增　{{.}}</p>{{end}}{{range .Persistent}}<p class="warn">持续　{{.}}</p>{{end}}{{range .Recovered}}<p class="ok">恢复　{{.}}</p>{{end}}</details>{{else}}<p class="note">无可比较基线</p>{{end}}
+</article>{{else}}<p class="panel">未找到有效的 report.json 文件。</p>{{end}}
+</main>
+<script>
+const q=document.getElementById('q'),m=document.getElementById('mode'),rows=Array.from(document.querySelectorAll('article.run'));
+const typeFilter=document.getElementById('kind'),day=document.getElementById('day');
+function update(){
+ let n=0;
+ for(const row of rows){
+ const d=row.dataset;
+ const match=!m.value||(m.value==='other'?d.state!=='PASS':d[m.value]==='true');
+ row.hidden=!(match && (!typeFilter.value||typeFilter.value===d.kind) && (!day.value||day.value===d.day) && row.textContent.toLowerCase().includes(q.value.trim().toLowerCase()));
+ if(!row.hidden)n++;
+ }
+ document.getElementById('count').textContent=n+' / '+rows.length;
+}
+for(const btn of document.querySelectorAll('button.batch'))btn.addEventListener('click',()=>{m.value=day.value=typeFilter.value='';q.value=btn.dataset.execution;update()});
+for(const el of [q,m,typeFilter,day]) el.addEventListener('input',update);
+document.getElementById('reset').addEventListener('click',()=>{q.value=m.value=day.value=typeFilter.value='';update()});update();
+</script><script id="portal-data" type="application/json">{{.Portal}}</script>
+<template id="portal-style"><style>{{portalCSS}}</style></template>
+<script>{{portalJS}}</script>
+</body></html>

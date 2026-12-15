@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: meta.remote_metadata_matrix
 name: 远端缓存元数据矩阵
 description: 独立读端在创建、覆盖、截断、改名后核对属性、目录项与内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency
 run_level: regression
-cache_layers: [inode-attr, dentry-namespace, readdir]
-tags: [multi-client, final-consistency, normal-operation]
 parameters: {filename: payload, version_size: 4KiB}
 steps:
   - id: create
+    operation: 同步创建并核验元数据
     description: 同步创建
     checks:
       - expect: 创建并同步文件成功。
@@ -20,6 +19,7 @@ steps:
       - expect: 创建后读端目录清单包含当前文件名。
         id: created-directory
   - id: overwrite
+    operation: 同步覆盖并核验元数据
     after: create
     description: 同步覆盖
     checks:
@@ -32,6 +32,7 @@ steps:
       - expect: 覆盖后读端目录清单包含当前文件名。
         id: overwritten-directory
   - id: truncate
+    operation: 同步截断并核验元数据
     after: overwrite
     description: 同步截断
     checks:
@@ -44,6 +45,7 @@ steps:
       - expect: 截断后读端目录清单包含当前文件名。
         id: truncated-directory
   - id: rename
+    operation: 改名并核验新旧目录项
     after: truncate
     description: 改名后核对旧名和新名
     checks:
@@ -59,5 +61,3 @@ steps:
         id: renamed-directory
       - expect: 读端目录清单包含新名且不含旧名。
         id: directory-renamed
-limitations:
-  - 只覆盖正常完成的串行操作；不注入故障。

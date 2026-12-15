@@ -1,0 +1,98 @@
+# 本地模式。所有预设都不接入分布式缓存组，按本地读缓存、暂存和写回策略选择。
+# 关闭数据读缓存仍可能使用内核页缓存或元数据缓存。写回是否适用于测试文件还取决于后缀。
+version: 1
+profiles:
+
+  # ──────────────────────────────────────────────
+  # （一）关闭本地数据读缓存，不使用本地缓存盘
+  # ──────────────────────────────────────────────
+
+  # 1. 保留 stage 开关。无缓存直读用例检查读写期间本地和远程缓存计数均不增加。
+  no-cache:
+    cache_store: none               # 不使用本地缓存盘
+    enable_cache: false             # 关闭本地数据读缓存
+    enable_stage: true              # 保留暂存开关
+    cache_group: ''                 # 不接入远程缓存组
+    fill_group_cache: false         # 无远程组，关闭填充
+    vfs_data_writeback: false       # 关闭写回
+
+  # 2. 关闭 stage。用于 fdatasync 崩溃边界及 rsync、tar 等文件工具回归。
+  no-cache-stage-off:
+    cache_store: none               # 不使用本地缓存盘
+    enable_cache: false             # 关闭本地数据读缓存
+    enable_stage: false             # 关闭写入暂存
+    cache_group: ''                 # 不接入远程缓存组
+    fill_group_cache: false         # 无远程组，关闭填充
+    vfs_data_writeback: false       # 关闭写回
+
+  # ──────────────────────────────────────────────
+  # （二）开启本地磁盘读缓存，关闭写回
+  # ──────────────────────────────────────────────
+
+  # 1. 开启 stage。首次直接读取建立本地缓存，第二次直接读取检查本地加载。
+  local-read-cache:
+    cache_store: disk               # 使用本地磁盘存储
+    enable_cache: true              # 开启本地数据读缓存
+    enable_stage: true              # 启用磁盘暂存能力
+    cache_group: ''                 # 不接入远程缓存组
+    fill_group_cache: false         # 无远程组，关闭填充
+    vfs_data_writeback: false       # 关闭写回
+
+  # 2. 关闭 stage。双端关闭重开测试使用此配置检查本地读缓存下的跨端可见性。
+  local-read-cache-stage-off:
+    cache_store: disk               # 使用本地磁盘存储
+    enable_cache: true              # 开启本地数据读缓存
+    enable_stage: false             # 关闭写入暂存
+    cache_group: ''                 # 不接入远程缓存组
+    vfs_data_writeback: false       # 关闭写回
+
+  # ──────────────────────────────────────────────
+  # （三）开启本地磁盘读缓存和写回，按文件后缀选择
+  # ──────────────────────────────────────────────
+
+  # 1. 显式空后缀。无扩展名测试文件也能进入写回路径，检查本地暂存和连续读取。
+  local-writeback:
+    cache_store: disk               # 使用本地磁盘存储
+    enable_cache: true              # 开启本地数据读缓存
+    enable_stage: true              # 启用磁盘暂存能力
+    cache_group: ''                 # 不接入远程缓存组
+    fill_group_cache: false         # 无远程组，关闭填充
+    vfs_data_writeback: true        # 开启写回
+    vfs_data_writeback_suffix: ''   # 空后缀允许无扩展名文件写回
+
+  # 2. 不指定后缀。用于多端可见性对照，核对生效的后缀策略后再判断文件是否走写回。
+  local-writeback-default-suffix:
+    cache_store: disk               # 使用本地磁盘存储
+    enable_cache: true              # 开启本地数据读缓存
+    enable_stage: true              # 启用磁盘暂存能力
+    cache_group: ''                 # 不接入远程缓存组
+    fill_group_cache: false         # 无远程组，关闭填充
+    vfs_data_writeback: true        # 开启写回，沿用默认后缀策略
+
+  # ──────────────────────────────────────────────
+  # （四）本地写回专项，控制待上传数据量
+  # ──────────────────────────────────────────────
+
+  # 1. 仅限速。观察旧写端仍有暂存数据时，较新的文件版本能否保持可见。
+  local-writeback-rate-limited:
+    cache_store: disk               # 使用本地磁盘存储
+    enable_cache: true              # 开启本地数据读缓存
+    enable_stage: true              # 启用磁盘暂存能力
+    cache_group: ''                 # 不接入远程缓存组
+    fill_group_cache: false         # 无远程组，关闭填充
+    vfs_data_writeback: true        # 开启写回
+    vfs_data_writeback_suffix: ''   # 空后缀允许无扩展名文件写回
+    io_bandwidth_write_mb: 1        # 限制写入带宽，制造上传积压
+
+  # 2. 限速、限制分片及上传并发。重启写端并复用缓存目录，检查暂存重放和完整内容。
+  local-writeback-backlog:
+    cache_store: disk               # 使用本地磁盘存储
+    enable_cache: true              # 开启本地数据读缓存
+    enable_stage: true              # 启用磁盘暂存能力
+    cache_group: ''                 # 不接入远程缓存组
+    fill_group_cache: false         # 无远程组，关闭填充
+    vfs_data_writeback: true        # 开启写回
+    vfs_data_writeback_suffix: ''   # 空后缀允许无扩展名文件写回
+    io_bandwidth_write_mb: 1        # 限制写入带宽，制造上传积压
+    shards: 1                       # 只使用一个分片
+    upload_stage_max_inflights: 1   # 限制为一个并发上传任务

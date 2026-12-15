@@ -23,14 +23,25 @@ type ClientRequirements struct {
 	MinReaders        int        `json:"min_readers,omitempty"`
 	IndependentMounts bool       `json:"independent_mounts"`
 	SameFilesystem    bool       `json:"same_filesystem"`
+	SameNamespaceRoot bool       `json:"same_namespace_root,omitempty"`
 }
+type RoleCacheRequirement struct {
+	Role string `json:"role"`
+	Path string `json:"path"`
+}
+
 type ExecutionRequirements struct {
-	JointMode            cachepath.JointMode `json:"joint_mode,omitempty"`
-	Clients              ClientRequirements  `json:"clients"`
-	Capabilities         []string            `json:"capabilities,omitempty"`
-	ConsistencyContracts []string            `json:"consistency_contracts,omitempty"`
-	CacheMembers         []string            `json:"cache_members,omitempty"`
-	CrossClientAccess    CrossClientAccess   `json:"cross_client_access,omitempty"`
+	RoleCaches           []RoleCacheRequirement `json:"role_caches,omitempty"`
+	SharedCacheGroup     bool                   `json:"shared_cache_group,omitempty"`
+	CacheMemberFault     string                 `json:"cache_member_fault,omitempty"`
+	CacheReadProfile     string                 `json:"cache_read_profile,omitempty"`
+	AttachedMetricsRole  string                 `json:"attached_metrics_role,omitempty"`
+	JointMode            cachepath.JointMode    `json:"joint_mode,omitempty"`
+	Clients              ClientRequirements     `json:"clients"`
+	Capabilities         []string               `json:"capabilities,omitempty"`
+	ConsistencyContracts []string               `json:"consistency_contracts,omitempty"`
+	CacheMembers         []string               `json:"cache_members,omitempty"`
+	CrossClientAccess    CrossClientAccess      `json:"cross_client_access,omitempty"`
 }
 type Registration struct {
 	Handler   Handler
@@ -41,16 +52,78 @@ type Registration struct {
 }
 
 func (e ExecutionRequirements) Clone() ExecutionRequirements {
+	e.RoleCaches = slices.Clone(e.RoleCaches)
 	e.Capabilities = slices.Clone(e.Capabilities)
 	e.ConsistencyContracts = slices.Clone(e.ConsistencyContracts)
 	e.CacheMembers = slices.Clone(e.CacheMembers)
 	return e
 }
+func (e ExecutionRequirements) ProcessFault() bool {
+	return e.CacheMemberFault != "" || slices.Contains(e.Capabilities, "client.crash")
+}
+
+func withRoleCache(r Registration, role, path string) Registration {
+	r.Execution.RoleCaches = append(r.Execution.RoleCaches, RoleCacheRequirement{Role: role, Path: path})
+	return r
+}
+
+func sharedRemoteRegistration(r Registration, path string) Registration {
+	r.Execution.SharedCacheGroup = true
+	return withRoleCache(withRoleCache(r, "client1", path), "client2", path)
+}
+
+func withMemberFault(r Registration, role string) Registration {
+	r.Execution.CacheMemberFault = role
+	return r
+}
+
+func outageRegistration(r Registration) Registration {
+	r = withMemberFault(withCacheMembers(r, "member1"), "member1")
+	if r.Execution.Clients.Mode == WriterReader {
+		return sharedRemoteRegistration(r, "remote-fill-cto")
+	}
+	return withRoleCache(r, "client1", "remote-fill-cto")
+}
+
 func (e ExecutionRequirements) Validate() error {
+	roles := map[string]bool{}
+	for _, req := range e.RoleCaches {
+		if roles[req.Role] || !slices.Contains(e.RequiredRoles(), req.Role) {
+			return fmt.Errorf("invalid or duplicate cache role %q", req.Role)
+		}
+		roles[req.Role] = true
+		switch req.Path {
+		case "remote-fill", "remote-fill-cto", "local-read-writeback":
+		default:
+			return fmt.Errorf("invalid role cache path %q", req.Path)
+		}
+	}
+	if e.SharedCacheGroup && len(roles) < 2 {
+		return fmt.Errorf("shared cache group requires at least two bound roles")
+	}
+	if e.CacheMemberFault != "" && (!slices.Contains(e.Capabilities, "cache.member.control") || !slices.Contains(e.CacheMembers, e.CacheMemberFault)) {
+		return fmt.Errorf("cache member fault requires control of %s", e.CacheMemberFault)
+	}
+
+	if e.CacheReadProfile != "" {
+		if e.Clients.Mode != SingleClient || !slices.Contains(e.Capabilities, "cache.observe") {
+			return fmt.Errorf("cache read profile requires single-client cache observation")
+		}
+		switch e.CacheReadProfile {
+		case "layered-fill-cto", "remote-fill", "remote-no-fill-cto", "no-cache-cto", "remote-writeback",
+			"local-read-cto", "local-read-writeback", "local-stage-remote-no-fill-cto",
+			"local-stage-remote-fill-cto", "local-stage-remote-no-fill-writeback", "local-stage-remote-fill-writeback":
+		default:
+			return fmt.Errorf("unknown cache read profile %q", e.CacheReadProfile)
+		}
+	}
+	if e.AttachedMetricsRole != "" && (!slices.Contains(e.RequiredRoles(), e.AttachedMetricsRole) || !slices.Contains(e.Capabilities, "cache.observe")) {
+		return fmt.Errorf("attached metrics role requires a bound client and cache.observe")
+	}
 	c := e.Clients
 	switch c.Mode {
 	case NoClients, SingleClient:
-		if c.MinReaders != 0 || c.IndependentMounts || c.SameFilesystem {
+		if c.MinReaders != 0 || c.IndependentMounts || c.SameFilesystem || c.SameNamespaceRoot {
 			return fmt.Errorf("single/no-client contract has invalid relations")
 		}
 	case WriterReader:
@@ -183,6 +256,20 @@ func (c ClientRequirements) BindRoles(available []string) ([]string, error) {
 	}
 	return roles, nil
 }
+
+// cacheReadRegistration declares the data path required by a single-client
+// cache test. The matcher checks the effective configuration of client1.
+func cacheReadRegistration(h Handler, profile string) Registration {
+	r := singleRegistration(h, "cache.observe")
+	r.Execution.CacheReadProfile = profile
+	return r
+}
+
+func withAttachedMetrics(r Registration, role string) Registration {
+	r.Execution.AttachedMetricsRole = role
+	return r
+}
+
 func singleRegistration(h Handler, caps ...string) Registration {
 	return Registration{Handler: h, BehaviorRevision: 1, Execution: ExecutionRequirements{Clients: ClientRequirements{Mode: SingleClient}, Capabilities: caps}}
 }
@@ -212,8 +299,12 @@ func withCacheMembers(r Registration, members ...string) Registration {
 	return r
 }
 func ExecutionFor(id string) (ExecutionRequirements, bool) {
-	r, ok := registrations[id]
-	return r.Execution.Clone(), ok
+	for _, c := range embeddedCatalog() {
+		if c.ID == id {
+			return c.Execution.Clone(), true
+		}
+	}
+	return ExecutionRequirements{}, false
 }
 func validateRegisteredDefinition(d CaseDefinition, e ExecutionRequirements) error {
 	if err := e.Validate(); err != nil {
@@ -224,7 +315,7 @@ func validateRegisteredDefinition(d CaseDefinition, e ExecutionRequirements) err
 	}
 	roles := e.RequiredRoles()
 	for _, s := range d.Steps {
-		if s.Actor != "" && !slices.Contains(roles, s.Actor) && !(e.Clients.Mode == NoClients && s.Actor == "cache") {
+		if s.Actor != "" && !slices.Contains(roles, s.Actor) && !slices.Contains(e.CacheMembers, s.Actor) && !(e.Clients.Mode == NoClients && s.Actor == "cache") {
 			return fmt.Errorf("step %s references unknown actor %q", s.ID, s.Actor)
 		}
 	}

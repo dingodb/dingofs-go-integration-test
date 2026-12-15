@@ -26,6 +26,8 @@ type FlushSnapshot struct {
 type FlushEvidence struct {
 	Status, Reason string
 	ExpectedBytes  uint64
+	FaultWindow    string         `json:"fault_window,omitempty"`
+	BeforeRestart  *FlushSnapshot `json:"before_restart,omitempty"`
 	Samples        []FlushSnapshot
 }
 type FlushController interface {
@@ -35,6 +37,9 @@ type FlushController interface {
 
 // Only revisions whose callback and stage-release semantics were inspected.
 var verifiedFlushRevision = regexp.MustCompile(`(^|[^a-zA-Z0-9])(f018b8dc2|fe4384a0b)($|[^a-zA-Z0-9])`)
+
+// This blockcache revision exposes per-disk reads and reactor-stage uploads.
+var blockCacheRevision = regexp.MustCompile(`(^|[^a-zA-Z0-9])1c98d6ee1($|[^a-zA-Z0-9])`)
 var reactorPutMetric = regexp.MustCompile(`^rpc_server_([0-9]+)_dingofs_pb_blockcache_cache_service_put_count$`)
 
 func parseFlush(raw []byte, count int) (FlushSnapshot, error) {
@@ -130,7 +135,7 @@ func (s FlushSnapshot) Drained() bool {
 }
 func EvaluateFlush(a, b FlushSnapshot, expected uint64) FlushEvidence {
 	e := FlushEvidence{Status: "INCONCLUSIVE", Reason: "missing or changed server identity, busy baseline, or counter reset", ExpectedBytes: expected, Samples: []FlushSnapshot{a, b}}
-	if !verifiedFlushRevision.MatchString(a.Version) {
+	if !verifiedFlushRevision.MatchString(a.Version) && !(blockCacheRevision.MatchString(a.Version) && a.UploadModel == "reactor-stage") {
 		e.Reason = "server revision has no verified upload metric semantics"
 		return e
 	}
@@ -157,40 +162,16 @@ func EvaluateFlush(a, b FlushSnapshot, expected uint64) FlushEvidence {
 }
 func readFlush(ctx context.Context, r NodeResource, version string) (FlushSnapshot, error) {
 	var s FlushSnapshot
-	host := r.Node.ListenIP
-	if host == "0.0.0.0" || host == "::" {
-		host = "127.0.0.1"
+	body, err := readNodeMetrics(ctx, r, []string{"*block_write_block*", "*put*", "*stage_blocks*"})
+	if err != nil {
+		return s, err
 	}
-	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return fmt.Errorf("flush redirect refused") }}
-	raw := []byte("dingo_version: " + strconv.Quote(strings.TrimSpace(version)) + "\n")
-	// Fixed bounded queries only; no caller-provided URL, path or pattern.
-	for _, pattern := range []string{"*block_write_block*", "*put*", "*stage_blocks*"} {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort(host, strconv.Itoa(r.Node.ListenPort))+"/vars/"+pattern, nil)
-		if err != nil {
-			return s, err
-		}
-		req.Header.Set("User-Agent", "curl/8.0")
-		req.Header.Set("Accept", "text/plain")
-		resp, err := client.Do(req)
-		if err != nil {
-			return s, err
-		}
-		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 65537))
-		resp.Body.Close()
-		if readErr != nil {
-			return s, readErr
-		}
-		if resp.StatusCode != 200 || len(body) > 65536 {
-			return s, fmt.Errorf("invalid bounded flush response for %s: status=%d", pattern, resp.StatusCode)
-		}
-		raw = append(raw, body...)
-		raw = append(raw, '\n')
-	}
+	raw := append([]byte("dingo_version: "+strconv.Quote(strings.TrimSpace(version))+"\n"), body...)
 	count := len(r.DiskLayout.Directories)
 	if count == 0 {
 		count = 1
 	}
-	s, err := parseFlush(raw, count)
+	s, err = parseFlush(raw, count)
 	if err != nil {
 		return s, err
 	}
@@ -210,4 +191,37 @@ func (s *Session) FlushSnapshot(ctx context.Context, role string) (FlushSnapshot
 		return FlushSnapshot{}, fmt.Errorf("server upload-completion metric not available")
 	}
 	return *r.Flush, nil
+}
+
+func readNodeMetrics(ctx context.Context, r NodeResource, patterns []string) ([]byte, error) {
+	host := r.Node.ListenIP
+	if host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return fmt.Errorf("metrics redirect refused") }}
+	var raw []byte
+	// Fixed bounded queries only; no caller-provided URL, path or pattern.
+	for _, pattern := range patterns {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort(host, strconv.Itoa(r.Node.ListenPort))+"/vars/"+pattern, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("User-Agent", "curl/8.0")
+		req.Header.Set("Accept", "text/plain")
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 65537))
+		resp.Body.Close()
+		if readErr != nil {
+			return nil, readErr
+		}
+		if resp.StatusCode != 200 || len(body) > 65536 {
+			return nil, fmt.Errorf("invalid bounded metrics response for %s: status=%d", pattern, resp.StatusCode)
+		}
+		raw = append(raw, body...)
+		raw = append(raw, '\n')
+	}
+	return raw, nil
 }

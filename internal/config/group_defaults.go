@@ -8,7 +8,7 @@ import (
 // expandGroupResourceDefaults only fills omitted whole resources blocks.
 // Parsing and strict field validation have already completed. Decode each copy
 // independently so later binding cannot modify another group's resources.
-func expandGroupResourceDefaults(raw []byte, doc *document) error {
+func expandGroupResourceDefaults(raw []byte, doc *document, source ...string) error {
 	var tree yaml.Node
 	if err := yaml.Unmarshal(raw, &tree); err != nil {
 		return err
@@ -22,13 +22,12 @@ func expandGroupResourceDefaults(raw []byte, doc *document) error {
 	if defaults.Kind != yaml.MappingNode || resource == nil || resource.Kind != yaml.MappingNode {
 		return fmt.Errorf("group_defaults requires a resources mapping")
 	}
-	groups := mappingValue(root, "groups")
-	if groups == nil {
-		return nil
+	if _, err := ExpandSuiteRuns(root, source...); err != nil {
+		return err
 	}
-	for i := 0; i < len(groups.Content); i += 2 {
-		name := groups.Content[i].Value
-		node := groups.Content[i+1]
+	groups := mappingValue(root, "groups")
+	for name, g := range doc.Groups {
+		node := mappingValue(groups, name)
 		explicit := mappingValue(node, "resources")
 		if explicit != nil {
 			if explicit.Kind != yaml.MappingNode {
@@ -36,7 +35,6 @@ func expandGroupResourceDefaults(raw []byte, doc *document) error {
 			}
 			continue
 		}
-		g := doc.Groups[name]
 		if err := resource.Decode(&g.Resources); err != nil {
 			return err
 		}

@@ -1,9 +1,36 @@
 package config
 
 import (
+	"dingofs-test/internal/configfile"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestCluster40ManagedBaseConfig(t *testing.T) {
+	dir := filepath.Join("..", "..", "configs", "environments")
+	for _, name := range []string{"40-dingostore.yaml", "40-dingostore-same-host.yaml"} {
+		doc, _, err := readEnvironment(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := doc.Environment.ClientBaseConfig; got != "/home/dingofs/dingofs-test/config/client-base.conf" {
+			t.Errorf("%s base_config = %q", name, got)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "40-dingostore", "client-base.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flags, err := configfile.Parse(data)
+	if err != nil {
+		t.Fatalf("invalid client-base.conf: %v", err)
+	}
+	if flags["log_level"] != "INFO" || flags["log_v"] != "1" {
+		t.Error("missing cluster logging defaults")
+	}
+}
 
 func TestManagedBaseConfigBinding(t *testing.T) {
 	s := strings.Replace(valid, "      work_root:", "      base_config: /etc/base.conf\n      work_root:", 1)
@@ -156,5 +183,52 @@ environment:
 		if g.Clients[0].BaseConfig != "/etc/base.conf" {
 			t.Fatal("client base default lost")
 		}
+	}
+}
+
+func TestClientBaseOverrides(t *testing.T) {
+	s := strings.Replace(valid, "      work_root:", "      base_config_overrides: {log_v: 1, log_level: INFO}\n      work_root:", 1)
+	s = strings.Replace(s, "client1: {}", "client1: {base_config_overrides: {log_v: {from_env: CLIENT_V}}}", 1)
+	s = strings.Replace(s, "  clients:", "  hosts: {node1: {address: tester@host, base_config_overrides: {log_v: 2, log_level: DEBUG}}}\n  clients:", 1)
+	s = strings.Replace(s, "client1: {base_config_overrides:", "client1: {host: node1, base_config_overrides:", 1)
+	c, err := Load(strings.NewReader(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLIENT_V", "3")
+	flags, err := c.Groups[0].Clients[0].Overrides.Resolve("client1")
+	if err != nil || flags["log_v"] != "3" || flags["log_level"] != "DEBUG" {
+		t.Fatal(flags, err)
+	}
+	for _, bad := range []string{"{log_dir: /tmp}", "{log_v: null}", "{log_v: [1]}", "{log_v: {from_env: bad-name}}", "{flagfile: nested}"} {
+		if _, err := Load(strings.NewReader(strings.Replace(s, "{log_v: 1, log_level: INFO}", bad, 1))); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+}
+
+func TestCacheEndpointOverridesValidation(t *testing.T) {
+	nodes := map[string]cacheNodeDocument{"slot": {Binary: "/opt/cache", WorkRoot: "/tmp/cache", Overrides: configfile.Overrides{"listen_ip": {Literal: "127.0.0.1"}, "listen_port": {Literal: "51231"}}}}
+	pools := map[string]cachePoolDocument{"test": {ClusterID: "test", GroupPrefix: "test", DingoBinary: "/opt/dingo", Nodes: []string{"slot"}}}
+	got, err := validateCachePools(nodes, pools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := got["test"].Nodes[0]
+	if n.ListenIP != "127.0.0.1" || n.ListenPort != 51231 {
+		t.Fatal(n)
+	}
+	slot := nodes["slot"]
+	port := 51232
+	slot.ListenPort = &port
+	nodes["slot"] = slot
+	if _, err = validateCachePools(nodes, pools); err == nil {
+		t.Fatal("accepted conflicting port")
+	}
+	port = 51231
+	slot.Overrides["group_name"] = configfile.Override{Literal: "existing-group"}
+	nodes["slot"] = slot
+	if _, err = validateCachePools(nodes, pools); err == nil {
+		t.Fatal("accepted group identity override")
 	}
 }

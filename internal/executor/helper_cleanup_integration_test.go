@@ -19,17 +19,17 @@ import (
 
 // These fixtures keep runner, supervisor, helper and target I/O real. Only
 // the close response is delayed to model a slow filesystem cleanup boundary.
-func runHelperCleanupFixture(t *testing.T, budget string, delays map[string]string, readerUnavailable, cancelOnClose bool) (report.Report, *remountDriver, string) {
+func runHelperCleanupFixture(t *testing.T, budget string, delays map[string]string, readerUnavailable, cancelOnClose bool, selectedCases ...string) (report.Report, *remountDriver, string) {
+	t.Helper()
+	return runSharedMountFixture(t, budget, delays, readerUnavailable, cancelOnClose, 2, 1, selectedCases...)
+}
+
+func runSharedMountFixture(t *testing.T, budget string, delays map[string]string, readerUnavailable, cancelOnClose bool, expectedStarts, jobs int, selectedCases ...string) (report.Report, *remountDriver, string) {
 	t.Helper()
 	base, output := t.TempDir(), t.TempDir()
 	fsroot := filepath.Join(base, "shared-fs")
 	if err := os.Mkdir(fsroot, 0700); err != nil {
 		t.Fatal(err)
-	}
-	for _, role := range []string{"client1", "client2"} {
-		if err := os.Symlink(fsroot, filepath.Join(base, role)); err != nil {
-			t.Fatal(err)
-		}
 	}
 	for role, delay := range delays {
 		if err := os.WriteFile(filepath.Join(fsroot, ".fixture-close-delay-"+role), []byte(delay), 0600); err != nil {
@@ -41,7 +41,10 @@ func runHelperCleanupFixture(t *testing.T, budget string, delays map[string]stri
 			t.Fatal(err)
 		}
 	}
-	config := fmt.Sprintf(`version: 3
+	if len(selectedCases) == 0 {
+		selectedCases = []string{"data.fsync_visibility", "data.overwrite_visibility"}
+	}
+	config := fmt.Sprintf(`version: 4
 environment:
   mode: managed
   driver: dingofs
@@ -56,19 +59,22 @@ environment:
       lifecycle: {health_timeout: 10s, unmount_timeout: 1s, stop_timeout: 1s, cleanup_timeout: %s}
 profiles:
   baseline: {cache_store: disk, enable_cache: false, enable_stage: false, cache_group: "", vfs_data_writeback: false}
-groups:
+environment_profiles:
   cleanup:
     clients:
       client1: {profile: baseline, dummy_server_port: 11101}
       client2: {profile: baseline, dummy_server_port: 11102}
-    cases: [data.fsync_visibility, data.overwrite_visibility]
+suites:
+  integration:
+    run_on_profiles: all
+    cases: [%s]
 run:
   output: %s
-  timeout: 60s
+  timeout: 5m
   seed: 1
-  jobs: 1
+  jobs: %d
   group_jobs: 1
-`, filepath.Join(base, "work"), budget, output)
+`, filepath.Join(base, "work"), budget, strings.Join(selectedCases, ", "), output, jobs)
 	path := filepath.Join(base, "config.yaml")
 	if err := os.WriteFile(path, []byte(config), 0600); err != nil {
 		t.Fatal(err)
@@ -107,9 +113,9 @@ run:
 			}
 		}()
 	}
-	driver := &remountDriver{base: base}
+	driver := &crashFixtureDriver{remountDriver: remountDriver{base: base}}
 	engine := runner.Engine{DriverFactory: func(environment.GroupSpec) environment.Driver { return driver }}
-	result, err := engine.Run(ctx, runner.Options{ConfigPath: path, GroupName: "cleanup", HelperPath: bin})
+	result, err := engine.Run(ctx, runner.Options{ConfigPath: path, SuiteName: "integration", HelperPath: bin})
 	close(runDone)
 	if barrier != nil {
 		if err := <-barrier; err != nil {
@@ -119,10 +125,10 @@ run:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if driver.starts != 2 || driver.stops != 2 {
+	if driver.starts != expectedStarts || driver.stops != expectedStarts {
 		t.Fatalf("clients not reclaimed: starts=%d stops=%d", driver.starts, driver.stops)
 	}
-	return result, driver, fsroot
+	return result, &driver.remountDriver, fsroot
 }
 
 func assertCleanupCloseEvent(t *testing.T, result report.Report, role string) {
@@ -203,7 +209,7 @@ func TestDualHelperCleanupTimeoutRetainsEvidenceAndQuarantines(t *testing.T) {
 	if len(r.CleanupErrors) == 0 || !strings.Contains(strings.Join(r.CleanupErrors, " "), "context deadline exceeded") || r.Groups[0].State != "Quarantined" {
 		t.Fatalf("cleanup deadline ignored: groups=%+v cleanup=%v", r.Groups, r.CleanupErrors)
 	}
-	if r.Cases[0].Status != report.Pass || r.Cases[1].Status != report.Inconclusive || r.Cases[1].InstanceID != "" {
+	if r.Cases[0].Status != report.Pass || r.Cases[1].Status != report.Blocked || r.Cases[1].InstanceID != "" {
 		t.Fatalf("unsafe continuation after cleanup failure: %+v", r.Cases)
 	}
 	assertCleanupCloseEvent(t, r, "client1")
@@ -244,4 +250,74 @@ func TestDualHelperCleanupContinuesAfterCancellation(t *testing.T) {
 	}
 	assertCleanupCloseEvent(t, r, "client2")
 	assertCleanupCloseEvent(t, r, "client1")
+}
+
+// Use both real Helper processes on two views of one local directory tree.
+// Each case exercises its own files/handles and shares only the mount session.
+func TestOrdinaryCrossClientCasesReuseMountsWithIndependentState(t *testing.T) {
+	for _, jobs := range []int{1, 2} {
+		t.Run(fmt.Sprintf("jobs=%d", jobs), func(t *testing.T) {
+			checkSharedClientIsolation(t, jobs)
+		})
+	}
+}
+
+func checkSharedClientIsolation(t *testing.T, jobs int) {
+	t.Helper()
+	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
+	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
+	ids := []string{"meta.readdir_mutation", "data.disjoint_pwrite", "data.sparse_seek_write", "meta.readdir_pagination_large_dir", "data.unlink_open_fd"}
+	r, d, root := runSharedMountFixture(t, "30s", nil, false, false, 2, jobs, ids...)
+	if len(r.Groups) != 1 || r.Groups[0].State != "Closed" || len(r.Cases) != len(ids) || d.starts != 2 || d.stops != 2 {
+		t.Fatalf("unexpected session lifecycle: groups=%d cases=%d starts=%d stops=%d errors=%v", len(r.Groups), len(r.Cases), d.starts, d.stops, r.Errors)
+	}
+	if r.Groups[0].PrepareCount != 1 || r.Groups[0].CloseCount != 1 || r.Groups[0].PeakJobs != jobs {
+		t.Fatalf("unexpected session counts or peak concurrency: %+v", r.Groups[0])
+	}
+	pagination := r.Cases[3]
+	if pagination.ConcurrencyMode != "RunAlone" || pagination.IsolationReason != "MetadataLoad" {
+		t.Fatalf("unexpected pagination policy: %s/%s", pagination.ConcurrencyMode, pagination.IsolationReason)
+	}
+	seen := map[string]bool{}
+	for i, c := range r.Cases {
+		if c.ID != ids[i] || c.Status != report.Pass || c.SessionID != r.Groups[0].SessionID || c.InstanceID == "" || seen[c.InstanceID] {
+			t.Fatalf("case %s: instance=%s status=%s errors=%v", c.ID, c.InstanceID, c.Status, c.Errors)
+		}
+		seen[c.InstanceID] = true
+		if c.ID != pagination.ID && c.QueueDuration < pagination.QueueDuration+pagination.RunDuration &&
+			pagination.QueueDuration < c.QueueDuration+c.RunDuration {
+			t.Fatalf("pagination shared its clients with %s", c.ID)
+		}
+		for _, role := range []string{"client1", "client2"} {
+			if _, err := os.Stat(filepath.Join(r.Environment["output"], c.InstanceID+"-"+role+"-events.json")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(root, ".dingofs-test", r.RunID, c.InstanceID)); !os.IsNotExist(err) {
+			t.Fatalf("case %s namespace remains: %v", c.ID, err)
+		}
+	}
+}
+
+func TestRemountCasesShareBatchAndRefreshBothClientIdentities(t *testing.T) {
+	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
+	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
+	ids := []string{"data.overwrite_visibility", "data.chunk_boundary_partial_overwrite", "data.remount_persistence", "data.fsync_visibility"}
+	r, _, root := runSharedMountFixture(t, "30s", nil, false, false, 6, 1, ids...)
+	if !r.Passed() || len(r.Groups) != 1 || r.Groups[0].State != "Closed" || r.Groups[0].RestartCount != 2 || len(r.Cases) != len(ids) {
+		t.Fatalf("expected one batch and two verified restarts: errors=%v cleanup=%v group count=%d", r.Errors, r.CleanupErrors, len(r.Groups))
+	}
+	for i, c := range r.Cases {
+		if c.ID != ids[i] || c.Status != report.Pass || c.SessionID != r.Groups[0].SessionID || c.InstanceID == "" {
+			t.Fatalf("%s: %s %v", c.ID, c.Status, c.Errors)
+		}
+		if _, err := os.Stat(filepath.Join(root, ".dingofs-test", r.RunID, c.InstanceID)); !os.IsNotExist(err) {
+			t.Fatalf("case %s retained data: %v", c.ID, err)
+		}
+	}
+	first, second := r.Cases[1].Remount, r.Cases[2].Remount
+	if first == nil || second == nil || first.AfterWriter != second.BeforeWriter || first.AfterReader != second.BeforeReader ||
+		first.BeforeWriter == first.AfterWriter || first.BeforeReader == first.AfterReader || second.BeforeWriter == second.AfterWriter || second.BeforeReader == second.AfterReader {
+		t.Fatalf("incomplete restart identity chain: first=%+v second=%+v", first, second)
+	}
 }

@@ -353,3 +353,28 @@ func TestPoolReservationIncludesEveryClientHost(t *testing.T) {
 	}
 	other.Close(context.Background())
 }
+
+func TestLifecycleEvidenceAfterPartialPreparation(t *testing.T) {
+	for _, tc := range []struct {
+		name                             string
+		driver                           recordingDriver
+		mode                             string
+		started, ready, released, mounts int
+	}{
+		{"normal", recordingDriver{}, "managed", 2, 2, 2, 2},
+		{"failed readiness", recordingDriver{failReady: true}, "managed", 1, 0, 1, 1},
+		{"retained after failure", recordingDriver{failStop: true}, "managed", 2, 2, 0, 0},
+		{"attached", recordingDriver{borrowed: true}, "attached", 0, 0, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := group(t)
+			g.Mode = tc.mode
+			s, _ := NewManager().Prepare(context.Background(), g, &tc.driver)
+			_ = s.Close(context.Background())
+			got := s.LifecycleEvidence()
+			if got.Started != tc.started || got.ReadyMounts != tc.ready || got.Released != tc.released || got.ReleasedMounts != tc.mounts {
+				t.Fatalf("unexpected lifecycle evidence: %+v", got)
+			}
+		})
+	}
+}

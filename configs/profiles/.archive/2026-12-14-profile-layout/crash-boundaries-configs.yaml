@@ -1,0 +1,32 @@
+version: 1
+environment_profiles:
+  no-cache-stage-off:
+    clients:
+      client1:
+        profile: cache-mode-no-cache-stage-off
+      client2:
+        profile: cache-mode-no-cache-stage-off
+  no-cache:
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  local-read:
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-on-stage-off-cto
+      client2:
+        profile: cache-mode-local-disk-cache-on-stage-off-cto
+  remote-shared:
+    clients:
+      client1:
+        profile: cache-mode-remote-only-fill-true-cto
+      client2:
+        profile: cache-mode-remote-only-fill-true-cto
+  writeback:
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-writeback-default-suffix
+      client2:
+        profile: cache-mode-local-disk-cache-writeback-default-suffix

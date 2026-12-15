@@ -1,0 +1,137 @@
+package runner
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"dingofs-test/internal/environment"
+)
+
+func TestDryRunSeparatesBatchesCombinationsAndMissingCapabilities(t *testing.T) {
+	g := environment.GroupSpec{ID: "first", Mode: "managed", Clients: []environment.ClientSpec{{Role: "client1"}, {Role: "client2"}}, Cases: []string{"fs.smoke", "data.fsync_visibility"}}
+	h := g
+	h.ID, h.Cases = "fresh", []string{"data.remount_persistence"}
+	third := environment.GroupSpec{ID: "third", Mode: "attached", Clients: []environment.ClientSpec{{Role: "client1"}}, Cases: []string{"data.remount_persistence"}}
+	deferred := g
+	deferred.ID, deferred.Clients = "subdir", []environment.ClientSpec{{Role: "client1"}, {Role: "client2", SubdirSourceRole: "client1", Subdir: "sub"}}
+	deferred.Cases = []string{"mount_subdir.nested_mapping"}
+	cfg := environment.Config{Groups: []environment.GroupSpec{g, h, third, deferred}}
+	var p PlanReport
+	if err := fillDryRun(context.Background(), cfg, false, &p); err != nil {
+		t.Fatal(err)
+	}
+	s := p.DryRun
+	if s.EnvironmentCombinations != 3 || s.Batches != 3 || s.EstimatedInitializations != 3 || s.CandidateTasks != 5 || s.SelectedTasks != 4 || s.InapplicableTasks != 1 || s.EstimatedInitialMounts != 5 || s.EstimatedFinalUnmounts != 5 || s.InapplicableReasons["client.remount"] != 1 {
+		t.Fatalf("summary=%+v items=%+v", s, p.Items)
+	}
+	cfg.Required = map[string][]string{"first": {"not.selected"}}
+	p = PlanReport{}
+	if err := fillDryRun(context.Background(), cfg, false, &p); err == nil || p.DryRun.UnmetRequiredSelections != 1 || len(p.Errors) != 1 {
+		t.Fatalf("unmet required selection was lost: err=%v plan=%+v", err, p)
+	}
+}
+
+func TestDryRunCountsProfileExclusionsWhenAllTasksInBatchAreExcluded(t *testing.T) {
+	const target = "fs.smoke"
+	const reason = "declared profile lacks required remote-cache capability"
+	cfg := environment.Config{
+		Groups: []environment.GroupSpec{
+			{ID: "base", Mode: "managed", Clients: []environment.ClientSpec{{Role: "client1"}}, Cases: []string{target, "data.overwrite"}},
+			{ID: "other", Mode: "attached", Clients: []environment.ClientSpec{{Role: "client1"}}},
+		},
+		Required: map[string][]string{},
+		ProfileExclusions: map[string][]environment.ProfileExclusion{
+			"other": {{CaseID: target, Reason: reason}, {CaseID: "data.overwrite", Reason: reason}},
+		},
+	}
+	if err := filterSuiteTasks(&cfg, Options{CaseName: target}); err != nil {
+		t.Fatal(err)
+	}
+	var p PlanReport
+	if err := fillDryRun(context.Background(), cfg, true, &p); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Items) != 2 || p.Items[1].GroupID != "other" || p.Items[1].CaseID != target || p.Items[1].Applicability != "SKIP" || len(p.Items[1].Missing) != 1 || p.Items[1].Missing[0] != reason {
+		t.Fatalf("items=%+v", p.Items)
+	}
+	s := p.DryRun
+	if s.EnvironmentCombinations != 2 || s.CandidateTasks != 2 || s.UniqueCases != 1 || s.Batches != 1 || s.SelectedTasks != 1 || s.InapplicableTasks != 1 || s.InapplicableReasons[reason] != 1 || s.EstimatedInitialMounts != 1 {
+		t.Fatalf("summary=%+v", s)
+	}
+}
+
+func TestDryRunSessionBoundariesAndSkippedTasks(t *testing.T) {
+	client := environment.ClientSpec{Role: "client1"}
+	group := environment.GroupSpec{ID: "managed", Mode: "managed", Clients: []environment.ClientSpec{client}, Cases: []string{"fs.smoke"}}
+	attached := environment.GroupSpec{ID: "borrowed", Mode: "attached", Clients: []environment.ClientSpec{client}, Cases: []string{"fs.smoke", "data.remount_persistence"}}
+	cfg := environment.Config{Jobs: 2, Groups: []environment.GroupSpec{group, attached}}
+	var p PlanReport
+	if err := fillDryRun(context.Background(), cfg, false, &p); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.BatchPlans) != 2 || p.BatchPlans[0].InitialMounts != 1 || p.BatchPlans[1].InitialMounts != 0 || p.BatchPlans[1].SelectedTasks != 1 || p.BatchPlans[1].ParallelTasks != 1 {
+		t.Fatalf("wrong lifecycle or included a skipped task: %+v", p.BatchPlans)
+	}
+}
+
+func TestManagedRegularBatchPlanRetainsCacheAndLifecycleIsolation(t *testing.T) {
+	p, err := Plan(context.Background(), Options{
+		RunFile: "../../configs/runs/regular.yaml", EnvironmentPath: "../../configs/environments/40-dingostore.yaml",
+		StrictCoverage: true, DryRun: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reasons := map[isolationReason]int{}
+	var target string
+	for _, item := range p.Items {
+		if item.Applicability != "PENDING_PROBE" {
+			continue
+		}
+		if item.CaseConcurrency == nil {
+			t.Fatalf("missing concurrency policy for %s", item.CaseID)
+		}
+		reasons[item.CaseConcurrency.Reason]++
+		if item.CaseConcurrency.Reason == metadataLoadReason {
+			target = item.GroupID
+		}
+	}
+	if p.Jobs != 2 || p.GroupJobs != 2 || p.DryRun.SelectedTasks != 75 || p.DryRun.InapplicableTasks != 89 ||
+		reasons[""] != 56 || reasons[unreviewedReason] != 2 || reasons[sharedObservationReason] != 14 || reasons[clientLifecycleReason] != 2 || reasons[metadataLoadReason] != 1 {
+		t.Fatalf("unexpected selected policies %+v", reasons)
+	}
+	total, mounts, observed := 0, 0, 0
+	found := false
+	for _, b := range p.BatchPlans {
+		total += b.SelectedTasks
+		mounts += b.InitialMounts
+		if b.GroupID == target {
+			found = b.SelectedTasks == 23 && b.ParallelTasks == 20 && b.InitialMounts == 2 && !b.FreshClient
+		}
+	}
+	for _, r := range p.GroupResources {
+		if r.GroupID == target && len(r.Scheduling.ExclusiveReasons) > 0 {
+			t.Fatalf("pagination blocks other groups: %v", r.Scheduling.ExclusiveReasons)
+		}
+		members, cacheGroups := 0, 0
+		for _, claim := range r.Scheduling.ResourceClaims {
+			if strings.HasPrefix(claim, "cache-member:") {
+				members++
+			}
+			if strings.HasPrefix(claim, "cache-group:") {
+				cacheGroups++
+			}
+		}
+		if cacheGroups > 0 || members > 0 {
+			observed++
+			if cacheGroups != 1 || members != 3 {
+				t.Fatalf("missing cache group/member protection: %v", r.Scheduling.ResourceClaims)
+			}
+		}
+	}
+	if !found || total != p.DryRun.SelectedTasks || mounts != p.DryRun.EstimatedInitialMounts ||
+		len(p.BatchPlans) != p.DryRun.Batches || observed != 10 {
+		t.Fatalf("target=%v total=%d mounts=%d cache batches=%d", found, total, mounts, observed)
+	}
+}

@@ -9,72 +9,30 @@ import (
 	"testing"
 	"time"
 
-	"go.yaml.in/yaml/v3"
+	"encoding/json"
+	"path/filepath"
+	"strings"
 )
 
 func TestAttached16SelectsRunnableCasesForItsDeclaredContracts(t *testing.T) {
 	const path = "../../configs/suites/attached/16-tikv.yaml"
-	wantGroups := []string{
-		"local-basic",
-		"local-filesystem-features",
-		"cross-node-visibility",
-		"cross-node-file-operations",
-		"cross-node-filesystem-semantics",
-		"cross-node-metadata",
-		"cross-node-inode-metadata",
-		"cross-node-xattr",
-	}
-
-	raw, err := os.ReadFile(path)
+	cfg, err := loadFormalSuite(path, "integration")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var doc struct {
-		Groups map[string]struct {
-			Cases []string `yaml:"cases"`
-		} `yaml:"groups"`
-		Suites map[string]struct {
-			Groups []string `yaml:"groups"`
-		} `yaml:"suites"`
-	}
-	if err = yaml.Unmarshal(raw, &doc); err != nil {
-		t.Fatal(err)
-	}
-	if got := append([]string{"local-basic", "local-filesystem-features"}, doc.Suites["tikv-cross-node"].Groups...); !reflect.DeepEqual(got, wantGroups) {
-		t.Fatalf("tikv-attached-all groups = %v, want %v", got, wantGroups)
-	}
-
-	selected := map[string]string{}
-	for _, groupName := range wantGroups {
-		groupDoc, ok := doc.Groups[groupName]
-		if !ok {
-			t.Errorf("suite references missing group %s", groupName)
-			continue
-		}
-		cfg, loadErr := loadFormalGroup(path, groupName)
-		if loadErr != nil {
-			t.Errorf("load group %s: %v", groupName, loadErr)
-			continue
-		}
-		group := cfg.Groups[0]
-		for _, id := range groupDoc.Cases {
-			testCase, ok := cases.Lookup(id)
-			if !ok {
-				t.Errorf("unknown case %s", id)
-				continue
+	for _, g := range cfg.Groups {
+		for _, id := range g.Cases {
+			c, ok := cases.Lookup(id)
+			if !ok || len(applicability.Missing(c, g)) > 0 {
+				t.Fatalf("%s/%s: incompatible", g.ID, id)
 			}
-			if missing := applicability.Missing(testCase, group); len(missing) != 0 {
-				t.Errorf("%s/%s is not runnable: %v", groupName, id, missing)
-			}
-			selected[id] = groupName
 		}
 	}
-
-	local, err := loadFormalGroup(path, "local-basic")
+	local, err := loadFormalGroup(path, "integration--single-client")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pair, err := loadFormalGroup(path, "cross-node-visibility")
+	pair, err := loadFormalGroup(path, "integration--cross-client")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,16 +43,11 @@ func TestAttached16SelectsRunnableCasesForItsDeclaredContracts(t *testing.T) {
 	if len(clients) != 2 || clients[0].ID != "client1" || clients[0].HostName != "node16" || clients[0].Host != "sunjj@10.220.32.16" || clients[1].ID != "client2" || clients[1].HostName != "node17" || clients[1].Host != "sunjj@10.220.32.17" {
 		t.Fatalf("attached pair must use user-selected node16/node17 endpoints: %+v", clients)
 	}
-	if len(selected) == 0 {
-		t.Fatal("Attached suites select no runnable cases")
-	}
-	// Attached suites are a validated selection, not every capability-compatible
-	// case. Newly migrated former CTO cases are eligible but not yet live-validated.
 
 }
 
 func TestAttached16LargeMetadataGroupHasCleanupBudget(t *testing.T) {
-	cfg, err := loadFormalGroup("../../configs/suites/attached/16-tikv.yaml", "cross-node-metadata")
+	cfg, err := loadFormalGroup("../../configs/suites/attached/16-tikv.yaml", "integration--cross-client")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,32 +56,55 @@ func TestAttached16LargeMetadataGroupHasCleanupBudget(t *testing.T) {
 	}
 }
 
-func TestAttached16KeepsFocusedSuites(t *testing.T) {
-	const path = "../../configs/suites/attached/16-tikv.yaml"
-	for name, want := range map[string][]string{
-		"cross-node-inode-xattr":     {"cross-node-inode-metadata", "cross-node-xattr"},
-		"tikv-local":                 {"local-basic", "local-filesystem-features"},
-		"tikv-cross-node":            {"cross-node-visibility", "cross-node-file-operations", "cross-node-filesystem-semantics", "cross-node-metadata", "cross-node-inode-metadata", "cross-node-xattr"},
-		"cross-node-file-operations": {"cross-node-file-operations", "cross-node-filesystem-semantics"},
-	} {
-		cfg, err := loadFormalSuite(path, name)
+// The fixture captures the v3 suite's individual case and role-profile pairs.
+func TestTikvSuiteMigrationCoverage(t *testing.T) {
+	raw, err := os.ReadFile("testdata/16-tikv-coverage.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expected map[string][]string
+	if err := json.Unmarshal(raw, &expected); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"attached", "managed"} {
+		path := filepath.Join("../../configs/suites", mode, "16-tikv.yaml")
+		list, err := ListFile(path)
 		if err != nil {
-			t.Errorf("load suite %s: %v", name, err)
-			continue
+			t.Fatal(err)
+		}
+		if len(list.Suites) != 2 || len(list.Suites["smoke"]) == 0 || len(list.Suites["integration"]) == 0 {
+			t.Fatalf("%s: expected only smoke and integration, got %v", mode, list.Suites)
+		}
+		cfg, err := loadFormalSuite(path, "integration")
+		if err != nil {
+			t.Fatal(err)
 		}
 		var got []string
-		for _, group := range cfg.Groups {
-			got = append(got, group.ID)
+		for _, g := range cfg.Groups {
+			for _, id := range g.Cases {
+				got = append(got, id+"@"+cfg.GroupSources[g.ID].EnvironmentProfile)
+			}
 		}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("suite %s groups = %v, want %v", name, got, want)
+		slices.Sort(got)
+		if want := expected[mode+"/integration"]; !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s integration: got %v; expected %v", mode, got, want)
+		}
+		for key, tasks := range expected {
+			if !strings.HasPrefix(key, mode+"/") {
+				continue
+			}
+			for _, task := range tasks {
+				if !slices.Contains(got, task) {
+					t.Errorf("integration lost %s task %s", key, task)
+				}
+			}
 		}
 	}
 }
 
 func TestAttached16CrossNodeSuiteUsesFinalTenSecondBoundary(t *testing.T) {
 	const path = "../../configs/suites/attached/16-tikv.yaml"
-	cfg, err := loadFormalSuite(path, "tikv-cross-node")
+	cfg, err := loadFormalGroup(path, "integration--cross-client")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +120,7 @@ func TestAttached16CrossNodeSuiteUsesFinalTenSecondBoundary(t *testing.T) {
 
 		}
 	}
-	managed, err := loadFormalSuite("../../configs/suites/managed/strict-close-to-open.yaml", "strict-cto-all")
+	managed, err := loadFormalSuite("../../configs/suites/managed/consistency.yaml", "close-to-open")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +135,7 @@ func TestAttached16CrossNodeSuiteUsesFinalTenSecondBoundary(t *testing.T) {
 
 func TestAttached16RemoteCacheObservationSuite(t *testing.T) {
 	cfg, err := LoadSelectionEnvironmentFile(
-		"../../configs/experiments/16-tikv-remote-cache-observation.yaml", "", "remote-cache-observation",
+		"testdata/16-tikv-remote-cache-observation.yaml", "", "integration",
 		"../../configs/environments/16-tikv.yaml",
 	)
 	if err != nil {

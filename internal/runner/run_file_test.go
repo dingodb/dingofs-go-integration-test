@@ -21,7 +21,7 @@ func TestMultiFileRunSchedulesIndependentGroupsTogether(t *testing.T) {
 	var selected = cfg.Groups[:0:0]
 	for _, g := range cfg.Groups {
 		source := cfg.GroupSources[g.ID]
-		if source.Group == "cache-mode-no-cache" || source.Group == "writer-reader-baseline" {
+		if source.EnvironmentProfile == "single.no-cache.stage-on" || source.EnvironmentProfile == "dual.no-cache.stage-on" {
 			selected = append(selected, g)
 		}
 	}
@@ -66,14 +66,14 @@ func TestRunFileUsesOneRunAndOneEnvironmentLease(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifest := filepath.Join(root, "run.yaml")
-	body := fmt.Sprintf("version: 1\nselections:\n  - {config: %q, group: cache-a}\n  - {config: %q, group: cache-b}\nrun: {output: %q, timeout: 10s, group_jobs: 2}\n", source, source, filepath.Join(root, "out"))
+	body := fmt.Sprintf("version: 1\nselections:\n  - {config: %q, suite: pilot}\nrun: {output: %q, timeout: 10s, group_jobs: 2}\n", source, filepath.Join(root, "out"))
 	if err := os.WriteFile(manifest, []byte(body), 0600); err != nil {
 		t.Fatal(err)
 	}
 	e := Engine{CacheFactory: func(context.Context, cachegroup.SessionOptions) (cachegroup.Controller, error) {
 		return &fakeCacheController{ev: cachegroup.SessionEvidence{SessionID: ID(), GroupName: ID()}}, nil
 	}}
-	r, err := e.Run(context.Background(), Options{RunFile: manifest, EnvironmentPath: "testdata/resource-concurrency/environment.yaml"})
+	r, err := e.Run(context.Background(), Options{AllowProcessFault: true, RunFile: manifest, EnvironmentPath: "testdata/resource-concurrency/environment.yaml"})
 	if err != nil || !r.Passed() || !r.SuiteComplete || len(r.Groups) != 2 || r.EnvironmentLock == nil || r.EnvironmentLock.Status != "ready" || r.Environment["group_sources"] == "" {
 		t.Fatalf("run failed: err=%v passed=%v complete=%v groups=%d lock=%+v errors=%v", err, r.Passed(), r.SuiteComplete, len(r.Groups), r.EnvironmentLock, r.Errors)
 	}

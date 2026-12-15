@@ -30,9 +30,9 @@ directory 必须是所有控制端访问的同一共享存储目录，并支持�
 export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
 
 ./bin/dingofs-test-runner run \
-  --config configs/suites/managed/cross-client-consistency.yaml \
+  --config configs/suites/managed/consistency.yaml \
   --environment configs/environments/40-dingostore.yaml \
-  --group writer-reader-baseline --task-id ci-123 --lock-wait 10m
+  --suite integration --task-id ci-123 --lock-wait 10m
 
 # 已有挂载：ID 必须与其他使用同一环境的配置一致
 export DINGOFS_ENVIRONMENT_ID=cluster40

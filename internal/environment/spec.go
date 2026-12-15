@@ -2,10 +2,12 @@ package environment
 
 import (
 	"dingofs-test/internal/cachegroup"
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/envlock"
 	"dingofs-test/internal/filesystem"
 	"dingofs-test/internal/preparation"
+	"dingofs-test/internal/report"
 	"fmt"
 	"os"
 	"slices"
@@ -14,6 +16,8 @@ import (
 )
 
 type ClientSpec struct {
+	Overrides     configfile.Overrides `json:"-"`
+	OverrideFlags map[string]string    `json:"-"`
 	// SubdirSource is populated only by Session from its ready, owned resources.
 	SubdirSource                                              *Resource `json:",omitempty"`
 	PortRange                                                 []int     `json:"port_range,omitempty"`
@@ -61,10 +65,7 @@ type ProfileSpec struct {
 	ReaddirCache                          *bool
 	DentryCacheTTLS, InodeAttrTTLS        *int
 }
-type ProfileSource struct {
-	Path   string `json:"path"`
-	SHA256 string `json:"sha256"`
-}
+type ProfileSource = report.ProfileSource
 type GroupSpec struct {
 	// AllowNonDingoFS is reserved for the direct --mount POSIX self-test entry point.
 	AllowNonDingoFS                                            bool                           `json:",omitempty"`
@@ -135,7 +136,17 @@ func (g GroupSpec) DeferredClient(role string) bool {
 	return false
 }
 
+type ProfileExclusion = report.ProfileExclusion
+
 type Config struct {
+	RunType             string                        `json:"-"`
+	KeepReport          bool                          `json:"-"`
+	SuiteSources        []ProfileSource               `json:"-"`
+	ProfileExclusions   map[string][]ProfileExclusion `json:"profile_exclusions,omitempty"`
+	PriorReport         *report.Report                `json:"-"`
+	SelectionDigest     string                        `json:"-"`
+	ParentRun           string                        `json:"-"`
+	TaskSources         map[string]map[string][]GroupSource
 	GroupSources        map[string]GroupSource
 	ReservedClientPorts []int `json:"reserved_client_ports,omitempty"`
 	EnvironmentLock     envlock.Spec
@@ -158,9 +169,17 @@ type Config struct {
 	Required            map[string][]string
 }
 
-type GroupSource struct {
-	Source ProfileSource `json:"source"`
-	Group  string        `json:"group"`
+type GroupSource = report.SelectionSource
+
+// CaseSources is case-specific: cases sharing a batch need not share suite membership.
+func (cfg Config) CaseSources(groupID, caseID string) []GroupSource {
+	if sources := cfg.TaskSources[groupID][caseID]; len(sources) > 0 {
+		return sources
+	}
+	if s, ok := cfg.GroupSources[groupID]; ok {
+		return []GroupSource{s}
+	}
+	return nil
 }
 
 func (g GroupSpec) ValidateAttachedMount(id posix.Identity) error {

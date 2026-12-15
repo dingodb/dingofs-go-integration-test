@@ -80,9 +80,10 @@ def main():
     print(f"controller binary: {target}", flush=True)
     suite = ROOT / "configs/suites/attached/16-tikv.yaml"
     if args.environment.resolve() == (ROOT / "configs/environments/16-tikv.yaml").resolve():
-        for selected in ("tikv-local", "tikv-cross-node"):
+        for selected in ("single-client", "cross-client"):
             print(f"checking {selected}", flush=True)
-            run(str(target), "plan", "--config", str(suite), "--environment", str(args.environment.resolve()), "--suite", selected)
+            run(str(target), "plan", "--config", str(suite), "--environment", str(args.environment.resolve()), "--suite", "integration",
+                "--environment-profile", selected)
     else:
         print("Run plan with the new controller binary for each selected suite.")
 

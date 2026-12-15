@@ -1,6 +1,7 @@
 package cases
 
 import (
+	"cmp"
 	"context"
 	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/cachepath"
@@ -9,6 +10,7 @@ import (
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
 	"os"
+	"slices"
 	"time"
 )
 
@@ -133,10 +135,14 @@ type DirectoryClient interface {
 	Rmdir(context.Context, string) (executor.OpResult, error)
 }
 type CaseContext struct {
+	recoveryBegin         func(int) (context.Context, error)
+	workflowCleanup       []func() error
+	workflowLast          bool
 	FsyncExecution        string
 	RecordPhase           func(report.PhaseRecord) error
 	CleanupTimeout        time.Duration
 	JointPhases           *[]cachepath.JointPhaseEvidence
+	NodeReads             *[]cachegroup.NodeReadEvidence
 	CacheBindings         *[]report.CacheBindingEvidence
 	CacheUsage            *[]cachegroup.DiskUsageSnapshot
 	ServerFlush           *cachegroup.FlushEvidence
@@ -177,6 +183,7 @@ type CaseContext struct {
 	Cache                 CacheClient
 	Checks                Checks
 	Seed                  uint64
+	disjointPublished     time.Time
 	ConsistencyWindow     time.Duration
 	ConsistencyContract   string
 	Observations          *[]report.VisibilityObservation
@@ -201,29 +208,51 @@ type Case struct {
 	ContractDigest   string
 }
 
+func cloneCase(testCase Case) Case {
+	testCase.Spec.Required = slices.Clone(testCase.Spec.Required)
+	testCase.Execution = testCase.Execution.Clone()
+	testCase.Definition = cloneDefinition(testCase.Definition)
+	return testCase
+}
+
 func Catalog() []Case {
-	out := make([]Case, len(embeddedCatalog))
-	for i, testCase := range embeddedCatalog {
-		testCase.Spec.Required = append([]string(nil), testCase.Spec.Required...)
-		testCase.Execution = testCase.Execution.Clone()
-		testCase.Definition = cloneDefinition(testCase.Definition)
-		out[i] = testCase
+	catalog := embeddedCatalog()
+	out := make([]Case, len(catalog))
+	for i, testCase := range catalog {
+		out[i] = cloneCase(testCase)
 	}
 	return out
 }
 
-func Lookup(id string) (Case, bool) {
-	for _, testCase := range Catalog() {
-		if testCase.ID == id {
-			return testCase, true
-		}
+// The registry sorts its immutable catalog by ID during initialization.
+func lookupRegistered(id string) (Case, bool) {
+	catalog := embeddedCatalog()
+	i, ok := slices.BinarySearchFunc(catalog, id, func(c Case, id string) int {
+		return cmp.Compare(c.ID, id)
+	})
+	if !ok {
+		return Case{}, false
 	}
-	return Case{}, false
+	return catalog[i], true
+}
+
+func RequiresFreshClientSession(id string) bool {
+	c, ok := lookupRegistered(id)
+	return ok && c.Definition.FreshClientSession
+}
+
+func Lookup(id string) (Case, bool) {
+	c, ok := lookupRegistered(id)
+	if !ok {
+		return Case{}, false
+	}
+	return cloneCase(c), true
 }
 
 func Definitions() []CaseDefinition {
-	definitions := make([]CaseDefinition, len(embeddedCatalog))
-	for i, testCase := range embeddedCatalog {
+	catalog := embeddedCatalog()
+	definitions := make([]CaseDefinition, len(catalog))
+	for i, testCase := range catalog {
 		definitions[i] = cloneDefinition(testCase.Definition)
 	}
 	return definitions

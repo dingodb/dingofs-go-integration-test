@@ -1,0 +1,12 @@
+version: 4
+profile_files: [../../../profiles/client-cache-modes.yaml]
+environment_profiles_file: ../../../profiles/multi-reader-client-configs.yaml
+suites:
+  integration:
+    coverage: all
+    cases: [data.multi_reader_visibility]
+run:
+  output: output/multi-reader-visibility
+  timeout: 30m
+  seed: 1
+  jobs: 2

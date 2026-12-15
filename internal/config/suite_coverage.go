@@ -11,14 +11,40 @@ import (
 	"strings"
 )
 
-// RenderSuiteCoverageMarkdown lists declared selections before environment binding.
+// FormalSuiteEnvironment returns the checked-in environment used to resolve the
+// repository coverage inventory and export an acceptance batch.
+func FormalSuiteEnvironment(source string) string {
+	name := "40-dingostore.yaml"
+	if strings.Contains(filepath.ToSlash(source), "/attached/") {
+		name = "16-tikv.yaml"
+	} else if filepath.Base(source) == "16-tikv.yaml" {
+		name = "16-tikv-managed.yaml"
+	} else if filepath.Base(source) == "cache-capacity.yaml" || filepath.Base(source) == "cache-capacity-topology.yaml" {
+		name = "40-dingostore-capacity-local.yaml"
+	} else if filepath.Base(source) == "filesystem-management.yaml" || filepath.Base(source) == "filesystem-features.yaml" {
+		name = "40-dingostore-same-host.yaml"
+	}
+	return filepath.ToSlash(filepath.Join("configs", "environments", name))
+}
+
+// FormalSuiteFiles excludes hidden archives, including archives placed directly
+// under a mode directory. filepath.Glob alone also matches dotfiles.
+func FormalSuiteFiles(root string) ([]string, error) {
+	return filepath.Glob(filepath.Join(root, "configs", "suites", "[^.]*", "[^.]*.yaml"))
+}
+
+// RenderSuiteCoverageMarkdown lists v4 tasks after matching the reference environment.
 func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
-	files, err := filepath.Glob(filepath.Join(root, "configs", "suites", "*", "*.yaml"))
+	files, err := FormalSuiteFiles(root)
 	if err != nil {
 		return nil, err
 	}
 	if len(files) == 0 {
 		return nil, fmt.Errorf("no formal suites under %s", root)
+	}
+	matrix, err := newProfileCoverage(root)
+	if err != nil {
+		return nil, err
 	}
 	var overview, detail bytes.Buffer
 	selected := map[string][]string{}
@@ -29,13 +55,24 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 			return nil, err
 		}
 		var doc document
-		_, err = decodeDocument(f, &doc)
+		_, err = decodeDocumentAt(f, &doc, file)
 		f.Close()
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", file, err)
 		}
 		if doc.Version != 3 || len(doc.Groups) == 0 {
 			return nil, fmt.Errorf("%s: version 3 and at least one group required", file)
+		}
+		if doc.setupNames != nil {
+			resolved, err := ValidateFile(file, filepath.Join(root, FormalSuiteEnvironment(file)))
+			if err != nil {
+				return nil, err
+			}
+			for name, ids := range resolved.Required {
+				g := doc.Groups[name]
+				g.Cases = ids
+				doc.Groups[name] = g
+			}
 		}
 		if err := doc.validateSelectionReferences(); err != nil {
 			return nil, fmt.Errorf("%s: %w", file, err)
@@ -48,6 +85,11 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 		for _, name := range groupNames {
 			if !posix.SafeName(name) {
 				return nil, fmt.Errorf("%s: invalid group name %q", file, name)
+			}
+			if doc.setupNames != nil && len(doc.Groups[name].Cases) == 0 {
+				groups++
+				groupAnchors[name] = fmt.Sprintf("group-%d", groups)
+				continue
 			}
 			selectedCases, err := doc.groupCases(name)
 			if err != nil {
@@ -70,6 +112,9 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 			links := make([]string, 0, len(members))
 			count := 0
 			for _, group := range members {
+				if err := matrix.record(doc.Groups[group], groupCases[group], label, name, anchor); err != nil {
+					return nil, err
+				}
 				count += len(groupCases[group])
 				links = append(links, fmt.Sprintf("[%s](#%s)", group, groupAnchors[group]))
 			}
@@ -121,8 +166,8 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 
 	var out bytes.Buffer
 	out.WriteString("# 正式 Suite 覆盖清单\n\n")
-	out.WriteString("> 本清单由配置自动生成。更新用 `go run ./cmd/dingofs-test-runner-suite-doc`，校验用 `go run ./cmd/dingofs-test-runner-suite-doc --check`。\n\n")
-	out.WriteString("按测试目标选择入口，见[套件选择指南](../suite-selection.md)。按用例 ID 查所属 Group，见[Case 覆盖索引](#case-覆盖索引)。\n\n")
+	out.WriteString("> 本清单由配置自动生成。v4 矩阵按正式参考环境筛选缓存路径。更新用 `go run ./cmd/dingofs-test-runner-suite-doc`，校验用 `go run ./cmd/dingofs-test-runner-suite-doc --check`。\n\n")
+	out.WriteString("按预设查适用用例，见[客户端预设与 Case 覆盖矩阵](#客户端预设与-case-覆盖矩阵)。按测试目标选择入口，见[套件选择指南](../suite-selection.md)。按用例 ID 查所属 Group，见[Case 覆盖索引](#case-覆盖索引)。\n\n")
 	fmt.Fprintf(&out, "%d 份配置定义了 %d 个 Suite 和 %d 个 Group。按每个 Group 计一次，共 %d 个用例实例，选用了 %d 个不同 Case（共注册 %d 个）。\n\n", len(files), suites, groups, instances, len(selected), len(definitions))
 	if unselected.Len() > 0 {
 		fmt.Fprintf(&out, "**未被正式 Group 选用的 Case（%d）**\n\n", len(definitions)-len(selected))
@@ -133,6 +178,7 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 	out.WriteString("\n## Suite 总览\n\n选择 Suite 名称可查看成员 Group。同一 Case 被两个 Group 选用，在该 Suite 中计为两个实例。\n\n")
 	out.WriteString("| 配置文件 | Suite | Group 数 | 用例实例数 |\n| --- | --- | ---: | ---: |\n")
 	out.Write(overview.Bytes())
+	matrix.render(&out)
 	out.WriteString("\n## Group 明细\n\n客户端角色与 Profile 来自 Group 声明。用 `validate --environment` 校验配置，用 `plan` 检查现场资源和挂载条件。\n")
 	out.Write(detail.Bytes())
 	out.WriteString("\n## Case 覆盖索引\n\n| Case | 正式 Group 是否选用 | Group |\n| --- | --- | --- |\n")

@@ -17,8 +17,8 @@ environment:
 
 ```bash
 ./bin/dingofs-test-runner validate --config examples/dynamic-client-ports/suite.yaml --environment examples/dynamic-client-ports/environment.yaml
-./bin/dingofs-test-runner plan --config examples/dynamic-client-ports/suite.yaml --environment examples/dynamic-client-ports/environment.yaml --suite parallel
-./bin/dingofs-test-runner run --config examples/dynamic-client-ports/suite.yaml --environment examples/dynamic-client-ports/environment.yaml --suite parallel
+./bin/dingofs-test-runner plan --config examples/dynamic-client-ports/suite.yaml --environment examples/dynamic-client-ports/environment.yaml --suite integration
+./bin/dingofs-test-runner run --config examples/dynamic-client-ports/suite.yaml --environment examples/dynamic-client-ports/environment.yaml --suite integration
 ```
 
 运行前替换示例资源，设置共享 `DINGOFS_ENV_LOCK_DIR`。这些命令不是现场验收结果。

@@ -2,6 +2,7 @@ package cases
 
 import (
 	"context"
+	"dingofs-test/internal/steptrace"
 	"errors"
 	"fmt"
 	"strings"
@@ -56,59 +57,103 @@ func ioPatternRoundtrip(ctx context.Context, c *CaseContext, name string, size i
 }
 
 func BlockSizeIntegrityMatrix(ctx context.Context, c *CaseContext) error {
+	run := blockSizeWorkflow(c)
 	sizes, err := parseIOMatrixSizes(c.paramString("block_sizes", "4KiB,128KiB,4MiB,16MiB,64MiB"))
 	if err != nil {
 		return err
 	}
-	all := true
-	var first string
-	for i, size := range sizes {
-		result, e := ioPatternRoundtrip(ctx, c, fmt.Sprintf("block-%d", i), size, "sequential")
-		if e != nil {
-			return e
-		}
-		all = all && result.matches(size)
-		if i == 0 {
-			first = result.expectedSHA256
+	var result error
+	for range sizes {
+		err := run(ctx, StepDefinition{Operation: "按指定尺寸写入并核对摘要"})
+		result = errors.Join(result, err)
+		if err != nil && !steptrace.CanContinue(err) {
+			return result
 		}
 	}
-	again, e := ioPatternRoundtrip(ctx, c, "block-repeat", sizes[0], "sequential")
-	if e != nil {
-		return e
+	return errors.Join(result, run(ctx, StepDefinition{Operation: "重复首个尺寸并比较摘要"}))
+}
+
+func blockSizeWorkflow(c *CaseContext) workflowRun {
+	sizes, parseErr := parseIOMatrixSizes(c.paramString("block_sizes", "4KiB,128KiB,4MiB,16MiB,64MiB"))
+	index := 0
+	allMatched := true
+	var firstDigest string
+	return func(ctx context.Context, step StepDefinition) error {
+		if parseErr != nil {
+			return parseErr
+		}
+		if step.Operation == "重复首个尺寸并比较摘要" {
+			result, err := ioPatternRoundtrip(ctx, c, "block-repeat", sizes[0], "sequential")
+			if err != nil {
+				return err
+			}
+			return c.Checks.Bool("repeatable", true, result.matches(sizes[0]) && result.expectedSHA256 == firstDigest)
+		}
+		if index >= len(sizes) {
+			return fmt.Errorf("missing block size for matrix step %d", index+1)
+		}
+		size := sizes[index]
+		result, err := ioPatternRoundtrip(ctx, c, fmt.Sprintf("block-%d", index), size, "sequential")
+		if err != nil {
+			return err
+		}
+		if index == 0 {
+			firstDigest = result.expectedSHA256
+		}
+		allMatched = allMatched && result.matches(size)
+		index++
+		checkErr := c.Checks.Digest(fmt.Sprintf("digest/%d", size), result.expectedSHA256, result.actualSHA256, size, result.readSize)
+		if index == len(sizes) {
+			checkErr = errors.Join(checkErr, c.Checks.Bool("all-block-sizes", true, allMatched))
+		}
+		return steptrace.CompletedChecks(checkErr)
 	}
-	return errorsJoin(c.Checks.Bool("all-block-sizes", true, all), c.Checks.Bool("repeatable", true, again.matches(sizes[0]) && again.expectedSHA256 == first))
 }
 
 func RandomSequentialPatternMatrix(ctx context.Context, c *CaseContext) error {
-	sizeList, err := parseIOMatrixSizes(c.paramString("file_size", "4MiB"))
-	if err != nil || len(sizeList) != 1 {
-		return fmt.Errorf("invalid pattern file size")
+	run := randomPatternWorkflow(c)
+	first := run(ctx, StepDefinition{Operation: "写入并校验四种模式"})
+	if first != nil && !steptrace.CanContinue(first) {
+		return first
 	}
-	size := sizeList[0]
-	var checkErr error
-	verifyRead := func(name, pattern, key string) (string, error) {
-		result, err := ioPatternRoundtrip(ctx, c, name, size, pattern)
-		if err != nil {
-			return "", fmt.Errorf("%s: %w", key, err)
-		}
-		err = c.Checks.Digest(key, result.expectedSHA256, result.actualSHA256, size, result.readSize)
-		checkErr = errors.Join(checkErr, err)
-		return result.expectedSHA256, nil
-	}
+	return errors.Join(first, run(ctx, StepDefinition{Operation: "重复随机写入并校验"}))
+}
 
+func randomPatternWorkflow(c *CaseContext) workflowRun {
 	var firstRandom string
-	for i, pattern := range ioMatrixPatterns {
-		digest, err := verifyRead(fmt.Sprintf("pattern-%d", i), pattern, "client2/"+pattern)
+	return func(ctx context.Context, step StepDefinition) error {
+		var checkErr error
+		sizeList, err := parseIOMatrixSizes(c.paramString("file_size", "4MiB"))
+		if err != nil || len(sizeList) != 1 {
+			return fmt.Errorf("invalid pattern file size")
+		}
+		size := sizeList[0]
+		verifyRead := func(name, pattern, key string) (string, error) {
+			result, err := ioPatternRoundtrip(ctx, c, name, size, pattern)
+			if err != nil {
+				return "", fmt.Errorf("%s: %w", key, err)
+			}
+			err = c.Checks.Digest(key, result.expectedSHA256, result.actualSHA256, size, result.readSize)
+			checkErr = errors.Join(checkErr, err)
+			return result.expectedSHA256, nil
+		}
+
+		if step.Operation == "写入并校验四种模式" {
+			for i, pattern := range ioMatrixPatterns {
+				digest, err := verifyRead(fmt.Sprintf("pattern-%d", i), pattern, "client2/"+pattern)
+				if err != nil {
+					return errors.Join(checkErr, err)
+				}
+				if pattern == "random" {
+					firstRandom = digest
+				}
+			}
+			return steptrace.CompletedChecks(checkErr)
+		}
+		repeated, err := verifyRead("pattern-repeat", "random", "client2/random-repeat")
 		if err != nil {
 			return errors.Join(checkErr, err)
 		}
-		if pattern == "random" {
-			firstRandom = digest
-		}
+		return errors.Join(checkErr, c.Checks.Bool("repeatable", true, repeated == firstRandom))
 	}
-	repeated, err := verifyRead("pattern-repeat", "random", "client2/random-repeat")
-	if err != nil {
-		return errors.Join(checkErr, err)
-	}
-	return errors.Join(checkErr, c.Checks.Bool("repeatable", true, repeated == firstRandom))
 }

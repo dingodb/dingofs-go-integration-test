@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"time"
 
 	"dingofs-test/internal/report"
 )
@@ -81,6 +83,19 @@ func recordHeldDiagnostic(c *CaseContext, phase string, actual, v1, v2 []byte) {
 }
 
 func WriteDuringReadConsistency(ctx context.Context, c *CaseContext) error {
+	return writeDuringReadPhases(ctx, c, directDataPhases(ctx))
+}
+func writeDuringReadPhases(_ context.Context, c *CaseContext, begin workflowBegin) error {
+	return runOverwriteReopen(c, true, begin)
+}
+func WriteDuringReadReopenOnly(ctx context.Context, c *CaseContext) error {
+	return runOverwriteReopen(c, false, directDataPhases(ctx))
+}
+func runOverwriteReopen(c *CaseContext, readOld bool, begin workflowBegin) (result error) {
+	ctx, err := begin("打开并读取旧版本")
+	if err != nil {
+		return err
+	}
 	h, err := heldClient(c.Reader)
 	if err != nil {
 		return err
@@ -103,37 +118,78 @@ func WriteDuringReadConsistency(ctx context.Context, c *CaseContext) error {
 	opened := true
 	defer func() {
 		if opened {
-			_, _ = h.CloseHeld(context.WithoutCancel(ctx))
+			closed, closeErr := h.CloseHeld(context.WithoutCancel(ctx))
+			result = errors.Join(result, operation("release held file", closed, closeErr))
 		}
 	}()
 	first, rr, err := h.ReadHeldAt(ctx, 0, 64<<10)
 	if err = operation("read first", rr, err); err != nil {
 		return err
 	}
+	if c.ConsistencyContract == "final-consistency" {
+		if err := c.Checks.Content("v1-prefix-content", v1[:min(len(v1), 64<<10)], first); err != nil {
+			return err
+		}
+	}
+	ctx, err = begin("覆盖写入新版本")
+	if err != nil {
+		return err
+	}
 	r, err = c.Client.WriteFile(ctx, name, v2)
+	published := time.Now()
 	if err = operation("publish v2", r, err); err != nil {
 		return err
 	}
 	if c.ConsistencyContract == "final-consistency" {
-		if err := finalConsistencyBarrier(ctx, c, "held-rewrite"); err != nil {
+		if err := c.Checks.Length("overwrite-length", int64(len(v2)), r.Bytes); err != nil {
 			return err
 		}
-		held, err := readWholeHeld(ctx, h, int(sz))
+		windowOperation := "等待观察窗口并重新打开"
+		if readOld {
+			windowOperation = "观察覆盖后的旧句柄"
+		}
+		ctx, err = begin(windowOperation)
 		if err != nil {
 			return err
 		}
-		recordHeldDiagnostic(c, "held-fd-diagnostic", held, v1, v2)
+		if err := finalConsistencyBarrierAt(ctx, c, "held-rewrite", published); err != nil {
+			return err
+		}
+		if readOld {
+			held, err := readWholeHeld(ctx, h, int(sz))
+			if err != nil {
+				return err
+			}
+			recordHeldDiagnostic(c, "held-fd-diagnostic", held, v1, v2)
+			if err = c.Checks.Bool("held-read", true, true); err != nil {
+				return err
+			}
+			ctx, err = begin("关闭旧句柄并重新打开")
+			if err != nil {
+				return err
+			}
+		}
 		r, err = h.CloseHeld(ctx)
 		if err = operation("close held before reopen", r, err); err != nil {
 			return err
 		}
 		opened = false
 		r, err = h.OpenHeld(ctx, name, false)
+		opened = err == nil && r.Errno == 0
+		if err == nil {
+			if err := c.Checks.Errno("reopened", 0, r.Errno); err != nil {
+				return err
+			}
+		}
 		if err = operation("reopen held", r, err); err != nil {
 			return err
 		}
-		opened = true
-		got, err := readWholeHeld(ctx, h, int(sz))
+		ctx, err = begin("通过新句柄校验新版")
+		if err != nil {
+			return err
+		}
+		// Include EOF in the length check, so trailing stale bytes fail it.
+		got, err := readWholeHeld(ctx, h, len(v2)+1)
 		if err != nil {
 			return err
 		}
@@ -153,6 +209,14 @@ func WriteDuringReadConsistency(ctx context.Context, c *CaseContext) error {
 }
 
 func RenameOpenFDPersistence(ctx context.Context, c *CaseContext) error {
+	return renameOpenFDPhases(ctx, c, directDataPhases(ctx))
+}
+func renameOpenFDPhases(ctx context.Context, c *CaseContext, begin workflowBegin) (result error) {
+	ctx, err := begin("记录打开句柄的初始状态")
+	if err != nil {
+		return err
+	}
+
 	h, err := heldClient(c.Client)
 	if err != nil {
 		return err
@@ -168,16 +232,33 @@ func RenameOpenFDPersistence(ctx context.Context, c *CaseContext) error {
 	if err = operation("open held", r, err); err != nil {
 		return err
 	}
-	defer h.CloseHeld(context.WithoutCancel(ctx))
+	defer func() {
+		closed, closeErr := h.CloseHeld(context.WithoutCancel(ctx))
+		result = errors.Join(result, operation("release held file", closed, closeErr))
+	}()
 	before, r, err := h.StatHeld(ctx)
 	if err = operation("stat held", r, err); err != nil {
+		return err
+	}
+	if err = c.Checks.Length("original-size", int64(len(data)), before.Size); err != nil {
+		return err
+	}
+	ctx, err = begin("改名并保留原句柄")
+	if err != nil {
 		return err
 	}
 	r, err = c.WriterMetadata.Rename(ctx, name, moved)
 	if err = operation("rename", r, err); err != nil {
 		return err
 	}
-	got, err := readWholeHeld(ctx, h, len(data))
+	if err = c.Checks.Errno("renamed", 0, r.Errno); err != nil {
+		return err
+	}
+	ctx, err = begin("通过原句柄核对内容和身份")
+	if err != nil {
+		return err
+	}
+	got, err := readWholeHeld(ctx, h, len(data)+1)
 	if err != nil {
 		return err
 	}
@@ -189,6 +270,14 @@ func RenameOpenFDPersistence(ctx context.Context, c *CaseContext) error {
 }
 
 func TruncateOpenFDVisibility(ctx context.Context, c *CaseContext) error {
+	return truncateOpenFDPhases(ctx, c, directDataPhases(ctx))
+}
+func truncateOpenFDPhases(ctx context.Context, c *CaseContext, begin workflowBegin) (result error) {
+	ctx, err := begin("发布文件并保留读句柄")
+	if err != nil {
+		return err
+	}
+
 	h, err := heldClient(c.Reader)
 	if err != nil {
 		return err
@@ -210,15 +299,33 @@ func TruncateOpenFDVisibility(ctx context.Context, c *CaseContext) error {
 	if err = operation("open held", r, err); err != nil {
 		return err
 	}
-	defer h.CloseHeld(context.WithoutCancel(ctx))
+	defer func() {
+		closed, closeErr := h.CloseHeld(context.WithoutCancel(ctx))
+		result = errors.Join(result, operation("release held file", closed, closeErr))
+	}()
+	if err = c.Checks.Errno("opened", 0, r.Errno); err != nil {
+		return err
+	}
+	ctx, err = begin("将文件截断至三字节")
+	if err != nil {
+		return err
+	}
 	r, err = m.Truncate(ctx, name, 3)
+	published := time.Now()
 	if err = operation("truncate", r, err); err != nil {
 		return err
 	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "held_fd_semantics"); barrierErr != nil {
+	if err = c.Checks.Errno("truncated", 0, r.Errno); err != nil {
+		return err
+	}
+	ctx, err = begin("从原句柄核对截断结果")
+	if err != nil {
+		return err
+	}
+	if barrierErr := finalConsistencyBarrierAt(ctx, c, "held_fd_semantics", published); barrierErr != nil {
 		return barrierErr
 	}
-	got, err := readWholeHeld(ctx, h, len(data))
+	got, err := readWholeHeld(ctx, h, len(data)+1)
 	if err != nil {
 		return err
 	}
@@ -230,6 +337,14 @@ func TruncateOpenFDVisibility(ctx context.Context, c *CaseContext) error {
 }
 
 func HardlinkOpenFDLifecycle(ctx context.Context, c *CaseContext) error {
+	return hardlinkOpenFDPhases(ctx, c, directDataPhases(ctx))
+}
+func hardlinkOpenFDPhases(ctx context.Context, c *CaseContext, begin workflowBegin) (result error) {
+	ctx, err := begin("发布文件并创建硬链接")
+	if err != nil {
+		return err
+	}
+
 	h, err := heldClient(c.Reader)
 	if err != nil {
 		return err
@@ -245,27 +360,58 @@ func HardlinkOpenFDLifecycle(ctx context.Context, c *CaseContext) error {
 		return err
 	}
 	r, err = l.Link(ctx, name, alias)
+	linkedAt := time.Now()
 	if err = operation("link", r, err); err != nil {
 		return err
 	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "held_fd_semantics"); barrierErr != nil {
+	if err = c.Checks.Errno("linked", 0, r.Errno); err != nil {
+		return err
+	}
+	ctx, err = begin("通过别名保留读句柄")
+	if err != nil {
+		return err
+	}
+	if barrierErr := finalConsistencyBarrierAt(ctx, c, "held_fd_semantics", linkedAt); barrierErr != nil {
 		return barrierErr
 	}
 	r, err = h.OpenHeld(ctx, alias, false)
 	if err = operation("open held", r, err); err != nil {
 		return err
 	}
-	defer h.CloseHeld(context.WithoutCancel(ctx))
-	for _, p := range []string{name, alias} {
-		r, err = c.Client.Remove(ctx, p)
-		if err = operation("unlink "+p, r, err); err != nil {
-			return err
-		}
+	defer func() {
+		closed, closeErr := h.CloseHeld(context.WithoutCancel(ctx))
+		result = errors.Join(result, operation("release held file", closed, closeErr))
+	}()
+	if err = c.Checks.Errno("opened", 0, r.Errno); err != nil {
+		return err
 	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "held_fd_semantics"); barrierErr != nil {
+	ctx, err = begin("删除原路径和硬链接")
+	if err != nil {
+		return err
+	}
+	r, err = c.Client.Remove(ctx, name)
+	if err = operation("unlink original", r, err); err != nil {
+		return err
+	}
+	if err = c.Checks.Errno("unlinked-original", 0, r.Errno); err != nil {
+		return err
+	}
+	r, err = c.Client.Remove(ctx, alias)
+	unlinkedAt := time.Now()
+	if err = operation("unlink alias", r, err); err != nil {
+		return err
+	}
+	if err = c.Checks.Errno("unlinked-alias", 0, r.Errno); err != nil {
+		return err
+	}
+	ctx, err = begin("删除后从原句柄读回数据")
+	if err != nil {
+		return err
+	}
+	if barrierErr := finalConsistencyBarrierAt(ctx, c, "held_fd_semantics", unlinkedAt); barrierErr != nil {
 		return barrierErr
 	}
-	got, err := readWholeHeld(ctx, h, len(data))
+	got, err := readWholeHeld(ctx, h, len(data)+1)
 	if err != nil {
 		return err
 	}

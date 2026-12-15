@@ -1,9 +1,5 @@
-# 职责：演示同一测试定义通过 Group 显式选择 Attached 或 Managed 客户端。
-# 非职责：不定义真实环境、不自动执行升级；环境和升级清单由外部文件提供。
-# 同一运行配置分别选择 Attached 或 Managed 测试。
-# 配合 --environment examples/existing-environment.yaml。
-# 选择 --suite existing-mount 或 --suite dynamic-mount。
-version: 3
+# 配合 examples/existing-environment.yaml，选择 attached 或 managed。
+version: 4
 profiles:
   local:
     cache_store: disk
@@ -11,21 +7,29 @@ profiles:
     enable_stage: false
     cache_group: ''
     vfs_data_writeback: false
-# Group 与 Environment 共用 client1 身份；profile 只用于 Managed。
-groups:
-  developer:
+environment_profiles:
+  attached:
     mode: attached
     clients:
       client1: {}
-    cases: [fs.smoke, data.overwrite]
-  regression:
+  managed:
     mode: managed
     clients:
-      client1: {profile: local}
-    cases: [fs.smoke, data.overwrite]
+      client1:
+        profile: local
 suites:
-  existing-mount: {groups: [developer]}
-  dynamic-mount: {groups: [regression]}
+  attached:
+    coverage_rules:
+      - profiles: [attached]
+        cases:
+          - fs.smoke
+          - data.overwrite
+  managed:
+    coverage_rules:
+      - profiles: [managed]
+        cases:
+          - fs.smoke
+          - data.overwrite
 run:
   output: /tmp/dingofs-test-results
   timeout: 5m

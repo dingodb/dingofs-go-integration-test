@@ -28,7 +28,7 @@ run: {output: ` + dir + `/out, timeout: 10s}
 	}
 	o := Options{ConfigPath: path, GroupName: "recovery"}
 	p, err := Plan(context.Background(), o)
-	if err != nil || len(p.Items) != 2 {
+	if err != nil || len(p.Items) != 2 || p.EnvironmentLock != nil || p.Preparation != nil || len(p.GroupResources) > 0 {
 		t.Fatalf("plan: %+v %v", p, err)
 	}
 	for _, item := range p.Items {
@@ -45,7 +45,7 @@ run: {output: ` + dir + `/out, timeout: 10s}
 			t.Fatal(c)
 		}
 	}
-	if r.Groups[0].PrepareCount != 0 || r.ExitCode() != 3 || r.SuiteComplete {
+	if r.Groups[0].PrepareCount != 0 || r.ExitCode() != 3 || r.SuiteComplete || r.EnvironmentLock != nil || r.Preparation != nil || r.Groups[0].Scheduling != nil {
 		t.Fatal(r)
 	}
 }

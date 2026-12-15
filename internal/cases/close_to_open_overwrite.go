@@ -12,6 +12,15 @@ import (
 // CloseToOpenOverwriteVisibility warms each prior version before checking the
 // first reader open after close-only and fsync+close publication on the same path.
 func CloseToOpenOverwriteVisibility(ctx context.Context, c *CaseContext) (err error) {
+	return closeToOpenOverwriteVisibilityPhases(ctx, c, directDataPhases(ctx))
+}
+
+func closeToOpenOverwriteVisibilityPhases(ctx context.Context, c *CaseContext, begin workflowBegin) (err error) {
+	var phaseErr error
+	ctx, phaseErr = begin("写入并预热原版本")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterSync == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, sync and metadata clients and checks required")
 	}
@@ -31,6 +40,18 @@ func CloseToOpenOverwriteVisibility(ctx context.Context, c *CaseContext) (err er
 	}()
 	var previous []byte
 	for generation := uint64(1); generation <= 3; generation++ {
+		if generation == 2 {
+			ctx, phaseErr = begin("关闭文件后核对覆盖版本")
+			if phaseErr != nil {
+				return phaseErr
+			}
+		}
+		if generation == 3 {
+			ctx, phaseErr = begin("同步关闭后核对覆盖版本")
+			if phaseErr != nil {
+				return phaseErr
+			}
+		}
 		data, e := check.Payload(c.Seed, "cto-overwrite", generation, 0, c.paramSize("version_size", 1<<20))
 		if e != nil {
 			return e

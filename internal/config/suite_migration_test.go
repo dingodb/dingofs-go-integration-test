@@ -7,14 +7,21 @@ import (
 	"testing"
 )
 
-func TestFortySuitesUseRemoteRuntimeClients(t *testing.T) {
+func TestManagedSuitesUseRemoteRuntimeClients(t *testing.T) {
 
 	seenGroups := map[string]bool{}
-	files, err := filepath.Glob(filepath.Join("..", "..", "configs", "suites", "managed", "*.yaml"))
+	files, err := FormalSuiteFiles("../..")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("suite files: %v %v", files, err)
 	}
 	for _, file := range files {
+		if filepath.Base(filepath.Dir(file)) != "managed" {
+			continue
+		}
+		portMin, portMax := 12000, 12100
+		if filepath.Base(file) == "16-tikv.yaml" {
+			portMin, portMax = 51400, 51428
+		}
 		data, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
@@ -37,7 +44,7 @@ func TestFortySuitesUseRemoteRuntimeClients(t *testing.T) {
 				}
 				seenGroups[key] = true
 				for _, client := range group.Clients {
-					if client.ID == "" || client.Host == "" || client.HostName == "" || client.DummyServerPort != 0 || len(client.PortRange) != 2 || client.PortRange[0] != 12000 || client.PortRange[1] != 12100 {
+					if client.ID == "" || client.Host == "" || client.HostName == "" || client.DummyServerPort != 0 || len(client.PortRange) != 2 || client.PortRange[0] != portMin || client.PortRange[1] != portMax {
 						t.Errorf("%s: expected remote runtime client with pooled port: %+v", key, client)
 					}
 				}
@@ -47,7 +54,7 @@ func TestFortySuitesUseRemoteRuntimeClients(t *testing.T) {
 }
 
 func TestCheckedInSuitesSelectEveryRequiredCase(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("..", "..", "configs", "suites", "*", "*.yaml"))
+	files, err := FormalSuiteFiles("../..")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("find suite files: %v, files=%v", err, files)
 	}

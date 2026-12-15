@@ -4,7 +4,7 @@
 
 ## 两个客户端怎样跑三条 Case
 
-跨客户端一致性套件中的 `writer-reader-baseline` 使用两个 Managed 客户端。下面选取其中的重命名、截断和追加写三条 Case，按串行执行展示。Runner 在组开始时准备好两个挂载。每条 Case 都由 `client1` 修改文件，再从 `client2` 的挂载检查变化。[套件配置](../configs/suites/managed/cross-client-consistency.yaml)
+跨客户端一致性套件中的 `integration--dual.no-cache.stage-on` 使用两个 Managed 客户端。下面选取其中的重命名、截断和追加写三条 Case，按串行执行展示。Runner 在组开始时准备好两个挂载。每条 Case 都由 `client1` 修改文件，再从 `client2` 的挂载检查变化。[套件配置](../configs/suites/managed/consistency.yaml)
 
 ```mermaid
 sequenceDiagram
@@ -31,7 +31,7 @@ sequenceDiagram
 
 ## 哪些资源共享，哪些按 Case 分开
 
-Group 描述测试计划，包括角色、Profile 和用例列表。每执行一次 Group，Runner 都会分配新的 `SessionID`。即使再次运行同名的 `writer-reader-baseline`，也会建立新会话，独立记录这一轮的资源。[Group 执行入口](../internal/runner/group_run.go)
+Group 描述测试计划，包括角色、Profile 和用例列表。每执行一次 Group，Runner 都会分配新的 `SessionID`。即使再次运行同名的 `integration--dual.no-cache.stage-on`，也会建立新会话，独立记录这一轮的资源。[Group 执行入口](../internal/runner/group_run.go)
 
 假设这次运行的 `RunID` 为 `R1`，客户端会话的 `SessionID` 为 `S1`。下表中的短 ID 仅用于示意，目录采用同机、默认测试根目录的写法。
 

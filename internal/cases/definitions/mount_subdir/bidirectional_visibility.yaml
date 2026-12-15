@@ -1,32 +1,40 @@
-version: 1
+version: 2
 id: mount_subdir.bidirectional_visibility
 name: 子目录挂载双向可见性
 description: 全量挂载与子目录挂载之间的变更允许在 10 秒内收敛。每次写入、覆盖或删除成功返回后分别计时，在各自的 10 秒边界从另一挂载核验结果。
 category: data-consistency
 run_level: regression
-tags: [multi-client, subdir-mount, visibility]
 parameters: {subdir: scope, version_size: 4KiB}
 steps:
   - id: forward
-    description: 全量挂载创建文件并在后续覆盖其内容。子目录挂载在两次操作各自的观察边界读取同一路径，内容须分别与首次写入和覆盖写入的数据完全一致。
+    operation: 从全量挂载写入并在子目录读取
+    description: 全量挂载创建文件，子目录挂载在观察边界读取完整内容。
     checks:
       - expect: 完整挂载端创建文件成功。
         id: full-created
       - expect: 子目录挂载端读到完整挂载端写入的全部内容。
         id: sub-read
-      - expect: 完整挂载端覆盖文件成功。
-        id: full-overwrite
-      - expect: 子目录挂载端读回的内容与覆盖后的数据一致。
-        id: sub-overwrite-read
   - id: reverse
-    description: 子目录挂载创建另一个文件。全量挂载在创建后的观察边界须读到完整写入内容，在子目录挂载删除该文件后的观察边界读取原路径须返回 ENOENT。
+    operation: 从子目录写入并在全量挂载读取
+    description: 子目录挂载写入文件，全量挂载在观察边界读取完整内容。
     checks:
       - expect: 子目录挂载端创建文件成功。
         id: sub-created
       - expect: 完整挂载端读到子目录挂载端写入的全部内容。
         id: full-read
+  - id: overwrite
+    operation: 从全量挂载覆盖并在子目录读取
+    description: 全量挂载覆盖首个文件，子目录挂载在观察边界读取新内容。
+    checks:
+      - expect: 完整挂载端覆盖文件成功。
+        id: full-overwrite
+      - expect: 子目录挂载端读回的内容与覆盖后的数据一致。
+        id: sub-overwrite-read
+  - id: remove
+    operation: 从子目录删除并在全量挂载确认
+    description: 子目录挂载删除第二个文件，全量挂载在观察边界确认原路径返回 ENOENT。
+    checks:
       - expect: 子目录挂载端删除文件成功。
         id: sub-removed
       - expect: 完整挂载端访问相应路径时返回 ENOENT。
         id: full-absent
-limitations: [不覆盖并发冲突。]

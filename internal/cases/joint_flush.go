@@ -20,16 +20,16 @@ func serverFlushQuiet(requested time.Duration, model string) time.Duration {
 
 // Prepare before the data write; finish after its first content read and before
 // remount introduces ownership-marker and health-probe writes.
-func beginJointFlush(ctx context.Context, c *CaseContext, size uint64) func() error {
+func beginJointFlush(ctx context.Context, c *CaseContext, size uint64) func(context.Context) error {
 	if c.ServerFlush == nil {
 		c.ServerFlush = &cachegroup.FlushEvidence{}
 	}
 	evidence := c.ServerFlush
 	evidence.Status, evidence.ExpectedBytes = "INCONCLUSIVE", size
 	observer, ok := c.CacheControl.(cachegroup.FlushController)
-	unavailable := func(reason string) func() error {
+	unavailable := func(reason string) func(context.Context) error {
 		evidence.Reason = reason
-		return func() error { return &InconclusiveError{Reason: reason} }
+		return func(context.Context) error { return &InconclusiveError{Reason: reason} }
 	}
 	if !ok {
 		return unavailable("server upload-completion metric not available; backend flush not proven")
@@ -54,10 +54,13 @@ func beginJointFlush(ctx context.Context, c *CaseContext, size uint64) func() er
 		return unavailable(err.Error())
 	}
 	initial := cachegroup.EvaluateFlush(first, before, size)
-	if initial.Status == "INCONCLUSIVE" || initial.Status == "FAIL" || !before.Drained() || before.SuccessBytes != first.SuccessBytes || before.SuccessRequests != first.SuccessRequests {
+	if initial.Status == "INCONCLUSIVE" || initial.Status == "FAIL" {
+		return unavailable(initial.Reason)
+	}
+	if !before.Drained() || before.SuccessBytes != first.SuccessBytes || before.SuccessRequests != first.SuccessRequests {
 		return unavailable("server upload baseline not quiet, empty or identity-stable")
 	}
-	return func() error {
+	return func(ctx context.Context) error {
 		wait, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
 		if before.UploadModel == "reactor-stage" {

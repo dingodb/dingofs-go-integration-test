@@ -1,0 +1,91 @@
+version: 2
+id: cache.joint_remote_writeback_pending_restart
+name: 远端写回待上传时重启与重放
+description: 观察到暂存但尚未成功上传后中断独占成员，验证重启后的上传状态与新挂载读取。
+category: cache
+run_level: regression
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: ownership
+    actor: client1
+    operation: 验证成员与缓存组绑定
+    description: 确认独占成员在线且客户端实际绑定本批次的缓存组。
+    checks:
+      - expect: "仅有 member1 且在线。"
+        id: initial-online
+      - expect: "渲染的缓存组与控制器拥有的组相同且非空。"
+        id: group-binding
+  - id: write
+    actor: client1
+    after: ownership
+    operation: 写入并验证缓存路径
+    description: 按固定种子生成完整版本，采集写入前后的路径计数。
+    checks:
+      - expect: "写入字节数等于载荷长度。"
+        id: write-complete
+      - expect: "远端暂存字节覆盖载荷，本地暂存、本地缓存写入、远端填充和客户端对象 PUT 均无增量。"
+        id: write-path
+  - id: fault
+    actor: member1
+    after: write
+    operation: 确认上传阶段并停止成员
+    description: 注入前复核阶段，错过窗口时跳过故障。停止独占成员并解除锁。
+    checks:
+      - expect: "观察到暂存但尚未成功上传，采样身份与基线一致。"
+        id: fault-window
+      - expect: "成员离线。"
+        id: offline
+      - expect: "成员已解锁。"
+        id: unlocked
+  - id: restart
+    actor: member1
+    after: fault
+    operation: 重启并确认成员在线
+    description: 恢复同一缓存成员。
+    checks:
+      - expect: "唯一成员 member1 已恢复在线。"
+        id: restarted-online
+  - id: recovery
+    actor: member1
+    after: restart
+    operation: 核对新进程和上传状态
+    description: 在重挂产生其他写入前检查新进程内的上传计数。
+    checks:
+      - expect: "同一成员进程已更换，连续两次确认无错误、暂存清空且重放上传覆盖载荷。"
+        id: recovery-state
+  - id: remount
+    actor: client1
+    after: recovery
+    operation: 重新挂载缓存客户端
+    description: 重新挂载同一文件系统，核实新客户端进程和缓存组。
+    checks:
+      - expect: "重挂成功且可以访问文件和缓存指标。"
+        id: remounted
+  - id: initial-read
+    actor: client1
+    after: remount
+    operation: 直接读取初始载荷
+    description: 用新挂载直接读出故障前的载荷。
+    checks:
+      - expect: "读操作报告的长度与实收一致，全部字节与预期版本相同。"
+        id: initial-read-content
+      - expect: "远程读取字节增加，本地加载与客户端对象 GET 均无增量。"
+        id: initial-read-path
+  - id: read
+    actor: client1
+    after: initial-read
+    operation: 再次直接读取并核验缓存路径
+    description: 复读故障前的文件，检查内容与路径。
+    checks:
+      - expect: "读操作报告的长度与实收一致，全部字节与预期版本相同。"
+        id: read-content
+      - expect: "远程读取字节增加，本地加载与客户端对象 GET 均无增量。"
+        id: read-path
+  - id: cleanup
+    actor: client1
+    after: read
+    operation: 删除缓存用例文件
+    description: 删除测试文件并查询原路径。
+    checks:
+      - expect: "原路径不存在。"
+        id: deleted

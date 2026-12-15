@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Usage: run_client_cache_integration_ci.sh BINARY SHA256 CONFIG ENVIRONMENT OUTPUT TASK [baseline|diagnostic|all]
+# Usage: run_client_cache_integration_ci.sh BINARY SHA256 CONFIG ENVIRONMENT OUTPUT TASK [integration|diagnostics|full|recovery]
 set -euo pipefail
 umask 077
 if [[ $# -lt 6 || $# -gt 7 ]]; then
-  echo 'Usage: run_client_cache_integration_ci.sh BINARY SHA256 CONFIG ENVIRONMENT OUTPUT TASK [baseline|diagnostic|all]' >&2
+  echo 'Usage: run_client_cache_integration_ci.sh BINARY SHA256 CONFIG ENVIRONMENT OUTPUT TASK [integration|diagnostics|full|recovery]' >&2
   exit 2
 fi
 binary=$(realpath "$1")
@@ -12,9 +12,9 @@ config=$(realpath "$3")
 environment=$(realpath "$4")
 output=$5
 task=$6
-suite=${7:-baseline}
+suite=${7:-integration}
 : "${DINGOFS_ENV_LOCK_DIR:?Set the shared environment lock directory}"
-case "$suite" in baseline|diagnostic|all) ;; *) echo 'Invalid suite' >&2; exit 2;; esac
+case "$suite" in integration|diagnostics|full|recovery) ;; *) echo 'Invalid suite' >&2; exit 2;; esac
 # A new private directory prevents overwriting evidence from a prior task.
 mkdir -m 700 "$output"
 output=$(realpath "$output")
@@ -45,12 +45,12 @@ python3 - "$config" "$environment" "$output/results" "$suite" <<'PYCONFIG'
 import sys, yaml
 for path in sys.argv[1:3]:
     doc = yaml.safe_load(open(path))
-    if not isinstance(doc, dict) or any(k in doc for k in ('profile_files', 'environment_file')):
+    if not isinstance(doc, dict) or any(k in doc for k in ('profile_files', 'environment_file', 'environment_profiles_file')):
         raise SystemExit('CI entry requires self-contained config/environment (no file imports)')
 doc = yaml.safe_load(open(sys.argv[1]))
 doc.setdefault('run', {})['output'] = sys.argv[3]
-if sys.argv[4] in doc.get('suites', {}):
-    doc['suites'][sys.argv[4]]['output'] = sys.argv[3]
+if sys.argv[4] not in doc.get('suites', {}):
+    raise SystemExit('unknown CI suite')
 with open(sys.argv[1], 'w') as f:
     yaml.safe_dump(doc, f, sort_keys=False)
 PYCONFIG
@@ -60,12 +60,13 @@ set +e
 code=$?
 printf '%s\n' "$code" > "$output/validate.exit" || exit 2
 if [[ $code -eq 0 ]]; then
-  "$binary" plan "${args[@]}" --suite "$suite" --task-id "$task-plan" --lock-wait 0s > "$output/plan.json" 2> "$output/plan.stderr"
+  "$binary" plan --strict-coverage "${args[@]}" --suite "$suite" --task-id "$task-plan" --lock-wait 0s > "$output/plan.json" 2> "$output/plan.stderr"
   code=$?
   printf '%s\n' "$code" > "$output/plan.exit" || exit 2
 fi
 if [[ $code -eq 0 ]]; then
-  "$binary" run "${args[@]}" --suite "$suite" --task-id "$task" --lock-wait 0s > "$output/run.stdout" 2> "$output/run.stderr"
+  if [[ ${DINGOFS_ALLOW_PROCESS_FAULT:-0} == 1 ]]; then args+=(--allow-process-fault); fi
+  "$binary" run --strict-coverage "${args[@]}" --suite "$suite" --task-id "$task" --lock-wait 0s > "$output/run.stdout" 2> "$output/run.stderr"
   code=$?
   printf '%s\n' "$code" > "$output/run.exit" || exit 2
 fi

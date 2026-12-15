@@ -1,16 +1,40 @@
-version: 1
+version: 2
 id: data.hardlink_open_fd_lifecycle
 name: hardlink 与打开句柄生命周期
-description: 删除所有目录项后打开句柄仍保持 inode 数据可读。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: client2 通过硬链接打开文件。client1 删除两个目录项后满 10 秒，client2 仍应能通过原句柄读回原始数据。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr, dentry-namespace, open-fd]
-tags: [multi-client, held-fd, hardlink]
-parameters: {}
 steps:
-  - id: observe
-    description: 创建硬链接、打开句柄、删除两路径后读取。
+  - id: create-links
+    actor: client1
+    operation: 发布文件并创建硬链接
+    description: 创建 payload，写入已知内容，并为该文件创建硬链接 alias。
+    checks:
+      - expect: 创建硬链接成功。
+        id: linked
+  - id: open-alias
+    actor: client2
+    after: create-links
+    operation: 通过别名保留读句柄
+    description: 硬链接发布满观察窗口后打开 alias 并持有句柄。
+    checks:
+      - expect: 通过 alias 打开读句柄成功。
+        id: opened
+  - id: unlink-paths
+    actor: client1
+    after: open-alias
+    operation: 删除原路径和硬链接
+    description: 依次删除 payload 和 alias，读端继续持有已打开的句柄。
+    checks:
+      - expect: 删除原路径成功。
+        id: unlinked-original
+      - expect: 删除硬链接成功。
+        id: unlinked-alias
+  - id: verify-held
+    actor: client2
+    after: unlink-paths
+    operation: 删除后从原句柄读回数据
+    description: 删除操作满观察窗口后，通过原句柄读取并比对原始数据。
     checks:
       - expect: 从变更前保持打开的文件描述符读回的全部字节等于原始内容。
         id: held-content
-limitations: [不覆盖故障注入。]

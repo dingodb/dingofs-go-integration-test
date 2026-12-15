@@ -1,11 +1,13 @@
 package runner
 
 import (
+	"dingofs-test/internal/applicability"
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/control"
 	"dingofs-test/internal/environment"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -20,7 +22,7 @@ func caseNeedsFilesystemControl(c cases.Case) bool {
 
 // Inventory is not permission: even legacy YAML opt-ins require a per-run grant.
 // Apply to candidates as well as representative groups before any preparation.
-func authorizeFilesystemControl(cfg *environment.Config, allow bool) error {
+func authorizeFilesystemControl(cfg *environment.Config, allow, offline bool) error {
 	authorize := func(g *environment.GroupSpec) error {
 		needs := false
 		for _, id := range g.Cases {
@@ -38,12 +40,14 @@ func authorizeFilesystemControl(cfg *environment.Config, allow bool) error {
 		if g.Mode != "managed" || g.DingoBinary == "" {
 			return fmt.Errorf("group %s requires managed mode and dingo_binary", g.ID)
 		}
-		info, err := os.Stat(g.DingoBinary)
-		if err != nil {
-			return fmt.Errorf("group %s dingo_binary: %w", g.ID, err)
-		}
-		if !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
-			return fmt.Errorf("group %s dingo_binary must be an executable regular file", g.ID)
+		if !offline {
+			info, err := os.Stat(g.DingoBinary)
+			if err != nil {
+				return fmt.Errorf("group %s dingo_binary: %w", g.ID, err)
+			}
+			if !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+				return fmt.Errorf("group %s dingo_binary must be an executable regular file", g.ID)
+			}
 		}
 		if len(g.MDS) != 1 {
 			return fmt.Errorf("group %s filesystem management requires one MDS", g.ID)
@@ -79,4 +83,18 @@ func authorizeFilesystemControl(cfg *environment.Config, allow bool) error {
 		}
 	}
 	return nil
+}
+
+// Preview and execution inspect the same post-filter selection. A skipped
+// Attached crash case cannot trigger an authorization requirement.
+func processFaultCases(cfg environment.Config) []string {
+	var ids []string
+	for _, g := range cfg.Groups {
+		for _, id := range g.Cases {
+			if c, ok := cases.Lookup(id); ok && c.Execution.ProcessFault() && len(applicability.Missing(c, g)) == 0 && !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
 }

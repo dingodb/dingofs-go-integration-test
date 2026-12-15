@@ -45,3 +45,41 @@ func TestLocalDiskCacheReadPath(t *testing.T) {
 		})
 	}
 }
+
+func TestLocalDiskCacheAsyncFill(t *testing.T) {
+	before := localCaseMetrics(0, 196626, 0)
+	filled := localCaseMetrics(0, 262162, 0)
+	hit := localCaseMetrics(65536, 262162, 0)
+	for _, tc := range []struct {
+		name    string
+		samples [][]byte
+		want    cachepath.Status
+	}{
+		{"delayed fill then hit", [][]byte{before, filled, filled, filled, hit}, cachepath.Pass},
+		{"never filled", [][]byte{before, before, before, before, before}, cachepath.Fail},
+		{"remote traffic", [][]byte{localCaseMetrics(0, 262162, 1)}, cachepath.Fail},
+		{"load without fill", [][]byte{localCaseMetrics(65536, 196626, 0)}, cachepath.Fail},
+		{"counter reset", [][]byte{localCaseMetrics(0, 0, 0)}, cachepath.Inconclusive},
+		{"missing metrics", nil, cachepath.Inconclusive},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &cacheFixture{stats: append([][]byte{before, before, before, before, before}, tc.samples...)}
+			ledger, err := check.New(check.Spec{Required: []string{"write-complete", "write-no-remote-cache", "write-no-remote-stage", "first-length", "first-content", "first-cache-path", "second-length", "second-content", "second-cache-path", "deleted"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var first, second cachepath.LocalEvidence
+			err = LocalDiskCacheRead(context.Background(), &CaseContext{Client: f, Cache: f, Checks: ledger, Seed: 7, CacheQuietPeriod: time.Millisecond, BaselineLocalEvidence: &first, LocalEvidence: &second})
+			if first.Status != tc.want || len(f.stats) != 0 {
+				t.Fatalf("first=%+v unused=%d err=%v", first, len(f.stats), err)
+			}
+			if tc.want == cachepath.Pass {
+				if err != nil || ledger.Finish().Status != report.Pass || f.reads != 2 || first.CacheBytes != 65536 || second.LoadBytes != 65536 {
+					t.Fatalf("reads=%d first=%+v second=%+v err=%v", f.reads, first, second, err)
+				}
+			} else if err == nil || f.reads != 1 {
+				t.Fatalf("reads=%d err=%v", f.reads, err)
+			}
+		})
+	}
+}

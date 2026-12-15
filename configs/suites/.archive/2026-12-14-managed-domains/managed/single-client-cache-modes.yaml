@@ -1,0 +1,32 @@
+# 功能说明 · 在 11 种单端缓存模式下检查基础读写、缓存填充、命中、暂存和写回路径。
+# 通用用例遍历全部组合，缓存专项按实际参数匹配。远程写回必须覆盖 fill 开启和关闭两种配置。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+
+suites:
+  integration:
+    run_on_profiles: all
+    cases:
+    - fs.smoke
+    - data.overwrite
+    - cache.no_cache_read
+    - cache.local_disk_read
+    - cache.local_disk_writeback_read
+    - cache.local_stage_remote_fill_false_cto_read
+    - cache.local_stage_remote_fill_false_writeback_read
+    - cache.local_stage_remote_fill_true_cto_read
+    - cache.local_stage_remote_fill_true_writeback_read
+    - cache.remote_read_fill_false
+    - id: cache.remote_writeback_read
+      run_on_profiles: all
+      required_profiles: [remote-only-fill-false-writeback, remote-only-fill-true-writeback]
+    - id: cache.remote_read
+      run_on_profiles: [remote-only-fill-true-cto]
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 1

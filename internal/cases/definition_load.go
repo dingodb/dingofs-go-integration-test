@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"io/fs"
 	"reflect"
 	"regexp"
 	"strings"
@@ -15,40 +16,58 @@ var definitionID = regexp.MustCompile(`^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$`)
 var tokenID = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
 func ParseDefinition(name string, data []byte) (CaseDefinition, error) {
-	var node yaml.Node
-	if err := yaml.Unmarshal(data, &node); err != nil {
-		return CaseDefinition{}, fmt.Errorf("%s: parse yaml: %w", name, err)
-	}
-	if err := validateYAMLTree(&node); err != nil {
-		return CaseDefinition{}, fmt.Errorf("%s: %w", name, err)
-	}
-	if len(node.Content) != 1 {
-		return CaseDefinition{}, fmt.Errorf("%s: empty yaml document", name)
-	}
-	if err := validateYAMLType(node.Content[0], reflect.TypeOf(CaseDefinition{}), "definition"); err != nil {
-		return CaseDefinition{}, fmt.Errorf("%s: %w", name, err)
-	}
-	decoder := yaml.NewDecoder(bytes.NewReader(data))
-	decoder.KnownFields(true)
+	return parseDefinition(definitionFiles, name, data)
+}
+
+func parseDefinition(fsys fs.FS, name string, data []byte) (CaseDefinition, error) {
 	var d CaseDefinition
-	if err := decoder.Decode(&d); err != nil {
-		return CaseDefinition{}, fmt.Errorf("%s: decode definition: %w", name, err)
+	if err := decodeStrictYAML(name, data, &d); err != nil {
+		return CaseDefinition{}, err
 	}
-	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
-		if err == nil {
-			return CaseDefinition{}, fmt.Errorf("%s: multiple yaml documents are not allowed", name)
+	if d.Version == 2 {
+		var err error
+		d.Steps, err = expandSteps(fsys, d.Steps, "", "", 0, nil)
+		if err != nil {
+			return CaseDefinition{}, fmt.Errorf("%s: %w", name, err)
 		}
-		return CaseDefinition{}, fmt.Errorf("%s: decode trailing document: %w", name, err)
 	}
 	if err := ValidateDefinition(d); err != nil {
 		return CaseDefinition{}, fmt.Errorf("%s: %w", name, err)
 	}
-	_, err := validateParameters(d)
-	if err != nil {
-		return CaseDefinition{}, fmt.Errorf("%s: %w", name, err)
+	if d.Version == 1 {
+		if _, err := validateParameters(d); err != nil {
+			return CaseDefinition{}, fmt.Errorf("%s: %w", name, err)
+		}
 	}
 	return d, nil
+}
+
+func decodeStrictYAML(name string, data []byte, out any) error {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	var node yaml.Node
+	if err := decoder.Decode(&node); err != nil {
+		return fmt.Errorf("%s: parse yaml: %w", name, err)
+	}
+	if err := validateYAMLTree(&node); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	if len(node.Content) != 1 {
+		return fmt.Errorf("%s: empty yaml document", name)
+	}
+	if err := validateYAMLType(node.Content[0], reflect.TypeOf(out).Elem(), "definition"); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	if err := node.Decode(out); err != nil {
+		return fmt.Errorf("%s: decode definition: %w", name, err)
+	}
+	var extra yaml.Node
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("%s: multiple yaml documents are not allowed", name)
+		}
+		return fmt.Errorf("%s: decode trailing document: %w", name, err)
+	}
+	return nil
 }
 
 // Check the schema before decoding: yaml.v3 otherwise coerces floats to
@@ -149,8 +168,8 @@ func validateYAMLTree(node *yaml.Node) error {
 }
 
 func ValidateDefinition(d CaseDefinition) error {
-	if d.Version != 1 {
-		return fmt.Errorf("version must be 1")
+	if d.Version != 1 && d.Version != 2 {
+		return fmt.Errorf("version must be 1 or 2")
 	}
 	if !definitionID.MatchString(d.ID) {
 		return fmt.Errorf("invalid case id %q", d.ID)
@@ -187,6 +206,9 @@ func ValidateDefinition(d CaseDefinition) error {
 			return fmt.Errorf("invalid or duplicate step id %q", step.ID)
 		}
 		stepIDs[step.ID] = true
+		if d.Version == 1 && (step.Operation != "" || step.Include != "" || step.Generation != 0) {
+			return fmt.Errorf("step %q: executable steps require version 2", step.ID)
+		}
 		if step.Actor != "" && !tokenID.MatchString(step.Actor) {
 			return fmt.Errorf("step %q references unknown actor %q", step.ID, step.Actor)
 		}
@@ -203,6 +225,11 @@ func ValidateDefinition(d CaseDefinition) error {
 				return fmt.Errorf("empty or duplicate check %q", check)
 			}
 			checks[check] = true
+		}
+	}
+	if d.Version == 2 {
+		if err := validateExecutable(d); err != nil {
+			return err
 		}
 	}
 	for _, limitation := range d.Limitations {

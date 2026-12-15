@@ -1,0 +1,92 @@
+version: 4
+environment_profiles_file: ../../../profiles/16-tikv-managed-configs.yaml
+profile_files: [../../../profiles/16-tikv-managed-cache-modes.yaml]
+suites:
+  smoke:
+    coverage: baseline
+    cases: [cache.no_cache_read]
+  integration:
+    coverage: {specific: [cache-members]}
+    cases:
+    - {id: cache.remote_read, coverage: {specific: [remote-reader]}}
+    - {id: data.remote_cache_overwrite_visibility, coverage: {specific: [remote-writer-reader]}}
+    - {id: cache.local_disk_read, coverage: {specific: [local-disk-cache-cto]}}
+    - {id: cache.local_disk_writeback_read, coverage: {specific: [local-disk-cache-writeback]}}
+    - {id: cache.local_stage_remote_fill_false_cto_read, coverage: {specific: [local-stage-remote-fill-false-cto]}}
+    - {id: cache.local_stage_remote_fill_true_cto_read, coverage: {specific: [local-stage-remote-fill-true-cto]}}
+    - {id: cache.no_cache_read, coverage: baseline}
+    - {id: cache.remote_read_fill_false, coverage: {specific: [remote-only-fill-false-cto]}}
+    - {id: cache.joint_remote_fill_write_read, coverage: {specific: [joint-fill]}}
+    - {id: cache.joint_remote_lazy_fill_read, coverage: {specific: [joint-lazy]}}
+    - {id: cache.joint_remote_repeated_hit, coverage: {specific: [joint-fill]}}
+    - {id: cache.joint_remote_direct_read, coverage: {specific: [joint-fill]}}
+    - {id: cache.joint_remote_overwrite_refresh, coverage: {specific: [joint-fill]}}
+    - {id: cache.joint_remote_truncate_refresh, coverage: {specific: [joint-fill]}}
+    - {id: cache.joint_remote_rename_visibility, coverage: {specific: [joint-fill]}}
+    - {id: cache.joint_remote_delete_recreate, coverage: {specific: [joint-fill]}}
+    - cache_node.start_conf
+    - cache_node.member_list
+    - cache_node.member_weight
+    - cache_node.member_unlock
+    - cache_node.member_leave
+    - cache_node.member_delete
+    - cache_node.sigterm_restart
+    - cache_node.sigkill_restart
+    - {id: data.multi_reader_visibility, coverage: {specific: [three-clients]}}
+    - {id: metadata.permission_change_visibility, coverage: {specific: [three-clients]}}
+    - {id: metadata.three_client_convergence, coverage: {specific: [three-clients]}}
+    - {id: mount_subdir.bidirectional_visibility, coverage: {specific: [subdir-scope]}}
+    - {id: mount_subdir.nested_mapping, coverage: {specific: [subdir-nested]}}
+    - {id: mount_subdir.rename_boundary_visibility, coverage: {specific: [subdir-nested]}}
+    - {id: data.remote_shared_cache_overwrite_visibility, coverage: {specific: [remote-writer-reader]}}
+    - {id: meta.remote_cache_rename_overwrite_atomicity, coverage: {specific: [remote-writer-reader]}}
+  remote-cache:
+    coverage: {specific: [remote-reader]}
+    cases:
+    - cache.remote_read
+    - {id: data.remote_cache_overwrite_visibility, coverage: {specific: [remote-writer-reader]}}
+  client-cache:
+    coverage: {specific: [joint-fill]}
+    cases:
+    - {id: cache.local_disk_read, coverage: {specific: [local-disk-cache-cto]}}
+    - {id: cache.local_disk_writeback_read, coverage: {specific: [local-disk-cache-writeback]}}
+    - {id: cache.local_stage_remote_fill_false_cto_read, coverage: {specific: [local-stage-remote-fill-false-cto]}}
+    - {id: cache.local_stage_remote_fill_true_cto_read, coverage: {specific: [local-stage-remote-fill-true-cto]}}
+    - {id: cache.no_cache_read, coverage: baseline}
+    - {id: cache.remote_read_fill_false, coverage: {specific: [remote-only-fill-false-cto]}}
+    - cache.joint_remote_fill_write_read
+    - {id: cache.joint_remote_lazy_fill_read, coverage: {specific: [joint-lazy]}}
+    - cache.joint_remote_repeated_hit
+    - cache.joint_remote_direct_read
+    - cache.joint_remote_overwrite_refresh
+    - cache.joint_remote_truncate_refresh
+    - cache.joint_remote_rename_visibility
+    - cache.joint_remote_delete_recreate
+  member-lifecycle:
+    coverage: {specific: [cache-members]}
+    cases:
+    - cache_node.start_conf
+    - cache_node.member_list
+    - cache_node.member_weight
+    - cache_node.member_unlock
+    - cache_node.member_leave
+    - cache_node.member_delete
+    - cache_node.sigterm_restart
+    - cache_node.sigkill_restart
+  client-topology:
+    coverage: {specific: [three-clients]}
+    cases:
+    - data.multi_reader_visibility
+    - metadata.permission_change_visibility
+    - metadata.three_client_convergence
+    - {id: mount_subdir.bidirectional_visibility, coverage: {specific: [subdir-scope]}}
+    - {id: mount_subdir.nested_mapping, coverage: {specific: [subdir-nested]}}
+    - {id: mount_subdir.rename_boundary_visibility, coverage: {specific: [subdir-nested]}}
+    - {id: data.remote_shared_cache_overwrite_visibility, coverage: {specific: [remote-writer-reader]}}
+    - {id: meta.remote_cache_rename_overwrite_atomicity, coverage: {specific: [remote-writer-reader]}}
+run:
+  output: output/16-tikv-regression/managed
+  timeout: 150m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

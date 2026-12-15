@@ -11,9 +11,11 @@ import (
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/config"
 	"dingofs-test/internal/environment"
+	"dingofs-test/internal/evidence"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/preparation"
 	"dingofs-test/internal/report"
+	"dingofs-test/internal/steptrace"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -21,13 +23,31 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
 
 type Options struct {
+	// ResumeTasks narrows an already validated managed selection for the regression coordinator.
+	ResumeTasks                                                    []TaskRef
+	ExpectedDigest                                                 string
+	BeforeAcquire                                                  func(runID, output string) error
+	RunName, RunType, HistoryRoot                                  string
+	KeepReport                                                     bool
+	ExecutionID                                                    string
+	Batch, Batches                                                 int
+	SequenceSource                                                 report.ProfileSource
+	CommandArgs                                                    []string
+	ReportContext                                                  *report.Context
+	RequireSuite                                                   bool
+	Tag, EnvironmentProfile                                        string
+	ClientProfiles                                                 map[string]string
+	FailedFrom                                                     string
+	OnStep                                                         func(steptrace.Record)
 	FsyncExecution                                                 string // data.fsync_visibility only; empty selects operations.
 	RunFile                                                        string
+	AllowProcessFault, AllowDiskFixture, StrictCoverage            bool
 	AllowFilesystemControl                                         bool
 	TaskID                                                         string
 	LockWait                                                       time.Duration
@@ -38,9 +58,10 @@ type Options struct {
 	Mount, OutputDir, HelperPath, ConfigPath, GroupName, SuiteName string
 	Seed                                                           uint64
 	Timeout                                                        time.Duration
-	Describe                                                       bool
+	Describe, DryRun                                               bool
 	// OnRunDirectoryCreated is called before acquiring the environment lock, with the absolute output path.
 	OnRunDirectoryCreated func(runID, outputDir string)
+	OnRunNamed            func(name, executionID string)
 }
 
 func ID() string {
@@ -51,6 +72,26 @@ func ID() string {
 	return hex.EncodeToString(b[:])
 }
 func defaults(o Options) (Options, error) {
+	if o.RunName != "" && !report.ValidLabel(o.RunName) {
+		return o, fmt.Errorf("invalid --run-name: use 1-64 letters, digits, dots, underscores or hyphens, starting with a letter or digit (up to 96 bytes)")
+	}
+	if o.RunType != "" && !report.ValidRunType(o.RunType) {
+		return o, fmt.Errorf("invalid --run-type %q (dev, smoke, integration or fault); use --keep-report for indefinite retention", o.RunType)
+	}
+	for role, preset := range o.ClientProfiles {
+		if strings.TrimSpace(role) == "" || strings.TrimSpace(preset) == "" {
+			return o, fmt.Errorf("--client-profile requires a nonempty role and preset")
+		}
+	}
+	if o.hasSuiteFilters() && (o.SuiteName == "" || o.ConfigPath == "" || o.RunFile != "" || o.Mount != "") {
+		return o, fmt.Errorf("--tag, --environment-profile and --client-profile require one --config and --suite")
+	}
+	if o.RequireSuite && o.ConfigPath != "" && (o.SuiteName == "" || o.GroupName != "") {
+		return o, fmt.Errorf("configuration requires a named suite")
+	}
+	if o.StrictCoverage && (o.Mount != "" || o.GroupName != "" || o.FailedFrom != "" || o.CaseName != "" || o.hasSuiteFilters()) {
+		return o, fmt.Errorf("--strict-coverage requires a complete suite or run file")
+	}
 	if err := cases.ValidateFsyncExecution(o.FsyncExecution); err != nil {
 		return o, err
 	}
@@ -64,7 +105,7 @@ func defaults(o Options) (Options, error) {
 		o.Seed = 1
 	}
 	if o.OutputDir == "" {
-		o.OutputDir = "output"
+		o.OutputDir = config.DefaultOutputDir
 	}
 	if o.RunFile != "" && (o.Mount != "" || o.ConfigPath != "" || o.GroupName != "" || o.SuiteName != "" || o.CaseName != "") {
 		return o, fmt.Errorf("run file cannot be combined with mount/config/group/suite/case")
@@ -108,17 +149,31 @@ type Engine struct {
 
 func Run(ctx context.Context, o Options) (report.Report, error) { return (Engine{}).Run(ctx, o) }
 func selectionScope(o Options) (string, string) {
+	if o.ResumeTasks != nil {
+		return "regression-tasks", ""
+	}
+	if o.FailedFrom != "" {
+		return "failed-tasks", ""
+	}
 	if o.RunFile != "" {
 		return "run-file", ""
 	}
 	if o.GroupName != "" {
 		return "group", o.GroupName
 	}
-	if o.SuiteName != "" {
-		return "suite", ""
-	}
+	// The developer shortcut also accepts a plain POSIX directory. It never
+	// establishes full Suite coverage, even with the smoke selection.
 	if o.Mount != "" {
 		return "mount", ""
+	}
+	if o.SuiteName != "" {
+		if o.hasSuiteFilters() {
+			return "suite-filter", ""
+		}
+		if o.CaseName != "" {
+			return "suite-case", ""
+		}
+		return "suite", ""
 	}
 	return "", ""
 }
@@ -126,7 +181,7 @@ func configuration(o Options) (environment.Config, error) {
 	if o.RunFile != "" {
 		cfg, err := config.LoadRunFile(o.RunFile, o.EnvironmentPath)
 		if err == nil {
-			err = authorizeFilesystemControl(&cfg, o.AllowFilesystemControl)
+			err = authorizeFilesystemControl(&cfg, o.AllowFilesystemControl, o.DryRun)
 		}
 		if err == nil && o.Upgrade && cfg.Preparation == nil {
 			err = fmt.Errorf("--upgrade requires an environment preparation inventory and adapter")
@@ -134,58 +189,135 @@ func configuration(o Options) (environment.Config, error) {
 		return cfg, err
 	}
 	if o.ConfigPath != "" {
-		if o.Mount != "" || o.CaseName != "" {
-			return environment.Config{}, fmt.Errorf("--config cannot be combined with --mount or --case")
+		if o.Mount != "" || (o.CaseName != "" && o.SuiteName == "") {
+			return environment.Config{}, fmt.Errorf("--config requires a suite to filter by case and cannot be combined with --mount")
 		}
-		cfg, err := config.LoadSelectionEnvironmentFile(o.ConfigPath, o.GroupName, o.SuiteName, o.EnvironmentPath)
+		var match config.BatchFilter
+		if o.SuiteName != "" && (o.CaseName != "" || o.hasSuiteFilters()) {
+			match = o.matchesBatch
+		}
+		cfg, err := config.LoadScopedSelection(o.ConfigPath, o.GroupName, o.SuiteName, o.EnvironmentPath, match)
+		if err == nil && o.RequireSuite && cfg.ConfigVersion != 4 {
+			return cfg, fmt.Errorf("suite file requires version 4 with environment profiles and suites")
+		}
+		if err == nil && (o.CaseName != "" || o.hasSuiteFilters()) {
+			err = filterSuiteTasks(&cfg, o)
+		}
+
 		if err == nil {
-			err = authorizeFilesystemControl(&cfg, o.AllowFilesystemControl)
+			err = authorizeFilesystemControl(&cfg, o.AllowFilesystemControl, o.DryRun)
 		}
 		if err == nil && o.Upgrade && cfg.Preparation == nil {
 			err = fmt.Errorf("--upgrade requires an environment preparation inventory and adapter")
 		}
 		return cfg, err
 	}
-	if o.GroupName != "" || o.SuiteName != "" || o.EnvironmentPath != "" || o.Upgrade || o.AllowFilesystemControl {
-		return environment.Config{}, fmt.Errorf("group/suite/environment/upgrade/allow-filesystem-control requires --config")
+	if o.GroupName != "" || o.EnvironmentPath != "" || o.Upgrade || o.AllowFilesystemControl || o.AllowProcessFault || o.AllowDiskFixture {
+		return environment.Config{}, fmt.Errorf("group/environment/upgrade/control options require a configuration")
 	}
-	id := o.CaseName
-	if id == "" {
-		id = "fs.smoke"
+	ids := []string{"fs.smoke"}
+	switch {
+	case o.SuiteName == "smoke" && o.CaseName == "":
+		ids = append(ids, "data.overwrite")
+	case o.SuiteName != "":
+		return environment.Config{}, fmt.Errorf("--mount accepts --case ID or --suite smoke")
+	case o.CaseName != "":
+		ids[0] = o.CaseName
 	}
-	g := environment.GroupSpec{AllowNonDingoFS: true, ID: "attached", Mode: "attached", Clients: []environment.ClientSpec{{Role: "client1", Mount: o.Mount}}, Cases: []string{id}}
-	c, ok := cases.Lookup(id)
-	if !ok {
-		return environment.Config{}, fmt.Errorf("unknown case %q", id)
+	g := environment.GroupSpec{AllowNonDingoFS: true, ID: "attached", Mode: "attached", Clients: []environment.ClientSpec{{Role: "client1", Mount: o.Mount}}, Cases: ids}
+	for _, id := range ids {
+		c, ok := cases.Lookup(id)
+		if !ok {
+			return environment.Config{}, fmt.Errorf("unknown case %q", id)
+		}
+		if missing := applicability.Missing(c, g); len(missing) > 0 {
+			return environment.Config{}, fmt.Errorf("case %s requires %s; use a configured group", id, strings.Join(missing, ", "))
+		}
 	}
-	if missing := applicability.Missing(c, g); len(missing) > 0 {
-		return environment.Config{}, fmt.Errorf("case %s requires %s; use a configured group", id, strings.Join(missing, ", "))
+	return environment.Config{SuiteName: o.SuiteName, OutputDir: o.OutputDir, Seed: o.Seed, Groups: []environment.GroupSpec{g}, Required: map[string][]string{"attached": ids}}, nil
+}
+
+func setCaseSources(c *report.CaseResult, cfg environment.Config) {
+	c.SelectionSources = cfg.CaseSources(c.GroupID, c.ID)
+	if len(c.SelectionSources) > 0 {
+		c.Suite, c.EnvironmentProfile = c.SelectionSources[0].Suite, c.SelectionSources[0].EnvironmentProfile
 	}
-	return environment.Config{OutputDir: o.OutputDir, Seed: o.Seed, Groups: []environment.GroupSpec{g}, Required: map[string][]string{"attached": {id}}}, nil
 }
 
 func (engine Engine) Run(ctx context.Context, options Options) (r report.Report, runErr error) {
-	r = report.Report{SchemaVersion: 3, RunID: ID(), Environment: map[string]string{}}
+	ctx = withStepHook(ctx, options.OnStep)
+	r = report.Report{Context: options.ReportContext, StartedAt: time.Now().UTC(), StrictCoverage: options.StrictCoverage, SchemaVersion: 3, RunID: ID(), Environment: map[string]string{}}
+	var previous *report.Report
+	o := options
+	// Registered before the lease defer so final artifacts include lock release
+	// failures. A panic must leave the initial snapshot visibly unfinished.
+	defer func() {
+		if p := recover(); p != nil {
+			panic(p)
+		}
+		r.FinishedAt = time.Now().UTC()
+		r.AttachPrevious(previous)
+		r.Efficiency = r.ObservedEfficiency()
+		r.SuiteComplete = (r.SelectionScope == "suite" || r.SelectionScope == "run-file") && r.CoverageComplete()
+		if output := r.Environment["output"]; output != "" {
+			r.ReplayPlan = replayPlan(o, r)
+			if e := report.WriteFinal(output, &r); e != nil {
+				runErr = errors.Join(runErr, e)
+			}
+		}
+	}()
+	selectedCount := 0
+	beforeScheduling := true
 	fatal := func(err error) (report.Report, error) {
+		if beforeScheduling {
+			for i := 0; i < selectedCount; i++ {
+				c := &r.Cases[i]
+				if c.Status == report.Inconclusive && c.InstanceID == "" {
+					c.Status = unstartedStatus(err)
+					c.Errors = []string{err.Error()}
+				}
+			}
+			finishUnscheduledSteps(ctx, r.RunID, r.Cases[:selectedCount], err.Error())
+		}
 		r.Errors = append(r.Errors, err.Error())
 		r.Cancelled = errors.Is(ctx.Err(), context.Canceled)
-		if output := r.Environment["output"]; output != "" {
-			err = errors.Join(err, report.WriteJUnit(output, r), report.WriteArtifacts(output, r))
-		}
 		return r, err
+	}
+	if options.DryRun {
+		return fatal(fmt.Errorf("--dry-run requires plan"))
 	}
 	o, err := defaults(options)
 	if err != nil {
 		return fatal(err)
 	}
 	cfg, err := configuration(o)
+	if err == nil {
+		err = resolveSelection(&cfg, o)
+	}
 	if err != nil {
 		return fatal(err)
 	}
+	if !o.AllowDiskFixture && usesDiskFixture(cfg) {
+		return fatal(fmt.Errorf("dedicated disk fixtures require --allow-disk-fixture on this run"))
+	}
+	if !o.AllowProcessFault {
+		if ids := processFaultCases(cfg); len(ids) > 0 {
+			return fatal(fmt.Errorf("process fault cases %s require --allow-process-fault on this run", strings.Join(ids, ", ")))
+		}
+	}
 	o.Timeout = effectiveTimeout(o.Timeout, cfg.Timeout)
+	r.RunnerSHA256, err = runnerBinaryDigest()
+	if err != nil {
+		return fatal(err)
+	}
+	r.SelectionDigest, r.ParentRun = cfg.SelectionDigest, cfg.ParentRun
+	previous = cfg.PriorReport
+	r.RunInfo = executionInfo(o, cfg, r.RunID)
+	r.ProfileExclusions = cfg.ProfileExclusions
 	r.Seed = cfg.Seed
 	r.SuiteName = cfg.SuiteName
 	r.SelectionScope, r.SelectedGroup = selectionScope(o)
+	r.SuiteFilters = o.selectedSuiteFilters()
 	if cfg.EnvironmentSource.Path != "" {
 		r.EnvironmentSource = &report.ProfileSource{Path: cfg.EnvironmentSource.Path, SHA256: cfg.EnvironmentSource.SHA256}
 	}
@@ -210,6 +342,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	for _, g := range cfg.Groups {
 		for _, id := range g.Cases {
 			c := pendingCaseResult(id, g.ID, "not executed")
+			setCaseSources(&c, cfg)
 			c.EnvironmentMode = g.Mode
 			testCase, _ := cases.Lookup(id)
 			if missing := applicability.Missing(testCase, g); len(missing) > 0 {
@@ -221,9 +354,12 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 			r.Cases = append(r.Cases, c)
 		}
 	}
+	selectedCount = len(r.Cases)
 	for _, g := range cfg.Groups {
 		for _, id := range missingRequired(cfg, g) {
-			r.Cases = append(r.Cases, pendingCaseResult(id, g.ID, "required case not selected"))
+			c := pendingCaseResult(id, g.ID, "required case not selected")
+			setCaseSources(&c, cfg)
+			r.Cases = append(r.Cases, c)
 		}
 	}
 	if err = os.MkdirAll(base, 0700); err == nil {
@@ -233,10 +369,20 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		return fatal(err)
 	}
 	r.Environment["output"] = output
+	if err = r.NameRun(base); err != nil {
+		return fatal(err)
+	}
+	if o.BeforeAcquire != nil {
+		if err = o.BeforeAcquire(r.RunID, output); err != nil {
+			return fatal(err)
+		}
+	}
 	if o.OnRunDirectoryCreated != nil {
 		o.OnRunDirectoryCreated(r.RunID, output)
 	}
 	r.Environment["timeout"] = o.Timeout.String()
+	r.Environment["disk_fixture_authorized"] = fmt.Sprint(o.AllowDiskFixture)
+	r.Environment["process_fault_authorized"] = fmt.Sprint(o.AllowProcessFault)
 	r.Environment["filesystem_control_requested"] = fmt.Sprint(o.AllowFilesystemControl)
 	r.Environment["kind"] = cfg.Groups[0].Mode
 	if len(cfg.Groups[0].Clients) == 0 && len(cfg.Groups[0].CacheResources) > 0 {
@@ -245,8 +391,43 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	if engine.Kind != "" {
 		r.Environment["kind"] = engine.Kind
 	}
-	if err = report.WriteArtifacts(output, r); err != nil {
+	if err = r.WriteManifest(output); err != nil {
 		return fatal(err)
+	}
+	if err = archiveInputs(output, o, cfg, &r); err != nil {
+		return fatal(fmt.Errorf("save execution inputs: %w", err))
+	}
+	if err = report.WriteJSON(output, r); err != nil {
+		return fatal(err)
+	}
+	// Explicit custom output paths may belong to another application's workspace.
+	// Only the default layout owns the sibling by-name directory.
+	if common, e := filepath.Abs(config.DefaultOutputDir); e == nil && common == base {
+		if e = r.WriteAlias(filepath.Dir(base), output); e != nil && o.LockNotify != nil {
+			o.LockNotify(fmt.Sprintf("warning: cannot index run by name: %v", e))
+		}
+	}
+	if o.OnRunNamed != nil {
+		o.OnRunNamed(r.RunName, r.ExecutionID)
+	}
+	if gaps := missingSuiteCoverage(cfg, o.StrictCoverage); len(gaps) > 0 {
+		return fatal(errors.New(strings.Join(gaps, "\n")))
+	}
+	// Offsets refer to the full selection, including static skips.
+	offsets := make(map[string]int, len(cfg.Groups))
+	offset := 0
+	for _, g := range cfg.Groups {
+		offsets[g.ID] = offset
+		offset += len(g.Cases)
+	}
+	active, skipped := runnableGroups(cfg.Groups)
+	for _, g := range skipped {
+		r.Groups = append(r.Groups, report.GroupResult{GroupID: g.ID, SlotID: g.SlotID, State: "Skipped"})
+	}
+	cfg.Groups = active
+	if len(active) == 0 {
+		finishUnscheduledSteps(ctx, r.RunID, r.Cases[:selectedCount], "")
+		return r, nil
 	}
 	lease, err := acquireEnvironment(ctx, cfg, o, r.RunID, "run", output)
 	if err != nil {
@@ -264,11 +445,6 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 			r.SuiteComplete = false
 			runErr = errors.Join(runErr, closeErr)
 		}
-		if e := report.WriteArtifacts(output, r); e != nil {
-			r.Errors = append(r.Errors, e.Error())
-			r.SuiteComplete = false
-			runErr = errors.Join(runErr, e)
-		}
 		if panicked != nil {
 			panic(panicked)
 		}
@@ -285,7 +461,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		if e != nil {
 			return fatal(fmt.Errorf("environment preparation: %w", e))
 		}
-		if err = report.WriteArtifacts(output, r); err != nil {
+		if err = report.WriteJSON(output, r); err != nil {
 			return fatal(err)
 		}
 	}
@@ -312,13 +488,8 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 			probed[c.Spec.ID+"/"+c.Spec.SlotID] = c.Probed
 		}
 	}
-	offsets := make(map[string]int)
-	offset := 0
-	for _, g := range cfg.Groups {
-		offsets[g.ID] = offset
-		offset += len(g.Cases)
-	}
 	safeRelease = false
+	beforeScheduling = false
 	outcomes, peak := scheduleGroups(ctx, cfg.GroupJobs, tasks, func(groupCtx context.Context, g environment.GroupSpec) report.Report {
 		start := offsets[g.ID]
 		return engine.executeGroup(groupCtx, cfg, g, o, output, r.RunID, r.Cases[start:start+len(g.Cases)], manager, probed[g.ID+"/"+g.SlotID])
@@ -336,6 +507,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 			r.Groups = append(r.Groups, report.GroupResult{GroupID: g.ID, State: "Blocked", Errors: []string{outcome.BlockReason}, QueueDuration: outcome.QueueDuration, Scheduling: &scheduling})
 			for j := start; j < start+len(g.Cases); j++ {
 				if r.Cases[j].Status != report.Skip {
+					r.Cases[j].Status = unstartedStatus(ctx.Err())
 					r.Cases[j].Errors = []string{outcome.BlockReason}
 				}
 			}
@@ -349,11 +521,15 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 			partial.Groups[j].ExecutionEndOffset = outcome.ExecutionEndOffset
 		}
 		r.Groups = append(r.Groups, partial.Groups...)
+		for j := range partial.Cases {
+			setCaseSources(&partial.Cases[j], cfg)
+		}
 		copy(r.Cases[start:start+len(g.Cases)], partial.Cases)
 		r.Errors = append(r.Errors, partial.Errors...)
 		r.CleanupErrors = append(r.CleanupErrors, partial.CleanupErrors...)
 		r.CacheGroups = append(r.CacheGroups, partial.CacheGroups...)
 		r.AttachedMounts = append(r.AttachedMounts, partial.AttachedMounts...)
+		r.ClientConfigs = append(r.ClientConfigs, partial.ClientConfigs...)
 		for k, v := range partial.Environment {
 			r.Environment[k] = v
 		}
@@ -367,17 +543,21 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		r.EffectiveGroupsSHA256[g.ID] = fmt.Sprintf("%x", sha256.Sum256(groupBytes))
 	}
 
+	finishUnscheduledSteps(ctx, r.RunID, r.Cases[:selectedCount], "")
+	for i := range r.Cases {
+		c := &r.Cases[i]
+		if err := evidence.Verdict(r, *c); err != nil {
+			c.Errors = append(c.Errors, fmt.Sprintf("invalid execution evidence for %s: %v", c.Status, err))
+			c.Status = report.Error
+		}
+	}
+	if err := evidence.Resources(r); err != nil && len(r.CleanupErrors) == 0 && !slices.ContainsFunc(r.Groups, func(g report.GroupResult) bool { return g.State == "Quarantined" }) {
+		// An inconsistent inventory is not itself a failed cleanup operation.
+		r.Errors = append(r.Errors, "resource reconciliation: "+err.Error())
+	}
 	safeRelease = environmentReusable(r)
 	r.Cancelled = errors.Is(ctx.Err(), context.Canceled)
 	r.Diagnostics = r.SummarizeDiagnostics()
-	r.SuiteComplete = (r.SelectionScope == "suite" || r.SelectionScope == "run-file") && r.CoverageComplete()
-	if err = report.WriteJUnit(output, r); err != nil {
-		r.Errors = append(r.Errors, err.Error())
-		r.SuiteComplete = false
-	}
-	if err = report.WriteArtifacts(output, r); err != nil {
-		return fatal(err)
-	}
 	return r, nil
 }
 
@@ -409,9 +589,15 @@ func pendingCaseResult(id, groupID, reason string) report.CaseResult {
 	}
 	return result
 }
-func runCase(ctx context.Context, helper string, endpoint executor.RemoteEndpoint, spec executor.StartSpec, testCase cases.Case, seed uint64) (report.CaseResult, []executor.Event, error) {
+func runCase(ctx context.Context, helper string, endpoint executor.RemoteEndpoint, spec executor.StartSpec, testCase cases.Case, seed uint64) (result report.CaseResult, events []executor.Event, cleanup error) {
 	l, _ := check.New(testCase.Spec)
-	s, err := executor.StartOnEndpoint(ctx, helper, endpoint, spec)
+	ctx, journal, err := newStepJournal(ctx, spec, testCase, l)
+	dispatched := false
+	defer func() { journal.finish(ctx, &result, dispatched) }()
+	var s *executor.Supervisor
+	if err == nil {
+		s, err = executor.StartOnEndpoint(ctx, helper, endpoint, spec)
+	}
 	if err != nil {
 		r := l.Finish()
 		addCaseMetadata(&r, testCase)
@@ -428,11 +614,13 @@ func runCase(ctx context.Context, helper string, endpoint executor.RemoteEndpoin
 	}
 	var pathEvidence cachepath.Evidence
 	var baselineEvidence cachepath.Evidence
+	var phases []cachepath.JointPhaseEvidence
 	var localEvidence, baselineLocalEvidence cachepath.LocalEvidence
 	var localWriteEvidence cachepath.LocalWriteEvidence
 	var objectWriteEvidence, objectReadEvidence cachepath.ObjectEvidence
 	var clearEvidence cachepath.CacheClearEvidence
-	err = testCase.Run(ctx, attachControlContext(ctx, &cases.CaseContext{Client: s, Cache: s, Checks: l, Seed: seed, CacheEvidence: &pathEvidence, BaselineCacheEvidence: &baselineEvidence, LocalEvidence: &localEvidence, BaselineLocalEvidence: &baselineLocalEvidence, LocalWriteEvidence: &localWriteEvidence, ObjectWriteEvidence: &objectWriteEvidence, ObjectReadEvidence: &objectReadEvidence, ClearLocalCache: s.ClearLocalCache, ClearEvidence: &clearEvidence}))
+	dispatched = true
+	err = testCase.Run(ctx, attachControlContext(ctx, &cases.CaseContext{Client: s, Cache: s, Checks: l, Seed: seed, CacheEvidence: &pathEvidence, BaselineCacheEvidence: &baselineEvidence, LocalEvidence: &localEvidence, BaselineLocalEvidence: &baselineLocalEvidence, LocalWriteEvidence: &localWriteEvidence, ObjectWriteEvidence: &objectWriteEvidence, ObjectReadEvidence: &objectReadEvidence, JointPhases: &phases, ClearLocalCache: s.ClearLocalCache, ClearEvidence: &clearEvidence}))
 	if err != nil {
 		s.Retain()
 	}
@@ -444,49 +632,36 @@ func runCase(ctx context.Context, helper string, endpoint executor.RemoteEndpoin
 	r.ID = testCase.ID
 	r.InstanceID = spec.InstanceID
 	r.SessionID = spec.SessionID
-	if (testCase.ID == "cache.remote_read" || testCase.ID == "cache.remote_read_fill_false" || testCase.ID == "cache.no_cache_read" || testCase.ID == "cache.remote_writeback_read" || testCase.ID == "cache.local_stage_remote_fill_false_cto_read" || testCase.ID == "cache.local_stage_remote_fill_true_cto_read" || testCase.ID == "cache.local_stage_remote_fill_false_writeback_read" || testCase.ID == "cache.local_stage_remote_fill_true_writeback_read") && pathEvidence.Status != "" {
+	r.JointPhases = phases
+	// Handlers populate only the observations they made, including partial
+	// evidence on a failed read. Preserve those independently of the case ID.
+	if clearEvidence.Port != 0 {
+		r.CacheClear = &clearEvidence
+	}
+	if pathEvidence.Status != "" {
 		r.CachePath = &pathEvidence
 	}
-	if (testCase.ID == "cache.remote_read_fill_false" || testCase.ID == "cache.remote_writeback_read" || testCase.ID == "cache.local_stage_remote_fill_false_cto_read" || testCase.ID == "cache.local_stage_remote_fill_true_cto_read") && baselineEvidence.Status != "" {
+	if baselineEvidence.Status != "" {
 		r.CachePathBaseline = &baselineEvidence
 	}
-	if testCase.ID == "cache.local_disk_read" || testCase.ID == "cache.local_disk_writeback_read" {
-		if localEvidence.Status != "" {
-			r.LocalCachePath = &localEvidence
-		}
-		if baselineLocalEvidence.Status != "" {
-			r.LocalCachePathBaseline = &baselineLocalEvidence
-		}
+	if localEvidence.Status != "" {
+		r.LocalCachePath = &localEvidence
 	}
-	if testCase.ID == "cache.local_disk_writeback_read" && localWriteEvidence.Status != "" {
-		r.LocalWritePath = &localWriteEvidence
+	if baselineLocalEvidence.Status != "" {
+		r.LocalCachePathBaseline = &baselineLocalEvidence
 	}
-	if (testCase.ID == "cache.no_cache_read" || testCase.ID == "cache.remote_writeback_read" || testCase.ID == "cache.local_stage_remote_fill_false_cto_read" || testCase.ID == "cache.local_stage_remote_fill_true_cto_read") && localWriteEvidence.Status != "" {
-		r.WritePlacementPath = &localWriteEvidence
+	if objectWriteEvidence.Status != "" {
+		r.ObjectWritePath = &objectWriteEvidence
 	}
-	if testCase.ID == "cache.no_cache_read" || testCase.ID == "cache.remote_writeback_read" {
-		if objectWriteEvidence.Status != "" {
-			r.ObjectWritePath = &objectWriteEvidence
-		}
-		if objectReadEvidence.Status != "" {
-			r.ObjectReadPath = &objectReadEvidence
-		}
+	if objectReadEvidence.Status != "" {
+		r.ObjectReadPath = &objectReadEvidence
 	}
-	if testCase.ID == "cache.local_stage_remote_fill_false_writeback_read" || testCase.ID == "cache.local_stage_remote_fill_true_writeback_read" {
-		if baselineLocalEvidence.Status != "" {
-			r.LocalCachePathBaseline = &baselineLocalEvidence
-		}
-		if testCase.ID == "cache.local_stage_remote_fill_true_writeback_read" && localEvidence.Status != "" {
-			r.LocalCachePath = &localEvidence
-		}
-		if localWriteEvidence.Status != "" {
+	if localWriteEvidence.Status != "" {
+		switch testCase.Execution.CacheReadProfile {
+		case "local-read-writeback", "local-stage-remote-no-fill-writeback", "local-stage-remote-fill-writeback":
 			r.LocalWritePath = &localWriteEvidence
-		}
-		if pathEvidence.Status != "" {
-			r.CachePath = &pathEvidence
-		}
-		if clearEvidence.Port != 0 {
-			r.CacheClear = &clearEvidence
+		default:
+			r.WritePlacementPath = &localWriteEvidence
 		}
 	}
 	r = applyCaseError(r, err)
@@ -504,7 +679,17 @@ func addCaseMetadata(result *report.CaseResult, testCase cases.Case) {
 	d := testCase.Definition
 	snapshot := &report.DefinitionSnapshot{Description: d.Description, CacheLayers: append([]string(nil), d.CacheLayers...), Parameters: make(map[string]string)}
 	clients := testCase.Execution.Clients
-	snapshot.Execution = &report.ExecutionSnapshot{Clients: report.ClientRequirementsSnapshot{Mode: string(clients.Mode), MinReaders: clients.MinReaders, IndependentMounts: clients.IndependentMounts, SameFilesystem: clients.SameFilesystem}, Capabilities: append([]string(nil), testCase.Execution.Capabilities...), ConsistencyContracts: append([]string(nil), testCase.Execution.ConsistencyContracts...), CacheMembers: append([]string(nil), testCase.Execution.CacheMembers...)}
+	snapshot.Execution = &report.ExecutionSnapshot{
+		AttachedMetricsRole: testCase.Execution.AttachedMetricsRole,
+		Clients: report.ClientRequirementsSnapshot{
+			Mode: string(clients.Mode), MinReaders: clients.MinReaders,
+			IndependentMounts: clients.IndependentMounts, SameFilesystem: clients.SameFilesystem,
+			SameNamespaceRoot: clients.SameNamespaceRoot,
+		},
+		Capabilities:         append([]string(nil), testCase.Execution.Capabilities...),
+		ConsistencyContracts: append([]string(nil), testCase.Execution.ConsistencyContracts...),
+		CacheMembers:         append([]string(nil), testCase.Execution.CacheMembers...),
+	}
 	for key, value := range d.Parameters {
 		snapshot.Parameters[key] = value
 	}
@@ -512,11 +697,26 @@ func addCaseMetadata(result *report.CaseResult, testCase cases.Case) {
 		snapshot.Steps = append(snapshot.Steps, report.StepSnapshot{
 			ID:           step.ID,
 			Description:  step.Description,
+			Actor:        step.Actor,
+			Operation:    step.Operation,
+			Generation:   step.Generation,
+			Source:       step.Source,
 			Checks:       append([]string(nil), step.Checks...),
 			Expectations: maps.Clone(step.Expectations),
 		})
 	}
 	result.DefinitionSnapshot = snapshot
+}
+
+func unstartedStatus(cause error) report.Status {
+	switch {
+	case errors.Is(cause, context.Canceled):
+		return report.CancelledStatus
+	case errors.Is(cause, context.DeadlineExceeded):
+		return report.Timeout
+	default:
+		return report.Blocked
+	}
 }
 
 func applyCaseError(r report.CaseResult, err error) report.CaseResult {
@@ -533,8 +733,12 @@ func applyCaseError(r report.CaseResult, err error) report.CaseResult {
 		r.Status = report.Fail
 		return r
 	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		r.Status = unstartedStatus(err)
+		return r
+	}
 	var incomplete *cases.InconclusiveError
-	if errors.As(err, &incomplete) {
+	if errors.As(err, &incomplete) || errors.Is(err, steptrace.ErrMissingEvidence) {
 		r.Status = report.Inconclusive
 		return r
 	}

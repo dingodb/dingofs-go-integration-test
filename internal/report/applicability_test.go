@@ -49,3 +49,40 @@ func TestCapabilitySkipsJUnit(t *testing.T) {
 		}
 	}
 }
+
+func TestCoverageWithSameCasePassingInCompatibleProfile(t *testing.T) {
+	source := SelectionSource{Suite: "smoke", EnvironmentProfile: "a"}
+	skipped := source
+	skipped.EnvironmentProfile = "b"
+	r := Report{Cases: []CaseResult{
+		{ID: "data.fsync_visibility", Status: Pass, SelectionSources: []SelectionSource{source}},
+		{ID: "data.fsync_visibility", Status: Skip, MissingCapabilities: []string{"role.client2"}, SelectionSources: []SelectionSource{skipped}},
+	}}
+	if !r.CoverageComplete() {
+		t.Fatal("applicable task passed and unsupported combination was explained")
+	}
+	r.Cases[1].SelectionSources[0].Suite = "integration"
+	if r.CoverageComplete() {
+		t.Fatal("one suite cannot satisfy another suite's coverage")
+	}
+}
+
+func TestStrictCoverageRequiresEverySelectedTask(t *testing.T) {
+	r := Report{StrictCoverage: true, Required: map[string][]string{"a": {"fs.smoke"}, "b": {"fs.smoke"}}, Cases: []CaseResult{{GroupID: "a", ID: "fs.smoke", Status: Pass}}}
+	if r.ExitCode() != 3 || r.CoverageComplete() {
+		t.Fatal("missing task passed")
+	}
+	r.Cases = append(r.Cases, CaseResult{GroupID: "b", ID: "fs.smoke", Status: Skip, MissingCapabilities: []string{"role.client2"}})
+	if r.ExitCode() != 3 || r.CoverageComplete() {
+		t.Fatal("skip passed")
+	}
+	r.Cases[1] = CaseResult{GroupID: "b", ID: "fs.smoke", Status: Pass}
+	r.ProfileExclusions = map[string][]ProfileExclusion{"c": {{CaseID: "fs.smoke"}}}
+	if r.ExitCode() != 0 || !r.CoverageComplete() {
+		t.Fatal("exploratory profile blocked a complete suite")
+	}
+	r.ProfileExclusions["c"][0].Required = true
+	if r.ExitCode() != 3 || r.CoverageComplete() {
+		t.Fatal("excluded required profile passed")
+	}
+}

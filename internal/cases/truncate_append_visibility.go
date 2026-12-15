@@ -20,6 +20,15 @@ func TruncateAppendContinuousVisibility(ctx context.Context, c *CaseContext) err
 }
 
 func truncateAppendVisibility(ctx context.Context, c *CaseContext, activeReader bool) error {
+	return truncateAppendVisibilityPhases(ctx, c, activeReader, directDataPhases(ctx))
+}
+
+func truncateAppendVisibilityPhases(ctx context.Context, c *CaseContext, activeReader bool, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("写入并观察初始文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.ReaderMetadata == nil || c.WriterMutation == nil || c.WriterAppend == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, metadata, truncate, append and checks required")
 	}
@@ -50,6 +59,10 @@ func truncateAppendVisibility(ctx context.Context, c *CaseContext, activeReader 
 	if err = observeAppend(ctx, c, "baseline", baseline, nil, nil, window, start); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("截断并验证空文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	result, err = c.WriterMutation.Truncate(ctx, c.paramString("filename", appendPath), 0)
 	start = time.Now()
 	if err = operation("writer truncate", result, err); err != nil {
@@ -60,6 +73,10 @@ func truncateAppendVisibility(ctx context.Context, c *CaseContext, activeReader 
 	}
 	if err = observeAppend(ctx, c, "truncate", []byte{}, nil, nil, window, start, baseline); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("重写并核对文件")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	result, err = c.Client.WriteFile(ctx, c.paramString("filename", appendPath), rewrite)
 	start = time.Now()
@@ -76,6 +93,10 @@ func truncateAppendVisibility(ctx context.Context, c *CaseContext, activeReader 
 	if err = observeAppend(ctx, &rewriteContext, "rewrite", rewrite, nil, nil, window, start); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("追加并核对前缀和尾部")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	result, err = c.WriterAppend.AppendFile(ctx, c.paramString("filename", appendPath), tail)
 	start = time.Now()
 	if err = operation("writer append", result, err); err != nil {
@@ -87,6 +108,10 @@ func truncateAppendVisibility(ctx context.Context, c *CaseContext, activeReader 
 	final := append(append([]byte(nil), rewrite...), tail...)
 	if err = observeAppend(ctx, c, "append", final, rewrite, tail, window, start); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("删除并核对路径消失")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	result, err = c.Client.Remove(ctx, c.paramString("filename", appendPath))
 	start = time.Now()

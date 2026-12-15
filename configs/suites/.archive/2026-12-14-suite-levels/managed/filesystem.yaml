@@ -1,0 +1,80 @@
+# 基础 I/O、inode、目录、链接、扩展属性及 rsync、tar 兼容性。
+# integration 保留基础功能集。tools 运行全部工具用例，也可单选 rsync 或 tar。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/no-cache-clients.yaml
+
+suites:
+  integration:
+    run_on_profiles:
+      - writer-reader
+    cases:
+    - data.write_during_read_consistency
+    - data.rename_open_fd_persistence
+    - data.truncate_open_fd_visibility
+    - data.hardlink_open_fd_lifecycle
+    - io.block_size_integrity_matrix
+    - io.random_sequential_pattern_matrix
+    - id: metadata.ctime_cross_client
+      run_on_profiles:
+        - writer-two-readers
+    - id: metadata.mtime_cross_client
+      run_on_profiles:
+        - writer-two-readers
+    - id: metadata.directory_attr_roundtrip
+      run_on_profiles:
+        - writer-two-readers
+    - id: metadata.rename_overwrite_identity
+      run_on_profiles:
+        - writer-two-readers
+    - id: metadata.unlink_recreate_identity
+      run_on_profiles:
+        - writer-two-readers
+    - id: metadata.readdir_stat_manifest_consistency
+      run_on_profiles:
+        - writer-two-readers
+    - id: metadata.three_client_convergence
+      run_on_profiles:
+        - writer-two-readers
+    - id: metadata.permission_change_visibility
+      run_on_profiles:
+        - writer-two-readers
+    - xattr.rename_preservation
+    - xattr.cross_directory_move_preservation
+    - xattr.truncate_preservation
+    - xattr.hardlink_inode_sharing
+    - metadata.cross_client_manifest_10k
+    - data.hardlink_inode_coherence
+    - data.symlink_semantics
+    - id: xattr.lifecycle_matrix
+      run_on_profiles:
+        - single
+    - id: xattr.namespace_mutation_matrix
+      run_on_profiles:
+        - single
+    - id: xattr.unlink_recreate_isolation
+      run_on_profiles:
+        - single
+    - id: xattr.large_value_boundary
+      run_on_profiles:
+        - single
+    - xattr.cross_client_visibility
+
+  tools:
+    run: {timeout: 10m}
+    run_on_profiles: [writer-reader]
+    cases: [metadata.rsync_incremental, metadata.rsync_small_file_dataset, metadata.tar_backup_restore]
+  rsync:
+    run: {timeout: 10m}
+    run_on_profiles: [writer-reader]
+    cases: [metadata.rsync_incremental, metadata.rsync_small_file_dataset]
+  tar:
+    run: {timeout: 10m}
+    run_on_profiles: [writer-reader]
+    cases: [metadata.tar_backup_restore]
+run:
+  timeout: 180m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

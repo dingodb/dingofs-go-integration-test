@@ -14,6 +14,8 @@ import (
 	"strconv"
 )
 
+type portCleanupError struct{ error }
+
 func hasDynamicClients(g environment.GroupSpec) bool {
 	for _, c := range g.Clients {
 		if len(c.PortRange) == 2 {
@@ -119,7 +121,9 @@ func prepareClientRuntime(ctx context.Context, g environment.GroupSpec, cfg envi
 			clean, cancel := context.WithTimeout(context.Background(), g.Lifecycle.WithDefaults().CleanupTimeout)
 			defer cancel()
 			for _, l := range leases {
-				err = errors.Join(err, l.Release(clean))
+				if failed := l.Release(clean); failed != nil {
+					err = errors.Join(err, &portCleanupError{failed})
+				}
 			}
 			return g, nil, err
 		}

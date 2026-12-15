@@ -8,7 +8,7 @@ import (
 )
 
 func TestFortyVisibilityRunsCasesOncePerEffectiveClientConfiguration(t *testing.T) {
-	path := filepath.Join("..", "..", "configs", "suites", "managed/cross-client-consistency.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "managed/consistency.yaml")
 	wantCases := []string{
 		"meta.rename_recreate_old_visibility",
 		"meta.batch_namespace_visibility",
@@ -20,7 +20,7 @@ func TestFortyVisibilityRunsCasesOncePerEffectiveClientConfiguration(t *testing.
 		group, writerProfile, readerProfile string
 		writerPort, readerPort              int
 	}{
-		{"writer-reader-baseline", "cache-mode-no-cache", "cache-mode-no-cache", 0, 0},
+		{"integration--dual.no-cache.stage-on", "no-cache", "no-cache", 0, 0},
 	} {
 		t.Run(tc.group, func(t *testing.T) {
 			cfg, err := loadFormalGroup(path, tc.group)

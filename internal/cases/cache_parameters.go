@@ -29,7 +29,7 @@ func validateCacheParameters(d CaseDefinition) (bool, error) {
 	}
 	stage := false
 	switch d.ID {
-	case "cache.local_stage_remote_fill_true_writeback_read", "cache.local_stage_remote_fill_false_writeback_read":
+	case "cache.layered_read", "cache.local_stage_remote_fill_true_writeback_read", "cache.local_stage_remote_fill_false_writeback_read":
 		stage = true
 	case "cache.member_outage_overwrite_visibility", "cache.member_outage_read", "cache.no_cache_read", "data.remote_cache_overwrite_visibility", "data.remote_shared_cache_overwrite_visibility",
 		"cache.remote_read", "cache.remote_read_fill_false", "cache.remote_writeback_read", "cache.local_disk_read",

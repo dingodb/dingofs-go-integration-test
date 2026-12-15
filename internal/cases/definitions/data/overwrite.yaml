@@ -1,33 +1,58 @@
-version: 1
+version: 2
 id: data.overwrite
 name: 单客户端同路径覆盖写
 description: 验证单客户端对同一路径写入两个确定性版本后能够读取完整新版本。
 category: data-consistency
 run_level: regression
-tags: [single-client, overwrite, data-integrity]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
-  - id: version-one
-    description: 写入并读取 v1，核对写入字节数、读取长度和完整内容。
+  - id: write-v1
+    actor: client1
+    operation: 写入文件
+    generation: 1
+    description: 向 payload 写入 v1，并核对写入字节数。
     checks:
-      - expect: v1：实际写入字节数等于提交的全部数据长度。
+      - expect: 写入返回的字节数等于 v1 的完整长度。
         id: write-complete/v1
-      - expect: v1：本客户端读回的字节数等于写入版本的完整长度。
-        id: length/v1
-      - expect: v1：本客户端读回的全部字节与写入版本逐字节相同。
-        id: content/v1
-  - id: version-two
-    description: 覆盖写入并读取 v2，核对写入字节数、读取长度和完整内容，不能返回旧版本。
+
+  - id: read-v1
+    actor: client1
+    operation: 读回校验
+    generation: 1
+    after: write-v1
+    description: 读回第 1 版，核对长度并逐字节比较完整内容。
     checks:
-      - expect: v2：实际写入字节数等于提交的全部数据长度。
+      - expect: 同一客户端读回的字节数等于 v1 长度。
+        id: length/v1
+      - expect: 同一客户端读回的全部内容与 v1 逐字节一致。
+        id: content/v1
+
+  - id: write-v2
+    actor: client1
+    operation: 写入文件
+    generation: 2
+    after: read-v1
+    description: 用 v2 覆盖同一个 payload，并核对写入字节数。
+    checks:
+      - expect: 写入返回的字节数等于 v2 的完整长度。
         id: write-complete/v2
-      - expect: v2：本客户端读回的字节数等于写入版本的完整长度。
+
+  - id: read-v2
+    actor: client1
+    operation: 读回校验
+    generation: 2
+    after: write-v2
+    description: 重新读取 payload，核对长度并逐字节确认内容为 v2。
+    checks:
+      - expect: 同一客户端读回的字节数等于 v2 长度。
         id: length/v2
-      - expect: v2：本客户端读回的全部字节与写入版本逐字节相同。
+      - expect: 同一客户端读回的全部内容与 v2 逐字节一致。
         id: content/v2
+
   - id: cleanup
+    actor: client1
+    operation: 删除并确认
     description: 删除文件并确认路径不存在。
     checks:
       - expect: 删除后在同一客户端检查路径，结果为不存在。
         id: deleted
-limitations: [不证明独立客户端缓存失效。]

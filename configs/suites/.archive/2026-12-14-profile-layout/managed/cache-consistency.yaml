@@ -1,0 +1,80 @@
+version: 4
+profile_files: [../../../profiles/client-cache-modes.yaml]
+environment_profiles_file: ../../../profiles/cache-consistency-client-configs.yaml
+suites:
+  smoke:
+    coverage: all
+    cases:
+    - id: data.overwrite_visibility
+      coverage: {specific: [pair-remote-reader]}
+    - id: data.remote_cache_overwrite_visibility
+      coverage: {specific: [pair-remote-reader]}
+    - id: data.unlink_recreate_visibility
+      coverage: {specific: [pair-local-read, pair-remote-reader]}
+    - id: data.remote_shared_cache_overwrite_visibility
+      coverage: {specific: [pair-remote-shared]}
+    - id: meta.rename_overwrite_atomicity
+      coverage: {specific: [pair-local-read, pair-writeback]}
+    - id: data.fsync_visibility
+      coverage: {specific: [pair-writeback]}
+    - id: data.close_to_open_visibility
+      coverage: {specific: [pair-local-read, pair-remote-shared, pair-writeback]}
+    - id: meta.remote_cache_rename_overwrite_atomicity
+      coverage: {specific: [pair-remote-shared]}
+  integration:
+    coverage: all
+    cases:
+    - id: data.overwrite_visibility
+      coverage: {specific: [pair-remote-reader, pair-local-read]}
+    - id: data.remote_cache_overwrite_visibility
+      coverage: {specific: [pair-remote-reader]}
+    - id: data.unlink_recreate_visibility
+      coverage: {specific: [pair-local-read, pair-remote-reader]}
+    - id: data.remote_shared_cache_overwrite_visibility
+      coverage: {specific: [pair-remote-shared]}
+    - id: meta.rename_overwrite_atomicity
+      coverage: {specific: [pair-local-read, pair-writeback]}
+    - id: data.fsync_visibility
+      coverage: {specific: [pair-writeback]}
+    - id: data.close_to_open_visibility
+      coverage: {specific: [pair-local-read, pair-remote-shared, pair-writeback]}
+    - id: meta.remote_cache_rename_overwrite_atomicity
+      coverage: {specific: [pair-remote-shared]}
+    - id: data.chunk_cache_matrix
+      coverage: {specific: [three-writeback, three-local-read]}
+    - id: data.generation_invalidation_matrix
+      coverage: {specific: [three-writeback, three-layered]}
+    - id: data.size_transition_matrix
+      coverage: {specific: [pair-writeback, pair-no-cache]}
+    - id: data.serial_strict_matrix
+      coverage: {specific: [pair-writeback, pair-remote-shared, pair-local-read]}
+    - id: meta.directory_tree_rename_visibility
+      coverage: {specific: [pair-remote-shared]}
+    - id: data.writeback_stale_stage_no_replay
+      coverage: {specific: [three-writeback-all-suffixes]}
+    - id: data.writeback_rename_publish
+      coverage: {specific: [pair-writeback]}
+    - id: data.writeback_rename_held_fd
+      coverage: {specific: [three-writeback]}
+    - id: data.writeback_recreate_inode
+      coverage: {specific: [three-writeback]}
+    - id: data.two_writer_truncate_append
+      coverage: {specific: [three-writeback]}
+    - id: meta.remote_metadata_matrix
+      coverage: {specific: [pair-remote-shared]}
+    - id: data.sparse_seek_write
+      coverage: {specific: [pair-local-read, pair-remote-shared, pair-writeback]}
+    - id: data.disjoint_pwrite
+      coverage: {specific: [pair-local-read, pair-remote-shared, pair-writeback]}
+    - id: meta.readdir_mutation
+      coverage: {specific: [pair-local-read, pair-remote-shared, pair-writeback]}
+    - id: data.writeback_restart_recovery
+      coverage: {specific: [pair-writeback-all-suffixes]}
+    - id: data.writeback_remote_persistence
+      coverage: {specific: [pair-writeback-all-suffixes]}
+run:
+  output: /home/dingofs/dingofs-test/results
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 1

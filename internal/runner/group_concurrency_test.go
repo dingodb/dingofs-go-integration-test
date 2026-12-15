@@ -92,6 +92,12 @@ func TestPendingCaseReasonIncludesFatalCause(t *testing.T) {
 	if !strings.Contains(reason, "fs.smoke") || !strings.Contains(reason, "helper failed") {
 		t.Fatal(reason)
 	}
+	out[0].Result.Status = report.CancelledStatus
+	out[1] = caseOutcome{Started: true, CleanupErr: errors.New("unconfirmed exit"), Result: report.CaseResult{ID: "data.overwrite"}}
+	reason = pendingCaseReason(context.Background(), out)
+	if !strings.Contains(reason, "data.overwrite") || !strings.Contains(reason, "unconfirmed exit") {
+		t.Fatalf("cancelled sibling masked cleanup failure: %s", reason)
+	}
 }
 
 func (d *concurrencyDriver) Start(ctx context.Context, g environment.GroupSpec, c environment.ClientSpec) (environment.Resource, error) {
@@ -184,7 +190,7 @@ func TestGroupFatalCancelsAndDrainsBeforeClose(t *testing.T) {
 	default:
 		t.Fatal("closed before in-flight case drained")
 	}
-	if session.State() != "Quarantined" || driver.stops != 1 || r.Cases[2].Status != report.Inconclusive || r.Cases[2].InstanceID != "" {
+	if session.State() != "Quarantined" || driver.stops != 1 || r.Cases[2].Status != report.Blocked || r.Cases[2].InstanceID != "" {
 		t.Fatalf("session=%s stops=%d cases=%+v", session.State(), driver.stops, r.Cases)
 	}
 }

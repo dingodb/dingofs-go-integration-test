@@ -8,7 +8,7 @@
 - 每个集成测试 Group 恰好一个 Case；多个故障组织成多个 Group，由 Suite 汇总。
 - 集成测试 Group 独占任务调度，组内 jobs 固定为 1，不受更大的并发参数影响。
 - 客户端 Profile 通过 cache_group_ref 引用该资源名。不能配置已有组名或借用共享缓存执行故障。
-- 当前仅支持非 writeback 配置；暂不支持联合磁盘容量 fixture。
+- 成员中断要求各端为纯远程缓存、开启 fill、关闭 writeback。普通联合读写另有写回诊断。暂不支持联合磁盘容量夹具。
 - 保留原有 attached/borrowed 路径，以及无客户端的 isolated scope: case 路径。
 
 ## 示例
@@ -18,8 +18,8 @@
 ```bash
 export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
 ./bin/dingofs-test-runner validate --config configs/ci/client-cache-integration.yaml --environment examples/joint-cache/environment.yaml
-./bin/dingofs-test-runner plan --config configs/ci/client-cache-integration.yaml --environment examples/joint-cache/environment.yaml --group member-outage
-./bin/dingofs-test-runner run --config configs/ci/client-cache-integration.yaml --environment examples/joint-cache/environment.yaml --group member-outage
+./bin/dingofs-test-runner plan --config configs/ci/client-cache-integration.yaml --environment examples/joint-cache/environment.yaml --suite recovery
+./bin/dingofs-test-runner run --strict-coverage --allow-process-fault --config configs/ci/client-cache-integration.yaml --environment examples/joint-cache/environment.yaml --suite recovery
 ```
 
 validate 仅做静态校验；plan 检查资源但不创建缓存和客户端，缓存名称以 PLAN-ONLY 标识；run 才创建实例。无需额外创建命令。示例采用已有文件系统，也可以在统一 `filesystem` 对象中选择 `mode: create`。
@@ -41,8 +41,10 @@ validate 仅做静态校验；plan 检查资源但不创建缓存和客户端，
 
 ## 双客户端故障覆盖写
 
-双客户端故障 Group `member-outage-overwrite` 也在同一正式配置中，writer/reader 从环境的动态端口范围分配；将上述命令的 Group 改为 `member-outage-overwrite` 即可。
+两条成员中断用例可通过 [Managed 套件](../configs/suites/managed/cache-integration.yaml) 的 `fault` 或 [CI 套件](../configs/ci/client-cache-integration.yaml) 的 `recovery` 选择。单独复现可用 `--suite recovery --case cache.member_outage_overwrite_visibility`，省略整套验收参数 `--strict-coverage`。
 
-writer 和 reader 挂载同一文件系统，绑定同一动态缓存组；reader 首先读取 v1 预热旧内容。缓存成员离线后，writer 覆盖写并关闭 v2，reader 首次重开必须是 v2；成员恢复后再次读取仍须是 v2。整个用例只有三次 reader 完整读取，不重试陈旧结果，不调用 fsync，不证明缓存命中、回源或持久性。限定 close-to-open 和非 writeback；仍保持一个 Group 一个 Case、独占执行。
+写读端挂载同一文件系统，绑定同一个本次创建的临时缓存组。读端先读 v1，成员离线后写端覆盖为 v2 并关闭。读端在约定边界首次重开必须读到 v2，恢复后再读仍为 v2。正式配置使用 final-consistency 和 10 秒窗口。用例也支持 close-to-open。三次完整读取均不重试旧数据。该断言只覆盖内容正确性和可见性。
+
+两条用例都在注入前登记恢复，失败或取消后由控制器用独立超时尝试重启。恢复无法确认时隔离该会话并保留日志。已有挂载和借用缓存组不能充当停机目标。
 
 2026-11-11：该双客户端用例已在 40 集群连续两轮通过，每轮 13 项检查通过，资源正常回收、环境锁恢复 ready。详见[双客户端故障验收记录](https://github.com/dingodb/dingofs-go-integration-test/blob/6dc709c7c9c362ebb7e10743dceafd88a0ff9288/docs/40-dual-joint-cache-20261111-validation.md)，其中同时记录了当前工作区并行改动导致的全量回归限制。

@@ -1,14 +1,12 @@
-version: 1
+version: 2
 id: data.symlink_semantics
 name: 符号链接基础语义
 description: 验证 readlink、lstat、跟随 stat 和通过链接读取内容的语义。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: filesystem-function
 run_level: regression
-cache_layers: [inode-attr, dentry-namespace]
-tags: [multi-client, symlink, metadata]
-parameters: {}
 steps:
   - id: create
+    operation: 创建文件和符号链接
     description: 创建目标和相对符号链接。
     checks:
       - expect: 写端成功创建并写入符号链接的目标文件。
@@ -16,6 +14,7 @@ steps:
       - expect: 创建链接的操作成功返回。
         id: link-created
   - id: verify
+    operation: 核对链接及其目标
     description: reader 分别验证链接和目标。
     checks:
       - expect: readlink 返回的目标字符串为 target。
@@ -26,4 +25,3 @@ steps:
         id: stat-target
       - expect: 通过符号链接读出的全部字节与目标文件内容一致。
         id: content-through-link
-limitations: [仅覆盖安全相对目标。]

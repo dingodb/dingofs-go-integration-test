@@ -7,6 +7,8 @@ import (
 	"dingofs-test/internal/control"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
+	"dingofs-test/internal/steptrace"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -51,13 +53,35 @@ func TestDefinitionContractDetectsMissingHandlerCheck(t *testing.T) {
 func TestEmbeddedDefinitionsMatchSuccessfulHandlers(t *testing.T) {
 	for _, testCase := range Catalog() {
 		t.Run(testCase.ID, func(t *testing.T) {
+			d := testCase.Definition
+			if d.Version != 2 || d.Tags != nil || d.Limitations != nil || d.CacheLayers != nil {
+				t.Fatalf("expected v2 case without author-facing catalog annotations: %s", d.ID)
+			}
 			ledger, err := check.New(testCase.Spec)
 			if err != nil {
 				t.Fatal(err)
 			}
 			ctx := successfulCaseContext(t, testCase.ID, ledger)
-			if err := testCase.Run(context.Background(), ctx); err != nil && !(testCase.ID == "cache.joint_remote_writeback_flush" && strings.Contains(err.Error(), "upload-completion metric not available")) {
+			recorder := &steptrace.Recorder{Checks: ledger.StepChecks}
+			runCtx := steptrace.WithRecorder(context.Background(), recorder)
+			if err := testCase.Run(runCtx, ctx); err != nil {
 				t.Fatalf("handler rejected success fixture: %v", err)
+			}
+			var completed []string
+			for _, step := range recorder.Snapshot() {
+				if step.ParentID == "" {
+					if step.Status != "PASS" {
+						t.Fatalf("step %s: %s", step.ID, step.Status)
+					}
+					completed = append(completed, step.ID)
+				}
+			}
+			var expected []string
+			for _, step := range testCase.Definition.Steps {
+				expected = append(expected, step.ID)
+			}
+			if !slices.Equal(completed, expected) {
+				t.Fatalf("completed steps %v; expected %v", completed, expected)
 			}
 			result := ledger.Finish()
 			if result.Status != report.Pass || len(result.Checks) != len(testCase.Definition.RequiredChecks()) {
@@ -71,7 +95,7 @@ func TestWriteDuringReadRequiresReopenChecks(t *testing.T) {
 	for _, testCase := range Catalog() {
 		if testCase.ID == "data.write_during_read_consistency" {
 			got := strings.Join(testCase.Definition.RequiredChecks(), ",")
-			if got != "reopen-length,reopen-content" {
+			if got != "v1-prefix-content,overwrite-length,held-read,reopened,reopen-length,reopen-content" {
 				t.Fatalf("required checks = %s", got)
 			}
 			return
@@ -82,6 +106,9 @@ func TestWriteDuringReadRequiresReopenChecks(t *testing.T) {
 
 func successfulCaseContext(t *testing.T, id string, ledger *check.Ledger) *CaseContext {
 	t.Helper()
+	if id == "cache.layered_read" {
+		return layeredSuccessContext(t, ledger)
+	}
 	if strings.HasPrefix(id, "cache.joint_remote_") {
 		return jointSuccessContext(t, id, ledger)
 	}
@@ -134,14 +161,15 @@ func successfulCaseContext(t *testing.T, id string, ledger *check.Ledger) *CaseC
 		common.WriterDirectory, common.ReaderDirectory = h, h
 		return common
 	case "metadata.ctime_cross_client", "metadata.mtime_cross_client", "metadata.directory_attr_roundtrip", "metadata.rename_overwrite_identity", "metadata.unlink_recreate_identity":
+		common.ConsistencyContract, common.ConsistencyWindow = "final-consistency", 10*time.Millisecond
 		h := &heldLocal{localClient: baseClient}
 		common.Client, common.Reader = h, h
 		common.WriterMetadata, common.ReaderMetadata, common.WriterRenameReplace, common.WriterMutation = h, h, h, h
 		common.WriterMode, common.WriterDirectory = h, h
 		return common
-	case "data.write_during_read_consistency", "data.rename_open_fd_persistence", "data.truncate_open_fd_visibility", "data.hardlink_open_fd_lifecycle":
+	case "data.write_during_read_consistency", "data.overwrite_reopen_visibility", "data.rename_open_fd_persistence", "data.truncate_open_fd_visibility", "data.hardlink_open_fd_lifecycle":
 		h := &heldLocal{localClient: baseClient}
-		if id == "data.write_during_read_consistency" {
+		if id == "data.write_during_read_consistency" || id == "data.overwrite_reopen_visibility" {
 			h.snapshotReads = true
 			common.ConsistencyContract = "final-consistency"
 		}

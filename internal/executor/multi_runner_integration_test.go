@@ -42,7 +42,7 @@ environment:
   mode: managed
   driver: dingofs
   filesystem: {mode: existing, name: fixture}
-  dingo_binary: ` + fixtureDingo(t) + `
+  dingo_binary: `+fixtureDingo(t)+`
   mds: ["127.0.0.1:6700"]
   clients:
     instances: {client1: {}, client2: {}, client3: {}}
@@ -80,6 +80,14 @@ run:
 		t.Fatalf("multi execution: err=%v report=%+v starts=%d stops=%d", err, result, driver.starts, driver.stops)
 	}
 	c := result.Cases[0]
+	requireHelperStep(t, c, "publish", "client1", "write")
+	requireHelperStep(t, c, "readers", "client2", "read")
+	requireHelperStep(t, c, "readers", "client3", "read")
+	for _, event := range c.StepExecutions[1].HelperEvents {
+		if event.Actor != "client2" && event.Actor != "client3" {
+			t.Fatalf("observer phase has unexpected actor: %+v", event)
+		}
+	}
 	if c.VerifiedBytes != 2*65536 || len(c.Checks) != 4 || result.Groups[0].State != "Closed" {
 		t.Fatalf("missing validation or cleanup: case=%+v group=%+v", c, result.Groups[0])
 	}
@@ -93,13 +101,16 @@ run:
 		if err := json.Unmarshal(data, &events); err != nil {
 			t.Fatal(err)
 		}
-		wanted := "read"
+		wanted, wantStep := "read", "readers"
 		if role == "client1" {
-			wanted = "write"
+			wanted, wantStep = "write", "publish"
 		}
 		found := false
 		for _, event := range events {
 			if event.Op == wanted {
+				if event.StepID != wantStep {
+					t.Fatalf("%s/%s sequence %d belongs to %q, want %q", role, event.Op, event.Seq, event.StepID, wantStep)
+				}
 				found = true
 			}
 		}

@@ -1,19 +1,42 @@
-version: 1
+version: 2
 id: warmup.directory_filelist_matrix
 name: 目录与文件列表预热矩阵
-description: 验证目录预热和选择性文件列表预热请求完成。
+description: 验证目录预热返回请求 ID，文件清单预热覆盖两个目标文件，并核对目标文件和对照文件的内容。
 category: cache
 run_level: regression
-tags: [warmup, cache]
-parameters: {}
 steps:
-  - id: warm
-    description: 执行两种预热。
+  - id: prepare
+    actor: client1
+    operation: 创建目录预热的数据集
+    description: 创建 scope 并写入 a、b 和 guard 各 1024 字节，保存三份预期内容。
+    checks:
+      - expect: 三个文件均写入成功。
+        id: prepared-files
+  - id: directory
+    after: prepare
+    operation: 提交目录预热请求
+    description: 提交目录 scope 的预热请求，检查请求 ID。
     checks:
       - expect: 目录预热请求返回非空请求 ID。
         id: directory-warm
+  - id: filelist
+    after: directory
+    operation: 按文件清单预热
+    description: 提交只含 scope/a 和 scope/b 的清单，检查返回的文件数。
+    checks:
       - expect: 文件清单预热返回的文件数至少为 2。
         id: filelist-warm
-      - expect: 预热后读回的两个目标文件及对照文件均与各自原始内容一致。
+  - id: verify
+    actor: client1
+    after: filelist
+    operation: 读取目标和对照文件
+    description: 分别读回两个清单内文件和清单外的对照文件 guard，与原始内容逐字节比对。
+    checks:
+      - expect: 文件 scope/a 的长度及字节内容与预热前写入的数据一致。
+        id: content/scope/a
+      - expect: 文件 scope/b 的长度及字节内容与预热前写入的数据一致。
+        id: content/scope/b
+      - expect: 文件 scope/guard 的长度及字节内容与预热前写入的数据一致。
+        id: content/scope/guard
+      - expect: 三个文件均已读回，并分别通过完整内容比对。
         id: content-intact
-limitations: [需要预热控制能力。]

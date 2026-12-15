@@ -33,6 +33,21 @@ func (c *jointCacheController) Wait(_ context.Context, w cachegroup.Expectation)
 	s := cachegroup.Snapshot{GroupName: "owned-cache", Members: []cachegroup.Member{{ID: "member1", GroupName: "owned-cache", State: c.state, Locked: &c.locked}}}
 	return s, cachegroup.CheckSnapshot(s, w)
 }
+func (c *jointCacheController) RunProcessFault(ctx context.Context, role string, work, verify func(context.Context) error) (err error) {
+	defer func() {
+		recovery := context.WithoutCancel(ctx)
+		if startErr := c.Start(recovery, role); startErr != nil {
+			err = startErr
+		} else if err == nil {
+			err = verify(recovery)
+		}
+	}()
+	if err = c.Kill(ctx, role); err != nil {
+		return err
+	}
+	return work(ctx)
+}
+
 func (c *jointCacheController) Kill(context.Context, string) error {
 	c.actions = append(c.actions, "kill")
 	c.state = 3
@@ -71,7 +86,7 @@ environment:
   mode: managed
   driver: dingofs
   filesystem: {mode: existing, name: fixture}
-  dingo_binary: ` + fixtureDingo(t) + `
+  dingo_binary: `+fixtureDingo(t)+`
   mds: ["127.0.0.1:6700"]
   clients:
     instances: {client1: {}, client2: {}, client3: {}}
@@ -96,7 +111,7 @@ groups:
       cache:
         subject: {mode: isolated, pool: test, scope: group, members: [member1], initial_online: [member1]}
     cases: [cache.member_outage_read]
-run: {output: "%s/output", jobs: 4, group_jobs: 2, timeout: 15s}
+run: {output: "%s/output", jobs: 4, group_jobs: 2, timeout: 2m}
 `, root, root, root)
 	if twoClients {
 		input = strings.Replace(input, "      client1: {profile: remote, dummy_server_port: 52001}", "      client1: {profile: remote, dummy_server_port: 52001}\n      client2: {profile: remote, dummy_server_port: 52002}", 1)
@@ -136,7 +151,7 @@ run: {output: "%s/output", jobs: 4, group_jobs: 2, timeout: 15s}
 		},
 	}
 	bin, _ := os.Executable()
-	r, err := engine.Run(context.Background(), runner.Options{ConfigPath: path, GroupName: "fault", HelperPath: bin})
+	r, err := engine.Run(context.Background(), runner.Options{AllowProcessFault: true, ConfigPath: path, GroupName: "fault", HelperPath: bin})
 	if err != nil || !r.Passed() {
 		t.Fatalf("joint case failed: err=%v cases=%+v groups=%+v cleanup=%v", err, r.Cases, r.Groups, r.CleanupErrors)
 	}

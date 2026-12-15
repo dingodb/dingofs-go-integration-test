@@ -21,6 +21,18 @@ func AppendVisibility(ctx context.Context, c *CaseContext) error {
 	if c == nil || c.Client == nil || c.Reader == nil || c.ReaderMetadata == nil || c.WriterAppend == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, metadata, append client and checks required")
 	}
+	for _, phase := range []string{"baseline", "append", "cleanup"} {
+		if err := appendVisibilityPhase(ctx, c, phase); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func appendVisibilityPhase(ctx context.Context, c *CaseContext, phase string) error {
+	if c == nil || c.Client == nil || c.Reader == nil || c.ReaderMetadata == nil || c.WriterAppend == nil || c.Checks == nil {
+		return fmt.Errorf("writer, reader, metadata, append client and checks required")
+	}
 	window, err := visibilityWindow(c.ConsistencyWindow)
 	if err != nil {
 		return err
@@ -34,39 +46,44 @@ func AppendVisibility(ctx context.Context, c *CaseContext) error {
 		return err
 	}
 	whole := append(append([]byte(nil), prefix...), tail...)
-	result, err := c.Client.WriteFile(ctx, c.paramString("filename", appendPath), prefix)
-	start := time.Now()
-	if err = operation("writer baseline write", result, err); err != nil {
-		return err
+	var result executor.OpResult
+	var start time.Time
+	switch phase {
+	case "baseline":
+		result, err = c.Client.WriteFile(ctx, c.paramString("filename", appendPath), prefix)
+		start := time.Now()
+		if err = operation("writer baseline write", result, err); err != nil {
+			return err
+		}
+		if err = c.Checks.Length("baseline/write-complete", int64(len(prefix)), result.Bytes); err != nil {
+			return err
+		}
+		baseline := *c
+		baseline.ConsistencyContract = baselineObservation(c.ConsistencyContract)
+		return observeAppend(ctx, &baseline, "baseline", prefix, nil, nil, window, start)
+	case "append":
+		result, err = c.WriterAppend.AppendFile(ctx, c.paramString("filename", appendPath), tail)
+		start = time.Now()
+		if err = operation("writer append", result, err); err != nil {
+			return err
+		}
+		if err = c.Checks.Length("append/write-complete", int64(len(tail)), result.Bytes); err != nil {
+			return err
+		}
+		return observeAppend(ctx, c, "append", whole, prefix, tail, window, start)
+	case "cleanup":
+		result, err = c.Client.Remove(ctx, c.paramString("filename", appendPath))
+		start = time.Now()
+		if err = operation("writer remove", result, err); err != nil {
+			return err
+		}
+		if err = c.Checks.Errno("cleanup/remove-complete", 0, result.Errno); err != nil {
+			return err
+		}
+		return observeAppend(ctx, c, "cleanup", nil, nil, nil, window, start, whole)
+	default:
+		return fmt.Errorf("unknown append phase %q", phase)
 	}
-	if err = c.Checks.Length("baseline/write-complete", int64(len(prefix)), result.Bytes); err != nil {
-		return err
-	}
-	baseline := *c
-	baseline.ConsistencyContract = baselineObservation(c.ConsistencyContract)
-	if err = observeAppend(ctx, &baseline, "baseline", prefix, nil, nil, window, start); err != nil {
-		return err
-	}
-	result, err = c.WriterAppend.AppendFile(ctx, c.paramString("filename", appendPath), tail)
-	start = time.Now()
-	if err = operation("writer append", result, err); err != nil {
-		return err
-	}
-	if err = c.Checks.Length("append/write-complete", int64(len(tail)), result.Bytes); err != nil {
-		return err
-	}
-	if err = observeAppend(ctx, c, "append", whole, prefix, tail, window, start); err != nil {
-		return err
-	}
-	result, err = c.Client.Remove(ctx, c.paramString("filename", appendPath))
-	start = time.Now()
-	if err = operation("writer remove", result, err); err != nil {
-		return err
-	}
-	if err = c.Checks.Errno("cleanup/remove-complete", 0, result.Errno); err != nil {
-		return err
-	}
-	return observeAppend(ctx, c, "cleanup", nil, nil, nil, window, start, whole)
 }
 
 type appendRound struct {

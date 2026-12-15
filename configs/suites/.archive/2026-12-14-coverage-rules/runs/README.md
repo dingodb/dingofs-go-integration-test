@@ -1,0 +1,59 @@
+# Run 编排配置
+
+Run 文件通过每条 selection 的 `suite` 字段引用已有 Suite。通用清单可在满足专项要求的环境中复用，集群专用清单面向指定集群。环境的传入方式由 Run 文件版本决定。
+
+| 适用范围 | Run 文件 | 用途 | 环境指定方式 |
+| --- | --- | --- | --- |
+| 通用 | [smoke.yaml](smoke.yaml)（version 1） | 双端基础可见性与缓存冒烟。40 参考环境下 9 个用例、14 个任务、5 个批次、预计 10 次初始挂载 | 传入 `--environment`，需要双端和已有共享缓存组 |
+| 通用 | `regular.yaml`（version 1） | 40 参考环境的离线计划选中 72 项任务，分为 20 个批次，预计 30 次批次初始挂载；日常回归需三个客户端执行一写两读检查 | 命令行传入 `--environment`，所有 selection 共用 |
+| 通用 | [cache-consistency.yaml](cache-consistency.yaml)（version 1） | 缓存一致性 37 项和普通写回恢复 3 项，共 14 个批次 | 传入 `--environment`，需要三个客户端和已有共享缓存组 |
+| 通用 | [cache-observation-regression.yaml](cache-observation-regression.yaml)（version 1） | 限速写回 2 项和临时缓存组的元数据验证 1 项 | 传入 `--environment`，需要三个客户端和 `lifecycle-tests` 池 |
+| 通用 | `process-fault.yaml`（version 1） | 串行执行客户端崩溃恢复和缓存成员停机场景 | 命令行传入 `--environment`，指定独立的故障测试环境 |
+| 16 TiKV 专用 | `16-tikv-regression.yaml`（version 2） | 顺序执行 16 集群的 Attached 和 Managed 回归 | 每条 selection 在 YAML 中指定自己的 `environment`，命令行只传 `--run-file` |
+
+[冒烟与集成选择、报告定位和复测](../../docs/functional-test-workflow.md)
+
+单环境清单可通过 `run.type` 指定 `dev`、`smoke`、`integration` 或 `fault`，通过 `run.keep_report: true` 长期保留。多环境清单按批次保留独立运行，使用同一个 `execution_id` 关联。版本验收可在命令行增加 `--run-name release-5.0-acceptance --run-type integration --keep-report`。[执行命名与复测](../../docs/reporting.md#识别一次执行)
+
+所有正式清单默认写入 `output/runs/<RunID>/`。按类型查找请使用 `output/by-name/<类型>/<日期>/<运行名称>`。多环境清单的不同批次写入各自的 RunID 目录。单环境清单可用 `run.output` 指定其他父目录。依赖旧分类目录的收集任务请改用本次返回的报告路径。复测需匹配当时的配置和 Runner 版本。[保留与归档](../../docs/report-archiving.md)
+
+## 通用日常回归示例（40 集群）
+
+在仓库根目录执行以下命令。前两条离线校验配置、显示每一批的客户端复用和独占原因。最后一条使用环境锁执行测试。
+
+```bash
+./bin/dingofs-test-runner validate --run-file configs/runs/regular.yaml --environment configs/environments/40-dingostore.yaml
+./bin/dingofs-test-runner plan --summary --strict-coverage --run-file configs/runs/regular.yaml --environment configs/environments/40-dingostore.yaml
+./bin/dingofs-test-runner run --strict-coverage --run-file configs/runs/regular.yaml --environment configs/environments/40-dingostore.yaml
+```
+
+## 隔离故障回归
+
+`process-fault.yaml` 串行执行 7 个任务，包括 4 种配置的 fsync、1 项 fdatasync、缓存中断时的单端读取和双端覆盖写。前 5 项需要受控的本地写端，远程缓存配置还需要可借用的 shared 组。后 2 项操作独立的 lifecycle-tests 池。40 常规环境可单独规划后 2 项。
+
+```bash
+runner=./bin/dingofs-test-runner
+"$runner" plan --dry-run --strict-coverage --run-file configs/runs/process-fault.yaml \
+  --environment examples/joint-cache/environment.yaml
+"$runner" plan --dry-run --strict-coverage --config configs/suites/managed/cache-integration.yaml \
+  --suite fault --environment configs/environments/40-dingostore.yaml
+```
+
+以上命令仅生成计划。执行时先核实环境 ID、锁、程序、文件系统、共享组和专用缓存池。使用已核实的配置，将 `plan --dry-run` 换为 `run --allow-process-fault`。授权仅对当次调用有效，不能授予已有挂载或共享缓存的控制权。
+
+## 16 TiKV 专用回归
+
+在 version 2 的每条 selection 中，`config` 和 `environment` 的相对路径都以 Run YAML 所在目录为基准。例如，16 集群的 Managed 批次使用以下配置。
+
+```yaml
+  - config: ../suites/managed/16-tikv.yaml
+    environment: ../environments/16-tikv-managed.yaml
+    suite: integration
+```
+
+完整清单包含 Attached 和 Managed 两次选择，共 90 项、24 个执行批次。Managed 部分包含缓存成员停机，缺少授权时在首批开始前退出。仅使用已有挂载的自测可以单独选择 Attached 套件。在仓库根目录执行以下命令即可校验或运行整份清单。
+
+```bash
+./bin/dingofs-test-runner validate --run-file configs/runs/16-tikv-regression.yaml
+./bin/dingofs-test-runner run --strict-coverage --allow-process-fault --run-file configs/runs/16-tikv-regression.yaml
+```

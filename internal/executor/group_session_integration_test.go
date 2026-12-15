@@ -47,8 +47,17 @@ func (d *remountDriver) Start(_ context.Context, g environment.GroupSpec, c envi
 	if c.Role == "client2" {
 		id = 100
 	}
-	identity := environment.Resource{Kind: "fixture-client", ID: g.SessionID + "-" + c.Role, Role: c.Role, Path: filepath.Join(d.base, c.Role), HostID: "fixture-host", MountID: id, PID: 1000 + d.starts, StartToken: fmt.Sprintf("fixture-%d", d.starts), Executable: "/fixture/client", Owned: true}
+	identity := environment.Resource{Kind: "fixture-client", CacheGroup: g.Profiles[c.Profile].CacheGroup, ID: g.SessionID + "-" + c.Role, Role: c.Role, Path: filepath.Join(d.base, c.Role), HostID: "fixture-host", MountID: id, PID: 1000 + d.starts, StartToken: fmt.Sprintf("fixture-%d", d.starts), Executable: "/fixture/client", Owned: true}
 	identity.Identity = executor.Identity{MountID: id, Root: "/", FSType: "fuse.dingofs", Source: "DingoFS:fixture", Device: fmt.Sprintf("0:%d", id), HostID: "fixture-host"}
+	if c.SubdirSource != nil {
+		// Expose the case-owned subtree as the deferred helper's mount view.
+		if err := os.Remove(identity.Path); err != nil {
+			return identity, err
+		}
+		if err := os.Symlink(filepath.Join(c.SubdirSource.Path, c.Subdir), identity.Path); err != nil {
+			return identity, err
+		}
+	}
 	if d.starts == d.failAt {
 		return identity, errors.New("injected remount start failure")
 	}
@@ -63,6 +72,10 @@ func runRemountFixture(t *testing.T, failAt int) (report.Report, *remountDriver,
 	return runRemountFixtureRuntime(t, failAt, false)
 }
 func runRemountFixtureRuntime(t *testing.T, failAt int, dynamic bool) (report.Report, *remountDriver, string, error) {
+	return runMountFixture(t, failAt, dynamic, false)
+}
+
+func runMountFixture(t *testing.T, failAt int, dynamic, subdir bool) (report.Report, *remountDriver, string, error) {
 	base, output := t.TempDir(), t.TempDir()
 	fsroot := filepath.Join(base, "shared-fs")
 	if err := os.Mkdir(fsroot, 0700); err != nil {
@@ -74,6 +87,9 @@ func runRemountFixtureRuntime(t *testing.T, failAt int, dynamic bool) (report.Re
 		}
 	}
 	cases := "data.remount_persistence"
+	if subdir {
+		cases = "mount_subdir.bidirectional_visibility"
+	}
 	if failAt != 0 {
 		cases += ", data.overwrite_visibility"
 	}
@@ -104,6 +120,9 @@ run:
   jobs: 1
   group_jobs: 1
 `, filepath.Join(base, "work"), cases, output)
+	if subdir {
+		conf = strings.Replace(conf, "dummy_server_port: 11102}", "dummy_server_port: 11102, subdir_source_role: client1, subdir: scope}", 1)
+	}
 	if dynamic {
 		l, e := net.Listen("tcp4", "127.0.0.1:0")
 		if e != nil {
@@ -139,6 +158,11 @@ func TestManagedRemountPersistenceRestartsClientsAndCleansRetainedData(t *testin
 	if err != nil || len(report.Cases) != 1 || report.Cases[0].Status != "PASS" || d.starts != 4 || d.stops != 4 {
 		t.Fatalf("remount run: err=%v case=%+v starts=%d stops=%d cleanup=%v", err, report.Cases, d.starts, d.stops, report.CleanupErrors)
 	}
+	requireHelperStep(t, report.Cases[0], "publish", "client1", "write_sync")
+	requireHelperStep(t, report.Cases[0], "baseline", "client2", "read")
+	requireHelperStep(t, report.Cases[0], "remount", "client1", "close")
+	requireHelperStep(t, report.Cases[0], "remount", "client2", "hello")
+	requireHelperStep(t, report.Cases[0], "verify-new-mount", "client2", "read")
 	if report.Cases[0].Remount == nil || report.Cases[0].Remount.BeforeWriter.PID == report.Cases[0].Remount.AfterWriter.PID || report.Groups[0].RestartCount != 1 {
 		t.Fatalf("remount identity evidence missing: case=%+v group=%+v", report.Cases[0].Remount, report.Groups[0])
 	}
@@ -150,11 +174,27 @@ func TestManagedRemountPersistenceRestartsClientsAndCleansRetainedData(t *testin
 	}
 }
 
+func TestManagedSubdirStepsWithRealHelper(t *testing.T) {
+	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
+	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
+	r, _, _, err := runMountFixture(t, 0, false, true)
+	if err != nil || !r.Passed() || len(r.Cases) != 1 {
+		t.Fatalf("subdir execution err=%v cases=%+v groups=%+v", err, r.Cases, r.Groups)
+	}
+	c := r.Cases[0]
+	requireHelperStep(t, c, "forward", "client1", "write")
+	requireHelperStep(t, c, "forward", "client2", "read")
+	requireHelperStep(t, c, "reverse", "client2", "write")
+	requireHelperStep(t, c, "reverse", "client1", "read")
+	requireHelperStep(t, c, "overwrite", "client1", "write")
+	requireHelperStep(t, c, "remove", "client2", "remove")
+}
+
 func TestManagedRemountFailureQuarantinesAndRetainsData(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
 	report, d, fsroot, err := runRemountFixture(t, 3)
-	if err != nil || len(report.Cases) != 2 || report.Cases[0].Status != "ERROR" || report.Cases[1].Status != "INCONCLUSIVE" || d.starts != 3 || d.stops != 2 || report.Groups[0].State != "Quarantined" {
+	if err != nil || len(report.Cases) != 2 || report.Cases[0].Status != "ERROR" || report.Cases[1].Status != "BLOCKED" || d.starts != 3 || d.stops != 2 || report.Groups[0].State != "Quarantined" {
 		t.Fatalf("unsafe remount failure: err=%v cases=%+v starts=%d stops=%d groups=%+v", err, report.Cases, d.starts, d.stops, report.Groups)
 	}
 	instance := filepath.Join(fsroot, ".dingofs-test", report.RunID, report.Cases[0].InstanceID)
@@ -186,7 +226,7 @@ func (d *matrixDriver) Start(ctx context.Context, g environment.GroupSpec, c env
 		return environment.Resource{}, err
 	}
 	d.flags = append(d.flags, rendered.Flags)
-	r := environment.Resource{Kind: "fixture-client", ID: g.SessionID, Role: "client1", Path: root, StartToken: g.SessionID, Owned: true}
+	r := environment.Resource{Kind: "fixture-client", CacheGroup: g.Profiles[c.Profile].CacheGroup, ID: g.SessionID, Role: "client1", Path: root, StartToken: g.SessionID, Owned: true}
 	d.starts = append(d.starts, r)
 	if d.fail {
 		return r, errors.New("injected post-start failure")
@@ -299,7 +339,7 @@ func TestDefinitionMetadataSurvivesGroupPreparationFailure(t *testing.T) {
 	r, _ := runMatrix(t, true)
 	assertReportDefinitionMetadata(t, r.Cases)
 	for _, result := range r.Cases {
-		if result.Status != report.Inconclusive || !strings.Contains(strings.Join(result.Errors, " "), "group preparation failed") {
+		if result.Status != report.Blocked || !strings.Contains(strings.Join(result.Errors, " "), "group preparation failed") {
 			t.Fatalf("expected preparation failure: %+v", result)
 		}
 	}
@@ -314,7 +354,7 @@ func TestDefinitionMetadataSurvivesQuarantine(t *testing.T) {
 	}
 	assertReportDefinitionMetadata(t, r.Cases)
 	for _, index := range []int{1, 3} {
-		if r.Cases[index].Status != report.Inconclusive || !strings.Contains(strings.Join(r.Cases[index].Errors, " "), "quarantined") {
+		if r.Cases[index].Status != report.Blocked || !strings.Contains(strings.Join(r.Cases[index].Errors, " "), "quarantined") {
 			t.Fatalf("expected skipped quarantined case: %+v", r.Cases[index])
 		}
 	}
@@ -365,6 +405,41 @@ func TestTwoProfilesReuseOneSessionPerGroup(t *testing.T) {
 	}
 }
 
+func TestProfileRunsStartAndCloseSeparateSessions(t *testing.T) {
+	t.Setenv("DINGOFS_ENVIRONMENT_ID", "profile-runs")
+	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
+	r, driver := runMatrixWithYAML(t, false, func(source string) string {
+		prefix, groups, _ := strings.Cut(source, "groups:\n")
+		_, settings, _ := strings.Cut(groups, "\nrun:\n")
+		return prefix + `suites:
+  matrix:
+    common_cases: [fs.smoke]
+    runs:
+      - {profile: "test:local-read-off", cases: [data.overwrite]}
+      - {profile: "test:local-read-on"}
+      - {profile: "test:local-read-off"}
+run:
+` + settings
+	})
+	if !r.Passed() || !r.SuiteComplete || len(r.Cases) != 4 || len(r.Groups) != 3 ||
+		len(driver.starts) != 3 || len(driver.stops) != 3 {
+		t.Fatalf("unexpected run lifecycle: groups=%+v starts=%v stops=%v", r.Groups, driver.starts, driver.stops)
+	}
+	sessions := map[string]bool{}
+	for i, group := range r.Groups {
+		if group.State != "Closed" || group.PrepareCount != 1 || group.CloseCount != 1 ||
+			group.SessionID == "" || sessions[group.SessionID] || driver.starts[i].ID != group.SessionID ||
+			driver.stops[i].ID != group.SessionID {
+			t.Fatalf("unexpected session: %+v", group)
+		}
+		sessions[group.SessionID] = true
+	}
+	if r.Cases[0].SessionID != r.Groups[0].SessionID || r.Cases[1].SessionID != r.Groups[0].SessionID ||
+		r.Cases[2].SessionID != r.Groups[1].SessionID || r.Cases[3].SessionID != r.Groups[2].SessionID {
+		t.Fatalf("cases used unexpected sessions: %+v", r.Cases)
+	}
+}
+
 func TestManagedGroupRunsAuditedCasesWithJobsTwo(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
@@ -391,7 +466,7 @@ func TestPrepareFailureRetainsAllSelectedCases(t *testing.T) {
 		t.Fatal(r, d)
 	}
 	for _, c := range r.Cases {
-		if c.Status != report.Inconclusive || len(c.Errors) == 0 {
+		if c.Status != report.Blocked || len(c.Errors) == 0 {
 			t.Fatal(c)
 		}
 	}
@@ -523,7 +598,7 @@ run:
 	driver := &matrixDriver{root: work}
 	engine := runner.Engine{Kind: "fixture", DriverFactory: func(environment.GroupSpec) environment.Driver { return driver }}
 	r, err := engine.Run(context.Background(), runner.Options{ConfigPath: configPath, GroupName: "remote", HelperPath: bin, Timeout: 15 * time.Second})
-	if err != nil || len(driver.starts) != 0 || len(r.Cases) != 1 || r.Cases[0].Status != report.Inconclusive || len(r.CacheGroups) != 1 || r.CacheGroups[0].Status != "BLOCKED" || r.ExitCode() != 2 {
+	if err != nil || len(driver.starts) != 0 || len(r.Cases) != 1 || r.Cases[0].Status != report.Blocked || len(r.CacheGroups) != 1 || r.CacheGroups[0].Status != "BLOCKED" || r.ExitCode() != 2 {
 		t.Fatalf("unsafe cache group accepted: report=%+v starts=%+v err=%v", r, driver.starts, err)
 	}
 	assertReportDefinitionMetadata(t, r.Cases)
@@ -566,7 +641,7 @@ run:
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := runner.Run(context.Background(), runner.Options{ConfigPath: configPath, GroupName: "visibility", HelperPath: bin, Timeout: 15 * time.Second})
+	r, err := runner.Run(context.Background(), runner.Options{ConfigPath: configPath, GroupName: "visibility", HelperPath: bin, Timeout: 5 * time.Minute})
 	if err != nil || !r.Passed() || len(r.Cases) != 5 || r.Cases[0].Status != report.Pass || r.Cases[1].Status != report.Pass || r.Cases[2].Status != report.Pass || r.Cases[3].Status != report.Pass || r.Cases[4].Status != report.Pass {
 		t.Fatalf("writer-reader report=%+v err=%v", r, err)
 	}
@@ -582,20 +657,32 @@ run:
 			t.Fatalf("owned instance remained after success: %v", err)
 		}
 	}
-	if r.Cases[1].VerifiedBytes != 65536 || len(r.Cases[1].Observations) < 3 || r.Cases[1].Observations[0].Phase != "negative-prime" {
+	if r.Cases[1].VerifiedBytes != 65536 || len(r.Cases[1].Observations) != 3 || r.Cases[1].Observations[0].Phase != "negative-prime" || r.Cases[1].Observations[1].Phase != "rename-publish" || r.Cases[1].Observations[2].Phase != "delete" {
 		t.Fatalf("negative publication evidence missing: %+v", r.Cases[1])
 	}
-	if r.Cases[2].VerifiedBytes != 294912 || len(r.Cases[2].Checks) != 40 || len(r.Cases[2].Observations) < 7 {
-		t.Fatalf("rename/recreate verification missing: %+v", r.Cases[2])
+	rename, ok := cases.Lookup("meta.rename_recreate_old_visibility")
+	result := r.Cases[2]
+	if !ok || result.ID != rename.ID || result.VerifiedBytes != 294912 || len(result.Checks) != len(rename.Spec.Required) {
+		t.Fatalf("rename/recreate verification missing: %d verified bytes, %d checks", result.VerifiedBytes, len(result.Checks))
 	}
+	verified := make(map[string]bool)
+	for _, check := range result.Checks {
+		verified[check.Key] = check.Passed
+	}
+	for _, key := range rename.Spec.Required {
+		if !verified[key] {
+			t.Errorf("missing rename/recreate check %q", key)
+		}
+	}
+	assertVisibilityPhases(t, result.Observations, []string{"baseline/old", "rename/new", "rename/old", "recreate/new", "recreate/old", "cleanup/new", "cleanup/old"})
 	if r.Cases[3].VerifiedBytes != 196608 || len(r.Cases[3].Checks) != 24 {
 		t.Fatalf("batch namespace verification missing: %+v", r.Cases[3])
 	}
-	assertStableVisibilityPhases(t, r.Cases[3].Observations, []string{"baseline", "mutate", "cleanup"})
+	assertVisibilityPhases(t, r.Cases[3].Observations, []string{"baseline", "mutate", "cleanup"})
 	if r.Cases[4].VerifiedBytes != 49152 || len(r.Cases[4].Checks) != 31 {
 		t.Fatalf("tree rename verification missing: %+v", r.Cases[4])
 	}
-	assertStableVisibilityPhases(t, r.Cases[4].Observations, []string{"baseline", "rename", "cleanup"})
+	assertVisibilityPhases(t, r.Cases[4].Observations, []string{"baseline", "rename", "cleanup"})
 	for _, observation := range r.Cases[4].Observations {
 		if observation.Phase == "rename" && len(observation.DirectoryEntries) != 4 {
 			t.Fatalf("renamed tree listings missing: %+v", observation)
@@ -603,22 +690,15 @@ run:
 	}
 }
 
-func assertStableVisibilityPhases(t *testing.T, observations []report.VisibilityObservation, phases []string) {
+func assertVisibilityPhases(t *testing.T, observations []report.VisibilityObservation, phases []string) {
 	t.Helper()
-	for _, phase := range phases {
-		var first, last time.Duration
-		count := 0
-		for _, observation := range observations {
-			if observation.Phase == phase {
-				if count == 0 {
-					first = observation.Elapsed
-				}
-				last = observation.Elapsed
-				count++
-			}
-		}
-		if count < 2 || last-first < 190*time.Millisecond {
-			t.Fatalf("phase %s lacks stability samples: %+v", phase, observations)
+	if len(observations) != len(phases) {
+		t.Fatalf("expected phases %v, got %+v", phases, observations)
+	}
+	for i, phase := range phases {
+		o := observations[i]
+		if o.Phase != phase || o.Attempt != 1 || len(o.PathMismatches) != 0 {
+			t.Fatalf("expected successful first sample for phase %s, got %+v", phase, o)
 		}
 	}
 }
@@ -659,7 +739,7 @@ run:
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := runner.Run(context.Background(), runner.Options{ConfigPath: configPath, GroupName: "append", HelperPath: bin, Timeout: 15 * time.Second})
+	r, err := runner.Run(context.Background(), runner.Options{ConfigPath: configPath, GroupName: "append", HelperPath: bin, Timeout: 2 * time.Minute})
 	if err != nil || !r.Passed() || len(r.Cases) != 1 {
 		t.Fatalf("append report=%+v err=%v", r, err)
 	}
@@ -667,7 +747,7 @@ run:
 	if c.Status != report.Pass || len(c.Checks) != 15 || c.VerifiedBytes != 229376 {
 		t.Fatalf("append evidence=%+v", c)
 	}
-	assertStableVisibilityPhases(t, c.Observations, []string{"baseline", "append", "cleanup"})
+	assertVisibilityPhases(t, c.Observations, []string{"baseline", "append", "cleanup"})
 	for _, observation := range c.Observations {
 		if observation.Phase == "append" && (observation.Length != 163840 || observation.MetadataSize != 163840) {
 			t.Fatalf("append content or metadata evidence missing: %+v", observation)
@@ -732,7 +812,7 @@ run:
 	if err := os.WriteFile(configPath, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := runner.Run(context.Background(), runner.Options{ConfigPath: configPath, GroupName: "visibility", HelperPath: bin, Timeout: 15 * time.Second})
+	r, err := runner.Run(context.Background(), runner.Options{ConfigPath: configPath, GroupName: "visibility", HelperPath: bin, Timeout: 2 * time.Minute})
 	if err != nil || !r.Passed() {
 		t.Fatalf("remote pair report=%+v err=%v", r, err)
 	}

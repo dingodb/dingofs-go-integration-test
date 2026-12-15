@@ -1,19 +1,21 @@
-version: 1
+version: 2
 id: data.fsync_crash_recovery
+fresh_client_session: true
 name: fsync 已确认数据的 writer 崩溃恢复
 description: Managed 组在写端 fsync 并关闭文件后，对本组写端发送 SIGKILL，确认退出并重启两端。写端复用原缓存，新读端在恢复后的 10 秒边界核验已确认的数据。清理结果单独记录。
 category: data-consistency
 run_level: regression
-tags: [multi-client, fsync, crash, persistence]
 parameters: {filename: payload, version_size: 16MiB}
 design: {lifecycle: managed}
 steps:
   - id: ownership
+    operation: 准备恢复标记
     description: 写入所有权标记，执行 fsync 并关闭。故障前读端不读取测试文件。
     checks:
       - expect: 在写入数据文件之前，所有权标记已成功写入、同步并关闭。
         id: ownership-prepared
   - id: publish
+    operation: 同步写入并关闭文件
     after: ownership
     description: 写端写入 version_size 字节的确定性数据，执行 fsync 并关闭文件，记录文件大小和 mtime。
     checks:
@@ -24,12 +26,14 @@ steps:
       - expect: 写端 stat 成功，目标不是目录，大小为 version_size 字节且 mtime 纳秒值大于零。
         id: writer-metadata
   - id: crash-restart
+    operation: 终止写端并恢复挂载
     after: publish
     description: 校验写端进程与挂载的所有权，通过 pidfd 发送 SIGKILL。确认退出后关闭旧 helper 并重启两端，写端复用原缓存，读端使用全新缓存。
     checks:
       - expect: 本组写端被终止后，重挂载回调确认客户端已替换并返回新读端。
         id: client-restarted
   - id: verify
+    operation: 核验恢复后的内容和元数据
     after: crash-restart
     description: 恢复后等待 10 秒，新读端打开文件并计算完整 SHA-256，核对读取长度、文件大小、类型和故障前的 mtime。摘要须匹配预期数据，读取长度和文件大小均须为 version_size 字节，从预期 EOF 位置读取 1 字节须返回 0 字节。
     checks:
@@ -45,7 +49,3 @@ steps:
         id: read/after-recovery
       - expect: 恢复后的新读端：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
         id: stable/after-recovery
-limitations:
-  - 仅支持Managed双客户端，不故障共享MDS、缓存或S3服务。
-  - 不证明故障时存在待上传stage或远端对象缺失，不覆盖仅close及未关闭FD的持久性。
-  - 不包含writer恢复期间持续reader读取或并发多版本原子性。

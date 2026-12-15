@@ -1,13 +1,13 @@
 package cases
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/check"
+	"dingofs-test/internal/steptrace"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -26,7 +26,7 @@ func jointSnapshot(ctx context.Context, c *CaseContext) (cachepath.JointSnapshot
 
 func jointNormalRegistration(scenario string, mode cachepath.JointMode) Registration {
 	caps := []string{"cache.observe", "cache.member.observe", "cache.member.control"}
-	if scenario == "remount_persistence" || scenario == "writeback_flush" {
+	if scenario == "remount_persistence" || mode == cachepath.JointWriteback {
 		caps = append(caps, "client.remount")
 	}
 	r := withCacheMembers(singleRegistration(func(ctx context.Context, c *CaseContext) error { return runJointNormal(ctx, c, scenario, mode) }, caps...), "member1")
@@ -59,23 +59,56 @@ func jointQuiet(ctx context.Context, c *CaseContext) (cachepath.JointSnapshot, e
 	if err != nil {
 		return b, err
 	}
-	if a.Read.Epoch != b.Read.Epoch || a.Read.Version != b.Read.Version || a.Read.Counters != b.Read.Counters || a.Write != b.Write || a.Object != b.Object {
-		return b, &InconclusiveError{Reason: "background traffic or identity change during joint quiet window"}
+	if a.Read.Epoch != b.Read.Epoch || a.Read.Version != b.Read.Version || a.Write.Version != b.Write.Version || a.Object.Version != b.Object.Version {
+		return b, &InconclusiveError{Reason: "client identity or version changed during joint quiet window"}
+	}
+	if a.Read.Counters != b.Read.Counters || a.Write != b.Write || a.Object != b.Object {
+		return b, &InconclusiveError{Reason: "background traffic during joint quiet window: " + jointCounterChanges(a, b)}
 	}
 	return b, nil
 }
-func jointRecord(c *CaseContext, mode cachepath.JointMode, phase cachepath.JointPhase, a, b cachepath.JointSnapshot) error {
+
+func jointCounterChanges(a, b cachepath.JointSnapshot) string {
+	var changed []string
+	record := func(name string, before, after uint64) {
+		if before != after {
+			changed = append(changed, fmt.Sprintf("%s=%d->%d", name, before, after))
+		}
+	}
+	record("remote_bytes", a.Read.Counters.RemoteBytes, b.Read.Counters.RemoteBytes)
+	record("hits", a.Read.Counters.Hits, b.Read.Counters.Hits)
+	record("misses", a.Read.Counters.Misses, b.Read.Counters.Misses)
+	record("local_bytes", a.Read.Counters.LocalBytes, b.Read.Counters.LocalBytes)
+	record("stage_bytes", a.Write.StageBytes, b.Write.StageBytes)
+	record("cache_bytes", a.Write.CacheBytes, b.Write.CacheBytes)
+	record("remote_cache_bytes", a.Write.RemoteCacheBytes, b.Write.RemoteCacheBytes)
+	record("remote_put_bytes", a.Write.RemotePutBytes, b.Write.RemotePutBytes)
+	record("object_get_bytes", a.Object.GetBytes, b.Object.GetBytes)
+	record("object_put_bytes", a.Object.PutBytes, b.Object.PutBytes)
+	return strings.Join(changed, ", ")
+}
+
+func jointRecord(ctx context.Context, c *CaseContext, checkID string, mode cachepath.JointMode, phase cachepath.JointPhase, a, b cachepath.JointSnapshot, payloadBytes uint64) error {
 	e := cachepath.EvaluateJointPhase(mode, phase, a, b)
+	if payloadBytes > 0 && e.Status == cachepath.Pass {
+		switch phase {
+		case cachepath.JointWrite:
+			if mode == cachepath.JointWriteback && (e.WriteDelta.RemotePutBytes < payloadBytes || e.ObjectDelta.PutBytes != 0 || e.WriteDelta.RemoteCacheBytes != 0) {
+				e.Status, e.Reason = cachepath.Fail, "remote staging does not exclusively cover payload"
+			}
+		case cachepath.JointLocalRead, cachepath.JointRead:
+			if e.ReadDelta.RemoteBytes+e.ReadDelta.LocalBytes < payloadBytes {
+				e.Status, e.Reason = cachepath.Fail, "measured read bytes do not cover payload"
+			}
+		}
+	}
+	e.StepID = steptrace.StepID(ctx)
 	*c.JointPhases = append(*c.JointPhases, e)
 	if e.Status == cachepath.Inconclusive {
 		return &InconclusiveError{Reason: e.Reason}
 	}
 	if e.Status != cachepath.Pass {
-		key := "read-path"
-		if phase == cachepath.JointWrite {
-			key = "write-path"
-		}
-		return c.Checks.Bool(key, true, false)
+		return c.Checks.Bool(checkID, true, false)
 	}
 	return nil
 }
@@ -158,6 +191,19 @@ func waitJointUsage(ctx context.Context, c *CaseContext, before cachegroup.DiskU
 }
 
 func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode cachepath.JointMode) error {
+	return jointNormalPhases(ctx, c, scenario, mode, func(string) (context.Context, error) { return ctx, nil })
+}
+func jointNormalWorkflow(c *CaseContext, scenario string, mode cachepath.JointMode) workflowRun {
+	return workflowPhases(c, func(ctx context.Context, begin func(string) (context.Context, error)) error {
+		return jointNormalPhases(ctx, c, scenario, mode, begin)
+	})
+}
+func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mode cachepath.JointMode, begin func(string) (context.Context, error)) error {
+	var err error
+	if ctx, err = begin("验证成员与缓存组绑定"); err != nil {
+		return err
+	}
+
 	if c == nil || c.Client == nil || c.Cache == nil || c.CacheControl == nil || c.Checks == nil || c.JointPhases == nil || c.CacheUsage == nil || c.CacheBindings == nil {
 		return fmt.Errorf("joint client, controller and evidence required")
 	}
@@ -167,6 +213,9 @@ func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode c
 	bindings := *c.CacheBindings
 	valid := len(bindings) > 0 && bindings[len(bindings)-1].RenderedGroup == c.CacheControl.Evidence().GroupName && bindings[len(bindings)-1].ExpectedGroup == bindings[len(bindings)-1].RenderedGroup && bindings[len(bindings)-1].RenderedGroup != ""
 	if err := c.Checks.Bool("group-binding", true, valid); err != nil {
+		return err
+	}
+	if ctx, err = begin("写入并验证缓存路径"); err != nil {
 		return err
 	}
 	name := c.paramString("filename", "payload")
@@ -189,8 +238,8 @@ func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode c
 			return err
 		}
 	}
-	var finishFlush func() error
-	if scenario == "writeback_flush" {
+	var finishFlush func(context.Context) error
+	if mode == cachepath.JointWriteback {
 		finishFlush = beginJointFlush(ctx, c, uint64(len(expected)))
 	}
 	op, err := c.Client.WriteFile(ctx, name, expected)
@@ -211,7 +260,12 @@ func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode c
 			return err
 		}
 	}
-	if err = jointRecord(c, mode, cachepath.JointWrite, before, after); err != nil {
+	var diagnosticBytes uint64
+	switch scenario {
+	case "node_read", "writeback_pending_restart", "writeback_flushed_restart":
+		diagnosticBytes = uint64(len(expected))
+	}
+	if err = jointRecord(ctx, c, "write-path", mode, cachepath.JointWrite, before, after, diagnosticBytes); err != nil {
 		return err
 	}
 	if mode == cachepath.JointFillCTO {
@@ -222,29 +276,14 @@ func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode c
 	if err = c.Checks.Bool("write-path", true, true); err != nil {
 		return err
 	}
-	expectedDigest, actualDigest := sha256.New(), sha256.New()
-	var verifiedBytes int64
-	read := func(hit bool) error {
+	read := func(ctx context.Context, key string, hit bool) error {
 		a, e := jointQuiet(ctx, c)
 		if e != nil {
 			return e
 		}
-		actual, r, e := c.Cache.ReadFileDirect(ctx, name)
-		if e == nil && directUnsupported(r) {
-			return &InconclusiveError{Reason: "direct read unsupported"}
-		}
-		if e = operation("joint direct read", r, e); e != nil {
+		if e = checkDirectPayload(ctx, c, name, expected, key+"-content"); e != nil {
 			return e
 		}
-		if r.Bytes != int64(len(actual)) {
-			return c.Checks.Bool("read-content", true, false)
-		}
-		if !bytes.Equal(expected, actual) {
-			return c.Checks.Content("read-content", expected, actual)
-		}
-		expectedDigest.Write(expected)
-		actualDigest.Write(actual)
-		verifiedBytes += int64(len(actual))
 		b, e := jointSnapshot(ctx, c)
 		if e != nil {
 			return e
@@ -253,14 +292,45 @@ func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode c
 		if hit {
 			phase = cachepath.JointHitRead
 		}
-		return jointRecord(c, mode, phase, a, b)
+		if e := jointRecord(ctx, c, key+"-path", mode, phase, a, b, diagnosticBytes); e != nil {
+			return e
+		}
+		return c.Checks.Bool(key+"-path", true, true)
 	}
-	if err = read(mode == cachepath.JointFillCTO); err != nil {
+	switch scenario {
+	case "node_read":
+		if err = measureNodeReads(c, begin, read, uint64(len(expected))); err != nil {
+			return err
+		}
+		cleanup, e := begin("删除缓存用例文件")
+		if e != nil {
+			return e
+		}
+		return remove(cleanup, c)
+	case "writeback_pending_restart", "writeback_flushed_restart":
+		if err = writebackRestart(c, begin, scenario == "writeback_pending_restart", finishFlush); err != nil {
+			return err
+		}
+		if ctx, err = begin("重新挂载缓存客户端"); err != nil {
+			return err
+		}
+		if err = jointRemount(ctx, c, name, expected); err != nil {
+			return err
+		}
+	}
+	if ctx, err = begin("直接读取初始载荷"); err != nil {
+		return err
+	}
+	if err = read(ctx, "initial-read", mode == cachepath.JointFillCTO); err != nil {
 		return err
 	}
 	switch scenario {
 	case "overwrite_refresh", "delete_recreate":
+		op, key := "覆盖写入第二版", "overwrite-complete"
 		if scenario == "delete_recreate" {
+			if ctx, err = begin("删除旧文件并确认路径消失"); err != nil {
+				return err
+			}
 			r, e := c.Client.Remove(ctx, name)
 			if e = operation("delete old version", r, e); e != nil {
 				return e
@@ -269,10 +339,14 @@ func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode c
 			if e = operation("old version absent", r, e); e != nil {
 				return e
 			}
-			if exists {
-				return c.Checks.Bool("read-content", true, false)
+			if err = c.Checks.Bool("old-absent", false, exists); err != nil {
+				return err
 			}
 			size /= 2
+			op, key = "在原路径写入较短的新版本", "recreate-complete"
+		}
+		if ctx, err = begin(op); err != nil {
+			return err
 		}
 		expected, err = check.Payload(c.Seed, name, 2, 0, size)
 		if err != nil {
@@ -282,10 +356,13 @@ func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode c
 		if e = operation("write new version", r, e); e != nil {
 			return e
 		}
-		if r.Bytes != int64(len(expected)) {
-			return c.Checks.Bool("read-content", true, false)
+		if err = c.Checks.Length(key, int64(len(expected)), r.Bytes); err != nil {
+			return err
 		}
 	case "truncate_refresh":
+		if ctx, err = begin("将文件截短至原长度的一半"); err != nil {
+			return err
+		}
 		mutation, ok := c.Client.(MutationClient)
 		if !ok {
 			return fmt.Errorf("truncate interface unavailable")
@@ -295,7 +372,13 @@ func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode c
 		if e = operation("truncate", r, e); e != nil {
 			return e
 		}
+		if err = c.Checks.Errno("truncate-complete", 0, r.Errno); err != nil {
+			return err
+		}
 	case "rename_visibility":
+		if ctx, err = begin("改名并确认旧路径消失"); err != nil {
+			return err
+		}
 		metadata, ok := c.Client.(MetadataClient)
 		if !ok {
 			return fmt.Errorf("rename interface unavailable")
@@ -309,51 +392,45 @@ func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode c
 		if e = operation("old path absent", r, e); e != nil {
 			return e
 		}
-		if exists {
-			return c.Checks.Bool("read-content", true, false)
+		if err = c.Checks.Bool("old-absent", false, exists); err != nil {
+			return err
 		}
 		name = next
 	case "remount_persistence", "writeback_flush":
 		// Establish payload-only upload evidence before the remount marker
 		// and replacement mount's health probe can add backend write bytes.
 		if finishFlush != nil {
-			if err = finishFlush(); err != nil {
+			if ctx, err = begin("等待缓存节点完成后端上传"); err != nil {
 				return err
 			}
-			finishFlush = nil
-		}
-		if c.SingleRemount == nil {
-			return fmt.Errorf("single remount unavailable")
-		}
-		c.Client, c.Cache, err = c.SingleRemount(ctx, name, expected)
-		if err != nil {
-			return err
-		}
-	}
-	if err = read(false); err != nil {
-		return err
-	}
-	if scenario == "repeated_hit" {
-		for i := 0; i < 3; i++ {
-			if err = read(true); err != nil {
+			if err = finishFlush(ctx); err != nil {
 				return err
 			}
 		}
-	}
-	if scenario == "overwrite_refresh" || scenario == "truncate_refresh" || scenario == "rename_visibility" || scenario == "delete_recreate" {
-		if err = read(true); err != nil {
+		if ctx, err = begin("重新挂载缓存客户端"); err != nil {
+			return err
+		}
+		if err = jointRemount(ctx, c, name, expected); err != nil {
 			return err
 		}
 	}
-	if err = c.Checks.Digest("read-content", fmt.Sprintf("%x", expectedDigest.Sum(nil)), fmt.Sprintf("%x", actualDigest.Sum(nil)), verifiedBytes, verifiedBytes); err != nil {
+	if ctx, err = begin("再次直接读取并核验缓存路径"); err != nil {
 		return err
 	}
-	if err = c.Checks.Bool("read-path", true, true); err != nil {
+	if err = read(ctx, "read", false); err != nil {
 		return err
 	}
-	var flushErr error
-	if finishFlush != nil {
-		flushErr = finishFlush()
+	for round := 1; round <= jointHitRounds(scenario); round++ {
+		op, key := jointHitRound(round)
+		if ctx, err = begin(op); err != nil {
+			return err
+		}
+		if err = read(ctx, key, true); err != nil {
+			return err
+		}
+	}
+	if ctx, err = begin("删除缓存用例文件"); err != nil {
+		return err
 	}
 	r, err := c.Client.Remove(ctx, name)
 	if err = operation("joint remove", r, err); err != nil {
@@ -366,5 +443,37 @@ func runJointNormal(ctx context.Context, c *CaseContext, scenario string, mode c
 	if err = c.Checks.Bool("deleted", false, exists); err != nil {
 		return err
 	}
-	return flushErr
+	return nil
+}
+
+func checkDirectPayload(ctx context.Context, c *CaseContext, name string, expected []byte, key string) error {
+	actual, r, e := c.Cache.ReadFileDirect(ctx, name)
+	if e == nil && directUnsupported(r) {
+		return &InconclusiveError{Reason: "direct read unsupported"}
+	}
+	if e = operation("joint direct read", r, e); e != nil {
+		return e
+	}
+	if r.Bytes != int64(len(actual)) {
+		return c.Checks.Length(key, int64(len(actual)), r.Bytes)
+	}
+	if err := c.Checks.Content(key, expected, actual); err != nil {
+		return err
+	}
+	return nil
+}
+
+func jointRemount(ctx context.Context, c *CaseContext, name string, expected []byte) error {
+	var err error
+	if c.SingleRemount == nil {
+		return fmt.Errorf("single remount unavailable")
+	}
+	c.Client, c.Cache, err = c.SingleRemount(ctx, name, expected)
+	if err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("remounted", true, c.Client != nil && c.Cache != nil); err != nil {
+		return err
+	}
+	return nil
 }

@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"context"
 	"dingofs-test/internal/config"
+	"dingofs-test/internal/regression"
+	"dingofs-test/internal/runner"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -9,18 +12,22 @@ import (
 	"strings"
 )
 
-func configurationMain(args []string, stdout, stderr io.Writer) int {
+func configurationMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	command := args[0]
 	args = args[1:]
 	if command != "validate" {
 		if len(args) == 0 || args[0] != "list" {
-			fmt.Fprintln(stderr, "expected groups|suites list --config FILE")
+			fmt.Fprintln(stderr, "expected suites list --config FILE")
 			return 2
 		}
 		args = args[1:]
 	}
 	f := flag.NewFlagSet(command, flag.ContinueOnError)
 	f.SetOutput(stderr)
+	var describe bool
+	if command == "suites" {
+		f.BoolVar(&describe, "describe", false, "show each environment profile, planned session and ordered case list without probing an environment")
+	}
 	path := f.String("config", "", "run configuration")
 	runFile := f.String("run-file", "", "multi-suite run selection (validate only)")
 	external := f.String("environment", "", "explicit environment file (validate only)")
@@ -47,6 +54,9 @@ func configurationMain(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "validate --run-file excludes --config")
 			return 2
 		}
+		if regression.IsManifest(*runFile) {
+			return regressionCommand(ctx, command, f, runner.Options{RunFile: *runFile, EnvironmentPath: *external}, false, false, stdout, stderr)
+		}
 		if *external == "" {
 			selections, cases, err := config.LoadRunSequence(*runFile)
 			if err != nil {
@@ -71,7 +81,11 @@ func configurationMain(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if command == "validate" {
-		if _, err := config.ValidateFile(*path, *external); err != nil {
+		cfg, err := config.ValidateFile(*path, *external)
+		if err == nil && cfg.ConfigVersion != 4 {
+			err = fmt.Errorf("suite file requires version 4 with environment profiles and suites")
+		}
+		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 2
 		}
@@ -83,9 +97,13 @@ func configurationMain(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
-	var v any = listing.Groups
-	if command == "suites" {
-		v = listing.Suites
+	if listing.ConfigVersion != 4 {
+		fmt.Fprintln(stderr, "suite file requires version 4 with environment profiles and suites")
+		return 2
+	}
+	var v any = listing.Suites
+	if describe {
+		v = listing.Selections
 	}
 	if err = json.NewEncoder(stdout).Encode(v); err != nil {
 		fmt.Fprintln(stderr, err)

@@ -20,6 +20,15 @@ type heldReader interface {
 func UnlinkOpenFD(ctx context.Context, c *CaseContext) error { return unlinkOpenFD(ctx, c) }
 
 func unlinkOpenFD(ctx context.Context, c *CaseContext) (err error) {
+	return unlinkOpenFDPhases(ctx, c, directDataPhases(ctx))
+}
+
+func unlinkOpenFDPhases(ctx context.Context, c *CaseContext, begin workflowBegin) (err error) {
+	var phaseErr error
+	ctx, phaseErr = begin("创建文件并保留读句柄")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and checks required")
 	}
@@ -52,6 +61,10 @@ func unlinkOpenFD(ctx context.Context, c *CaseContext) (err error) {
 			err = errors.Join(err, closeErr)
 		}
 	}()
+	ctx, phaseErr = begin("删除路径并验证打开的句柄")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	removed, e := c.Client.Remove(ctx, name)
 	mutationDone := time.Now()
 	if e = operation("writer unlink", removed, e); e != nil {

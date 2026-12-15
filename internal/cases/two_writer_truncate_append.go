@@ -12,6 +12,15 @@ import (
 // TwoWriterTruncateAppend transfers directory ownership normally and verifies
 // serial truncate and append publications by a second writer.
 func TwoWriterTruncateAppend(ctx context.Context, c *CaseContext) error {
+	return twoWriterTruncateAppendPhases(ctx, c, directDataPhases(ctx))
+}
+
+func twoWriterTruncateAppendPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("第一写端发布原文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Clients["client3"] == nil || c.TransferOwner == nil || c.Checks == nil {
 		return fmt.Errorf("three clients and guarded ownership transfer required")
 	}
@@ -49,6 +58,10 @@ func TwoWriterTruncateAppend(ctx context.Context, c *CaseContext) error {
 	if e = c.Checks.Bool("writer-a-visible", true, true); e != nil {
 		return e
 	}
+	ctx, phaseErr = begin("移交所有权并截断")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	owner, e := c.TransferOwner(ctx, "client1", "client3", token, v1)
 	if e != nil {
 		return e
@@ -81,6 +94,10 @@ func TwoWriterTruncateAppend(ctx context.Context, c *CaseContext) error {
 	if e = c.Checks.Bool("truncate-visible", true, true); e != nil {
 		return e
 	}
+	ctx, phaseErr = begin("第二写端重写并验证")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if e = writeStageVersion(ctx, b, name, v2); e != nil {
 		return e
 	}
@@ -92,6 +109,10 @@ func TwoWriterTruncateAppend(ctx context.Context, c *CaseContext) error {
 	}
 	if e = c.Checks.Bool("rewrite-visible", true, true); e != nil {
 		return e
+	}
+	ctx, phaseErr = begin("追加并校验完整内容")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	r, x = mutation.PublishMutation(ctx, name, executor.FileMutation{Kind: "append", Data: tail, Sync: true})
 	if e = operation("writer B append and sync", r, x); e != nil {

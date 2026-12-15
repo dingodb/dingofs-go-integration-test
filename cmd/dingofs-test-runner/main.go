@@ -7,6 +7,7 @@ import (
 	"dingofs-test/internal/drivers/dingofs"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/portlease"
+	"dingofs-test/internal/regression"
 	"fmt"
 	"os"
 	"os/signal"
@@ -16,6 +17,13 @@ import (
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	if len(os.Args) == 2 && os.Args[1] == regression.WorkerFlag {
+		if err := regression.Serve(ctx, os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		return
+	}
 	if len(os.Args) == 5 && os.Args[1] == "cache" && os.Args[2] == "recover" && os.Args[3] == "--journal" {
 		if err := cachegroup.RecoverSession(ctx, os.Args[4]); err != nil {
 			fmt.Fprintln(os.Stderr, err)

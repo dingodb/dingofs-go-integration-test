@@ -24,10 +24,13 @@ func validateSingleRemount(a, b environment.Resource) error {
 
 func runJointNormalCase(ctx context.Context, helper string, endpoint executor.RemoteEndpoint, spec executor.StartSpec, testCase cases.Case, seed uint64, session *environment.Session, resource environment.Resource) (result report.CaseResult, events []executor.Event, cleanupErr error) {
 	ledger, _ := check.New(testCase.Spec)
+	ctx, journal, journalErr := newStepJournal(ctx, spec, testCase, ledger)
+	dispatched := false
 	var phases []cachepath.JointPhaseEvidence
+	var nodeReads []cachegroup.NodeReadEvidence
 	var usage []cachegroup.DiskUsageSnapshot
 	var bindings []report.CacheBindingEvidence
-	c := attachControlContext(ctx, &cases.CaseContext{Checks: ledger, Seed: seed, JointPhases: &phases, CacheUsage: &usage, CacheBindings: &bindings})
+	c := attachControlContext(ctx, &cases.CaseContext{Checks: ledger, Seed: seed, JointPhases: &phases, NodeReads: &nodeReads, CacheUsage: &usage, CacheBindings: &bindings})
 	// The registered handler binds parameters on a copied CaseContext.
 	// Allocate before that copy so both runner and handler retain evidence.
 	if testCase.Execution.JointMode == cachepath.JointWriteback {
@@ -40,10 +43,16 @@ func runJointNormalCase(ctx context.Context, helper string, endpoint executor.Re
 		r.InstanceID = spec.InstanceID
 		r.SessionID = spec.SessionID
 		r.JointPhases = phases
+		r.NodeReads = nodeReads
 		r.CacheUsage = usage
 		r.CacheBindings = bindings
 		r.ServerFlush = c.ServerFlush
-		return applyCaseError(r, err)
+		r = applyCaseError(r, err)
+		journal.finish(ctx, &r, dispatched)
+		return r
+	}
+	if journalErr != nil {
+		return finish(journalErr), nil, nil
 	}
 	if c.CacheControl == nil || session == nil {
 		return finish(fmt.Errorf("joint managed session unavailable")), nil, nil
@@ -70,7 +79,7 @@ func runJointNormalCase(ctx context.Context, helper string, endpoint executor.Re
 			return nil, nil, fmt.Errorf("remount marker release failed: %v", e)
 		}
 		active.Retain()
-		clean, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		e = active.Close(clean)
 		cancel()
 		events = append(events, active.Events()...)
@@ -111,6 +120,7 @@ func runJointNormalCase(ctx context.Context, helper string, endpoint executor.Re
 		resource = replacement
 		return active, active, nil
 	}
+	dispatched = true
 	err = testCase.Run(ctx, c)
 	if active != nil {
 		if err != nil {

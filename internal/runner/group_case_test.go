@@ -20,15 +20,16 @@ func TestRemountExecutionSurvivesPolicyVersionFallback(t *testing.T) {
 	}
 }
 
-func TestNewLifecyclePolicyRoutesToRemountRunner(t *testing.T) {
-	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
-	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	key := policyKey{id: "data.future_remount", version: 1}
-	casePolicies[key] = clientLifecyclePolicy
-	defer delete(casePolicies, key)
-	task := caseTask{Case: cases.Case{ID: key.id}, Policy: clientLifecyclePolicy}
+func TestRemountDispatchIsIndependentOfScheduling(t *testing.T) {
+	task := caseTask{Case: cases.Case{ID: "data.future_remount"}, Policy: clientLifecyclePolicy}
+	task.Case.Execution.Clients.Mode = cases.WriterReader
+	if usesRemountRunner(task) {
+		t.Fatal("exclusive scheduling alone enabled remount")
+	}
+	task.Case.Execution.Capabilities = []string{"client.remount"}
+	task.Policy = unreviewedPolicy
 	if !usesRemountRunner(task) {
-		t.Fatal("lifecycle policy did not route through remount runner")
+		t.Fatal("declared remount capability lost")
 	}
 }
 

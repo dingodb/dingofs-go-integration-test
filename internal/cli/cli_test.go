@@ -8,6 +8,18 @@ import (
 	"testing"
 )
 
+func TestReportContextIsOptionalAndValidated(t *testing.T) {
+	args := []string{"plan", "--dry-run", "--mount", "/tmp", "--suite", "smoke", "--report-context"}
+	var buf bytes.Buffer
+	if code := Main(context.Background(), append(args, filepath.Join("..", "..", "examples", "report-context.yaml")), &buf, &buf); code != 0 {
+		t.Fatal(code, buf.String())
+	}
+	buf.Reset()
+	if code := Main(context.Background(), append(args, "absent.yaml"), &buf, &buf); code != 2 || !strings.Contains(buf.String(), "absent.yaml") {
+		t.Fatal(code, buf.String())
+	}
+}
+
 func TestInvalidArguments(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
@@ -23,7 +35,7 @@ func TestExplicitEmptyGroupIsRejectedBeforeLoadingConfig(t *testing.T) {
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
 	var b bytes.Buffer
 	code := Main(context.Background(), []string{"plan", "--config", "/tmp/nonexistent-dingofs-test.yaml", "--group", ""}, &b, &b)
-	if code != 2 || !strings.Contains(b.String(), "nonempty --group") {
+	if code != 2 || !strings.Contains(b.String(), "flag provided but not defined") {
 		t.Fatalf("code=%d output=%q", code, b.String())
 	}
 }
@@ -50,47 +62,11 @@ func TestDescribeIsPlanOnlyAndNotRepeatable(t *testing.T) {
 	}
 }
 
-func TestDualGroupFlagSelectsAcceptance(t *testing.T) {
-	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
-	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	var out, errOut bytes.Buffer
-	code := Main(context.Background(), []string{"plan", "--config", "../../configs/suites/managed/cross-client-consistency.yaml", "--environment", "../../configs/environments/40-dingostore.yaml", "--group", "writer-reader-baseline"}, &out, &errOut)
-	if code == 2 && strings.Contains(errOut.String(), "flag provided but not defined") {
-		t.Fatalf("--group not parsed: %s", errOut.String())
-	}
-	if !strings.Contains(out.String(), "\"selected_group\":\"writer-reader-baseline\"") || !strings.Contains(out.String(), "\"selection_scope\":\"group\"") || strings.Contains(out.String(), "\"suite_name\"") {
-		t.Fatalf("scenario absent from plan: %s %s", out.String(), errOut.String())
-	}
-}
-
-func TestGroupFlagSelectsOneGroup(t *testing.T) {
-	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
-	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	var out, errOut bytes.Buffer
-	code := Main(context.Background(), []string{"plan", "--config", "../../configs/suites/managed/single-client-cache-modes.yaml", "--environment", "../../configs/environments/40-dingostore.yaml", "--group", "cache-mode-local-disk-cache-cto"}, &out, &errOut)
-	if code == 2 && strings.Contains(errOut.String(), "flag provided but not defined") {
-		t.Fatalf("--group not parsed: %s", errOut.String())
-	}
-	if !strings.Contains(out.String(), "\"selected_group\":\"cache-mode-local-disk-cache-cto\"") || !strings.Contains(out.String(), "\"selection_scope\":\"group\"") || strings.Contains(out.String(), "\"suite_name\"") {
-		t.Fatalf("scenario metadata missing: %s %s", out.String(), errOut.String())
-	}
-	for _, id := range []string{"fs.smoke", "data.overwrite", "cache.local_disk_read"} {
-		if !strings.Contains(out.String(), "\"CaseID\":\""+id+"\"") {
-			t.Fatalf("scenario case %s absent from plan: %s", id, out.String())
-		}
-	}
-	for _, flags := range [][]string{
-		{"--group", "cache-mode-no-cache", "--suite", "cache-mode-all"},
-		{"--group", "cache-mode-no-cache", "--suite", ""},
-		{"--group", "cache-mode-no-cache", "--group", "cache-mode-no-cache"},
-		{"--group", ""},
-		{"--group", "cache-mode-no-cache", "--group", "cache-mode-no-cache"},
-	} {
-		args := append([]string{"plan", "--config", "../../configs/suites/managed/single-client-cache-modes.yaml"}, flags...)
-		out.Reset()
-		errOut.Reset()
-		if code := Main(context.Background(), args, &out, &errOut); code != 2 {
-			t.Fatalf("accepted %v: code=%d, output=%s", flags, code, out.String())
+func TestRemovedGroupFlag(t *testing.T) {
+	for _, cmd := range []string{"plan", "run"} {
+		var out bytes.Buffer
+		if code := Main(context.Background(), []string{cmd, "--config", "unused", "--group", "baseline"}, &out, &out); code != 2 || !strings.Contains(out.String(), "flag provided but not defined") {
+			t.Fatal(code, out.String())
 		}
 	}
 }
@@ -108,7 +84,7 @@ func TestRemovedScenarioFlagAndMissingSelectionAreRejected(t *testing.T) {
 }
 
 func TestFilesystemControlAuthorizationCLI(t *testing.T) {
-	base := []string{"plan", "--config", "../../configs/suites/managed/filesystem-features.yaml", "--environment", "../../configs/environments/40-dingostore-same-host.yaml", "--group", "quota-control"}
+	base := []string{"plan", "--config", "../../configs/suites/managed/filesystem-management.yaml", "--environment", "../../configs/environments/40-dingostore-same-host.yaml", "--suite", "integration"}
 	var out bytes.Buffer
 	if code := Main(context.Background(), base, &out, &out); code != 2 || !strings.Contains(out.String(), "requires --allow-filesystem-control") {
 		t.Fatalf("missing gate: %d %s", code, out.String())
@@ -132,7 +108,7 @@ func TestFsyncExecutionOption(t *testing.T) {
 			t.Run(command+"/"+mode, func(t *testing.T) {
 				var out, errOut bytes.Buffer
 				path := filepath.Join(t.TempDir(), "missing.yaml")
-				code := Main(context.Background(), []string{command, "--config", path, "--group", "probe", "--fsync-execution", mode}, &out, &errOut)
+				code := Main(context.Background(), []string{command, "--config", path, "--suite", "probe", "--fsync-execution", mode}, &out, &errOut)
 				if mode == "invalid" {
 					if code != 2 || !strings.Contains(errOut.String(), "operations") || !strings.Contains(errOut.String(), "stages") || strings.Contains(errOut.String(), path) {
 						t.Fatalf("expected an invalid mode error before config loading, got %d %s", code, errOut.String())

@@ -24,7 +24,7 @@ func Missing(c cases.Case, g environment.GroupSpec) []string {
 		available["control.trash"] = true
 	}
 	if g.Mode == "attached" {
-		role := CacheObservationRole(c.ID)
+		role := c.Execution.AttachedMetricsRole
 		for _, client := range g.Clients {
 			if client.Role == role && client.CacheMetricsPort > 0 && role != "" {
 				available["cache.observe"] = true
@@ -32,9 +32,8 @@ func Missing(c cases.Case, g environment.GroupSpec) []string {
 		}
 	}
 	if len(g.Clients) > 2 {
+		// Topology may restrict control but never grants ownership of a mount.
 		available["client.remount"] = false
-		available["client.role-stop"] = true
-		available["client.role-restart"] = true
 		available["client.crash"] = false
 	}
 	for _, client := range g.Clients {
@@ -78,18 +77,6 @@ func Missing(c cases.Case, g environment.GroupSpec) []string {
 	}
 	sort.Strings(missing)
 	return missing
-}
-
-// CacheObservationRole identifies the client whose counters prove an Attached cache read.
-func CacheObservationRole(caseID string) string {
-	switch caseID {
-	case "cache.remote_read":
-		return "client1"
-	case "data.remote_cache_overwrite_visibility":
-		return "client2"
-	default:
-		return ""
-	}
 }
 
 func GroupRunnable(g environment.GroupSpec) bool {

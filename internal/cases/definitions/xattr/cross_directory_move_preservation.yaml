@@ -1,18 +1,28 @@
-version: 1
+version: 2
 id: xattr.cross_directory_move_preservation
 name: 跨目录移动保留 xattr
 description: 将带有 user 属性的文件移动到同一文件系统的另一个目录。移动完成满 10 秒后，读端在目标目录验证文件身份和属性值。
 category: metadata-consistency
 run_level: regression
-cache_layers: [dentry-namespace, xattr]
-tags: [multi-client, xattr, rename]
-parameters: {}
 steps:
+  - id: prepare
+    actor: client1
+    operation: 准备文件并设置属性
+    description: 创建 left 和 right 目录，写入 left/source，设置 user 属性并记录 inode。
+    checks:
+      - {id: source-inode, expect: 源文件的 inode 非零。}
+  - id: mutate
+    actor: client1
+    operation: 跨目录移动文件
+    description: 跨目录移动文件（left/source → right/target）。
+    checks:
+      - {id: mutation-complete, expect: 操作返回 errno 0。}
   - id: observe
-    description: 写端记录 left/source 的 inode，并将文件移至 right/target。读端在 10 秒边界检查目标路径的 inode 与原非零 inode 相同，并读回写端设置的完整属性值。
+    actor: client2
+    operation: 核验文件身份和属性
+    description: 变更成功满 10 秒后从 right/target 核验文件身份和属性。
     checks:
       - expect: 操作后文件 inode 编号与操作前相同且非零。
         id: inode-preserved
       - expect: 操作后读取的扩展属性值与操作前设置的字节一致。
         id: xattr-preserved
-limitations: [不覆盖跨文件系统移动。]

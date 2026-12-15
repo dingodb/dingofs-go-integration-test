@@ -13,6 +13,8 @@ import (
 
 func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpoint executor.RemoteEndpoint, writerSpec, readerSpec executor.StartSpec, testCase cases.Case, seed uint64, window time.Duration, contract string, cleanupTimeout time.Duration, fsyncExecution string) (report.CaseResult, map[string][]executor.Event, error) {
 	ledger, _ := check.New(testCase.Spec)
+	ctx, journal, journalErr := newStepJournal(ctx, writerSpec, testCase, ledger)
+	dispatched := false
 	var pathEvidence cachepath.Evidence
 	var baselineEvidence cachepath.Evidence
 	var observations []report.VisibilityObservation
@@ -37,7 +39,11 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 		if phases != nil {
 			phases.finish(&r, err)
 		}
+		journal.finish(ctx, &r, dispatched)
 		return r
+	}
+	if journalErr != nil {
+		return finish(journalErr), nil, nil
 	}
 	var err error
 	if testCase.ID == "data.fsync_visibility" {
@@ -77,6 +83,7 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 		if phases != nil {
 			c.RecordPhase, c.FsyncExecution, c.CleanupTimeout = phases.record, fsyncExecution, cleanupTimeout
 		}
+		dispatched = true
 		err = testCase.Run(ctx, attachControlContext(ctx, c))
 	}
 	if err != nil && (reader != nil || startupResidual != nil) {

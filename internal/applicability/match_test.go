@@ -123,3 +123,27 @@ func TestAttachedCacheObservationRequiresMeasuringClient(t *testing.T) {
 		t.Fatal("reader metrics should enable attached cache observation")
 	}
 }
+
+func TestCachePathUsesBoundFieldsRatherThanPresetName(t *testing.T) {
+	c, ok := cases.Lookup("cache.remote_writeback_read")
+	if !ok {
+		t.Fatal("case missing")
+	}
+	fill, suffix := false, ""
+	g := environment.GroupSpec{
+		Mode:    "managed",
+		Clients: []environment.ClientSpec{{Role: "client1", Profile: "another-product-preset"}},
+		Profiles: map[string]environment.ProfileSpec{"another-product-preset": {
+			CacheStore: "none", CacheGroup: "example", EnableStage: true, Writeback: true, FillGroupCache: &fill, WritebackSuffix: &suffix,
+		}},
+	}
+	if why := CacheReadProfileMismatch(c.Execution, g); why != "" {
+		t.Fatalf("compatible renamed preset rejected: %s", why)
+	}
+	p := g.Profiles["another-product-preset"]
+	p.Writeback = false
+	g.Profiles["another-product-preset"] = p
+	if why := CacheReadProfileMismatch(c.Execution, g); why == "" {
+		t.Fatal("writeback test ran without writeback")
+	}
+}

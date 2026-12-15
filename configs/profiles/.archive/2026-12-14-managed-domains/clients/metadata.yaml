@@ -1,0 +1,207 @@
+# 元数据缓存对照。按读端的数据缓存配置分组，再选择要关闭的元数据缓存项。
+# FUSE 组涉及属性、目录项和 readdir，VFS 组涉及 inode 属性和目录项。未声明的参数沿用基础配置或默认值。
+# 各预设独立生效。做单项归因前，请先核实其他生效参数一致。
+version: 1
+profiles:
+
+  # ──────────────────────────────────────────────
+  # （一）关闭本地数据读缓存和暂存，不接入远程组
+  # 跨端可见性测试的默认读端 no-cache 还使用不同的 cache_store 和 enable_stage。
+  # ──────────────────────────────────────────────
+
+  # 1. 关闭 VFS 目录项缓存。观察原先不存在的路径在另一端发布后能否被查到。
+  vfs-dentry-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: false               # 关闭本地数据读缓存
+    enable_stage: false               # 关闭写入暂存
+    cache_group: ''                   # 不接入远程缓存组
+    vfs_data_writeback: false         # 关闭写回
+    vfs_meta_dentry_cache_ttl_s: 0    # VFS 目录项缓存有效期置零
+
+  # 2. 关闭 VFS inode 属性缓存。对照读端获取文件属性时的可见性。
+  vfs-inode-attr-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: false               # 关闭本地数据读缓存
+    enable_stage: false               # 关闭写入暂存
+    cache_group: ''                   # 不接入远程缓存组
+    vfs_data_writeback: false         # 关闭写回
+    vfs_meta_inode_attr_ttl_s: 0      # VFS inode 属性缓存有效期置零
+
+  # 3. 同时关闭 FUSE 三项缓存。对照跨端重新查找和读取的结果。
+  fuse-metadata-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: false               # 关闭本地数据读缓存
+    enable_stage: false               # 关闭写入暂存
+    cache_group: ''                   # 不接入远程缓存组
+    vfs_data_writeback: false         # 关闭写回
+    fuse_attr_cache_timeout_s: 0      # FUSE 属性缓存有效期置零
+    fuse_entry_cache_timeout_s: 0     # FUSE 目录项缓存有效期置零
+    fuse_enable_readdir_cache: false  # 关闭 FUSE 目录读取缓存
+
+  # ──────────────────────────────────────────────
+  # （二）本地磁盘写回，沿用默认后缀策略
+  # 三端截断追加测试只替换 client2，其他角色使用 local.yaml 的 local-writeback-default-suffix。
+  # ──────────────────────────────────────────────
+
+  # 1. 按缓存层对照
+
+  # 1.1 关闭 FUSE 三项缓存，观察截断追加后的可见性。
+  local-writeback-fuse-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: true                # 开启本地数据读缓存
+    enable_stage: true                # 启用磁盘暂存能力
+    cache_group: ''                   # 不接入远程缓存组
+    fill_group_cache: false           # 无远程组，关闭填充
+    vfs_data_writeback: true          # 开启写回，沿用默认后缀策略
+    fuse_attr_cache_timeout_s: 0      # FUSE 属性缓存有效期置零
+    fuse_entry_cache_timeout_s: 0     # FUSE 目录项缓存有效期置零
+    fuse_enable_readdir_cache: false  # 关闭 FUSE 目录读取缓存
+
+  # 1.2 关闭 VFS 目录项和 inode 属性缓存，对照相同写入序列。
+  local-writeback-vfs-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: true                # 开启本地数据读缓存
+    enable_stage: true                # 启用磁盘暂存能力
+    cache_group: ''                   # 不接入远程缓存组
+    fill_group_cache: false           # 无远程组，关闭填充
+    vfs_data_writeback: true          # 开启写回，沿用默认后缀策略
+    vfs_meta_dentry_cache_ttl_s: 0    # VFS 目录项缓存有效期置零
+    vfs_meta_inode_attr_ttl_s: 0      # VFS inode 属性缓存有效期置零
+
+  # 1.3 同时关闭两层的五项缓存，与单独关闭一层时的截断追加结果对照。
+  local-writeback-fuse-vfs-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: true                # 开启本地数据读缓存
+    enable_stage: true                # 启用磁盘暂存能力
+    cache_group: ''                   # 不接入远程缓存组
+    fill_group_cache: false           # 无远程组，关闭填充
+    vfs_data_writeback: true          # 开启写回，沿用默认后缀策略
+    fuse_attr_cache_timeout_s: 0      # FUSE 属性缓存有效期置零
+    fuse_entry_cache_timeout_s: 0     # FUSE 目录项缓存有效期置零
+    fuse_enable_readdir_cache: false  # 关闭 FUSE 目录读取缓存
+    vfs_meta_dentry_cache_ttl_s: 0    # VFS 目录项缓存有效期置零
+    vfs_meta_inode_attr_ttl_s: 0      # VFS inode 属性缓存有效期置零
+
+  # 2. 分别检查 FUSE 的单项开关
+
+  # 2.1 仅关闭 FUSE 属性缓存，检查属性更新。
+  local-writeback-fuse-attr-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: true                # 开启本地数据读缓存
+    enable_stage: true                # 启用磁盘暂存能力
+    cache_group: ''                   # 不接入远程缓存组
+    fill_group_cache: false           # 无远程组，关闭填充
+    vfs_data_writeback: true          # 开启写回，沿用默认后缀策略
+    fuse_attr_cache_timeout_s: 0      # FUSE 属性缓存有效期置零
+
+  # 2.2 仅关闭 FUSE 目录项缓存，对照路径查找结果。
+  local-writeback-fuse-entry-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: true                # 开启本地数据读缓存
+    enable_stage: true                # 启用磁盘暂存能力
+    cache_group: ''                   # 不接入远程缓存组
+    fill_group_cache: false           # 无远程组，关闭填充
+    vfs_data_writeback: true          # 开启写回，沿用默认后缀策略
+    fuse_entry_cache_timeout_s: 0     # FUSE 目录项缓存有效期置零
+
+  # 2.3 仅关闭 FUSE 目录读取缓存，对照截断追加场景。
+  local-writeback-fuse-readdir-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: true                # 开启本地数据读缓存
+    enable_stage: true                # 启用磁盘暂存能力
+    cache_group: ''                   # 不接入远程缓存组
+    fill_group_cache: false           # 无远程组，关闭填充
+    vfs_data_writeback: true          # 开启写回，沿用默认后缀策略
+    fuse_enable_readdir_cache: false  # 关闭 FUSE 目录读取缓存
+
+  # 2.4 仅关闭 VFS 目录项缓存，与同一写回读端的默认设置对照。
+  local-writeback-vfs-dentry-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: true                # 开启本地数据读缓存
+    enable_stage: true                # 启用磁盘暂存能力
+    cache_group: ''                   # 不接入远程缓存组
+    fill_group_cache: false           # 无远程组，关闭填充
+    vfs_data_writeback: true          # 开启写回，沿用默认后缀策略
+    vfs_meta_dentry_cache_ttl_s: 0    # VFS 目录项缓存有效期置零
+
+  # 2.5 仅关闭 VFS inode 属性缓存，与同一写回读端的默认设置对照。
+  local-writeback-vfs-inode-attr-off:
+    cache_store: disk                 # 使用本地磁盘存储
+    enable_cache: true                # 开启本地数据读缓存
+    enable_stage: true                # 启用磁盘暂存能力
+    cache_group: ''                   # 不接入远程缓存组
+    fill_group_cache: false           # 无远程组，关闭填充
+    vfs_data_writeback: true          # 开启写回，沿用默认后缀策略
+    vfs_meta_inode_attr_ttl_s: 0    # VFS inode 属性缓存有效期置零
+
+  # ──────────────────────────────────────────────
+  # （三）仅接入共享远程组，开启写入填充，关闭写回
+  # 双端元数据测试只替换 client2，client1 使用 remote-shared.yaml 的 shared-remote-fill-on-write。
+  # ──────────────────────────────────────────────
+
+  # 1. 按缓存层对照
+
+  # 1.1 关闭 FUSE 三项缓存，观察创建、覆盖、截断和改名后的读端结果。
+  shared-remote-fuse-off:
+    cache_store: none                 # 不使用本地缓存盘
+    enable_cache: false               # 关闭本地数据读缓存
+    enable_stage: true                # 保留暂存开关
+    cache_group_ref: shared           # 借用已有缓存组
+    fill_group_cache: true            # 允许写入时填充远程缓存
+    vfs_data_writeback: false         # 关闭写回
+    fuse_attr_cache_timeout_s: 0      # FUSE 属性缓存有效期置零
+    fuse_entry_cache_timeout_s: 0     # FUSE 目录项缓存有效期置零
+    fuse_enable_readdir_cache: false  # 关闭 FUSE 目录读取缓存
+
+  # 1.2 关闭 VFS 目录项和 inode 属性缓存，核对读端目录项、属性与内容。
+  shared-remote-vfs-off:
+    cache_store: none                 # 不使用本地缓存盘
+    enable_cache: false               # 关闭本地数据读缓存
+    enable_stage: true                # 保留暂存开关
+    cache_group_ref: shared           # 借用已有缓存组
+    fill_group_cache: true            # 允许写入时填充远程缓存
+    vfs_data_writeback: false         # 关闭写回
+    vfs_meta_dentry_cache_ttl_s: 0    # VFS 目录项缓存有效期置零
+    vfs_meta_inode_attr_ttl_s: 0      # VFS inode 属性缓存有效期置零
+
+  # 1.3 同时关闭两层的五项缓存，与分别关闭一层的结果对照。
+  shared-remote-fuse-vfs-off:
+    cache_store: none                 # 不使用本地缓存盘
+    enable_cache: false               # 关闭本地数据读缓存
+    enable_stage: true                # 保留暂存开关
+    cache_group_ref: shared           # 借用已有缓存组
+    fill_group_cache: true            # 允许写入时填充远程缓存
+    vfs_data_writeback: false         # 关闭写回
+    fuse_attr_cache_timeout_s: 0      # FUSE 属性缓存有效期置零
+    fuse_entry_cache_timeout_s: 0     # FUSE 目录项缓存有效期置零
+    fuse_enable_readdir_cache: false  # 关闭 FUSE 目录读取缓存
+    vfs_meta_dentry_cache_ttl_s: 0    # VFS 目录项缓存有效期置零
+    vfs_meta_inode_attr_ttl_s: 0      # VFS inode 属性缓存有效期置零
+
+  # 2. 固定关闭 FUSE 三项缓存，再分别调整 VFS
+
+  # 2.1 追加关闭 VFS inode 属性缓存，观察文件属性变化。
+  shared-remote-fuse-inode-off:
+    cache_store: none                 # 不使用本地缓存盘
+    enable_cache: false               # 关闭本地数据读缓存
+    enable_stage: true                # 保留暂存开关
+    cache_group_ref: shared           # 借用已有缓存组
+    fill_group_cache: true            # 允许写入时填充远程缓存
+    vfs_data_writeback: false         # 关闭写回
+    fuse_attr_cache_timeout_s: 0      # FUSE 属性缓存有效期置零
+    fuse_entry_cache_timeout_s: 0     # FUSE 目录项缓存有效期置零
+    fuse_enable_readdir_cache: false  # 关闭 FUSE 目录读取缓存
+    vfs_meta_inode_attr_ttl_s: 0      # VFS inode 属性缓存有效期置零
+
+  # 2.2 追加关闭 VFS 目录项缓存，观察创建和改名后的路径查找。
+  shared-remote-fuse-dentry-off:
+    cache_store: none                 # 不使用本地缓存盘
+    enable_cache: false               # 关闭本地数据读缓存
+    enable_stage: true                # 保留暂存开关
+    cache_group_ref: shared           # 借用已有缓存组
+    fill_group_cache: true            # 允许写入时填充远程缓存
+    vfs_data_writeback: false         # 关闭写回
+    fuse_attr_cache_timeout_s: 0      # FUSE 属性缓存有效期置零
+    fuse_entry_cache_timeout_s: 0     # FUSE 目录项缓存有效期置零
+    fuse_enable_readdir_cache: false  # 关闭 FUSE 目录读取缓存
+    vfs_meta_dentry_cache_ttl_s: 0    # VFS 目录项缓存有效期置零

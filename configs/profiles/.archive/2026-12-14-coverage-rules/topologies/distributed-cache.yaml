@@ -1,0 +1,52 @@
+# 功能说明 · 将一端或两端绑定到同一个临时缓存组，覆盖写时填充、读时填充、远程写回与成员中断。
+# 从 lifecycle-tests 池申请初始在线的 member1，按组回收。双端组合供成员中断和元数据可见性两个入口分别申请，发布后 10 秒核验。
+version: 1
+default_profile: single.isolated-remote.fill-on-write
+environment_profiles:
+  single.isolated-remote.fill-on-write:
+    clients:
+      client1: {profile: remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  single.isolated-remote.fill-on-read:
+    clients:
+      client1: {profile: remote-fill-on-read}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  single.isolated-remote.writeback:
+    clients:
+      client1: {profile: remote-writeback}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  dual.isolated-remote.fill-on-write:
+    clients:
+      client1: {profile: remote-fill-on-write}
+      client2: {profile: remote-fill-on-write}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members: [member1]
+          initial_online: [member1]

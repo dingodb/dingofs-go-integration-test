@@ -101,7 +101,15 @@ func TestFsyncRunnerModes(t *testing.T) {
 			if !slices.Equal(checks, []string{"fsync-write-complete", "reader-converged", "reader-length", "reader-content"}) {
 				t.Fatalf("mode=%s checks=%v", mode, checks)
 			}
+			steps := c.StepExecutions
+			if c.StepJournal == "" || len(steps) != 2 || steps[0].ID != "sync-open" || steps[1].ID != "reader-open" ||
+				steps[0].Status != "PASS" || steps[1].Status != "PASS" || len(steps[0].Results) != 1 || len(steps[1].Results) != 3 {
+				t.Fatalf("mode=%s journal=%q steps=%+v", mode, c.StepJournal, steps)
+			}
 			writer, reader := fsyncEvents(t, r, "client1"), fsyncEvents(t, r, "client2")
+			if len(writer) < 2 || len(reader) < 2 || writer[1].StepID != steps[0].ID || reader[1].StepID != steps[1].ID {
+				t.Fatalf("mode=%s wrong helper step attribution: writer=%+v reader=%+v", mode, writer, reader)
+			}
 			if mode == "stages" {
 				if len(writer) != 4 || writer[1].Op != "write_seeded_sync_open" || writer[2].Op != "release_file" || len(reader) != 3 || reader[1].Op != "digest_first_open" {
 					t.Fatalf("stages did not use local tasks: writer=%+v reader=%+v", writer, reader)

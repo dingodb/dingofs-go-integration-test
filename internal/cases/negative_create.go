@@ -17,6 +17,15 @@ import (
 
 // NegativeDentryCreatePublish checks direct creation after a reader cached ENOENT.
 func NegativeDentryCreatePublish(ctx context.Context, c *CaseContext) error {
+	return phasesNegativeDentryCreatePublish(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesNegativeDentryCreatePublish(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("查询尚未创建的文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, metadata clients and checks are required")
 	}
@@ -38,6 +47,10 @@ func NegativeDentryCreatePublish(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Errno("reader-target-absent", int(syscall.ENOENT), prime.Errno); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("写入并关闭目标文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	data, err := check.Payload(c.Seed, c.paramString("filename", "published"), 1, 0, c.paramSize("version_size", 1<<20))
 	if err != nil {
 		return err
@@ -56,6 +69,10 @@ func NegativeDentryCreatePublish(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Bool("writer-source-regular", true, !source.IsDir); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("核验新文件属性和内容")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	var meta executor.FileMetadata
 	var statOp, readOp executor.OpResult
@@ -118,6 +135,10 @@ func NegativeDentryCreatePublish(ctx context.Context, c *CaseContext) error {
 	}
 	if err = errors.Join(c.Checks.Duration("reader-create-converged", window, elapsed), c.Checks.Bool("reader-target-present", true, statOp.Errno == 0), c.Checks.Length("reader-target-size", int64(len(data)), meta.Size), c.Checks.Bool("reader-target-mode", true, statOp.Errno == 0 && !meta.IsDir && meta.Mode == source.Mode), c.Checks.Bool("reader-target-directory", true, slices.Equal(names, []string{c.paramString("filename", "published")})), c.Checks.Errno("reader-target-open", 0, readOp.Errno), c.Checks.Length("reader-target-length", int64(len(data)), int64(len(actual))), c.Checks.Content("reader-target-content", data, actual)); err != nil {
 		return fmt.Errorf("reader create publication did not converge: %w", err)
+	}
+	ctx, phaseErr = begin("删除并核验目标路径")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	removed, e := c.Client.Remove(ctx, c.paramString("filename", "published"))
 	start = time.Now()

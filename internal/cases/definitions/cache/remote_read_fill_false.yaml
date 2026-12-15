@@ -1,13 +1,14 @@
-version: 1
+version: 2
 id: cache.remote_read_fill_false
 name: 关闭写入填充时的远程缓存连续读取
 description: 写入不填充远程缓存组，两次直接读取均应由远程缓存组返回数据。
 category: cache
 run_level: nightly
-tags: [single-client, remote-cache, fill-false, path-evidence]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: write
+    actor: client1
+    operation: 写入并验证缓存路径
     description: 写入确定性内容，并检查客户端未向远程组填充或暂存数据。
     checks:
       - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
@@ -17,6 +18,8 @@ steps:
       - expect: "写入前后客户端向远程缓存组暂存的字节计数相同。"
         id: write-no-remote-stage
   - id: first-read
+    actor: client1
+    operation: 测量首次直接读取
     description: 静默计数器后首次直接读取，核对完整内容与长度，要求远程读取和命中增加，无客户端 miss 或本地加载。
     checks:
       - expect: "首次直接读返回的字节数等于写入载荷长度。"
@@ -26,6 +29,8 @@ steps:
       - expect: "直接读取期间远程读取字节和客户端命中次数均增加，未命中次数和本地加载字节均无增量。"
         id: first-cache-path
   - id: second-read
+    actor: client1
+    operation: 测量第二次直接读取
     description: 再次静默计数器后直接读取，核对完整内容与长度，要求远程读取和命中增加，无客户端 miss 或本地加载。
     checks:
       - expect: "第二次直接读返回的字节数等于写入载荷长度。"
@@ -35,8 +40,9 @@ steps:
       - expect: "直接读取期间远程读取字节和客户端命中次数均增加，未命中次数和本地加载字节均无增量。"
         id: second-cache-path
   - id: cleanup
+    actor: client1
+    operation: 删除缓存用例文件
     description: 删除文件并确认不存在。
     checks:
       - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
         id: deleted
-limitations: [客户端 hit 包含缓存节点内部回源后成功返回的数据，无法证明服务端是否命中或 S3 请求次数；数据规模由 version_size 指定。]

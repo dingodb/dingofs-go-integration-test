@@ -1,13 +1,13 @@
-version: 1
+version: 2
 id: data.multi_reader_visibility
 name: 多个独立读端的跨客户端可见性
 description: client1 写入并关闭文件后，所有已配置的独立读端共用同一个发布时间。每个读端都须在 10 秒边界读到完整的预期数据。
 category: data-consistency
 run_level: regression
-tags: [multi-client, visibility]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: publish
+    operation: 发布供多个读端读取的文件
     description: 确认至少有两个独立读端。client1 写入 version_size 字节的确定性数据并关闭文件，记录发布时刻。
     checks:
       - expect: 至少有两个独立读端参与观测。
@@ -15,6 +15,7 @@ steps:
       - expect: 实际写入字节数等于提交的全部数据长度。
         id: write-complete
   - id: readers
+    operation: 并发核对独立读端
     after: publish
     description: 从同一发布时刻计时，各读端并发等待 10 秒边界，再分别打开并读取文件。每个读端的读取长度均须为 version_size 字节，内容须与写入数据完全一致。任一读端缺失文件或读到错误内容，整条用例即失败。
     checks:
@@ -22,5 +23,3 @@ steps:
         id: all-readers-converged
       - expect: 每个读端读回的完整内容都与写入负载逐字节相同。
         id: all-readers-content
-limitations:
-  - 仅覆盖客户端正常运行期间的可见性。

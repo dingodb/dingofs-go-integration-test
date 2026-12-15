@@ -1,0 +1,78 @@
+# 功能说明 · 检查独立缓存成员的多目录初始化、容量比例及剩余空间水位。
+# 按用例使用 capacity-tests 池。privileged-integration 需要特权磁盘夹具，40 集群应选本地容量环境。
+version: 4
+
+default_profile: directories
+environment_profiles:
+  directories:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          members: [member1]
+          initial_online: []
+          scope: case
+          disk_layout:
+            directories:
+            - {}
+            - {}
+  capacity:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          members: [member1]
+          initial_online: []
+          scope: case
+          disk_layout:
+            directories:
+            - capacity_bytes: 10240
+            - capacity_bytes: 20480
+  threshold-10pct:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          members: [member1]
+          initial_online: []
+          scope: case
+          disk_layout:
+            directories:
+            - {}
+            fixture: true
+            free_space_ratio: 0.1
+  threshold-5pct:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          members: [member1]
+          initial_online: []
+          scope: case
+          disk_layout:
+            directories:
+            - {}
+            fixture: true
+            free_space_ratio: 0.05
+
+suites:
+  integration:
+    run_on_profiles: default
+    cases:
+    - cache_node.multi_cache_dirs_initialization
+    - cache_node.multi_dir_independent_status
+    - id: cache_node.multi_dir_size_ratio_initialization
+      run_on_profiles: [capacity]
+    - id: cache_node.capacity_ratio_configuration
+      run_on_profiles: [capacity]
+  privileged-integration:
+    run_on_profiles: default
+    cases:
+    - id: cache_node.free_space_threshold_10pct
+      run_on_profiles: [threshold-10pct]
+    - id: cache_node.free_space_threshold_5pct
+      run_on_profiles: [threshold-5pct]

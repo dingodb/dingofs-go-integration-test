@@ -10,6 +10,15 @@ import (
 // ChunkCacheMatrix verifies serial cross-boundary updates through a warmed
 // reader and a previously cold independent reader.
 func ChunkCacheMatrix(ctx context.Context, c *CaseContext) error {
+	return chunkCacheMatrixPhases(ctx, c, directDataPhases(ctx))
+}
+
+func chunkCacheMatrixPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("发布初始边界文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Clients["client3"] == nil || c.Checks == nil {
 		return fmt.Errorf("chunk matrix requires writer, hot and cold readers")
 	}
@@ -60,23 +69,44 @@ func ChunkCacheMatrix(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Bool("publish/v1", true, r.Bytes == int64(len(plan.versions[0]))); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("热读端核验初始文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = observe("hot", "v1", c.Reader, plan.versions[0]); err != nil {
 		return err
 	}
-	for i := 1; i <= 2; i++ {
-		mutation := plan.mutations[i-1]
+	patchStages := []struct{ publish, verify string }{
+		{"首次跨边界同步定位写", "热读端核验首次覆盖"},
+		{"第二次跨边界同步定位写", "热读端核验第二次覆盖"},
+	}
+	for index, stage := range patchStages {
+		version := index + 2
+		ctx, phaseErr = begin(stage.publish)
+		if phaseErr != nil {
+			return phaseErr
+		}
+		mutation := plan.mutations[index]
 		mutation.Sync = true
 		r, e = mutator.PublishMutation(ctx, name, mutation)
 		published = time.Now()
-		if err = operation(fmt.Sprintf("boundary mutation v%d", i+1), r, e); err != nil {
+		if err = operation(fmt.Sprintf("boundary mutation v%d", version), r, e); err != nil {
 			return err
 		}
-		if err = c.Checks.Bool(fmt.Sprintf("publish/v%d", i+1), true, r.Bytes == int64(len(mutation.Data))); err != nil {
+		if err = c.Checks.Bool(fmt.Sprintf("publish/v%d", version), true, r.Bytes == int64(len(mutation.Data))); err != nil {
 			return err
 		}
-		if err = observe("hot", fmt.Sprintf("v%d", i+1), c.Reader, plan.versions[i]); err != nil {
+		ctx, phaseErr = begin(stage.verify)
+		if phaseErr != nil {
+			return phaseErr
+		}
+		if err = observe("hot", fmt.Sprintf("v%d", version), c.Reader, plan.versions[index+1]); err != nil {
 			return err
 		}
+	}
+	ctx, phaseErr = begin("同步截断至块边界前")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	finalSize := boundary - 1
 	r, e = boundaryWriter.TruncateSync(ctx, name, finalSize)
@@ -88,11 +118,23 @@ func ChunkCacheMatrix(ctx context.Context, c *CaseContext) error {
 		return err
 	}
 	final := plan.versions[2][:finalSize]
+	ctx, phaseErr = begin("热读端核验截断结果")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = observe("hot", "v4", c.Reader, final); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("冷读端核验截断结果")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = observe("cold", "v4", c.Clients["client3"], final); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("两端核对保留的末字节")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	for _, item := range []struct {
 		role   string

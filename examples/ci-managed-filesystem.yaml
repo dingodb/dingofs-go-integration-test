@@ -1,9 +1,5 @@
-# 职责：演示 CI 为每个 Group 动态创建并清理独立文件系统。
-# 非职责：S3、MDS 和程序路径均为占位值，不可直接作为现场环境运行。
-# CI 示例：每个测试组动态创建独立文件系统。
-# 替换 MDS、程序路径和全部 S3 参数。示例凭据不可用于真实环境。
-# 入口：--config examples/ci-managed-filesystem.yaml --group local-read-off，或选择 local-read-on。
-version: 3
+# 动态创建测试文件系统。smoke 仅跑 local-read-off，integration 另覆盖无缓存和本地读缓存。运行前替换 CI 站点参数。
+version: 4
 environment:
   mode: managed
   driver: dingofs
@@ -24,8 +20,13 @@ environment:
       binary: /opt/dingofs/dingo-client
       work_root: /var/tmp/dingofs-test-work
     instances: {client1: {}}
-# 两份预设仅改变 enable_cache；本例不单独断言缓存命中率。
 profiles:
+  test:no-cache:
+    cache_store: none
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
   test:local-read-off:
     cache_store: disk
     enable_cache: false
@@ -38,21 +39,32 @@ profiles:
     enable_stage: false
     cache_group: ''
     vfs_data_writeback: false
-groups:
+environment_profiles:
+  no-cache:
+    clients:
+      client1:
+        profile: test:no-cache
   local-read-off:
     clients:
       client1:
         profile: test:local-read-off
-    cases:
-    - fs.smoke
-    - data.overwrite
   local-read-on:
     clients:
       client1:
         profile: test:local-read-on
-    cases:
-    - fs.smoke
-    - data.overwrite
+suites:
+  smoke:
+    coverage_rules:
+      - profiles: [local-read-off]
+        cases:
+          - fs.smoke
+          - data.overwrite
+  integration:
+    coverage_rules:
+      - profiles: all
+        cases: [fs.smoke]
+      - profiles: [local-read-off, local-read-on]
+        cases: [data.overwrite]
 run:
   output: /tmp/dingofs-test-results
   timeout: 300s

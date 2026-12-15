@@ -12,7 +12,7 @@ import (
 
 // MergeBaseConfig keeps disk defaults below explicit profile and owned runtime
 // settings. Resource identity comes exclusively from the environment/argv.
-func MergeBaseConfig(r Rendered, path string, data []byte) (Rendered, error) {
+func MergeBaseConfig(r Rendered, path string, data []byte, overrides ...map[string]string) (Rendered, error) {
 	base, err := configfile.Parse(data)
 	if err != nil {
 		return r, err
@@ -30,6 +30,11 @@ func MergeBaseConfig(r Rendered, path string, data []byte) (Rendered, error) {
 		return r, err
 	}
 	r.BaseConfig = &snapshot
+	for _, layer := range overrides {
+		for key, value := range layer {
+			base[key] = value
+		}
+	}
 	r.Overrides = nil
 	for k, v := range r.Flags {
 		if _, ok := base[k]; ok {
@@ -62,11 +67,19 @@ func RenderWithBase(ctx context.Context, helper string, endpoint executor.Remote
 		path = c.BaseConfig
 	}
 	if path == "" {
+		for key, value := range c.OverrideFlags {
+			if _, owned := r.Flags[key]; !owned {
+				r.Flags[key] = value
+			}
+		}
 		return r, nil
 	}
 	data, err := executor.ReadConfigFile(ctx, helper, endpoint, path)
-	if err != nil {
-		return r, fmt.Errorf("base configuration: %w", err)
+	if err == nil {
+		r, err = MergeBaseConfig(r, path, data, c.OverrideFlags)
 	}
-	return MergeBaseConfig(r, path, data)
+	if err != nil {
+		return r, fmt.Errorf("client %s base_config %q: %w", c.Role, path, err)
+	}
+	return r, nil
 }

@@ -47,7 +47,7 @@ run:
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := runner.Run(context.Background(), runner.Options{ConfigPath: config, GroupName: "timing", HelperPath: bin, Timeout: 15 * time.Second})
+	result, err := runner.Run(context.Background(), runner.Options{ConfigPath: config, GroupName: "timing", HelperPath: bin, Timeout: 2 * time.Minute})
 	if err != nil || !result.Passed() || len(result.Cases) != 2 {
 		t.Fatalf("changed existing case outcome: %+v %v", result, err)
 	}

@@ -1,18 +1,33 @@
-version: 1
+version: 2
 id: data.rename_open_fd_persistence
-name: rename 后打开句柄持久性
-description: rename 不改变已打开文件描述的 inode 与内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+name: 改名前打开的句柄仍指向原文件
+description: client1 打开文件并记录 inode，随后为原路径改名。通过同一个句柄读回的内容和 inode 应与改名前一致。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, dentry-namespace, open-fd]
-tags: [multi-client, held-fd, rename]
 parameters: {filename: payload}
 steps:
-  - id: observe
-    description: 持有句柄后改名并核对 inode 和内容。
+  - id: open-original
+    actor: client1
+    operation: 记录打开句柄的初始状态
+    description: 写入原文件，打开并记录句柄的 inode 和大小。
+    checks:
+      - expect: 句柄的初始大小等于写入数据的长度。
+        id: original-size
+  - id: rename-path
+    actor: client1
+    after: open-original
+    operation: 改名并保留原句柄
+    description: 将原路径改名，在操作期间继续持有同一个句柄。
+    checks:
+      - expect: 改名返回成功。
+        id: renamed
+  - id: verify-held
+    actor: client1
+    after: rename-path
+    operation: 通过原句柄核对内容和身份
+    description: 从原句柄读取内容并查询 inode，与改名前比较。
     checks:
       - expect: 从变更前保持打开的文件描述符读回的全部字节等于原始内容。
         id: held-content
       - expect: 变更前后对同一打开句柄查询得到的 inode 相同。
         id: held-inode
-limitations: [不覆盖故障注入。]

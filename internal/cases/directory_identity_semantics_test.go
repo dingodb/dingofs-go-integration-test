@@ -17,9 +17,9 @@ func TestDirectoryIdentityHandlersExist(t *testing.T) {
 		run    Handler
 		checks []string
 	}{
-		{"manifest", ReaddirStatManifestConsistency, []string{"exact-set", "stat-identities", "writer-manifest-expected", "reader-manifest-expected", "manifest-match"}},
-		{"three-client", ThreeClientConvergence, []string{"reader1-set", "reader2-set", "identity-convergence"}},
-		{"permission", PermissionChangeVisibility, []string{"reader1-mode", "reader2-mode", "same-inode"}},
+		{"manifest", ReaddirStatManifestConsistency, []string{"baseline", "exact-set", "stat-identities", "writer-manifest-expected", "reader-manifest-expected", "manifest-match"}},
+		{"three-client", ThreeClientConvergence, []string{"baseline", "reader1-set", "reader2-set", "identity-convergence"}},
+		{"permission", PermissionChangeVisibility, []string{"baseline", "mutation", "reader1-mode", "reader2-mode", "same-inode"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ledger, err := check.New(check.Spec{Required: tc.checks})

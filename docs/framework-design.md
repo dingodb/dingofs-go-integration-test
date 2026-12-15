@@ -6,13 +6,13 @@
 
 ## 1. 从配置到一次可判定的测试
 
-以跨客户端覆盖写为例，`strict-cto-all` 让同一条用例在四种缓存配置下回答同一个问题。
+以跨客户端覆盖写为例，`consistency.yaml` 的 `close-to-open` 套件让同一条用例在四种缓存配置下回答同一个问题。
 
 | 对象 | 它决定什么 | 在这套回归中 |
 | --- | --- | --- |
 | Case（用例） | 做哪些操作，怎样算通过 | `data.close_to_open_overwrite_visibility` 让写端覆盖旧版文件，读端在发布后 10 秒边界重新打开，核对新版内容和属性。[用例定义](../internal/cases/definitions/data/close_to_open_overwrite_visibility.yaml) |
-| Group（配置组） | 用哪些客户端和 Profile 运行哪些用例 | 例如 `strict-cto-local-read` 为 `client1`、`client2` 都选择本地读缓存 Profile，两端分别写入和观察。[Group 配置](../configs/suites/managed/strict-close-to-open.yaml) |
-| Suite（套件） | 本次回归覆盖哪些 Group | `strict-cto-all` 选择无缓存、本地读缓存、共享远端缓存和 writeback 四个 Group。覆盖写用例在每个 Group 中各有一条结果，分别计入覆盖。[套件覆盖清单](generated/suite-coverage.md) |
+| 客户端配置 | 各个角色使用哪种客户端参数预设 | 例如 `dual.local-read.stage-off` 为两端选择本地读缓存。client1 写入，client2 观察。[客户端配置矩阵](../configs/profiles/topologies/multi-client.yaml) |
+| Suite（套件） | 选哪些 Case 和环境配置 | `close-to-open` 在一条覆盖规则中用 `profiles: [dual.no-cache.stage-on, dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]` 选出四套配置，各运行相同的七个 Case，每个 Case 与配置组合有独立结果。[套件配置](../configs/suites/managed/consistency.yaml) |
 
 运行时，Runner 将选中的 Group 展开为用例实例，再按资源条件调度。
 
@@ -24,7 +24,7 @@ flowchart TD
     C --> D["Runner 保存本次选择清单"]
     D --> E["获取环境锁，探测实际资源"]
     E --> F["调度 Group，准备客户端会话"]
-    F --> G["Go handler 驱动各角色的 Helper"]
+    F --> G["已展开的步骤或场景 handler 驱动 Helper"]
     G --> H["文件操作结果、属性和观测数据"]
     H --> I["比较独立预期，记录必需检查"]
     I --> J["汇总用例、清理状态和覆盖结果"]
@@ -33,14 +33,14 @@ flowchart TD
 
 | 对象 | 它决定什么 | 实现入口 |
 | --- | --- | --- |
-| Environment、Profile | 环境提供主机、客户端身份、挂载或程序位置。Profile 表达 Managed 客户端的缓存参数，同一个用例可换 Profile 重跑。 | [配置展开](../internal/config/unified.go)、[Profile 加载](../internal/config/profile_files.go) |
-| 用例 YAML、Go handler | YAML 定义参数、业务步骤和必需检查键。注册表按用例 ID 绑定 handler、角色和能力，并计算定义摘要。handler 决定文件操作顺序和取证时机。 | [定义模型](../internal/cases/definition.go)、[用例注册表](../internal/cases/registry.go) |
+| Environment、Profile | 环境提供主机、客户端身份、挂载或程序位置。Managed 客户端可通过 `base_config` 引用节点上的基础文件。Group 选择缓存 Profile，Runner 填入本次目录和端口，并在报告中记录基础文件和生成文件的快照。 | [组件配置文件](environment-yaml-configuration.md#组件配置文件)、[配置展开](../internal/config/unified.go)、[Profile 加载](../internal/config/profile_files.go) |
+| 用例 YAML、Go 实现 | v2 按 YAML 中展开的步骤顺序调用 Go 动作，编译时检查角色、参数和必需检查键。v1 由对应的 Go handler 决定操作顺序和取证时机。 | [定义模型](../internal/cases/definition.go)、[步骤编译](../internal/cases/definition_compiler.go)、[用例注册表](../internal/cases/registry.go) |
 | Session、Helper | Session 负责组内资源的准备、身份和关闭。Helper 在目标主机执行文件操作，协议用运行、会话、实例及角色身份关联请求和证据。 | [环境会话](../internal/environment/session.go)、[Helper 协议](../internal/executor/protocol.go) |
 | 检查账本、Report | 账本按当前用例契约记录预期与实际。Report 另行汇总用例判定、组错误、清理和覆盖，让调用者能判断整次运行是否可验收。 | [检查账本](../internal/check/ledger.go)、[报告模型](../internal/report/model.go) |
 
 ### 三个入口的职责
 
-- **`validate` 离线验证配置。** 适合在 CI 中提前发现未知字段、无效用例引用或不兼容的配置组合。Suite/Group 配置使用 `version: 3`。运行跨文件回归时，run-file v1 通过 `--environment` 为所有选择指定同一环境，run-file v2 在每个批次内指定环境并逐批执行。[配置校验入口](../internal/cli/configuration.go)、[单环境 run-file](../internal/config/run_file.go)、[分批 run-file](../internal/config/run_sequence.go)
+- **`validate` 离线验证配置。** 适合在 CI 中提前发现未知字段、无效用例引用或不兼容的配置组合。Suite 使用 `version: 4`，环境 Profile 参与能力匹配和批次生成。运行跨文件回归时，run-file v1 通过 `--environment` 为所有选择指定同一环境，run-file v2 在每个批次内指定环境并逐批执行。[配置校验入口](../internal/cli/configuration.go)、[单环境 run-file](../internal/config/run_file.go)、[分批 run-file](../internal/config/run_sequence.go)
 - **`plan` 探测环境。** 获取环境锁后核查当前主机、挂载或运行前提，返回每一项的适用性。`READY` 表示具备执行条件，`SKIP` 表示缺少声明的能力，`BLOCKED` 表示预检受阻，`MISSING` 表示套件的必选项未被选入。使用 `--upgrade` 预览升级时，待升级后核验的项目标为 `PENDING_UPGRADE`。[计划生成](../internal/runner/plan.go)
 - **`run` 执行并留下证据。** Runner 先写入所选实例及缺失必选项的占位记录，再获取环境锁、复核资源、调度和回收。哪怕准备阶段失败，已经写出的清单也能回答“原定要跑什么”。`run` 独立处理本次环境状态，可以直接调用。Go API 的 `Plan`、`Run` 同样委托给 Runner。[执行入口](../internal/runner/run.go)、[公共 Go API](../dingofstest.go)
 
@@ -171,7 +171,7 @@ flowchart TB
 | --- | --- | --- |
 | 一条用例当时实际检查了什么 | `report.json`、`report.md` | JSON 保存用例定义快照、版本和摘要，以及本次检查与可用的观察证据。Markdown 根据这份快照展示步骤，同一份 JSON 可在离线环境重新渲染。[报告写入](../internal/report/json.go)、[离线渲染命令](../cmd/dingofs-test-runner-report/main.go) |
 | 一套回归能否放行 | 进程退出码、`report.json` 的 `suite_complete`，以及供 CI 展示的 `junit.xml` | 例如，套件中一项 PASS、另一项因能力不足而 SKIP，进程可以退出 0。此时 `suite_complete=false`，报告会保留跳过的实例及原因。[汇总条件](../internal/runner/run.go)、[分批执行](../internal/cli/run_sequence.go)、[JUnit 映射](../internal/report/junit.go) |
-| 当前定义有哪些历史验收证据 | 40 集群离线验收台账 | 台账按用例 ID、定义版本与定义文件 SHA-256 匹配已有报告。同一当前定义存在多个结果时，FAIL 优先，其次是证据不充分，再是 PASS。只有旧定义的证据时，当前定义记为未执行。[台账与证据分类](../internal/acceptance/ledger.go) |
+| 当前定义有哪些历史验收证据 | 40 集群离线验收台账 | 台账核对用例 ID、定义版本和报告原始定义摘要。提供契约摘要的报告按执行契约匹配。对缺少契约摘要的迁移前报告，旧定义摘要及当前契约须匹配同一条冻结迁移记录。同一当前定义存在多个结果时，FAIL 优先，其次是证据不充分，再是 PASS。只有旧定义的证据时，当前定义记为未执行。[台账与证据分类](../internal/acceptance/ledger.go) |
 
 排查一次失败时，先确定 Group、Case、运行 ID 和实例 ID，再沿对应的定义快照、检查键、操作事件和清理记录定位原因。CI 可用退出码区分断言失败（1）、执行或清理错误（2）、覆盖或证据不完整（3）和取消（130）。同一次运行里，执行错误的优先级高于断言失败。[退出码规则及测试](../internal/report/model_test.go)
 
@@ -196,7 +196,7 @@ flowchart TB
 ```bash
 go run -buildvcs=false ./cmd/dingofs-test-runner cases show data.close_to_open_overwrite_visibility
 go run -buildvcs=false ./cmd/dingofs-test-runner validate \
-  --config configs/suites/managed/strict-close-to-open.yaml \
+  --config configs/suites/managed/consistency.yaml \
   --environment configs/environments/40-dingostore.yaml
 go test -count=1 -buildvcs=false \
   -run '^(TestFinalConsistencyQuietRead|TestLedgerVerdicts|TestScheduleCasesExclusiveBarrier|TestExitCode)$' \

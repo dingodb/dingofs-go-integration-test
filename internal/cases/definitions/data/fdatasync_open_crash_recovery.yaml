@@ -1,19 +1,21 @@
-version: 1
+version: 2
 id: data.fdatasync_open_crash_recovery
+fresh_client_session: true
 name: fdatasync 后打开 FD 时 writer 崩溃持久性
 description: writer 写入确定性数据并成功 fdatasync，保持 FD 打开时精确 SIGKILL 本组 writer；新 reader 10 秒边界打开验证完整大小与摘要。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency
 run_level: regression
-tags: [multi-client, fdatasync, crash, durability]
 parameters: {filename: payload, version_size: 32KiB}
 design: {lifecycle: managed}
 steps:
   - id: ownership
+    operation: 准备恢复标记
     description: 故障前准备测试实例所有权标记。
     checks:
       - expect: 在写入数据文件之前，所有权标记已成功写入、同步并关闭。
         id: ownership-prepared
   - id: datasync
+    operation: 同步文件数据并保持句柄打开
     after: ownership
     boundary: fdatasync-returned-fd-open
     description: 写入完整数据并调用 fdatasync；保持 payload FD 打开。
@@ -21,6 +23,7 @@ steps:
       - expect: 写端在保持文件打开时完成 fdatasync，写入字节数等于 version_size。
         id: fdatasync-write-complete
   - id: crash
+    operation: 终止写端并恢复挂载
     after: datasync
     boundary: owned-client-sigkill
     description: 精确终止本组 writer 客户端，重建独立挂载并记录进程身份。
@@ -28,6 +31,7 @@ steps:
       - expect: 本组受控重启完成，重挂载回调确认客户端已替换。
         id: client-restarted
   - id: verify
+    operation: 核验恢复后的内容和元数据
     after: crash
     boundary: fresh-reader-first-open
     description: 恢复后等待 10 秒，由新读端打开文件，在同一轮核验完整内容的 SHA-256、文件大小和 EOF。任一项与预期不符即失败。
@@ -44,7 +48,3 @@ steps:
         id: read/after-recovery
       - expect: 恢复后的新读端：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
         id: stable/after-recovery
-limitations:
-  - reader 在故障后使用新挂载；不验证原 reader 挂载在故障期间连续读取。
-  - fdatasync 用例不把 mtime 与故障前相等作为持久性条件。
-  - 仅终止测试实例拥有的 writer 客户端，不故障 MDS、缓存节点或对象存储。

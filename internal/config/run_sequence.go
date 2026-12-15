@@ -1,16 +1,18 @@
 package config
 
 import (
+	"dingofs-test/internal/report"
 	"fmt"
 	"os"
 	"path/filepath"
 )
 
 type RunSequenceSelection struct {
-	Config      string `yaml:"config" json:"config"`
-	Environment string `yaml:"environment" json:"environment"`
-	Group       string `yaml:"group" json:"group,omitempty"`
-	Suite       string `yaml:"suite" json:"suite,omitempty"`
+	ManifestSource report.ProfileSource `json:"-" yaml:"-"`
+	Config         string               `yaml:"config" json:"config"`
+	Environment    string               `yaml:"environment" json:"environment"`
+
+	Suite string `yaml:"suite" json:"suite,omitempty"`
 }
 
 // LoadRunSequence validates all batches before any execution starts.
@@ -24,28 +26,34 @@ func LoadRunSequence(path string) ([]RunSequenceSelection, []string, error) {
 		Version    int                    `yaml:"version"`
 		Selections []RunSequenceSelection `yaml:"selections"`
 	}
-	if _, err := decodeDocument(file, &doc); err != nil {
+	raw, err := decodeDocument(file, &doc)
+	if err != nil {
 		return nil, nil, err
 	}
 	if doc.Version != 2 || len(doc.Selections) == 0 {
 		return nil, nil, fmt.Errorf("a run file without --environment requires version 2 and selections")
 	}
 
+	manifest := report.NewSource(path, raw)
 	var cases []string
 	seen := map[string]bool{}
 	for i := range doc.Selections {
 		selection := &doc.Selections[i]
-		if selection.Config == "" || selection.Environment == "" || (selection.Group == "") == (selection.Suite == "") {
-			return nil, nil, fmt.Errorf("selection %d requires config, environment and exactly one group or suite", i+1)
+		selection.ManifestSource = manifest
+		if selection.Config == "" || selection.Environment == "" || selection.Suite == "" {
+			return nil, nil, fmt.Errorf("selection %d requires config, environment and a suite", i+1)
 		}
 		for _, name := range []*string{&selection.Config, &selection.Environment} {
 			if !filepath.IsAbs(*name) {
 				*name = filepath.Join(filepath.Dir(path), *name)
 			}
 		}
-		cfg, err := LoadSelectionEnvironmentFile(selection.Config, selection.Group, selection.Suite, selection.Environment)
+		cfg, err := LoadSelectionEnvironmentFile(selection.Config, "", selection.Suite, selection.Environment)
 		if err != nil {
 			return nil, nil, fmt.Errorf("selection %d: %w", i+1, err)
+		}
+		if cfg.ConfigVersion != 4 {
+			return nil, nil, fmt.Errorf("selection %d requires a version 4 suite", i+1)
 		}
 		for _, group := range cfg.Groups {
 			for _, id := range group.Cases {

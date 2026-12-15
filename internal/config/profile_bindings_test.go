@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -165,14 +167,19 @@ func TestLocalOnlySuiteCanImportGeneralProfileLibrary(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	b, e := os.ReadFile("../../profiles/client-cache-modes.yaml")
-	if e != nil {
-		t.Fatal(e)
+	libs := []string{"local.yaml", "remote-shared.yaml"}
+	hashes := make(map[string]string)
+	for _, name := range libs {
+		b, err := os.ReadFile(filepath.Join("../../configs/profiles/clients", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeEnvFile(t, filepath.Join(root, "profiles"), name, string(b))
+		hashes["../profiles/"+name] = fmt.Sprintf("%x", sha256.Sum256(b))
 	}
-	writeEnvFile(t, filepath.Join(root, "profiles"), "client-cache-modes.yaml", string(b))
 	begin := strings.Index(valid, "profiles:\n")
 	end := strings.Index(valid, "groups:\n")
-	s := valid[:begin] + "profile_files: [../profiles/client-cache-modes.yaml]\n" + strings.ReplaceAll(valid[end:], "test:local-read-on", "cache-mode-local-disk-cache-cto")
+	s := valid[:begin] + "profile_files: [../profiles/local.yaml, ../profiles/remote-shared.yaml]\n" + strings.ReplaceAll(valid[end:], "test:local-read-on", "local-read-cache")
 	p := writeEnvFile(t, filepath.Join(root, "configs"), "suite.yaml", s)
 	c, e := LoadFile(p)
 	if e != nil {
@@ -181,8 +188,14 @@ func TestLocalOnlySuiteCanImportGeneralProfileLibrary(t *testing.T) {
 	if len(c.Groups[0].Profiles) != 1 || len(c.CacheGroups) != 0 {
 		t.Fatal("unused resources leaked", c)
 	}
-	if len(c.ProfileSources) != 1 || len(c.ProfileSources[0].SHA256) != 64 {
-		t.Fatal("source evidence lost")
+	for _, source := range c.ProfileSources {
+		if want, ok := hashes[source.Path]; !ok || source.SHA256 != want {
+			t.Fatalf("unexpected profile source %q or hash", source.Path)
+		}
+		delete(hashes, source.Path)
+	}
+	if len(hashes) != 0 {
+		t.Fatalf("missing profile source evidence for %v", hashes)
 	}
 }
 

@@ -5,9 +5,19 @@ import (
 	"context"
 	"fmt"
 	"syscall"
+	"time"
 )
 
 func NestedSubdirMapping(ctx context.Context, c *CaseContext) error {
+	return phasesNestedSubdirMapping(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesNestedSubdirMapping(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("通过完整挂载写入正向文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c.Client == nil || c.Reader == nil {
 		return fmt.Errorf("full and nested subdir clients required")
 	}
@@ -18,7 +28,15 @@ func NestedSubdirMapping(ctx context.Context, c *CaseContext) error {
 	if e = operation("full write", r, e); e != nil {
 		return e
 	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "subdir_nested"); barrierErr != nil {
+	published := time.Now()
+	if e = c.Checks.Length("full-write", int64(len(a)), r.Bytes); e != nil {
+		return e
+	}
+	ctx, phaseErr = begin("通过子目录挂载核验正向文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	if barrierErr := finalConsistencyBarrierAt(ctx, c, "subdir_nested", published); barrierErr != nil {
 		return barrierErr
 	}
 	got, r, e := c.Reader.ReadFile(ctx, "forward")
@@ -28,11 +46,23 @@ func NestedSubdirMapping(ctx context.Context, c *CaseContext) error {
 	if e = c.Checks.Content("sub-read", a, got); e != nil {
 		return e
 	}
+	ctx, phaseErr = begin("通过子目录挂载写入反向文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	r, e = c.Reader.WriteFile(ctx, "reverse", b)
 	if e = operation("subdir write", r, e); e != nil {
 		return e
 	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "subdir_nested"); barrierErr != nil {
+	published = time.Now()
+	if e = c.Checks.Length("sub-write", int64(len(b)), r.Bytes); e != nil {
+		return e
+	}
+	ctx, phaseErr = begin("通过完整挂载核验反向文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	if barrierErr := finalConsistencyBarrierAt(ctx, c, "subdir_nested", published); barrierErr != nil {
 		return barrierErr
 	}
 	got, r, e = c.Client.ReadFile(ctx, prefix+"reverse")
@@ -46,6 +76,15 @@ func NestedSubdirMapping(ctx context.Context, c *CaseContext) error {
 }
 
 func SubdirRenameBoundaryVisibility(ctx context.Context, c *CaseContext) error {
+	return phasesSubdirRenameBoundaryVisibility(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesSubdirRenameBoundaryVisibility(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("将文件移入子目录并核验")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c.WriterMetadata == nil {
 		return fmt.Errorf("writer rename capability required")
 	}
@@ -68,6 +107,10 @@ func SubdirRenameBoundaryVisibility(ctx context.Context, c *CaseContext) error {
 	}
 	if e = c.Checks.Content("rename-in-visible", payload, got); e != nil {
 		return e
+	}
+	ctx, phaseErr = begin("将文件移出子目录并核验")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	r, e = c.WriterMetadata.Rename(ctx, prefix+"inside", "outside-again")
 	if e = operation("rename out", r, e); e != nil {

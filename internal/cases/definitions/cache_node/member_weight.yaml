@@ -1,36 +1,37 @@
-version: 1
+version: 2
 id: cache_node.member_weight
 name: 缓存成员权重变更及恢复
 description: 在独立测试缓存组中验证缓存成员权重变更及恢复，不要求客户端挂载。各阶段检查成员身份及状态，框架随后执行会话清理。
 category: cache-node
 run_level: regression
-tags: [cache-node, isolated, lifecycle]
 steps:
   - id: initial-empty
+    operation: 确认缓存组为空
     description: 确认测试组初始没有成员。
     checks:
       - expect: "启动前缓存组的成员数为 0。"
         id: initial-empty
   - id: initial-online
+    operation: 启动成员一并确认在线
     description: 启动成员并确认注册在线。
     checks:
       - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
         id: initial-online
   - id: weight-50
+    operation: 记录原权重并调整为50
     description: 设置权重为 50 并查询验证。
     checks:
       - expect: "member1 仍在组内且在线，观测到的权重为 50。"
         id: weight-50
   - id: weight-200
+    operation: 调整权重为200
     description: 设置权重为 200 并查询验证。
     checks:
       - expect: "member1 仍在组内且在线，观测到的权重为 200。"
         id: weight-200
   - id: weight-restored
+    operation: 恢复原权重
     description: 恢复本用例最初观测到的权重。
     checks:
       - expect: "member1 仍在组内且在线，权重与修改前记录的值相同。"
         id: weight-restored
-limitations:
-  - 不验证客户端读写或回源行为。
-  - 状态契约为 online=1、offline=3；不适配未知服务端状态语义。

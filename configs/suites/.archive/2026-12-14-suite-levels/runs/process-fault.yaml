@@ -1,0 +1,13 @@
+# 仅在独立的故障测试环境中运行。按顺序验证写端进程崩溃与缓存成员中断。
+# 使用 --environment 指定环境，实际执行需要 --allow-process-fault。
+version: 1
+selections:
+  - config: ../suites/managed/recovery.yaml
+    suite: integration
+  - config: ../suites/managed/cache-integration.yaml
+    suite: fault
+run:
+  type: fault
+  timeout: 180m
+  seed: 1
+  group_jobs: 1

@@ -128,3 +128,48 @@ func TestConfigFileRawDataLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestConsoleCollectionVerifiesGeneratedConfigurationAndRedactsAtSource(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "client.conf")
+	log := filepath.Join(dir, "log")
+	if err := os.Mkdir(log, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfg, []byte("--log_dir="+log+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(log, "console.log"), []byte("password=do-not-copy\nclient timeout\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := InspectConfigFile(t.Context(), "", RemoteEndpoint{}, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := configFileRequest{Version: 1, Action: "console", Path: cfg, SHA256: s.SHA256}
+	serve := func() ([]byte, error) {
+		b, _ := json.Marshal(q)
+		var out bytes.Buffer
+		err := ServeConfigFile(bytes.NewReader(b), &out)
+		if err != nil {
+			return nil, err
+		}
+		var res configFileResponse
+		if err = json.Unmarshal(out.Bytes(), &res); err != nil || res.Data == nil {
+			t.Fatal(err, out.String())
+		}
+		return *res.Data, nil
+	}
+	text, err := serve()
+	if err != nil || bytes.Contains(text, []byte("do-not-copy")) || !bytes.Contains(text, []byte("client timeout")) {
+		t.Fatal(err, string(text))
+	}
+	q.SHA256 = strings.Repeat("0", 64)
+	if _, err := serve(); err == nil {
+		t.Fatal("changed launch hash allowed")
+	}
+	q.Path = filepath.Join(log, "console.log")
+	if _, err := serve(); err == nil {
+		t.Fatal("allowed a caller-supplied log file")
+	}
+}

@@ -60,7 +60,7 @@ func TestScheduleCasesMaxJobsAndOverlap(t *testing.T) {
 func TestScheduleCasesExclusiveBarrier(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	for _, policy := range []casePolicy{sharedObservationPolicy, clientLifecyclePolicy} {
+	for _, policy := range []casePolicy{sharedObservationPolicy, clientLifecyclePolicy, metadataLoadPolicy} {
 		t.Run(string(policy.Reason), func(t *testing.T) {
 			first := make(chan struct{})
 			release := make(chan struct{})
@@ -231,5 +231,30 @@ func TestScheduleCasesCancellation(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("cancel did not drain")
+	}
+}
+
+func TestCleanupFailureStopsRefillAndDrains(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	otherStarted := make(chan struct{})
+	tasks := []caseTask{{Index: 0, Policy: parallelPolicy}, {Index: 1, Policy: parallelPolicy},
+		{Index: 2, Policy: parallelPolicy}, {Index: 3, Policy: metadataLoadPolicy}}
+	out, _ := scheduleCases(ctx, 2, tasks, func(worker context.Context, task caseTask) caseOutcome {
+		ok := caseOutcome{Result: report.CaseResult{Status: report.Pass}}
+		switch task.Index {
+		case 0:
+			<-otherStarted
+			ok.CleanupErr = errors.New("helper still active")
+		case 1:
+			close(otherStarted)
+			<-worker.Done()
+		default:
+			t.Errorf("started %d on a dirty session", task.Index)
+		}
+		return ok
+	})
+	if ctx.Err() != nil || out[0].CleanupErr == nil || !out[1].Started || out[2].Started || out[3].Started {
+		t.Fatalf("did not drain safely: %+v", out)
 	}
 }

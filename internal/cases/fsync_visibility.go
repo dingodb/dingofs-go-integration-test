@@ -29,6 +29,15 @@ func ValidateFsyncExecution(mode string) error {
 // FsyncVisibility verifies a complete cross-client read after fsync while
 // the writer's descriptor remains open.
 func FsyncVisibility(ctx context.Context, c *CaseContext) (err error) {
+	return fsyncVisibilityPhases(ctx, c, directDataPhases(ctx))
+}
+
+func fsyncVisibilityPhases(ctx context.Context, c *CaseContext, begin workflowBegin) (err error) {
+	var phaseErr error
+	ctx, phaseErr = begin("写入并同步保留句柄")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterSync == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, sync writer and checks are required")
 	}
@@ -74,6 +83,10 @@ func FsyncVisibility(ctx context.Context, c *CaseContext) (err error) {
 	}
 	if err = c.finishFsyncPhase(write, written, "", err); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("从独立读端打开并校验")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	// Production final observations and actor stages both open the reader
 	// exactly once, after the publication window.

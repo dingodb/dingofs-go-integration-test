@@ -1,0 +1,39 @@
+# 仅标记失败复现。仍执行原断言并保留 FAIL。
+version: 1
+known_issues:
+  - case: data.write_during_read_consistency
+    environment_profile: dual.no-cache.stage-off
+    step: verify-v2
+    check: reopen-content
+    observation_phase: reopened-fd-diagnostic
+    mismatch_pattern: '^outcome=FULL_V1$'
+    issue: reopen-old-content
+    reason: 重新打开仍读到完整旧版本
+  - case: meta.rename_recreate_old_visibility
+    environment_profile: dual.no-cache.stage-on
+    step: verify-rename
+    observation_phase: rename/old
+    observation_exists: true
+    issue: rename-old-path
+    reason: 改名后旧路径仍可访问
+  - case: meta.batch_namespace_visibility
+    environment_profile: dual.no-cache.stage-on
+    step: verify-mutate
+    observation_phase: mutate
+    mismatch_pattern: '^original-(0[0-9]|1[0-5]):still-present$'
+    issue: rename-old-path
+    reason: 批量改名后旧路径仍可访问
+  - case: meta.directory_tree_rename_visibility
+    environment_profile: dual.no-cache.stage-on
+    step: verify-rename
+    observation_phase: rename
+    mismatch_pattern: '^old-tree(/[^:]+)?:(still-present|still-readable|readdir-still-present)$'
+    issue: rename-old-path
+    reason: 目录树改名后旧路径仍可访问
+  - case: meta.directory_tree_rename_visibility
+    environment_profile: dual.shared-remote.fill-on-write
+    step: verify-rename
+    observation_phase: rename
+    mismatch_pattern: '^old-tree(/[^:]+)?:(still-present|still-readable|readdir-still-present)$'
+    issue: rename-old-path
+    reason: 目录树改名后旧路径仍可访问

@@ -1,9 +1,5 @@
-# 职责：复用两个独立 Attached 挂载演示 writer/reader 可见性测试。
-# 非职责：不创建客户端、不修改客户端参数、不代替 Managed 一致性回归。
-# 双客户端可见性测试：writer 写入，reader 观察。
-# 两个本机挂载必须独立且指向同一文件系统，不能用同一挂载的两个目录代替。
-# 入口：--config examples/writer-reader-attached.yaml --group writer-reader-visibility。
-version: 3
+# 两个本机挂载应独立并指向同一个文件系统。
+version: 4
 environment:
   mode: attached
   driver: dingofs
@@ -11,16 +7,17 @@ environment:
     instances:
       client1: {mount: /mnt/dingofs-writer}
       client2: {mount: /mnt/dingofs-reader}
-groups:
-  writer-reader-visibility:
+environment_profiles:
+  writer-reader:
     clients:
       client1: {}
       client2: {}
-    # 允许窗口内重试收敛，不要求首次读取立即可见。
     consistency_contract: final-consistency
     consistency_window: 10s
-    cases:
-    - data.overwrite_visibility
-    - meta.negative_dentry_rename_publish
-run:
-  output: output/writer-reader-attached
+suites:
+  integration:
+    coverage_rules:
+      - profiles: all
+        cases:
+          - data.overwrite_visibility
+          - meta.negative_dentry_rename_publish

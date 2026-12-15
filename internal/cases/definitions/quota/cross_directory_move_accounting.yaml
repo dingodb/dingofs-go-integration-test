@@ -1,21 +1,35 @@
-version: 1
+version: 2
 id: quota.cross_directory_move_accounting
 name: 跨目录移动配额记账
 description: 验证目标目录配额的移动记账和恢复。
 category: filesystem-function
 run_level: regression
-tags: [quota, rename]
-parameters: {}
 steps:
-  - id: quota
-    description: 验证跨目录记账。
+  - id: set
+    operation: 设置并核验目录配额
+    description: 创建源目录和目标目录，为目标设置配额并核对返回路径。
     checks:
       - expect: 控制器返回的配额路径与设置的目录路径相同。
         id: limit-set
+  - id: move
+    actor: client1
+    after: set
+    operation: 将源文件移入配额目录
+    description: 在源目录写入 1024 字节，然后将文件改名移入配额目录。
+    checks:
       - expect: 文件成功改名到设置配额的目标目录。
         id: moved
+  - id: account
+    after: move
+    operation: 查询移动后的配额用量
+    description: 查询目标目录的配额用量，核对移动文件带来的字节及 inode 记账。
+    checks:
       - expect: 目标目录的已用字节数至少为 1024，已用 inode 数至少为 1。
         id: accounted
+  - id: clear
+    after: account
+    operation: 清除目录配额
+    description: 清除本次测试设置的目录配额并检查返回状态。
+    checks:
       - expect: 清除本用例设置的配额成功。
         id: restored
-limitations: [需要独占可变测试文件系统。]

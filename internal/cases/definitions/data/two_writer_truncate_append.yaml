@@ -1,13 +1,14 @@
-version: 1
+version: 2
 id: data.two_writer_truncate_append
+fresh_client_session: true
 name: 双写者串行收缩追加
 description: 两个写端依次修改同一文件。每次同步发布后分别等待 10 秒，独立读端核对整文件摘要、读取长度、文件大小及 EOF。每阶段通过后才执行下一步。
 category: data-consistency
 run_level: regression
-tags: [multi-client, final-consistency, normal-operation]
 parameters: {filename: payload, version_size: 4KiB}
 steps:
   - id: initial
+    operation: 第一写端发布原文件
     description: client1 写入 version_size 字节的初始内容，执行 fsync 并关闭。client2 在本阶段边界核验初始版本，成功后才交接写入权限。
     checks:
       - expect: 第一写端成功同步发布并关闭初始版本。
@@ -15,6 +16,7 @@ steps:
       - expect: 独立读端在边界读到初始版本的预期摘要、长度、大小及 EOF。
         id: writer-a-visible
   - id: transfer
+    operation: 移交所有权并截断
     after: initial
     description: 将测试目录的所有权从 client1 交给 client3。client3 将文件同步截断至零，client2 在边界须能打开原文件，确认大小为 0、读取内容为空，才允许重写。
     checks:
@@ -25,6 +27,7 @@ steps:
       - expect: 独立读端在边界读到空文件，摘要、大小和 EOF 均与空文件相符。
         id: truncate-visible
   - id: rewrite
+    operation: 第二写端重写并验证
     after: transfer
     description: client3 重写长度为初始版本一半的新内容，执行 fsync 并关闭。client2 在边界核验新版本的精确长度和内容，成功后才允许追加。
     checks:
@@ -33,6 +36,7 @@ steps:
       - expect: 边界读取得到重写版本的预期摘要、长度、大小及 EOF。
         id: rewrite-visible
   - id: append
+    operation: 追加并校验完整内容
     after: rewrite
     description: client3 同步追加 128 字节。client2 在边界核验文件长度比重写版本增加 128 字节，内容等于重写数据与追加数据依次拼接的结果。
     checks:
@@ -40,5 +44,3 @@ steps:
         id: append-complete
       - expect: 边界读取的摘要、长度、大小及 EOF 与重写数据拼接追加数据后的版本相符。
         id: append-visible
-limitations:
-  - 只覆盖正常完成的串行操作；不注入故障。

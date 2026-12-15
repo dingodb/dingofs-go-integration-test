@@ -2,8 +2,8 @@ package config
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"dingofs-test/internal/environment"
+	"dingofs-test/internal/report"
 	"fmt"
 	"io"
 	"os"
@@ -15,9 +15,12 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// decodeDocument is the only run-configuration decoder. Version is an identity,
-// not a dispatch to legacy parsers.
+// decodeDocument validates one source document before lowering suite syntax.
 func decodeDocument(r io.Reader, target any) ([]byte, error) {
+	return decodeDocumentAt(r, target, "")
+}
+
+func decodeDocumentAt(r io.Reader, target any, path string) ([]byte, error) {
 	b, err := io.ReadAll(io.LimitReader(r, (1<<20)+1))
 	if err != nil {
 		return nil, err
@@ -52,10 +55,31 @@ func decodeDocument(r io.Reader, target any) ([]byte, error) {
 	if err = d.Decode(&extra); err != io.EOF {
 		return nil, fmt.Errorf("exactly one YAML document required")
 	}
+	input := b
+	if doc, ok := target.(*document); ok {
+		doc.clientConfigSource, err = expandClientConfigFile(node.Content[0], path)
+		if err != nil {
+			return nil, err
+		}
+		doc.setupNames, err = expandSetupSuites(node.Content[0], path)
+		if err != nil {
+			return nil, err
+		}
+		changed, err := expandInlineRuns(node.Content[0])
+		if err != nil {
+			return nil, err
+		}
+		if changed || doc.setupNames != nil {
+			input, err = yaml.Marshal(&node)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	if err = validateIntegerScalars(node.Content[0], reflect.TypeOf(target), "config"); err != nil {
 		return nil, err
 	}
-	d = yaml.NewDecoder(bytes.NewReader(b))
+	d = yaml.NewDecoder(bytes.NewReader(input))
 	d.KnownFields(true)
 	if err = d.Decode(target); err != nil {
 		return nil, err
@@ -111,9 +135,12 @@ func loadResolved(r io.Reader, path string) (environment.Config, document, error
 	return loadResolvedEnvironment(r, path, "")
 }
 func loadResolvedEnvironment(r io.Reader, path, external string) (environment.Config, document, error) {
+	return loadEnvironmentSelection(r, path, external, "", "", nil)
+}
+func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName string, match BatchFilter) (environment.Config, document, error) {
 	var doc document
 	var zero environment.Config
-	b, err := decodeDocument(r, &doc)
+	b, err := decodeDocumentAt(r, &doc, path)
 	if err != nil {
 		return zero, doc, err
 	}
@@ -184,10 +211,15 @@ func loadResolvedEnvironment(r io.Reader, path, external string) (environment.Co
 		doc.Environment, doc.CacheGroups = env.Environment, env.CacheGroups
 		doc.CacheGroupBindings = env.CacheGroupBindings
 		doc.CacheNodes, doc.CachePools = env.CacheNodes, env.CachePools
-		source = environment.ProfileSource{Path: ref, SHA256: fmt.Sprintf("%x", sha256.Sum256(raw))}
+		source = report.NewSource(ref, raw)
 	}
-	if err := expandGroupResourceDefaults(b, &doc); err != nil {
+	if err := expandGroupResourceDefaults(b, &doc, path); err != nil {
 		return zero, doc, err
+	}
+	if doc.setupNames != nil && (suiteName != "" || groupName != "") {
+		if err := doc.selectEnvironmentScope(suiteName, groupName, match); err != nil {
+			return zero, doc, err
+		}
 	}
 	// Resolve shared cache sources before resolving each group's clients.
 	if envFile != nil {
@@ -244,20 +276,38 @@ func loadResolvedEnvironment(r io.Reader, path, external string) (environment.Co
 	}
 	cfg.EnvironmentSource = source
 	if path != "" {
-		cfg.SuiteSource = environment.ProfileSource{Path: path, SHA256: fmt.Sprintf("%x", sha256.Sum256(b))}
+		cfg.SuiteSource = report.NewSource(path, b)
+	}
+	if doc.setupNames != nil {
+		// Profile filters deliberately retain excluded pairs for the runner's
+		// coverage report. A partial matrix cannot satisfy whole-suite checks.
+		if match == nil {
+			if err := validateMinimumSuiteCoverage(cfg, doc); err != nil {
+				return zero, doc, err
+			}
+		}
+		cfg.ConfigVersion = 4
 	}
 	return cfg, doc, nil
 }
 
-// LoadSelectionFile validates the entire document before selecting a group or
-// suite. Selection does not conceal invalid definitions elsewhere in the file.
+// LoadSelectionFile validates definitions across the file. V4 resolves the
+// environment only for the requested suite. ValidateFile binds every suite.
 func LoadSelectionFile(path, groupName, suiteName string) (environment.Config, error) {
 	return LoadSelectionEnvironmentFile(path, groupName, suiteName, "")
 }
 func LoadSelectionEnvironmentFile(path, groupName, suiteName, external string) (environment.Config, error) {
+	return LoadScopedSelection(path, groupName, suiteName, external, nil)
+}
+
+// BatchFilter decides which v4 batches require resources before environment
+// binding. The runner still filters individual tasks and records exclusions.
+type BatchFilter func(profile string, presets map[string]string, ids []string) bool
+
+func LoadScopedSelection(path, groupName, suiteName, external string, match BatchFilter) (environment.Config, error) {
 	var zero environment.Config
 	if (groupName == "") == (suiteName == "") {
-		return zero, fmt.Errorf("exactly one nonempty --group or --suite is required with --config")
+		return zero, fmt.Errorf("exactly one group or suite selection is required")
 	}
 	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
@@ -268,7 +318,7 @@ func LoadSelectionEnvironmentFile(path, groupName, suiteName, external string) (
 		return zero, err
 	}
 	defer f.Close()
-	cfg, doc, err := loadResolvedEnvironment(f, real, external)
+	cfg, doc, err := loadEnvironmentSelection(f, real, external, groupName, suiteName, match)
 	if err != nil {
 		return zero, err
 	}
@@ -286,10 +336,25 @@ func LoadSelectionEnvironmentFile(path, groupName, suiteName, external string) (
 	} else {
 		cfg.GroupName = groupName
 	}
+	// Apply validated overrides after checking the file-level defaults.
+	if doc.setupNames != nil {
+		limits := doc.setupNames[names[0]].limits
+		if limits.duration > 0 {
+			cfg.Timeout = limits.duration
+		}
+		if limits.Jobs != nil {
+			cfg.Jobs = *limits.Jobs
+		}
+		if limits.GroupJobs != nil {
+			cfg.GroupJobs = *limits.GroupJobs
+		}
+	}
 	byName := map[string]environment.GroupSpec{}
 	for _, g := range cfg.Groups {
 		byName[g.ID] = g
 	}
+	allExclusions := cfg.ProfileExclusions
+	cfg.ProfileExclusions = nil
 	allCandidates := cfg.GroupCandidates
 	cfg.GroupCandidates = map[string][]environment.GroupSpec{}
 	cfg.Groups = nil
@@ -298,6 +363,21 @@ func LoadSelectionEnvironmentFile(path, groupName, suiteName, external string) (
 		g, ok := byName[name]
 		if !ok {
 			return zero, fmt.Errorf("unknown group %q", name)
+		}
+		if setup := doc.setupNames[name].name; setup != "" {
+			if cfg.GroupSources == nil {
+				cfg.GroupSources = map[string]environment.GroupSource{}
+			}
+			cfg.GroupSources[name] = environment.GroupSource{Source: cfg.SuiteSource, Group: name, Suite: suiteName, EnvironmentProfile: setup}
+		}
+		if exclusions := allExclusions[name]; len(exclusions) > 0 {
+			if cfg.ProfileExclusions == nil {
+				cfg.ProfileExclusions = map[string][]environment.ProfileExclusion{}
+			}
+			for _, excluded := range exclusions {
+				excluded.Sources = cfg.CaseSources(name, excluded.CaseID)
+				cfg.ProfileExclusions[name] = append(cfg.ProfileExclusions[name], excluded)
+			}
 		}
 		cfg.Groups = append(cfg.Groups, g)
 		cfg.GroupCandidates[name] = allCandidates[name]
@@ -366,5 +446,75 @@ func validateIntegerScalars(node *yaml.Node, typ reflect.Type, path string) erro
 			}
 		}
 	}
+	return nil
+}
+
+// Keep references strict, but do not require a third client, a borrowed cache
+// or a fault pool just because a sibling suite happens to use it.
+func (doc *document) selectEnvironmentScope(suite, group string, match BatchFilter) error {
+	if err := doc.validateSelectionReferences(); err != nil {
+		return err
+	}
+	if group != "" {
+		origin, ok := doc.setupNames[group]
+		if !ok {
+			return fmt.Errorf("unknown group %q", group)
+		}
+		suite = origin.suite
+	}
+	selection, ok := doc.Suites[suite]
+	if !ok {
+		return fmt.Errorf("unknown suite %q", suite)
+	}
+	doc.referencedPresets = map[string]bool{}
+	hasManaged := false
+	for name, g := range doc.Groups {
+		if _, err := doc.groupCases(name); err != nil {
+			return fmt.Errorf("group %s: %w", name, err)
+		}
+		if len(g.Clients) > 0 && (g.Mode == "managed" || g.Mode == "" && doc.Environment.Mode == "managed") {
+			hasManaged = true
+		}
+		for _, client := range g.Clients {
+			if client.Profile != "" {
+				doc.referencedPresets[client.Profile] = true
+			}
+		}
+	}
+	groups := make(map[string]groupDocument, len(selection.Groups))
+	var selected []string
+	attachedOnly := true
+	for _, name := range selection.Groups {
+		g := doc.Groups[name]
+		if match != nil {
+			presets := make(map[string]string, len(g.Clients))
+			for role, client := range g.Clients {
+				presets[role] = client.Profile
+			}
+			if !match(doc.setupNames[name].name, presets, g.Cases) {
+				continue
+			}
+		}
+		selected = append(selected, name)
+		// Once the managed sibling has been filtered out, an inherited
+		// attached mode still needs the same projection as an explicit one.
+		if hasManaged && g.Mode == "" && doc.Environment.Mode == "attached" {
+			g.Mode = "attached"
+		}
+		groups[name] = g
+		attachedOnly = attachedOnly && g.Mode == "attached"
+	}
+	if len(selected) == 0 {
+		return fmt.Errorf("suite %q has no tasks matching the requested filters", suite)
+	}
+	// A mixed inventory may declare resources exclusively for the unselected
+	// managed batches. A purely attached document must still reject them.
+	if attachedOnly && hasManaged {
+		doc.Environment.Filesystem = nil
+		doc.Environment.ClientRuntime = nil
+	}
+	selection.Groups = selected
+	doc.Groups = groups
+	doc.Suites = map[string]suiteDocument{suite: selection}
 	return nil
 }

@@ -135,6 +135,15 @@ func waitDeleted(ctx context.Context, reader Client, path string, window time.Du
 // 判定：读端须在各自的收敛窗口内读到每版完整内容，并在删除后观察到不存在；
 // 超时仍读到旧版或错误内容为 FAIL。窗口由 consistency_window 指定，最多 60 秒。
 func OverwriteVisibility(ctx context.Context, c *CaseContext) error {
+	return overwriteVisibilityPhases(ctx, c, directDataPhases(ctx))
+}
+
+func overwriteVisibilityPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("写入并验证第一版")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and checks are required")
 	}
@@ -144,6 +153,12 @@ func OverwriteVisibility(ctx context.Context, c *CaseContext) error {
 	}
 	var firstVersion []byte
 	for _, generation := range []uint64{1, 2} {
+		if generation == 2 {
+			ctx, phaseErr = begin("覆盖并验证第二版")
+			if phaseErr != nil {
+				return phaseErr
+			}
+		}
 		data, err := check.Payload(c.Seed, c.paramString("filename", "payload"), generation, 0, c.paramSize("version_size", 65536))
 		if err != nil {
 			return err
@@ -182,6 +197,10 @@ func OverwriteVisibility(ctx context.Context, c *CaseContext) error {
 			}
 			return fmt.Errorf("reader did not converge within %s (elapsed %s, errno=%d, expected=%x actual=%x): %w", window, elapsed, read.Errno, sha256.Sum256(data), sha256.Sum256(actual), err)
 		}
+	}
+	ctx, phaseErr = begin("删除并确认路径消失")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	removed, err := c.Client.Remove(ctx, c.paramString("filename", "payload"))
 	mutationDone := time.Now()

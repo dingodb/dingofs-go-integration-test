@@ -1,24 +1,41 @@
-version: 1
+version: 2
 id: metadata.readdir_stat_manifest_consistency
 name: readdir stat manifest 一致性
 description: 写端创建 alpha、beta、gamma 三个文件。10 秒边界，读端列出的名称须与预设集合一致，逐项 stat 返回的 inode 须非零且互不相同，随后分别按创建时的预期核验两端清单，再比较整份清单摘要。
 category: metadata-consistency
 run_level: regression
-cache_layers: [inode-attr, dentry-namespace, readdir]
-tags: [multi-client, readdir, manifest]
-parameters: {}
 steps:
-  - id: observe
-    description: 读端核对三个名称并确认各条目不是目录，检查 inode 身份。两端清单各须恰好包含 alpha、beta、gamma 三个普通文件，每个条目的大小和内容 SHA-256 须匹配写入的 content-<文件名>。两端整份清单的 SHA-256 也须相同。
+  - id: publish
+    actor: client1
+    operation: 创建目录清单样本
+    description: client1 在 identity-dir 创建三个具名文件。
+    checks:
+      - expect: 成功创建三个预期条目。
+        id: baseline
+  - id: list
+    after: publish
+    actor: client2
+    operation: 核验读端目录项
+    description: client2 在窗口结束后列出目录并比对名称集合。
     checks:
       - expect: 读端目录清单与创建时的文件名集合完全相符。
         id: exact-set
+  - id: stat
+    after: list
+    actor: client2
+    operation: 核验读端文件身份
+    description: client2 对三个文件逐一执行 stat，检查类型及 inode。
+    checks:
       - expect: 每个目录项均为非目录文件，inode 非零且互不相同。
         id: stat-identities
+  - id: manifest
+    after: stat
+    operation: 比对写端和读端清单
+    description: 两端分别生成清单，核对预期样本及清单摘要。
+    checks:
       - expect: 对应客户端的清单与独立生成的预期文件清单一致。
         id: writer-manifest-expected
       - expect: 对应客户端的清单与独立生成的预期文件清单一致。
         id: reader-manifest-expected
       - expect: 写端和读端生成的清单 SHA-256 相同。
         id: manifest-match
-limitations: [固定的三个文件均在清单返回的样本内。]

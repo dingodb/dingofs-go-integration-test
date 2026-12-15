@@ -1,15 +1,23 @@
 package cases
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
-	"dingofs-test/internal/executor"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"sync"
 	"time"
+
+	"dingofs-test/internal/check"
+	"dingofs-test/internal/executor"
+	"dingofs-test/internal/steptrace"
+)
+
+const (
+	disjointBlocks    = 8
+	disjointBlockSize = 4096
+	disjointFileSize  = disjointBlocks * disjointBlockSize
 )
 
 type sharedPositionedWriter interface {
@@ -21,113 +29,192 @@ func DisjointPwrite(ctx context.Context, c *CaseContext) error {
 	if c == nil || c.Client == nil || c.WriterBoundary == nil || c.ReaderBoundary == nil || c.Checks == nil {
 		return fmt.Errorf("two clients, positioned I/O and checks required")
 	}
-	peer, ok := c.ReaderBoundary.(sharedPositionedWriter)
-	if !ok {
+	if _, ok := c.ReaderBoundary.(sharedPositionedWriter); !ok {
 		return fmt.Errorf("reader client does not support shared positioned write")
 	}
-	name := c.paramString("filename", "disjoint")
-	const blocks, blockSize = 8, 4096
-	expected := make([]byte, blocks*blockSize)
-	for i := 0; i < blocks; i++ {
-		for j := 0; j < blockSize; j++ {
-			expected[i*blockSize+j] = byte(17 + i*23 + j%127)
-		}
+	if err := prepareDisjointFile(ctx, c, c.Client, "initial-size"); err != nil {
+		return err
 	}
-	r, err := c.Client.WriteFile(ctx, name, make([]byte, len(expected)))
+	if err := writeDisjointBlocks(ctx, c, "write-count"); err != nil {
+		return err
+	}
+	return verifyDisjointBlocks(ctx, c, "final-digest", "reader-converged", "block-content")
+}
+
+func prepareDisjointFile(ctx context.Context, c *CaseContext, client Client, key string) error {
+	c.disjointPublished = time.Time{}
+	path := c.paramString("filename", "disjoint")
+	r, err := client.WriteFile(ctx, path, make([]byte, disjointFileSize))
 	if err = operation("create disjoint file", r, err); err != nil {
 		return err
 	}
-	if err = c.Checks.Length("initial-size", int64(len(expected)), r.Bytes); err != nil {
+	if err = c.Checks.Length(key, disjointFileSize, r.Bytes); err != nil {
 		return err
 	}
-	if err = finalConsistencyBarrier(ctx, c, "initial-create"); err != nil {
-		return err
+	return finalConsistencyBarrier(ctx, c, "initial-create")
+}
+
+func disjointBlockInfo(i int, actor, path, op string) steptrace.Info {
+	offset := i * disjointBlockSize
+	return steptrace.Info{
+		ID:          fmt.Sprintf("%s-block-%d-offset-%d", actor, i, offset),
+		Description: fmt.Sprintf("%s 在偏移 %d %s第 %d 块（%d 字节）", actor, offset, op, i, disjointBlockSize),
+		Actor:       actor, Operation: op, Path: path,
 	}
-	start := make(chan struct{})
-	var wg sync.WaitGroup
-	results := make(chan error, blocks)
-	for i := 0; i < blocks; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			select {
-			case <-ctx.Done():
-				results <- ctx.Err()
-				return
-			case <-start:
-			}
-			payload := expected[i*blockSize : (i+1)*blockSize]
-			var result executor.OpResult
-			var e error
-			if i%2 == 0 {
-				result, e = c.WriterBoundary.WriteAtSync(ctx, name, int64(i*blockSize), payload)
-			} else {
-				result, e = peer.WriteSharedAtSync(ctx, name, int64(i*blockSize), payload)
-			}
-			if e = operation(fmt.Sprintf("client %d positioned write", i%2), result, e); e == nil && result.Bytes != blockSize {
-				e = fmt.Errorf("short positioned write: %d", result.Bytes)
-			}
-			results <- e
-		}(i)
+}
+
+func writeDisjointBlocks(ctx context.Context, c *CaseContext, key string) error {
+	peer, ok := c.ReaderBoundary.(sharedPositionedWriter)
+	if c.WriterBoundary == nil || !ok {
+		return fmt.Errorf("both clients must support their assigned positioned write")
 	}
-	close(start)
-	wg.Wait()
-	close(results)
-	for e := range results {
-		if e != nil {
-			err = errors.Join(err, e)
-		}
-	}
+	path := c.paramString("filename", "disjoint")
+	data, err := check.Payload(c.Seed, path, 1, 0, disjointFileSize)
 	if err != nil {
 		return err
 	}
-	if err = c.Checks.Length("write-count", blocks, blocks); err != nil {
+	results := make([]error, disjointBlocks)
+	finished := make([]time.Time, disjointBlocks)
+	start := make(chan struct{})
+	var ready, joined sync.WaitGroup
+	ready.Add(disjointBlocks)
+	for i := range disjointBlocks {
+		joined.Add(1)
+		go func() {
+			defer joined.Done()
+			// A failed journal start must also release the readiness barrier.
+			signalReady := sync.OnceFunc(ready.Done)
+			defer signalReady()
+			actor, write := "client1", c.WriterBoundary.WriteAtSync
+			if i%2 != 0 {
+				actor, write = "client2", peer.WriteSharedAtSync
+			}
+			info := disjointBlockInfo(i, actor, path, "定位写入")
+			results[i] = steptrace.Run(ctx, info, func(ctx context.Context) error {
+				signalReady()
+				<-start
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				offset := i * disjointBlockSize
+				r, err := write(ctx, path, int64(offset), data[offset:offset+disjointBlockSize:offset+disjointBlockSize])
+				finished[i] = time.Now()
+				if err = operation(fmt.Sprintf("%s positioned write offset=%d", actor, offset), r, err); err != nil {
+					return err
+				}
+				if r.Bytes != disjointBlockSize {
+					return &ConsistencyError{Reason: fmt.Sprintf("%s short positioned write offset=%d expected=%d actual=%d", actor, offset, disjointBlockSize, r.Bytes)}
+				}
+				return nil
+			})
+		}()
+	}
+	ready.Wait()
+	close(start)
+	joined.Wait()
+	complete := 0
+	var published time.Time
+	for i, err := range results {
+		if err == nil {
+			complete++
+		}
+		if finished[i].After(published) {
+			published = finished[i]
+		}
+	}
+	if err := errors.Join(results...); err != nil {
+		var short *ConsistencyError
+		if errors.As(err, &short) {
+			return errors.Join(err, c.Checks.Length(key, disjointBlocks, int64(complete)))
+		}
 		return err
 	}
-	want := sha256.Sum256(expected)
+	c.disjointPublished = published
+	return c.Checks.Length(key, disjointBlocks, int64(complete))
+}
+
+func verifyDisjointBlocks(ctx context.Context, c *CaseContext, digestKey, timeKey, blockKey string) error {
+	if c.ReaderBoundary == nil {
+		return fmt.Errorf("reader client must support digest and positioned read")
+	}
+	if c.disjointPublished.IsZero() {
+		return fmt.Errorf("final positioned read requires completed writes")
+	}
+	path := c.paramString("filename", "disjoint")
+	expected, err := check.Payload(c.Seed, path, 1, 0, disjointFileSize)
+	if err != nil {
+		return err
+	}
 	window, err := visibilityWindow(c.ConsistencyWindow)
 	if err != nil {
 		return err
 	}
-	started := time.Now()
+	started := c.disjointPublished
 	if c.ConsistencyContract == "final-consistency" {
-		if err = waitFinalBoundary(ctx, started, window); err != nil {
+		if err := waitFinalBoundary(ctx, started, window); err != nil {
 			return err
 		}
 	}
-	for {
-		got, size, result, e := c.ReaderBoundary.DigestFile(ctx, name)
-		if e = operation("reader final digest", result, e); e != nil {
-			return e
+	hash := sha256.Sum256(expected)
+	want := hex.EncodeToString(hash[:])
+	var digestErr error
+	for attempt := 1; ; attempt++ {
+		var got string
+		var size int64
+		info := steptrace.Info{
+			ID: fmt.Sprintf("client2-digest-%d", attempt), Actor: "client2", Path: path,
+			Operation: "读取整文件摘要", Description: "从 client2 读取文件长度和 SHA-256", Attempt: attempt,
 		}
-		if got == hex.EncodeToString(want[:]) && size == int64(len(expected)) {
-			if e = c.Checks.Digest("final-digest", hex.EncodeToString(want[:]), got, int64(len(expected)), size); e != nil {
-				return e
-			}
+		err := steptrace.Run(ctx, info, func(ctx context.Context) error {
+			var r executor.OpResult
+			var err error
+			got, size, r, err = c.ReaderBoundary.DigestFile(ctx, path)
+			return operation("reader final digest", r, err)
+		})
+		if err != nil {
+			return err
+		}
+		if got == want && size == disjointFileSize || time.Since(started) >= window {
+			digestErr = c.Checks.Digest(digestKey, want, got, disjointFileSize, size)
 			break
 		}
-		if time.Since(started) >= window {
-			return errors.Join(c.Checks.Digest("final-digest", hex.EncodeToString(want[:]), got, int64(len(expected)), size), fmt.Errorf("disjoint writes did not converge"))
-		}
-		if e = pauseForVisibility(ctx, window-time.Since(started)); e != nil {
-			return e
+		if err = pauseForVisibility(ctx, window-time.Since(started)); err != nil {
+			return err
 		}
 	}
-	elapsed := time.Since(started)
-	if c.ConsistencyContract == "final-consistency" {
-		elapsed = window
-	}
-	if err = c.Checks.Duration("reader-converged", window, elapsed); err != nil {
-		return err
-	}
-	for i := 0; i < blocks; i++ {
-		got, result, e := c.ReaderBoundary.ReadAt(ctx, name, int64(i*blockSize), blockSize)
-		if e = operation("reader block", result, e); e != nil {
-			return e
+	if digestErr == nil {
+		elapsed := time.Since(started)
+		if c.ConsistencyContract == "final-consistency" {
+			elapsed = window
 		}
-		if !bytes.Equal(got, expected[i*blockSize:(i+1)*blockSize]) {
-			return c.Checks.Bool("block-content", true, false)
+		if err := c.Checks.Duration(timeKey, window, elapsed); err != nil {
+			return err
 		}
 	}
-	return c.Checks.Bool("block-content", true, true)
+	// Even if the full digest differs, read back blocks at this boundary to
+	// identify the independently observed byte offset. Only the digest credits bytes.
+	for i := range disjointBlocks {
+		offset := i * disjointBlockSize
+		info := disjointBlockInfo(i, "client2", path, "读回")
+		err := steptrace.Run(ctx, info, func(ctx context.Context) error {
+			got, r, err := c.ReaderBoundary.ReadAt(ctx, path, int64(offset), disjointBlockSize)
+			if err = operation("reader block", r, err); err != nil {
+				return err
+			}
+			want := expected[offset : offset+disjointBlockSize]
+			diff := check.FirstMismatch(want, got)
+			if diff == -1 {
+				return nil
+			}
+			detail := fmt.Sprintf("block=%d file_offset=%d expected=%d actual=%d", i, offset+diff, len(want), len(got))
+			if diff < min(len(want), len(got)) {
+				detail += fmt.Sprintf(" expected_byte=0x%02x actual_byte=0x%02x", want[diff], got[diff])
+			}
+			return errors.Join(c.Checks.Bool(blockKey, true, false), &ConsistencyError{Reason: detail})
+		})
+		if err != nil {
+			return errors.Join(digestErr, err)
+		}
+	}
+	return errors.Join(digestErr, c.Checks.Bool(blockKey, true, true))
 }

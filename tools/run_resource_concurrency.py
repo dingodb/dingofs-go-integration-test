@@ -55,7 +55,7 @@ def execution_peak(report):
 
 def validate_inputs(config, environment, suite):
     for doc in (config, environment):
-        if not isinstance(doc, dict) or any(k in doc for k in ("profile_files", "environment_file")):
+        if not isinstance(doc, dict) or any(k in doc for k in ("profile_files", "environment_file", "environment_profiles_file")):
             raise ValueError("pilot requires self-contained YAML without file imports")
     if environment.get("hosts") or environment.get("preparation"):
         raise ValueError("pilot requires local resources without an upgrade adapter")
@@ -68,11 +68,10 @@ def validate_inputs(config, environment, suite):
             for child in value: check_hosts(child)
     check_hosts(environment)
     check_hosts(config)
-    selected = config.get("suites", {}).get(suite, {}).get("groups", [])
-    if len(selected) < 2 or len(set(selected)) != len(selected) or any(g not in config.get("groups", {}) for g in selected):
-        raise ValueError("pilot must select at least two distinct configured Groups")
-    if any(config["groups"][g].get("client_slots") for g in selected):
-        raise ValueError("paired pilot uses fixed bindings, not alternative client slots")
+    if config.get("version") != 4 or suite not in config.get("suites", {}):
+        raise ValueError("pilot requires a named version 4 Suite")
+    if len(config.get("environment_profiles", {})) < 2:
+        raise ValueError("pilot requires at least two independent environment profiles")
 
 
 def report_signature(report):
@@ -97,7 +96,7 @@ def report_signature(report):
                 or not set(c.get("Required") or []).issubset(keys) or len(set(keys)) != len(keys)):
             raise ValueError("case failed/skipped or required checks missing")
         coverage.append((c["GroupID"], c["ID"], c["case_definition_sha256"], c.get("case_definition_version"),
-                         sorted(c.get("Required") or []), sorted(keys), c.get("VerifiedBytes")))
+                         c.get("case_contract_sha256"), sorted(c.get("Required") or []), sorted(keys), c.get("VerifiedBytes")))
     identities = [(c[0], c[1]) for c in coverage]
     if len(set(identities)) != len(identities) or set(c[0] for c in coverage) != set(ids):
         raise ValueError("case/group coverage mismatch")
@@ -166,7 +165,49 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
 
 
-def command(args, prefix):
+def check_resources(environment, dest):
+    """Record residuals in a dedicated local inventory without saving process arguments."""
+    env = environment["environment"]
+    clients = env.get("clients", {})
+    settings = clients.get("settings", {})
+    resources = [settings, *clients.get("instances", {}).values()]
+    pools = env.get("remote_cache", {}).get("isolated_pools", {})
+    for pool in pools.values():
+        resources.extend(pool["nodes"].values())
+    roots, ports = set(), set()
+    for resource in resources:
+        if resource.get("work_root"):
+            roots.add(os.path.normpath(resource["work_root"]))
+        if resource.get("listen_port"):
+            ports.add(resource["listen_port"])
+        span = resource.get("runtime", {}).get("ports", {}).get("range")
+        if span:
+            ports.update(range(span[0], span[1] + 1))
+    if not roots or not ports or any(not os.path.isabs(r) or r == "/" for r in roots):
+        raise ValueError("resource checks require dedicated absolute work roots and a port range or cache ports")
+
+    def owned(path):
+        return any(path == root or path.startswith(root + "/") for root in roots)
+
+    sockets = subprocess.run(["ss", "-H", "-ltn"], check=True, capture_output=True, text=True)
+    listening = {int(line.split()[3].rsplit(":", 1)[1]) for line in sockets.stdout.splitlines()}
+    mounted = [line.split()[4].replace(r"\040", " ") for line in Path("/proc/self/mountinfo").read_text().splitlines()]
+    pids = []
+    for path in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            argv = path.read_bytes().split(b"\0")
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            continue
+        if any(owned(os.fsdecode(arg).split("=", 1)[-1]) for arg in argv):
+            pids.append(int(path.parent.name))
+    result = {"busy_ports": sorted(ports & listening), "mounts": list(filter(owned, mounted)),
+              "process_ids": sorted(pids)}
+    write_json(dest, result)
+    if any(result.values()):
+        raise ValueError(f"pilot resources not idle; see {dest}")
+
+
+def command(args, prefix, *, accepted_codes=(0,)):
     check_cancelled()
     started = time.monotonic()
     with prefix.with_suffix(".stdout").open("wb") as stdout, prefix.with_suffix(".stderr").open("wb") as stderr:
@@ -191,7 +232,7 @@ def command(args, prefix):
         finally:
             write_json(prefix.with_suffix(".command.json"), {"argv": args, "exit_code": proc.returncode,
                                                            "wall_seconds": time.monotonic()-started})
-    if code != 0:
+    if code not in accepted_codes:
         raise ValueError(f"command failed ({code}); see {prefix}.stderr")
     check_cancelled()
     return time.monotonic()-started
@@ -209,7 +250,9 @@ def run(args, output, state):
     command([str(binary), "validate", "--config", str(config_path), "--environment", str(environment_path)], output / "validate-input")
     config, environment = yaml.safe_load(config_path.read_text()), yaml.safe_load(environment_path.read_text())
     validate_inputs(config, environment, args.suite)
-    dependencies = dependency_hashes({"suite": config, "inventory": environment})
+    dry_run = getattr(args, "dry_run", False)
+    inspect = getattr(args, "check_resources", False) and not dry_run
+    dependencies = None if dry_run else dependency_hashes({"suite": config, "inventory": environment})
     state["inputs"] = {"binary_sha256": sha256(binary), "suite_sha256": sha256(config_path),
                        "environment_sha256": sha256(environment_path), "dependencies": dependencies}
     canonical = None
@@ -218,26 +261,51 @@ def run(args, output, state):
         for jobs in ((1, 2) if n % 2 else (2, 1)):
             trial = output / f"round-{n}-jobs-{jobs}"
             trial.mkdir()
-            if dependency_hashes({"suite": config, "inventory": environment}) != dependencies:
+            if not dry_run and dependency_hashes({"suite": config, "inventory": environment}) != dependencies:
                 raise ValueError("component binary or base configuration changed")
             selected = copy.deepcopy(config)
             selected.setdefault("run", {}).update(group_jobs=jobs, jobs=1, output=str(trial / "results"))
-            selected["suites"][args.suite]["output"] = str(trial / "results")
             path = trial / "suite.yaml"
             path.write_text(yaml.safe_dump(selected, sort_keys=False))
             common = ["--config", str(path), "--environment", str(environment_path), "--suite", args.suite,
                       "--lock-wait", "0s", "--task-id", f"resource-concurrency-{output.name}-{n}-{jobs}"]
-            command([str(binary), "plan", *common], trial / "plan")
+            if inspect:
+                check_resources(environment, trial / "before.json")
+            plan_args = ["--dry-run"] if dry_run else []
+            command([str(binary), "plan", *plan_args, *common], trial / "plan")
             planned = json.loads((trial / "plan.stdout").read_text())
-            if not planned.get("Items") or any(x.get("Applicability") != "READY" for x in planned["Items"]):
+            allowed = {"READY", "PENDING_PROBE"} if dry_run else {"READY"}
+            if planned.get("Errors") or not planned.get("Items") or any(x.get("Applicability") not in allowed for x in planned["Items"]):
                 raise ValueError("pilot plan has non-READY cases")
+            if len({row["GroupID"] for row in planned["Items"]}) < 2:
+                raise ValueError("pilot plan must select at least two independent batches")
+            expected = sorted((x["GroupID"], x["CaseID"]) for x in planned["Items"])
+            if dry_run:
+                summary = planned["dry_run"]
+                if (summary["unmet_required_selections"] or summary["inapplicable_tasks"]
+                        or summary["selected_tasks"] != len(expected) or planned["group_jobs"] != jobs
+                        or planned["jobs"] != 1 or (canonical is not None and canonical != expected)):
+                    raise ValueError("incomplete or inconsistent pilot dry-run")
+                canonical = expected
+                state["trials"].append({"round": n, "group_jobs": jobs, "dry_run": summary})
+                continue
             print(f"round {n}/{args.rounds}, group_jobs={jobs}: running", flush=True)
-            elapsed = command([str(binary), "run", *common], trial / "run")
+            permissions = ["--allow-process-fault"] if getattr(args, "allow_process_fault", False) else []
+            try:
+                elapsed = command([str(binary), "run", *permissions, *common], trial / "run")
+            except BaseException:
+                if inspect:
+                    try:
+                        check_resources(environment, trial / "after.json")
+                    except Exception as exc:
+                        state["resource_error"] = str(exc)
+                raise
+            if inspect:
+                check_resources(environment, trial / "after.json")
             paths = list((trial / "results").glob("*/report.json"))
             if len(paths) != 1: raise ValueError("expected exactly one run report")
             report = json.loads(paths[0].read_text())
             signature = report_signature(report)
-            expected = sorted((x["GroupID"], x["CaseID"]) for x in planned["Items"])
             if sorted((c["GroupID"], c["ID"]) for c in report["Cases"]) != expected:
                 raise ValueError("executed coverage differs from plan")
             if canonical is not None and signature != canonical:
@@ -258,7 +326,11 @@ def run(args, output, state):
                                     "group_queue_seconds_sum": sum(g.get("queue_duration", 0) for g in report["Groups"])/1e9,
                                     "group_wall_seconds_sum": sum(g.get("wall_duration", 0) for g in report["Groups"])/1e9})
             write_json(output / "summary.json", state)
-        compare_reports(reports[n, 1], reports[n, 2])
+        if not dry_run:
+            compare_reports(reports[n, 1], reports[n, 2])
+    if dry_run:
+        state["status"] = "static_validation_only"
+        return
     state.update(summarize(state["trials"]))
     state["status"] = "complete"
 
@@ -270,6 +342,9 @@ def main():
         parser.add_argument("--"+name, required=True)
     parser.add_argument("--suite", default="pilot")
     parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--dry-run", action="store_true", help="validate paired plans offline, without probing or running clients")
+    parser.add_argument("--check-resources", action="store_true", help="check dedicated local ports, mounts and processes before and after execution")
+    parser.add_argument("--allow-process-fault", action="store_true", help="authorize fault cases on owned processes during execution")
     args = parser.parse_args()
     if args.rounds < 3: parser.error("--rounds must be at least 3")
     os.umask(0o077)
@@ -281,7 +356,7 @@ def main():
     previous = {sig: signal.signal(sig, request_cancel) for sig in (signal.SIGINT, signal.SIGTERM)}
     try:
         run(args, output, state)
-        if not state["median_improved"]: code = 1
+        if not args.dry_run and not state["median_improved"]: code = 1
     except (Exception, KeyboardInterrupt) as exc:
         state.update(status="blocked", error=str(exc) or "interrupted")
         code = 128 + exc.signum if isinstance(exc, PilotCancelled) else (130 if isinstance(exc, KeyboardInterrupt) else 2)

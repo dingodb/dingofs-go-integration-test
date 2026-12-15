@@ -1,19 +1,31 @@
-version: 1
+version: 2
 id: xattr.large_value_boundary
 name: 扩展属性大值边界
 description: 在普通文件上设置一个指定长度的 user.large 属性，验证整个值可以原样读回。默认长度为 65535 字节。
 category: filesystem-function
 run_level: regression
-tags: [xattr, boundary]
 parameters: {value_size: 65535B}
 steps:
-  - id: boundary
-    description: 根据 value_size 生成预期字节序列并写入 user.large。写入和读取均须成功，读回长度及全部字节须与预期一致。
+  - id: create-file
+    actor: client1
+    operation: 创建用于大属性测试的文件
+    description: 创建普通文件 payload 作为扩展属性的载体。
     checks:
       - expect: 创建用于扩展属性检查的文件成功。
         id: file-created
+  - id: set-large
+    actor: client1
+    after: create-file
+    operation: 写入指定长度的扩展属性
+    description: 按 value_size 生成预期字节序列，写入 payload 的 user.large 属性。
+    checks:
       - expect: 成功设置指定长度的大扩展属性值。
         id: large-set
+  - id: read-large
+    actor: client1
+    after: set-large
+    operation: 读回并核对大属性的全部字节
+    description: 从同一文件读取 user.large，比对返回长度和每个字节。
+    checks:
       - expect: 读回的大扩展属性与写入值逐字节一致。
         id: large-content
-limitations: [底层文件系统必须支持该属性大小。]

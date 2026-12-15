@@ -5,6 +5,7 @@ import (
 	"context"
 	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/drivers/posix"
+	"dingofs-test/internal/steptrace"
 	"errors"
 	"fmt"
 	"io"
@@ -95,7 +96,7 @@ func SSHCommand(endpoint RemoteEndpoint, entrypoint string) (*exec.Cmd, error) {
 	if endpoint.Helper == "" {
 		endpoint.Helper = "/automatic-helper"
 	}
-	if entrypoint != "--internal-helper" && entrypoint != "--internal-managed" && entrypoint != "--internal-config-file" && entrypoint != "--internal-cache-node" && entrypoint != "--internal-port-lease" {
+	if entrypoint != "--internal-helper" && entrypoint != "--internal-managed" && entrypoint != "--internal-config-file" && entrypoint != "--internal-cache-node" && entrypoint != "--internal-port-lease" && entrypoint != "--internal-regression" {
 		return nil, fmt.Errorf("invalid internal entrypoint")
 	}
 	if !sshTargetPattern.MatchString(endpoint.Host) || !filepath.IsAbs(endpoint.Helper) || filepath.Clean(endpoint.Helper) != endpoint.Helper || !sshBinaryPattern.MatchString(endpoint.Helper) {
@@ -127,6 +128,9 @@ func SSHCommand(endpoint RemoteEndpoint, entrypoint string) (*exec.Cmd, error) {
 		}
 		args[2] = "BatchMode=no"
 		args = append(args, "-o", "PreferredAuthentications=password,keyboard-interactive", "-o", "PubkeyAuthentication=no", "-o", "NumberOfPasswordPrompts=1", "-o", "StrictHostKeyChecking=yes")
+	}
+	if entrypoint == "--internal-regression" {
+		args = append(args, "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "-o", "StrictHostKeyChecking=yes")
 	}
 	if port != 22 {
 		args = append(args, "-p", fmt.Sprint(port))
@@ -304,7 +308,7 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 		err = errors.New(r.Error)
 	}
 	requestCompleted := time.Now()
-	event := Event{Seq: f.Seq, Op: f.Op, Path: f.Path, NewPath: f.NewPath, Result: r.Result,
+	event := Event{StepID: steptrace.StepID(ctx), Seq: f.Seq, Op: f.Op, Path: f.Path, NewPath: f.NewPath, Result: r.Result,
 		Timing: &OperationTiming{StartedUnixNano: requestStarted.UnixNano(), CompletedUnixNano: requestCompleted.UnixNano(), Duration: requestCompleted.Sub(requestStarted)}}
 	if f.Op == "write" || f.Op == "write_sync" || f.Op == "write_datasync" || f.Op == "append" {
 		final := f.Final
@@ -351,6 +355,7 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 			}
 		}
 	}
+	steptrace.AttachEvent(ctx, steptrace.HelperEvent{Actor: s.spec.ActorID, Seq: event.Seq, Op: event.Op, Path: event.Path, NewPath: event.NewPath, Bytes: event.Result.Bytes, Errno: event.Result.Errno, Error: event.Error, Unknown: event.Unknown})
 	s.events = append(s.events, event)
 	return r, err
 }

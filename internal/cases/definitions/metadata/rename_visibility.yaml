@@ -1,16 +1,15 @@
-version: 1
+version: 2
 id: meta.rename_visibility
 name: 跨客户端改名与元数据可见性
 description: 验证 writer 改名后 reader 对新旧路径、目录项、属性和内容的观察一致。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: metadata-consistency
 run_level: regression
-cache_layers: [data-page, dentry-namespace]
-tags: [multi-client, rename, readdir, metadata]
 parameters: {source: old, destination: new, version_size: 64KiB}
 steps:
   # 阶段涉及两端操作；执行角色和顺序由 Go handler 实现。
   # checks 中的 ID 均为必需检查，必须全部产生并通过。
   - id: baseline
+    operation: 创建并核验改名前基线
     description: 创建 old，并由两端确认类型、内容、大小、权限和目录项。
     checks:
       - expect: 写入返回的字节数等于本次数据长度。
@@ -30,6 +29,7 @@ steps:
       - expect: 读端目录清单恰好只含源文件名。
         id: reader-baseline-directory
   - id: rename
+    operation: 改名并核验目录项及文件内容
     description: 将 old 改名为 new，reader 验证旧名消失、目录仅含 new，且新路径的属性和完整内容与改名前对象一致。
     checks:
       - expect: 写端改名操作返回成功。
@@ -47,10 +47,10 @@ steps:
       - expect: 读端读回的内容与源文件写入的数据逐字节一致。
         id: reader-new-content
   - id: cleanup
+    operation: 删除目标并核验不可见
     description: 删除 new 并由 reader 确认不可见。
     checks:
       - expect: 一致性窗口结束时，读端查询已删除的文件时返回不存在。
         id: reader-delete-converged
       - expect: 读端查询已删除的路径时返回不存在。
         id: reader-deleted
-limitations: [只执行一次文件改名，不覆盖并发 rename 或目录树发布。]

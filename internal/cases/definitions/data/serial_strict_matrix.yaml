@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: data.serial_strict_matrix
 name: 跨客户端串行操作最终可见性矩阵
 description: 在同一路径完成同步创建、同步覆盖、同步收缩、改名、删除重建五个版本边界；独立读端每阶段10 秒边界打开必须得到精确内容、大小和 EOF。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr, dentry-namespace]
-tags: [multi-client, serial, final-consistency, overwrite, truncate, rename, recreate]
 parameters: {filename: payload, version_size: 4KiB}
 steps:
   - id: create
+    operation: 发布初始版本并验证
     description: 创建并同步 v1，读端10 秒边界打开。
     checks:
       - expect: 写端成功同步写入并关闭初始文件。
@@ -26,6 +25,7 @@ steps:
       - expect: v1：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
         id: stable/v1
   - id: overwrite
+    operation: 覆盖并验证
     after: create
     description: 同路径同步覆盖 v2，读端10 秒边界打开。
     checks:
@@ -44,6 +44,7 @@ steps:
       - expect: v2：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
         id: stable/v2
   - id: shrink
+    operation: 缩短并验证
     after: overwrite
     description: 同步收缩到半长，读端10 秒边界打开。
     checks:
@@ -62,6 +63,7 @@ steps:
       - expect: v3：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
         id: stable/v3
   - id: rename
+    operation: 改名并核对旧路径
     after: shrink
     description: 改名发布，旧路径消失，新路径读到 v3。
     checks:
@@ -82,6 +84,7 @@ steps:
       - expect: v4：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
         id: stable/v4
   - id: recreate
+    operation: 删除重建并核对新版本
     after: rename
     description: 删除后同路径重建 v5，确认删除边界和新文件完整内容。
     checks:
@@ -101,6 +104,3 @@ steps:
         id: read/v5
       - expect: v5：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
         id: stable/v5
-limitations:
-  - 单个 Case 的数据与命名空间操作序列相同；不同缓存 Profile 在各自 Managed Group 中运行。
-  - 不包含故障注入或持续并发写入。

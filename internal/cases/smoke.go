@@ -2,9 +2,7 @@ package cases
 
 import (
 	"context"
-	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
-	"errors"
 	"fmt"
 	"syscall"
 )
@@ -26,35 +24,16 @@ func operation(op string, r executor.OpResult, err error) error {
 	}
 	return nil
 }
-func roundtrip(ctx context.Context, c *CaseContext, generation uint64) error {
-	data, err := check.Payload(c.Seed, c.paramString("filename", "payload"), generation, 0, c.paramSize("version_size", 65536))
-	if err != nil {
-		return err
-	}
-	r, err := c.Client.WriteFile(ctx, c.paramString("filename", "payload"), data)
-	if err = operation("write", r, err); err != nil {
-		return err
-	}
+func roundtrip(ctx context.Context, c *CaseContext, generation int) error {
 	key := fmt.Sprintf("v%d", generation)
-	if err = c.Checks.Length("write-complete/"+key, int64(len(data)), r.Bytes); err != nil {
+	if err := writeVersion(ctx, c, c.Client, generation, "write-complete/"+key); err != nil {
 		return err
 	}
-	actual, r, err := c.Client.ReadFile(ctx, c.paramString("filename", "payload"))
-	if err = operation("read", r, err); err != nil {
-		return err
-	}
-	return errors.Join(c.Checks.Length("length/"+key, int64(len(data)), int64(len(actual))), c.Checks.Content("content/"+key, data, actual))
+	return readVersion(ctx, c, c.Client, generation, "length/"+key, "content/"+key)
 }
+
 func remove(ctx context.Context, c *CaseContext) error {
-	r, err := c.Client.Remove(ctx, c.paramString("filename", "payload"))
-	if err = operation("remove", r, err); err != nil {
-		return err
-	}
-	exists, r, err := c.Client.Exists(ctx, c.paramString("filename", "payload"))
-	if err = operation("exists", r, err); err != nil {
-		return err
-	}
-	return c.Checks.Bool("deleted", false, exists)
+	return deleteAndConfirm(ctx, c, c.Client, "deleted")
 }
 
 // Smoke 实现 fs.smoke，验证单客户端的最小文件读写与删除。

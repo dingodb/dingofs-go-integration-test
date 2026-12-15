@@ -1,13 +1,12 @@
-version: 1
+version: 2
 id: xattr.unlink_recreate_isolation
 name: 扩展属性同名重建隔离
 description: 删除带有 user.generation 属性的文件并同名重建，验证新文件没有继承旧值，并能独立设置新值。
 category: metadata-consistency
 run_level: regression
-tags: [xattr, unlink, recreate]
-parameters: {}
 steps:
   - id: old
+    operation: 创建带旧属性的文件并删除
     description: 创建文件，将 user.generation 设为 old。读回值必须精确等于 old，随后删除文件。
     checks:
       - expect: 创建用于扩展属性检查的文件成功。
@@ -17,6 +16,7 @@ steps:
       - expect: 成功删除原文件的目录项。
         id: unlinked
   - id: new
+    operation: 同名重建并核验属性隔离
     description: 同名重建文件后，读取 user.generation 须返回 ENODATA。再创建该属性并写入 new，读回值须精确等于 new。
     checks:
       - expect: 成功在原路径创建新文件。
@@ -25,4 +25,3 @@ steps:
         id: old-xattr-absent
       - expect: 从重建文件读出的扩展属性值等于 new。
         id: new-value
-limitations: [不覆盖仍打开的旧文件描述符。]

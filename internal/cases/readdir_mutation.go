@@ -10,6 +10,15 @@ import (
 
 // ReaddirMutation observes paged scans while a second client changes names.
 func ReaddirMutation(ctx context.Context, c *CaseContext) error {
+	return phasesReaddirMutation(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesReaddirMutation(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建目录变更基线")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterDirectory == nil || c.ReaderDirectory == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("two clients, directories, metadata and checks required")
 	}
@@ -35,6 +44,10 @@ func ReaddirMutation(ctx context.Context, c *CaseContext) error {
 	}
 	if e = c.Checks.Length("seed-count", initial, int64(len(expected))); e != nil {
 		return e
+	}
+	ctx, phaseErr = begin("并发变更和分页扫描")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	if e = finalConsistencyBarrier(ctx, c, "seed-published"); e != nil {
 		return e
@@ -111,6 +124,10 @@ func ReaddirMutation(ctx context.Context, c *CaseContext) error {
 	}
 	if e = c.Checks.Bool("concurrent-scan", true, scans > 0); e != nil {
 		return e
+	}
+	ctx, phaseErr = begin("核验最终目录与文件内容")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	window, e := visibilityWindow(c.ConsistencyWindow)
 	if e != nil {

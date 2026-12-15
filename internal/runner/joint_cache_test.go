@@ -105,14 +105,25 @@ func TestJointCacheLifecycleBindingAndCleanup(t *testing.T) {
 }
 func TestJointCachePreparationFailureNeverStartsClient(t *testing.T) {
 	g := jointTestGroup(t)
+	g.Cases = []string{"cache.joint_remote_fill_write_read"}
 	f := &fakeCacheController{}
 	e := Engine{CacheFactory: func(context.Context, cachegroup.SessionOptions) (cachegroup.Controller, error) {
 		return f, errors.New("partial cache startup")
 	},
 		DriverFactory: func(environment.GroupSpec) environment.Driver { t.Fatal("client started"); return nil }}
-	r := e.executeGroup(context.Background(), environment.Config{}, g, Options{}, t.TempDir(), "run", []report.CaseResult{pendingCaseResult("fs.smoke", g.ID, "")}, environment.NewManager(), nil)
+	r := e.executeGroup(context.Background(), environment.Config{}, g, Options{}, t.TempDir(), "run", []report.CaseResult{pendingCaseResult(g.Cases[0], g.ID, "")}, environment.NewManager(), nil)
 	if !f.closed || len(r.Groups) != 1 || r.Groups[0].State != "Blocked" {
 		t.Fatalf("%+v closed=%v", r, f.closed)
+	}
+	finishUnscheduledSteps(context.Background(), "run", r.Cases, "")
+	c := r.Cases[0]
+	if c.InstanceID != "" || c.StepJournal != "" || len(c.StepExecutions) != len(c.DefinitionSnapshot.Steps) {
+		t.Fatalf("unassigned joint case: %+v", c)
+	}
+	for _, step := range c.StepExecutions {
+		if step.Status != "NOT_RUN" {
+			t.Fatalf("unexpected execution: %+v", step)
+		}
 	}
 }
 func TestJointCacheGroupIsExclusive(t *testing.T) {

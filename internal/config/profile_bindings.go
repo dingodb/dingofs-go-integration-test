@@ -15,7 +15,7 @@ func validateCacheGroupBindings(cfg document) error {
 }
 
 // Check every library definition, but resolve environment resources only for
-// profiles referenced by configured groups. CLI selection still validates all groups.
+// profiles referenced by configured groups. V4 selections bind the selected suite.
 func resolveProfileCacheGroup(name string, p profileDocument, cfg document, used bool) (string, error) {
 	if (p.CacheGroup == nil) == (p.CacheGroupRef == nil) {
 		return "", fmt.Errorf("profile %q requires exactly one of cache_group or cache_group_ref", name)

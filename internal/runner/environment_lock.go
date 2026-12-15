@@ -4,13 +4,12 @@ import (
 	"context"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/envlock"
+	"dingofs-test/internal/evidence"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 )
 
 func lockSpec(cfg environment.Config, o Options) (envlock.Spec, error) {
@@ -45,25 +44,7 @@ func acquireEnvironment(ctx context.Context, cfg environment.Config, o Options, 
 	})
 }
 func environmentReusable(r report.Report) bool {
-	if len(r.CleanupErrors) > 0 {
-		return false
-	}
-	for _, g := range r.Groups {
-		if g.State == "Quarantined" {
-			return false
-		}
-	}
-	for key, raw := range r.Environment {
-		if strings.HasSuffix(key, ".filesystem") {
-			var state struct {
-				Status string `json:"status"`
-			}
-			if json.Unmarshal([]byte(raw), &state) != nil || state.Status == "retained-uncertain" || state.Status == "create-intent" || state.Status == "delete-intent" {
-				return false
-			}
-		}
-	}
-	return true
+	return len(r.CleanupErrors) == 0 && evidence.Resources(r) == nil
 }
 
 // An unsuccessful probe shutdown leaves environment reuse unverified.

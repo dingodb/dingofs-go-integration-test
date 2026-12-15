@@ -48,6 +48,15 @@ func RemoteSharedOverwriteVisibility(ctx context.Context, c *CaseContext) error 
 }
 
 func remoteCacheOverwriteVisibility(ctx context.Context, c *CaseContext, baseline bool) error {
+	return remoteCacheOverwriteVisibilityPhases(ctx, c, baseline, directDataPhases(ctx))
+}
+
+func remoteCacheOverwriteVisibilityPhases(ctx context.Context, c *CaseContext, baseline bool, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("写入并验证第一版")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Cache == nil || c.Checks == nil || c.CacheEvidence == nil {
 		return fmt.Errorf("writer, reader, cache observer, checks and evidence are required")
 	}
@@ -61,6 +70,12 @@ func remoteCacheOverwriteVisibility(ctx context.Context, c *CaseContext, baselin
 	directReader := directVisibilityReader{Client: c.Reader, CacheClient: c.Cache}
 	var firstVersion, latest []byte
 	for _, generation := range []uint64{1, 2} {
+		if generation == 2 {
+			ctx, phaseErr = begin("覆盖并验证第二版")
+			if phaseErr != nil {
+				return phaseErr
+			}
+		}
 		data, err := check.Payload(c.Seed, c.paramString("filename", "payload"), generation, 0, c.paramSize("version_size", 65536))
 		if err != nil {
 			return err
@@ -110,8 +125,18 @@ func remoteCacheOverwriteVisibility(ctx context.Context, c *CaseContext, baselin
 			}
 		}
 	}
+	if !baseline {
+		ctx, phaseErr = begin("测量第二版直接读取的远程缓存指标")
+		if phaseErr != nil {
+			return phaseErr
+		}
+	}
 	if err := measureVisibilityCacheRead(ctx, c, c.paramString("filename", "payload"), latest, "cache-read-length", "cache-read-content", "cache-path", c.CacheEvidence); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("删除并确认路径消失")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	removed, err := c.Client.Remove(ctx, c.paramString("filename", "payload"))
 	mutationDone := time.Now()

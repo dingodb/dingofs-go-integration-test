@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -31,6 +32,8 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 	if err = json.Unmarshal(data, &baseline); err != nil {
 		t.Fatal(err)
 	}
+	renames := loadTopologyRenames(t)
+	historicalSingle, historicalDual := renames["client-cache.yaml"], renames["recovery.yaml"]
 	for key, want := range baseline.Groups {
 		// The RDMA endpoint and its same-host group were explicitly removed.
 		if key == "configs/suites/16-tikv.yaml/same-node-normal-rdma-visibility" {
@@ -38,20 +41,39 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 		}
 		i := strings.LastIndex(key, "/")
 		path, name := key[:i], key[i+1:]
+		if path == "configs/suites/40-strict-cto.yaml" {
+			name = "close-to-open--" + historicalDual[strings.TrimPrefix(name, "strict-cto-")]
+			want.ID = name
+			want.Cases = append(want.Cases, "data.overwrite_reopen_visibility")
+		}
+		if path == "configs/suites/40-single-client-modes.yaml" {
+			name = "integration--" + historicalSingle[strings.TrimPrefix(name, "cache-mode-")]
+			want.ID = name
+		}
+		if path == "examples/local-managed.yaml" {
+			name = "integration--" + name
+			want.ID = name
+		}
 		if path == "examples/negative-dentry-attached.yaml" {
 			// Approved example consolidation: preserve the original case alongside the new visibility case.
-			path, name = "examples/writer-reader-attached.yaml", "writer-reader-visibility"
+			path, name = "examples/writer-reader-attached.yaml", "integration--writer-reader"
 			want.ID = name
 			want.Cases = append([]string{"data.overwrite_visibility"}, want.Cases...)
 		}
 		if path == "configs/suites/40-dual-client-modes.yaml" {
-			path = "configs/suites/managed/cross-client-consistency.yaml"
+			path = "configs/suites/managed/consistency.yaml"
 			name = writerReaderGroupName(name)
 			want.ID = name
+			if name == "cache-smoke--dual.local-read.stage-off" {
+				// The shared Case list has one deterministic order across all four profiles.
+				want.Cases = []string{"data.unlink_recreate_visibility", "meta.rename_overwrite_atomicity", "data.close_to_open_visibility"}
+			}
 		}
 
 		if path == "configs/suites/40-crash-recovery.yaml" {
-			path = "configs/suites/40-crash-boundaries.yaml"
+			path = "configs/suites/managed/recovery.yaml"
+			name = "fault--" + historicalDual[strings.TrimPrefix(name, "crash-recovery-")] + "--data.fsync_crash_recovery"
+			want.ID = name
 		}
 		if path == "configs/suites/16-tikv.yaml" {
 			// Preserve the historical snapshot, then account for approved helper rollout and added coverage.
@@ -66,7 +88,7 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 				}
 				want.Cases = filtered
 			}
-			if name != "local-basic" {
+			if name != "smoke--single-client" {
 				want.Cases = append(want.Cases, "data.append_visibility", "data.truncate_visibility", "data.unlink_recreate_visibility", "meta.rename_visibility")
 			}
 		}
@@ -90,9 +112,9 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 				want.Clients[i].ID = want.Clients[i].Role
 			}
 			sort.Slice(want.Clients, func(i, j int) bool { return want.Clients[i].Role < want.Clients[j].Role })
-			// The original snapshot remains untouched. Only approved inventory
-			// labels, ports and the approved common cleanup budget differ.
+			// Account for approved inventory changes without editing the historical snapshot.
 			if strings.HasPrefix(key, "configs/suites/40-") {
+				want.ClientBaseConfig = "/home/dingofs/dingofs-test/config/client-base.conf"
 				// Environment consolidation uses the existing joint lifecycle budgets; keep case timeout and other assertions.
 				want.Lifecycle.CleanupTimeout = 5 * time.Minute
 				want.Lifecycle.UnmountTimeout = 10 * time.Second
@@ -120,16 +142,15 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 				want.ExpectedMountSource = "DingoFS:dingofs-main-auto"
 				want.Lifecycle.CleanupTimeout = 5 * time.Minute
 				want.SlotID = ""
-				if name != "local-basic" && name != "local-filesystem-features" {
+				if name != "smoke--single-client" {
 					want.ConsistencyContract = "final-consistency"
 					want.ConsistencyWindow = 10 * time.Second
 				}
 				for i := range want.Clients {
 					c := &want.Clients[i]
 					c.RemoteHelper = ""
-					if strings.HasPrefix(name, "cross-node-") {
-						c.ConfigFile = "/mnt/disk7/jenkins/jenkins_workdir/dingofs-client-tikv/client1/client.conf"
-					}
+					c.CacheMetricsPort = 10062
+					c.ConfigFile = "/mnt/disk7/jenkins/jenkins_workdir/dingofs-client-tikv/client1/client.conf"
 					// User-selected topology maps the attached pair to node16/client1 and node17/client2.
 					if c.Role == "client1" {
 						c.Host = "sunjj@10.220.32.16"
@@ -156,9 +177,9 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 					}
 				}
 			}
-			// Approved preexisting recovery configuration stages every suffix;
-			// the historical snapshot used the binary-default suffix filter.
-			if name == "writer-reader-writeback-restart-recovery" {
+			// Both recovery cases need the extensionless payload to enter writeback.
+			if name == "integration--dual.local-writeback.all-suffixes--data.writeback_restart_recovery" ||
+				name == "integration--dual.local-writeback.all-suffixes--data.writeback_remote_persistence" {
 				old := "cache-mode-local-disk-cache-writeback-default-suffix"
 				current := "cache-mode-local-disk-cache-writeback"
 				profile := want.Profiles[old]
@@ -170,9 +191,13 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 					want.Clients[i].Profile = current
 				}
 			}
+			alignHistoricalClientPresets(t, environment.Config{Groups: []environment.GroupSpec{want}}, false)
 			got := cfg.Groups[0]
 			// Approved migration: every cross-client group uses the final 10s boundary.
-			if want.ConsistencyContract != "" { want.ConsistencyContract = "final-consistency"; want.ConsistencyWindow = 10*time.Second }
+			if want.ConsistencyContract != "" {
+				want.ConsistencyContract = "final-consistency"
+				want.ConsistencyWindow = 10 * time.Second
+			}
 			// Host authentication belongs to the environment inventory, not to
 			// the suite execution baseline. Avoid embedding credentials in this
 			// snapshot comparison while preserving all runtime inheritance tests.
@@ -199,6 +224,19 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 				}
 			}
 			got.Profiles = ps
+			if (path == "configs/suites/16-tikv.yaml" && name == "integration--cross-client") ||
+				(path == "configs/suites/managed/consistency.yaml" && name == "integration--dual.no-cache.stage-on") {
+				// A shared batch now includes historical selections from multiple sessions.
+				// Preserve the historical task subset; the formal inventory test pins
+				// the full current list and its roles independently.
+				for _, id := range want.Cases {
+					if !slices.Contains(got.Cases, id) || !slices.Contains(cfg.Required[name], id) {
+						t.Fatalf("merged batch lost historical task %s", id)
+					}
+				}
+				want.Cases = got.Cases
+			}
+
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("effective group changed:\ngot=%+v\nwant=%+v", got, want)
 			}
@@ -213,19 +251,33 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 			// Approved case-level parallelism: audited namespace-only cases may
 			// overlap, while observation/lifecycle cases remain scheduler barriers.
 			want.Jobs = 2
-			path = "configs/suites/managed/cross-client-consistency.yaml"
+			path = "configs/suites/managed/consistency.yaml"
 			name = crossClientSuiteName(name)
 			for i := range want.Groups {
 				want.Groups[i] = writerReaderGroupName(want.Groups[i])
 			}
+			want.Groups = appendUnique(nil, want.Groups)
 		}
 		if path == "configs/suites/40-crash-recovery.yaml" {
-			path = "configs/suites/40-crash-boundaries.yaml"
+			path = "configs/suites/managed/recovery.yaml"
+			name = "fault"
+			for i, g := range want.Groups {
+				want.Groups[i] = "fault--" + historicalDual[strings.TrimPrefix(g, "crash-recovery-")] + "--data.fsync_crash_recovery"
+			}
 		}
-		if path == "configs/suites/40-single-client-modes.yaml" && name == "cache-mode-all" {
-			name = "single-client-all"
+		if path == "configs/suites/40-strict-cto.yaml" {
+			name = "close-to-open"
+			for i, group := range want.Groups {
+				want.Groups[i] = "close-to-open--" + historicalDual[strings.TrimPrefix(group, "strict-cto-")]
+			}
+		}
+		if path == "configs/suites/40-single-client-modes.yaml" && (name == "cache-mode-all" || name == "single-client-all") {
+			name = "integration"
 		}
 		if path == "configs/suites/40-single-client-modes.yaml" {
+			for i, group := range want.Groups {
+				want.Groups[i] = "integration--" + historicalSingle[strings.TrimPrefix(group, "cache-mode-")]
+			}
 			want.Jobs = 2
 		}
 		if path == "configs/suites/16-tikv.yaml" {
@@ -236,21 +288,22 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 			// and adds selected cases runnable by the existing one/two-client slots.
 			switch name {
 			case "tikv-local":
-				want.Groups = []string{"local-basic", "local-filesystem-features"}
+				name = "integration"
+				want.Groups = []string{"integration--single-client"}
 			case "tikv-cross-node":
-				want.Groups = []string{"cross-node-visibility", "cross-node-file-operations", "cross-node-filesystem-semantics", "cross-node-metadata", "cross-node-inode-metadata", "cross-node-xattr"}
+				name = "integration"
+				want.Groups = []string{"integration--cross-client"}
 			}
-			want.Output = "output/attached/16-tikv"
-			if name == "tikv-local" {
-				want.Output += "-local"
-			}
-			// The merged document keeps the former cross-host suite's larger
-			// outer execution budget; case-level consistency windows are unchanged.
-			want.Timeout = int64(120 * time.Minute)
+			// Attached selections inherit the six-hour suite timeout.
+			want.Timeout = int64(6 * time.Hour)
 		}
 		if name == "" {
 			continue
 		} // Inline examples now require an explicit group.
+		if strings.HasPrefix(path, "configs/suites/") {
+			// All formal suites now share a single RunID parent.
+			want.Output = "output/runs"
+		}
 		t.Run(key, func(t *testing.T) {
 			cfg, err := loadHistoricalSelection(migratedSuitePath("../../"+path), name, want.Groups)
 			if err != nil {
@@ -269,9 +322,35 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 
 func writerReaderGroupName(old string) string {
 	if strings.HasPrefix(old, "dual-reader-") {
-		return strings.Replace(old, "dual-reader-", "writer-reader-", 1)
+		old = strings.Replace(old, "dual-reader-", "writer-reader-", 1)
 	}
-	return strings.Replace(old, "dual-", "writer-reader-", 1)
+	name := strings.Replace(old, "dual-", "writer-reader-", 1)
+	switch name {
+	case "writer-reader-local-read-on":
+		return "cache-smoke--dual.local-read.stage-off"
+	case "writer-reader-remote-reader":
+		return "cache-smoke--dual.writer-no-cache.reader-shared-remote"
+	case "writer-reader-remote-shared":
+		return "cache-smoke--dual.shared-remote.fill-on-write"
+	case "writer-reader-writeback":
+		return "cache-smoke--dual.local-writeback.default-suffix"
+	case "writer-reader-writeback-restart-recovery":
+		return "integration--dual.local-writeback.all-suffixes--data.writeback_restart_recovery"
+	case "writer-reader-writeback-remote-persistence":
+		return "integration--dual.local-writeback.all-suffixes--data.writeback_remote_persistence"
+	case "writer-reader-vfs-dentry-off":
+		return "integration--dual.no-cache.reader-vfs-dentry-off"
+	case "writer-reader-vfs-inode-off":
+		return "integration--dual.no-cache.reader-vfs-inode-attr-off"
+	case "writer-reader-fuse-off":
+		return "integration--dual.no-cache.reader-fuse-metadata-off"
+	case "writer-reader-baseline", "writer-reader-baseline-readdir-mutation",
+		"writer-reader-baseline-disjoint-pwrite", "writer-reader-baseline-sparse",
+		"writer-reader-baseline-chunk-boundary", "writer-reader-baseline-large-dir",
+		"writer-reader-baseline-open-fd", "writer-reader-baseline-remount":
+		return "integration--dual.no-cache.stage-on"
+	}
+	return name
 }
 
 func crossClientSuiteName(old string) string {
@@ -294,9 +373,9 @@ func crossClientSuiteName(old string) string {
 func attachedGroupName(old string) string {
 	switch old {
 	case "existing-tikv-client":
-		return "local-basic"
+		return "smoke--single-client"
 	case "node17-writer-node18-reader":
-		return "cross-node-visibility"
+		return "integration--cross-client"
 	default:
 		return old
 	}

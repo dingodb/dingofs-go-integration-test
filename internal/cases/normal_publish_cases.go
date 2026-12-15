@@ -14,6 +14,15 @@ import (
 // WritebackRenamePublish verifies the first open of a warmed destination after
 // an fsynced temporary file replaces it.
 func WritebackRenamePublish(ctx context.Context, c *CaseContext) error {
+	return writebackRenamePublishPhases(ctx, c, directDataPhases(ctx))
+}
+
+func writebackRenamePublishPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("发布并读取原文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and rename replacement required")
 	}
@@ -47,6 +56,10 @@ func WritebackRenamePublish(ctx context.Context, c *CaseContext) error {
 	if e = c.Checks.Bool("baseline-visible", true, true); e != nil {
 		return e
 	}
+	ctx, phaseErr = begin("同步临时文件后改名替换")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if e = writeStageVersion(ctx, syncer, name+"-next", v2); e != nil {
 		return e
 	}
@@ -76,6 +89,15 @@ func WritebackRenamePublish(ctx context.Context, c *CaseContext) error {
 // WritebackRenameHeldFD distinguishes a retained old descriptor from a new
 // first open after rename replacement.
 func WritebackRenameHeldFD(ctx context.Context, c *CaseContext) error {
+	return writebackRenameHeldFDPhases(ctx, c, directDataPhases(ctx))
+}
+
+func writebackRenameHeldFDPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("发布原文件并保留句柄")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Clients["client3"] == nil || c.Checks == nil {
 		return fmt.Errorf("three clients and rename replacement required")
 	}
@@ -121,6 +143,10 @@ func WritebackRenameHeldFD(ctx context.Context, c *CaseContext) error {
 	if e = c.Checks.Bool("old-fd-held", true, true); e != nil {
 		return e
 	}
+	ctx, phaseErr = begin("替换路径并区分新旧句柄")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if e = writeStageVersion(ctx, syncer, name+"-next", v2); e != nil {
 		return e
 	}
@@ -154,6 +180,15 @@ func WritebackRenameHeldFD(ctx context.Context, c *CaseContext) error {
 // WritebackRecreateInode holds the old inode alive while checking that a
 // recreated path has a distinct inode and fresh content on another mount.
 func WritebackRecreateInode(ctx context.Context, c *CaseContext) error {
+	return writebackRecreateInodePhases(ctx, c, directDataPhases(ctx))
+}
+
+func writebackRecreateInodePhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("发布原 inode 并保留句柄")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Clients["client3"] == nil || c.Checks == nil {
 		return fmt.Errorf("three clients required")
 	}
@@ -213,6 +248,10 @@ func WritebackRecreateInode(ctx context.Context, c *CaseContext) error {
 	if e = c.Checks.Bool("old-fd-held", true, true); e != nil {
 		return e
 	}
+	ctx, phaseErr = begin("删除重建后验证 inode 与句柄")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	r, x = c.Client.Remove(ctx, name)
 	if e = operation("unlink old inode", r, x); e != nil {
 		return e
@@ -260,6 +299,15 @@ func WritebackRecreateInode(ctx context.Context, c *CaseContext) error {
 // RemoteMetadataMatrix checks namespace and stat updates on a warmed remote
 // cache reader after completed write, truncate and rename operations.
 func RemoteMetadataMatrix(ctx context.Context, c *CaseContext) error {
+	return phasesRemoteMetadataMatrix(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesRemoteMetadataMatrix(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("同步创建并核验元数据")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and metadata required")
 	}
@@ -298,6 +346,10 @@ func RemoteMetadataMatrix(ctx context.Context, c *CaseContext) error {
 	if e = verifyMetadataPhase(ctx, c, name, v1, "created"); e != nil {
 		return e
 	}
+	ctx, phaseErr = begin("同步覆盖并核验元数据")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if e = writeStageVersion(ctx, syncer, name, v2); e != nil {
 		return e
 	}
@@ -306,6 +358,10 @@ func RemoteMetadataMatrix(ctx context.Context, c *CaseContext) error {
 	}
 	if e = verifyMetadataPhase(ctx, c, name, v2, "overwritten"); e != nil {
 		return e
+	}
+	ctx, phaseErr = begin("同步截断并核验元数据")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	r, x := boundary.TruncateSync(ctx, name, int64(size/2))
 	if e = operation("truncate and sync", r, x); e != nil {
@@ -316,6 +372,10 @@ func RemoteMetadataMatrix(ctx context.Context, c *CaseContext) error {
 	}
 	if e = verifyMetadataPhase(ctx, c, name, v2[:size/2], "truncated"); e != nil {
 		return e
+	}
+	ctx, phaseErr = begin("改名并核验新旧目录项")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	renamed := name + "-moved"
 	observation.Capture(ctx, "before-rename", "")

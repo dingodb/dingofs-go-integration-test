@@ -28,7 +28,7 @@ func TestParse(t *testing.T) {
 	}
 }
 func TestSnapshot(t *testing.T) {
-	data := []byte("--cache_store=disk\n--s3_secret_key=private-secret\n--fuse_unknown=private-secret\n")
+	data := []byte("--cache_store=disk\n--log_level=INFO\n--log_v=1\n--s3_secret_key=private-secret\n--fuse_unknown=private-secret\n")
 	snap, err := SnapshotBytes("/tmp/config", data)
 	if err != nil {
 		t.Fatal(err)
@@ -40,6 +40,9 @@ func TestSnapshot(t *testing.T) {
 	b, _ := json.Marshal(snap)
 	if strings.Contains(string(b), "private-secret") || snap.Flags["cache_store"] != "disk" || len(snap.RedactedKeys) != 2 {
 		t.Fatalf("unsafe snapshot: %s", b)
+	}
+	if snap.Flags["log_level"] != "INFO" || snap.Flags["log_v"] != "1" {
+		t.Fatal("missing base logging settings")
 	}
 	other, _ := SnapshotBytes("/tmp/config", append(data, '\n'))
 	if other.SHA256 == snap.SHA256 {

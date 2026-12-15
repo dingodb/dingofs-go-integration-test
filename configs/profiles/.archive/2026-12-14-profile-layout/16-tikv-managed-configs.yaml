@@ -1,0 +1,151 @@
+version: 1
+baseline: no-cache
+environment_profiles:
+  remote-reader:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    clients:
+      client1:
+        profile: remote-only
+  remote-writer-reader:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+    clients:
+      client1:
+        profile: remote-only
+      client2:
+        profile: remote-only
+  local-disk-cache-cto:
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-cto
+  local-disk-cache-writeback:
+    clients:
+      client1:
+        profile: cache-mode-local-disk-cache-writeback
+  local-stage-remote-fill-false-cto:
+    clients:
+      client1:
+        profile: cache-mode-local-stage-remote-fill-false-cto
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  local-stage-remote-fill-true-cto:
+    clients:
+      client1:
+        profile: cache-mode-local-stage-remote-fill-true-cto
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  no-cache:
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+  remote-only-fill-false-cto:
+    clients:
+      client1:
+        profile: cache-mode-remote-only-fill-false-cto
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  joint-fill:
+    clients:
+      client1:
+        profile: joint-fill
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  joint-lazy:
+    clients:
+      client1:
+        profile: joint-lazy
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  cache-members:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: member-tests
+          scope: case
+          members:
+          - member1
+          - member2
+          - member3
+          initial_online: []
+  three-clients:
+    clients:
+      client1:
+        profile: cache-mode-no-cache-stage-off
+      client2:
+        profile: cache-mode-no-cache-stage-off
+      client3:
+        profile: cache-mode-no-cache-stage-off
+  subdir-scope:
+    clients:
+      client1:
+        profile: cache-mode-no-cache-stage-off
+      client2:
+        profile: cache-mode-no-cache-stage-off
+        subdir_source_role: client1
+        subdir: scope
+  subdir-nested:
+    clients:
+      client1:
+        profile: cache-mode-no-cache-stage-off
+      client2:
+        profile: cache-mode-no-cache-stage-off
+        subdir_source_role: client1
+        subdir: nested/scope

@@ -105,6 +105,7 @@ type PublicationEvidence struct {
 }
 
 type Event struct {
+	StepID      string               `json:"step_id,omitempty"`
 	Final       *bool                `json:"final,omitempty"`
 	Publication *PublicationEvidence `json:"publication,omitempty"`
 	Path        string               `json:"path,omitempty"`

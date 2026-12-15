@@ -28,6 +28,9 @@ func mkdirSubdirView(ctx context.Context, writer *executor.Supervisor, subdir st
 
 func runSubdirCase(ctx context.Context, helper string, g environment.GroupSpec, session *environment.Session, writerClient, readerClient environment.ClientSpec, writerResource environment.Resource, output, runID, instanceID string, timeout time.Duration, testCase cases.Case, seed uint64) (report.CaseResult, map[string][]executor.Event, error) {
 	ledger, _ := check.New(testCase.Spec)
+	writerSpec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, ActorID: "client1", Mount: writerResource.Path, OutputDir: output, TestSubdir: g.TestSubdir, RequestTimeout: timeout, ExpectedMountID: writerResource.MountID, ExpectedIdentity: &writerResource.Identity}
+	ctx, journal, journalErr := newStepJournal(ctx, writerSpec, testCase, ledger)
+	dispatched := false
 	var observations []report.VisibilityObservation
 	var pathEvidence, baselineEvidence cachepath.Evidence
 	finish := func(err error) report.CaseResult {
@@ -35,9 +38,13 @@ func runSubdirCase(ctx context.Context, helper string, g environment.GroupSpec, 
 		addCaseMetadata(&r, testCase)
 		r.ID, r.InstanceID, r.SessionID = testCase.ID, instanceID, g.SessionID
 		r.Observations = observations
-		return applyCaseError(r, err)
+		r = applyCaseError(r, err)
+		journal.finish(ctx, &r, dispatched)
+		return r
 	}
-	writerSpec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, ActorID: "client1", Mount: writerResource.Path, OutputDir: output, TestSubdir: g.TestSubdir, RequestTimeout: timeout, ExpectedMountID: writerResource.MountID, ExpectedIdentity: &writerResource.Identity}
+	if journalErr != nil {
+		return finish(journalErr), nil, nil
+	}
 	writer, err := executor.StartOnEndpoint(ctx, helper, remoteEndpoint(g, writerClient), writerSpec)
 	if err != nil {
 		return finish(err), nil, err
@@ -64,14 +71,14 @@ func runSubdirCase(ctx context.Context, helper string, g environment.GroupSpec, 
 	}
 	readerEvents := []executor.Event{}
 	remount := func(remountCtx context.Context, _ []byte) (cases.Client, bool, error) {
-		clean, cancel := context.WithTimeout(context.Background(), g.Lifecycle.WithDefaults().CleanupTimeout)
+		clean, cancel := context.WithTimeout(context.WithoutCancel(remountCtx), g.Lifecycle.WithDefaults().CleanupTimeout)
 		closeErr := reader.Close(clean)
 		cancel()
 		readerEvents = append(readerEvents, reader.Events()...)
 		if closeErr != nil {
 			return nil, false, closeErr
 		}
-		clean, cancel = context.WithTimeout(context.Background(), g.Lifecycle.WithDefaults().CleanupTimeout)
+		clean, cancel = context.WithTimeout(context.WithoutCancel(remountCtx), g.Lifecycle.WithDefaults().CleanupTimeout)
 		stopErr := session.StopRole(clean, readerClient.Role)
 		cancel()
 		if stopErr != nil {
@@ -94,6 +101,7 @@ func runSubdirCase(ctx context.Context, helper string, g environment.GroupSpec, 
 	if testCase.ID == "mount_subdir.remount_persistence" {
 		caseContext.Remount = remount
 	}
+	dispatched = true
 	err = testCase.Run(ctx, attachControlContext(ctx, caseContext))
 	if err != nil {
 		writer.Retain()

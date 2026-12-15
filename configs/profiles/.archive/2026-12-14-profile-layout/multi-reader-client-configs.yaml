@@ -1,0 +1,7 @@
+version: 1
+environment_profiles:
+  three-no-cache:
+    clients:
+      client1: {profile: cache-mode-no-cache-stage-off}
+      client2: {profile: cache-mode-no-cache-stage-off}
+      client3: {profile: cache-mode-no-cache-stage-off}

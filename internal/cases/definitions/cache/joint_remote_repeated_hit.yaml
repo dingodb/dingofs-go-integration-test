@@ -1,13 +1,14 @@
-version: 1
+version: 2
 id: cache.joint_remote_repeated_hit
 name: 远端连续命中
 description: 在自主管理的缓存组和客户端会话中验证远端连续命中，保留内容与分阶段缓存路径证据。
 category: cache
 run_level: regression
-tags: [joint-cache, normal, remote-cache, path-evidence]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: ownership
+    actor: client1
+    operation: 验证成员与缓存组绑定
     description: 确认独占成员在线且客户端实际配置绑定本次缓存组。
     checks:
       - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
@@ -15,24 +16,70 @@ steps:
       - expect: "客户端最后一次渲染的缓存组名非空，且与预期组名和控制器管理的组名完全相同。"
         id: group-binding
   - id: write
-    description: 验证完整写入、对应配置的填充或 stage 路径，fill 模式等待节点容量增长。
+    actor: client1
+    after: ownership
+    operation: 写入并验证缓存路径
+    description: 写入第一版文件，核对远端填充计数稳定增长，并等待同一缓存成员的目录占用增长。
     checks:
       - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
         id: write-complete
       - expect: "写入期间本地 stage 和本地缓存写入字节均无增量，客户端对象 PUT 和远程填充字节增加，远程暂存字节无增量。填充计数稳定后，同一成员至少一个目录的占用字节增加，其余目录无减少。"
         id: write-path
-  - id: read
-    description: 每次读取校验内容及路径，要求命中的阶段单独验证 hit 增量和零 miss。
+  - id: initial-read
+    actor: client1
+    after: write
+    operation: 直接读取初始载荷
+    description: 从当前挂载直接读取写入的第一版文件，核对内容和本轮读取路径。
     checks:
-      - expect: "各轮均读到写入的完整载荷，每次直接读报告的字节数与实收长度一致，内容逐字节匹配。"
+      - expect: 本轮读取返回的字节数等于实收长度，全部字节与初始载荷一致。
+        id: initial-read-content
+      - expect: 远端读取字节增加，本地加载与客户端对象 GET 字节均无增量。客户端命中次数增加，未命中次数无增量。
+        id: initial-read-path
+  - id: read
+    actor: client1
+    after: initial-read
+    operation: 再次直接读取并核验缓存路径
+    description: 通过当前挂载直接读取，核对初始载荷及本轮的缓存计数器变化。
+    checks:
+      - expect: 本轮读取返回的字节数等于实收长度，全部字节与初始载荷一致。
         id: read-content
-      - expect: "每次直接读取的远程读取字节增加，本地加载与客户端对象 GET 字节均无增量。首读及最后三轮重复读还须有客户端命中且未命中次数无增量。"
+      - expect: 远端读取字节增加，本地加载与客户端对象 GET 字节均无增量。
         id: read-path
+  - id: hit-1
+    actor: client1
+    after: read
+    operation: 复核远端缓存命中（第 1 轮）
+    description: 第 1 轮命中复核从同一路径直接读取，确认内容与缓存命中指标。
+    checks:
+      - expect: 本轮读取返回的字节数等于实收长度，全部字节与初始载荷一致。
+        id: hit-1-content
+      - expect: 远端读取字节增加，本地加载与客户端对象 GET 字节均无增量。客户端命中次数增加，未命中次数无增量。
+        id: hit-1-path
+  - id: hit-2
+    actor: client1
+    after: hit-1
+    operation: 复核远端缓存命中（第 2 轮）
+    description: 第 2 轮命中复核从同一路径直接读取，确认内容与缓存命中指标。
+    checks:
+      - expect: 本轮读取返回的字节数等于实收长度，全部字节与初始载荷一致。
+        id: hit-2-content
+      - expect: 远端读取字节增加，本地加载与客户端对象 GET 字节均无增量。客户端命中次数增加，未命中次数无增量。
+        id: hit-2-path
+  - id: hit-3
+    actor: client1
+    after: hit-2
+    operation: 复核远端缓存命中（第 3 轮）
+    description: 第 3 轮命中复核从同一路径直接读取，确认内容与缓存命中指标。
+    checks:
+      - expect: 本轮读取返回的字节数等于实收长度，全部字节与初始载荷一致。
+        id: hit-3-content
+      - expect: 远端读取字节增加，本地加载与客户端对象 GET 字节均无增量。客户端命中次数增加，未命中次数无增量。
+        id: hit-3-path
   - id: cleanup
+    actor: client1
+    after: hit-3
+    operation: 删除缓存用例文件
     description: 删除本用例文件并验证不存在。
     checks:
       - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
         id: deleted
-limitations:
-  - 客户端命中及 object_get 指标不证明服务端没有回源。
-  - 指标缺失、重置或背景流量导致不可归因时为 INCONCLUSIVE。

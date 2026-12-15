@@ -5,6 +5,8 @@ import (
 	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/report"
+	"dingofs-test/internal/steptrace"
+	"errors"
 	"testing"
 	"time"
 )
@@ -54,7 +56,7 @@ func TestJointFlushConsecutiveSamplesAndReset(t *testing.T) {
 			c.CacheControl = f
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 			defer cancel()
-			err := beginJointFlush(ctx, c, 65536)()
+			err := beginJointFlush(ctx, c, 65536)(ctx)
 			if kind == "interrupted" {
 				if err != nil || f.n != 6 || c.ServerFlush.Status != "PASS" {
 					t.Fatalf("err=%v n=%d evidence=%+v", err, f.n, c.ServerFlush)
@@ -76,7 +78,7 @@ func TestJointFlushInsufficientUploadCannotCoverPayload(t *testing.T) {
 	defer cancel()
 	finish := beginJointFlush(ctx, c, 65536)
 	c.Client.(*jointNormalClient).stage = 32
-	if err := finish(); err == nil {
+	if err := finish(ctx); err == nil {
 		t.Fatal("insufficient upload covered payload")
 	}
 }
@@ -122,7 +124,15 @@ func TestJointFlushServerCompletion(t *testing.T) {
 			} else {
 				c.CacheControl = control
 			}
-			err := tc.Run(context.Background(), c)
+			recorder := &steptrace.Recorder{Checks: l.StepChecks}
+			err := tc.Run(steptrace.WithRecorder(context.Background(), recorder), c)
+			steps := recorder.Snapshot()
+			if len(steps) != 7 || steps[2].ID != "initial-read" || steps[3].ID != "backend" || steps[4].ID != "remount" || steps[5].ID != "read" {
+				t.Fatalf("unexpected flush step order: %+v", steps)
+			}
+			if kind != "success" && (steps[4].Status != "NOT_RUN" || steps[5].Status != "NOT_RUN" || steps[6].Status != "NOT_RUN") {
+				t.Fatalf("ran post-flush work after failure: %+v", steps)
+			}
 			switch kind {
 			case "success":
 				if err != nil || l.Finish().Status != report.Pass || ev.Status != "PASS" || len(ev.Samples) < 4 {
@@ -133,7 +143,8 @@ func TestJointFlushServerCompletion(t *testing.T) {
 					t.Fatalf("backend error accepted: %v %+v", err, ev)
 				}
 			case "missing":
-				if _, ok := err.(*InconclusiveError); !ok {
+				var inconclusive *InconclusiveError
+				if !errors.As(err, &inconclusive) {
 					t.Fatalf("missing observer accepted: %v", err)
 				}
 			}

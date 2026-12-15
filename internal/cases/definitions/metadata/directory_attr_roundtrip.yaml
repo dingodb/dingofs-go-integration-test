@@ -1,15 +1,29 @@
-version: 1
+version: 2
 id: metadata.directory_attr_roundtrip
-name: 目录属性跨客户端往返
-description: 目录 chmod 后其他客户端观察目录类型、相同 inode 和准确权限。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+name: 跨客户端目录权限与 inode
+description: client1 将目录权限改为 0750。10 秒后，client2 应看到原目录的 inode 和新权限。
 category: metadata-consistency
 run_level: regression
-cache_layers: [inode-attr, dentry-namespace]
-tags: [multi-client, directory, metadata]
-parameters: {}
 steps:
-  - id: observe
-    description: 创建目录并修改权限。
+  - id: read-directory-baseline
+    operation: 记录目录初始属性
+    description: client1 创建目录，client2 在可见性窗口后读取目录类型和 inode。
+    checks:
+      - expect: 基准对象为目录。
+        id: baseline
+  - id: chmod-directory
+    after: read-directory-baseline
+    actor: client1
+    operation: 设置目录权限
+    description: client1 将目录权限设置为 0750。
+    checks:
+      - expect: 写端操作成功。
+        id: mutation
+  - id: verify-directory
+    after: chmod-directory
+    actor: client2
+    operation: 核验目录身份和权限
+    description: client2 在发布窗口结束后读取属性并与基准比较。
     checks:
       - expect: 读端 stat 确认该路径为目录。
         id: directory
@@ -17,4 +31,3 @@ steps:
         id: same-inode
       - expect: 读端观察到的权限位等于写端设置的值。
         id: mode-visible
-limitations: [不覆盖 ACL、sticky bit。]

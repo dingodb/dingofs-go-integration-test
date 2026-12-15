@@ -34,6 +34,18 @@ func RemoteCacheRenameOverwriteAtomicity(ctx context.Context, c *CaseContext) er
 }
 
 func renameOverwriteAtomicity(ctx context.Context, c *CaseContext, measureCache bool) error {
+	return phasesRenameOverwriteAtomicity(ctx, c, measureCache, directMetadataPhase(ctx))
+}
+
+func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, measureCache bool, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("发布并核验覆盖基线")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	if measureCache && (c == nil || c.Cache == nil || c.CacheEvidence == nil) {
+		return fmt.Errorf("remote cache observer and evidence are required")
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterRenameReplace == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, writer metadata and checks are required")
 	}
@@ -68,6 +80,10 @@ func renameOverwriteAtomicity(ctx context.Context, c *CaseContext, measureCache 
 		return fmt.Errorf("baseline read errno=%d", read.Errno)
 	}
 
+	ctx, phaseErr = begin("并发改名覆盖与读端采样")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	readCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ready := make(chan struct{})
@@ -184,6 +200,10 @@ func renameOverwriteAtomicity(ctx context.Context, c *CaseContext, measureCache 
 	if err = errors.Join(c.Checks.Bool("concurrent-reads-recorded", true, true), c.Checks.Bool("concurrent-read-sampled", true, readerResult.overlapping > 0)); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("核验最终覆盖版本")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	final, op, elapsed, err := waitPublishedContent(ctx, c.Reader, c.paramString("target", "target"), versions[rounds], window, time.Now(), c.ConsistencyContract, "final", c.Observations, versions[:rounds]...)
 	if err != nil {
 		return err
@@ -195,6 +215,11 @@ func renameOverwriteAtomicity(ctx context.Context, c *CaseContext, measureCache 
 		return fmt.Errorf("final read errno=%d", op.Errno)
 	}
 	if measureCache {
+		ctx, phaseErr = begin("测量最终版本的远端缓存命中")
+		if phaseErr != nil {
+			return phaseErr
+		}
+
 		copied := *c
 		copied.CacheQuietPeriod = c.paramDuration("cache_quiet_period", c.CacheQuietPeriod)
 		c = &copied

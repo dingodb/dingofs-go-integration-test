@@ -108,6 +108,6 @@ sequenceDiagram
 要做对照，使用相同的配置和种子分别运行下面两条命令。每次 `run` 会生成独立的运行目录。如果环境显式配置了 `remote_helper`，升级时须同步更新各执行节点上该路径的程序，使其协议版本和构建标识与 Runner 一致。
 
 ```bash
-"$runner" run --config "$config" --environment "$env_file" --group "$group" --fsync-execution operations
-"$runner" run --config "$config" --environment "$env_file" --group "$group" --fsync-execution stages
+"$runner" run --config "$config" --environment "$env_file" --suite "$suite" --fsync-execution operations
+"$runner" run --config "$config" --environment "$env_file" --suite "$suite" --fsync-execution stages
 ```

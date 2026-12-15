@@ -16,6 +16,7 @@ func TestConcurrencyPolicySeparatesModeFromIsolationReason(t *testing.T) {
 		{"cache.no_cache_read", `{"mode":"RunAlone","reason":"SharedObservation"}`},
 		{"data.remount_persistence", `{"mode":"RunAlone","reason":"ClientLifecycle"}`},
 		{"cache.member_outage_read", `{"mode":"RunAlone","reason":"CacheLifecycle"}`},
+		{"meta.readdir_pagination_large_dir", `{"mode":"RunAlone","reason":"MetadataLoad"}`},
 	}
 	for _, tt := range tests {
 		testCase, ok := cases.Lookup(tt.id)
@@ -36,8 +37,9 @@ func TestPolicyForCatalog(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
 	wants := map[string]casePolicy{
-		"data.disjoint_pwrite":  parallelPolicy,
-		"meta.readdir_mutation": parallelPolicy,
+		"data.disjoint_pwrite":              parallelPolicy,
+		"meta.readdir_mutation":             parallelPolicy,
+		"meta.readdir_pagination_large_dir": metadataLoadPolicy,
 
 		"data.multi_reader_visibility": parallelPolicy,
 		"data.sparse_seek_write":       parallelPolicy,

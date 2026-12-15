@@ -3,6 +3,9 @@ package cachegroup
 import (
 	"context"
 	"dingofs-test/internal/configfile"
+	"fmt"
+	"net"
+	"strconv"
 	"time"
 )
 
@@ -13,7 +16,29 @@ type Node struct {
 	ListenPort, SSHPort                                                             int
 	SSHConnectTimeout                                                               time.Duration
 }
+
+// ApplyEndpointOverride uses the same endpoint for inventory validation and online leases.
+func (n *Node) ApplyEndpointOverride(key, value string) error {
+	switch key {
+	case "listen_ip":
+		ip := net.ParseIP(value)
+		if ip == nil || n.ListenIP != "" && !ip.Equal(net.ParseIP(n.ListenIP)) {
+			return fmt.Errorf("cache node %s invalid or conflicting listen_ip", n.ID)
+		}
+		n.ListenIP = ip.String()
+	case "listen_port":
+		port, err := strconv.Atoi(value)
+		if err != nil || port < 1024 || port > 65535 || n.ListenPort != 0 && n.ListenPort != port {
+			return fmt.Errorf("cache node %s invalid or conflicting listen_port", n.ID)
+		}
+		n.ListenPort = port
+	}
+	return nil
+}
+
 type Pool struct {
+	Overrides                                 map[string]configfile.Overrides `json:"-"`
+	OverrideFlags                             map[string]map[string]string    `json:"-"`
 	Name, ClusterID, DingoBinary, GroupPrefix string
 	Nodes                                     []Node
 }
@@ -64,7 +89,9 @@ type DiskController interface {
 	CacheLogContains(context.Context, string, string) (bool, error)
 }
 type NodeResource struct {
+	OverrideFlags                                          map[string]string  `json:"-"`
 	ObservedLogEntries                                     []string           `json:",omitempty"`
+	NodeRead                                               *NodeReadSnapshot  `json:",omitempty"`
 	Flush                                                  *FlushSnapshot     `json:",omitempty"`
 	DiskUsage                                              *DiskUsageSnapshot `json:",omitempty"`
 	Role, MemberID, Endpoint, HostID, SessionID, GroupName string

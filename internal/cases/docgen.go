@@ -47,7 +47,7 @@ func RenderCatalogMarkdown(definitions []CaseDefinition) ([]byte, error) {
 		}
 
 		link := "../../internal/cases/" + filepath.ToSlash(definition.SourcePath)
-		fmt.Fprintf(&out, "| `%s` | %s | %s | %s | %s | %s | [YAML](%s) |\n", definition.ID, definition.Name, definition.RunLevel, roles, strings.Join(execution.Capabilities, ", "), strings.Join(definition.Tags, ", "), link)
+		fmt.Fprintf(&out, "| `%s` | %s | %s | %s | %s | %s | [YAML](%s) |\n", definition.ID, definition.Name, definition.RunLevel, roles, strings.Join(execution.Capabilities, ", "), strings.Join(QueryTags(definition), ", "), link)
 	}
 	return out.Bytes(), nil
 }
@@ -81,4 +81,60 @@ func categoryTitle(category string) string {
 		}
 	}
 	return strings.Join(words, " ")
+}
+
+// QueryTags preserves catalog searches independently of author-facing YAML.
+var migratedMemberTags = map[string][]string{
+	"cache_node.capacity_ratio_configuration":        {"cache-node", "cache-disk", "capacity-ratio"},
+	"cache_node.free_space_threshold_10pct":          {"cache-node", "cache-disk", "threshold", "privileged"},
+	"cache_node.free_space_threshold_5pct":           {"cache-node", "cache-disk", "threshold", "privileged"},
+	"cache_node.member_delete":                       {"cache-node", "isolated", "lifecycle"},
+	"cache_node.member_leave":                        {"cache-node", "isolated", "lifecycle"},
+	"cache_node.member_list":                         {"cache-node", "isolated", "lifecycle"},
+	"cache_node.member_unlock":                       {"cache-node", "isolated", "lifecycle"},
+	"cache_node.member_weight":                       {"cache-node", "isolated", "lifecycle"},
+	"cache_node.multi_cache_dirs_initialization":     {"cache-node", "cache-disk", "topology"},
+	"cache_node.multi_dir_independent_status":        {"cache-node", "cache-disk", "observation"},
+	"cache_node.multi_dir_size_ratio_initialization": {"cache-node", "cache-disk", "capacity"},
+	"cache_node.sigkill_restart":                     {"cache-node", "isolated", "lifecycle"},
+	"cache_node.sigterm_restart":                     {"cache-node", "isolated", "lifecycle"},
+	"cache_node.start_conf":                          {"cache-node", "isolated", "lifecycle"},
+}
+
+func QueryTags(d CaseDefinition) []string {
+	if w, ok := workflows[d.ID]; ok {
+		return append([]string(nil), w.tags...)
+	}
+	if tags, ok := migratedMemberTags[d.ID]; ok {
+		return append([]string(nil), tags...)
+	}
+	switch d.ID {
+	case "data.close_to_open_shrink_visibility":
+		return []string{"multi-client", "final-consistency", "shrink", "fsync", "metadata"}
+	case "data.close_to_open_extend_visibility":
+		return []string{"multi-client", "final-consistency", "extend", "fsync", "metadata"}
+	case "data.close_to_open_append_visibility":
+		return []string{"multi-client", "final-consistency", "append", "fsync", "metadata"}
+	case "data.close_to_open_chunk_visibility":
+		return []string{"multi-client", "final-consistency", "chunk", "fsync", "metadata"}
+	case "xattr.rename_preservation":
+		return []string{"multi-client", "xattr", "rename"}
+	case "xattr.cross_directory_move_preservation":
+		return []string{"multi-client", "xattr", "rename"}
+	case "xattr.truncate_preservation":
+		return []string{"multi-client", "xattr", "truncate"}
+	case "fs.smoke":
+		return []string{"single-client", "read-write", "delete"}
+	case "data.overwrite":
+		return []string{"single-client", "overwrite", "data-integrity"}
+	case "data.disjoint_pwrite":
+		return []string{"multi-client", "pwrite", "concurrency"}
+	case "data.truncate_visibility":
+		return []string{"multi-client", "truncate", "eof"}
+	case "data.append_visibility":
+		return []string{"multi-client", "append", "content", "metadata"}
+	case "io.random_sequential_pattern_matrix":
+		return []string{"multi-client", "io", "random", "integrity"}
+	}
+	return d.Tags
 }

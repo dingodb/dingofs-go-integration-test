@@ -27,8 +27,11 @@ func (r *Root) OpenHeld(name string, writable bool) (*HeldFile, error) {
 	}
 	defer parent.Close()
 	before, err := parent.Lstat(leaf)
-	if err != nil || !before.Mode().IsRegular() {
-		return nil, fmt.Errorf("held target is not a regular file: %s: %v", name, err)
+	if err != nil {
+		return nil, err
+	}
+	if !before.Mode().IsRegular() {
+		return nil, fmt.Errorf("held target is not a regular file: %s", name)
 	}
 	if owned, ok := r.owned[name]; ok {
 		if !os.SameFile(owned, before) {

@@ -11,6 +11,15 @@ import (
 
 // CloseToOpenVisibility checks a full reader open and stat after writer fsync and close.
 func CloseToOpenVisibility(ctx context.Context, c *CaseContext) (err error) {
+	return closeToOpenVisibilityPhases(ctx, c, directDataPhases(ctx))
+}
+
+func closeToOpenVisibilityPhases(ctx context.Context, c *CaseContext, begin workflowBegin) (err error) {
+	var phaseErr error
+	ctx, phaseErr = begin("写入同步并关闭")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterSync == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, sync and metadata clients and checks required")
 	}
@@ -53,6 +62,10 @@ func CloseToOpenVisibility(ctx context.Context, c *CaseContext) (err error) {
 	}
 	if source.ModTimeUnixNano <= 0 {
 		return fmt.Errorf("writer mtime unavailable")
+	}
+	ctx, phaseErr = begin("重新打开并核对属性与内容")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	round, elapsed, err := waitFileObservation(ctx, c.Reader, c.ReaderMetadata, c.paramString("filename", "payload"), data, checkVisibleWriteContent, func(meta executor.FileMetadata) bool {
 		return meta.ModTimeUnixNano == source.ModTimeUnixNano

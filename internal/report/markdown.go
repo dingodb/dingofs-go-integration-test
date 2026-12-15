@@ -1,6 +1,7 @@
 package report
 
 import (
+	"dingofs-test/internal/configfile"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -14,8 +15,10 @@ type ClientRequirementsSnapshot struct {
 	MinReaders        int    `json:"min_readers,omitempty"`
 	IndependentMounts bool   `json:"independent_mounts"`
 	SameFilesystem    bool   `json:"same_filesystem"`
+	SameNamespaceRoot bool   `json:"same_namespace_root,omitempty"`
 }
 type ExecutionSnapshot struct {
+	AttachedMetricsRole  string                     `json:"attached_metrics_role,omitempty"`
 	Clients              ClientRequirementsSnapshot `json:"clients"`
 	Capabilities         []string                   `json:"capabilities,omitempty"`
 	ConsistencyContracts []string                   `json:"consistency_contracts,omitempty"`
@@ -35,6 +38,10 @@ type DefinitionSnapshot struct {
 type StepSnapshot struct {
 	ID           string            `json:"id"`
 	Description  string            `json:"description"`
+	Actor        string            `json:"actor,omitempty"`
+	Operation    string            `json:"operation,omitempty"`
+	Generation   int               `json:"generation,omitempty"`
+	Source       string            `json:"source,omitempty"`
 	Checks       []string          `json:"checks"`
 	Expectations map[string]string `json:"expectations,omitempty"`
 }
@@ -54,12 +61,72 @@ func WriteMarkdown(dir string, r Report) error {
 func RenderMarkdown(r Report) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# DingoFS 测试报告\n\nRunID：%s；Suite：%s；Suite 完整性标记：%t；取消：%t。\n\n", md(r.RunID), md(r.SuiteName), r.SuiteComplete, r.Cancelled)
-	b.WriteString("检查表保留检查 ID。通过条件取自本次运行保存的定义快照。缺失结果显示为未记录，不推断已经通过或尚未执行。内容检查的 Detail 中数字是长度，Passed 来自 checker 的内容判定。耗时只展示报告已有的用例耗时和观察时间，不推算单项检查耗时。\n\n")
+	if r.RunName != "" {
+		fmt.Fprintf(&b, "**%s**　类型 %s　环境 %s　执行 %s\n\n[执行清单](manifest.json)\n\n", md(r.RunName), md(r.RunType), md(r.RunEnvironment), md(r.ExecutionID))
+	}
+	if r.KeepReport {
+		b.WriteString("**长期保留**\n\n")
+	}
+	summary := r.Summary()
+	fmt.Fprintf(&b, "**%s**　范围 `%s`　退出码 `%d`　通过 %d / %d 个任务　不同用例 %d 个　静态排除 %d 项\n\n", summary.Verdict, md(summary.Scope), summary.ExitCode, summary.Statuses["PASS"], summary.Tasks, summary.UniqueCases, summary.Excluded)
+	if r.Context != nil {
+		fmt.Fprintf(&b, "CI 声明　%s　%s　%s　%s　%s　%s\n\n", md(r.Context.Revision), md(r.Context.Branch), md(r.Context.BuiltAt), md(r.Context.Trigger), md(r.Context.Filesystem), md(r.Context.Storage))
+	}
+	for _, v := range summary.Versions {
+		fmt.Fprintf(&b, "- 组件 %s　%s　%s　%s\n", md(v.Component), md(v.Target), md(v.Version), md(v.Source))
+	}
+	for _, v := range summary.IssueMatches {
+		fmt.Fprintf(&b, "- 问题关联 %s　%s / %s　%s　%s　%s\n", md(v.Issue), md(v.Group), md(v.Case), md(v.Step), md(string(v.Status)), md(v.Reason))
+	}
+	if r.HasDiagnostics() {
+		b.WriteString("\n[查看失败现场](diagnostics.json)\n\n")
+	}
+	if r.SelectionScope == "mount" {
+		b.WriteString("单挂载自测只验证所选操作。普通 POSIX 挂载也能执行，不能据此确认 DingoFS 集成验收通过。\n\n")
+	}
+	if r.unfinished() {
+		b.WriteString("本次运行尚未定稿，以下状态是初始快照。\n\n")
+	}
+	for _, message := range summary.Errors {
+		fmt.Fprintf(&b, "- 运行或清理异常　%s\n", md(message))
+	}
+	for _, gap := range summary.Gaps {
+		fmt.Fprintf(&b, "- 必测项未通过　%s\n", md(gap))
+	}
+	if len(summary.Errors)+len(summary.Gaps) > 0 {
+		b.WriteString("\n")
+	}
+	if len(summary.Retests) > 0 {
+		fmt.Fprintf(&b, "## 复测对照\n\n原运行 `%s`\n\n| 批次 | 用例 | 原结果 | 本次结果 |\n| --- | --- | --- | --- |\n", md(r.ParentRun))
+		for _, item := range summary.Retests {
+			fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", md(item.Group), md(item.Case), md(string(item.Before)), md(string(item.After)))
+		}
+		b.WriteString("\n")
+	}
+	if len(summary.Issues) > 0 {
+		b.WriteString("## 未通过与观察项\n\n| 状态 | 用例 | 批次 / 环境组合 | 步骤 / 检查 | 首条证据 |\n| --- | --- | --- | --- | --- |\n")
+		for _, issue := range summary.Issues {
+			fmt.Fprintf(&b, "| %s | %s | %s<br>%s | %s<br>%s | %s |\n", md(string(issue.Status)), md(issue.Case), md(issue.Group), md(issue.Profile), md(issue.Step), md(issue.Check), md(issue.Reason))
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("通过条件来自本次运行的定义快照。检查表按 ID 展示实际证据，缺失的检查显示为未记录。有步骤日志的用例还展示步骤状态、耗时和对应的 Helper 事件。\n\n")
+	e := r.ObservedEfficiency()
+	if len(r.Groups) > 0 {
+		fmt.Fprintf(&b, "已进入 %d 个环境批次，客户端批次准备 %d 次。%d 个客户端任务中，%d 个在同一会话的首个任务之后开始。确认就绪挂载 %d 次，释放挂载 %d 次。用例内客户端重启周期 %d 次。\n\n", e.Batches, e.ClientPreparations, e.DispatchedClientTasks, e.TasksAfterFirstInSession, e.ReadyMounts, e.ReleasedMounts, e.ClientRestarts)
+	}
 	for _, c := range r.Cases {
 		if c.ConsistencyContract == "final-consistency" {
 			b.WriteString("跨客户端采用 10 秒最终一致性：发布后 10 秒边界启动最终观察。静默等待或持续采样的方式以本次用例定义为准，不能将两种负载的结果混同。结果不证明严格 CTO。历史 first-open/stable/converged 检查键表示边界样本或逻辑窗口，真实读取起止时间见 observations；边界读取的 RPC 可以稍后完成。\n\n")
 			break
 		}
+	}
+	for _, group := range r.Groups {
+		if group.ClientLifecycle == nil {
+			continue
+		}
+		c := group.ClientLifecycle
+		fmt.Fprintf(&b, "批次 %s：已启动进程 %d，确认就绪挂载 %d，已释放客户端 %d，已释放挂载 %d。客户端准备耗时 %s，关闭耗时 %s。\n\n", md(group.GroupID), c.Started, c.ReadyMounts, c.Released, c.ReleasedMounts, group.PrepareDuration, group.CloseDuration)
 	}
 	for _, group := range r.Groups {
 		if len(group.ResourcePolicies) == 0 {
@@ -90,30 +157,46 @@ func RenderMarkdown(r Report) string {
 		b.WriteString("\n")
 	}
 	if len(r.ClientConfigs) > 0 {
-		b.WriteString("## 客户端配置证据\n\n`unknown` 表示未取得证据，不能据此认定满足严格 close-to-open。\n\n| Group | Role | 状态 | 路径 | SHA-256 | 允许公开的参数 | 原因 |\n|---|---|---|---|---|---|---|\n")
+		b.WriteString("## 客户端配置证据\n\n| Group | 角色 | 节点 | 配置 / 状态 | 文件路径 | SHA-256 | 参数（脱敏） | 说明 |\n|---|---|---|---|---|---|---|---|\n")
 		for _, evidence := range r.ClientConfigs {
-			path, digest := "", ""
-			var flags []string
-			if evidence.Snapshot != nil {
-				path, digest = evidence.Snapshot.Path, evidence.Snapshot.SHA256
-				keys := make([]string, 0, len(evidence.Snapshot.Flags))
-				for key := range evidence.Snapshot.Flags {
-					keys = append(keys, key)
-				}
-				sort.Strings(keys)
-				for _, key := range keys {
-					flags = append(flags, key+"="+evidence.Snapshot.Flags[key])
+			if evidence.BaseConfig != nil {
+				writeClientConfigRow(&b, evidence, "基础配置", evidence.BaseConfig, "")
+			}
+			label, note := evidence.Status, evidence.Reason
+			if evidence.Status == "generated" {
+				label = "本次 client.conf"
+				if len(evidence.ConfigOverrides) > 0 {
+					note = "覆盖的基础参数：" + strings.Join(evidence.ConfigOverrides, ", ")
 				}
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s |\n", md(evidence.GroupID), md(evidence.Role), md(evidence.Status), md(path), md(digest), md(strings.Join(flags, ", ")), md(evidence.Reason))
+			writeClientConfigRow(&b, evidence, label, evidence.Snapshot, note)
 		}
 		b.WriteString("\n")
 	}
 	for _, c := range r.Cases {
 		fmt.Fprintf(&b, "## %s — %s\n\n结果：%s；Group：%s；Instance：%s；耗时：%s；已验证字节：%d。\n\n", md(c.ID), md(c.CaseName), md(string(c.Status)), md(c.GroupID), md(c.InstanceID), c.RunDuration, c.VerifiedBytes)
+		if c.EnvironmentProfile != "" {
+			fmt.Fprintf(&b, "Suite %s · 环境 Profile %s\n\n", md(c.Suite), md(c.EnvironmentProfile))
+		}
 		fmt.Fprintf(&b, "定义版本：%d；SHA-256：%s。\n\n", c.CaseDefinitionVersion, md(c.CaseDefinitionSHA256))
 		if c.CaseContractSHA256 != "" {
 			fmt.Fprintf(&b, "执行契约 SHA-256：%s。\n\n", md(c.CaseContractSHA256))
+		}
+		if len(c.JointPhases) > 0 {
+			b.WriteString("| 步骤 | 客户端路径 | 本地加载 B | 远程读取 B | 对象 GET B | 对象 PUT B | 远端填充 B | 远端暂存 B | 判定 |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n")
+			for _, p := range c.JointPhases {
+				fmt.Fprintf(&b, "| %s | %s | %d | %d | %d | %d | %d | %d | %s |\n", md(p.StepID), md(string(p.Phase)), p.ReadDelta.LocalBytes, p.ReadDelta.RemoteBytes, p.ObjectDelta.GetBytes, p.ObjectDelta.PutBytes, p.WriteDelta.RemoteCacheBytes, p.WriteDelta.RemotePutBytes, md(string(p.Status)))
+			}
+			b.WriteString("\n")
+		}
+		if ev := c.CacheClear; ev != nil {
+			fmt.Fprintf(&b, "本地缓存清理前后用量 %d → %d B，参数恢复 %t。\n\n", ev.BeforeBytes, ev.AfterBytes, ev.FlagsRestored)
+		}
+		for _, ev := range c.NodeReads {
+			fmt.Fprintf(&b, "缓存节点 %s · %s · 命中 %d 次，未命中 %d 次，回源 %d 字节，GET %d 次，错误 %d 次。%s\n\n", md(ev.Phase), md(ev.Status), ev.Delta.Hits, ev.Delta.Misses, ev.Delta.GetBytes, ev.Delta.GetRequests, ev.Delta.Errors, md(ev.Reason))
+		}
+		if ev := c.ServerFlush; ev != nil {
+			fmt.Fprintf(&b, "节点上传 %s · %s · 预期 %d 字节，共 %d 个样本。%s\n\n", md(ev.FaultWindow), md(ev.Status), ev.ExpectedBytes, len(ev.Samples), md(ev.Reason))
 		}
 		snapshot := c.DefinitionSnapshot
 		if snapshot != nil {
@@ -126,6 +209,9 @@ func RenderMarkdown(r Report) string {
 			}
 			if e := snapshot.Execution; e != nil {
 				fmt.Fprintf(&b, "客户端需求：%s；独立挂载：%t；同一文件系统：%t。\n\n", md(e.Clients.Mode), e.Clients.IndependentMounts, e.Clients.SameFilesystem)
+				if e.Clients.SameNamespaceRoot {
+					b.WriteString("两个客户端须从同一命名空间根访问文件。\n\n")
+				}
 				if e.Clients.MinReaders > 0 {
 					fmt.Fprintf(&b, "最少读端：%d；范围：Group 中配置的全部读端。\n\n", e.Clients.MinReaders)
 				}
@@ -157,6 +243,7 @@ func RenderMarkdown(r Report) string {
 		} else {
 			b.WriteString("无定义快照：保留原始检查列表，不用当前 YAML 补写历史阶段。\n\n")
 		}
+		writeStepTable(&b, c)
 		checks := map[string][]CheckResult{}
 		for _, v := range c.Checks {
 			checks[v.Key] = append(checks[v.Key], v)
@@ -252,4 +339,21 @@ func RenderMarkdown(r Report) string {
 		fmt.Fprintf(&b, "- 清理错误：%s\n", md(e))
 	}
 	return b.String()
+}
+
+func writeClientConfigRow(b *strings.Builder, evidence ClientConfigEvidence, label string, snapshot *configfile.Snapshot, note string) {
+	host := evidence.Host
+	if host == "" {
+		host = "local"
+	}
+	var path, digest string
+	var flags []string
+	if snapshot != nil {
+		path, digest = snapshot.Path, snapshot.SHA256
+		for key, value := range snapshot.Flags {
+			flags = append(flags, key+"="+value)
+		}
+		sort.Strings(flags)
+	}
+	fmt.Fprintf(b, "| %s | %s | %s | %s | %s | %s | %s | %s |\n", md(evidence.GroupID), md(evidence.Role), md(host), md(label), md(path), md(digest), md(strings.Join(flags, ", ")), md(note))
 }

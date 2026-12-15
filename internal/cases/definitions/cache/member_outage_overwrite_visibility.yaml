@@ -1,50 +1,73 @@
-version: 1
+version: 2
 id: cache.member_outage_overwrite_visibility
 name: 缓存成员故障期间双客户端覆盖写可见性
 description: reader 预热 v1 后，缓存成员离线期间 writer 覆盖写并关闭 v2，reader 10 秒边界重开必须读到完整 v2，成员恢复后再次读取仍须为 v2。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: cache
 run_level: regression
-tags: [multi-client, isolated, cache-fault, overwrite, final-consistency]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: initial
+    actor: member1
+    operation: 确认缓存成员在线
     description: 确认测试拥有的 member1 在线。
     checks:
       - expect: "故障前可查到 member1，且该成员在组内，状态为在线（1）。"
         id: initial-online
-  - id: warm-v1
+  - id: write-v1
+    actor: client1
+    operation: 发布初始版本
     boundary: close-returned
-    description: writer 写入并关闭 v1，reader 10 秒边界打开并校验完整 v1，以预热旧数据。
+    description: 写客户端发布并关闭 v1。
     checks:
       - expect: "写操作报告的字节数等于 v1 完整载荷长度。"
         id: write-complete/v1
+  - id: warm-v1
+    actor: client2
+    operation: 读取并验证初始版本
+    after: write-v1
+    description: 读客户端等待一致性边界后打开并核对 v1。
+    checks:
       - expect: "读客户端在一致性边界重新打开文件，基线读取所得字节数等于 v1 的长度。"
         id: reader-length/v1
       - expect: "读客户端在一致性边界重新打开文件，基线读取所得数据与 v1 的完整载荷逐字节一致。"
         id: reader-content/v1
   - id: fault
+    actor: member1
+    operation: 停止成员并解锁
     description: 强制停止 member1，等待离线并解锁。
     checks:
       - expect: "member1 仍存在，状态变为离线（3）。"
         id: offline
       - expect: "member1 仍存在，锁标志为假。"
         id: unlocked
-  - id: overwrite-v2
+  - id: write-v2
+    actor: client1
+    operation: 发布覆盖版本
     boundary: close-returned
-    description: member1 离线期间 writer 覆盖写并关闭 v2；reader 10 秒边界重开必须读到完整 v2，边界仍陈旧则失败。
+    description: 写客户端发布并关闭 v2。
     checks:
       - expect: "写操作报告的字节数等于 v2 完整载荷长度。"
         id: write-complete/v2
+  - id: overwrite-v2
+    actor: client2
+    operation: 读取并验证覆盖版本
+    after: write-v2
+    description: 读客户端等待一致性边界后打开并核对 v2。
+    checks:
       - expect: "读客户端在一致性边界重新打开文件，成员离线期间覆盖写后读取所得字节数等于 v2 的长度。"
         id: reader-length/v2
       - expect: "读客户端在一致性边界重新打开文件，成员离线期间覆盖写后读取所得数据与 v2 的完整载荷逐字节一致。"
         id: reader-content/v2
   - id: recover
+    actor: member1
+    operation: 重启并确认成员在线
     description: 重启 member1 并确认在线。
     checks:
       - expect: "重启后可查到 member1，且该成员在组内，状态为在线（1）。"
         id: restarted-online
   - id: read-recovered
+    actor: client2
+    operation: 读取恢复后的数据
     description: reader 再次打开原路径，验证仍为 v2，不能返回 v1。
     checks:
       - expect: "读客户端在一致性边界重新打开文件，成员恢复后读取所得字节数等于 v2 的长度。"
@@ -52,11 +75,9 @@ steps:
       - expect: "读客户端在一致性边界重新打开文件，成员恢复后读取所得数据与 v2 的完整载荷逐字节一致。"
         id: reader-content/recovered
   - id: cleanup
+    actor: client1
+    operation: 删除缓存用例文件
     description: writer 删除文件并确认不存在。
     checks:
       - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
         id: deleted
-limitations:
-  - 仅支持非 writeback，采用 10 秒最终一致性边界。
-  - 不证明实际缓存命中或回源路径，内核缓存也可能满足读取。
-  - 不证明持久性，不覆盖写入中途故障；恢复后的单次观察不证明永久不会回退。

@@ -1,20 +1,20 @@
-version: 1
+version: 2
 id: meta.readdir_pagination_large_dir
 name: 大目录 readdir 分页正确性
 description: 写端创建 file_count 个单字节文件。两端分别通过各自的目录句柄分页遍历，名称须与创建清单精确匹配，全程无重复。默认创建 5000 项，每页最多 257 项。
 category: metadata-consistency
 run_level: nightly
-cache_layers: [dentry-namespace, readdir]
-tags: [multi-client, directory, readdir, pagination]
 parameters: {directory: many, file_count: "5000", page_size: "257"}
 steps:
   - id: create
+    operation: 创建分页目录数据集
     boundary: all-files-closed
     description: 写端在测试目录下创建 file_count 个名称唯一的文件，每个写入 1 字节。
     checks:
       - expect: 写端成功创建的文件数等于配置数量。
         id: writer-count
   - id: scan
+    operation: 两端分页扫描并比对清单
     after: create
     boundary: both-clients-paged-scan
     description: 写端先按 page_size 分页核对名称；该检查完成后等待 10 秒，读端再独立扫描。每个返回页须有 1 至 page_size 项，所有页合起来须恰好包含每个预期名称一次。
@@ -28,11 +28,10 @@ steps:
       - expect: 读端分页枚举的文件名完整覆盖预期集合。
         id: reader-manifest
   - id: sample
+    operation: 抽样核验文件属性
     after: scan
     boundary: reader-sample-stat
     description: reader 对分布在目录中的样本文件执行 stat，核对类型与大小。
     checks:
       - expect: 读端抽样 stat 的文件均为非目录且大小为 1 字节。
         id: sample-stat
-limitations:
-  - 不覆盖创建、改名或删除与 readdir 同时进行的并发变化。

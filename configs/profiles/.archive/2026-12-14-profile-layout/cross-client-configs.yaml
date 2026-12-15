@@ -1,0 +1,27 @@
+version: 1
+baseline: baseline
+environment_profiles:
+  baseline:
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: cache-mode-no-cache
+  reader-dentry-off:
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: metadata-cache-vfs-dentry-ttl-zero
+  reader-inode-off:
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: metadata-cache-vfs-inode-attr-ttl-zero
+  reader-fuse-off:
+    clients:
+      client1:
+        profile: cache-mode-no-cache
+      client2:
+        profile: metadata-cache-fuse-attr-entry-ttl-zero-readdir-off

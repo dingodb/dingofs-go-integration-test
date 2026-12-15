@@ -14,6 +14,15 @@ import (
 // UnlinkRecreateVisibility verifies that an independent reader does not keep
 // returning data from a deleted object after the writer recreates the path.
 func UnlinkRecreateVisibility(ctx context.Context, c *CaseContext) error {
+	return unlinkRecreateVisibilityPhases(ctx, c, directDataPhases(ctx))
+}
+
+func unlinkRecreateVisibilityPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("写入并观察原版本")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and checks are required")
 	}
@@ -32,6 +41,10 @@ func UnlinkRecreateVisibility(ctx context.Context, c *CaseContext) error {
 	if err = publishAndObserve(ctx, c, first, "v1", window, nil); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("删除并观察旧路径消失")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	removed, err := c.Client.Remove(ctx, c.paramString("filename", "payload"))
 	mutationDone := time.Now()
 	if err = operation("writer remove v1", removed, err); err != nil {
@@ -44,8 +57,16 @@ func UnlinkRecreateVisibility(ctx context.Context, c *CaseContext) error {
 	if err = errors.Join(c.Checks.Duration("reader-delete-converged/v1", window, elapsed), c.Checks.Bool("reader-deleted/v1", false, exists)); err != nil {
 		return fmt.Errorf("reader did not observe deletion before recreate within %s (elapsed %s): %w", window, elapsed, err)
 	}
+	ctx, phaseErr = begin("重建路径并读取新版")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = publishAndObserve(ctx, c, second, "v2", window, first); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("删除重建的文件")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	removed, err = c.Client.Remove(ctx, c.paramString("filename", "payload"))
 	mutationDone = time.Now()

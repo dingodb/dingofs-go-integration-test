@@ -1,24 +1,39 @@
-version: 1
+version: 2
 id: fs.smoke
 name: 基本文件读写
 description: 验证单客户端能够写入、完整读取并删除一个确定性数据文件。
 category: filesystem-function
 run_level: smoke
-tags: [single-client, read-write, delete]
-parameters: {filename: payload, version_size: 64KiB}
+parameters:
+  filename: payload
+  version_size: 64KiB
+
 steps:
-  - id: publish
-    description: 写入并读取确定性的 v1 内容，检查写入字节数、读取长度和完整内容。
+  - id: write-v1
+    description: 写入第 1 版确定性数据。
+    actor: client1
+    operation: 写入文件
+    generation: 1
     checks:
-      - expect: 写入返回的字节数等于本次数据长度。
+      - expect: 写入返回的字节数等于 v1 的完整长度。
         id: write-complete/v1
+
+  - id: read-v1
+    description: 读回第 1 版，核对长度并逐字节比较完整内容。
+    actor: client1
+    operation: 读回校验
+    generation: 1
+    after: write-v1
+    checks:
       - expect: 同一客户端读回的字节数等于 v1 长度。
         id: length/v1
-      - expect: 同一客户端读回的内容与 v1 逐字节一致。
+      - expect: 同一客户端读回的全部内容与 v1 逐字节一致。
         id: content/v1
+
   - id: cleanup
     description: 删除文件并确认路径不存在。
+    actor: client1
+    operation: 删除并确认
     checks:
       - expect: 删除后查询文件返回不存在。
         id: deleted
-limitations: [不证明跨客户端可见性或持久性。]

@@ -7,6 +7,7 @@ import (
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -14,6 +15,18 @@ import (
 	"testing/fstest"
 	"time"
 )
+
+func TestJointQuietReportsLateFillAndObjectTraffic(t *testing.T) {
+	sample := func(n uint64) []byte {
+		return withObjectMetrics(localStageRemoteMetrics(0, n, 65554, 2, 0, 0, 65554, 0), n, 18)
+	}
+	f := &cacheFixture{stats: [][]byte{sample(18), sample(65554)}}
+	_, err := jointQuiet(context.Background(), &CaseContext{Cache: f, CacheQuietPeriod: time.Millisecond})
+	var inconclusive *InconclusiveError
+	if !errors.As(err, &inconclusive) || !strings.Contains(inconclusive.Reason, "cache_bytes=18->65554, object_get_bytes=18->65554") {
+		t.Fatalf("expected both counter changes during quiet window, got %v", err)
+	}
+}
 
 type jointNormalClient struct {
 	localClient
@@ -41,10 +54,10 @@ func (f *jointNormalClient) Rename(ctx context.Context, a, b string) (executor.O
 func jointSuccessContext(t *testing.T, id string, l *check.Ledger) *CaseContext {
 	t.Helper()
 	mode := cachepath.JointFillCTO
-	if strings.HasSuffix(id, "lazy_fill_read") {
+	if strings.HasSuffix(id, "lazy_fill_read") || strings.HasSuffix(id, "node_read") {
 		mode = cachepath.JointLazyCTO
 	}
-	if strings.HasSuffix(id, "writeback_flush") {
+	if strings.Contains(id, "joint_remote_writeback_") {
 		mode = cachepath.JointWriteback
 	}
 	f := &jointNormalClient{localClient: localClient{t.TempDir()}, mode: mode}
@@ -57,7 +70,11 @@ func jointSuccessContext(t *testing.T, id string, l *check.Ledger) *CaseContext 
 	if mode == cachepath.JointWriteback {
 		selected = &flushFixture{jointNormalController: control}
 	}
-	return &CaseContext{Client: f, Cache: f, CacheControl: selected, Checks: l, JointPhases: &phases, CacheUsage: &usage, CacheBindings: &bindings, CacheQuietPeriod: time.Nanosecond,
+	if strings.HasSuffix(id, "_restart") {
+		selected = &restartFixture{flushFixture: selected.(*flushFixture), pending: strings.Contains(id, "pending")}
+	}
+	var nodeReads []cachegroup.NodeReadEvidence
+	return &CaseContext{NodeReads: &nodeReads, Client: f, Cache: f, CacheControl: selected, Checks: l, JointPhases: &phases, CacheUsage: &usage, CacheBindings: &bindings, CacheQuietPeriod: time.Nanosecond,
 		SingleRemount: func(context.Context, string, []byte) (Client, CacheClient, error) { return f, f, nil }}
 }
 
@@ -298,7 +315,8 @@ func TestJointNormalReferenceHandlers(t *testing.T) {
 				f := &jointNormalClient{localClient: localClient{t.TempDir()}, mode: mode, bad: bad}
 				control := &jointNormalController{newCacheNodeFixture(), f}
 				_ = control.Start(context.Background(), "member1")
-				l, _ := check.New(check.Spec{Required: []string{"initial-online", "group-binding", "write-complete", "write-path", "read-content", "read-path", "deleted"}})
+				tc, _ := Lookup("cache.joint_remote_" + scenario)
+				l, _ := check.New(tc.Spec)
 				var phases []cachepath.JointPhaseEvidence
 				var usage []cachegroup.DiskUsageSnapshot
 				bindings := []report.CacheBindingEvidence{{ExpectedGroup: "fixture", RenderedGroup: "fixture", MountID: 1}}

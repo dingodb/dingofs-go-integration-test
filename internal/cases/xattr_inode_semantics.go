@@ -5,6 +5,7 @@ import (
 	"context"
 	"dingofs-test/internal/executor"
 	"fmt"
+	"time"
 )
 
 const inodeXattrKey = "user.dingofs-test-inode"
@@ -52,75 +53,85 @@ func verifyInodeXattr(ctx context.Context, c *CaseContext, path string, before e
 	return before.Inode != 0 && before.Inode == after.Inode, bytes.Equal(value, inodeXattrValue), nil
 }
 
-func XattrRenamePreservation(ctx context.Context, c *CaseContext) error {
-	before, err := createInodeXattr(ctx, c, "source")
-	if err != nil {
-		return err
-	}
-	r, err := c.WriterMetadata.Rename(ctx, "source", "target")
-	if err = operation("rename", r, err); err != nil {
-		return err
-	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "xattr_inode_semantics"); barrierErr != nil {
-		return barrierErr
-	}
-	inode, value, err := verifyInodeXattr(ctx, c, "target", before)
-	if err != nil {
-		return err
-	}
-	return errorsJoin(c.Checks.Bool("inode-preserved", true, inode), c.Checks.Bool("xattr-preserved", true, value))
+type inodeChange struct {
+	source, target string
+	before         executor.FileMetadata
+	published      time.Time
 }
-func XattrCrossDirectoryMovePreservation(ctx context.Context, c *CaseContext) error {
-	if c.WriterDirectory == nil {
-		return fmt.Errorf("directory capability required")
-	}
-	for _, d := range []string{"left", "right"} {
-		r, e := c.WriterDirectory.Mkdir(ctx, d)
-		if e = operation("mkdir", r, e); e != nil {
-			return e
+
+var inodePaths = map[string][2]string{
+	"改名文件": {"source", "target"}, "跨目录移动文件": {"left/source", "right/target"}, "截短至三字节": {"payload", "payload"},
+}
+
+func (state *inodeChange) run(ctx context.Context, c *CaseContext, step StepDefinition) error {
+	switch step.Operation {
+	case "准备文件并设置属性":
+		if state.source == "left/source" {
+			if c.WriterDirectory == nil {
+				return fmt.Errorf("directory capability required")
+			}
+			for _, dir := range []string{"left", "right"} {
+				res, err := c.WriterDirectory.Mkdir(ctx, dir)
+				if err = operation("mkdir", res, err); err != nil {
+					return err
+				}
+			}
 		}
+		before, err := createInodeXattr(ctx, c, state.source)
+		if err != nil {
+			return err
+		}
+		state.before = before
+		return c.Checks.Bool("source-inode", true, before.Inode != 0)
+	case "改名文件", "跨目录移动文件", "截短至三字节":
+		var res executor.OpResult
+		var err error
+		if step.Operation == "截短至三字节" {
+			res, err = c.WriterMutation.Truncate(ctx, state.source, 3)
+		} else {
+			res, err = c.WriterMetadata.Rename(ctx, state.source, state.target)
+		}
+		state.published = time.Now()
+		if err = operation(step.Operation, res, err); err != nil {
+			return err
+		}
+		return c.Checks.Errno("mutation-complete", 0, res.Errno)
+	case "核验文件身份和属性", "核验文件身份、属性和长度":
+		if err := finalConsistencyBarrierAt(ctx, c, "xattr_inode_semantics", state.published); err != nil {
+			return err
+		}
+		inode, value, err := verifyInodeXattr(ctx, c, state.target, state.before)
+		if err != nil {
+			return err
+		}
+		var size int64
+		if step.Operation == "核验文件身份、属性和长度" {
+			_, m, _ := xattrMetadata(c.Reader)
+			after, res, err := m.Lstat(ctx, state.target)
+			if err = operation("lstat size", res, err); err != nil {
+				return err
+			}
+			size = after.Size
+		}
+		result := errorsJoin(c.Checks.Bool("inode-preserved", true, inode), c.Checks.Bool("xattr-preserved", true, value))
+		if step.Operation == "核验文件身份、属性和长度" {
+			return errorsJoin(result, c.Checks.Length("size-truncated", 3, size))
+		}
+		return result
 	}
-	before, err := createInodeXattr(ctx, c, "left/source")
-	if err != nil {
-		return err
-	}
-	r, err := c.WriterMetadata.Rename(ctx, "left/source", "right/target")
-	if err = operation("move", r, err); err != nil {
-		return err
-	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "xattr_inode_semantics"); barrierErr != nil {
-		return barrierErr
-	}
-	inode, value, err := verifyInodeXattr(ctx, c, "right/target", before)
-	if err != nil {
-		return err
-	}
-	return errorsJoin(c.Checks.Bool("inode-preserved", true, inode), c.Checks.Bool("xattr-preserved", true, value))
+	return fmt.Errorf("unknown inode operation %q", step.Operation)
 }
-func XattrTruncatePreservation(ctx context.Context, c *CaseContext) error {
-	before, err := createInodeXattr(ctx, c, "payload")
-	if err != nil {
-		return err
-	}
-	r, err := c.WriterMutation.Truncate(ctx, "payload", 3)
-	if err = operation("truncate", r, err); err != nil {
-		return err
-	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "xattr_inode_semantics"); barrierErr != nil {
-		return barrierErr
-	}
-	inode, value, err := verifyInodeXattr(ctx, c, "payload", before)
-	if err != nil {
-		return err
-	}
-	_, m, _ := xattrMetadata(c.Reader)
-	after, r, err := m.Lstat(ctx, "payload")
-	if err = operation("lstat size", r, err); err != nil {
-		return err
-	}
-	return errorsJoin(c.Checks.Bool("inode-preserved", true, inode), c.Checks.Bool("xattr-preserved", true, value), c.Checks.Length("size-truncated", 3, after.Size))
-}
+
 func XattrHardlinkInodeSharing(ctx context.Context, c *CaseContext) error {
+	return phasesXattrHardlinkInodeSharing(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesXattrHardlinkInodeSharing(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("建立硬链接并核验 inode")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	before, err := createInodeXattr(ctx, c, "source")
 	if err != nil {
 		return err
@@ -151,11 +162,19 @@ func XattrHardlinkInodeSharing(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Bool("shared-inode", true, before.Inode != 0 && source.Inode == before.Inode && alias.Inode == before.Inode); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("读取两个名称的初始属性")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = checkXattrValue(ctx, c.Checks, x, "source", inodeXattrKey, "source-xattr", inodeXattrValue); err != nil {
 		return err
 	}
 	if err = checkXattrValue(ctx, c.Checks, x, "alias", inodeXattrKey, "alias-xattr", inodeXattrValue); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("从源路径替换属性并通过别名核验")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	writer, err := xattrClient(c)
 	if err != nil {

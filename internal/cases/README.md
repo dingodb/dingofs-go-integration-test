@@ -2,27 +2,31 @@
 
 配置中的客户端统一命名为 `client1/client2/client3`。下文的 writer、reader 表示用例步骤中的操作职责：双客户端用例通常由 client1 写、client2 观察，三客户端用例增加 client3；单客户端用例在 client1 上完成读写。这些描述不是 Suite 的客户端键名。
 
-步骤的 `actor` 可选。多数定义在步骤描述中写明谁执行、谁观察，部分缓存节点用例显式填写 `actor: cache`。所需客户端、能力、一致性契约及缓存成员由 Go 注册项声明，实际操作对象与顺序由 handler 决定。参见[按阶段展示完整检查与失败证据的样例](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/rename-check-presentation.md)。保留含 close_to_open/strict 的旧 Case ID 以兼容选择配置；它们现在表示最终一致性。历史 first-open/stable/converged 检查键表示边界样本或逻辑等待窗口，不再证明首次打开或持续稳定；实际时间以 observations 为准。
+**v2 用例按 `steps` 展开后的顺序执行。** `operation` 写业务动作，`actor` 指明执行的客户端，`checks` 列出通过条件。仓库中的 136 个定义均已采用 v2。普通读写直接组合动作；需要跨步骤保存句柄、基线或故障回调的用例按 YAML 顺序驱动相应的 Go 阶段。每次运行独立保存状态。[用例迁移清单](../../docs/case-migration-inventory.md)。其中并发定位写是一个业务步骤，运行时展开为八个带客户端、块号和偏移的分支。[读写片段](fragments/write-read.yaml) · [并发用例](definitions/data/disjoint_pwrite.yaml)
+
+两个动作失败后需要排查不同原因时，分别给它们一个步骤 ID。比如覆盖写后重新打开的用例把“打开路径”和“校验新版”分开。路径不存在时，报告在 `reopen-after-window` 记录打开失败，`verify-v2` 显示 `NOT_RUN`。打开成功但读到旧内容时，可以在 `verify-v2` 查看 `reopen-content` 的首个差异。不同 Suite 或 Profile 选取同一个 Case 时，报告沿用这些步骤 ID。[覆盖写后重新打开的用例 YAML](definitions/data/overwrite_reopen_visibility.yaml)
+
+历史 v1 定义和报告仍可读取。所需客户端、能力、一致性契约及缓存成员由 Go 注册项声明。历史 first-open/stable/converged 检查键表示边界样本或逻辑等待窗口，实际时间见 `observations`。[按阶段展示检查与失败证据的样例](https://github.com/dingodb/dingofs-go-integration-test/blob/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/rename-check-presentation.md)
 
 运行期间更新 `report.json` 和 `report.md`，收尾时写出 `junit.xml`。JSON 中每个用例的 `definition_snapshot` 保存当次参数、阶段说明和检查映射，Markdown 按该快照分组，显示原始检查 ID、PASS/FAIL、预期与实际证据，缺失检查显示“未记录”。它不会推断缺项是尚未执行还是中途未产出结果，也不会重新判定通过状态。用例耗时及各观察阶段最后一轮证据来自 JSON；全部逐轮证据仍在 `observations` 中。复杂缓存、生命周期等详细证据继续保存在 JSON 的原有字段中。
 
 可用 `go run ./cmd/dingofs-test-runner-report --input /path/report.json --output /path/report.md` 从保存的 JSON 重新生成展示，无需连接集群或读取当前用例 YAML。旧报告没有快照时仅显示原始检查和观察证据，不补写历史步骤。带有通过条件的快照在同一行显示当时的中文条件、检查 ID、结果和证据。
 
-这里的 YAML `steps` 是设计与检查契约，不是逐条解释执行的脚本。`steps[].checks` 列出必须出现且通过的检查项；Go handler 执行操作、采集同轮证据并用 `check.Ledger` 记录这些检查。Ledger 拒绝未知或重复检查，缺少必需检查时不能 PASS。用例的 `description` 说明整体目标，步骤的 `description` 说明操作。仓库内的每个检查先写中文通过条件 `expect`，下一行写稳定的 `id`。加载器也兼容历史定义中的纯 ID。用 `expect` 写通过条件，用 `id` 关联 Go 记录的结果。两种写法可以在同一步混用，检查 ID 在用例内须唯一。修改检查 ID 或参数时，同步更新 handler 和测试。
+`steps[].checks` 列出必须出现且通过的检查。Go 动作或 handler 执行操作，用 `check.Ledger` 记录证据。Ledger 拒绝未知或重复检查，缺少必需检查时用例无法通过。每项检查可以写成中文通过条件 `expect` 和稳定的 `id`，也可以直接写检查 ID。两种写法可以混用，检查 ID 在同一用例内须唯一。运行中的 v2 步骤会先把 `START` 追加到 `<InstanceID>-steps.jsonl`，完成记录给出耗时、检查结果和可关联的 Helper 事件。最终记录可从 `report.json` 的 `step_executions` 查看。每步的 `results` 给出检查 ID、预期值、实际值和判定。通过 Helper 执行的调用还会出现在该步的 `helper_events` 中，可用客户端名和序号定位到原始操作。Markdown、JUnit 和终端会合并连续相同的成功调用，并对长列表保留首尾及异常；JSON 和步骤日志保留逐条明细。
 
-本目录的 `*.go` 是用例执行实现，`definitions/` 中的 YAML 是用例设计、步骤和检查契约的唯一来源。同目录的 `*_test.go` 是对应的 Go 单元测试，只在 `go test` 时编译运行；它们不是集群回归用例。Suite 配置使用 `version: 3`，通过 `groups.NAME.cases` 与可选的 `case_sets` 选择用例；`--group` 执行单组，Suite 通过 `groups` 列表聚合配置组。见[缓存模式配置](../../configs/suites/managed/single-client-cache-modes.yaml)。
+用例位于 `definitions/`，公共步骤位于 `fragments/`，动作实现和单元测试位于本目录。v4 Suite 在 `coverage_rules` 中用 `profiles` 选择环境组合，`cases` 列出这些组合要执行的用例 ID。同一 Suite 内的用例与环境组合配对必须唯一。标签或分类选择器可自动选中新注册的用例。[跨客户端 v4 配置](../../configs/suites/managed/consistency.yaml) · [缓存模式配置](../../configs/suites/managed/client-cache.yaml)
 
 `definitions/` 中的 `parameters` 是 Go handler 的执行输入：文件名、数据大小、数量等修改后，实际写入、读取和预期校验随之改变。定义通过 `go:embed` 编入程序，修改 YAML 后必须重新构建；当前不提供运行命令的参数覆盖入口。`design` 保存固定的发布顺序、生命周期和文件布局等说明，修改它不会改变执行逻辑。
 
 没有可调参数的用例省略 `parameters`；`cases show` 会显示“无可调参数”。
 
-用例可以省略 `tags`、`cache_layers` 和 `limitations`。需要说明测试结论的适用边界时，可在 `limitations` 中写明，例如故障发生前数据是否已经同步。
+仓库中的用例 YAML 省略 `tags`、`cache_layers` 和 `limitations`。目录和 CLI 通过用例 ID 保留既有查询标签。测试结论的适用边界可在用例说明中写明。
 
 在[四种写入模式的跨端读回用例](definitions/io/random_sequential_pattern_matrix.yaml)中，作者只配置文件大小。写入模式固定为顺序、逆序、随机和重叠。报告按读端和模式展示实际读回的字节数、SHA-256 及其期望值。例如 `client2/overlap` 失败时，可以直接区分短读与等长内容损坏。原有的 `--tag multi-client`、`io`、`random`、`integrity` 查询仍可找到此用例。
 
 此用例的报告保留原始 YAML 摘要，并通过 `case_contract_sha256` 识别执行契约。仅润色文字可以复用同一契约的证据。修改 Go 实现中影响判定的行为时，在注册项中递增行为修订号。执行参数、必需检查和注册的执行要求参与契约摘要计算。缺少契约摘要的旧报告，仅在其原始 YAML 摘要与迁移基线匹配、且当前契约仍与该基线一致时可复用。IO 样板未登记旧基线，其验收报告须带契约摘要。
 
-YAML 不维护单独的操作清单；具体操作可从用例描述与步骤查看，实际执行以 Go handler 为准。配置组可运行性所需的一致性契约与缓存成员名单由 Go 注册项声明，并通过 `cases show` 和报告展示。
+`cases show` 展示当前用例的角色、步骤和检查。对于 v2，还会展示动作、数据版本及引用片段的来源。执行契约摘要包含展开后的步骤顺序、动作修订号和执行参数，使用同一片段的用例也随其行为变化更新契约。
 
 预期数据由输入参数、运行 seed 和数据版本确定，独立于读回结果。长度、内容或摘要检查使用这些预期值。报告中的已验证字节数仅统计实际通过的内容或摘要检查，不设最低量，不作为单独的通过门槛；读取次数、重试、指标采样或稳定性观察不会自动增加该统计。完整性要求由对应的长度、内容、摘要以及每文件或聚合检查保证，不能用字节总量代替这些检查。
 
@@ -46,11 +50,11 @@ parameters: {filename: sample.bin, version_size: 128KiB}
 
 ## 新增用例的接入约定
 
-以 `fs.smoke` 为例，写入、读回和删除都在同一个挂载上完成。YAML 决定用哪些检查判定结果，Go handler 执行操作并记录证据，Group 决定在哪组客户端上运行。
+以 `fs.smoke` 为例，写入、读回和删除都在同一个挂载上完成。YAML 决定执行顺序，Go 动作完成读写和检查，Group 决定使用哪组客户端。
 
 1. **写 YAML 定义。** 在 `definitions/<分类>/` 下填写用例 ID、用途、步骤和所需参数。每一步在 `checks` 中列出必须通过的检查，例如 `content/v1` 要求读回内容与写入前生成的预期一致。[fs.smoke 定义](definitions/fs/smoke.yaml)
-2. **实现并注册 Go handler。** 按步骤执行操作，逐项记录 YAML 声明的检查，并用单元测试验证结果。在注册表中用同一 ID 声明 handler、所需客户端和能力。`fs.smoke` 的注册项是 `singleRegistration(Smoke)`。[实现](smoke.go) · [单元测试](smoke_test.go) · [注册表](registry.go)
-3. **加入目标 Group。** 把用例 ID 加到 Group 的 `cases`。多个 Group 共用时，可在顶层 `case_sets` 中定义集合，再由各组引用。`fs.smoke` 就在 `single-basic` 集合中。[套件配置示例](../../configs/suites/managed/single-client-cache-modes.yaml)
+2. **组合已有动作。** v2 直接填写动作和检查，编译器按动作选择客户端要求。多处重复的步骤可放在片段中。开发全新动作时一并实现参数校验、错误分类和证据采集。文件描述符或采样状态可以保存在单次运行的工作流中，取消时执行清理。[动作与校验](definition_compiler.go) · [动作实现](action.go) · [注册表](registry.go)
+3. **加入目标 Suite。** 在 `coverage_rules` 中找到覆盖范围相同的规则，把用例 ID 加到它的 `cases`。缓存专项需要不同的环境时，新增一条规则并显式列出 `profiles`。[套件配置示例](../../configs/suites/managed/client-cache.yaml)
 
 在仓库根目录运行以下命令。第一条中的 `fs.smoke` 替换为新用例 ID。
 
@@ -64,18 +68,28 @@ go run ./cmd/dingofs-test-runner-cases-doc            # 更新用例目录
 
 普通用例复用现有客户端操作。需要扩展 Helper 操作或控制客户端重启时，参见[框架扩展说明](../../docs/framework-design.md#5-扩展与验证)。
 
-## 长期演进边界与三个试点
+## 时序敏感用例的编排
 
-当前采用 **YAML 参数与检查契约 + Go 场景编排 + 共用校验与证据接口**。YAML 不是纯文字：参数参与运行，`checks` 约束必须产出的检查；但步骤描述不是执行指令。增加一个全新行为仍需实现并注册 Go handler。多个 `checks` 表示全部必需的独立检查，不是任选一个结果。
+按“普通文件读写、步骤顺序明确、无需缓存指标或跨客户端观察窗口”筛选当前定义时，`fs.smoke` 和 `data.overwrite` 适合直接复用单端动作，均已迁移并在 40-dingofs 环境运行通过。跨客户端观察的第一条试点 `data.append_visibility` 也已按基线、追加、删除三个完整业务动作迁移，并在 40-dingofs 的两个客户端上运行通过。每个动作保留原有的观察窗口和同一轮检查。
+
+| 用例范围 | 当前必须保留的判定 |
+| --- | --- |
+| `data.sparse_seek_write`、`data.size_transition_matrix` | 空洞或零填充的摘要、EOF 和定位读取须与发布边界对应。 |
+| `cache.*read` | 除完整读回外还要采集和校验 Profile 对应的缓存路径证据。 |
+| 故障恢复、重挂载和同步持久性用例 | 需要维持故障时机、文件描述符状态与会话清理的原有顺序。 |
+
+迁移这些场景时，以原有检查 ID、独立预期数据、观察时间和错误类别作为对照，并在目标环境取得新的执行证据。
+
+所有场景通过 v2 定义执行。属于同一轮的检查放在同一步骤；句柄、已发布数据和观察时钟按用例实例保存。检查账本要求每个步骤的必检项齐全。
 
 | 层次 | 当前实现及职责 |
 | --- | --- |
-| 定义与绑定 | `definition_load.go`、`registry.go`：加载定义、校验参数、按 ID 绑定 handler；角色和能力由注册项声明。 |
-| 场景编排 | 各 Go handler：决定操作对象、顺序、发布点及资源释放时机。 |
+| 定义与绑定 | 加载器校验参数，为 v2 展开片段并绑定动作，为 v1 绑定相应的 handler。 |
+| 场景编排 | v2 按展开后的步骤执行。包含并发的动作在 Go 中协调分支。有状态动作保留原有发布点和释放时机。 |
 | 共用判定 | `check.Payload` 生成独立预期；`check.Ledger` 记录必需检查；`visibilityProgress` 管理 10 秒最终观察边界。 |
 | 操作与证据 | Client 接口、executor 操作追踪、`VisibilityObservation` 和报告快照：保留执行结果与判定依据。 |
 
-覆盖写、改名、fsync 可见性作为边界试点，直接复用现有核心，不新增通用执行引擎：
+以下三个可见性用例在可执行步骤内保留原有的发布和观察边界。
 
 - `data.overwrite_visibility`：版本发布和允许的旧版本状态由场景指定，共用内容等待与检查账本。
 - `meta.rename_visibility`：保留旧名、新名、目录项、属性及内容的同轮联合检查；不能拆成各自成功后即结束的独立等待。
@@ -83,13 +97,39 @@ go run ./cmd/dingofs-test-runner-cases-doc            # 更新用例目录
 
 `TestEmbeddedDefinitionsMatchSuccessfulHandlers` 已覆盖成功路径与 YAML 检查契约。`TestScenarioOracleContractRejectsCorruptionAndPreservesTransportError` 对上述三个真实注册 handler 注入等长错误内容和传输错误，分别验证独立预期、错误类别保留、未完成检查不能通过，以及 fsync 失败路径释放 fd。这些本地测试验证框架行为，不替代集群一致性测试。
 
-演进时优先提取已出现重复、且语义相同的 Go 操作或判定函数。仅当多个场景能由稳定原语表达，并且试点证明可减少重复而不损失同轮检查、时间边界、错误分类和证据时，再考虑受限 YAML 编排。暂不承诺最终迁移到 DSL，也不把所有场景强行统一成通用步骤。纯 Go 会丢失现有可审阅的定义契约；全面 YAML DSL 则需要另建类型、调度、资源生命周期和调试体系，当前没有足够收益证据。
+迁移已有场景时，比较原有检查 ID、已验证字节数、错误分类和时序边界。普通挂载准备和回收由 Group/Session 负责。需要观察重挂载或故障的用例按自身契约控制生命周期。
 
 ## 逐项用例描述
 
 以下示例按目标、前提、步骤和检查说明部分用例，数值取自当前 YAML 的默认参数。`run_level` 是用例定义的分类字段，Suite 通过 Group 的用例 ID 或集合选择执行范围。客户端挂载与缓存组预检属于组生命周期，具体的重挂载与故障用例可在步骤中显式触发生命周期操作。
 
 ### `fs.smoke`：基本读写
+
+在仓库根目录运行 `./bin/dingofs-test-runner cases show fs.smoke --format yaml` 可导出完整定义。源 YAML 按执行顺序列出三步，下面用简短 ID 展示检查项。
+
+```yaml
+steps:
+  - id: write-v1
+    description: 写入第一版并核对写入字节数。
+    actor: client1
+    operation: 写入文件
+    generation: 1
+    checks: [write-complete/v1]
+  - id: read-v1
+    description: 读回第一版，核对长度与全部字节。
+    actor: client1
+    operation: 读回校验
+    generation: 1
+    after: write-v1
+    checks: [length/v1, content/v1]
+  - id: cleanup
+    description: 删除文件并查询路径。
+    actor: client1
+    operation: 删除并确认
+    checks: [deleted]
+```
+
+`data.overwrite` 复用相同的写入和读回动作，在删除前增加覆盖为 v2、读回 v2 两步。[基本读写用例](definitions/fs/smoke.yaml) · [覆盖写用例](definitions/data/overwrite.yaml)
 
 **目标：**确认单客户端可以完成最小文件写入、读取和删除。
 
@@ -168,6 +208,10 @@ writer 创建并写入 4 MiB 确定性内容，调用 `fsync` 并保持写入 FD
 | 同路径重建 | 写端在相同路径写入 v2，读端重新读取。 | 读端在重建后的 10 秒边界读到完整 v2。 |
 | 清理 | 写端删除 v2，读端查询路径。 | 读端在删除后的 10 秒边界确认最终路径不存在。 |
 
+### 分层路径、缓存节点和远程写回重启
+
+[缓存专项说明](../../configs/profiles/clients/README.md#选择诊断入口)列出四个独立入口。`cache.layered_read` 在客户端测量本地加载和远程读取。`cache.joint_remote_node_read` 在独占成员测量命中、未命中和后端 GET。`cache.joint_remote_writeback_pending_restart` 与 `cache.joint_remote_writeback_flushed_restart` 先检查上传窗口，再中断自管成员。若无法观察到指定窗口，保留已有样本并报告证据不足。
+
 ### `cache.remote_read`：远程缓存读取路径
 
 **目标：**确认单客户端直接读取的数据正确，并在一次可归因的测量窗口中观察到远程缓存命中。
@@ -190,7 +234,7 @@ writer 创建并写入 4 MiB 确定性内容，调用 `fsync` 并保持写入 FD
 
 ### `cache.local_disk_read`：本地磁盘缓存连续直接读取
 
-单客户端使用本地磁盘缓存 CTO Profile 写入 64 KiB 新文件。写入期间远程缓存填充和暂存字节不得增加。首次直接读要求本地缓存写入字节增加，第二次直接读要求本地缓存加载字节增加；两个独立窗口都要求远程读取字节不增加，并完整校验内容。指标缺失、计数器重置或静默窗口有背景流量时为 INCONCLUSIVE。本用例不检查 S3 GET/PUT，数据规模小于旧用例的 50 MiB。
+单客户端使用本地磁盘缓存 CTO Profile 写入 64 KiB 新文件。写入期间远程缓存填充和暂存字节不得增加。首次直接读要求本地缓存写入字节增加。客户端可能在返回数据后异步填充缓存。若首次读后本地写入、本地加载和远程读取的增量均为零，保留读前基线，每隔 50 毫秒补采一次指标，最多 5 次。期间不重复读取文件，补采后仍无填充则失败。第二次直接读要求本地加载字节增加。两个窗口都要求远程读取字节不增加，并完整校验内容。指标缺失、计数器重置或静默窗口有背景流量时为 INCONCLUSIVE。本用例不检查 S3 GET/PUT，数据规模小于旧用例的 50 MiB。
 
 ### `cache.local_disk_writeback_read`：本地磁盘缓存 writeback 写入及连续读取
 
@@ -400,8 +444,8 @@ writer 先创建 1 MiB 目标文件，再连续 200 次写入完整暂存文件�
 | `data.remote_cache_overwrite_visibility` | `dfs_scenarios/consistency/cache_consistency/remote_cache/dfs_remote_cache_cross_client_overwrite_only_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-026-OVERWRITE`） | 此变体的写端不选缓存组，读端选缓存组，使用 64 KiB，并测量读端对 v2 的一次远程缓存命中。 |
 | `data.remote_shared_cache_overwrite_visibility` | 同上 | 两端共用缓存组，分别测量读端 v1 基线和 v2 路径；数据量仍是 64 KiB，而旧用例为 4 MiB。 |
 | `meta.rename_visibility` | `dfs_scenarios/consistency/path_consistency/dfs_rename_namespace_atomicity_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-015`） | 当前只执行一次文件改名，检查最终的旧名、新名、stat、readdir 和内容；旧用例还覆盖文件与目录的反复改名及并发观察。 |
-| `data.truncate_visibility` | `dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_cross_client_truncate_only_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-025-TRUNCATE`） | 当前将 4 MiB 截断到 1 MiB+1，在 10 秒边界检查；旧用例为 4 MiB 到 1 MiB、最多 300 秒，并显式关闭更多客户端目录项、属性和数据缓存参数。40 集群当前使用的 `cache-mode-no-cache` Profile 不等同于旧用例的无缓存挂载。 |
-| `data.truncate_extend_zero_fill` | `dfs_scenarios/consistency/data_visibility/dfs_truncate_extend_zero_fill_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-TRUNCATE-EXTEND-001`） | 保留旧用例 1 MiB→8 MiB 和新增区域全零的目标；当前 40 集群使用 `cache-mode-no-cache` Profile，在 10 秒边界检查最终状态，不等同于旧用例的无缓存/direct I/O 挂载和 180 秒超时。 |
+| `data.truncate_visibility` | `dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_cross_client_truncate_only_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-025-TRUNCATE`） | 当前将 4 MiB 截断到 1 MiB+1，在 10 秒边界检查；旧用例为 4 MiB 到 1 MiB、最多 300 秒，并显式关闭更多客户端目录项、属性和数据缓存参数。40 集群当前使用的 `no-cache` Profile 不等同于旧用例的无缓存挂载。 |
+| `data.truncate_extend_zero_fill` | `dfs_scenarios/consistency/data_visibility/dfs_truncate_extend_zero_fill_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-TRUNCATE-EXTEND-001`） | 保留旧用例 1 MiB→8 MiB 和新增区域全零的目标；当前 40 集群使用 `no-cache` Profile，在 10 秒边界检查最终状态，不等同于旧用例的无缓存/direct I/O 挂载和 180 秒超时。 |
 
 当前已有独立的同路径重建（`data.unlink_recreate_visibility`）、多读端（`data.multi_reader_visibility`）和重挂载（`data.remount_persistence`）用例。对照旧场景时，应逐项核对客户端 Profile、读写顺序、判定边界和证据。
 

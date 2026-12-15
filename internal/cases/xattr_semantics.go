@@ -41,6 +41,15 @@ func checkXattrValue(ctx context.Context, checks Checks, client XattrClient, pat
 }
 
 func XattrCrossClientVisibility(ctx context.Context, c *CaseContext) error {
+	return phasesXattrCrossClientVisibility(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesXattrCrossClientVisibility(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("设置扩展属性并跨端读取")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader and checks required")
 	}
@@ -61,6 +70,12 @@ func XattrCrossClientVisibility(ctx context.Context, c *CaseContext) error {
 		return err
 	}
 	for index, value := range [][]byte{[]byte("version-one"), []byte("version-two")} {
+		if index == 1 {
+			ctx, phaseErr = begin("更新扩展属性并跨端核验新值")
+			if phaseErr != nil {
+				return phaseErr
+			}
+		}
 		result, e := writer.SetXattr(ctx, name, key, value, 0)
 		if err = operation("set xattr", result, e); err != nil {
 			return err
@@ -83,6 +98,10 @@ func XattrCrossClientVisibility(ctx context.Context, c *CaseContext) error {
 			return err
 		}
 	}
+	ctx, phaseErr = begin("删除扩展属性并跨端确认键消失")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	result, e := writer.RemoveXattr(ctx, name, key)
 	if err = operation("remove xattr", result, e); err != nil {
 		return err
@@ -101,6 +120,15 @@ func XattrCrossClientVisibility(ctx context.Context, c *CaseContext) error {
 }
 
 func XattrLifecycleMatrix(ctx context.Context, c *CaseContext) error {
+	return phasesXattrLifecycleMatrix(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesXattrLifecycleMatrix(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建属性并核验初值")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	x, err := xattrClient(c)
 	if err != nil {
 		return err
@@ -123,6 +151,10 @@ func XattrLifecycleMatrix(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Content("create-visible", []byte("one"), value); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("替换属性并核验新值")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	r, e = x.SetXattr(ctx, "payload", key, []byte("two"), xattrReplace)
 	if err = operation("replace xattr", r, e); err != nil {
 		return err
@@ -136,6 +168,10 @@ func XattrLifecycleMatrix(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Content("replace-visible", []byte("two"), value); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("列举并删除属性")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	names, r, e := x.ListXattr(ctx, "payload")
 	if err = operation("list xattrs", r, e); err != nil {
@@ -156,6 +192,15 @@ func XattrLifecycleMatrix(ctx context.Context, c *CaseContext) error {
 }
 
 func XattrNamespaceMutationMatrix(ctx context.Context, c *CaseContext) error {
+	return phasesXattrNamespaceMutationMatrix(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesXattrNamespaceMutationMatrix(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建并列举三个扩展属性")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	x, err := xattrClient(c)
 	if err != nil {
 		return err
@@ -180,6 +225,10 @@ func XattrNamespaceMutationMatrix(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Bool("keys-listed", true, slices.Equal(names, keys)); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("替换中间键并核验三个值")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	r, e = x.SetXattr(ctx, "payload", keys[1], []byte("updated"), xattrReplace)
 	if err = operation("update middle xattr", r, e); err != nil {
 		return err
@@ -192,6 +241,10 @@ func XattrNamespaceMutationMatrix(ctx context.Context, c *CaseContext) error {
 	}
 	if err = checkXattrValue(ctx, c.Checks, x, "payload", keys[2], "omega-unchanged", []byte("c")); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("删除首键并核验剩余属性")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	r, e = x.RemoveXattr(ctx, "payload", keys[0])
 	if err = operation("remove edge xattr", r, e); err != nil {
@@ -218,6 +271,15 @@ func XattrNamespaceMutationMatrix(ctx context.Context, c *CaseContext) error {
 }
 
 func XattrUnlinkRecreateIsolation(ctx context.Context, c *CaseContext) error {
+	return phasesXattrUnlinkRecreateIsolation(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesXattrUnlinkRecreateIsolation(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建带旧属性的文件并删除")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	x, err := xattrClient(c)
 	if err != nil {
 		return err
@@ -239,6 +301,10 @@ func XattrUnlinkRecreateIsolation(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Bool("unlinked", true, true); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("同名重建并核验属性隔离")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	r, e = c.Client.WriteFile(ctx, "payload", []byte("new-generation"))
 	if err = operation("recreate file", r, e); err != nil {
@@ -266,12 +332,25 @@ func XattrUnlinkRecreateIsolation(ctx context.Context, c *CaseContext) error {
 }
 
 func XattrLargeValueBoundary(ctx context.Context, c *CaseContext) error {
+	return phasesXattrLargeValueBoundary(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesXattrLargeValueBoundary(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建用于大属性测试的文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	x, err := xattrClient(c)
 	if err != nil {
 		return err
 	}
 	if err = createXattrFile(ctx, c, "file-created"); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("写入指定长度的扩展属性")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	size := c.paramSize("value_size", 65535)
 	if size < 1 || size > 65535 {
@@ -287,6 +366,10 @@ func XattrLargeValueBoundary(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Bool("large-set", true, true); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("读回并核对大属性的全部字节")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	actual, r, e := x.GetXattr(ctx, "payload", "user.large")
 	if err = operation("get large xattr", r, e); err != nil {

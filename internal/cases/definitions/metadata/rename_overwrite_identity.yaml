@@ -1,18 +1,32 @@
-version: 1
+version: 2
 id: metadata.rename_overwrite_identity
 name: rename 覆盖 inode 身份
 description: 写端创建两个文件并分别记录 inode，然后以源文件覆盖目标路径。rename 成功后的 10 秒边界，读端对目标路径执行 stat，所得 inode 须等于原源文件 inode 且不同于原目标 inode。
 category: metadata-consistency
 run_level: regression
-cache_layers: [inode-attr, dentry-namespace]
-tags: [multi-client, rename, inode]
-parameters: {}
 steps:
-  - id: observe
-    description: 记录 source 和 target 的写端 inode，执行 rename 替换后，用这两个基准核对读端的 target 身份。
+  - id: record-inodes
+    actor: client1
+    operation: 记录源文件和目标文件身份
+    description: client1 创建 source 和 target，分别记录 inode。
+    checks:
+      - expect: 两个文件的基准 inode 不同。
+        id: baseline
+  - id: rename-replace
+    after: record-inodes
+    actor: client1
+    operation: 改名覆盖目标文件
+    description: client1 将 source 改名为 target 并覆盖旧目标。
+    checks:
+      - expect: 写端操作成功。
+        id: mutation
+  - id: verify-target
+    after: rename-replace
+    actor: client2
+    operation: 核验覆盖后的目标 inode
+    description: client2 在发布窗口结束后读取属性并与基准比较。
     checks:
       - expect: 覆盖改名后目标路径的 inode 等于原源文件的 inode。
         id: source-identity
       - expect: 覆盖改名后目标路径的 inode 与原目标的 inode 不同。
         id: old-target-gone
-limitations: [仅覆盖正常完成的原子替换。]

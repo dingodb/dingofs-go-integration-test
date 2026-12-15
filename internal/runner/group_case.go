@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/control"
 	"dingofs-test/internal/environment"
@@ -14,24 +15,12 @@ import (
 )
 
 func usesRemountRunner(task caseTask) bool {
-	if task.Case.Execution.Clients.Mode == cases.WriterReaders {
-		return false
-	}
-	if slices.Contains(task.Case.Execution.Capabilities, "client.remount") {
-		return true
-	}
-	// A changed definition version falls back to RunAlone/Unreviewed,
-	// but an already known lifecycle case still needs the remount runner.
-	for key, policy := range casePolicies {
-		if key.id == task.Case.ID && policy == clientLifecyclePolicy {
-			return true
-		}
-	}
-	return false
+	e := task.Case.Execution
+	return e.Clients.Mode != cases.WriterReaders && slices.Contains(e.Capabilities, "client.remount")
 }
 
 func afterLifecycleCase(task caseTask, outcome *caseOutcome, byRole map[string]environment.Resource, session *environment.Session) {
-	if !usesRemountRunner(task) && task.Policy != clientLifecyclePolicy {
+	if !usesRemountRunner(task) && !slices.Contains(task.Case.Execution.Capabilities, "client.role-restart") {
 		return
 	}
 	outcome.SafetyErr = session.UnsafeReason()
@@ -48,16 +37,27 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 	testCase := task.Case
 	instanceID := task.InstanceID
 	outcome = caseOutcome{Index: task.Index, InstanceID: instanceID, Policy: task.Policy}
+	blocked := func(reason string) report.CaseResult {
+		r := pendingCaseResult(testCase.ID, g.ID, reason)
+		r.Status = report.Error
+		r.InstanceID, r.SessionID = instanceID, g.SessionID
+		spec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, OutputDir: output}
+		stepCtx, journal, err := newStepJournal(ctx, spec, testCase, nil)
+		if err != nil {
+			r.Errors = append(r.Errors, err.Error())
+		}
+		journal.finish(stepCtx, &r, false)
+		return r
+	}
+
 	if g.MutableTestFilesystem && g.DingoBinary != "" && caseNeedsFilesystemControl(testCase) {
 		if len(g.MDS) != 1 {
-			outcome.Result = pendingCaseResult(testCase.ID, g.ID, "control initialization requires one MDS")
-			outcome.Result.Status = report.Error
+			outcome.Result = blocked("control initialization requires one MDS")
 			return outcome
 		}
 		controller, controlErr := control.New(control.Config{DingoBinary: g.DingoBinary, Namespace: path.Join("/", ".dingofs-test", runID, instanceID), Filesystem: g.Filesystem, MDS: g.MDS[0], OutputDir: output, SessionID: instanceID, Timeout: timeout})
 		if controlErr != nil {
-			outcome.Result = pendingCaseResult(testCase.ID, g.ID, "control initialization: "+controlErr.Error())
-			outcome.Result.Status = report.Error
+			outcome.Result = blocked("control initialization: " + controlErr.Error())
 			return outcome
 		}
 		ctx = withControlContext(ctx, controller)
@@ -77,10 +77,22 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 		return outcome
 	}
 	if _, err := validateCaseClients(testCase, g, byRole); err != nil {
-		outcome.Result = pendingCaseResult(testCase.ID, g.ID, err.Error())
-		outcome.Result.Status = report.Error
-		outcome.Result.InstanceID = instanceID
+		outcome.Result = blocked(err.Error())
 		return outcome
+	}
+	if testCase.Execution.CacheMemberFault != "" && testCase.Execution.Clients.Mode != cases.NoClients {
+		controller, ok := ctx.Value(jointCacheContextKey{}).(cachegroup.ProcessFaultController)
+		if !ok || g.Mode != "managed" {
+			outcome.Result = blocked("cache fault requires managed clients and an isolated recovering controller")
+			return outcome
+		}
+		for _, client := range g.Clients {
+			res := byRole[client.Role]
+			if _, err := jointBinding(controller.Evidence().GroupName, res); !res.Owned || err != nil {
+				outcome.Result = blocked("unverified owned client/cache binding for " + client.Role)
+				return outcome
+			}
+		}
 	}
 	beforeMetrics := collectCaseDiskMetrics(ctx, cfg, g, session.Resources(), testCase.ID, instanceID, "before")
 	ctx = observation.WithCollector(ctx, func(sampleCtx context.Context, phase, role string) {
@@ -140,7 +152,7 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 		}
 		client := byRole["client1"]
 		spec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, ActorID: "client1", Mount: client.Path, OutputDir: output, TestSubdir: g.TestSubdir, RequestTimeout: timeout, ExpectedMountID: client.MountID}
-		if testCase.ID == "cache.local_stage_remote_fill_false_writeback_read" || testCase.ID == "cache.local_stage_remote_fill_true_writeback_read" {
+		if testCase.Definition.Parameters["cache_clear_wait"] != "" {
 			spec.CacheAPIPort = binding.DummyServerPort
 		}
 		spec.ExpectedIdentity = &client.Identity
@@ -152,8 +164,7 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 		}
 		eventFiles = map[string][]executor.Event{"": events}
 	} else {
-		result = pendingCaseResult(testCase.ID, g.ID, "client-free cases require the cache-resource runner")
-		result.Status = report.Error
+		result = blocked("client-free cases require the cache-resource runner")
 	}
 	result.GroupID = g.ID
 	result.ConsistencyContract = g.ConsistencyContract

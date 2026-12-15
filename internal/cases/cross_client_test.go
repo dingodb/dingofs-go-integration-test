@@ -7,6 +7,7 @@ import (
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
+	"dingofs-test/internal/steptrace"
 	"encoding/hex"
 	"errors"
 	"strings"
@@ -217,5 +218,28 @@ func TestVisibilityWindowAllowsConfiguredMarginWithoutChangingDefault(t *testing
 				t.Fatalf("visibilityWindow(%s) = %s, %v; want %s", test.input, got, err, test.want)
 			}
 		})
+	}
+}
+
+func TestOverwriteWorkflowStopsAtStaleVersion(t *testing.T) {
+	tc, ok := Lookup("data.overwrite_visibility")
+	if !ok {
+		t.Fatal("missing overwrite visibility case")
+	}
+	ledger, err := check.New(tc.Spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := localClient{t.TempDir()}
+	recorder := &steptrace.Recorder{Checks: ledger.StepChecks}
+	ctx := steptrace.WithRecorder(context.Background(), recorder)
+	err = tc.Run(ctx, &CaseContext{Client: base, Reader: &staleReader{Client: base}, Checks: ledger, Seed: 1, ConsistencyWindow: time.Millisecond, ConsistencyContract: "close-to-open"})
+	steps := recorder.Snapshot()
+	if err == nil || len(steps) != 3 || steps[0].Status != "PASS" || steps[1].ID != "version-two" || steps[1].Status != "FAIL" || steps[2].Status != "NOT_RUN" {
+		t.Fatalf("steps=%+v err=%v", steps, err)
+	}
+	exists, _, err := base.Exists(ctx, "payload")
+	if err != nil || !exists {
+		t.Fatalf("cleanup ran after stale read: exists=%v err=%v", exists, err)
 	}
 }

@@ -17,7 +17,7 @@ func TestConsistencyInvariantIsFailAndTransportRemainsError(t *testing.T) {
 		want report.Status
 	}{
 		{"regression", fmt.Errorf("reader phase: %w", &cases.ConsistencyError{Reason: "content regressed"}), report.Fail},
-		{"transport", context.DeadlineExceeded, report.Error},
+		{"deadline", context.DeadlineExceeded, report.Timeout}, {"cancelled", context.Canceled, report.CancelledStatus},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := applyCaseError(report.CaseResult{Status: report.Inconclusive}, tc.err)

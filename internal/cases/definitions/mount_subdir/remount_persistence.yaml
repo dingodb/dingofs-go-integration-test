@@ -1,24 +1,39 @@
-version: 1
+version: 2
 id: mount_subdir.remount_persistence
 name: 子目录挂载重挂载持久性
-description: 全量挂载发布数据后重启托管挂载，子目录视图仍读取相同内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 全量挂载发布文件，子目录挂载在发布后的观察边界读回数据。随后重启子目录挂载并再次核对完整内容。
 category: data-consistency
 run_level: regression
-tags: [multi-client, subdir-mount, remount]
 parameters: {subdir: scope, version_size: 4KiB}
 steps:
   - id: publish
-    description: 发布并在重挂载前读取。
+    actor: client1
+    operation: 发布待重挂验证的文件
+    description: 通过完整挂载写入子目录下的 persistent，等待写入后的 10 秒观察边界。
     checks:
       - expect: 写端成功写入待重挂验证的数据。
         id: published
+  - id: baseline
+    actor: client2
+    after: publish
+    operation: 从子目录挂载核验初始内容
+    description: 从子目录挂载读取 persistent，与初始载荷逐字节比较。
+    checks:
       - expect: 对应挂载阶段读回的文件内容与写入数据一致。
         id: before-remount
   - id: remount
-    description: 重启挂载后10 秒边界读取验证持久性。
+    actor: client2
+    after: baseline
+    operation: 重新挂载子目录
+    description: 重启子目录挂载的客户端，确认返回可用的读端。
     checks:
       - expect: 子目录挂载端重新挂载成功。
         id: remounted
+  - id: verify
+    actor: client2
+    after: remount
+    operation: 通过新挂载核验持久内容
+    description: 通过重新挂载的视图再次读取 persistent，与发布时的完整载荷比较。
+    checks:
       - expect: 对应挂载阶段读回的文件内容与写入数据一致。
         id: after-remount
-limitations: [当前重挂载流程重启同组客户端。]

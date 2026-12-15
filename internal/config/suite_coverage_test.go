@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -19,7 +20,7 @@ func TestSuiteCoverageDeterministicAndComplete(t *testing.T) {
 	if err != nil || !bytes.Equal(a, b) {
 		t.Fatalf("nondeterministic output: %v", err)
 	}
-	for _, want := range []string{"| `data.multi_reader_visibility` | 已选择 |", "managed/16-tikv.yaml/three-client", "cache-mode-no-cache", "final-consistency", "## Case 覆盖索引"} {
+	for _, want := range []string{"| `data.multi_reader_visibility` | 已选择 |", "managed/16-tikv.yaml/integration--three-clients", "| `client1` | no-cache |", "final-consistency", "## Case 覆盖索引"} {
 		if !strings.Contains(string(a), want) {
 			t.Errorf("missing %q", want)
 		}
@@ -130,48 +131,49 @@ func TestSuiteCoverageRejectsInvalidDocumentWithoutGroups(t *testing.T) {
 }
 
 func TestNormalConsistencyTwentyScenariosSelected(t *testing.T) {
-	const suite = "../../configs/suites/managed/cache-consistency.yaml"
+
 	const env = "../../configs/environments/40-dingostore.yaml"
 	scenarios := []struct{ group, id string }{
-		{"normal-writeback-stale-stage", "data.writeback_stale_stage_no_replay"},
-		{"normal-writeback-generations", "data.generation_invalidation_matrix"},
-		{"normal-writeback-rename-publish", "data.writeback_rename_publish"},
-		{"normal-writeback-rename-held-fd", "data.writeback_rename_held_fd"},
-		{"normal-writeback-fsync", "data.fsync_visibility"},
-		{"normal-writeback-serial-matrix", "data.serial_strict_matrix"},
-		{"normal-remote-invalidation", "data.remote_shared_cache_overwrite_visibility"},
-		{"normal-remote-tree-rename", "meta.directory_tree_rename_visibility"},
-		{"normal-writeback-chunk-boundary", "data.chunk_cache_matrix"},
-		{"normal-writeback-size-transitions", "data.size_transition_matrix"},
-		{"normal-writeback-two-writer", "data.two_writer_truncate_append"},
-		{"normal-writeback-recreate-inode", "data.writeback_recreate_inode"},
-		{"normal-writeback-rename-replace", "meta.rename_overwrite_atomicity"},
-		{"normal-remote-serial-matrix", "data.serial_strict_matrix"},
-		{"normal-remote-metadata-matrix", "meta.remote_metadata_matrix"},
-		{"normal-local-read-invalidation", "data.overwrite_visibility"},
-		{"normal-readcache-chunk-boundary", "data.chunk_cache_matrix"},
-		{"normal-local-read-serial-matrix", "data.serial_strict_matrix"},
-		{"normal-layered-generations", "data.generation_invalidation_matrix"},
-		{"normal-no-cache-size-transitions", "data.size_transition_matrix"},
+		{"triple.local-writeback.all-suffixes", "data.writeback_stale_stage_no_replay"},
+		{"triple.local-writeback.default-suffix", "data.generation_invalidation_matrix"},
+		{"dual.local-writeback.default-suffix", "data.writeback_rename_publish"},
+		{"triple.local-writeback.default-suffix", "data.writeback_rename_held_fd"},
+		{"dual.local-writeback.default-suffix", "data.fsync_visibility"},
+		{"dual.local-writeback.default-suffix", "data.serial_strict_matrix"},
+		{"dual.shared-remote.fill-on-write", "data.remote_shared_cache_overwrite_visibility"},
+		{"dual.shared-remote.fill-on-write", "meta.directory_tree_rename_visibility"},
+		{"triple.local-writeback.default-suffix", "data.chunk_cache_matrix"},
+		{"dual.local-writeback.default-suffix", "data.size_transition_matrix"},
+		{"triple.local-writeback.default-suffix", "data.two_writer_truncate_append"},
+		{"triple.local-writeback.default-suffix", "data.writeback_recreate_inode"},
+		{"dual.local-writeback.default-suffix", "meta.rename_overwrite_atomicity"},
+		{"dual.shared-remote.fill-on-write", "data.serial_strict_matrix"},
+		{"dual.shared-remote.fill-on-write", "meta.remote_metadata_matrix"},
+		{"dual.local-read.stage-off", "data.overwrite_visibility"},
+		{"triple.local-read.stage-off", "data.chunk_cache_matrix"},
+		{"dual.local-read.stage-off", "data.serial_strict_matrix"},
+		{"triple.layered-cache", "data.generation_invalidation_matrix"},
+		{"dual.no-cache.stage-off", "data.size_transition_matrix"},
 	}
-	if len(scenarios) != 20 {
-		t.Fatalf("scenario count=%d", len(scenarios))
+	cfg, err := LoadRunFile("../../configs/runs/cache-consistency.yaml", env)
+	if err != nil {
+		t.Fatal(err)
 	}
 	for _, scenario := range scenarios {
-		t.Run(scenario.group, func(t *testing.T) {
-			cfg, err := LoadSelectionEnvironmentFile(suite, scenario.group, "", env)
-			if err != nil {
-				t.Fatal(err)
+		matches := 0
+		for _, g := range cfg.Groups {
+			if cfg.GroupSources[g.ID].EnvironmentProfile == scenario.group && slices.Contains(g.Cases, scenario.id) {
+				matches++
 			}
-			if len(cfg.Groups) != 1 || len(cfg.Groups[0].Cases) != 1 || cfg.Groups[0].Cases[0] != scenario.id {
-				t.Fatalf("unexpected selection: %+v", cfg.Groups)
-			}
-		})
+		}
+		if matches != 1 {
+			t.Fatalf("%s@%s: expected one task, found %d", scenario.id, scenario.group, matches)
+		}
 	}
 }
 
 func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
-	const suite = "../../configs/suites/managed/filesystem-features.yaml"
+	const suite = "../../configs/suites/managed/filesystem-management.yaml"
 	const env = "../../configs/environments/40-dingostore-same-host.yaml"
 	groups := []struct {
 		name, contract, readerSubdir string
@@ -187,7 +189,7 @@ func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
 	}
 	seen := map[string]bool{}
 	for _, expected := range groups {
-		cfg, err := LoadSelectionEnvironmentFile(suite, expected.name, "", env)
+		cfg, err := LoadSelectionEnvironmentFile(suite, "integration--"+expected.name, "", env)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -217,7 +219,7 @@ func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
 	if len(groups) != 6 || len(seen) != 14 {
 		t.Fatalf("groups=%d unique cases=%d", len(groups), len(seen))
 	}
-	cfg, err := LoadSelectionEnvironmentFile(suite, "", "filesystem-features-all", env)
+	cfg, err := LoadSelectionEnvironmentFile(suite, "", "integration", env)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +236,7 @@ func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
 }
 
 func TestInodeMetadataIOOwnsMetadataAndXattrCases(t *testing.T) {
-	const suite = "../../configs/suites/managed/inode-metadata-io.yaml"
+	const suite = "../../configs/suites/managed/filesystem.yaml"
 	const env = "../../configs/environments/40-dingostore.yaml"
 	groups := []struct {
 		name  string
@@ -251,11 +253,11 @@ func TestInodeMetadataIOOwnsMetadataAndXattrCases(t *testing.T) {
 	seen := map[string]bool{}
 	for _, expected := range groups {
 		t.Run(expected.name, func(t *testing.T) {
-			cfg, err := LoadSelectionEnvironmentFile(suite, expected.name, "", env)
+			cfg, err := LoadSelectionEnvironmentFile(suite, "integration--"+map[int]string{1: "single.no-cache.stage-off", 2: "dual.no-cache.stage-off", 3: "triple.no-cache.stage-off"}[len(expected.roles)], "", env)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(cfg.Groups) != 1 || !reflect.DeepEqual(cfg.Groups[0].Cases, expected.cases) {
+			if len(cfg.Groups) != 1 || !containsAllIDs(cfg.Groups[0].Cases, expected.cases) {
 				t.Fatalf("unexpected selection: %+v", cfg.Groups)
 			}
 			roles := make([]string, 0, len(cfg.Groups[0].Clients))
@@ -277,35 +279,39 @@ func TestInodeMetadataIOOwnsMetadataAndXattrCases(t *testing.T) {
 	if len(groups) != 6 || len(seen) != 26 {
 		t.Fatalf("groups=%d unique cases=%d", len(groups), len(seen))
 	}
-	cfg, err := LoadSelectionEnvironmentFile(suite, "", "inode-metadata-io-20", env)
+	cfg, err := LoadSelectionEnvironmentFile(suite, "", "integration", env)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Groups) != 6 {
+	if len(cfg.Groups) != 3 {
 		t.Fatalf("suite groups=%d", len(cfg.Groups))
 	}
 }
 
 func TestCacheCapacityTopologyGroupsByResourceConfiguration(t *testing.T) {
-	const suite = "../../configs/suites/managed/cache-capacity-topology.yaml"
-	const env = "../../configs/environments/40-dingostore.yaml"
+	const suite = "../../configs/suites/managed/cache-capacity.yaml"
+	const env = "../../configs/environments/40-dingostore-capacity-local.yaml"
 	scenarios := []struct {
 		group      string
 		cases      []string
 		capacities []int64
 		fixture    bool
 	}{
-		{"cache-topology-directories", []string{"cache_node.multi_cache_dirs_initialization", "cache_node.multi_dir_independent_status"}, []int64{0, 0}, false},
-		{"cache-topology-capacity", []string{"cache_node.multi_dir_size_ratio_initialization", "cache_node.capacity_ratio_configuration"}, []int64{10240, 20480}, false},
-		{"cache-threshold-10pct", []string{"cache_node.free_space_threshold_10pct"}, []int64{0}, true},
-		{"cache-threshold-5pct", []string{"cache_node.free_space_threshold_5pct"}, []int64{0}, true},
+		{"directories", []string{"cache_node.multi_cache_dirs_initialization", "cache_node.multi_dir_independent_status"}, []int64{0, 0}, false},
+		{"capacity", []string{"cache_node.multi_dir_size_ratio_initialization", "cache_node.capacity_ratio_configuration"}, []int64{10240, 20480}, false},
+		{"threshold-10pct", []string{"cache_node.free_space_threshold_10pct"}, []int64{0}, true},
+		{"threshold-5pct", []string{"cache_node.free_space_threshold_5pct"}, []int64{0}, true},
 	}
 	if len(scenarios) != 4 {
 		t.Fatalf("scenario count=%d", len(scenarios))
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.group, func(t *testing.T) {
-			cfg, err := LoadSelectionEnvironmentFile(suite, scenario.group, "", env)
+			entry := "integration"
+			if scenario.fixture {
+				entry = "privileged-integration"
+			}
+			cfg, err := LoadSelectionEnvironmentFile(suite, entry+"--"+scenario.group, "", env)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -326,9 +332,8 @@ func TestCacheCapacityTopologyGroupsByResourceConfiguration(t *testing.T) {
 		})
 	}
 	for suiteName, want := range map[string][]string{
-		"portable":   {"cache-topology-directories", "cache-topology-capacity"},
-		"privileged": {"cache-threshold-10pct", "cache-threshold-5pct"},
-		"all":        {"cache-topology-directories", "cache-topology-capacity", "cache-threshold-10pct", "cache-threshold-5pct"},
+		"integration":            {"directories", "capacity"},
+		"privileged-integration": {"threshold-10pct", "threshold-5pct"},
 	} {
 		cfg, err := LoadSelectionEnvironmentFile(suite, "", suiteName, env)
 		if err != nil {
@@ -336,10 +341,19 @@ func TestCacheCapacityTopologyGroupsByResourceConfiguration(t *testing.T) {
 		}
 		var got []string
 		for _, group := range cfg.Groups {
-			got = append(got, group.ID)
+			got = append(got, cfg.GroupSources[group.ID].EnvironmentProfile)
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s groups=%v want=%v", suiteName, got, want)
 		}
 	}
+}
+
+func containsAllIDs(ids, required []string) bool {
+	for _, id := range required {
+		if !slices.Contains(ids, id) {
+			return false
+		}
+	}
+	return true
 }

@@ -1,0 +1,8 @@
+version: 1
+environment_profiles:
+  writer-reader:
+    clients:
+      client1:
+        profile: cache-mode-no-cache-stage-off
+      client2:
+        profile: cache-mode-no-cache-stage-off

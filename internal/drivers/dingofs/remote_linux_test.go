@@ -123,7 +123,7 @@ func TestRemoteOwnedStartReadyFailureStopAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.ClientBaseConfig = base
-	c := environment.ClientSpec{Role: "client1", Host: "host", RemoteHelper: "/helper", Profile: "test:local-read-on"}
+	c := environment.ClientSpec{OverrideFlags: map[string]string{"secret_key": "client-roundtrip", "enable_cache": "false"}, Role: "client1", Host: "host", RemoteHelper: "/helper", Profile: "test:local-read-on"}
 	d := &Driver{Helper: bin}
 	for _, session := range []string{"first", "second"} {
 		g.SessionID = session
@@ -133,6 +133,10 @@ func TestRemoteOwnedStartReadyFailureStopAndRestart(t *testing.T) {
 		}
 		if r.BaseConfig == nil || r.ConfigFile == nil || r.BaseConfig.Path != base {
 			t.Fatal("remote configuration evidence lost", r)
+		}
+		raw, e := os.ReadFile(r.ConfigFile.Path)
+		if e != nil || !strings.Contains(string(raw), "--secret_key=client-roundtrip\n") || !strings.Contains(string(raw), "--enable_cache=true\n") {
+			t.Fatal("remote override or profile precedence wrong", e)
 		}
 		if r.Host != "host" || r.PID == 0 || r.StartToken == "" {
 			t.Fatalf("missing remote identity: %+v", r)

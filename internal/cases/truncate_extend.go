@@ -18,6 +18,15 @@ const truncateExtendFinalSize = 8 << 20
 // 最后删除文件并检查读端不可见。
 // 判定：任何必需观察超出窗口仍错误为 FAIL；执行或传输错误为 ERROR。
 func TruncateExtendZeroFill(ctx context.Context, c *CaseContext) error {
+	return truncateExtendZeroFillPhases(ctx, c, directDataPhases(ctx))
+}
+
+func truncateExtendZeroFillPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("写入并核对原文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMutation == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, truncate client, metadata client and checks are required")
 	}
@@ -50,6 +59,10 @@ func TruncateExtendZeroFill(ctx context.Context, c *CaseContext) error {
 		return err
 	}
 
+	ctx, phaseErr = begin("扩展文件并验证零填充")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	truncated, err := c.WriterMutation.Truncate(ctx, c.paramString("filename", "payload"), int64(finalSize))
 	mutationDone = time.Now()
 	if err = operation("writer extend", truncated, err); err != nil {
@@ -88,6 +101,10 @@ func TruncateExtendZeroFill(ctx context.Context, c *CaseContext) error {
 		c.Checks.Content("reader-extended-zero-fill", expected[initialSize:], tail),
 	); err != nil {
 		return fmt.Errorf("reader extension did not converge: %w", err)
+	}
+	ctx, phaseErr = begin("删除并验证读端路径消失")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	removed, err := c.Client.Remove(ctx, c.paramString("filename", "payload"))
 	mutationDone = time.Now()

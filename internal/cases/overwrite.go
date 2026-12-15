@@ -7,7 +7,7 @@ import "context"
 // 判定：两版的写入字节数、读取长度和完整内容均正确，删除后文件不存在；
 // 本用例不判定读取经过哪个缓存层。
 func Overwrite(ctx context.Context, c *CaseContext) error {
-	for _, generation := range []uint64{1, 2} {
+	for _, generation := range []int{1, 2} {
 		if err := roundtrip(ctx, c, generation); err != nil {
 			return err
 		}

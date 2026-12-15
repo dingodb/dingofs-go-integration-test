@@ -12,6 +12,10 @@ import (
 // RemountPersistence verifies the same fsynced bytes before and after the
 // Managed group restarts its client processes and mounts.
 func RemountPersistence(ctx context.Context, c *CaseContext) error {
+	ctx, phaseErr := recoveryPhase(ctx, c, 0)
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterSync == nil || c.Checks == nil || c.Remount == nil {
 		return fmt.Errorf("managed remount case dependencies are required")
 	}
@@ -43,6 +47,10 @@ func RemountPersistence(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Bool("writer-closed", true, true); err != nil {
 		return err
 	}
+	ctx, phaseErr = recoveryPhase(ctx, c, 1)
+	if phaseErr != nil {
+		return phaseErr
+	}
 	actual, result, elapsed, err := waitContent(ctx, c.Reader, c.paramString("filename", "payload"), data, window, closedAt, c.ConsistencyContract, "before-remount", c.Observations)
 	if err != nil {
 		return err
@@ -50,12 +58,20 @@ func RemountPersistence(ctx context.Context, c *CaseContext) error {
 	if err = errors.Join(c.Checks.Duration("baseline-converged", window, elapsed), c.Checks.Length("baseline-length", int64(len(data)), int64(len(actual))), c.Checks.Content("baseline-content", data, actual)); err != nil {
 		return fmt.Errorf("baseline reader mismatch (errno=%d): %w", result.Errno, err)
 	}
+	ctx, phaseErr = recoveryPhase(ctx, c, 2)
+	if phaseErr != nil {
+		return phaseErr
+	}
 	reader, changed, err := c.Remount(ctx, data)
 	if err != nil {
 		return fmt.Errorf("managed group remount: %w", err)
 	}
 	if err = c.Checks.Bool("client-restarted", true, changed); err != nil {
 		return err
+	}
+	ctx, phaseErr = recoveryPhase(ctx, c, 3)
+	if phaseErr != nil {
+		return phaseErr
 	}
 	if reader == nil {
 		return fmt.Errorf("remount omitted reader")

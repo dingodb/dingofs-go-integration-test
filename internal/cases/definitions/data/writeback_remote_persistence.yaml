@@ -1,14 +1,15 @@
-version: 1
+version: 2
 id: data.writeback_remote_persistence
+fresh_client_session: true
 name: writeback 上传完成后全新缓存重挂载
 description: writer fsync 后等待本地 stage 块清零，再停止两端客户端；新 writer 使用全新缓存目录，独立 reader 校验完整内容。
 category: data-consistency
 run_level: regression
-tags: [multi-client, writeback, stage, remount, persistence]
 parameters: {filename: payload, version_size: 4MiB}
 design: {lifecycle: managed, writer_cache: fresh, stage_wait: 2m}
 steps:
   - id: publish
+    operation: 同步写入并关闭文件
     boundary: fsync-and-close-returned
     description: 写入完整 version_size 字节，执行 fsync，关闭写端 FD。
     checks:
@@ -17,6 +18,7 @@ steps:
       - expect: 写端成功释放已同步的数据文件句柄。
         id: writer-closed
   - id: baseline
+    operation: 读端核验重挂载前基线
     after: publish
     description: 从写端关闭文件成功返回开始计时。原挂载的读端在 10 秒边界核对完整读取长度和内容。
     checks:
@@ -27,6 +29,7 @@ steps:
       - expect: 原挂载上读得的整文件内容等于写端同步的数据。
         id: baseline-content
   - id: upload-drain
+    operation: 等待上传排空并以新缓存重启
     after: baseline
     boundary: stage-blocks-zero
     description: 等待 writer 的 stage 块指标连续两次为零，之后受控重启两端客户端并使用全新缓存目录。
@@ -34,6 +37,7 @@ steps:
       - expect: 本组受控重启完成，重挂载回调确认客户端已替换。
         id: client-restarted
   - id: verify
+    operation: 读端核验重挂载后的内容
     after: upload-drain
     description: 重挂载完成并取得新读端后重新计时。到达 10 秒边界时，新读端打开原文件，核对完整长度和内容。
     checks:
@@ -43,6 +47,3 @@ steps:
         id: remount-length
       - expect: 新挂载读端读得的全部字节等于重启前同步的数据。
         id: remount-content
-limitations:
-  - stage 清零依赖客户端上传器仅在对象存储写入成功后删除 stage 的实现。
-  - 不覆盖断电、进程崩溃或对象存储后续丢失。

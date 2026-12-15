@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: data.unlink_recreate_visibility
 name: 删除后同路径重建可见性
 description: 读端先读到 v1，再确认原路径消失，写端随后才在同一路径创建等长但内容不同的 v2。每次写入或删除成功后，在各自的 10 秒边界核验。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr, dentry-namespace]
-tags: [multi-client, cache-invalidation, unlink, recreate]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: publish-v1
+    operation: 写入并观察原版本
     description: 写端创建 v1，读端核对 version_size 字节的长度及完整内容。
     checks:
       - expect: v1：实际写入字节数等于提交的全部数据长度。
@@ -20,6 +19,7 @@ steps:
       - expect: v1：读端整文件内容与写入的预期版本一致。
         id: reader-content/v1
   - id: delete-v1
+    operation: 删除并观察旧路径消失
     description: 写端删除 v1。读端在边界确认原路径不存在后，写端才能重建。
     checks:
       - expect: v1：删除成功后到达 10 秒边界时，读端查不到原路径。
@@ -27,6 +27,7 @@ steps:
       - expect: v1：读端检查原路径，结果为不存在。
         id: reader-deleted/v1
   - id: recreate-v2
+    operation: 重建路径并读取新版
     description: 写端在原路径创建 v2。读端在边界须读到 version_size 字节，完整内容须与 v2 一致。
     checks:
       - expect: v2：实际写入字节数等于提交的全部数据长度。
@@ -38,10 +39,10 @@ steps:
       - expect: v2：读端整文件内容与写入的预期版本一致。
         id: reader-content/v2
   - id: cleanup
+    operation: 删除重建的文件
     description: 写端删除 v2，读端在边界确认原路径再次消失。
     checks:
       - expect: 清理重建版本后到达 10 秒边界时，读端查不到该路径。
         id: reader-cleanup-converged
       - expect: 读端确认重建版本的路径已不存在。
         id: reader-cleaned
-limitations: [不覆盖并发 unlink/create、跨节点或故障恢复。]

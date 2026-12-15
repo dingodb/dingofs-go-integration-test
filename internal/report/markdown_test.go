@@ -146,6 +146,23 @@ func TestMarkdownShowsObservedAttachedTarget(t *testing.T) {
 	}
 }
 
+func TestMarkdownShowsManagedConfigSources(t *testing.T) {
+	var r Report
+	err := json.Unmarshal([]byte(`{"client_configs":[{"group_id":"writer-reader","role":"client1","host":"node40","status":"generated",
+		"base_config":{"path":"/etc/client-base.conf","sha256":"base-digest","flags":{"log_level":"INFO","cache_dir":"/old"}},
+		"snapshot":{"path":"/run/client.conf","sha256":"run-digest","flags":{"log_level":"INFO","cache_dir":"/run/cache"}},
+		"config_overrides":["cache_dir"]}]}`), &r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := RenderMarkdown(r)
+	for _, want := range []string{"node40", "/etc/client-base.conf", "base-digest", "/run/client.conf", "run-digest", `log\_level=INFO`, "/old", "/run/cache"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("missing %q in client configuration report: %s", want, view)
+		}
+	}
+}
+
 func TestResourcePoliciesAreIntentNotObservedSuccess(t *testing.T) {
 	r := Report{Groups: []GroupResult{{GroupID: "blocked", State: "Quarantined", ResourcePolicies: []ResourcePolicy{{Kind: "客户端", Name: "client1", Source: "本次创建", Target: "/tmp/a|b", Scope: "group", Cleanup: "状态不明时保留"}}}}}
 	text := RenderMarkdown(r)

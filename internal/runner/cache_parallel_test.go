@@ -60,7 +60,7 @@ func TestPureCachePilotOverlapsIndependentGroupsAndClosesEveryCase(t *testing.T)
 	if err := os.WriteFile(configPath, body, 0600); err != nil {
 		t.Fatal(err)
 	}
-	opts := Options{ConfigPath: configPath, EnvironmentPath: filepath.Join(root, "environment.yaml"), SuiteName: "pilot", Timeout: 10 * time.Second}
+	opts := Options{AllowProcessFault: true, ConfigPath: configPath, EnvironmentPath: filepath.Join(root, "environment.yaml"), SuiteName: "pilot", Timeout: 10 * time.Second}
 	r, err := e.Run(context.Background(), opts)
 	if !<-gate {
 		t.Fatal("independent cache preparations did not overlap")

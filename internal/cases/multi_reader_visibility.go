@@ -13,6 +13,15 @@ import (
 
 // MultiReaderVisibility publishes once and verifies every independent reader.
 func MultiReaderVisibility(ctx context.Context, c *CaseContext) error {
+	return multiReaderVisibilityPhases(ctx, c, directDataPhases(ctx))
+}
+
+func multiReaderVisibilityPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("发布供多个读端读取的文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Checks == nil || c.Clients["client1"] == nil {
 		return fmt.Errorf("writer, readers and checks required")
 	}
@@ -47,6 +56,10 @@ func MultiReaderVisibility(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Length("write-complete", int64(len(payload)), result.Bytes); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("并发核对独立读端")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	var expected, actual []byte
 	var failures []error

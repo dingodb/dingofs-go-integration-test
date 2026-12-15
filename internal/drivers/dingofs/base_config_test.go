@@ -3,6 +3,7 @@ package dingofs
 import (
 	"context"
 	"dingofs-test/internal/environment"
+	"dingofs-test/internal/executor"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -17,12 +18,12 @@ func TestBaseConfigMergeAndRedactedEvidence(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	data := []byte("--enable_cache=true\n--cache_dir=/old/cache\n--daemonize=true\n--vfs_dummy_server_port=54321\n--custom_timeout=42\n--secret_key=super-secret\n--vfs_data_writeback_suffix=\n")
-	r, e = MergeBaseConfig(r, "/etc/client.conf", data)
+	data := []byte("--enable_cache=true\n--cache_dir=/old/cache\n--cache_size_mb=102400\n--daemonize=true\n--vfs_dummy_server_port=54321\n--custom_timeout=42\n--secret_key=super-secret\n--vfs_data_writeback_suffix=\n")
+	r, e = MergeBaseConfig(r, "/etc/client.conf", data, map[string]string{"cache_size_mb": "20480", "custom_timeout": "43"})
 	if e != nil {
 		t.Fatal(e)
 	}
-	if r.Flags["enable_cache"] != "false" || r.Flags["cache_dir"] != "/tmp/c" || r.Flags["daemonize"] != "false" || r.Flags["vfs_dummy_server_port"] != "12345" || r.Flags["custom_timeout"] != "42" || r.Flags["secret_key"] != "super-secret" {
+	if r.Flags["enable_cache"] != "false" || r.Flags["cache_dir"] != "/tmp/c" || r.Flags["daemonize"] != "false" || r.Flags["vfs_dummy_server_port"] != "12345" || r.Flags["custom_timeout"] != "43" || r.Flags["cache_size_mb"] != "20480" || r.Flags["secret_key"] != "super-secret" {
 		t.Fatal("merge precedence wrong")
 	}
 	if r.BaseConfig == nil || len(r.BaseConfig.SHA256) != 64 || len(r.Overrides) != 4 {
@@ -36,7 +37,7 @@ func TestBaseConfigMergeAndRedactedEvidence(t *testing.T) {
 	if e != nil || strings.Contains(string(report), "super-secret") {
 		t.Fatal("secret leaked in report", e)
 	}
-	if string(data) != "--enable_cache=true\n--cache_dir=/old/cache\n--daemonize=true\n--vfs_dummy_server_port=54321\n--custom_timeout=42\n--secret_key=super-secret\n--vfs_data_writeback_suffix=\n" {
+	if string(data) != "--enable_cache=true\n--cache_dir=/old/cache\n--cache_size_mb=102400\n--daemonize=true\n--vfs_dummy_server_port=54321\n--custom_timeout=42\n--secret_key=super-secret\n--vfs_data_writeback_suffix=\n" {
 		t.Fatal("base changed")
 	}
 	for _, flag := range []string{"--mds_addrs=other:6700", "--fsname=other", "--mountpoint=/other", "--vfs_dummy_server_port=12345"} {
@@ -108,5 +109,16 @@ func TestDynamicPortPlanOverridesBaseWithoutAllocating(t *testing.T) {
 	}
 	if _, e = (&Driver{}).Start(context.Background(), g, c); e == nil || !strings.Contains(e.Error(), "unallocated") {
 		t.Fatalf("unresolved runtime port accepted: %v", e)
+	}
+}
+
+func TestMissingClientBaseConfigNamesRoleAndPath(t *testing.T) {
+	root := t.TempDir()
+	base := filepath.Join(root, "missing.conf")
+	g := environment.GroupSpec{Filesystem: "fs", ClientBinary: "/client", ClientBaseConfig: base, MDS: []string{"localhost:6700"}, Profiles: map[string]environment.ProfileSpec{"p": {CacheStore: "none"}}}
+	c := environment.ClientSpec{Role: "client1", Profile: "p"}
+	_, err := RenderWithBase(context.Background(), "", executor.RemoteEndpoint{}, g, c, RuntimePaths{Mount: "/mount", CacheDir: "/cache", LogDir: "/log", ConfigPath: "/client.conf"}, "fixture")
+	if err == nil || !strings.Contains(err.Error(), base) || !strings.Contains(err.Error(), c.Role) {
+		t.Fatalf("missing base_config error should identify the file and client: %v", err)
 	}
 }

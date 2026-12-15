@@ -2,9 +2,11 @@
 package acceptance
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"dingofs-test/internal/cases"
+	"dingofs-test/internal/config"
+	"dingofs-test/internal/evidence"
+	results "dingofs-test/internal/report"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -106,11 +108,6 @@ type rankedGroup struct {
 	risk  bool
 }
 
-type formalDocument struct {
-	Version int       `yaml:"version"`
-	Groups  yaml.Node `yaml:"groups"`
-}
-
 func Build(root string) (Ledger, error) {
 	evidence, issues, err := scanReports(root)
 	if err != nil {
@@ -134,7 +131,7 @@ func Build(root string) (Ledger, error) {
 		}
 		definition := Definition{ID: testCase.ID, Name: testCase.Definition.Name, Version: testCase.Definition.Version, SHA256: testCase.DefinitionDigest, ContractSHA256: testCase.ContractDigest}
 		status, reason := classify(definition, evidence[testCase.ID])
-		row := CaseRow{Definition: definition, Status: status, GapReason: reason, Risk: riskReasons(testCase.ID, testCase.Definition.Tags), FormalGroups: byCase[testCase.ID], Evidence: evidence[testCase.ID]}
+		row := CaseRow{Definition: definition, Status: status, GapReason: reason, Risk: riskReasons(testCase.ID, cases.QueryTags(testCase.Definition)), FormalGroups: byCase[testCase.ID], Evidence: evidence[testCase.ID]}
 		sort.Slice(row.FormalGroups, func(i, j int) bool {
 			if row.FormalGroups[i].Source != row.FormalGroups[j].Source {
 				return row.FormalGroups[i].Source < row.FormalGroups[j].Source
@@ -167,7 +164,7 @@ func Build(root string) (Ledger, error) {
 }
 
 func isAcceptanceCase(testCase cases.Case) bool {
-	for _, tag := range testCase.Definition.Tags {
+	for _, tag := range cases.QueryTags(testCase.Definition) {
 		if tag == "diagnostic" {
 			return false
 		}
@@ -176,29 +173,31 @@ func isAcceptanceCase(testCase cases.Case) bool {
 }
 
 func loadFormalGroups(root string) ([]FormalGroup, error) {
-	paths, err := filepath.Glob(filepath.Join(root, "configs", "suites", "*", "*.yaml"))
+	paths, err := config.FormalSuiteFiles(root)
 	if err != nil {
 		return nil, err
 	}
 	sort.Strings(paths)
 	out := []FormalGroup{}
 	for _, path := range paths {
-		raw, err := os.ReadFile(path)
+		doc, err := readSuiteTree(path, filepath.Join(root, config.FormalSuiteEnvironment(path)))
 		if err != nil {
 			return nil, err
 		}
-		var doc formalDocument
-		if err = yaml.Unmarshal(raw, &doc); err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
+		var formal struct {
+			Groups yaml.Node `yaml:"groups"`
+		}
+		if err := doc.Decode(&formal); err != nil {
+			return nil, err
 		}
 		rel, _ := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
-		for i := 0; i+1 < len(doc.Groups.Content); i += 2 {
-			name := doc.Groups.Content[i].Value
+		for i := 0; i+1 < len(formal.Groups.Content); i += 2 {
+			name := formal.Groups.Content[i].Value
 			var view struct {
 				Cases []string `yaml:"cases"`
 			}
-			node := doc.Groups.Content[i+1]
+			node := formal.Groups.Content[i+1]
 			if err = node.Decode(&view); err != nil {
 				return nil, err
 			}
@@ -318,18 +317,6 @@ func rankedLess(a, b []rankedGroup) bool {
 	return len(a) > len(b)
 }
 
-func environmentForSuite(source string) string {
-	name := "40-dingostore.yaml"
-	if strings.Contains(filepath.ToSlash(source), "/attached/") {
-		name = "16-tikv.yaml"
-	} else if filepath.Base(source) == "16-tikv.yaml" {
-		name = "16-tikv-managed.yaml"
-	} else if filepath.Base(source) == "filesystem-features.yaml" {
-		name = "40-dingostore-same-host.yaml"
-	}
-	return filepath.ToSlash(filepath.Join("configs", "environments", name))
-}
-
 func WriteArtifacts(root, out string, ledger Ledger, limit int) error {
 	return writeArtifacts(root, out, ledger, limit, "")
 }
@@ -355,7 +342,7 @@ func writeArtifacts(root, out string, ledger Ledger, limit int, program string) 
 	if err = os.MkdirAll(out, 0755); err != nil {
 		return err
 	}
-	batch, err := renderBatch(root, out, source, groups)
+	batch, err := renderBatch(root, source, groups)
 	if err != nil {
 		return err
 	}
@@ -375,7 +362,7 @@ func writeArtifacts(root, out string, ledger Ledger, limit int, program string) 
 		return err
 	}
 	batchHash := sha256.Sum256(batch)
-	p := Provenance{CatalogSHA256: fmt.Sprintf("%x", catalogHash), ReportSetSHA256: reportHash, SourceTreeSHA256: treeHash, BatchSHA256: fmt.Sprintf("%x", batchHash), BatchSource: source, EnvironmentPath: environmentForSuite(source), BatchGroupCount: len(groups)}
+	p := Provenance{CatalogSHA256: fmt.Sprintf("%x", catalogHash), ReportSetSHA256: reportHash, SourceTreeSHA256: treeHash, BatchSHA256: fmt.Sprintf("%x", batchHash), BatchSource: source, EnvironmentPath: config.FormalSuiteEnvironment(source), BatchGroupCount: len(groups)}
 	if program != "" {
 		raw, e := os.ReadFile(program)
 		if e != nil {
@@ -397,79 +384,111 @@ func writeArtifacts(root, out string, ledger Ledger, limit int, program string) 
 	return nil
 }
 
-func renderBatch(root, out, source string, selected []string) ([]byte, error) {
-	path := filepath.Join(root, filepath.FromSlash(source))
+func readSuiteTree(path, environment string) (*yaml.Node, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
 	var node yaml.Node
-	if err = yaml.Unmarshal(raw, &node); err != nil {
+	if err := yaml.Unmarshal(raw, &node); err != nil {
 		return nil, err
 	}
-	if len(node.Content) == 0 {
-		return nil, fmt.Errorf("empty suite %s", source)
+	if len(node.Content) != 1 {
+		return nil, fmt.Errorf("empty suite %s", path)
 	}
-	doc := node.Content[0]
-	selectedSet := map[string]bool{}
-	for _, id := range selected {
-		selectedSet[id] = true
+	root := node.Content[0]
+	var header struct {
+		Version int `yaml:"version"`
 	}
-	for i := 0; i+1 < len(doc.Content); i += 2 {
-		key, val := doc.Content[i], doc.Content[i+1]
-		switch key.Value {
-		case "groups":
-			filtered := []*yaml.Node{}
-			for j := 0; j+1 < len(val.Content); j += 2 {
-				if selectedSet[val.Content[j].Value] {
-					filtered = append(filtered, val.Content[j], val.Content[j+1])
+	if err := root.Decode(&header); err != nil {
+		return nil, err
+	}
+	if _, err := config.ExpandSuiteRuns(root, path); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if header.Version == 4 {
+		resolved, err := config.ValidateFile(path, environment)
+		if err != nil {
+			return nil, err
+		}
+		for i := 0; i < len(root.Content); i += 2 {
+			if root.Content[i].Value != "groups" {
+				continue
+			}
+			groups := root.Content[i+1]
+			for j := 0; j < len(groups.Content); j += 2 {
+				g := groups.Content[j+1]
+				for k := 0; k < len(g.Content); k += 2 {
+					if g.Content[k].Value == "cases" {
+						if err := g.Content[k+1].Encode(resolved.Required[groups.Content[j].Value]); err != nil {
+							return nil, err
+						}
+					}
 				}
 			}
-			val.Content = filtered
-		case "suites":
-			val.Kind = yaml.MappingNode
-			val.Content = []*yaml.Node{{Kind: yaml.ScalarNode, Value: "batch-01"}, {Kind: yaml.MappingNode, Content: []*yaml.Node{{Kind: yaml.ScalarNode, Value: "groups"}, {Kind: yaml.SequenceNode}}}}
-			seq := val.Content[1].Content[1]
-			for _, id := range selected {
-				seq.Content = append(seq.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: id})
-			}
+		}
+	}
+	return root, nil
+}
+
+// Embed the validated source mappings so an exported batch can move outside the repository.
+func inlineSharedProfiles(path string, doc *yaml.Node) error {
+	var inline *yaml.Node
+	refIndex := -1
+	for i := 0; i < len(doc.Content); i += 2 {
+		switch doc.Content[i].Value {
+		case "profiles":
+			inline = doc.Content[i+1]
 		case "profile_files":
-			for _, p := range val.Content {
-				resolved := filepath.Clean(filepath.Join(filepath.Dir(path), p.Value))
-				rel, e := filepath.Rel(out, resolved)
-				if e != nil {
-					return nil, e
-				}
-				p.Value = filepath.ToSlash(rel)
+			refIndex = i
+		}
+	}
+	if refIndex < 0 {
+		return nil
+	}
+	var refs []string
+	if err := doc.Content[refIndex+1].Decode(&refs); err != nil {
+		return err
+	}
+	if inline == nil {
+		inline = &yaml.Node{Kind: yaml.MappingNode}
+		doc.Content[refIndex].Value = "profiles"
+		doc.Content[refIndex+1] = inline
+	} else {
+		doc.Content = append(doc.Content[:refIndex], doc.Content[refIndex+2:]...)
+	}
+	seen := map[string]bool{}
+	for i := 0; i < len(inline.Content); i += 2 {
+		seen[inline.Content[i].Value] = true
+	}
+	for _, ref := range refs {
+		raw, err := config.ReadProfileFile(path, ref)
+		if err != nil {
+			return err
+		}
+		var shared struct {
+			Profiles yaml.Node `yaml:"profiles"`
+		}
+		if err := yaml.Unmarshal(raw, &shared); err != nil {
+			return err
+		}
+		for i := 0; i < len(shared.Profiles.Content); i += 2 {
+			name := shared.Profiles.Content[i].Value
+			if seen[name] {
+				return fmt.Errorf("duplicate profile %q in %s", name, path)
 			}
+			seen[name] = true
 		}
+		inline.Content = append(inline.Content, shared.Profiles.Content...)
 	}
-	// Some source files have no suites key.
-	hasSuites := false
-	for i := 0; i+1 < len(doc.Content); i += 2 {
-		hasSuites = hasSuites || doc.Content[i].Value == "suites"
-	}
-	if !hasSuites {
-		seq := &yaml.Node{Kind: yaml.SequenceNode}
-		for _, id := range selected {
-			seq.Content = append(seq.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: id})
-		}
-		doc.Content = append(doc.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "suites"}, &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{{Kind: yaml.ScalarNode, Value: "batch-01"}, {Kind: yaml.MappingNode, Content: []*yaml.Node{{Kind: yaml.ScalarNode, Value: "groups"}, seq}}}})
-	}
-	var b bytes.Buffer
-	enc := yaml.NewEncoder(&b)
-	enc.SetIndent(2)
-	if err = enc.Encode(&node); err != nil {
-		return nil, err
-	}
-	return b.Bytes(), enc.Close()
+	return nil
 }
 
 func renderMarkdown(l Ledger, source string, groups []string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 40 集群 %d 用例验收账本\n\n当前定义覆盖：**%d = %d PASS + %d FAIL + %d INCONCLUSIVE + %d 未执行**。其中仅旧版本证据 %d，从未执行/无有效证据 %d。\n\n", l.Summary.Total, l.Summary.Total, l.Summary.Pass, l.Summary.Fail, l.Summary.Inconclusive, l.Summary.Unexecuted, l.Summary.OldVersionOnly, l.Summary.NeverExecuted)
-	b.WriteString("> 当前证据要求用例 ID、定义版本和定义 SHA-256 全部匹配。报告没有可靠执行时间，因此多个当前结果按 FAIL > INCONCLUSIVE > PASS 保守聚合。历史报告未记录统一程序哈希，当前 PASS 不能单独证明完整当前源码基线。\n\n")
-	fmt.Fprintf(&b, "## 第一批补验\n\n来源：`%s`；Group 数：%d；执行环境：`%s`。执行前必须构建并记录程序 SHA-256，持有 cluster40 environment lock；任一失败后停止该批并完成资源清理审计。\n\n", source, len(groups), environmentForSuite(source))
+	b.WriteString("> 当前证据须匹配用例 ID 和定义版本。有执行契约摘要的用例按契约 SHA-256 匹配，其他用例按定义 SHA-256 匹配。两者均须提供原始定义摘要。缺少契约摘要的迁移前报告，仅当原始定义摘要和当前执行契约均命中冻结迁移记录时可复用。报告没有可靠执行时间，因此多个当前结果按 FAIL > INCONCLUSIVE > PASS 保守聚合。历史报告未记录统一程序哈希，当前 PASS 不能单独证明完整当前源码基线。\n\n")
+	fmt.Fprintf(&b, "## 第一批补验\n\n来源：`%s`；Group 数：%d；执行环境：`%s`。执行前必须构建并记录程序 SHA-256，持有 cluster40 environment lock；任一失败后停止该批并完成资源清理审计。\n\n", source, len(groups), config.FormalSuiteEnvironment(source))
 	for _, g := range groups {
 		fmt.Fprintf(&b, "- `%s`\n", g)
 	}
@@ -547,14 +566,15 @@ func sourceTreeHash(root string) (string, error) {
 			return e
 		}
 		if d.IsDir() {
-			if d.Name() == ".git" || d.Name() == ".superpowers" || d.Name() == "output" {
+			if d.Name() == ".git" || d.Name() == ".superpowers" || d.Name() == "output" || d.Name() == ".archive" {
 				return filepath.SkipDir
 			}
 			return nil
 		}
 		rel, _ := filepath.Rel(root, path)
 		slash := filepath.ToSlash(rel)
-		if strings.HasSuffix(slash, ".go") || slash == "go.mod" || slash == "go.sum" || strings.HasPrefix(slash, "internal/cases/definitions/") || strings.HasPrefix(slash, "configs/suites/") || strings.HasPrefix(slash, "profiles/") {
+		embeddedReport := strings.HasPrefix(slash, "internal/report/") && strings.HasSuffix(slash, ".tmpl")
+		if embeddedReport || strings.HasSuffix(slash, ".go") || slash == "go.mod" || slash == "go.sum" || strings.HasPrefix(slash, "internal/cases/definitions/") || strings.HasPrefix(slash, "configs/suites/") || strings.HasPrefix(slash, "configs/profiles/") {
 			paths = append(paths, path)
 		}
 		return nil
@@ -623,6 +643,7 @@ func (d Definition) matches(e Evidence) bool {
 }
 
 type rawReport struct {
+	SchemaVersion     int    `json:"SchemaVersion"`
 	RunID             string `json:"RunID"`
 	EnvironmentSource struct {
 		Path string `json:"path"`
@@ -676,6 +697,33 @@ func scanReports(root string) (map[string][]Evidence, []ScanIssue, error) {
 		}
 		if !reportLooksCluster40(filepath.ToSlash(rel), report, raw) {
 			continue
+		}
+		if report.SchemaVersion >= 3 {
+			// Current archives contain the full step ledger and ownership records.
+			// Keep older reports under their existing migration rules.
+			var r results.Report
+			if err := json.Unmarshal(raw, &r); err != nil || len(r.Cases) != len(report.Cases) {
+				issues = append(issues, ScanIssue{Path: filepath.ToSlash(rel), Error: "invalid structured execution evidence"})
+				continue
+			}
+			released := evidence.Released(r, r.RunEnvironment)
+			for i, c := range r.Cases {
+				if c.Status != results.Pass {
+					continue
+				}
+				tc, ok := cases.Lookup(c.ID)
+				if !ok || c.CaseContractSHA256 != tc.ContractDigest {
+					continue
+				}
+				problem := evidence.Verdict(r, c)
+				if problem == nil && (!released || r.FinishedAt.IsZero() || r.Cancelled) {
+					problem = fmt.Errorf("incomplete run or unverified release")
+				}
+				if problem != nil {
+					report.Cases[i].Status = string(results.Inconclusive)
+					issues = append(issues, ScanIssue{Path: filepath.ToSlash(rel), Error: fmt.Sprintf("%s/%s: %v", c.GroupID, c.ID, problem)})
+				}
+			}
 		}
 		for _, item := range report.Cases {
 			if strings.TrimSpace(item.ID) == "" {

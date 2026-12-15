@@ -21,20 +21,61 @@ import (
 )
 
 type PlanItem struct {
-	SlotID                         string `json:",omitempty"`
+	SelectionSources               []environment.GroupSource `json:"selection_sources,omitempty"`
+	ClientProfiles                 map[string]string         `json:"client_profiles,omitempty"`
+	CaseConcurrency                *casePolicy               `json:"case_concurrency,omitempty"`
+	Suite                          string                    `json:"suite,omitempty"`
+	EnvironmentProfile             string                    `json:"environment_profile,omitempty"`
+	SlotID                         string                    `json:",omitempty"`
 	GroupID, CaseID, Applicability string
 	Missing                        []string
-	Name                           string `json:",omitempty"`
-	Description                    string `json:",omitempty"`
+	Name                           string                 `json:",omitempty"`
+	Description                    string                 `json:",omitempty"`
+	DefinitionVersion              int                    `json:"definition_version,omitempty"`
+	Parameters                     map[string]string      `json:"parameters,omitempty"`
+	Steps                          []cases.StepDefinition `json:"steps,omitempty"`
 }
 type GroupResourcePlan struct {
+	ClientProfiles   map[string]string         `json:"client_profiles,omitempty"`
 	ResourcePolicies []report.ResourcePolicy   `json:"resource_policies,omitempty"`
 	GroupID          string                    `json:"group_id"`
 	SlotID           string                    `json:"slot_id,omitempty"`
 	Scheduling       report.SchedulingEvidence `json:"scheduling"`
 }
 
+func groupUsesDiskFixture(g environment.GroupSpec) bool {
+	for _, resource := range g.CacheResources {
+		if resource.Request.DiskLayout.Fixture {
+			return true
+		}
+	}
+	return false
+}
+
+// Check every eligible slot before acquiring a lease or allocating resources.
+func usesDiskFixture(cfg environment.Config) bool {
+	cfg.Groups, _ = runnableGroups(cfg.Groups)
+	for _, task := range makeGroupTasks(cfg) {
+		for _, candidate := range task.Candidates {
+			if groupUsesDiskFixture(candidate.Spec) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 type PlanReport struct {
+	UsesDiskFixture   bool                   `json:"uses_disk_fixture,omitempty"`
+	EffectiveTimeout  time.Duration          `json:"-"`
+	SelectionDigest   string                 `json:"-"`
+	Sources           []report.ProfileSource `json:"-"`
+	StrictCoverage    bool                   `json:"strict_coverage,omitempty"`
+	ProcessFaultCases []string               `json:"process_fault_cases,omitempty"`
+
+	SuiteFilters               *report.SuiteFilters               `json:"suite_filters,omitempty"`
+	DryRun                     *DryRunSummary                     `json:"dry_run,omitempty"`
+	BatchPlans                 []BatchPlan                        `json:"batch_plans,omitempty"`
 	GroupSources               map[string]environment.GroupSource `json:"group_sources,omitempty"`
 	FilesystemControlRequested bool                               `json:"filesystem_control_requested"`
 	GroupResources             []GroupResourcePlan                `json:"group_resources,omitempty"`
@@ -192,6 +233,7 @@ func Plan(ctx context.Context, options Options) (PlanReport, error) {
 }
 
 func (engine Engine) Plan(ctx context.Context, options Options) (result PlanReport, planErr error) {
+	result.StrictCoverage = options.StrictCoverage
 	result.FilesystemControlRequested = options.AllowFilesystemControl
 	o, err := defaults(options)
 	if err != nil {
@@ -199,15 +241,31 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 		return result, err
 	}
 	cfg, err := configuration(o)
+	if err == nil {
+		err = resolveSelection(&cfg, o)
+	}
 	result.GroupSources = cfg.GroupSources
+	result.EffectiveTimeout = effectiveTimeout(o.Timeout, cfg.Timeout)
+	result.SelectionDigest = cfg.SelectionDigest
+	result.Sources = append([]report.ProfileSource{cfg.SuiteSource, cfg.EnvironmentSource}, cfg.ProfileSources...)
 	if err != nil {
 		result.Errors = []string{err.Error()}
 		return result, err
 	}
 	result.Jobs, result.GroupJobs = cfg.Jobs, cfg.GroupJobs
-	for _, task := range makeGroupTasks(cfg) {
+	activeCfg := cfg
+	var skipped []environment.GroupSpec
+	activeCfg.Groups, skipped = runnableGroups(cfg.Groups)
+	for _, task := range makeGroupTasks(activeCfg) {
 		for _, candidate := range task.Candidates {
-			result.GroupResources = append(result.GroupResources, GroupResourcePlan{GroupID: candidate.Spec.ID, SlotID: candidate.Spec.SlotID, Scheduling: candidate.scheduling(nil), ResourcePolicies: resourcePolicies(candidate.Spec)})
+			result.UsesDiskFixture = result.UsesDiskFixture || groupUsesDiskFixture(candidate.Spec)
+			profiles := make(map[string]string, len(candidate.Spec.Clients))
+			for _, client := range candidate.Spec.Clients {
+				if client.Profile != "" {
+					profiles[client.Role] = client.Profile
+				}
+			}
+			result.GroupResources = append(result.GroupResources, GroupResourcePlan{ClientProfiles: profiles, GroupID: candidate.Spec.ID, SlotID: candidate.Spec.SlotID, Scheduling: candidate.scheduling(nil), ResourcePolicies: resourcePolicies(candidate.Spec)})
 		}
 	}
 	if result.Jobs == 0 {
@@ -218,6 +276,51 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	}
 	result.SuiteName = cfg.SuiteName
 	result.SelectionScope, result.SelectedGroup = selectionScope(o)
+	result.SuiteFilters = o.selectedSuiteFilters()
+	result.UpgradeRequested = o.Upgrade
+	result.ProcessFaultCases = processFaultCases(cfg)
+	gaps := missingSuiteCoverage(cfg, o.StrictCoverage)
+	if o.DryRun || len(gaps) > 0 {
+		err := fillDryRun(ctx, cfg, o.Describe, &result)
+		if len(gaps) > 0 {
+			result.DryRun.UnmetRequiredSelections += len(gaps)
+			result.Errors = append(result.Errors, gaps...)
+			err = errors.Join(err, errors.New(strings.Join(gaps, "\n")))
+		}
+		return result, err
+	}
+	for _, g := range cfg.Groups {
+		for _, e := range cfg.ProfileExclusions[g.ID] {
+			result.Items = append(result.Items, exclusionPlanItem(cfg, g, e, o.Describe))
+		}
+	}
+	for _, g := range skipped {
+		for _, id := range g.Cases {
+			c, _ := cases.Lookup(id)
+			item := setupPlanItem(cfg, g, id, "SKIP")
+			item.Missing = applicability.Missing(c, g)
+			if o.Describe {
+				item.describe()
+			}
+			result.Items = append(result.Items, item)
+		}
+		for _, id := range missingRequired(cfg, g) {
+			item := setupPlanItem(cfg, g, id, "MISSING")
+			item.Missing = []string{"required case not selected"}
+			if o.Describe {
+				item.describe()
+			}
+			result.Items = append(result.Items, item)
+			result.Errors = append(result.Errors, fmt.Sprintf("group %s required case %s not selected", g.ID, id))
+		}
+	}
+	cfg = activeCfg
+	if len(cfg.Groups) == 0 {
+		if len(result.Errors) > 0 {
+			return result, errors.New(strings.Join(result.Errors, ", "))
+		}
+		return result, nil
+	}
 	o.Timeout = effectiveTimeout(o.Timeout, cfg.Timeout)
 	lease, err := acquireEnvironment(ctx, cfg, o, ID(), "plan", "")
 	if err != nil {
@@ -242,7 +345,6 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	ctx, cancel := context.WithTimeout(ctx, o.Timeout)
 	defer cancel()
 	var preparationErr error
-	result.UpgradeRequested = o.Upgrade
 	if cfg.Preparation != nil {
 		e, err := preparation.Execute(ctx, *cfg.Preparation, false)
 		result.Preparation = &e
@@ -256,13 +358,14 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	if o.Upgrade || preparationErr != nil {
 		for _, g := range planCandidates(cfg) {
 			for _, id := range g.Cases {
-				item := PlanItem{SlotID: g.SlotID, GroupID: g.ID, CaseID: id, Applicability: "PENDING_UPGRADE", Missing: []string{"post-upgrade client preparation has not been checked"}}
+				item := setupPlanItem(cfg, g, id, "PENDING_UPGRADE")
+				item.Missing = []string{"post-upgrade client preparation has not been checked"}
 				if preparationErr != nil {
 					item.Applicability = "BLOCKED"
 					item.Missing = []string{preparationErr.Error()}
 				}
 				if o.Describe {
-					item.Name, item.Description = caseSummary(id)
+					item.describe()
 				}
 				result.Items = append(result.Items, item)
 			}
@@ -270,6 +373,9 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 		return result, preparationErr
 	}
 	var all []error
+	for _, problem := range result.Errors {
+		all = append(all, errors.New(problem))
+	}
 	for _, g := range planCandidates(cfg) {
 		var problem error
 		if applicability.GroupRunnable(g) {
@@ -327,7 +433,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 						e = dingofs.ValidateTemplate(evidence.Template, rendered)
 					}
 					problem = errors.Join(problem, e)
-					if e == nil && rendered.BaseConfig != nil {
+					if e == nil && (rendered.BaseConfig != nil || len(c.OverrideFlags) > 0) {
 						planned, _ := json.Marshal(rendered)
 						result.ClientConfigs = append(result.ClientConfigs, report.ClientConfigEvidence{GroupID: g.ID, SlotID: g.SlotID, Role: c.Role, Host: c.Host, Status: "planned", Planned: planned})
 					}
@@ -360,9 +466,9 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 			}
 		}
 		for _, id := range g.Cases {
-			item := PlanItem{SlotID: g.SlotID, GroupID: g.ID, CaseID: id, Applicability: "READY"}
+			item := setupPlanItem(cfg, g, id, "READY")
 			if o.Describe {
-				item.Name, item.Description = caseSummary(id)
+				item.describe()
 			}
 			if problem != nil {
 				item.Applicability = "BLOCKED"
@@ -376,9 +482,10 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 			result.Items = append(result.Items, item)
 		}
 		for _, id := range missingRequired(cfg, g) {
-			item := PlanItem{SlotID: g.SlotID, GroupID: g.ID, CaseID: id, Applicability: "MISSING", Missing: []string{"required case not selected"}}
+			item := setupPlanItem(cfg, g, id, "MISSING")
+			item.Missing = []string{"required case not selected"}
 			if o.Describe {
-				item.Name, item.Description = caseSummary(id)
+				item.describe()
 			}
 			result.Items = append(result.Items, item)
 			missing := fmt.Errorf("group %s required case %s not selected", g.ID, id)
@@ -394,12 +501,61 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	return result, errors.Join(all...)
 }
 
-func caseSummary(id string) (string, string) {
-	testCase, ok := cases.Lookup(id)
-	if !ok {
-		return "", ""
+func runnableGroups(groups []environment.GroupSpec) (active, skipped []environment.GroupSpec) {
+	for _, g := range groups {
+		if applicability.GroupRunnable(g) {
+			active = append(active, g)
+		} else {
+			skipped = append(skipped, g)
+		}
 	}
-	return testCase.Definition.Name, strings.Join(strings.Fields(testCase.Definition.Description), " ")
+	return active, skipped
+}
+
+func exclusionPlanItem(cfg environment.Config, g environment.GroupSpec, e environment.ProfileExclusion, describe bool) PlanItem {
+	item := setupPlanItem(cfg, g, e.CaseID, "SKIP")
+	item.Missing = []string{e.Reason}
+	if len(e.Sources) > 0 {
+		item.SelectionSources = e.Sources
+		item.Suite, item.EnvironmentProfile = e.Sources[0].Suite, e.Sources[0].EnvironmentProfile
+	}
+	if describe {
+		item.describe()
+	}
+	return item
+}
+
+func setupPlanItem(cfg environment.Config, g environment.GroupSpec, id, status string) PlanItem {
+	sources := cfg.CaseSources(g.ID, id)
+	var source environment.GroupSource
+	if len(sources) > 0 {
+		source = sources[0]
+	}
+	item := PlanItem{SelectionSources: sources, Suite: source.Suite, EnvironmentProfile: source.EnvironmentProfile, SlotID: g.SlotID, GroupID: g.ID, CaseID: id, Applicability: status}
+	if source.EnvironmentProfile != "" {
+		item.ClientProfiles = make(map[string]string, len(g.Clients))
+		for _, client := range g.Clients {
+			if client.Profile != "" {
+				item.ClientProfiles[client.Role] = client.Profile
+			}
+		}
+	}
+	if c, ok := cases.Lookup(id); ok {
+		policy := policyFor(c)
+		item.CaseConcurrency = &policy
+	}
+	return item
+}
+
+func (p *PlanItem) describe() {
+	if testCase, ok := cases.Lookup(p.CaseID); ok {
+		d := testCase.Definition
+		p.Name = d.Name
+		p.Description = strings.Join(strings.Fields(d.Description), " ")
+		p.DefinitionVersion = d.Version
+		p.Parameters = d.Parameters
+		p.Steps = d.Steps
+	}
 }
 
 func missingRequired(cfg environment.Config, g environment.GroupSpec) []string {

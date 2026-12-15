@@ -87,60 +87,54 @@ func strictCTOPlan(seed uint64, kind string, contexts ...*CaseContext) (ctoMutat
 	return p, nil
 }
 
-func strictCTOMutation(kind string) Handler {
-	return func(ctx context.Context, c *CaseContext) error {
-		if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.WriterCTOMutation == nil || c.ReaderCTO == nil || c.ReaderBoundary == nil || c.Checks == nil {
-			return fmt.Errorf("strict CTO mutation requires writer, reader, metadata, publication and boundary clients")
-		}
-		if c.ConsistencyContract != "close-to-open" && c.ConsistencyContract != "final-consistency" {
-			return fmt.Errorf("strict CTO mutation requires close-to-open contract")
-		}
-		window, e := visibilityWindow(c.ConsistencyWindow)
-		if e != nil {
-			return e
-		}
-		plan, e := strictCTOPlan(c.Seed, kind, c)
-		if e != nil {
-			return e
-		}
-		for i, data := range plan.versions {
-			phase := fmt.Sprintf("v%d", i+1)
-			hash := sha256.Sum256(data)
-			digest := hex.EncodeToString(hash[:])
-			size := int64(len(data))
-			var result executor.OpResult
-			if i == 0 {
-				result, e = c.Client.WriteFile(ctx, c.paramString("filename", "payload"), data)
-			} else {
-				result, e = c.WriterCTOMutation.PublishMutation(ctx, c.paramString("filename", "payload"), plan.mutations[i-1])
-			}
-			published := time.Now()
-			if e = operation("writer publish "+phase, result, e); e != nil {
-				return e
-			}
-			expectedBytes := size
-			if i > 0 {
-				expectedBytes = int64(len(plan.mutations[i-1].Data))
-			}
-			if e = c.Checks.Length("publish-bytes/"+phase, expectedBytes, result.Bytes); e != nil {
-				return e
-			}
-			meta, stat, e := c.WriterMetadata.Stat(ctx, c.paramString("filename", "payload"))
-			if e = operation("writer stat "+phase, stat, e); e != nil {
-				return e
-			}
-			if e = c.Checks.Length("writer-size/"+phase, size, meta.Size); e != nil {
-				return e
-			}
-			if meta.ModTimeUnixNano <= 0 {
-				return fmt.Errorf("writer mtime unavailable for %s", phase)
-			}
-			if e = observeStrictCTO(ctx, c, phase, digest, size, meta.ModTimeUnixNano, published, window); e != nil {
-				return e
-			}
-		}
-		return nil
+// publishCTOVersion publishes one generation and observes it at the original boundary.
+func publishCTOVersion(ctx context.Context, c *CaseContext, plan ctoMutationPlan, i int) error {
+	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.WriterCTOMutation == nil || c.ReaderCTO == nil || c.ReaderBoundary == nil || c.Checks == nil {
+		return fmt.Errorf("strict CTO mutation requires writer, reader, metadata, publication and boundary clients")
 	}
+	if c.ConsistencyContract != "close-to-open" && c.ConsistencyContract != "final-consistency" {
+		return fmt.Errorf("strict CTO mutation requires close-to-open contract")
+	}
+	window, e := visibilityWindow(c.ConsistencyWindow)
+	if e != nil {
+		return e
+	}
+	data := plan.versions[i]
+	phase := fmt.Sprintf("v%d", i+1)
+	hash := sha256.Sum256(data)
+	digest := hex.EncodeToString(hash[:])
+	size := int64(len(data))
+	var result executor.OpResult
+	if i == 0 {
+		result, e = c.Client.WriteFile(ctx, c.paramString("filename", "payload"), data)
+	} else {
+		result, e = c.WriterCTOMutation.PublishMutation(ctx, c.paramString("filename", "payload"), plan.mutations[i-1])
+	}
+	published := time.Now()
+	if e = operation("writer publish "+phase, result, e); e != nil {
+		return e
+	}
+	expectedBytes := size
+	if i > 0 {
+		expectedBytes = int64(len(plan.mutations[i-1].Data))
+	}
+	if e = c.Checks.Length("publish-bytes/"+phase, expectedBytes, result.Bytes); e != nil {
+		return e
+	}
+	meta, stat, e := c.WriterMetadata.Stat(ctx, c.paramString("filename", "payload"))
+	if e = operation("writer stat "+phase, stat, e); e != nil {
+		return e
+	}
+	if e = c.Checks.Length("writer-size/"+phase, size, meta.Size); e != nil {
+		return e
+	}
+	if meta.ModTimeUnixNano <= 0 {
+		return fmt.Errorf("writer mtime unavailable for %s", phase)
+	}
+	if e = observeStrictCTO(ctx, c, phase, digest, size, meta.ModTimeUnixNano, published, window); e != nil {
+		return e
+	}
+	return nil
 }
 
 func observeStrictCTO(ctx context.Context, c *CaseContext, phase, digest string, size, mtime int64, start time.Time, window time.Duration) error {

@@ -1,0 +1,48 @@
+# Runner 测试夹具，分别调度双客户端的数据和元数据可见性用例，比较串行与并行执行。
+version: 4
+profiles:
+  pilot-no-cache:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+environment_profiles:
+  data:
+    clients:
+      client1:
+        profile: pilot-no-cache
+      client2:
+        profile: pilot-no-cache
+    consistency_contract: final-consistency
+    consistency_window: 10s
+  metadata:
+    clients:
+      client1:
+        profile: pilot-no-cache
+      client2:
+        profile: pilot-no-cache
+    consistency_contract: final-consistency
+    consistency_window: 10s
+suites:
+  pilot:
+    run_on_profiles: all
+    cases:
+    - id: data.append_visibility
+      run_on_profiles: [data]
+    - id: data.overwrite_visibility
+      run_on_profiles: [data]
+    - id: data.truncate_visibility
+      run_on_profiles: [data]
+    - id: meta.single_dir_create_visibility
+      run_on_profiles: [metadata]
+    - id: meta.rename_visibility
+      run_on_profiles: [metadata]
+    - id: meta.rename_recreate_old_visibility
+      run_on_profiles: [metadata]
+run:
+  seed: 1
+  timeout: 10m
+  jobs: 1
+  group_jobs: 2

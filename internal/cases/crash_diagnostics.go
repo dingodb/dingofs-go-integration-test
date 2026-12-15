@@ -41,6 +41,10 @@ func openUnsyncedCrashDiagnostic(ctx context.Context, c *CaseContext) error {
 }
 
 func runCrashDiagnostic(ctx context.Context, c *CaseContext, boundary string) error {
+	ctx, phaseErr := recoveryPhase(ctx, c, 0)
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Checks == nil || c.Diagnostic == nil || c.PrepareRecovery == nil || c.Remount == nil || boundary == "open-unsynced" && c.WriterUnsynced == nil {
 		return fmt.Errorf("managed crash diagnostic dependencies required")
 	}
@@ -64,6 +68,10 @@ func runCrashDiagnostic(ctx context.Context, c *CaseContext, boundary string) er
 	if err = c.Checks.Bool("ownership-prepared", true, true); err != nil {
 		return err
 	}
+	ctx, phaseErr = recoveryPhase(ctx, c, 1)
+	if phaseErr != nil {
+		return phaseErr
+	}
 	var written executor.OpResult
 	if boundary == "open-unsynced" {
 		written, err = c.WriterUnsynced.WriteFileOpen(ctx, c.paramString("filename", "payload"), data)
@@ -76,6 +84,10 @@ func runCrashDiagnostic(ctx context.Context, c *CaseContext, boundary string) er
 	if err = c.Checks.Length("writes-acknowledged", int64(len(data)), written.Bytes); err != nil {
 		return err
 	}
+	ctx, phaseErr = recoveryPhase(ctx, c, 2)
+	if phaseErr != nil {
+		return phaseErr
+	}
 	// No release, stat, read, or payload fsync is allowed before this callback.
 	reader, replaced, err := c.Remount(ctx, data)
 	if err != nil {
@@ -83,6 +95,10 @@ func runCrashDiagnostic(ctx context.Context, c *CaseContext, boundary string) er
 	}
 	if err = c.Checks.Bool("client-restarted", true, replaced); err != nil {
 		return err
+	}
+	ctx, phaseErr = recoveryPhase(ctx, c, 3)
+	if phaseErr != nil {
+		return phaseErr
 	}
 	cto, ok := reader.(CTOReader)
 	metadata, metaOK := reader.(MetadataClient)

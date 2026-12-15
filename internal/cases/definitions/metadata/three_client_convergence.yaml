@@ -1,19 +1,30 @@
-version: 1
+version: 2
 id: metadata.three_client_convergence
 name: 三客户端目录身份收敛
 description: 写端创建三个文件并逐项记录 inode 和大小。从创建完成起计时，两个独立读端在 10 秒边界分别核对目录名称，并以写端记录为基准核验每个文件的身份和大小。
 category: metadata-consistency
 run_level: regression
-tags: [three-client, readdir, inode]
-parameters: {}
 steps:
-  - id: observe
-    description: client2 和 client3 分别列目录，均须恰好包含 alpha、beta、gamma。两端分别对每个名称执行 stat，所得 inode 和大小须各自与写端记录的同名文件匹配。
+  - id: baseline
+    actor: client1
+    operation: 建立写端目录身份基准
+    description: client1 创建三个文件并记录普通文件的不同 inode 和预期长度。
+    checks:
+      - expect: 全部三个写端文件的身份和长度正确。
+        id: baseline
+  - id: list
+    after: baseline
+    operation: 核验两个读端的目录项
+    description: client2、client3 在发布窗口后分别列出目录并与写端名称集合比较。
     checks:
       - expect: 对应读端列出的文件名集合与写端创建的集合完全一致。
         id: reader1-set
       - expect: 对应读端列出的文件名集合与写端创建的集合完全一致。
         id: reader2-set
+  - id: verify
+    after: list
+    operation: 比对三个客户端的文件身份
+    description: client2、client3 分别读取各文件的 inode、类型和长度，与 client1 基准比较。
+    checks:
       - expect: 两个读端观察到的每个文件的 inode 和大小均与写端一致。
         id: identity-convergence
-limitations: [覆盖文件创建后的目录、inode 和大小可见性。]

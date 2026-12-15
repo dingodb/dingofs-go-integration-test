@@ -1,0 +1,73 @@
+# 环境组合迁移对照。先按 文件名#Suite 查找例外，再使用文件内的映射。只用于迁移校验。
+client-cache.yaml:
+  no-cache: single.no-cache.stage-on
+  local-disk-cache-cto: single.local-read.stage-on
+  local-disk-cache-writeback: single.local-writeback.all-suffixes
+  local-stage-remote-fill-false-cto: single.local-stage-shared-remote.fill-on-read
+  local-stage-remote-fill-false-writeback: single.local-stage-shared-remote.writeback-fill-off
+  local-stage-remote-fill-true-cto: single.local-stage-shared-remote.fill-on-write
+  local-stage-remote-fill-true-writeback: single.local-stage-shared-remote.writeback-fill-on
+  remote-only-fill-false-cto: single.shared-remote.fill-on-read
+  remote-only-fill-false-writeback: single.shared-remote.writeback-fill-off
+  remote-only-fill-true-cto: single.shared-remote.fill-on-write
+  remote-only-fill-true-writeback: single.shared-remote.writeback-fill-on
+  local-remote-cache: single.layered-cache
+cache-integration.yaml:
+  fill: single.isolated-remote.fill-on-write
+  lazy: single.isolated-remote.fill-on-read
+  writeback: single.isolated-remote.writeback
+  fault-pair: dual.isolated-remote.fill-on-write
+  remote-metadata: dual.isolated-remote.fill-on-write
+consistency.yaml:
+  pair-no-cache: dual.no-cache.stage-on
+  three-no-cache: triple.no-cache.stage-off
+  reader-dentry-off: dual.no-cache.reader-vfs-dentry-off
+  reader-inode-off: dual.no-cache.reader-vfs-inode-attr-off
+  reader-fuse-off: dual.no-cache.reader-fuse-metadata-off
+  wb-baseline: triple.local-writeback.default-suffix
+  remote-baseline: dual.shared-remote.fill-on-write
+  reader-default: dual.local-writeback.default-suffix
+  wb-fuse: triple.local-writeback.client2-fuse-off
+  wb-vfs: triple.local-writeback.client2-vfs-off
+  wb-both: triple.local-writeback.client2-fuse-vfs-off
+  wb-attr: triple.local-writeback.client2-fuse-attr-off
+  wb-entry: triple.local-writeback.client2-fuse-entry-off
+  wb-readdir: triple.local-writeback.client2-fuse-readdir-off
+  remote-fuse: dual.shared-remote.reader-fuse-off
+  remote-vfs: dual.shared-remote.reader-vfs-off
+  remote-both: dual.shared-remote.reader-fuse-vfs-off
+  remote-fuse-inode: dual.shared-remote.reader-fuse-inode-off
+  remote-fuse-dentry: dual.shared-remote.reader-fuse-dentry-off
+  reader-vfs-dentry-off: dual.local-writeback.reader-vfs-dentry-off
+  reader-vfs-inode-attr-off: dual.local-writeback.reader-vfs-inode-attr-off
+  reader-fuse-attr-off: dual.local-writeback.reader-fuse-attr-off
+  reader-fuse-entry-off: dual.local-writeback.reader-fuse-entry-off
+  reader-fuse-readdir-off: dual.local-writeback.reader-fuse-readdir-off
+  no-cache-stage-off: dual.no-cache.stage-off
+  no-cache: dual.no-cache.stage-on
+  local-read: dual.local-read.stage-off
+  remote-shared: dual.shared-remote.fill-on-write
+  writeback: dual.local-writeback.default-suffix
+  pair-local-read: dual.local-read.stage-off
+  pair-remote-reader: dual.writer-no-cache.reader-shared-remote
+  pair-remote-shared: dual.shared-remote.fill-on-write
+  pair-writeback: dual.local-writeback.default-suffix
+  three-writeback: triple.local-writeback.default-suffix
+  three-local-read: triple.local-read.stage-off
+  three-layered: triple.layered-cache
+consistency.yaml#cache-consistency:
+  pair-no-cache: dual.no-cache.stage-off
+recovery.yaml:
+  stale-stage: triple.local-writeback.writer-rate-limited
+  restart-recovery: dual.local-writeback.writer-backlog
+  no-cache-stage-off: dual.no-cache.stage-off
+  no-cache: dual.no-cache.stage-on
+  local-read: dual.local-read.stage-off
+  remote-shared: dual.shared-remote.fill-on-write
+  writeback: dual.local-writeback.default-suffix
+  three-writeback-all-suffixes: triple.local-writeback.all-suffixes
+  pair-writeback-all-suffixes: dual.local-writeback.all-suffixes
+filesystem.yaml:
+  writer-reader: dual.no-cache.stage-off
+  writer-two-readers: triple.no-cache.stage-off
+  single: single.no-cache.stage-off

@@ -19,6 +19,15 @@ import (
 // publishes a file by rename and verifies namespace, attributes and content.
 // It measures observations after rename returns, not concurrent atomicity.
 func NegativeDentryRenamePublish(ctx context.Context, c *CaseContext) error {
+	return phasesNegativeDentryRenamePublish(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesNegativeDentryRenamePublish(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("查询尚未发布的目标")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, metadata clients and checks are required")
 	}
@@ -40,6 +49,10 @@ func NegativeDentryRenamePublish(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Errno("reader-target-absent", int(syscall.ENOENT), prime.Errno); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("写入暂存文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	data, err := check.Payload(c.Seed, c.paramString("source", "staging"), 1, 0, c.paramSize("version_size", 65536))
 	if err != nil {
 		return err
@@ -58,6 +71,10 @@ func NegativeDentryRenamePublish(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Bool("writer-source-regular", true, !source.IsDir); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("将暂存文件改名发布")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	renamed, err := c.WriterMetadata.Rename(ctx, c.paramString("source", "staging"), c.paramString("destination", "published"))
 	mutationDone := time.Now()
 	if err = operation("writer publish rename", renamed, err); err != nil {
@@ -67,6 +84,10 @@ func NegativeDentryRenamePublish(ctx context.Context, c *CaseContext) error {
 		return err
 	}
 
+	ctx, phaseErr = begin("核验负目录项失效后的文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	var oldExists, exists bool
 	var meta executor.FileMetadata
 	var actual []byte
@@ -160,10 +181,21 @@ func NegativeDentryRenamePublish(ctx context.Context, c *CaseContext) error {
 	); err != nil {
 		return fmt.Errorf("reader publication did not converge: %w", err)
 	}
+	ctx, phaseErr = begin("删除已发布文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	removed, err := c.Client.Remove(ctx, c.paramString("destination", "published"))
 	mutationDone = time.Now()
 	if err = operation("writer published remove", removed, err); err != nil {
 		return err
+	}
+	if err = c.Checks.Errno("delete-complete", 0, removed.Errno); err != nil {
+		return err
+	}
+	ctx, phaseErr = begin("核验已发布路径消失")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	exists, elapsed, err = waitDeleted(ctx, c.Reader, c.paramString("destination", "published"), window, mutationDone, c.ConsistencyContract, "delete", c.Observations)
 	if err != nil {

@@ -33,7 +33,7 @@ func TestRunAnnouncesOutputBeforeLockWait(t *testing.T) {
 	}
 	runID := dirs[0].Name()
 	dir := filepath.Join(output, runID)
-	if !strings.HasPrefix(stderr.String(), "run_id="+runID+" output="+dir+"\nwaiting for environment busy:") {
+	if !strings.HasPrefix(stderr.String(), "run_id="+runID+" output="+dir+"\nrun_name=") || !strings.Contains(stderr.String(), "_busy_fs.smoke_"+runID[:8]+" execution_id="+runID+"\nwaiting for environment busy:") {
 		t.Fatalf("expected run directory before lock wait on stderr, got %q", &stderr)
 	}
 	if !strings.HasPrefix(stdout.String(), "report: "+filepath.Join(dir, "report.json")+"\n") {

@@ -1,0 +1,22 @@
+version: 1
+baseline: cross-client
+environment_profiles:
+  single-client:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    clients:
+      client1: {}
+  cross-client:
+    mode: attached
+    expected_mount:
+      source: DingoFS:dingofs-main-auto
+      root: /
+    test_subdir: dingofs-test-qa
+    cross_host_permissions:
+      directory_mode: '0755'
+      file_mode: '0644'
+    clients:
+      client1: {}
+      client2: {}

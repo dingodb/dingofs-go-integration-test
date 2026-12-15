@@ -171,6 +171,55 @@ func liveSession(t *testing.T) *Session {
 	t.Cleanup(func() { s.Close(context.Background()) })
 	return s
 }
+func TestCleanupMemberRetriesOnlyIsolatedListDeadline(t *testing.T) {
+	deadline := fmt.Errorf("cache member query failed: %w", context.DeadlineExceeded)
+	for _, tc := range []struct {
+		name            string
+		err             error
+		failures, calls int
+		wantErr         bool
+	}{
+		{"recovered", deadline, 3, 4, false},
+		{"bounded", deadline, 10, 5, true},
+		{"mixed", errors.Join(deadline, errors.New("residual command")), 1, 1, true},
+		{"invalid", errors.New("member identity mismatch"), 1, 1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var s Session
+			calls := 0
+			s.query = func(_ context.Context, _ Spec, _ string, global bool) (Snapshot, error) {
+				if !global {
+					t.Fatal("expected global member lookup")
+				}
+				calls++
+				if calls <= tc.failures {
+					return Snapshot{}, tc.err
+				}
+				return Snapshot{Global: true}, nil
+			}
+			_, err := s.cleanupMember(context.Background(), NodeResource{Role: "member1"})
+			if (err != nil) != tc.wantErr || calls != tc.calls || len(s.evidence.Actions) != calls-1 {
+				t.Fatalf("err=%v calls=%d actions=%v", err, calls, s.evidence.Actions)
+			}
+		})
+	}
+}
+
+func TestCleanupMemberStopsOnParentCancellation(t *testing.T) {
+	var s Session
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	calls := 0
+	s.query = func(context.Context, Spec, string, bool) (Snapshot, error) {
+		calls++
+		cancel()
+		return Snapshot{}, context.DeadlineExceeded
+	}
+	if _, err := s.cleanupMember(ctx, NodeResource{Role: "member1"}); err == nil || calls != 1 || len(s.evidence.Actions) != 0 {
+		t.Fatalf("err=%v calls=%d actions=%v", err, calls, s.evidence.Actions)
+	}
+}
+
 func TestCacheSessionPrivateConfigAndLease(t *testing.T) {
 	s := liveSession(t)
 	r := s.Evidence().Resources[0]
@@ -412,6 +461,7 @@ func TestCacheSessionRemoteHelperRoundTrip(t *testing.T) {
 	defer remote.close()
 	o := testSessionOptions(t)
 	o.Pool.Nodes[0].Binary = exe
+	o.Pool.OverrideFlags = map[string]map[string]string{o.Pool.Nodes[0].ID: {"secret_key": "roundtrip"}}
 	r := sessionResources(o, "remote-test")[0]
 	r, e = remote.call(context.Background(), nodeRequest{Op: "probe", Resource: r, MDS: o.MDS, Timeout: 5 * time.Second})
 	if e != nil {
@@ -420,6 +470,10 @@ func TestCacheSessionRemoteHelperRoundTrip(t *testing.T) {
 	r, e = remote.call(context.Background(), nodeRequest{Op: "init", Resource: r, MDS: o.MDS, Timeout: 5 * time.Second})
 	if e != nil {
 		t.Fatal(e)
+	}
+	data, readErr := os.ReadFile(r.ConfigPath)
+	if readErr != nil || !bytes.Contains(data, []byte("--secret_key=roundtrip\n")) {
+		t.Fatal("remote override missing", readErr)
 	}
 	r, e = remote.call(context.Background(), nodeRequest{Op: "start", Resource: r, Timeout: 5 * time.Second})
 	if e != nil {

@@ -1,0 +1,22 @@
+# 仅供报告使用。将本文件复制到 CI 工作目录，填入本次构建的真实信息。
+# 可删除没有数据的字段。不要填写凭据、带签名的 URL 或访问密钥。
+version: 1
+branch: example-branch
+revision: example-revision
+built_at: "2026-01-01T00:00:00Z"
+trigger: manual
+filesystem: example-fs
+storage: example-storage
+components:
+  client: example-client-build
+  mds: example-mds-build
+  cache: example-cache-build
+
+# 默认没有已知问题。启用时将空列表替换为下方格式。示例对应单端缓存矩阵。
+known_issues: []
+#  - case: fs.smoke
+#    environment_profile: no-cache
+#    step: read-v1
+#    check: content/v1
+#    issue: EXAMPLE-1
+#    reason: 读回内容与第一版不一致，待定位。

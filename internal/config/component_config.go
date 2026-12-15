@@ -28,8 +28,8 @@ func validateClientConfigPaths(env *environmentDocument, c clientDocument) error
 			return fmt.Errorf("configuration file requires clean absolute node-local path")
 		}
 	}
-	if env.Mode == "attached" && (env.ClientBaseConfig != "" || c.BaseConfig != "") {
-		return fmt.Errorf("Attached cannot apply base_config")
+	if env.Mode == "attached" && (env.ClientBaseConfig != "" || c.BaseConfig != "" || len(c.Overrides) > 0) {
+		return fmt.Errorf("Attached cannot apply base_config or base_config_overrides")
 	}
 	if env.Mode == "managed" && c.ConfigFile != "" {
 		return fmt.Errorf("Managed uses base_config, not borrowed config_file")

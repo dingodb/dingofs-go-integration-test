@@ -100,6 +100,32 @@ func TestGroupIsolationIsSeparateFromCaseConcurrency(t *testing.T) {
 	}
 }
 
+func TestPaginationIsolationIsVersionedAndPreservesResourceGuards(t *testing.T) {
+	c := mustCase(t, "meta.readdir_pagination_large_dir")
+	g := environment.GroupSpec{Mode: "managed", Cases: []string{c.ID}, Clients: []environment.ClientSpec{
+		{Role: "client1", Profile: "p", PortRange: []int{12000, 12100}},
+	}}
+	if policyFor(c) != metadataLoadPolicy || groupResources(g).Exclusive {
+		t.Fatal("pagination must run alone inside the managed session only")
+	}
+	c.Definition.Version++
+	if policyFor(c) != unreviewedPolicy || groupCaseIsolated(c) {
+		t.Fatal("unreviewed pagination version lost its global barrier")
+	}
+	g.Profiles = map[string]environment.ProfileSpec{"p": {CacheGroup: "shared"}}
+	if !slices.Contains(groupResources(g).Keys, "cache-group:shared") {
+		t.Fatal("cache observations may be polluted by pagination")
+	}
+	g.ConsistencyContract = "close-to-open"
+	if !groupResources(g).Exclusive {
+		t.Fatal("strict timing protection lost")
+	}
+	g.ConsistencyContract, g.Mode = "final-consistency", "attached"
+	if !groupResources(g).Exclusive {
+		t.Fatal("unverified borrowed client allowed to overlap")
+	}
+}
+
 func TestReviewedNamespaceGroupsOverlapOnIndependentClients(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())

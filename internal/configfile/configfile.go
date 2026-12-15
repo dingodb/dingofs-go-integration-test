@@ -34,7 +34,7 @@ var keyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0
 var forbidden = map[string]bool{"conf": true, "config": true, "flagfile": true, "fromenv": true, "tryfromenv": true, "undefok": true}
 var publicKeys = func() map[string]bool {
 	m := make(map[string]bool)
-	for _, k := range strings.Fields("cache_store enable_cache enable_stage cache_group fill_group_cache vfs_data_writeback vfs_data_writeback_suffix vfs_dummy_server_port cache_dir log_dir daemonize fuse_attr_cache_timeout_s fuse_enable_readdir_cache fuse_entry_cache_timeout_s vfs_meta_dentry_cache_ttl_s vfs_meta_inode_attr_ttl_s group_name listen_ip listen_port id") {
+	for _, k := range strings.Fields("cache_store enable_cache enable_stage cache_group fill_group_cache vfs_data_writeback vfs_data_writeback_suffix vfs_dummy_server_port cache_dir log_dir log_level log_v daemonize fuse_attr_cache_timeout_s fuse_enable_readdir_cache fuse_entry_cache_timeout_s vfs_meta_dentry_cache_ttl_s vfs_meta_inode_attr_ttl_s group_name listen_ip listen_port id") {
 		m[k] = true
 	}
 	return m

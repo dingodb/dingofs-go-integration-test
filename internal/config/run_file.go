@@ -2,11 +2,14 @@ package config
 
 import (
 	"crypto/sha256"
+	"dingofs-test/internal/cases"
 	"dingofs-test/internal/environment"
+	"dingofs-test/internal/report"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"time"
 )
 
@@ -15,14 +18,16 @@ type runFileDocument struct {
 	Version    int `yaml:"version"`
 	Selections []struct {
 		Config string `yaml:"config"`
-		Group  string `yaml:"group"`
-		Suite  string `yaml:"suite"`
+
+		Suite string `yaml:"suite"`
 	} `yaml:"selections"`
 	Run struct {
-		Output    string `yaml:"output"`
-		Timeout   string `yaml:"timeout"`
-		Seed      uint64 `yaml:"seed"`
-		GroupJobs int    `yaml:"group_jobs"`
+		Type       string `yaml:"type"`
+		KeepReport bool   `yaml:"keep_report"`
+		Output     string `yaml:"output"`
+		Timeout    string `yaml:"timeout"`
+		Seed       uint64 `yaml:"seed"`
+		GroupJobs  int    `yaml:"group_jobs"`
 	} `yaml:"run"`
 }
 
@@ -43,12 +48,15 @@ func LoadRunFile(path, env string) (environment.Config, error) {
 	if err != nil {
 		return out, err
 	}
-	if d.Version != 1 || len(d.Selections) == 0 || d.Run.Output == "" {
-		return out, fmt.Errorf("run file requires version 1, selections and run.output")
+	if d.Version != 1 || len(d.Selections) == 0 {
+		return out, fmt.Errorf("run file requires version 1 and selections")
 	}
 	timeout, err := time.ParseDuration(d.Run.Timeout)
 	if err != nil || timeout <= 0 {
 		return out, fmt.Errorf("run file requires a positive run.timeout")
+	}
+	if d.Run.Type != "" && !report.ValidRunType(d.Run.Type) {
+		return out, fmt.Errorf("unknown run.type %q", d.Run.Type)
 	}
 	if d.Run.GroupJobs == 0 {
 		d.Run.GroupJobs = 1
@@ -60,9 +68,10 @@ func LoadRunFile(path, env string) (environment.Config, error) {
 		d.Run.Seed = 1
 	}
 	seen := map[string]bool{}
+	reuse := caseReusePolicies(cases.Catalog())
 	for i, selection := range d.Selections {
-		if selection.Config == "" || (selection.Group == "") == (selection.Suite == "") {
-			return out, fmt.Errorf("selection %d requires config and exactly one group or suite", i+1)
+		if selection.Config == "" || selection.Suite == "" {
+			return out, fmt.Errorf("selection %d requires config and a suite", i+1)
 		}
 		p := selection.Config
 		if !filepath.IsAbs(p) {
@@ -75,9 +84,17 @@ func LoadRunFile(path, env string) (environment.Config, error) {
 		if err != nil {
 			return out, err
 		}
-		cfg, err := LoadSelectionEnvironmentFile(p, selection.Group, selection.Suite, env)
+		selectionKey := p + "#" + selection.Suite
+		if seen[selectionKey] {
+			return out, fmt.Errorf("duplicate suite selection %s", selectionKey)
+		}
+		seen[selectionKey] = true
+		cfg, err := LoadSelectionEnvironmentFile(p, "", selection.Suite, env)
 		if err != nil {
 			return out, fmt.Errorf("selection %d: %w", i+1, err)
+		}
+		if cfg.ConfigVersion != 4 {
+			return out, fmt.Errorf("selection %d requires a version 4 suite", i+1)
 		}
 		if i == 0 {
 			out = cfg
@@ -85,35 +102,190 @@ func LoadRunFile(path, env string) (environment.Config, error) {
 			out.Required = map[string][]string{}
 			out.GroupCandidates = map[string][]environment.GroupSpec{}
 			out.GroupSources = map[string]environment.GroupSource{}
+			out.TaskSources = map[string]map[string][]environment.GroupSource{}
+			out.ProfileExclusions = nil
 			out.ProfileSources = nil
 			out.ReservedClientPorts = nil
 		} else if !reflect.DeepEqual(out.EnvironmentSource, cfg.EnvironmentSource) || !reflect.DeepEqual(out.Preparation, cfg.Preparation) || !reflect.DeepEqual(out.CacheGroups, cfg.CacheGroups) || !reflect.DeepEqual(out.CachePools, cfg.CachePools) || out.Jobs != cfg.Jobs {
 			return out, fmt.Errorf("selection %d has incompatible environment, cache inventory, preparation or jobs", i+1)
 		}
+		// A merged report contains all selected suites' evidence.
+		out.KeepReport = out.KeepReport || cfg.KeepReport || d.Run.KeepReport
 		out.ReservedClientPorts = append(out.ReservedClientPorts, cfg.ReservedClientPorts...)
+		out.SuiteSources = append(out.SuiteSources, cfg.SuiteSource)
 		out.ProfileSources = append(out.ProfileSources, cfg.ProfileSources...)
-		for _, g := range cfg.Groups {
-			key := p + "#" + g.ID
-			if seen[key] {
-				return out, fmt.Errorf("duplicate group selection %s", key)
+		mergeSuiteBatches(&out, cfg, selection.Suite, reuse)
+	}
+	out.RunType = d.Run.Type
+	out.SuiteSource = report.NewSource(path, raw)
+	out.SuiteName, out.GroupName = "run-file", ""
+	out.OutputDir, out.Timeout, out.Seed, out.GroupJobs = outputDir(d.Run.Output), timeout, d.Run.Seed, d.Run.GroupJobs
+	return out, nil
+}
+
+// mergeSuiteBatches accepts a fully validated selection.
+func mergeSuiteBatches(out *environment.Config, cfg environment.Config, suite string, reuse batchReusePolicies) {
+	// Preserve explicit session boundaries within a selection. Each pre-existing
+	// batch may accept at most one source session from this selection.
+	available := make([]bool, len(out.Groups))
+	for j := range available {
+		available[j] = true
+	}
+	for _, g := range cfg.Groups {
+		original := g.ID
+		source := cfg.GroupSources[original]
+		source.Source, source.Group, source.Suite = cfg.SuiteSource, original, suite
+		candidates := cfg.GroupCandidates[original]
+		if len(candidates) == 0 {
+			candidates = []environment.GroupSpec{g}
+		}
+		index := -1
+		for j, eligible := range available {
+			// Overlapping suites may select the exact same source session,
+			// including one that owns special resources.
+			previous := out.GroupSources[out.Groups[j].ID]
+			sameSelectionGroup := previous.Source == source.Source && previous.Group == source.Group
+			if eligible && (sameSelectionGroup || reuse.canShare(out.Groups[j], g)) && slices.EqualFunc(out.GroupCandidates[out.Groups[j].ID], candidates, SameBatchEnvironment) {
+				index = j
+				available[j] = false
+				break
 			}
-			seen[key] = true
-			original := g.ID
-			// Hash the canonical source path, not the selection index: adding a
-			// selection does not rename existing groups.
-			id := fmt.Sprintf("%x-%s", sha256.Sum256([]byte(p)), original)
-			out.GroupSources[id] = environment.GroupSource{Source: cfg.SuiteSource, Group: original}
-			g.ID = id
-			out.Groups = append(out.Groups, g)
-			out.Required[id] = cfg.Required[original]
-			for _, candidate := range cfg.GroupCandidates[original] {
-				candidate.ID = id
-				out.GroupCandidates[id] = append(out.GroupCandidates[id], candidate)
+		}
+		if index < 0 {
+			g.ID = fmt.Sprintf("%x-%s", sha256.Sum256([]byte(cfg.SuiteSource.Path+"#"+suite)), original)
+			index = len(out.Groups)
+			batch := g
+			batch.Cases = nil
+			out.Groups = append(out.Groups, batch)
+			out.GroupSources[g.ID] = source
+			out.GroupCandidates[g.ID] = slices.Clone(candidates)
+			out.TaskSources[g.ID] = map[string][]environment.GroupSource{}
+		}
+		batch := &out.Groups[index]
+		out.Required[batch.ID] = appendUnique(out.Required[batch.ID], cfg.Required[original])
+		for _, caseID := range g.Cases {
+			if len(out.TaskSources[batch.ID][caseID]) == 0 {
+				batch.Cases = append(batch.Cases, caseID)
+			}
+			out.TaskSources[batch.ID][caseID] = append(out.TaskSources[batch.ID][caseID], source)
+		}
+		for i := range out.GroupCandidates[batch.ID] {
+			candidate := &out.GroupCandidates[batch.ID][i]
+			candidate.ID, candidate.Cases = batch.ID, batch.Cases
+		}
+		if excluded := cfg.ProfileExclusions[original]; len(excluded) > 0 {
+			if out.ProfileExclusions == nil {
+				out.ProfileExclusions = map[string][]environment.ProfileExclusion{}
+			}
+			out.ProfileExclusions[batch.ID] = mergeProfileExclusions(out.ProfileExclusions[batch.ID], excluded, source)
+		}
+	}
+}
+
+// Preserve independent reasons if two selections exclude the same case.
+func mergeProfileExclusions(existing, incoming []environment.ProfileExclusion, source environment.GroupSource) []environment.ProfileExclusion {
+	type key struct {
+		caseID, reason string
+		required       bool
+	}
+	index := make(map[key]int, len(existing)+len(incoming))
+	for i, e := range existing {
+		index[key{e.CaseID, e.Reason, e.Required}] = i
+	}
+	for _, e := range incoming {
+		k := key{e.CaseID, e.Reason, e.Required}
+		i, exists := index[k]
+		if !exists {
+			i = len(existing)
+			index[k] = i
+			existing = append(existing, environment.ProfileExclusion{CaseID: e.CaseID, Reason: e.Reason, Required: e.Required})
+		}
+		existing[i].Sources = append(existing[i].Sources, source)
+	}
+	return existing
+}
+
+// SameBatchEnvironment compares the resolved physical resources and contract.
+// Use the Go values directly: redacted JSON omits overrides and credentials.
+func SameBatchEnvironment(a, b environment.GroupSpec) bool {
+	normalize := func(g environment.GroupSpec) environment.GroupSpec {
+		g.ID, g.Cases = "", nil
+		used := map[string]environment.ProfileSpec{}
+		g.Clients = slices.Clone(g.Clients)
+		for i, c := range g.Clients {
+			if p, ok := g.Profiles[c.Profile]; ok {
+				// Labels may vary between manifests. The role and its resolved
+				// flags identify the launch. Keep the original label in provenance.
+				used[c.Role] = p
+				g.Clients[i].Profile = ""
+			}
+		}
+		g.Profiles = used
+		return g
+	}
+	return reflect.DeepEqual(normalize(a), normalize(b))
+}
+
+// Classify the immutable catalog once per Run, before visiting the matrix.
+// Unknown or privileged cases keep their own original session.
+type batchReusePolicies struct {
+	ordinary map[string]bool
+	fresh    map[string]bool
+}
+
+func caseReusePolicies(catalog []cases.Case) batchReusePolicies {
+	policies := batchReusePolicies{ordinary: map[string]bool{}, fresh: map[string]bool{}}
+	for _, c := range catalog {
+		e := c.Execution
+		policies.fresh[c.ID] = c.Definition.FreshClientSession
+		ordinary := !c.Definition.FreshClientSession && e.JointMode == "" && len(e.CacheMembers) == 0
+		for _, v := range e.Capabilities {
+			if v != "cache.observe" && v != "client.subdir-mount" {
+				ordinary = false
+				break
+			}
+		}
+		policies.ordinary[c.ID] = ordinary
+	}
+	return policies
+}
+
+func (reuse batchReusePolicies) canShare(a, b environment.GroupSpec) bool {
+	if !SameBatchEnvironment(a, b) {
+		return false
+	}
+	if len(a.Clients) == 0 || a.FilesystemLifecycle != nil && a.FilesystemLifecycle.Mode == "create" {
+		return false
+	}
+	for _, r := range a.CacheResources {
+		if r.Request.Mode == "isolated" {
+			return false
+		}
+	}
+	// A dedicated task selected by two suites still gets one entire session.
+	if len(a.Cases) == 1 && slices.Equal(a.Cases, b.Cases) && reuse.fresh[a.Cases[0]] {
+		return true
+	}
+	for _, group := range []environment.GroupSpec{a, b} {
+		for _, id := range group.Cases {
+			if !reuse.ordinary[id] {
+				return false
 			}
 		}
 	}
-	out.SuiteSource = environment.ProfileSource{Path: path, SHA256: fmt.Sprintf("%x", sha256.Sum256(raw))}
-	out.SuiteName, out.GroupName = "run-file", ""
-	out.OutputDir, out.Timeout, out.Seed, out.GroupJobs = d.Run.Output, timeout, d.Run.Seed, d.Run.GroupJobs
-	return out, nil
+	return true
+}
+
+func appendUnique(dst, src []string) []string {
+	seen := make(map[string]bool, len(dst)+len(src))
+	for _, id := range dst {
+		seen[id] = true
+	}
+	for _, value := range src {
+		if !seen[value] {
+			seen[value] = true
+			dst = append(dst, value)
+		}
+	}
+	return dst
 }

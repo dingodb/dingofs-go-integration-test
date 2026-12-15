@@ -1,0 +1,13 @@
+# 功能说明 · 依次选择双端基础可见性与缓存一致性的冒烟用例，覆盖无缓存、本地读、共享远程和写回。
+# 需要两个受控客户端和已绑定的 shared 缓存组。串行使用批次，不注入进程故障。
+version: 1
+selections:
+  - config: ../suites/managed/consistency.yaml
+    suite: smoke
+  - config: ../suites/managed/consistency.yaml
+    suite: cache-smoke
+run:
+  type: smoke
+  timeout: 30m
+  seed: 1
+  group_jobs: 1

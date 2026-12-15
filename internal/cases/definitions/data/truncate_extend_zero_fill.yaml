@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: data.truncate_extend_zero_fill
 name: 跨客户端扩展零填充
 description: 写端扩展已有文件。读端在基线写入、扩展和删除各自成功后的 10 秒边界核验，扩展后须保留原前缀，新增区域的每个字节须为零。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr]
-tags: [multi-client, truncate, zero-fill]
 parameters: {filename: payload, initial_size: 1MiB, extended_size: 8MiB}
 steps:
   - id: baseline
+    operation: 写入并核对原文件
     description: 写端写入 initial_size 字节。读端在基线边界核对读取长度和完整内容。
     checks:
       - expect: 实际写入字节数等于提交的全部数据长度。
@@ -20,6 +19,7 @@ steps:
       - expect: 读端读取的全部初始字节与写端负载相同。
         id: reader-baseline-content
   - id: extend
+    operation: 扩展文件并验证零填充
     description: 写端将文件扩展至 extended_size 字节。读端在边界完整读取并执行 stat，读取长度和文件大小均须为 extended_size 字节。前 initial_size 字节须与原内容一致，其余字节须全部为零。
     checks:
       - expect: 写端扩展到 extended_size 字节的操作返回 errno 0。
@@ -37,10 +37,10 @@ steps:
       - expect: 从原 EOF 到扩展后 EOF 的全部新增字节均为零。
         id: reader-extended-zero-fill
   - id: cleanup
+    operation: 删除并验证读端路径消失
     description: 读端在删除后的边界确认原路径已消失。
     checks:
       - expect: 删除成功后到达 10 秒边界时，读端查不到原路径。
         id: reader-delete-converged
       - expect: 读端检查原路径，结果为不存在。
         id: reader-deleted
-limitations: [不覆盖稀疏块分配或扩展期间的并发读取。]

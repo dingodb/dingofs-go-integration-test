@@ -1,17 +1,17 @@
-version: 1
+version: 2
 id: data.close_to_open_chunk_visibility
-name: 10-second final consistency chunk publication
-description: Warm previous content, perform real in-place chunk, verify reader open at the 10-second boundary after close-only and fsync+close. 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+name: 跨块定位覆盖后重新打开的跨客户端可见性
+description: 在同一路径上先写入基线，再分别以关闭、fsync 后关闭的方式发布两次跨块定位覆盖操作的结果。读端在每次关闭成功后满 10 秒时重新打开文件，核对该版本。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr]
-tags: [multi-client, final-consistency, chunk, fsync, metadata]
 parameters: {filename: payload, version_sizes: "67174400,67174400,67174400"}
 design: {final_consistency_boundary: 10s}
 steps:
   - id: v1
+    operation: 写入基线并核验
+    generation: 1
     boundary: close-returned
-    description: Publish generation 1, then verify the boundary fresh-open full-file digest before stat, exact length, mtime and EOF; validate the final state at 10 seconds. Intermediate mismatches do not fail.
+    description: client1 写入基线数据后关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v1 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
     checks:
       - expect: v1 发布返回的字节数等于初始版本的数据长度。
         id: publish-bytes/v1
@@ -30,10 +30,12 @@ steps:
       - expect: v1：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
         id: stable/v1
   - id: v2
+    operation: 跨块定位写后关闭并核验
+    generation: 2
     boundary: close-returned
-    description: Publish generation 2, then verify the boundary fresh-open full-file digest before stat, exact length, mtime and EOF; validate the final state at 10 seconds. Intermediate mismatches do not fail.
+    description: client1 跨块定位覆盖后关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v2 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
     checks:
-      - expect: v2 发布返回的字节数等于本次变更提交的数据长度（仅调整大小时为零）。
+      - expect: v2 发布返回的字节数等于4096，即本次跨块定位覆盖的字节数。
         id: publish-bytes/v2
       - expect: v2：写端 stat 的大小等于该版本的预期文件长度。
         id: writer-size/v2
@@ -50,10 +52,12 @@ steps:
       - expect: v2：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
         id: stable/v2
   - id: v3
+    operation: 跨块定位写后同步关闭并核验
+    generation: 3
     boundary: fsync-and-close-returned
-    description: Publish generation 3, then verify the boundary fresh-open full-file digest before stat, exact length, mtime and EOF; validate the final state at 10 seconds. Intermediate mismatches do not fail.
+    description: client1 跨块定位覆盖后执行 fsync 并关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v3 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
     checks:
-      - expect: v3 发布返回的字节数等于本次变更提交的数据长度（仅调整大小时为零）。
+      - expect: v3 发布返回的字节数等于4096，即本次跨块定位覆盖的字节数。
         id: publish-bytes/v3
       - expect: v3：写端 stat 的大小等于该版本的预期文件长度。
         id: writer-size/v3
@@ -69,7 +73,3 @@ steps:
         id: read/v3
       - expect: v3：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
         id: stable/v3
-limitations:
-  - All cross-client observations use the 10-second final consistency boundary; this is not strict CTO.
-  - Full digest uses buffered read and does not prove any particular cache hit.
-  - Final boundary samples and read/stat/EOF are not an atomic snapshot; no crash durability guarantee.

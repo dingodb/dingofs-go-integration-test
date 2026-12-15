@@ -1,0 +1,47 @@
+# 功能说明 · 在写端进程崩溃后验证 fsync 和 fdatasync 的持久性边界，单独记录未同步写的诊断结果。
+# 需要本地受控写端、专用工作目录和 --allow-process-fault。remote-shared 只借用已有缓存组。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client-cache.yaml
+
+suites:
+  fdatasync:
+    run_on_profiles:
+      - no-cache-stage-off
+    cases:
+    - data.fdatasync_open_crash_recovery
+  recovery:
+    run_on_profiles:
+      - no-cache
+      - local-read
+      - remote-shared
+      - writeback
+    cases:
+    - data.fsync_crash_recovery
+  diagnostics:
+    run_on_profiles:
+      - no-cache
+      - local-read
+      - remote-shared
+      - writeback
+    cases:
+    - data.close_only_crash_diagnostic
+    - data.open_unsynced_crash_diagnostic
+  integration:
+    run_on_profiles:
+      - no-cache-stage-off
+    cases:
+    - data.fdatasync_open_crash_recovery
+    - id: data.fsync_crash_recovery
+      run_on_profiles:
+        - no-cache
+        - local-read
+        - remote-shared
+        - writeback
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

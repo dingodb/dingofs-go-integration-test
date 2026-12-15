@@ -47,3 +47,8 @@ func selectStageKeys(keys, other []string, common bool) []string {
 	}
 	return result
 }
+
+// Empty stage metrics on their own cannot distinguish drain from bypass.
+func confirmedStageUpload(before []string, after *dingofs.StageFiles) bool {
+	return after != nil && len(after.Pending) == 0 && len(selectStageKeys(after.Uploaded, before, false)) > 0
+}

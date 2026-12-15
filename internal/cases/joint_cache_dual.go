@@ -8,14 +8,27 @@ import (
 	"fmt"
 )
 
-// CacheMemberOutageOverwriteVisibility never retries a reader observation:
-// the first reopen after writer close must see the published version.
+// Each observation reads once, at the configured consistency boundary.
 func CacheMemberOutageOverwriteVisibility(ctx context.Context, c *CaseContext) error {
+	return cacheOutageDualPhases(ctx, c, func(string) (context.Context, error) { return ctx, nil })
+}
+
+func cacheOutageDualWorkflow(c *CaseContext) workflowRun {
+	return workflowPhases(c, func(ctx context.Context, begin workflowBegin) error {
+		return cacheOutageDualPhases(ctx, c, begin)
+	})
+}
+
+func cacheOutageDualPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var err error
+	if ctx, err = begin("确认缓存成员在线"); err != nil {
+		return err
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.CacheControl == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, isolated cache controller and checks required")
 	}
 	if c.ConsistencyContract != "close-to-open" && c.ConsistencyContract != "final-consistency" {
-		return fmt.Errorf("cache outage overwrite requires close-to-open")
+		return fmt.Errorf("unsupported cache outage consistency contract %q", c.ConsistencyContract)
 	}
 	path := c.paramString("filename", "payload")
 	size := c.paramSize("version_size", 65536)
@@ -31,35 +44,39 @@ func CacheMemberOutageOverwriteVisibility(ctx context.Context, c *CaseContext) e
 	if err = cacheWait(ctx, c, "initial-online", online); err != nil {
 		return err
 	}
+	if ctx, err = begin("发布初始版本"); err != nil {
+		return err
+	}
 	if err = publishJointVersion(ctx, c, path, v1, "v1"); err != nil {
+		return err
+	}
+	if ctx, err = begin("读取并验证初始版本"); err != nil {
 		return err
 	}
 	if err = readJointVersion(ctx, c, path, v1, "v1"); err != nil {
 		return err
 	}
-	if err = c.CacheControl.Kill(ctx, "member1"); err != nil {
+	if ctx, err = begin("停止成员并解锁"); err != nil {
 		return err
 	}
-	if err = cacheUnlockOffline(ctx, c, "member1"); err != nil {
-		return err
-	}
-	if err = publishJointVersion(ctx, c, path, v2, "v2"); err != nil {
-		return err
-	}
-	if err = readJointVersion(ctx, c, path, v2, "v2"); err != nil {
-		return err
-	}
-	if err = c.CacheControl.Start(ctx, "member1"); err != nil {
-		return err
-	}
-	if err = cacheWait(ctx, c, "restarted-online", online); err != nil {
-		return err
-	}
-	if err = readJointVersion(ctx, c, path, v2, "recovered"); err != nil {
-		return err
-	}
-	return remove(ctx, c)
+	return runMemberOutage(ctx, c, begin, online, func(ctx context.Context) error {
+		writeCtx, err := begin("发布覆盖版本")
+		if err != nil {
+			return err
+		}
+		if err = publishJointVersion(writeCtx, c, path, v2, "v2"); err != nil {
+			return err
+		}
+		readCtx, err := begin("读取并验证覆盖版本")
+		if err != nil {
+			return err
+		}
+		return readJointVersion(readCtx, c, path, v2, "v2")
+	}, func(ctx context.Context) error {
+		return readJointVersion(ctx, c, path, v2, "recovered")
+	})
 }
+
 func publishJointVersion(ctx context.Context, c *CaseContext, path string, data []byte, phase string) error {
 	r, err := c.Client.WriteFile(ctx, path, data)
 	if err = operation("writer close "+phase, r, err); err != nil {

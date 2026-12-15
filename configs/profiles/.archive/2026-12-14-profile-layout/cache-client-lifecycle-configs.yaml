@@ -1,0 +1,59 @@
+version: 1
+baseline: fill
+environment_profiles:
+  fill:
+    clients:
+      client1:
+        profile: joint-fill
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  lazy:
+    clients:
+      client1:
+        profile: joint-lazy
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  writeback:
+    clients:
+      client1:
+        profile: joint-writeback
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members:
+          - member1
+          initial_online:
+          - member1
+  fault-pair:
+    clients:
+      client1: {profile: joint-fill}
+      client2: {profile: joint-fill}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members: [member1]
+          initial_online: [member1]

@@ -1,21 +1,31 @@
-version: 1
+version: 2
 id: quota.mutation_reclaim_matrix
 name: 配额变更回收矩阵
 description: 验证变更后的配额记账与恢复。
 category: filesystem-function
 run_level: regression
-tags: [quota, reclaim]
-parameters: {}
 steps:
-  - id: quota
-    description: 验证配额回收。
+  - id: set
+    operation: 设置并核验目录配额
+    description: 创建测试目录，设置配额并核对返回的路径。
     checks:
       - expect: 控制器返回的配额路径与设置的目录路径相同。
         id: limit-set
+  - id: account
+    operation: 写入数据并核验目标目录用量
+    description: 写入 1024 字节的数据并查询目标目录的容量和 inode 用量。
+    checks:
       - expect: 目标目录的已用字节数至少为 1024，已用 inode 数至少为 1。
         id: accounted
+  - id: reclaim
+    operation: 删除文件并核验用量回收
+    description: 删除文件，再次查询目录并确认已用容量和 inode 数均减少。
+    checks:
       - expect: 删除文件后，目标目录的已用字节数和已用 inode 数均低于删除前。
         id: reclaimed
+  - id: clear
+    operation: 清除目录配额
+    description: 清除本次测试设置的目录配额并检查返回状态。
+    checks:
       - expect: 清除本用例设置的配额成功。
         id: restored
-limitations: [需要独占可变测试文件系统。]

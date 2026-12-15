@@ -4,14 +4,17 @@ import (
 	"dingofs-test/internal/applicability"
 	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/cases"
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/envlock"
 	"dingofs-test/internal/filesystem"
 	"dingofs-test/internal/preparation"
+	"dingofs-test/internal/report"
 	"fmt"
 	"go.yaml.in/yaml/v3"
 	"io"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
@@ -56,6 +59,7 @@ type lifecycleDocument struct {
 }
 
 type environmentClientSettingsDocument struct {
+	Overrides    configfile.Overrides   `yaml:"base_config_overrides"`
 	Binary       string                 `yaml:"binary"`
 	BaseConfig   string                 `yaml:"base_config"`
 	WorkRoot     string                 `yaml:"work_root"`
@@ -108,15 +112,16 @@ func (e environmentDocument) filesystemPolicy() *filesystem.Spec {
 }
 
 type clientDocument struct {
-	BaseConfig       string `yaml:"base_config"`
-	ConfigFile       string `yaml:"config_file"`
-	CacheMetricsPort int    `yaml:"cache_metrics_port"`
-	ID               string `yaml:"-"`
-	HostName         string `yaml:"-"`
-	ClientBinary     string `yaml:"client_binary"`
-	WorkRoot         string `yaml:"work_root"`
-	EnvironmentPort  bool   `yaml:"-"`
-	ComponentID      string `yaml:"component_id"`
+	Overrides        configfile.Overrides `yaml:"base_config_overrides"`
+	BaseConfig       string               `yaml:"base_config"`
+	ConfigFile       string               `yaml:"config_file"`
+	CacheMetricsPort int                  `yaml:"cache_metrics_port"`
+	ID               string               `yaml:"-"`
+	HostName         string               `yaml:"-"`
+	ClientBinary     string               `yaml:"client_binary"`
+	WorkRoot         string               `yaml:"work_root"`
+	EnvironmentPort  bool                 `yaml:"-"`
+	ComponentID      string               `yaml:"component_id"`
 
 	Profile           string `yaml:"profile"`
 	Mount             string `yaml:"mount"`
@@ -166,6 +171,9 @@ type groupDefaultsDocument struct {
 }
 
 type document struct {
+	clientConfigSource environment.ProfileSource
+	referencedPresets  map[string]bool
+	setupNames         map[string]setupOrigin
 	GroupDefaults      *groupDefaultsDocument        `yaml:"group_defaults"`
 	CacheNodes         map[string]cacheNodeDocument  `yaml:"-"`
 	CachePools         map[string]cachePoolDocument  `yaml:"-"`
@@ -180,11 +188,13 @@ type document struct {
 	CaseSets           map[string][]string           `yaml:"case_sets"`
 	Suites             map[string]suiteDocument      `yaml:"suites"`
 	Run                struct {
-		Output    string  `yaml:"output"`
-		Seed      *uint64 `yaml:"seed"`
-		Jobs      int     `yaml:"jobs"`
-		GroupJobs int     `yaml:"group_jobs"`
-		Timeout   string  `yaml:"timeout"`
+		Type       string  `yaml:"type"`
+		KeepReport bool    `yaml:"keep_report"`
+		Output     string  `yaml:"output"`
+		Seed       *uint64 `yaml:"seed"`
+		Jobs       int     `yaml:"jobs"`
+		GroupJobs  int     `yaml:"group_jobs"`
+		Timeout    string  `yaml:"timeout"`
 	} `yaml:"run"`
 }
 
@@ -236,37 +246,64 @@ func load(r io.Reader, configPath string) (environment.Config, error) {
 	cfg, _, err := loadResolved(r, configPath)
 	return cfg, err
 }
-func validateSingleModeDocument(cfg document, configPath string) (environment.Config, error) {
-	var out environment.Config
-	var err error
-	out.ConfigVersion = 3
+
+// Resolve imports and check names once, before splitting a mixed document
+// into modes. Attached batches do not carry managed startup profiles.
+func (cfg *document) resolveProfileSources(configPath string) ([]environment.ProfileSource, error) {
+	var profiles []environment.ProfileSource
 	if len(cfg.ProfileFiles) > 0 {
 		if configPath == "" {
-			return out, fmt.Errorf("profile_files requires a config file path")
+			return nil, fmt.Errorf("profile_files requires a config file path")
 		}
 		imported, sources, err := loadProfiles(configPath, cfg.ProfileFiles)
 		if err != nil {
-			return out, err
+			return nil, err
 		}
 		if cfg.Profiles == nil {
 			cfg.Profiles = make(map[string]profileDocument)
 		}
 		for name, p := range imported {
 			if _, exists := cfg.Profiles[name]; exists {
-				return out, fmt.Errorf("duplicate profile %q in environment and %s", name, sources[name].Path)
+				return nil, fmt.Errorf("duplicate profile %q in environment and %s", name, sources[name].Path)
 			}
 			cfg.Profiles[name] = p
 		}
-		out.ProfileSources = make([]environment.ProfileSource, 0, len(sources))
+		profiles = make([]environment.ProfileSource, 0, len(sources))
 		seenSources := make(map[string]bool)
 		for _, source := range sources {
 			if !seenSources[source.Path] {
-				out.ProfileSources = append(out.ProfileSources, source)
+				profiles = append(profiles, source)
 				seenSources[source.Path] = true
 			}
 		}
-		sort.Slice(out.ProfileSources, func(i, j int) bool { return out.ProfileSources[i].Path < out.ProfileSources[j].Path })
+		sort.Slice(profiles, func(i, j int) bool { return profiles[i].Path < profiles[j].Path })
 	}
+	for name := range cfg.referencedPresets {
+		if _, ok := cfg.Profiles[name]; !ok {
+			return nil, fmt.Errorf("unknown client profile %q", name)
+		}
+	}
+	matrices := map[string]environment.ProfileSource{}
+	// Keep all imported matrices in the archive so the source YAML can be
+	// parsed again, even when a sibling suite's resources were not bound.
+	if src := cfg.clientConfigSource; src.Path != "" {
+		matrices[src.Path] = src
+	}
+	for _, setup := range cfg.setupNames {
+		if src := setup.matrix; src.Path != "" {
+			matrices[src.Path] = src
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(matrices)) {
+		profiles = append(profiles, matrices[key])
+	}
+	return profiles, nil
+}
+
+func validateSingleModeDocument(cfg document) (environment.Config, error) {
+	var out environment.Config
+	var err error
+	out.ConfigVersion = 3
 	e := cfg.Environment
 	out.EnvironmentLock.ID = e.ID
 	if e.Lock != nil {
@@ -321,6 +358,11 @@ func validateSingleModeDocument(cfg document, configPath string) (environment.Co
 	if cfg.Run.GroupJobs < 0 || cfg.Run.GroupJobs > 4 {
 		return out, fmt.Errorf("group_jobs must be within [1, 4] (or omitted)")
 	}
+	if cfg.Run.Type != "" && !report.ValidRunType(cfg.Run.Type) {
+		return out, fmt.Errorf("unknown run.type %q", cfg.Run.Type)
+	}
+	out.RunType = cfg.Run.Type
+	out.KeepReport = cfg.Run.KeepReport
 	out.GroupJobs = cfg.Run.GroupJobs
 	if out.GroupJobs == 0 {
 		out.GroupJobs = 1
@@ -610,7 +652,7 @@ func validateSingleModeDocument(cfg document, configPath string) (environment.Co
 					return out, fmt.Errorf("managed client requires absolute binary/work_root")
 				}
 				if c.Mount != "" || c.Profile == "" || !posix.SafeName(c.Profile) || profiles[c.Profile].CacheStore == "" {
-					return out, fmt.Errorf("invalid managed profile/mount")
+					return out, fmt.Errorf("group %q client %q: invalid managed profile/mount (profile %q)", name, role, c.Profile)
 				}
 			} else if !filepath.IsAbs(c.Mount) || c.Profile != "" {
 				return out, fmt.Errorf("attached requires an absolute mount and cannot change profile")
@@ -639,7 +681,7 @@ func validateSingleModeDocument(cfg document, configPath string) (environment.Co
 			if dummyPort == 0 && e.ClientRuntime != nil {
 				portRange = append([]int(nil), e.ClientRuntime.Ports.Range...)
 			}
-			group.Clients = append(group.Clients, environment.ClientSpec{PortRange: portRange, BaseConfig: c.BaseConfig, ConfigFile: c.ConfigFile, ID: c.ID, HostName: c.HostName, ClientBinary: c.ClientBinary, WorkRoot: c.WorkRoot, Role: role, ComponentID: c.ComponentID, Profile: c.Profile, Mount: c.Mount, Host: c.Host, RemoteHelper: remoteHelper, SSHPort: port, SSHConnectTimeout: connectTimeout, SSHPasswordFile: c.SSHPasswordFile, SSHPassword: c.SSHPassword, DummyServerPort: dummyPort, CacheMetricsPort: c.CacheMetricsPort, SubdirSourceRole: c.SubdirSourceRole, Subdir: c.Subdir})
+			group.Clients = append(group.Clients, environment.ClientSpec{Overrides: c.Overrides, PortRange: portRange, BaseConfig: c.BaseConfig, ConfigFile: c.ConfigFile, ID: c.ID, HostName: c.HostName, ClientBinary: c.ClientBinary, WorkRoot: c.WorkRoot, Role: role, ComponentID: c.ComponentID, Profile: c.Profile, Mount: c.Mount, Host: c.Host, RemoteHelper: remoteHelper, SSHPort: port, SSHConnectTimeout: connectTimeout, SSHPasswordFile: c.SSHPasswordFile, SSHPassword: c.SSHPassword, DummyServerPort: dummyPort, CacheMetricsPort: c.CacheMetricsPort, SubdirSourceRole: c.SubdirSourceRole, Subdir: c.Subdir})
 		}
 		if _, err := group.SubdirTopology(); err != nil {
 			return out, fmt.Errorf("group %s: %w", name, err)
@@ -653,91 +695,36 @@ func validateSingleModeDocument(cfg document, configPath string) (environment.Co
 				return out, fmt.Errorf("joint client/cache group requires exactly one case")
 			}
 		}
-		remoteFill := func(profileName string) bool {
-			p := profiles[profileName]
-			return p.CacheGroup != "" && p.CacheStore == "none" && !p.EnableCache && p.EnableStage && p.FillGroupCache != nil && *p.FillGroupCache
-		}
-		remoteNoFill := func(profileName string) bool {
-			p := profiles[profileName]
-			return p.CacheGroup != "" && p.CacheStore == "none" && !p.EnableCache && p.EnableStage && p.FillGroupCache != nil && !*p.FillGroupCache && !p.Writeback
-		}
 		for _, testCase := range selectedCases {
 			c := testCase.ID
 			if err := validateCacheCase(testCase, group); err != nil {
 				return out, fmt.Errorf("group %s case %s: %w", name, c, err)
 			}
-			if len(applicability.Missing(testCase, group)) > 0 {
+			missing := applicability.Missing(testCase, group)
+			if len(missing) > 0 && (cfg.setupNames == nil || len(testCase.Execution.RoleCaches) > 0) {
 				group.Cases = append(group.Cases, c)
 				continue
 			}
-			if c == "data.fsync_visibility" && (group.DeferredClient("client1") || group.DeferredClient("client2")) {
+			if reason := applicability.CacheProfileMismatch(testCase.Execution, group); reason != "" {
+				if cfg.setupNames[name].name == "" {
+					return out, fmt.Errorf("group %q case %q: %s", name, c, reason)
+				}
+				if out.ProfileExclusions == nil {
+					out.ProfileExclusions = map[string][]environment.ProfileExclusion{}
+				}
+				out.ProfileExclusions[name] = append(out.ProfileExclusions[name], environment.ProfileExclusion{CaseID: c, Reason: reason, Required: cfg.setupNames[name].requires(c)})
+				continue
+			}
+			if len(missing) > 0 {
+				group.Cases = append(group.Cases, c)
+				continue
+			}
+			sameRoot := c == "data.fsync_visibility" || testCase.Execution.Clients.SameNamespaceRoot
+			if sameRoot && (group.DeferredClient("client1") || group.DeferredClient("client2")) {
 				return out, fmt.Errorf("group %q case %q requires client1 and client2 to open the same filename at the same namespace root; a deferred subdirectory mount changes that root", name, c)
 			}
 			if multiClient && !slices.Contains(testCase.Execution.ConsistencyContracts, contract) {
 				return out, fmt.Errorf("group %q case %q does not support consistency_contract %q", g.Name, c, contract)
-			}
-			if c == "cache.remote_read" {
-				if e.Mode == "managed" && !remoteFill(group.Clients[0].Profile) {
-					return out, fmt.Errorf("cache.remote_read requires remote cache slot or managed remote-only fill profile")
-				}
-			}
-			if c == "cache.remote_read_fill_false" {
-				if e.Mode != "managed" || !remoteNoFill(group.Clients[0].Profile) {
-					return out, fmt.Errorf("cache.remote_read_fill_false requires managed remote-only fill=false CTO profile")
-				}
-			}
-			if c == "cache.no_cache_read" {
-				p := profiles[group.Clients[0].Profile]
-				if e.Mode != "managed" || p.CacheStore != "none" || p.EnableCache || !p.EnableStage || p.CacheGroup != "" || p.Writeback || p.FillGroupCache == nil || *p.FillGroupCache {
-					return out, fmt.Errorf("cache.no_cache_read requires managed no-cache CTO profile")
-				}
-			}
-			if c == "cache.remote_writeback_read" {
-				p := profiles[group.Clients[0].Profile]
-				if e.Mode != "managed" || p.CacheStore != "none" || p.EnableCache || !p.EnableStage || p.CacheGroup == "" || !p.Writeback || p.FillGroupCache == nil || p.WritebackSuffix == nil || *p.WritebackSuffix != "" {
-					return out, fmt.Errorf("cache.remote_writeback_read requires managed remote-only writeback profile")
-				}
-			}
-			if c == "cache.local_disk_read" {
-				p := profiles[group.Clients[0].Profile]
-				if e.Mode != "managed" || p.CacheStore != "disk" || !p.EnableCache || !p.EnableStage || p.CacheGroup != "" || p.Writeback || p.FillGroupCache == nil || *p.FillGroupCache {
-					return out, fmt.Errorf("cache.local_disk_read requires managed local disk cache CTO profile")
-				}
-			}
-			if c == "cache.local_disk_writeback_read" {
-				p := profiles[group.Clients[0].Profile]
-				if e.Mode != "managed" || p.CacheStore != "disk" || !p.EnableCache || !p.EnableStage || p.CacheGroup != "" || !p.Writeback || p.FillGroupCache == nil || *p.FillGroupCache || p.WritebackSuffix == nil || *p.WritebackSuffix != "" {
-					return out, fmt.Errorf("cache.local_disk_writeback_read requires managed local disk cache writeback profile")
-				}
-			}
-			if c == "cache.local_stage_remote_fill_false_cto_read" {
-				p := profiles[group.Clients[0].Profile]
-				if e.Mode != "managed" || p.CacheStore != "disk" || p.EnableCache || !p.EnableStage || p.CacheGroup == "" || p.FillGroupCache == nil || *p.FillGroupCache || p.Writeback {
-					return out, fmt.Errorf("cache.local_stage_remote_fill_false_cto_read requires managed local-stage remote fill=false CTO profile")
-				}
-			}
-			if c == "cache.local_stage_remote_fill_false_writeback_read" {
-				p := profiles[group.Clients[0].Profile]
-				if e.Mode != "managed" || p.CacheStore != "disk" || p.EnableCache || !p.EnableStage || p.CacheGroup == "" || p.FillGroupCache == nil || *p.FillGroupCache || !p.Writeback || p.WritebackSuffix == nil || *p.WritebackSuffix != "" || (group.Clients[0].DummyServerPort == 0 && len(group.Clients[0].PortRange) == 0) {
-					return out, fmt.Errorf("cache.local_stage_remote_fill_false_writeback_read requires managed local-stage remote fill=false writeback profile and dedicated cache API port")
-				}
-			}
-			if c == "cache.local_stage_remote_fill_true_writeback_read" {
-				p := profiles[group.Clients[0].Profile]
-				if e.Mode != "managed" || p.CacheStore != "disk" || p.EnableCache || !p.EnableStage || p.CacheGroup == "" || p.FillGroupCache == nil || !*p.FillGroupCache || !p.Writeback || p.WritebackSuffix == nil || *p.WritebackSuffix != "" || (group.Clients[0].DummyServerPort == 0 && len(group.Clients[0].PortRange) == 0) {
-					return out, fmt.Errorf("cache.local_stage_remote_fill_true_writeback_read requires managed local-stage remote fill=true writeback profile and dedicated cache API port")
-				}
-			}
-			if c == "data.remote_cache_overwrite_visibility" {
-				if e.Mode == "managed" && !remoteFill(g.Clients["client2"].Profile) {
-					return out, fmt.Errorf("data.remote_cache_overwrite_visibility requires a managed remote-only reader")
-				}
-			}
-			if c == "data.remote_shared_cache_overwrite_visibility" {
-				writer, reader := profiles[g.Clients["client1"].Profile], profiles[g.Clients["client2"].Profile]
-				if e.Mode != "managed" || !remoteFill(g.Clients["client1"].Profile) || !remoteFill(g.Clients["client2"].Profile) || writer.CacheGroup != reader.CacheGroup {
-					return out, fmt.Errorf("data.remote_shared_cache_overwrite_visibility requires two managed remote-only clients sharing one cache group")
-				}
 			}
 			group.Cases = append(group.Cases, c)
 		}
@@ -749,10 +736,7 @@ func validateSingleModeDocument(cfg document, configPath string) (environment.Co
 	if err := cfg.validateSelectionReferences(); err != nil {
 		return out, err
 	}
-	out.OutputDir = cfg.Run.Output
-	if out.OutputDir == "" {
-		out.OutputDir = "output"
-	}
+	out.OutputDir = outputDir(cfg.Run.Output)
 	out.Seed = 1
 	if cfg.Run.Seed != nil {
 		out.Seed = *cfg.Run.Seed

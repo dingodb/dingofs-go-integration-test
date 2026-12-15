@@ -6,6 +6,7 @@ import (
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
+	"dingofs-test/internal/steptrace"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -43,12 +44,12 @@ var patternMatrixCheckIDs = []string{"client2/sequential", "client2/reverse", "c
 
 func TestIOIntegrityMatrixHandlersExist(t *testing.T) {
 	for _, tc := range []struct {
-		id     string
-		run    Handler
-		checks []string
-	}{{"io.block_size_integrity_matrix", BlockSizeIntegrityMatrix, []string{"all-block-sizes", "repeatable"}}, {"io.random_sequential_pattern_matrix", RandomSequentialPatternMatrix, patternMatrixCheckIDs}} {
+		id  string
+		run Handler
+	}{{"io.block_size_integrity_matrix", BlockSizeIntegrityMatrix}, {"io.random_sequential_pattern_matrix", RandomSequentialPatternMatrix}} {
 		t.Run(tc.id, func(t *testing.T) {
-			ledger, _ := check.New(check.Spec{Required: tc.checks})
+			registered, _ := Lookup(tc.id)
+			ledger, _ := check.New(registered.Spec)
 			f := &ioPatternFixture{localClient: localClient{t.TempDir()}, digests: map[string]string{}, sizes: map[string]int64{}}
 			ctx := &CaseContext{Client: f, Reader: f, WriterBoundary: f, ReaderBoundary: f, Checks: ledger, Seed: 7}
 			if err := tc.run(context.Background(), ctx); err != nil || ledger.Finish().Status != report.Pass {
@@ -86,7 +87,18 @@ func runPatternMatrixReadFault(t *testing.T, readErr error) (report.CaseResult, 
 	writer := &ioPatternFixture{localClient: localClient{t.TempDir()}, digests: map[string]string{}, sizes: map[string]int64{}}
 	reader := &fourthReadFault{ioPatternFixture: writer, readErr: readErr}
 	c := &CaseContext{Client: writer, ReaderBoundary: reader, Checks: ledger, Seed: 9}
-	err = testCase.Run(context.Background(), c)
+	recorder := &steptrace.Recorder{Checks: ledger.StepChecks}
+	err = testCase.Run(steptrace.WithRecorder(context.Background(), recorder), c)
+	steps := recorder.Snapshot()
+	if len(steps) != 2 || steps[0].ID != "matrix" || steps[1].ID != "repeat-random" {
+		t.Fatalf("wrong steps: %+v", steps)
+	}
+	if readErr == nil && (steps[0].Status != "FAIL" || steps[1].Status != "PASS") {
+		t.Fatalf("wrong digest evidence: %+v", steps)
+	}
+	if readErr != nil && (steps[0].Status != "ERROR" || steps[1].Status != "NOT_RUN") {
+		t.Fatalf("wrong transport evidence: %+v", steps)
+	}
 	return ledger.Finish(), err
 }
 

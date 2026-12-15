@@ -136,7 +136,7 @@ func sessionResources(o SessionOptions, id string) []NodeResource {
 		for j := range layout.Directories {
 			layout.Directories[j].Path = filepath.Join(dir, "data-"+strconv.Itoa(j))
 		}
-		out = append(out, NodeResource{Role: role, MemberID: memberUUID(id, role), SessionID: id, GroupName: o.Pool.GroupPrefix + "-" + id, Node: node, Directory: dir, ConfigPath: filepath.Join(dir, "cache.conf"), Endpoint: net.JoinHostPort(node.ListenIP, strconv.Itoa(node.ListenPort)), DiskLayout: layout})
+		out = append(out, NodeResource{OverrideFlags: o.Pool.OverrideFlags[node.ID], Role: role, MemberID: memberUUID(id, role), SessionID: id, GroupName: o.Pool.GroupPrefix + "-" + id, Node: node, Directory: dir, ConfigPath: filepath.Join(dir, "cache.conf"), Endpoint: net.JoinHostPort(node.ListenIP, strconv.Itoa(node.ListenPort)), DiskLayout: layout})
 	}
 	return out
 }
@@ -456,12 +456,43 @@ func (s *Session) member(ctx context.Context, r NodeResource) (*Member, error) {
 	}
 	return nil, nil
 }
-func (s *Session) memberAction(ctx context.Context, role, op string, weight float64) error {
+
+// The global list has a shorter deadline than teardown. Retry only this
+// read, never an unlock, leave or delete. A joined error can also report
+// a residual process or truncated evidence and must stop cleanup.
+func (s *Session) cleanupMember(ctx context.Context, r NodeResource) (*Member, error) {
+	for attempt := 0; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		m, err := s.member(ctx, r)
+		if err == nil || ctx.Err() != nil || attempt >= 4 {
+			return m, err
+		}
+		cause := err
+		for errors.Unwrap(cause) != nil {
+			cause = errors.Unwrap(cause)
+		}
+		if cause != context.DeadlineExceeded {
+			return nil, err
+		}
+		if saveErr := s.record(r.Role, "list", "retry", nil, err); saveErr != nil {
+			return nil, errors.Join(err, saveErr)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(100 * time.Millisecond << attempt):
+		}
+	}
+}
+
+func (s *Session) memberAction(ctx context.Context, role, op string, weight float64, lookup func(context.Context, NodeResource) (*Member, error)) error {
 	_, r, e := s.resource(role)
 	if e != nil {
 		return e
 	}
-	m, e := s.member(ctx, r)
+	m, e := lookup(ctx, r)
 	if e != nil {
 		return e
 	}
@@ -530,7 +561,7 @@ func (s *Session) action(ctx context.Context, role, op string, w float64) error 
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.options.Timeout)
 	defer cancel()
-	return s.memberAction(ctx, role, op, w)
+	return s.memberAction(ctx, role, op, w, s.member)
 }
 func (s *Session) Leave(ctx context.Context, role string) error {
 	return s.action(ctx, role, "leave", 0)
@@ -582,7 +613,7 @@ func (s *Session) Close(ctx context.Context) error {
 				continue
 			}
 			for {
-				m, e := s.member(ctx, r)
+				m, e := s.cleanupMember(ctx, r)
 				if e != nil {
 					problem = errors.Join(problem, e)
 					break
@@ -604,19 +635,19 @@ func (s *Session) Close(ctx context.Context) error {
 					break
 				}
 				if *m.Locked {
-					if e = s.memberAction(ctx, r.Role, "unlock", 0); e != nil {
+					if e = s.memberAction(ctx, r.Role, "unlock", 0, s.cleanupMember); e != nil {
 						problem = errors.Join(problem, e)
 						break
 					}
 					continue
 				}
 				if m.GroupName == s.evidence.GroupName {
-					if e = s.memberAction(ctx, r.Role, "leave", 0); e != nil {
+					if e = s.memberAction(ctx, r.Role, "leave", 0, s.cleanupMember); e != nil {
 						problem = errors.Join(problem, e)
 						break
 					}
 				}
-				if e = s.memberAction(ctx, r.Role, "delete", 0); e != nil {
+				if e = s.memberAction(ctx, r.Role, "delete", 0, s.cleanupMember); e != nil {
 					problem = errors.Join(problem, e)
 					break
 				}

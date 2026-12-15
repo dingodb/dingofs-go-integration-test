@@ -1,0 +1,17 @@
+version: 4
+environment_profiles_file: ../../../profiles/cache-member-lifecycle-configs.yaml
+suites:
+  integration:
+    coverage: all
+    cases:
+    - cache_node.start_conf
+    - cache_node.member_list
+    - cache_node.member_weight
+    - cache_node.member_unlock
+    - cache_node.member_leave
+    - cache_node.member_delete
+    - cache_node.sigterm_restart
+    - cache_node.sigkill_restart
+run:
+  output: output/cache-members
+  timeout: 30m

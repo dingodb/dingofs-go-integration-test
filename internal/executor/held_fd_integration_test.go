@@ -46,6 +46,30 @@ func TestHeldFDProtocolPinsIdentityAcrossRenameAndUnlink(t *testing.T) {
 	}
 }
 
+func TestHeldFDProtocolEOFProbeKeepsHandleOpen(t *testing.T) {
+	helper, _ := startTestHelper(t)
+	ctx := context.Background()
+	data := bytes.Repeat([]byte("x"), chunkSize)
+	if r, err := helper.WriteFile(ctx, "payload", data); err != nil || r.Errno != 0 {
+		t.Fatalf("write=%v err=%v", r, err)
+	}
+	if r, err := helper.OpenHeld(ctx, "payload", false); err != nil || r.Errno != 0 {
+		t.Fatalf("open=%v err=%v", r, err)
+	}
+	if b, r, err := helper.ReadHeldAt(ctx, 0, chunkSize); err != nil || r.Errno != 0 || !bytes.Equal(b, data) {
+		t.Fatalf("read=%v err=%v", r, err)
+	}
+	if b, r, err := helper.ReadHeldAt(ctx, chunkSize, 1); err != nil || r.Errno != 0 || r.Bytes != 0 || len(b) != 0 {
+		t.Fatalf("EOF probe=%q result=%v err=%v", b, r, err)
+	}
+	if b, r, err := helper.ReadHeldAt(ctx, chunkSize-1, 2); err != nil || r.Errno != 0 || r.Bytes != 1 || string(b) != "x" {
+		t.Fatalf("short read=%q result=%v err=%v", b, r, err)
+	}
+	if r, err := helper.CloseHeld(ctx); err != nil || r.Errno != 0 {
+		t.Fatalf("close=%v err=%v", r, err)
+	}
+}
+
 func TestHeldFDProtocolRejectsInvalidTransitionsAndBounds(t *testing.T) {
 	helper, _ := startTestHelper(t)
 	ctx := context.Background()

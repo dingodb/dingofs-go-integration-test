@@ -1,13 +1,14 @@
-version: 1
+version: 2
 id: cache.remote_read
 name: 单客户端远程缓存读取路径
 description: 验证直接读取的数据正确，并在可归因测量窗口内观察到远程缓存命中路径。
 category: cache
 run_level: regression
-tags: [single-client, remote-cache, path-evidence]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: write-and-warmup
+    actor: client1
+    operation: 写入并预热远程缓存
     description: 写入并预热确定性内容。
     checks:
       - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
@@ -17,6 +18,8 @@ steps:
       - expect: "预热读取得到的完整内容与写入载荷逐字节一致。"
         id: warm-content
   - id: measure
+    actor: client1
+    operation: 测量远程缓存读取
     description: 在计数器静默后直接读取，核对完整内容与长度，要求远程读取字节和命中增加，miss 与本地加载不增加。
     checks:
       - expect: "直接读取返回的字节数等于写入载荷长度。"
@@ -26,8 +29,9 @@ steps:
       - expect: "直接读取期间远程读取字节和客户端命中次数均增加，未命中次数和本地加载字节均无增量。"
         id: cache-path
   - id: cleanup
+    actor: client1
+    operation: 删除缓存用例文件
     description: 删除文件并确认不存在。
     checks:
       - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
         id: deleted
-limitations: [客户端指标不能证明缓存服务端从未回源。]

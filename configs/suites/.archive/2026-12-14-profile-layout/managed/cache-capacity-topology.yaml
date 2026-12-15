@@ -1,0 +1,32 @@
+version: 4
+environment_profiles_file: ../../../profiles/cache-capacity-topology-configs.yaml
+suites:
+  integration:
+    coverage: baseline
+    cases:
+    - cache_node.multi_cache_dirs_initialization
+    - cache_node.multi_dir_independent_status
+    - id: cache_node.multi_dir_size_ratio_initialization
+      coverage: {specific: [capacity]}
+    - id: cache_node.capacity_ratio_configuration
+      coverage: {specific: [capacity]}
+  privileged-integration:
+    coverage: baseline
+    cases:
+    - id: cache_node.free_space_threshold_10pct
+      coverage: {specific: [threshold-10pct]}
+    - id: cache_node.free_space_threshold_5pct
+      coverage: {specific: [threshold-5pct]}
+  full:
+    coverage: baseline
+    cases:
+    - cache_node.multi_cache_dirs_initialization
+    - cache_node.multi_dir_independent_status
+    - id: cache_node.multi_dir_size_ratio_initialization
+      coverage: {specific: [capacity]}
+    - id: cache_node.capacity_ratio_configuration
+      coverage: {specific: [capacity]}
+    - id: cache_node.free_space_threshold_10pct
+      coverage: {specific: [threshold-10pct]}
+    - id: cache_node.free_space_threshold_5pct
+      coverage: {specific: [threshold-5pct]}

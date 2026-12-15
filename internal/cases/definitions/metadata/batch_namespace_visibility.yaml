@@ -1,21 +1,26 @@
-version: 1
+version: 2
 id: meta.batch_namespace_visibility
 name: 批量创建改名删除后的目录集合一致性
 description: writer 按 file_count 和 file_size 创建不同内容的文件，改名前 rename_count 个并删除剩余文件；reader 验证精确目录集合、旧路径消失、剩余文件属性与完整内容一致。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: metadata-consistency
 run_level: regression
-cache_layers: [inode-attr, dentry-namespace, readdir]
-tags: [multi-client, batch, readdir, rename, unlink, metadata]
 parameters: {file_count: "32", file_size: 4KiB, rename_count: "16"}
 design: {mutation: rename-first-N-and-delete-remaining, source_pattern: original-NN, destination_pattern: new-NN}
 steps:
   - id: baseline
-    description: 按 file_count 顺序创建 original-NN 文件，各写入 file_size 指定大小的不同数据；reader 同轮按固定路径顺序逐个验证属性、长度、完整内容和精确目录集合，不得遗漏、重复或出现多余项。
+    actor: client1
+    operation: 批量创建原始文件
+    description: 按 file_count 写入 original-NN，核对字节数和文件类型。
     checks:
       - expect: 本阶段实际写入的总字节数等于计划写入的数据长度。
         id: baseline/write-complete
       - expect: 写端 stat 显示本阶段创建的文件均为非目录文件。
         id: baseline/writer-regular
+  - id: verify-baseline
+    actor: client2
+    operation: 核验原始文件与目录清单
+    description: 同轮核对各文件的属性、长度、完整内容和精确目录集合。
+    checks:
       - expect: 一致性窗口结束时，读端目录与基线清单相符，基线文件可读且属性和内容正确。
         id: baseline/converged
       - expect: 读端目录清单与本阶段预期保留的文件名集合完全一致。
@@ -33,12 +38,19 @@ steps:
       - expect: 读端按路径顺序拼接的文件内容与预期数据逐字节一致。
         id: baseline/content
   - id: mutate
-    description: 将前 rename_count 个 original-NN 改名为 new-NN，删除剩余文件；reader 检查全部旧路径不存在、目录精确匹配新名且无重复，每个新文件的属性、长度和完整内容正确。
+    actor: client1
+    operation: 批量改名并删除剩余原文件
+    description: 将前 rename_count 个文件改名为 new-NN，删除其余原文件。
     checks:
       - expect: 成功改名的文件数等于配置的 rename_count。
         id: mutate/rename-complete
       - expect: 成功删除的文件数等于本阶段计划删除的文件数。
         id: mutate/unlink-complete
+  - id: verify-mutate
+    actor: client2
+    operation: 核验改名后的目录和数据
+    description: 确认所有旧路径消失、新名集合准确，并读取各新文件比对属性和内容。
+    checks:
       - expect: 一致性窗口结束时，目录只包含已改名保留的文件，各路径的属性和内容符合预期。
         id: mutate/converged
       - expect: 读端目录清单与本阶段预期保留的文件名集合完全一致。
@@ -56,17 +68,20 @@ steps:
       - expect: 读端按路径顺序拼接的文件内容与预期数据逐字节一致。
         id: mutate/content
   - id: cleanup
-    description: 删除所有剩余文件，reader 同轮确认所有原始及新路径均不存在、目录清单为空。
+    actor: client1
+    operation: 删除剩余的新文件
+    description: 逐一删除仍存在的新文件并核对删除数量。
     checks:
       - expect: 成功删除的文件数等于本阶段计划删除的文件数。
         id: cleanup/unlink-complete
+  - id: verify-cleanup
+    actor: client2
+    operation: 确认批量清理完成
+    description: 确认原始和新路径均不存在，且目录清单为空。
+    checks:
       - expect: 一致性窗口结束时，已清理的路径均不存在，目录清单符合清理后的预期。
         id: cleanup/converged
       - expect: 读端列出的测试目录为空。
         id: cleanup/directory
       - expect: 读端查询本阶段应已删除的路径时均返回 ENOENT。
         id: cleanup/paths
-limitations:
-  - 只检查顺序批量变更结束后的收敛，不覆盖并发扫描、目录分页或目录树。
-  - 同一轮的路径检查是顺序查询，不是原子快照；预热不证明实际缓存命中。
-  - 参考项目是 128 个初始文件和 300 轮并发混合变更，本用例为参数指定规模的一轮顺序变更，与之不等价。

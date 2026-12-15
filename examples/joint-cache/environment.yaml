@@ -21,6 +21,13 @@ environment:
           range: [52001, 52010]
     instances: {client1: {}, client2: {}}
   remote_cache:
+    # 崩溃恢复的 remote-shared 组合需要一个已有组。测试只观察该组。
+    # 故障用例只控制下方 lifecycle-tests 中本次创建的临时成员。
+    bindings: {shared: example-shared}
+    borrowed_groups:
+      example-shared:
+        dingo_binary: /opt/dingofs/dingo
+        expected_members: ["127.0.0.1:51021"]
     isolated_pools:
       lifecycle-tests:
         cluster_id: example-dingofs

@@ -1,41 +1,43 @@
-version: 1
+version: 2
 id: cache_node.member_unlock
 name: 离线成员解锁后重新上线
 description: 在独立测试缓存组中验证离线成员解锁后重新上线，不要求客户端挂载。各阶段检查成员身份及状态，框架随后执行会话清理。
 category: cache-node
 run_level: regression
-tags: [cache-node, isolated, lifecycle]
 steps:
   - id: initial-empty
+    operation: 确认缓存组为空
     description: 确认测试组初始没有成员。
     checks:
       - expect: "启动前缓存组的成员数为 0。"
         id: initial-empty
   - id: initial-online
+    operation: 启动成员一并确认在线
     description: 启动成员并确认注册在线。
     checks:
       - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
         id: initial-online
   - id: initial-locked
+    operation: 核验成员一已锁定
     description: 确认初始锁定状态。
     checks:
       - expect: "member1 的锁标志为真。"
         id: initial-locked
   - id: offline
+    operation: 停止成员一并等待离线
     description: 等待全量成员列表中目标进入 offline。
     checks:
       - expect: "member1 仍存在，状态变为离线（3）。"
         id: offline
   - id: unlocked
+    operation: 解锁成员一
     description: 执行 unlock 并确认 locked=false。
     checks:
       - expect: "member1 仍存在，锁标志为假。"
         id: unlocked
   - id: restarted-online
+    operation: 重新启动成员一并确认在线
     description: 重启同一成员并确认注册在线。
     checks:
       - expect: "重启后组内只有 member1，在线数为 1，member1 的状态为 1。"
         id: restarted-online
-limitations:
-  - 不验证客户端读写或回源行为。
-  - 状态契约为 online=1、offline=3；不适配未知服务端状态语义。

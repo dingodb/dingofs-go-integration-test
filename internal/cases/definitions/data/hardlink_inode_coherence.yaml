@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: data.hardlink_inode_coherence
 name: 硬链接 inode 一致性
 description: 写端创建硬链接再删除源名称。读端在每次操作完成满 10 秒后核对名称和链接计数，并通过别名读取原文件内容。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr, dentry-namespace]
-tags: [multi-client, hardlink, inode]
 parameters: {version_size: 4KiB}
 steps:
   - id: publish
+    operation: 发布文件并建立硬链接
     description: 写端写入预期内容，记录 source 的 inode，再创建硬链接 alias。
     checks:
       - expect: 源文件写入成功且返回的字节数等于完整负载长度。
@@ -16,6 +15,7 @@ steps:
       - expect: 创建链接的操作成功返回。
         id: link-created
   - id: verify
+    operation: 核对两个路径的 inode 和内容
     description: 创建链接满 10 秒后，读端检查两个名称均指向写端记录的非零 inode，链接计数均为 2，从 alias 读回的内容须与原文件一致。
     checks:
       - expect: 读端查到源路径及别名的 inode 均等于写端记录的非零 inode。
@@ -25,6 +25,7 @@ steps:
       - expect: 从别名读出的全部字节等于源文件数据。
         id: alias-content
   - id: unlink
+    operation: 删除原路径并核对剩余链接
     description: 写端删除 source。满 10 秒后，读端查询 source 须返回 ENOENT，alias 仍须指向原 inode，链接计数须为 1，读回内容须与原文件一致。
     checks:
       - expect: 移除源路径后查询它返回 ENOENT。
@@ -35,4 +36,3 @@ steps:
         id: remaining-nlink
       - expect: 从剩余硬链接读回的全部字节等于源文件原内容。
         id: remaining-link
-limitations: [不覆盖并发 unlink。]

@@ -1,13 +1,13 @@
-version: 1
+version: 2
 id: data.remote_shared_cache_overwrite_visibility
 name: 共享远程缓存覆盖写可见性
 description: 验证 writer 与 reader 共用远程缓存组时，reader 已命中 v1 后仍能在覆盖写后看到并命中完整 v2。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency
 run_level: regression
-tags: [multi-client, shared-cache, overwrite, invalidation]
 parameters: {filename: payload, version_size: 64KiB}
 steps:
   - id: version-one
+    operation: 写入并验证第一版
     description: 发布 v1，由 reader 核对完整内容并测量有效的远程缓存基线路径。
     checks:
       - expect: v1：实际写入字节数等于提交的全部数据长度。
@@ -25,6 +25,7 @@ steps:
       - expect: v1：静默基线有效，直接读取期间远程读取字节和命中数增加，本地读取字节及远程未命中数均无增量。
         id: cache-path/v1
   - id: version-two
+    operation: 覆盖并验证第二版
     description: 覆盖为 v2，由 reader 核对完整内容并测量有效的新版远程缓存路径。
     checks:
       - expect: v2：实际写入字节数等于提交的全部数据长度。
@@ -42,10 +43,10 @@ steps:
       - expect: 静默基线有效，直接读取期间远程读取字节和命中数增加，本地读取字节及远程未命中数均无增量。
         id: cache-path
   - id: cleanup
+    operation: 删除并确认路径消失
     description: 删除文件，由 reader 在一致性契约窗口内确认不可见。
     checks:
       - expect: 删除成功后到达 10 秒边界时，读端查不到原路径。
         id: reader-delete-converged
       - expect: 读端检查原路径，结果为不存在。
         id: reader-deleted
-limitations: [数据量由 version_size 指定；不覆盖淘汰、容量或缓存节点故障。]

@@ -1,0 +1,25 @@
+# 功能说明 · 为关闭重开和崩溃恢复提供五种双客户端缓存组合，client1 写入，client2 读取。
+# 默认 no-cache 保留 stage。no-cache-stage-off 用于 fdatasync 崩溃边界，各 Suite 显式选择所需组合。
+version: 1
+default_profile: no-cache
+environment_profiles:
+  no-cache-stage-off:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: no-cache-stage-off}
+  no-cache:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: no-cache}
+  local-read:
+    clients:
+      client1: {profile: local-read-cache-stage-off}
+      client2: {profile: local-read-cache-stage-off}
+  remote-shared:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fill-on-write}
+  writeback:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-default-suffix}

@@ -1,0 +1,84 @@
+# 持久性和恢复。writeback 与 writeback-limited 正常停止客户端，后者限制上传速度或并发。
+# integration、recovery、fdatasync、diagnostics 中断写端进程，实际执行需要 --allow-process-fault。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+
+environment_profiles:
+  stale-stage:
+    clients:
+      client1: {profile: local-writeback-rate-limited}
+      client2: {profile: local-writeback}
+      client3: {profile: local-writeback}
+  restart-recovery:
+    clients:
+      client1: {profile: local-writeback-backlog}
+      client2: {profile: local-writeback}
+
+suites:
+  # 常规写回。三端验证旧块不能回退版本，双端验证缓存复用重放与更换目录后持久性。
+  writeback:
+    environment_profiles_file: ../../profiles/topologies/multi-client-cache.yaml
+    run: {jobs: 2}
+    run_on_profiles: all
+    cases:
+    - id: data.writeback_stale_stage_no_replay
+      run_on_profiles: [three-writeback-all-suffixes]
+    - id: data.writeback_restart_recovery
+      run_on_profiles: [pair-writeback-all-suffixes]
+    - id: data.writeback_remote_persistence
+      run_on_profiles: [pair-writeback-all-suffixes]
+
+  # 只对旧写端限速，重启恢复场景还限制分片和上传并发。
+  writeback-limited:
+    run: {timeout: 15m}
+    run_on_profiles: [stale-stage]
+    cases:
+    - data.writeback_stale_stage_no_replay
+    - id: data.writeback_restart_recovery
+      run_on_profiles: [restart-recovery]
+
+  # 故障场景沿用独立的双端缓存矩阵。integration 包含同步写，不包含未同步写诊断。
+  fdatasync:
+    environment_profiles_file: ../../profiles/topologies/dual-client-cache.yaml
+    run_on_profiles:
+      - no-cache-stage-off
+    cases:
+    - data.fdatasync_open_crash_recovery
+  recovery:
+    environment_profiles_file: ../../profiles/topologies/dual-client-cache.yaml
+    run_on_profiles:
+      - no-cache
+      - local-read
+      - remote-shared
+      - writeback
+    cases:
+    - data.fsync_crash_recovery
+  diagnostics:
+    environment_profiles_file: ../../profiles/topologies/dual-client-cache.yaml
+    run_on_profiles:
+      - no-cache
+      - local-read
+      - remote-shared
+      - writeback
+    cases:
+    - data.close_only_crash_diagnostic
+    - data.open_unsynced_crash_diagnostic
+  integration:
+    environment_profiles_file: ../../profiles/topologies/dual-client-cache.yaml
+    run_on_profiles:
+      - no-cache-stage-off
+    cases:
+    - data.fdatasync_open_crash_recovery
+    - id: data.fsync_crash_recovery
+      run_on_profiles:
+        - no-cache
+        - local-read
+        - remote-shared
+        - writeback
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

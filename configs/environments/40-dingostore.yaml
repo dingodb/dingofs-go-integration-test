@@ -11,25 +11,24 @@ environment:
   mds:
   - 10.220.32.42:26900
   # Managed 客户端由控制机通过 SSH 分布到三台节点。
+  # 默认使用 SSH 密钥。密码认证请在私有环境副本中设置 ssh_password_file。
   hosts:
     node40:
       address: dingofs@10.220.32.40
-      ssh_password: "dingofs123"
       ssh_port: 22
       ssh_connect_timeout: 8s
     node41:
       address: dingofs@10.220.32.41
-      ssh_password: "dingofs123"
       ssh_port: 22
       ssh_connect_timeout: 8s
     node42:
       address: dingofs@10.220.32.42
-      ssh_password: "dingofs123"
       ssh_port: 22
       ssh_connect_timeout: 8s
   clients:
     settings:
       binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+      base_config: /home/dingofs/dingofs-test/config/client-base.conf
       work_root: /home/dingofs/dingofs-test/work
     # 每个 Group 的客户端启动时自动分配端口。
       runtime:
@@ -73,16 +72,19 @@ environment:
         group_prefix: go-auto-cache-node-20261109
         nodes:
           slot1:
+            host: node40
             binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
             work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot1
             listen_ip: 10.220.32.40
             listen_port: 51231
           slot2:
+            host: node40
             binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
             work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot2
             listen_ip: 10.220.32.40
             listen_port: 51232
           slot3:
+            host: node40
             binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
             work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot3
             listen_ip: 10.220.32.40

@@ -15,6 +15,15 @@ import (
 // GenerationMatrix tests serial cache invalidation across repeated overwrite,
 // shrink, extend, recreate and rename-replace transitions.
 func GenerationMatrix(ctx context.Context, c *CaseContext) error {
+	return generationMatrixPhases(ctx, c, directDataPhases(ctx))
+}
+
+func generationMatrixPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("发布初始版本并预热")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.Clients["client3"] == nil || c.Checks == nil || c.RestartClient == nil {
 		return fmt.Errorf("generation matrix requires writer, hot and cold readers and remount")
 	}
@@ -62,6 +71,10 @@ func GenerationMatrix(ctx context.Context, c *CaseContext) error {
 	hot := c.Reader
 	if err = verifyGeneration(ctx, c, hot, name, current, "g00", window, "hot-all-generations"); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("逐代更新并从热读端校验")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	var finalPublished time.Time
 	for i := 1; i <= count; i++ {
@@ -125,11 +138,19 @@ func GenerationMatrix(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Bool("hot-all-generations", true, true); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("冷读端校验最终版本")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if err = verifyGeneration(ctx, c, c.Clients["client3"], name, current, "cold-final", window, "cold-final", finalPublished); err != nil {
 		return err
 	}
 	if err = c.Checks.Bool("cold-final", true, true); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("重挂载后核对最终版本")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	hot, err = c.RestartClient(ctx, "client2")
 	if err != nil {

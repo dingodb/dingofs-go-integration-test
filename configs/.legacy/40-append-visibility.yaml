@@ -7,7 +7,7 @@ environment:
   client_binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
   work_root: /home/dingofs/dingofs-test/work
   lifecycle: {health_timeout: 60s, unmount_timeout: 2s, stop_timeout: 10s, cleanup_timeout: 15s}
-profile_files: [../../profiles/.legacy/metadata-cache-off.yaml]
+profile_files: [../profiles/.legacy/metadata-cache-off.yaml]
 groups:
   - name: append-visibility-baseline
     consistency_contract: final-consistency

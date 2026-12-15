@@ -154,7 +154,7 @@ func TestFsyncJournalCancelledBeforeHandshakeDispatch(t *testing.T) {
 	// /bin/true exits immediately; the cancelled handshake cannot send a frame.
 	r, _, cleanup := runDualCase(ctx, "/bin/true", executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, c, 1, time.Second, "final-consistency", time.Second, "stages")
 	records := readPhaseJournal(t, dir)
-	if r.Status != report.Error || cleanup != nil || len(records) != 2 || records[1].State != "failed" || records[1].Error == "" {
+	if r.Status != report.CancelledStatus || cleanup != nil || len(records) != 2 || records[1].State != "failed" || records[1].Error == "" {
 		t.Fatalf("confirmed pre-dispatch cancellation: %+v cleanup=%v records=%+v", r, cleanup, records)
 	}
 }

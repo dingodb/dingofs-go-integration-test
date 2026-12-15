@@ -3,6 +3,7 @@ package config
 import (
 	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/cases"
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
@@ -16,17 +17,18 @@ import (
 )
 
 type cacheNodeDocument struct {
-	Host              string `yaml:"host"`
-	RemoteHelper      string `yaml:"remote_helper"`
-	Binary            string `yaml:"binary"`
-	BaseConfig        string `yaml:"base_config"`
-	WorkRoot          string `yaml:"work_root"`
-	ListenIP          string `yaml:"listen_ip"`
-	ListenPort        int    `yaml:"listen_port"`
-	SSHPort           *int   `yaml:"ssh_port"`
-	SSHConnectTimeout string `yaml:"ssh_connect_timeout"`
-	SSHPasswordFile   string `yaml:"ssh_password_file"`
-	SSHPassword       string `yaml:"ssh_password"`
+	Overrides         configfile.Overrides `yaml:"base_config_overrides"`
+	Host              string               `yaml:"host"`
+	RemoteHelper      string               `yaml:"remote_helper"`
+	Binary            string               `yaml:"binary"`
+	BaseConfig        string               `yaml:"base_config"`
+	WorkRoot          string               `yaml:"work_root"`
+	ListenIP          *string              `yaml:"listen_ip"`
+	ListenPort        *int                 `yaml:"listen_port"`
+	SSHPort           *int                 `yaml:"ssh_port"`
+	SSHConnectTimeout string               `yaml:"ssh_connect_timeout"`
+	SSHPasswordFile   string               `yaml:"ssh_password_file"`
+	SSHPassword       string               `yaml:"ssh_password"`
 }
 type cachePoolDocument struct {
 	Nodes       []string `yaml:"nodes"`
@@ -124,7 +126,30 @@ func validateCachePools(nodes map[string]cacheNodeDocument, pools map[string]cac
 		if !posix.SafeName(id) || !cleanConfigPath(n.Binary) || !cleanConfigPath(n.WorkRoot) || n.BaseConfig != "" && !cleanConfigPath(n.BaseConfig) {
 			return nil, fmt.Errorf("cache node %s requires a safe ID and clean absolute binary/work_root/base_config", id)
 		}
-		if net.ParseIP(n.ListenIP) == nil || n.ListenPort < 1024 || n.ListenPort > 65535 {
+		if err := n.Overrides.ValidateOwned("cache"); err != nil {
+			return nil, err
+		}
+		endpoint := cachegroup.Node{ID: id}
+		if n.ListenIP != nil {
+			if net.ParseIP(*n.ListenIP) == nil {
+				return nil, fmt.Errorf("cache node %s invalid listen_ip", id)
+			}
+			endpoint.ListenIP = *n.ListenIP
+		}
+		if n.ListenPort != nil {
+			if *n.ListenPort < 1024 || *n.ListenPort > 65535 {
+				return nil, fmt.Errorf("cache node %s requires dedicated port within [1024,65535]", id)
+			}
+			endpoint.ListenPort = *n.ListenPort
+		}
+		for _, key := range []string{"listen_ip", "listen_port"} {
+			if v, ok := n.Overrides[key]; ok && v.FromEnv == "" {
+				if err := endpoint.ApplyEndpointOverride(key, v.Literal); err != nil {
+					return nil, err
+				}
+			}
+		}
+		if endpoint.ListenIP == "" && n.Overrides["listen_ip"].FromEnv == "" || endpoint.ListenPort == 0 && n.Overrides["listen_port"].FromEnv == "" {
 			return nil, fmt.Errorf("cache node %s requires IP and dedicated port within [1024,65535]", id)
 		}
 		port := 22
@@ -147,7 +172,7 @@ func validateCachePools(nodes map[string]cacheNodeDocument, pools map[string]cac
 		} else if n.RemoteHelper != "" || n.SSHPort != nil || n.SSHConnectTimeout != "" || n.SSHPasswordFile != "" || n.SSHPassword != "" {
 			return nil, fmt.Errorf("cache node %s SSH settings require host", id)
 		}
-		parsed[id] = cachegroup.Node{ID: id, Host: n.Host, RemoteHelper: n.RemoteHelper, Binary: n.Binary, BaseConfig: n.BaseConfig, WorkRoot: n.WorkRoot, ListenIP: n.ListenIP, ListenPort: n.ListenPort, SSHPort: port, SSHConnectTimeout: timeout, SSHPasswordFile: n.SSHPasswordFile, SSHPassword: n.SSHPassword}
+		parsed[id] = cachegroup.Node{ID: id, Host: n.Host, RemoteHelper: n.RemoteHelper, Binary: n.Binary, BaseConfig: n.BaseConfig, WorkRoot: n.WorkRoot, ListenIP: endpoint.ListenIP, ListenPort: endpoint.ListenPort, SSHPort: port, SSHConnectTimeout: timeout, SSHPasswordFile: n.SSHPasswordFile, SSHPassword: n.SSHPassword}
 	}
 	// Endpoint and root overlap within an inventory cannot be safely assigned to
 	// two simultaneous members. Host aliases are resolved to physical IDs at run.
@@ -159,7 +184,7 @@ func validateCachePools(nodes map[string]cacheNodeDocument, pools map[string]cac
 	for i, id := range ids {
 		for _, other := range ids[:i] {
 			a, b := parsed[id], parsed[other]
-			if a.ListenIP == b.ListenIP && a.ListenPort == b.ListenPort {
+			if a.ListenIP != "" && a.ListenPort != 0 && a.ListenIP == b.ListenIP && a.ListenPort == b.ListenPort {
 				return nil, fmt.Errorf("cache nodes %s and %s share an endpoint", id, other)
 			}
 			if a.Host == b.Host && (pathContains(a.WorkRoot, b.WorkRoot) || pathContains(b.WorkRoot, a.WorkRoot)) {
@@ -180,6 +205,12 @@ func validateCachePools(nodes map[string]cacheNodeDocument, pools map[string]cac
 				return nil, fmt.Errorf("cache pool %s unknown or duplicate node %s", name, id)
 			}
 			seen[id] = true
+			if o := nodes[id].Overrides; len(o) > 0 {
+				if pool.Overrides == nil {
+					pool.Overrides = map[string]configfile.Overrides{}
+				}
+				pool.Overrides[id] = o
+			}
 			pool.Nodes = append(pool.Nodes, n)
 		}
 		out[name] = pool
@@ -329,7 +360,7 @@ func validateCacheCase(c cases.Case, g environment.GroupSpec) error {
 		}
 		for _, client := range g.Clients {
 			if err := validateJointProfile(c.Execution.JointMode, g.Profiles[client.Profile]); err != nil {
-				return err
+				return fmt.Errorf("client %s profile %q: %w", client.Role, client.Profile, err)
 			}
 		}
 	}
@@ -337,13 +368,8 @@ func validateCacheCase(c cases.Case, g environment.GroupSpec) error {
 	if !pure && c.Execution.Clients.Mode == cases.NoClients {
 		return fmt.Errorf("client group requires a client case")
 	}
-	if c.ID == "cache.member_outage_read" || c.ID == "cache.member_outage_overwrite_visibility" {
-		for _, client := range g.Clients {
-			p := g.Profiles[client.Profile]
-			if p.CacheStore != "none" || p.EnableCache || !p.EnableStage || p.Writeback || p.FillGroupCache == nil || !*p.FillGroupCache {
-				return fmt.Errorf("%s requires remote-only fill=true write-through profile", c.ID)
-			}
-		}
+	if c.Execution.CacheMemberFault != "" && len(g.Clients) != len(c.Execution.RequiredRoles()) {
+		return fmt.Errorf("cache member fault requires exactly its declared client roles")
 	}
 	if pure {
 		if len(c.Execution.RequiredRoles()) > 0 {
@@ -358,7 +384,7 @@ func validateCacheCase(c cases.Case, g environment.GroupSpec) error {
 		return nil
 	}
 	if len(g.CacheResources) != 1 {
-		return fmt.Errorf("cache member control requires a client-free isolated resource")
+		return fmt.Errorf("cache member control requires exactly one isolated resource")
 	}
 	for _, r := range g.CacheResources {
 		if r.Request.Mode != "isolated" {

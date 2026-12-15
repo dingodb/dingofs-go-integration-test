@@ -1,6 +1,8 @@
 package runner
 
 import (
+	"context"
+	"dingofs-test/internal/cases"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
 	"testing"
@@ -34,4 +36,14 @@ func TestSingleRemountAcceptsReusedMountIDWithNewProcess(t *testing.T) {
 	if err := validateSingleRemount(a, b); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestJointRunnerWritesSetupFailureJournal(t *testing.T) {
+	tc, ok := cases.Lookup("cache.joint_remote_writeback_flush")
+	if !ok {
+		t.Fatal("joint case missing")
+	}
+	spec := executor.StartSpec{RunID: "run", SessionID: "session", InstanceID: "joint-missing-session", OutputDir: t.TempDir()}
+	r, _, _ := runJointNormalCase(context.Background(), "", executor.RemoteEndpoint{}, spec, tc, 7, nil, environment.Resource{})
+	assertCacheStepJournal(t, spec.OutputDir, r, "NOT_RUN")
 }

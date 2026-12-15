@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: xattr.lifecycle_matrix
 name: 扩展属性生命周期矩阵
 description: 在普通文件上创建并替换 user.lifecycle，验证两次读回值、属性列表和删除后的读取结果。
 category: filesystem-function
 run_level: regression
-tags: [xattr, lifecycle]
-parameters: {}
 steps:
-  - id: lifecycle
-    description: 以创建模式写入 one 并读回，以替换模式写入 two 并读回，两次值均须与写入值完全相同。属性列表须包含 user.lifecycle，删除后读取须返回 ENODATA。
+  - id: create
+    operation: 创建属性并核验初值
+    description: 创建文件，以创建模式写入 user.lifecycle，再读回 one。
     checks:
       - expect: 创建用于扩展属性检查的文件成功。
         id: file-created
@@ -16,12 +15,19 @@ steps:
         id: create
       - expect: 创建后读回的属性值等于 one。
         id: create-visible
+  - id: replace
+    operation: 替换属性并核验新值
+    description: 以替换模式写入 two，重新读取属性并比对全部字节。
+    checks:
       - expect: 以替换模式更新已有扩展属性成功。
         id: replace
       - expect: 替换后读回的属性值等于 two。
         id: replace-visible
+  - id: remove
+    operation: 列举并删除属性
+    description: 确认列表包含该键，删除后再次读取须返回 ENODATA。
+    checks:
       - expect: 属性列表中包含本次创建并替换的键。
         id: listed
       - expect: 删除后读取该扩展属性返回 ENODATA。
         id: removed
-limitations: [仅覆盖 user 命名空间。]

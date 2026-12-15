@@ -4,6 +4,7 @@ import (
 	"context"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +12,35 @@ import (
 	"testing"
 	"time"
 )
+
+func TestDescribeIncludesExpandedStepsEvenForBlockedMount(t *testing.T) {
+	t.Setenv("DINGOFS_ENVIRONMENT_ID", "steps-test")
+	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
+	o := Options{CaseName: "fs.smoke", Mount: t.TempDir(), OutputDir: t.TempDir(), HelperPath: "/missing/helper", Describe: true}
+	p, _ := Plan(context.Background(), o)
+	data, err := json.Marshal(p.Items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var items []struct {
+		Parameters map[string]string
+		Steps      []struct {
+			ID, Actor, Operation string
+			Generation           int
+			Checks               []string
+		}
+	}
+	if err := json.Unmarshal(data, &items); err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || len(items[0].Steps) != 3 || items[0].Parameters["filename"] != "payload" {
+		t.Fatalf("missing planned steps or inputs in %s", data)
+	}
+	read := items[0].Steps[1]
+	if read.ID != "read-v1" || read.Actor != "client1" || read.Generation != 1 || read.Operation != "读回校验" || strings.Join(read.Checks, ",") != "length/v1,content/v1" {
+		t.Fatalf("unexpected planned read %+v", read)
+	}
+}
 
 func TestPlanRejectsMissingBinaryWithoutCreatingWorkspace(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
@@ -23,7 +53,7 @@ func TestPlanRejectsMissingBinaryWithoutCreatingWorkspace(t *testing.T) {
 	if err = os.WriteFile(path, b, 0600); err != nil {
 		t.Fatal(err)
 	}
-	plan, err := Plan(context.Background(), Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "local-read-off", HelperPath: "/missing/helper"})
+	plan, err := Plan(context.Background(), Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "smoke", HelperPath: "/missing/helper"})
 	if err == nil || len(plan.Items) != 2 {
 		t.Fatal(plan, err)
 	}
@@ -45,9 +75,9 @@ func TestPlanDescribeAddsCaseMetadataOnlyWhenRequested(t *testing.T) {
 	if err := os.WriteFile(path, b, 0600); err != nil {
 		t.Fatal(err)
 	}
-	plain, _ := Plan(context.Background(), Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "local-read-off", HelperPath: "/missing/helper"})
-	described, _ := Plan(context.Background(), Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "local-read-off", HelperPath: "/missing/helper", Describe: true})
-	if len(plain.Items) == 0 || plain.Items[0].Name != "" || plain.Items[0].Description != "" {
+	plain, _ := Plan(context.Background(), Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "smoke", HelperPath: "/missing/helper"})
+	described, _ := Plan(context.Background(), Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "smoke", HelperPath: "/missing/helper", Describe: true})
+	if len(plain.Items) == 0 || plain.Items[0].Name != "" || plain.Items[0].Description != "" || len(plain.Items[0].Steps) != 0 || plain.Items[0].Parameters != nil {
 		t.Fatalf("plain plan changed: %+v", plain.Items)
 	}
 	for _, item := range described.Items {
@@ -57,33 +87,14 @@ func TestPlanDescribeAddsCaseMetadataOnlyWhenRequested(t *testing.T) {
 	}
 }
 
-func TestConfigurationSelectsOneNamedGroup(t *testing.T) {
-	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
-	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	b, err := os.ReadFile("../../examples/local-managed.yaml")
-	if err != nil {
-		t.Fatal(err)
+func TestConfigurationSelectsNamedExampleSuite(t *testing.T) {
+	path := "../../examples/local-managed.yaml"
+	cfg, err := configuration(Options{ConfigPath: path, SuiteName: "integration"})
+	if err != nil || len(cfg.Groups) != 2 || len(cfg.Required) != 2 {
+		t.Fatalf("suite selection: %d batches, %v", len(cfg.Groups), err)
 	}
-	text := strings.Replace(string(b), "run:\n", `  extra:
-    clients:
-      client1: {profile: "test:local-read-off"}
-    cases: [fs.smoke]
-run:
-`, 1)
-	text = strings.Replace(text, "  required:\n", "  required:\n    extra: [fs.smoke]\n", 1)
-	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "extra"})
-	if err != nil || len(cfg.Groups) != 1 || cfg.Groups[0].ID != "extra" {
-		t.Fatalf("group filter failed: %+v %v", cfg, err)
-	}
-	if _, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "missing"}); err == nil {
-		t.Fatal("accepted unknown group")
-	}
-	if _, err := configuration(Options{Mount: "/tmp/mount", GroupName: "extra"}); err == nil {
-		t.Fatal("accepted --group without config")
+	if _, err := configuration(Options{ConfigPath: path, SuiteName: "missing"}); err == nil {
+		t.Fatal("accepted unknown suite")
 	}
 }
 
@@ -98,8 +109,8 @@ func TestGroupSelectionFiltersStrictRequirements(t *testing.T) {
 	if err := os.WriteFile(path, b, 0600); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "local-read-off"})
-	if err != nil || len(cfg.Required) != 1 || len(cfg.Required["local-read-off"]) != 2 {
+	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "smoke"})
+	if err != nil || len(cfg.Required) != 1 || len(cfg.Required["smoke--local-read-off"]) != 2 {
 		t.Fatalf("wrong selected manifest: %+v %v", cfg.Required, err)
 	}
 }
@@ -107,15 +118,15 @@ func TestGroupSelectionFiltersStrictRequirements(t *testing.T) {
 func TestDualGroupSelectionFiltersGroupsAndRequirements(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	path := "../../configs/suites/managed/cross-client-consistency.yaml"
-	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "writer-reader-baseline"})
-	if err != nil || cfg.GroupName != "writer-reader-baseline" || cfg.SuiteName != "" || cfg.ConfigVersion != 3 || len(cfg.Groups) != 1 || len(cfg.Required) != 1 {
+	path := "../../configs/suites/managed/consistency.yaml"
+	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "integration--dual.no-cache.stage-on"})
+	if err != nil || cfg.GroupName != "integration--dual.no-cache.stage-on" || cfg.SuiteName != "" || cfg.ConfigVersion != 4 || len(cfg.Groups) != 1 || len(cfg.Required) != 1 {
 		t.Fatalf("group selection: %+v %v", cfg, err)
 	}
-	if _, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "writer-reader-baseline", SuiteName: "cross-client-all"}); err == nil {
+	if _, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "integration--dual.no-cache.stage-on", SuiteName: "cross-client-all"}); err == nil {
 		t.Fatal("accepted group selection for version 2 suite")
 	}
-	if _, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "writer-reader-baseline"}); err == nil {
+	if _, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "integration--dual.no-cache.stage-on"}); err == nil {
 		t.Fatal("accepted removed singleton suite")
 	}
 	if _, err := configuration(Options{ConfigPath: path}); err == nil {
@@ -126,14 +137,14 @@ func TestDualGroupSelectionFiltersGroupsAndRequirements(t *testing.T) {
 func TestGroupSelectionUsesOwnCasesAndCoverage(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	path := "../../configs/suites/managed/single-client-cache-modes.yaml"
-	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "cache-mode-local-disk-cache-cto"})
-	if err != nil || cfg.GroupName != "cache-mode-local-disk-cache-cto" || cfg.SuiteName != "" || cfg.ConfigVersion != 3 || len(cfg.Groups) != 1 || len(cfg.Required["cache-mode-local-disk-cache-cto"]) != 3 {
+	path := "../../configs/suites/managed/client-cache.yaml"
+	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "integration--single.local-read.stage-on"})
+	if err != nil || cfg.GroupName != "integration--single.local-read.stage-on" || cfg.SuiteName != "" || cfg.ConfigVersion != 4 || len(cfg.Groups) != 1 || len(cfg.Required["integration--single.local-read.stage-on"]) != 3 {
 		t.Fatalf("group selection: %+v %v", cfg, err)
 	}
 	for _, options := range []Options{
-		{ConfigPath: path, GroupName: "cache-mode-local-disk-cache-cto", SuiteName: "cache-mode-all"},
-		{Mount: "/tmp/mount", GroupName: "cache-mode-local-disk-cache-cto"},
+		{ConfigPath: path, GroupName: "integration--single.local-read.stage-on", SuiteName: "cache-mode-all"},
+		{Mount: "/tmp/mount", GroupName: "integration--single.local-read.stage-on"},
 	} {
 		if _, err := configuration(options); err == nil {
 			t.Fatalf("accepted conflicting selection: %+v", options)
@@ -162,7 +173,7 @@ func TestSelectionScopeDistinguishesPartialSuite(t *testing.T) {
 	}{
 		{Options{SuiteName: "append-visibility"}, "suite", ""},
 		{Options{GroupName: "cache-mode-no-cache"}, "group", "cache-mode-no-cache"},
-		{Options{GroupName: "local-read-off"}, "group", "local-read-off"},
+		{Options{SuiteName: "smoke", CaseName: "fs.smoke"}, "suite-case", ""},
 		{Options{Mount: "/mnt/test"}, "mount", ""},
 	} {
 		scope, group := selectionScope(tc.options)
@@ -372,7 +383,7 @@ func TestTimeoutPrecedence(t *testing.T) {
 func TestInlineEnvironmentDoesNotEmitEmptyExternalSource(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	r, err := Run(context.Background(), Options{ConfigPath: "../../examples/local-managed.yaml", GroupName: "local-read-off", HelperPath: "/missing/helper"})
+	r, err := Run(context.Background(), Options{ConfigPath: "../../examples/local-managed.yaml", SuiteName: "smoke", HelperPath: "/missing/helper"})
 	if err == nil {
 		t.Fatal("expected helper startup error")
 	}
@@ -381,5 +392,37 @@ func TestInlineEnvironmentDoesNotEmitEmptyExternalSource(t *testing.T) {
 	}
 	if r.SuiteSource == nil || r.SuiteSource.Path == "" || len(r.SuiteSource.SHA256) != 64 {
 		t.Fatalf("run configuration evidence missing: %+v", r.SuiteSource)
+	}
+}
+
+func TestCrossClientSuiteCaseSelection(t *testing.T) {
+	opts := Options{ConfigPath: "../../configs/suites/managed/consistency.yaml", EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "integration"}
+	for _, test := range []struct {
+		id       string
+		sessions int
+	}{
+		{"meta.negative_dentry_rename_publish", 4}, {"data.remount_persistence", 1}, {"fs.smoke", 0},
+	} {
+		opts.CaseName = test.id
+		cfg, err := configuration(opts)
+		if test.sessions == 0 {
+			if err == nil {
+				t.Fatalf("accepted absent case %s", test.id)
+			}
+			continue
+		}
+		if err != nil || len(cfg.Groups) != test.sessions || len(cfg.Required) != test.sessions || len(cfg.GroupCandidates) != test.sessions || len(cfg.GroupSources) != test.sessions {
+			t.Fatalf("%s: groups=%d err=%v", test.id, len(cfg.Groups), err)
+		}
+		for _, g := range cfg.Groups {
+			if len(g.Cases) != 1 || g.Cases[0] != test.id || len(cfg.Required[g.ID]) != 1 || cfg.Required[g.ID][0] != test.id || cfg.GroupSources[g.ID].EnvironmentProfile == "" {
+				t.Fatalf("unexpected selection %s %v", g.ID, g.Cases)
+			}
+			for _, candidate := range cfg.GroupCandidates[g.ID] {
+				if len(candidate.Cases) != 1 || candidate.Cases[0] != test.id {
+					t.Fatal(candidate.ID, candidate.Cases)
+				}
+			}
+		}
 	}
 }

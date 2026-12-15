@@ -32,19 +32,17 @@ environment:
 Group 在 `clients` 中按角色引用环境里的同名实例，并为每个角色选择 Profile。单客户端使用 `client1`，双客户端增加 `client2`，三客户端再增加 `client3`。配置解析器拒绝 `binding`、`client_slots` 和旧的 `client`、`writer`、`reader` 键。[资源配置与并发](resource-concurrency.md)
 
 ```yaml
-groups:
-  overwrite:
+version: 4
+environment_profiles:
+  pair:
     clients:
       client1: {profile: baseline}
       client2: {profile: baseline}
-    cases: [data.overwrite_visibility]
-  truncate:
-    clients:
-      client1: {profile: baseline}
-      client2: {profile: baseline}
-    cases: [data.truncate_visibility]
 suites:
-  parallel: {groups: [overwrite, truncate]}
+  integration:
+    coverage_rules:
+      - profiles: all
+        cases: [data.overwrite_visibility, data.truncate_visibility]
 run:
   jobs: 1
   group_jobs: 2
@@ -71,7 +69,7 @@ Group 的资源租约覆盖本次 Run。多个控制端运行同一环境时，�
 | 情况 | 调度结果 |
 | --- | --- |
 | Case 断言失败，资源清理正常 | 记录 `FAIL`，后续 Case 和 Group 可继续使用健康资源。 |
-| 基础设施错误触发 Session 隔离，或清理时发现残留、发生错误 | 后续 Group 只能选择健康资源。没有可用候选的 Group 记为 `Blocked`。若被隔离的是全局独占组，本次 Run 剩余的 Group 全部被阻断。 |
+| 基础设施错误触发 Session 隔离，或清理时发现残留、发生错误 | 当前批次停止派发，等待在途用例退出。后续批次避开已隔离的资源，包括动态客户端所用的工作根目录。缺少健康候选的批次及后续全局独占批次记为 `Blocked`。如果全局独占批次自身被隔离，剩余批次全部阻断。 |
 | 整次运行超时或取消 | 停止派发新 Group，等待在途 Group 按各自的清理时限收尾，再汇总报告。 |
 
 Helper 退出无法确认时，Session 会保留它可能仍在使用的挂载。可按报告中的 `ResourceJournal` 查找受影响的客户端。[Session 的失败处理](session-design.md#失败后还能否继续去哪里看证据)

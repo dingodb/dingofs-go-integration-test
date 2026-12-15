@@ -1,0 +1,48 @@
+# 40 集群全量回归。路径相对本文件，主环境由 --environment 指定。
+# 多个套件按顺序运行，每个套件继续使用原有生命周期和并发策略。
+version: 3
+report_context: ../ci/cluster40-known-issues.yaml
+require_all_cases: true
+startup_retries: 1
+routes:
+  same-host:
+    environment: ../environments/40-dingostore-same-host.yaml
+  local-clients:
+    environment: ../environments/40-dingostore-client-local.yaml
+    controller: node40
+    work_root: /home/dingofs/dingofs-test
+  local-disk:
+    environment: ../environments/40-dingostore-capacity-local.yaml
+    controller: node40
+    work_root: /home/dingofs/dingofs-test
+selections:
+  - config: ../suites/managed/filesystem.yaml
+    suites: [integration, tools, continuous]
+  - config: ../suites/managed/client-cache.yaml
+    suites: [integration, local-remote-cache]
+  - config: ../suites/managed/consistency.yaml
+    suites: [integration, multi-reader, close-to-open, cache-consistency, metadata-cache, metadata-single, smoke, cache-smoke]
+  - config: ../suites/managed/recovery.yaml
+    suites: [integration, writeback-limited]
+  - config: ../suites/managed/cache-integration.yaml
+    suites: [integration, node-read, remote-metadata, isolated-clients, smoke]
+  - config: ../suites/managed/cache-capacity.yaml
+    suites: [integration]
+  # 按拓扑拆分，单项能力缺失不影响同一套件的其他组合。
+  - config: ../suites/managed/filesystem-management.yaml
+    suites: [integration]
+    profiles: [subdir-scope, subdir-nested, quota-control, warmup-control, trash-control]
+    route: same-host
+  - config: ../suites/managed/filesystem-management.yaml
+    suites: [accounting]
+    route: same-host
+  - config: ../suites/managed/cache-member.yaml
+    suites: [integration]
+  - config: ../suites/managed/cache-integration.yaml
+    suites: [fault, writeback-recovery]
+  - config: ../suites/managed/recovery.yaml
+    suites: [fault, diagnostics]
+    route: local-clients
+  - config: ../suites/managed/cache-capacity.yaml
+    suites: [privileged-integration]
+    route: local-disk

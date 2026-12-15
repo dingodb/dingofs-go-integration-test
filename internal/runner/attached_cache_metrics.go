@@ -2,8 +2,8 @@ package runner
 
 import (
 	"context"
-	"dingofs-test/internal/applicability"
 	"dingofs-test/internal/cachepath"
+	"dingofs-test/internal/cases"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
 	"errors"
@@ -58,7 +58,9 @@ func readCacheMetrics(ctx context.Context, endpoint, path string) ([]byte, error
 func probeAttachedCacheMetrics(ctx context.Context, g environment.GroupSpec, identities map[string]executor.Identity) ([]attachedCacheMetrics, error) {
 	roles := map[string]bool{}
 	for _, id := range g.Cases {
-		roles[applicability.CacheObservationRole(id)] = true
+		if c, ok := cases.Lookup(id); ok && c.Execution.AttachedMetricsRole != "" {
+			roles[c.Execution.AttachedMetricsRole] = true
+		}
 	}
 	var evidence []attachedCacheMetrics
 	var problem error

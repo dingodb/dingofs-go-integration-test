@@ -20,7 +20,16 @@ func ReaddirPagination(ctx context.Context, c *CaseContext) error {
 }
 
 func readdirPagination(ctx context.Context, c *CaseContext, count, pageSize int) error {
-	if c.Client == nil || c.Reader == nil || c.WriterDirectory == nil || c.ReaderDirectory == nil || c.ReaderMetadata == nil || c.Checks == nil {
+	return phasesReaddirPagination(ctx, c, count, pageSize, directMetadataPhase(ctx))
+}
+
+func phasesReaddirPagination(ctx context.Context, c *CaseContext, count, pageSize int, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("创建分页目录数据集")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	if c == nil || c.Client == nil || c.Reader == nil || c.WriterDirectory == nil || c.ReaderDirectory == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, directories, metadata and checks required")
 	}
 	writerPages, ok := c.WriterDirectory.(pagedDirectory)
@@ -53,6 +62,10 @@ func readdirPagination(ctx context.Context, c *CaseContext, count, pageSize int)
 	}
 	if e = c.Checks.Length("writer-count", int64(count), int64(count)); e != nil {
 		return e
+	}
+	ctx, phaseErr = begin("两端分页扫描并比对清单")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	pages, r, e := writerPages.ReadDirPagesAt(ctx, dir, pageSize)
 	if e = operation("writer paged readdir", r, e); e != nil {
@@ -92,6 +105,10 @@ func readdirPagination(ctx context.Context, c *CaseContext, count, pageSize int)
 	}
 	if e = errors.Join(c.Checks.Bool("reader-pages-valid", true, true), c.Checks.Bool("reader-manifest", true, true)); e != nil {
 		return e
+	}
+	ctx, phaseErr = begin("抽样核验文件属性")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	for i := 0; i < count; i += max(1, count/10) {
 		name := fmt.Sprintf("%s/f%05d", dir, i)

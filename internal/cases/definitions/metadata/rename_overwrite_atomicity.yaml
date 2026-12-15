@@ -1,14 +1,13 @@
-version: 1
+version: 2
 id: meta.rename_overwrite_atomicity
 name: 并发 rename 覆盖最终一致性
 description: writer 反复 rename 覆盖目标，reader 并发采样记录中间状态；最后一次发布后 10 秒边界验证完整最终版本。
 category: metadata-consistency
 run_level: regression
-cache_layers: [data-page, inode-attr, dentry-namespace]
-tags: [multi-client, rename, overwrite, final-consistency]
 parameters: {target: target, staged: staged, rounds: "200", version_size: 1MiB}
 steps:
   - id: baseline
+    operation: 发布并核验覆盖基线
     boundary: reader-baseline-visible
     description: 创建已有目标，独立 reader 验证完整基线。
     checks:
@@ -19,6 +18,7 @@ steps:
       - expect: 读端读回的基线内容与初始版本逐字节一致。
         id: baseline-content
   - id: concurrent-overwrite
+    operation: 并发改名覆盖与读端采样
     after: baseline
     boundary: reader-open-overlaps-rename-loop
     description: writer 反复发布完整版本，reader 并发采样；窗口内暂时缺失或内容不一致只记录，权限和传输错误立即失败。
@@ -28,6 +28,7 @@ steps:
       - expect: 至少一次读操作在写端执行覆盖循环期间开始。
         id: concurrent-read-sampled
   - id: final
+    operation: 核验最终覆盖版本
     after: concurrent-overwrite
     description: writer 完成后，reader 在一致性窗口内读到最后一个完整版本。
     checks:
@@ -37,7 +38,3 @@ steps:
         id: final-length
       - expect: 读端读取的内容与最后发布的版本逐字节一致。
         id: final-content
-limitations:
-  - 按 rounds 和 version_size 执行覆盖；默认 200 轮、每版 1 MiB；观察窗口与缓存配置由环境组定义。
-  - 不覆盖崩溃恢复，也不证明读端每一轮都观察到新版本。
-  - 允许读取与 rename 请求重叠时观察到新版；发布进度是控制端观察上界，不构成完整历史线性化检查。

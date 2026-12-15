@@ -25,16 +25,18 @@ import (
 )
 
 const cacheNodeVersion = 1
+const cacheOverrideVersion = 2
 const cacheNodeFrameLimit = 4 << 20
 
 type nodeRequest struct {
-	Version     int
-	Op          string
-	Resource    NodeResource
-	MDS         []string
-	Timeout     time.Duration
-	Recover     bool
-	Observation string
+	OverrideFlags map[string]string `json:",omitempty"`
+	Version       int
+	Op            string
+	Resource      NodeResource
+	MDS           []string
+	Timeout       time.Duration
+	Recover       bool
+	Observation   string
 }
 type nodeResponse struct {
 	Version  int
@@ -243,6 +245,9 @@ func nodeFlags(r NodeResource, mds []string) (map[string]string, *configfile.Sna
 			return nil, nil, e
 		}
 		base = &s
+	}
+	for k, v := range r.OverrideFlags {
+		flags[k] = v
 	}
 	owned := map[string]string{"id": r.MemberID, "group_name": r.GroupName, "listen_ip": r.Node.ListenIP, "listen_port": strconv.Itoa(r.Node.ListenPort), "mds_addrs": strings.Join(mds, ","), "cache_dir": cacheDirFlag(r), "log_dir": filepath.Join(r.Directory, "log"), "daemonize": "false"}
 	for k, v := range owned {
@@ -603,7 +608,7 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 	if err := ctx.Err(); err != nil {
 		return l.resource, err
 	}
-	if q.Version != cacheNodeVersion {
+	if q.Version != cacheNodeVersion && q.Version != cacheOverrideVersion {
 		return NodeResource{}, fmt.Errorf("cache node protocol mismatch")
 	}
 	if q.Op == "probe" {
@@ -716,7 +721,7 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 		return l.resource, fmt.Errorf("cache node ownership mismatch")
 	}
 	switch q.Op {
-	case "flush_snapshot":
+	case "flush_snapshot", "node_read_snapshot":
 		if err := l.checkProcess(); err != nil {
 			return l.resource, err
 		}
@@ -724,6 +729,16 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 		version, err := binaryOutput(ctx, fmt.Sprintf("/proc/%d/exe", l.resource.PID), "--version")
 		if err != nil {
 			return l.resource, err
+		}
+		if q.Op == "node_read_snapshot" {
+			sample, e := readNodeSnapshot(ctx, l.resource, string(version))
+			if e == nil {
+				e = l.checkProcess()
+			}
+			if e == nil {
+				l.resource.NodeRead = &sample
+			}
+			return l.resource, e
 		}
 		observation, err := readFlush(ctx, l.resource, string(version))
 		if err == nil {

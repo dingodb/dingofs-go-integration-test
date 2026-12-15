@@ -70,7 +70,16 @@ func groupEvidence(ctx context.Context, o Options, g environment.GroupSpec, outp
 	return probed, nil
 }
 
+// Shared by execution and the offline lifecycle preview.
+func batchJobs(g environment.GroupSpec, jobs int) int {
+	if _, joint := jointCacheResource(g); joint || len(g.Clients) == 0 {
+		return 1
+	}
+	return max(1, jobs)
+}
+
 func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g environment.GroupSpec, o Options, output, runID string, pending []report.CaseResult, manager *environment.Manager, claimed map[string]executor.Identity) (r report.Report) {
+	ctx = context.WithValue(ctx, stepGroupKey{}, g.ID)
 	if len(g.Clients) == 0 && len(g.CacheResources) > 0 {
 		return engine.executeCacheGroup(ctx, cfg, g, o, output, runID, pending)
 	}
@@ -81,13 +90,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 	g.SessionID = ID()
 	g.OutputDir = output
 	_, joint := jointCacheResource(g)
-	jobs := cfg.Jobs
-	if joint {
-		jobs = 1
-	}
-	if jobs == 0 {
-		jobs = 1
-	}
+	jobs := batchJobs(g, cfg.Jobs)
 	group := report.GroupResult{ResourcePolicies: resourcePolicies(g), SlotID: g.SlotID, GroupID: g.ID, SessionID: g.SessionID, Jobs: jobs, ClientBindings: map[string]string{}, ClientHosts: map[string]string{}}
 	for _, c := range g.Clients {
 		id := c.ID
@@ -119,6 +122,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 		r.Groups = append(r.Groups, group)
 		for i := range r.Cases {
 			if r.Cases[i].Status != report.Skip {
+				r.Cases[i].Status = report.Error
 				r.Cases[i].Errors = []string{evidenceErr.Error()}
 			}
 		}
@@ -150,6 +154,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 				continue
 			}
 			r.Cases[index].SessionID = g.SessionID
+			r.Cases[index].Status = report.Blocked
 			r.Cases[index].Errors = []string{"group preparation blocked: " + group.Errors[0]}
 			index++
 		}
@@ -193,6 +198,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 				r.Groups = append(r.Groups, group)
 				for i := range r.Cases {
 					if r.Cases[i].Status != report.Skip {
+						r.Cases[i].Status = report.Blocked
 						r.Cases[i].Errors = []string{"filesystem preparation: " + fsErr.Error()}
 					}
 				}
@@ -209,6 +215,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 			group.Errors = append(group.Errors, cacheErr.Error())
 			for i := range r.Cases {
 				if r.Cases[i].Status != report.Skip {
+					r.Cases[i].Status = report.Blocked
 					r.Cases[i].Errors = []string{"cache preparation: " + cacheErr.Error()}
 				}
 			}
@@ -228,8 +235,14 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 		if portErr != nil {
 			group.State = "Blocked"
 			group.Errors = append(group.Errors, portErr.Error())
+			var dirty *portCleanupError
+			if errors.As(portErr, &dirty) {
+				group.State = "Quarantined"
+				r.CleanupErrors = append(r.CleanupErrors, "release partial client port leases: "+portErr.Error())
+			}
 			for i := range r.Cases {
 				if r.Cases[i].Status != report.Skip {
+					r.Cases[i].Status = report.Blocked
 					r.Cases[i].Errors = []string{"client runtime allocation: " + portErr.Error()}
 				}
 			}
@@ -266,6 +279,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 			group.Errors = append(group.Errors, e.Error())
 			for i := range r.Cases {
 				if r.Cases[i].Status != report.Skip {
+					r.Cases[i].Status = report.Error
 					r.Cases[i].Errors = []string{"port allocation journal: " + e.Error()}
 				}
 			}
@@ -280,6 +294,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 				group.Errors = append(group.Errors, e.Error())
 				for i := range r.Cases {
 					if r.Cases[i].Status != report.Skip {
+						r.Cases[i].Status = report.Blocked
 						r.Cases[i].Errors = []string{"port handoff: " + e.Error()}
 					}
 				}
@@ -299,7 +314,12 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 	}
 	group.PrepareCount = 1
 	clientSafe = false
+	prepareStarted := time.Now()
 	session, prepErr := manager.Prepare(ctx, g, driver)
+	group.PrepareDuration = time.Since(prepareStarted)
+	if prepErr == nil && cfg.PriorReport != nil {
+		prepErr = verifyReplayResources(g, *cfg.PriorReport, session.Resources(), r.ClientConfigs)
+	}
 	if prepErr == nil && g.Mode == "attached" {
 		prepErr = validatePreparedAttached(g, probed, session.Resources())
 		if prepErr != nil {
@@ -340,6 +360,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 				continue
 			}
 			r.Cases[index].SessionID = g.SessionID
+			r.Cases[index].Status = report.Blocked
 			r.Cases[index].Errors = []string{"group preparation failed: " + prepErr.Error()}
 			index++
 		}
@@ -374,14 +395,32 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 		index += len(g.Cases)
 	}
 	if session != nil {
+		hasFailure := len(group.Errors) > 0 || len(r.CleanupErrors) > 0
+		for i := range r.Cases {
+			c := &r.Cases[i]
+			if c.NeedsDiagnosis() {
+				hasFailure = true
+				if ctrl, ok := ctx.Value(jointCacheContextKey{}).(cachegroup.Controller); ok {
+					c.CaptureMembers(ctrl.Evidence())
+				}
+			}
+		}
+		if hasFailure && g.Mode == "managed" {
+			group.Logs = collectFailureLogs(g, session.ClientConfigEvidence())
+		}
 		cleanup, cc := context.WithTimeout(context.Background(), g.Lifecycle.WithDefaults().CleanupTimeout)
+		closeStarted := time.Now()
 		e := session.Close(cleanup)
+		group.CloseDuration = time.Since(closeStarted)
+		counts := session.LifecycleEvidence()
+		group.ClientLifecycle = &counts
 		cc()
 		group.CloseCount = 1
 		group.RestartCount = session.Restarts()
 		group.State = session.State()
 		clientSafe = e == nil && group.State == "Closed"
 		group.ResourceJournal = session.Journal()
+		r.ClientConfigs = append(r.ClientConfigs, session.ClientConfigEvidence()...)
 		if e != nil {
 			r.CleanupErrors = append(r.CleanupErrors, e.Error())
 			group.Errors = append(group.Errors, e.Error())

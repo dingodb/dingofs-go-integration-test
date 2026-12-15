@@ -1,18 +1,28 @@
-version: 1
+version: 2
 id: xattr.rename_preservation
 name: rename 保留 xattr
 description: 写端给文件设置 user 属性并在同一目录改名。改名完成满 10 秒后，读端通过新名称验证文件身份和属性值。
 category: metadata-consistency
 run_level: regression
-cache_layers: [dentry-namespace, xattr]
-tags: [multi-client, xattr, rename]
-parameters: {}
 steps:
+  - id: prepare
+    actor: client1
+    operation: 准备文件并设置属性
+    description: 写入 source，设置 user 属性并记录 inode。
+    checks:
+      - {id: source-inode, expect: 源文件的 inode 非零。}
+  - id: mutate
+    actor: client1
+    operation: 改名文件
+    description: 改名文件（source → target）。
+    checks:
+      - {id: mutation-complete, expect: 操作返回 errno 0。}
   - id: observe
-    description: 写端记录 source 的 inode 并将其改名为 target。读端在 10 秒边界检查 target 的 inode 与原非零 inode 相同，并从 target 读回写端设置的完整属性值。
+    actor: client2
+    operation: 核验文件身份和属性
+    description: 变更成功满 10 秒后从 target 核验文件身份和属性。
     checks:
       - expect: 操作后文件 inode 编号与操作前相同且非零。
         id: inode-preserved
       - expect: 操作后读取的扩展属性值与操作前设置的字节一致。
         id: xattr-preserved
-limitations: [仅覆盖 user namespace。]

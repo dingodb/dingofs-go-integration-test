@@ -1,20 +1,20 @@
-version: 1
+version: 2
 id: data.fsync_visibility
 name: fsync 后跨客户端可见性
 description: 写端写入 version_size 字节并执行 fsync。独立读端在 fsync 成功返回后的 10 秒边界打开文件，核验全部写入数据是否已经可见，此时写端句柄仍然打开。
 category: data-consistency
 run_level: regression
-cache_layers: [data-page]
-tags: [multi-client, fsync, visibility, open-fd]
 parameters: {filename: payload, version_size: 4MiB}
 steps:
   - id: sync-open
+    operation: 写入并同步保留句柄
     boundary: fsync-returned-fd-open
     description: 创建 filename 指定的文件，写入完整 version_size 字节，执行 fsync 且保持 FD 打开。
     checks:
       - expect: 写端 fsync 成功，返回的写入字节数等于 version_size。
         id: fsync-write-complete
   - id: reader-open
+    operation: 从独立读端打开并校验
     after: sync-open
     boundary: reader-open-complete
     description: 从写端 fsync 成功返回开始计时。到达 10 秒边界时，独立读端打开文件一次并完整读取。读取长度须为 version_size 字节，内容须与写入数据一致。读端核验结束后，写端关闭句柄。
@@ -25,6 +25,3 @@ steps:
         id: reader-length
       - expect: 读端整文件内容与写入的预期版本一致。
         id: reader-content
-limitations:
-  - 仅证明 fsync 后跨客户端可见性；不证明客户端重挂载或服务故障后的持久性。
-  - 最终一致性判定仅使用 10 秒边界的这一次读取。

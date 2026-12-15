@@ -2,11 +2,12 @@ package cli
 
 import (
 	"dingofs-test/internal/cases"
+	"dingofs-test/internal/runner"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
-	"slices"
+
 	"sort"
 	"strings"
 
@@ -15,7 +16,7 @@ import (
 
 func casesMain(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "cases requires list, show, or validate")
+		fmt.Fprintln(stderr, "cases requires list, show, validate, or audit")
 		return 2
 	}
 	switch args[0] {
@@ -23,6 +24,20 @@ func casesMain(args []string, stdout, stderr io.Writer) int {
 		return casesList(args[1:], stdout, stderr)
 	case "show":
 		return casesShow(args[1:], stdout, stderr)
+	case "audit":
+		if len(args) != 1 {
+			fmt.Fprintln(stderr, "cases audit accepts no arguments")
+			return 2
+		}
+		result := runner.CatalogAudit()
+		if err := json.NewEncoder(stdout).Encode(result); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		if result.Invalid > 0 {
+			return 2
+		}
+		return 0
 	case "validate":
 		if len(args) != 1 {
 			fmt.Fprintln(stderr, "cases validate accepts no arguments")
@@ -57,7 +72,7 @@ func casesList(args []string, stdout, stderr io.Writer) int {
 	definitions := cases.Definitions()
 	filtered := definitions[:0]
 	for _, definition := range definitions {
-		if tag != "" && !hasValue(queryTags(definition), tag) || category != "" && definition.Category != category || level != "" && definition.RunLevel != level {
+		if tag != "" && !hasValue(cases.QueryTags(definition), tag) || category != "" && definition.Category != category || level != "" && definition.RunLevel != level {
 			continue
 		}
 		filtered = append(filtered, definition)
@@ -157,6 +172,24 @@ func writeDefinitionText(w io.Writer, d cases.CaseDefinition) {
 		fmt.Fprintf(w, "- capabilities: %s\n", strings.Join(execution.Capabilities, ", "))
 	}
 	fmt.Fprintf(w, "- same filesystem: %t\n", execution.Clients.SameFilesystem)
+	if execution.Clients.SameNamespaceRoot {
+		fmt.Fprintln(w, "- same namespace root: true")
+	}
+	if execution.CacheReadProfile != "" {
+		fmt.Fprintf(w, "- client1 cache path: %s\n", execution.CacheReadProfile)
+	}
+	for _, req := range execution.RoleCaches {
+		fmt.Fprintf(w, "- %s cache path: %s\n", req.Role, req.Path)
+	}
+	if execution.SharedCacheGroup {
+		fmt.Fprintln(w, "- shared cache group: true")
+	}
+	if execution.ProcessFault() {
+		fmt.Fprintln(w, "- process fault: true")
+	}
+	if execution.CacheMemberFault != "" {
+		fmt.Fprintf(w, "- fault target: %s\n", execution.CacheMemberFault)
+	}
 	if len(execution.CacheMembers) > 0 {
 		fmt.Fprintf(w, "- cache members: %s\n", strings.Join(execution.CacheMembers, ", "))
 	}
@@ -195,6 +228,16 @@ func writeDefinitionText(w io.Writer, d cases.CaseDefinition) {
 			actor = " [" + step.Actor + "]"
 		}
 		fmt.Fprintf(w, "%d. %s%s %s\n", i+1, step.ID, actor, step.Description)
+		if step.Operation != "" {
+			fmt.Fprintf(w, "   操作 %s", step.Operation)
+			if step.Generation > 0 {
+				fmt.Fprintf(w, "  数据版本 v%d", step.Generation)
+			}
+			if step.Source != "" {
+				fmt.Fprintf(w, "  来源 %s", step.Source)
+			}
+			fmt.Fprintln(w)
+		}
 		if len(step.Expectations) == 0 {
 			fmt.Fprintf(w, "   Required checks: %s\n", strings.Join(step.Checks, ", "))
 			continue
@@ -276,24 +319,9 @@ type caseDefinitionView struct {
 	Execution cases.ExecutionRequirements `json:"execution"`
 }
 
-// Keep published query tags available to CLI and JSON consumers after the
-// corresponding author-facing annotations are removed.
-func queryTags(d cases.CaseDefinition) []string {
-	if d.ID != "io.random_sequential_pattern_matrix" {
-		return d.Tags
-	}
-	tags := slices.Clone(d.Tags)
-	for _, legacy := range []string{"multi-client", "io", "random", "integrity"} {
-		if !slices.Contains(tags, legacy) {
-			tags = append(tags, legacy)
-		}
-	}
-	return tags
-}
-
 func definitionView(d cases.CaseDefinition) caseDefinitionView {
 	e, _ := cases.ExecutionFor(d.ID)
-	d.Tags = queryTags(d)
+	d.Tags = cases.QueryTags(d)
 	return caseDefinitionView{d, e}
 }
 func definitionViews(ds []cases.CaseDefinition) []caseDefinitionView {

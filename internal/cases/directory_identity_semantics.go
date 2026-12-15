@@ -40,14 +40,30 @@ func exactNames(want, got []string) bool {
 }
 
 func ReaddirStatManifestConsistency(ctx context.Context, c *CaseContext) error {
+	return phasesReaddirStatManifestConsistency(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesReaddirStatManifestConsistency(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	ctx, phaseErr := begin("创建目录清单样本")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	want, err := createIdentityDirectory(ctx, c)
 	if err != nil {
 		return err
 	}
+	published := time.Now()
+	if err := c.Checks.Length("baseline", 3, int64(len(want))); err != nil {
+		return err
+	}
+	ctx, phaseErr = begin("核验读端目录项")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c.ReaderDirectory == nil || c.ReaderMetadata == nil {
 		return fmt.Errorf("reader directory metadata required")
 	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "directory_identity_semantics"); barrierErr != nil {
+	if barrierErr := finalConsistencyBarrierAt(ctx, c, "directory_identity_semantics", published); barrierErr != nil {
 		return barrierErr
 	}
 	names, r, err := c.ReaderDirectory.ReadDirAt(ctx, "identity-dir")
@@ -57,6 +73,10 @@ func ReaddirStatManifestConsistency(ctx context.Context, c *CaseContext) error {
 	setOK := exactNames(want, names)
 	if err = c.Checks.Bool("exact-set", true, setOK); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("核验读端文件身份")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	seen := map[uint64]bool{}
 	valid := setOK
@@ -70,6 +90,10 @@ func ReaddirStatManifestConsistency(ctx context.Context, c *CaseContext) error {
 	}
 	if err = c.Checks.Bool("stat-identities", true, valid); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("比对写端和读端清单")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	wm, wok := c.Client.(ManifestClient)
 	rm, rok := c.Reader.(ManifestClient)
@@ -109,6 +133,14 @@ func matchesIdentityFixture(summary executor.ManifestSummary, names []string) bo
 }
 
 func ThreeClientConvergence(ctx context.Context, c *CaseContext) error {
+	return phasesThreeClientConvergence(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesThreeClientConvergence(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	ctx, phaseErr := begin("建立写端目录身份基准")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	want, err := createIdentityDirectory(ctx, c)
 	if err != nil {
 		return err
@@ -129,10 +161,17 @@ func ThreeClientConvergence(ctx context.Context, c *CaseContext) error {
 			return err
 		}
 		if m.IsDir || m.Inode == 0 || seen[m.Inode] || m.Size != int64(len("content-"+name)) {
-			return fmt.Errorf("invalid writer baseline for %s: %w", name, c.Checks.Bool("identity-convergence", true, false))
+			return fmt.Errorf("invalid writer baseline for %s: %w", name, c.Checks.Bool("baseline", true, false))
 		}
 		seen[m.Inode] = true
 		expected[name] = m
+	}
+	if err := c.Checks.Length("baseline", 3, int64(len(expected))); err != nil {
+		return err
+	}
+	ctx, phaseErr = begin("核验两个读端的目录项")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	r1, ok1 := c.Clients["client2"].(DirectoryClient)
 	r2, ok2 := c.Clients["client3"].(DirectoryClient)
@@ -158,6 +197,10 @@ func ThreeClientConvergence(ctx context.Context, c *CaseContext) error {
 	if e = c.Checks.Bool("reader2-set", true, exactNames(want, b)); e != nil {
 		return e
 	}
+	ctx, phaseErr = begin("比对三个客户端的文件身份")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	for _, n := range want {
 		x, rx, er := m1.Stat(ctx, "identity-dir/"+n)
 		if er = operation("reader1 stat", rx, er); er != nil {
@@ -178,6 +221,14 @@ func ThreeClientConvergence(ctx context.Context, c *CaseContext) error {
 }
 
 func PermissionChangeVisibility(ctx context.Context, c *CaseContext) error {
+	return phasesPermissionChangeVisibility(ctx, c, directMetadataPhase(ctx))
+}
+
+func phasesPermissionChangeVisibility(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	ctx, phaseErr := begin("记录写端文件 inode")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	mode := c.WriterMode
 	if mode == nil {
 		mode, _ = c.Client.(ModeClient)
@@ -200,11 +251,26 @@ func PermissionChangeVisibility(ctx context.Context, c *CaseContext) error {
 	if e = operation("stat before", rr, e); e != nil {
 		return e
 	}
+	if err := c.Checks.Bool("baseline", true, !before.IsDir && before.Inode != 0); err != nil {
+		return err
+	}
+	ctx, phaseErr = begin("发布文件权限变更")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	r, e = mode.Chmod(ctx, "permission-file", 0640)
 	if e = operation("chmod", r, e); e != nil {
 		return e
 	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "directory_identity_semantics"); barrierErr != nil {
+	published := time.Now()
+	if err := c.Checks.Errno("mutation", 0, r.Errno); err != nil {
+		return err
+	}
+	ctx, phaseErr = begin("核验两个读端的权限和 inode")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	if barrierErr := finalConsistencyBarrierAt(ctx, c, "directory_identity_semantics", published); barrierErr != nil {
 		return barrierErr
 	}
 	m1, ok1 := c.Clients["client2"].(MetadataClient)

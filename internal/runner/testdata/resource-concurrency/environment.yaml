@@ -15,6 +15,7 @@ environment:
           range: [11251, 11260]
     instances:
       client1: {}
+      client2: {}
   remote_cache:
     isolated_pools:
       cache-a:

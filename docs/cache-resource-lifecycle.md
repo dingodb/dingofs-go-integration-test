@@ -15,7 +15,7 @@
 
 当前一个纯缓存 Group 接受一个 isolated 请求。成员控制用例自己执行启动，要求 initial_online 为空；普通回归默认借用已有缓存，联合测试则按声明准备专用缓存。变更用例不能通过借用声明获得操作共享实例的权限。
 
-正式测试定义见 [缓存成员生命周期 Suite](../configs/suites/managed/cache-member-lifecycle.yaml)，用户自建资源见[环境模板](../examples/cache-members/environment.yaml)。模板的地址和路径必须按现场替换；`configs/environments/40-dingostore.yaml` 已包含现场验证的 `member-tests` 池：三个槽位均位于 40 节点，端口为 51231–51233。该环境须在 40 节点以 dingofs 用户执行；声明资源不会自动启动实例，只有运行请求该池的 isolated 用例时才启动。
+正式测试定义见 [缓存成员生命周期 Suite](../configs/suites/managed/cache-member.yaml)，用户自建资源见[环境模板](../examples/cache-members/environment.yaml)。模板的地址和路径必须按现场替换；`configs/environments/40-dingostore.yaml` 已包含现场验证的 `member-tests` 池：三个槽位均位于 40 节点，端口为 51231–51233。该环境须在 40 节点以 dingofs 用户执行；声明资源不会自动启动实例，只有运行请求该池的 isolated 用例时才启动。
 
 ## 运行与证据
 
@@ -46,7 +46,7 @@
 缓存成员 Suite 可直接选择统一环境：
 
 ```bash
-./bin/dingofs-test-runner validate --config configs/suites/managed/cache-member-lifecycle.yaml --environment configs/environments/40-dingostore.yaml
+./bin/dingofs-test-runner validate --config configs/suites/managed/cache-member.yaml --environment configs/environments/40-dingostore.yaml
 ```
 
 `cache.borrowed_groups.client-gn-auto` 用于借用已有服务；`cache.isolated_pools.member-tests.nodes` 的 slot1 至 slot3 用于独立测试实例。槽位沿用现场已验证的 `cache-node-validation-20261109/work/slot1` 至 `slot3` 目录，不使用已有缓存的数据目录。配置来源为该次现场验收环境，正式文件未声明远端 host，因此不能在控制端直接启动这些槽位。

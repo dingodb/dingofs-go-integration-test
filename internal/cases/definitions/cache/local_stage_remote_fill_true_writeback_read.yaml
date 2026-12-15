@@ -1,13 +1,14 @@
-version: 1
+version: 2
 id: cache.local_stage_remote_fill_true_writeback_read
 name: 本地 stage 远程缓存 fill=true writeback 三次读取
 description: 写入进入本地 stage；清理前两次本地读取，清理后一次远程读取。
 category: cache
 run_level: regression
-tags: [single-client, local-stage, remote-cache, fill-true, writeback, cache-clear, path-evidence]
 parameters: {filename: payload, version_size: 64KiB, stage_wait: 2m, cache_clear_wait: 60s}
 steps:
   - id: write
+    actor: client1
+    operation: 写入并验证缓存路径
     description: 写入确定性内容，要求本地 stage 增加，远程组 cache/put 字节不增加。
     checks:
       - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
@@ -19,6 +20,8 @@ steps:
       - expect: "写入前后客户端向远程缓存组暂存的字节计数相同。"
         id: write-no-remote-stage
   - id: first-read
+    actor: client1
+    operation: 测量首次直接读取
     description: 等待本地指标静默后直接读取，要求本地加载且远程读取为零，同时核对完整内容和长度。
     checks:
       - expect: "首次直接读返回的字节数等于写入载荷长度。"
@@ -28,6 +31,8 @@ steps:
       - expect: "直接读取期间本地加载字节增加，远程读取字节无增量。"
         id: first-cache-path
   - id: second-local-read
+    actor: client1
+    operation: 测量第二次本地读取
     description: 再次直接读取，要求继续由本地缓存加载，同时核对完整内容和长度。
     checks:
       - expect: "清理前第二次直接读返回的字节数等于写入载荷长度。"
@@ -37,11 +42,15 @@ steps:
       - expect: "直接读取期间本地加载字节增加，远程读取字节无增量。"
         id: second-local-cache-path
   - id: clear-cache
+    actor: client1
+    operation: 等待暂存清空并清理本地缓存
     description: 等待 stage 块清零，通过专属客户端 API 清理本地缓存并恢复原始参数。
     checks:
       - expect: "清理前本地缓存字节数大于零，清理后为零，客户端参数已恢复原值。"
         id: local-cache-cleared
   - id: remote-read
+    actor: client1
+    operation: 测量清理后的远程读取
     description: 静默计数器后再次直接读取，要求远程读取和客户端命中，无本地加载，同时核对完整内容和长度。
     checks:
       - expect: "清理后直接读返回的字节数等于写入载荷长度。"
@@ -51,8 +60,9 @@ steps:
       - expect: "直接读取期间远程读取字节和客户端命中次数均增加，未命中次数和本地加载字节均无增量。"
         id: second-cache-path
   - id: cleanup
+    actor: client1
+    operation: 删除缓存用例文件
     description: 删除文件并确认不存在。
     checks:
       - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
         id: deleted
-limitations: [客户端命中不区分远程节点内部命中与回源；无法证明 S3 GET/PUT 或缓存节点占用；数据规模由 version_size 指定。]

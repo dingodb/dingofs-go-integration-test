@@ -112,6 +112,9 @@ func boundaryGuard(ctx context.Context, reader BoundaryClient, p boundaryPlan) (
 }
 
 func verifyBoundaryPhase(ctx context.Context, c *CaseContext, reader Client, phase string, published time.Time, window time.Duration, plans []boundaryPlan) error {
+	return verifyBoundaryGroups(ctx, c, reader, phase, published, window, plans, directDataPhases(ctx), "")
+}
+func verifyBoundaryGroups(ctx context.Context, c *CaseContext, reader Client, phase string, published time.Time, window time.Duration, plans []boundaryPlan, begin workflowBegin, truncateOperation string) error {
 	metadata, ok := reader.(MetadataClient)
 	if !ok {
 		return fmt.Errorf("boundary reader lacks metadata")
@@ -151,7 +154,14 @@ func verifyBoundaryPhase(ctx context.Context, c *CaseContext, reader Client, pha
 		}
 	}
 	finalRoundStarted := time.Since(published)
-	for _, p := range plans {
+	for i, p := range plans {
+		if i > 0 && plans[i-1].overwrite && !p.overwrite {
+			var err error
+			ctx, err = begin(truncateOperation)
+			if err != nil {
+				return err
+			}
+		}
 		claim := p.expected()
 		m, result, err := metadata.Stat(ctx, p.name)
 		if err = operation("boundary stat", result, err); err != nil {
@@ -224,6 +234,15 @@ func verifyBoundaryPhase(ctx context.Context, c *CaseContext, reader Client, pha
 }
 
 func ChunkBoundaryPartialOverwrite(ctx context.Context, c *CaseContext) error {
+	return chunkBoundaryPartialOverwritePhases(ctx, c, directDataPhases(ctx))
+}
+
+func chunkBoundaryPartialOverwritePhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	var phaseErr error
+	ctx, phaseErr = begin("写入边界文件并修改")
+	if phaseErr != nil {
+		return phaseErr
+	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterSync == nil || c.WriterBoundary == nil || c.RemountFiles == nil || c.Checks == nil {
 		return fmt.Errorf("managed boundary case dependencies required")
 	}
@@ -262,8 +281,16 @@ func ChunkBoundaryPartialOverwrite(ctx context.Context, c *CaseContext) error {
 	if err = c.Checks.Bool("writer-published", true, true); err != nil {
 		return err
 	}
-	if err = verifyBoundaryPhase(ctx, c, c.Reader, "baseline", time.Now(), window, plans); err != nil {
+	ctx, phaseErr = begin("原挂载核验覆盖文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	if err = verifyBoundaryGroups(ctx, c, c.Reader, "baseline", time.Now(), window, plans, begin, "原挂载核验截断文件"); err != nil {
 		return err
+	}
+	ctx, phaseErr = begin("重新挂载客户端")
+	if phaseErr != nil {
+		return phaseErr
 	}
 	reader, changed, err := c.RemountFiles(ctx, claims)
 	if err != nil {
@@ -275,5 +302,9 @@ func ChunkBoundaryPartialOverwrite(ctx context.Context, c *CaseContext) error {
 	if reader == nil {
 		return errors.New("remount omitted reader")
 	}
-	return verifyBoundaryPhase(ctx, c, reader, "remount", time.Now(), window, plans)
+	ctx, phaseErr = begin("新挂载核验覆盖文件")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	return verifyBoundaryGroups(ctx, c, reader, "remount", time.Now(), window, plans, begin, "新挂载核验截断文件")
 }

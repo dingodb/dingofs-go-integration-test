@@ -62,9 +62,10 @@ func ServeCacheNode(ctx context.Context, in io.Reader, out io.Writer) error {
 			return fmt.Errorf("invalid cache node operation timeout")
 		}
 		opctx, cancel := context.WithTimeout(ctx, timeout)
+		q.Resource.OverrideFlags = q.OverrideFlags
 		r, e := worker.call(opctx, q)
 		cancel()
-		resp := nodeResponse{Version: cacheNodeVersion, Resource: r}
+		resp := nodeResponse{Version: q.Version, Resource: r}
 		if e != nil {
 			resp.Error = e.Error()
 		}
@@ -121,7 +122,11 @@ func (r *remoteNode) call(ctx context.Context, q nodeRequest) (NodeResource, err
 	if q.Timeout <= 0 {
 		q.Timeout = 30 * time.Second
 	}
+	q.OverrideFlags = q.Resource.OverrideFlags
 	q.Version = cacheNodeVersion
+	if len(q.OverrideFlags) > 0 {
+		q.Version = cacheOverrideVersion
+	}
 	opctx, cancel := context.WithTimeout(ctx, q.Timeout+time.Second)
 	defer cancel()
 	var resp nodeResponse
@@ -144,11 +149,12 @@ func (r *remoteNode) call(ctx context.Context, q nodeRequest) (NodeResource, err
 		r.abort()
 		return NodeResource{}, r.failed
 	}
-	if resp.Version != cacheNodeVersion {
+	if resp.Version != q.Version {
 		r.failed = fmt.Errorf("cache node protocol mismatch")
 		r.abort()
 		return NodeResource{}, r.failed
 	}
+	resp.Resource.OverrideFlags = q.OverrideFlags
 	expectedNode := q.Resource.Node
 	expectedNode.SSHPassword = ""
 	if resp.Resource.SessionID != q.Resource.SessionID || resp.Resource.Role != q.Resource.Role || resp.Resource.MemberID != q.Resource.MemberID || resp.Resource.HostID == "" || resp.Resource.Node != expectedNode || resp.Resource.Directory != q.Resource.Directory || resp.Resource.ConfigPath != q.Resource.ConfigPath || resp.Resource.Endpoint != q.Resource.Endpoint || resp.Resource.GroupName != q.Resource.GroupName || (q.Resource.HostID != "" && resp.Resource.HostID != q.Resource.HostID) {

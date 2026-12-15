@@ -1,14 +1,29 @@
-version: 1
+version: 2
 id: metadata.permission_change_visibility
-name: 权限变更三客户端可见性
-description: writer chmod 后两个 reader 10 秒边界 stat 均观察准确 mode 和同一 inode。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+name: 两个读端观察同一文件的权限变更
+description: client1 将权限设置为 0640。10 秒后，client2 和 client3 应看到 0640，且 inode 均与写端基准相同。
 category: metadata-consistency
 run_level: regression
-tags: [three-client, chmod, metadata]
-parameters: {}
 steps:
-  - id: observe
-    description: 修改权限并由两个 reader 独立验证。
+  - id: record-writer-inode
+    actor: client1
+    operation: 记录写端文件 inode
+    description: client1 创建 permission-file，记录文件身份供两个读端对照。
+    checks:
+      - expect: 写端基准为普通文件且 inode 非零。
+        id: baseline
+  - id: chmod
+    after: record-writer-inode
+    actor: client1
+    operation: 发布文件权限变更
+    description: client1 将权限设置为 0640。
+    checks:
+      - expect: 写端操作成功。
+        id: mutation
+  - id: verify-readers
+    after: chmod
+    operation: 核验两个读端的权限和 inode
+    description: client2、client3 在观察窗口后分别读取权限和 inode，并与写端基准比较。
     checks:
       - expect: 对应读端观察到的权限位为 0640。
         id: reader1-mode
@@ -16,4 +31,3 @@ steps:
         id: reader2-mode
       - expect: 两个读端 stat 得到的 inode 均等于写端修改权限前的 inode。
         id: same-inode
-limitations: [不覆盖 ACL、UID、GID 或特权位。]

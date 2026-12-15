@@ -35,8 +35,13 @@ func groupResources(g environment.GroupSpec) groupCandidate {
 			if root == "" {
 				root = g.WorkRoot
 			}
+			rootKey := "work-root:" + filepath.Clean(root)
 			if len(c.PortRange) == 0 {
-				keys["work-root:"+filepath.Clean(root)] = true
+				keys[rootKey] = true
+			} else {
+				// Dynamic leases use separate port and session directories during
+				// normal execution. A new lease cannot clear an unsafe parent.
+				candidate.QuarantineKeys = append(candidate.QuarantineKeys, rootKey)
 			}
 			port := c.DummyServerPort
 			if port == 0 && len(c.PortRange) == 0 {
@@ -68,14 +73,19 @@ func groupResources(g environment.GroupSpec) groupCandidate {
 		}
 	}
 	for _, id := range g.Cases {
-		// Process faults are scenario-exclusive even with independent clients.
-		// Parallel load belongs inside that scenario, not in another Group.
-		switch id {
-		case "data.fsync_crash_recovery", "data.fdatasync_open_crash_recovery", "data.open_unsynced_crash_diagnostic", "data.close_only_crash_diagnostic", "cache.member_outage_read", "cache.member_outage_overwrite_visibility":
+		// Client faults need the entire scenario window. Pure cache lifecycle
+		// tests may still overlap when their isolated pool claims are disjoint.
+		c, ok := findCase(id)
+		if ok && c.Execution.ProcessFault() && len(g.Clients) > 0 {
 			candidate.Exclusive = true
 			candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "process-fault:"+id)
 		}
-		c, ok := findCase(id)
+		// The pagination audit covers owned clients. Borrowed mounts may have
+		// undisclosed cache bindings and must retain the old protection.
+		if ok && policyFor(c) == metadataLoadPolicy && g.Mode != "managed" {
+			candidate.Exclusive = true
+			candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "borrowed-metadata-load:"+id)
+		}
 		if !ok || !groupCaseIsolated(c) {
 			candidate.Exclusive = true
 			candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "unreviewed-case:"+id)
@@ -100,7 +110,9 @@ func groupNeedsExclusiveCacheEvidence(g environment.GroupSpec) bool {
 			continue
 		}
 		switch policyFor(c).Reason {
-		case sharedObservationReason, cacheLifecycleReason:
+		// A pagination workload can also produce traffic on a borrowed cache.
+		// Serialize it with observations of the same cache and its members.
+		case sharedObservationReason, cacheLifecycleReason, metadataLoadReason:
 			return true
 		}
 	}

@@ -15,6 +15,7 @@ type groupCandidate struct {
 	Spec             environment.GroupSpec
 	Probed           map[string]executor.Identity
 	Keys             []string
+	QuarantineKeys   []string // checked only after a cleanup failure or quarantine
 	Exclusive        bool
 	ExclusiveReasons []string
 }
@@ -43,6 +44,9 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 	queuedAt := time.Now()
 	held := map[string]bool{}
 	poisoned := map[string]bool{}
+	// Dynamic clients can have no fixed resource keys. Even then a dirty
+	// session means we can no longer promise a clean global window.
+	hadQuarantine := false
 	active, peak, remaining := 0, 0, len(tasks)
 	exclusive, globalPoison := false, false
 	exclusiveGroup := ""
@@ -73,6 +77,12 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 		for _, g := range c.result.Groups {
 			if g.State == "Quarantined" {
 				quarantine = true
+			}
+		}
+		hadQuarantine = hadQuarantine || quarantine
+		if quarantine {
+			for _, key := range candidate.QuarantineKeys {
+				poisoned[key] = true
 			}
 		}
 		for _, key := range candidate.Keys {
@@ -124,8 +134,11 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 				selected := -1
 				var waits []string
 				for j, candidate := range task.Candidates {
-					bad := globalPoison || (candidate.Exclusive && len(poisoned) > 0)
+					bad := globalPoison || (candidate.Exclusive && hadQuarantine)
 					for _, key := range candidate.Keys {
+						bad = bad || poisoned[key]
+					}
+					for _, key := range candidate.QuarantineKeys {
 						bad = bad || poisoned[key]
 					}
 					if bad {

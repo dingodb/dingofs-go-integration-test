@@ -8,11 +8,11 @@
 dingofs-test-runner run --mount /mnt/dingofs --case data.overwrite
 
 dingofs-test-runner validate --config examples/environment-suite.yaml --environment examples/existing-environment.yaml
-dingofs-test groups list --config examples/environment-suite.yaml
+dingofs-test suites list --describe --config examples/environment-suite.yaml
 dingofs-test suites list --config examples/environment-suite.yaml
 
-dingofs-test-runner run --config examples/environment-suite.yaml --environment examples/existing-environment.yaml --group developer
-dingofs-test-runner run --config examples/environment-suite.yaml --environment examples/existing-environment.yaml --suite dynamic-mount
+dingofs-test-runner run --config examples/environment-suite.yaml --environment examples/existing-environment.yaml --suite attached
+dingofs-test-runner run --config examples/environment-suite.yaml --environment examples/existing-environment.yaml --suite managed
 ```
 
 先修改环境示例里的路径和集群信息。`--mount --case` 仅支持已有单客户端能够执行的用例；双端或生命周期用例需要配置 Group。省略 --case 保持 fs.smoke。validate 只检查配置，不运行 helper、不连接 MDS、不调用升级工具；groups/suites list 只解析结构和成员关系，不要求环境绑定完整。
@@ -30,10 +30,10 @@ dingofs-test-runner run --config examples/environment-suite.yaml --environment e
 dingofs-test-runner validate --config examples/upgrade-suite.yaml --environment examples/upgrade-environment.yaml
 
 # 只读 inspect；不会升级，挂载检查标记为 PENDING_UPGRADE
-dingofs-test-runner plan --config examples/upgrade-suite.yaml --environment examples/upgrade-environment.yaml --suite existing-mount --upgrade
+dingofs-test-runner plan --config examples/upgrade-suite.yaml --environment examples/upgrade-environment.yaml --suite smoke --upgrade
 
 # 显式执行升级并运行测试
-dingofs-test-runner run --config examples/upgrade-suite.yaml --environment examples/upgrade-environment.yaml --suite existing-mount --upgrade
+dingofs-test-runner run --config examples/upgrade-suite.yaml --environment examples/upgrade-environment.yaml --suite smoke --upgrade
 ```
 
 upgrade-environment.yaml 是接口示例，适配器程序不会由框架自动安装；可使用仓库内 `tools/dingofs_environment_adapter.py` 包装已有探测和升级命令，也可自行实现下述协议。不能直接将不支持 JSON 协议的 dingo 命令作为 adapter。没有 preparation 的旧环境不探测组件版本，也不能使用 --upgrade。

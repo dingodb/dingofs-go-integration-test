@@ -13,7 +13,7 @@ func TestNestedSubdirHandlersExist(t *testing.T) {
 		run    Handler
 		checks []string
 	}{
-		{"mount_subdir.nested_mapping", NestedSubdirMapping, []string{"sub-read", "full-read", "mapping-exact"}},
+		{"mount_subdir.nested_mapping", NestedSubdirMapping, []string{"full-write", "sub-read", "sub-write", "full-read", "mapping-exact"}},
 		{"mount_subdir.rename_boundary_visibility", SubdirRenameBoundaryVisibility, []string{"rename-in-visible", "rename-out-absent", "rename-out-full"}},
 	} {
 		t.Run(tc.id, func(t *testing.T) {

@@ -7,15 +7,21 @@ import (
 )
 
 func TestCrashRecoverySuiteFourIsolatedModes(t *testing.T) {
-	cfg, e := loadFormalSuite(filepath.Join("..", "..", "configs", "suites", "managed/crash-boundaries.yaml"), "crash-recovery-all")
+	cfg, e := loadFormalSuite(filepath.Join("..", "..", "configs", "suites", "managed/recovery.yaml"), "fault")
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(cfg.Groups) != 4 {
+	if len(cfg.Groups) != 5 {
 		t.Fatalf("groups=%d", len(cfg.Groups))
 	}
 	seenProfiles := map[string]bool{}
 	for _, g := range cfg.Groups {
+		if slices.Equal(g.Cases, []string{"data.fdatasync_open_crash_recovery"}) {
+			if cfg.GroupSources[g.ID].EnvironmentProfile != "dual.no-cache.stage-off" {
+				t.Fatal("fdatasync requires stage-off")
+			}
+			continue
+		}
 		if g.Mode != "managed" || g.ConsistencyContract != "final-consistency" || !slices.Equal(g.Cases, []string{"data.fsync_crash_recovery"}) || len(g.Clients) != 2 {
 			t.Fatalf("unsafe group: %+v", g)
 		}
@@ -28,7 +34,7 @@ func TestCrashRecoverySuiteFourIsolatedModes(t *testing.T) {
 		}
 		seenProfiles[g.Clients[0].Profile] = true
 	}
-	for _, p := range []string{"cache-mode-no-cache", "cache-mode-local-disk-cache-on-stage-off-cto", "cache-mode-remote-only-fill-true-cto", "cache-mode-local-disk-cache-writeback-default-suffix"} {
+	for _, p := range []string{"no-cache", "local-read-cache-stage-off", "shared-remote-fill-on-write", "local-writeback-default-suffix"} {
 		if !seenProfiles[p] {
 			t.Fatalf("mode missing: %s", p)
 		}

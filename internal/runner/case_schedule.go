@@ -16,20 +16,21 @@ type caseTask struct {
 }
 
 type caseOutcome struct {
-	Index         int
-	Started       bool
-	Policy        casePolicy
-	QueueDuration time.Duration
-	RunDuration   time.Duration
-	Result        report.CaseResult
-	Events        map[string][]executor.Event
-	CleanupErr    error
-	SafetyErr     error
-	InstanceID    string
+	NotStartedCause error
+	Index           int
+	Started         bool
+	Policy          casePolicy
+	QueueDuration   time.Duration
+	RunDuration     time.Duration
+	Result          report.CaseResult
+	Events          map[string][]executor.Event
+	CleanupErr      error
+	SafetyErr       error
+	InstanceID      string
 }
 
 func fatalCase(out caseOutcome) bool {
-	return out.Result.Status == report.Error || out.CleanupErr != nil || out.SafetyErr != nil
+	return out.Result.Status == report.Error || out.Result.Status == report.Timeout || out.Result.Status == report.CancelledStatus || out.CleanupErr != nil || out.SafetyErr != nil
 }
 
 func scheduleCases(ctx context.Context, jobs int, tasks []caseTask, execute func(context.Context, caseTask) caseOutcome) ([]caseOutcome, int) {
@@ -51,19 +52,23 @@ func scheduleCases(ctx context.Context, jobs int, tasks []caseTask, execute func
 	done := make(chan completion, jobs)
 	run := func(position int) {
 		task := tasks[position]
+		if workCtx.Err() != nil {
+			done <- completion{position, caseOutcome{Index: task.Index, InstanceID: task.InstanceID}}
+			return
+		}
 		queueDuration := time.Since(queuedAt)
 		start := time.Now()
 		out := execute(workCtx, task)
+		// Stop refilling slots even if an earlier successful completion is
+		// still ahead of this cleanup/safety failure in the queue.
+		if fatalCase(out) {
+			cancel()
+		}
 		out.Index, out.InstanceID, out.Policy, out.Started = task.Index, task.InstanceID, task.Policy, true
 		out.QueueDuration, out.RunDuration = queueDuration, time.Since(start)
 		done <- completion{position, out}
 	}
-	stop := false
-	for cursor := 0; cursor < len(tasks) && !stop; {
-		if ctx.Err() != nil {
-			cancel()
-			break
-		}
+	for cursor := 0; cursor < len(tasks) && workCtx.Err() == nil; {
 		if tasks[cursor].Policy.Mode != parallelMode {
 			run(cursor)
 			completed := <-done
@@ -72,10 +77,6 @@ func scheduleCases(ctx context.Context, jobs int, tasks []caseTask, execute func
 				peak = 1
 			}
 			cursor++
-			if fatalCase(completed.outcome) {
-				cancel()
-				stop = true
-			}
 			continue
 		}
 		end := cursor
@@ -84,11 +85,7 @@ func scheduleCases(ctx context.Context, jobs int, tasks []caseTask, execute func
 		}
 		active := 0
 		for cursor < end || active > 0 {
-			if ctx.Err() != nil {
-				cancel()
-				stop = true
-			}
-			for !stop && cursor < end && active < jobs {
+			for cursor < end && active < jobs && workCtx.Err() == nil {
 				go run(cursor)
 				cursor++
 				active++
@@ -99,23 +96,17 @@ func scheduleCases(ctx context.Context, jobs int, tasks []caseTask, execute func
 			if active == 0 {
 				break
 			}
-			var completed completion
-			if stop {
-				completed = <-done
-			} else {
-				select {
-				case completed = <-done:
-				case <-ctx.Done():
-					cancel()
-					stop = true
-					completed = <-done
-				}
-			}
+			// Parent cancellation propagates to workCtx. Drain every dispatched
+			// worker before a barrier or session close, even on cancellation.
+			completed := <-done
 			active--
 			outcomes[completed.position] = completed.outcome
-			if fatalCase(completed.outcome) {
-				cancel()
-				stop = true
+		}
+	}
+	if cause := ctx.Err(); cause != nil {
+		for i := range outcomes {
+			if !outcomes[i].Started {
+				outcomes[i].NotStartedCause = cause
 			}
 		}
 	}

@@ -1,0 +1,57 @@
+# 功能说明 · 验证客户端与临时缓存组之间的读写、命中、更新可见性、重挂和成员中断恢复。
+# 每批一个用例。fault 和 writeback-recovery 仅在授权 --allow-process-fault 后执行成员中断。
+# default 选择 single.isolated-remote.fill-on-write。读时填充、写回及双端用例单独指定组合。
+version: 4
+profile_files:
+- ../../profiles/clients/remote-isolated.yaml
+environment_profiles_file: ../../profiles/topologies/distributed-cache.yaml
+
+suites:
+  smoke:
+    run_on_profiles: default
+    cases:
+    - cache.joint_remote_fill_write_read
+    - id: cache.joint_remote_lazy_fill_read
+      run_on_profiles: [single.isolated-remote.fill-on-read]
+    - cache.joint_remote_repeated_hit
+    - cache.joint_remote_direct_read
+  integration:
+    run_on_profiles: default
+    cases:
+    - cache.joint_remote_fill_write_read
+    - id: cache.joint_remote_lazy_fill_read
+      run_on_profiles: [single.isolated-remote.fill-on-read]
+    - cache.joint_remote_repeated_hit
+    - cache.joint_remote_direct_read
+    - cache.joint_remote_remount_persistence
+    - id: cache.joint_remote_writeback_flush
+      run_on_profiles: [single.isolated-remote.writeback]
+    - cache.joint_remote_overwrite_refresh
+    - cache.joint_remote_truncate_refresh
+    - cache.joint_remote_rename_visibility
+    - cache.joint_remote_delete_recreate
+  # 对照节点命中、未命中及对象读取，需缓存节点导出相应指标。
+  node-read:
+    run_on_profiles: [single.isolated-remote.fill-on-read]
+    cases:
+    - cache.joint_remote_node_read
+  # 独立入口，保留原 fault 清单。两例分别申请独立的 member1。
+  writeback-recovery:
+    run_on_profiles: [single.isolated-remote.writeback]
+    cases:
+    - cache.joint_remote_writeback_pending_restart
+    - cache.joint_remote_writeback_flushed_restart
+  fault:
+    run_on_profiles: default
+    cases:
+    - cache.member_outage_read
+    - id: cache.member_outage_overwrite_visibility
+      run_on_profiles: [dual.isolated-remote.fill-on-write]
+  # 测试独立缓存组中两端在创建、覆盖、截断和改名后的可见性。
+  remote-metadata:
+    run: {timeout: 15m}
+    run_on_profiles: [dual.isolated-remote.fill-on-write]
+    cases:
+    - meta.remote_metadata_matrix
+run:
+  timeout: 30m
