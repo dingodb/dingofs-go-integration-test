@@ -14,7 +14,8 @@ func (h History) dailyDraft() (title, notice, markdown string) {
 	title = "DingoFS 回归日报 · " + today.Day + " UTC"
 	var body strings.Builder
 	fmt.Fprintf(&body, "%s\n\n整套执行 %d 次，通过 %d 次，验证失败 %d 次，其他未通过 %d 次。\n", title, today.Runs, today.Passed, today.Failed, today.Other)
-	var added, ongoing, fixed int
+	var added, ongoing, fixed, compared int
+	var known, unmatched, unresolved, diagnostics int
 	for _, r := range h.Runs {
 		if r.series == "" || r.At.After(h.GeneratedAt) || r.At.UTC().Format("2006-01-02") != today.Day {
 			continue
@@ -22,8 +23,17 @@ func (h History) dailyDraft() (title, notice, markdown string) {
 		added += len(r.New)
 		ongoing += len(r.Persistent)
 		fixed += len(r.Recovered)
+		compared += r.Compared
+		if r.portal != nil {
+			q := r.portal.S.Scenarios
+			known += q.KnownFailures
+			unmatched += q.NewFailures
+			unresolved += q.Unresolved
+			diagnostics += q.Observations
+		}
 	}
-	fmt.Fprintf(&body, "按相邻可比运行累计，新增失败 %d 项，持续失败 %d 项，恢复 %d 项。\n", added, ongoing, fixed)
+	fmt.Fprintf(&body, "按相邻运行累计，可比 %d 项，新增失败 %d 项，持续失败 %d 项，恢复 %d 项。\n", compared, added, ongoing, fixed)
+	fmt.Fprintf(&body, "按整套执行逐次累计，断言场景失败 %d 次（已知问题 %d 次，未匹配规则 %d 次），未获判定 %d 次，另有诊断场景 %d 次。\n", known+unmatched, known, unmatched, unresolved, diagnostics)
 	// Keep the notification independent of paths, logs, addresses and source fields.
 	notice = body.String()
 	for _, r := range h.Runs {

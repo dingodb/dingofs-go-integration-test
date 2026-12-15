@@ -27,6 +27,7 @@ type Command struct {
 }
 type Reply struct {
 	Version          int
+	Proofs           map[string]Proof `json:",omitempty"`
 	Ports            map[string]int
 	Directory, Error string
 }
@@ -254,6 +255,7 @@ func serve(dir string, in io.Reader, out io.Writer) error {
 					l, err = acquire(dir, c.Owner, c.Requests)
 					if l != nil {
 						r.Ports = l.ports
+						r.Proofs = l.proofs()
 					}
 				}
 			case "handoff":

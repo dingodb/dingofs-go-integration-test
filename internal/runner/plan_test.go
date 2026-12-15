@@ -42,18 +42,30 @@ func TestDescribeIncludesExpandedStepsEvenForBlockedMount(t *testing.T) {
 	}
 }
 
-func TestPlanRejectsMissingBinaryWithoutCreatingWorkspace(t *testing.T) {
+// Exercise the probe path without using a shared inventory or installed tools.
+func missingBinaryPlan(t *testing.T) Options {
+	t.Helper()
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	path := filepath.Join(t.TempDir(), "config.yaml")
+	root := t.TempDir()
+	path := filepath.Join(root, "config.yaml")
 	b, err := os.ReadFile("../../examples/local-managed.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(path, b, 0600); err != nil {
+	local := strings.NewReplacer("/opt/dingofs", filepath.Join(root, "missing"), "/var/tmp/dingofs-test-work", filepath.Join(root, "work")).Replace(string(b))
+	if err = os.WriteFile(path, []byte(local), 0600); err != nil {
 		t.Fatal(err)
 	}
-	plan, err := Plan(context.Background(), Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "smoke", HelperPath: "/missing/helper"})
+	return Options{ConfigPath: path, SuiteName: "smoke", HelperPath: filepath.Join(root, "missing", "helper")}
+}
+
+func TestPlanRejectsMissingBinaryWithoutCreatingWorkspace(t *testing.T) {
+	o := missingBinaryPlan(t)
+	plan, err := Plan(t.Context(), o)
+	if _, statErr := os.Stat(filepath.Join(filepath.Dir(o.ConfigPath), "work")); !os.IsNotExist(statErr) {
+		t.Fatal("plan created client workspace")
+	}
 	if err == nil || len(plan.Items) != 2 {
 		t.Fatal(plan, err)
 	}
@@ -65,18 +77,13 @@ func TestPlanRejectsMissingBinaryWithoutCreatingWorkspace(t *testing.T) {
 }
 
 func TestPlanDescribeAddsCaseMetadataOnlyWhenRequested(t *testing.T) {
-	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
-	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	path := filepath.Join(t.TempDir(), "config.yaml")
-	b, err := os.ReadFile("../../examples/local-managed.yaml")
-	if err != nil {
-		t.Fatal(err)
+	o := missingBinaryPlan(t)
+	plain, _ := Plan(t.Context(), o)
+	o.Describe = true
+	described, _ := Plan(t.Context(), o)
+	if len(described.Items) != 2 {
+		t.Fatal("missing described cases")
 	}
-	if err := os.WriteFile(path, b, 0600); err != nil {
-		t.Fatal(err)
-	}
-	plain, _ := Plan(context.Background(), Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "smoke", HelperPath: "/missing/helper"})
-	described, _ := Plan(context.Background(), Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "smoke", HelperPath: "/missing/helper", Describe: true})
 	if len(plain.Items) == 0 || plain.Items[0].Name != "" || plain.Items[0].Description != "" || len(plain.Items[0].Steps) != 0 || plain.Items[0].Parameters != nil {
 		t.Fatalf("plain plan changed: %+v", plain.Items)
 	}

@@ -23,6 +23,7 @@ type PortLease struct {
 	dec       *json.Decoder
 	failed    error
 	done      chan struct{}
+	Proofs    map[string]portlease.Proof
 	Ports     map[string]int
 	Directory string
 	Host      string
@@ -86,7 +87,7 @@ func AcquirePorts(ctx context.Context, helper string, endpoint RemoteEndpoint, o
 		}
 		seen[p] = true
 	}
-	l.Ports, l.Directory = r.Ports, r.Directory
+	l.Ports, l.Directory, l.Proofs = r.Ports, r.Directory, r.Proofs
 	return l, nil
 }
 func (l *PortLease) call(ctx context.Context, c portlease.Command) (portlease.Reply, error) {

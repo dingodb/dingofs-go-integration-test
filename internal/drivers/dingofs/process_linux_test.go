@@ -188,20 +188,36 @@ func TestProbeBinaryRejectsOtherFailures(t *testing.T) {
 		})
 	}
 }
+
+// Bound the readiness phase itself. Instrumented child startup, CLI probes
+// and workspace preparation can consume a short end-to-end deadline before
+// the fixture has even started a process.
+type readinessFixture struct {
+	*Driver
+	attempted bool
+}
+
+func (d *readinessFixture) Ready(ctx context.Context, r environment.Resource) (environment.Resource, error) {
+	d.attempted = true
+	bounded, cancel := context.WithTimeout(ctx, 400*time.Millisecond)
+	defer cancel()
+	return d.Driver.Ready(bounded, r)
+}
+
 func TestManagedRealSubprocessReadinessFailureRollsBack(t *testing.T) {
 	for _, fs := range []string{"fixture", "earlyexit"} {
 		t.Run(fs, func(t *testing.T) {
 			bin, _ := os.Executable()
 			g := environment.GroupSpec{ID: "g", Mode: "managed", RunID: "run", SessionID: "session", Filesystem: fs, ClientBinary: bin, WorkRoot: t.TempDir(), OutputDir: t.TempDir(), MDS: []string{"127.0.0.1:6700"}, Profiles: map[string]environment.ProfileSpec{"test:local-read-on": {CacheStore: "disk", EnableCache: true}}, Clients: []environment.ClientSpec{{Role: "client1", Profile: "test:local-read-on"}}}
-			d := &Driver{Helper: bin}
-			ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
+			d := &readinessFixture{Driver: &Driver{Helper: bin}}
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			s, err := environment.NewManager().Prepare(ctx, g, d)
 			if err == nil || s == nil || s.State() != "Closed" {
 				t.Fatalf("session=%v error=%v", s, err)
 			}
-			if len(s.Resources()) != 1 {
-				t.Fatal("missing resource journal")
+			if !d.attempted || len(s.Resources()) != 1 {
+				t.Fatalf("missing readiness attempt or resource journal during preparation: %v", err)
 			}
 			r := s.Resources()[0]
 			if r.PID == 0 || r.StartToken == "" {

@@ -32,7 +32,7 @@ func regressionCommand(ctx context.Context, command string, f *flag.FlagSet, o r
 	if err == nil {
 		switch {
 		case command == "validate":
-			_, err = fmt.Fprintf(out, "VALID (%d selections, %d unique cases, %d tasks, %d unsupported; offline)\n", len(p.Batches), p.Unique, p.Tasks, p.Unsupported)
+			_, err = fmt.Fprintf(out, "VALID (%d selections, %d unique cases, %d scenarios, %d planned items, %d unsupported; offline)\n", len(p.Batches), p.Unique, p.Scenarios, p.Tasks, p.Unsupported)
 		case summary:
 			err = p.Summary(out)
 		default:

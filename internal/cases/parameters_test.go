@@ -56,6 +56,13 @@ func TestParseParameterSizesAndRejectUnsafeValues(t *testing.T) {
 
 func TestParameterSchemasCoverEmbeddedCatalog(t *testing.T) {
 	for _, c := range Catalog() {
+		if c.Reusable() {
+			// Reusable YAML is checked by operation, including for brand new IDs.
+			if err := validateExecutable(c.Definition); err != nil {
+				t.Errorf("%s invalid action parameters: %v", c.ID, err)
+			}
+			continue
+		}
 		handled, err := validateParameters(c.Definition)
 		if !handled || err != nil {
 			t.Errorf("%s missing valid parameter schema: handled=%v err=%v", c.ID, handled, err)

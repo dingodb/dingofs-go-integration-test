@@ -110,6 +110,8 @@ func (engine Engine) executeCacheGroup(ctx context.Context, cfg environment.Conf
 			journal.recorder.SessionID = result.SessionID
 			journal.recorder.GroupID = g.ID
 		}
+		p := progressFrom(ctx)
+		err = errors.Join(err, p.record(*result, false))
 		dispatched := err == nil
 		if dispatched {
 			group.PeakJobs = 1
@@ -162,6 +164,12 @@ func (engine Engine) executeCacheGroup(ctx context.Context, cfg environment.Conf
 			}
 		}
 		result.RunDuration = time.Since(caseStart)
+		if saveErr := p.record(*result, true); saveErr != nil {
+			result.Status = report.Error
+			result.Errors = append(result.Errors, saveErr.Error())
+			group.Errors = append(group.Errors, saveErr.Error())
+			reason = saveErr.Error()
+		}
 	}
 	if group.PrepareCount == 0 && len(group.Errors) == 0 {
 		group.State = "Skipped"

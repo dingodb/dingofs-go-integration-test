@@ -17,7 +17,7 @@ func reusable(r report.Report, id string) bool {
 // Retry known setup failures only. A timeout in a case, partial checks,
 // cleanup failures and unknown transport outcomes always require review.
 func startupFailure(c report.CaseResult) bool {
-	if executed(c) {
+	if c.Executed() {
 		return false
 	}
 	switch c.Status {
@@ -90,7 +90,7 @@ func (s *State) record(a *Attempt, r report.Report, runErr error) {
 		problems = append(problems, g.Errors...)
 	}
 	a.Problem = strings.Join(problems, " | ")
-	a.EvidenceError = (len(r.Errors) > 0 || runErr != nil) && slices.ContainsFunc(r.Cases, executed)
+	a.EvidenceError = (len(r.Errors) > 0 || runErr != nil) && slices.ContainsFunc(r.Cases, report.CaseResult.Executed)
 	if mismatchedRun || r.RunID == "" || r.FinishedAt.IsZero() || r.RunnerSHA256 != s.Binary || r.SuiteName != b.Suite || r.ExecutionID != s.ID || r.Batch != a.Batch || (b.Controller == "" && r.SelectionDigest != b.Digest) {
 		if a.Problem == "" {
 			a.Problem = "missing or mismatched final child report"
@@ -124,9 +124,12 @@ func (s *State) record(a *Attempt, r report.Report, runErr error) {
 		}
 		delete(index, key)
 		v := Result{Slot: slots[c.GroupID], Status: c.Status, Reason: strings.Join(c.Errors, " | "), Retry: safe && runErr == nil && !r.Cancelled && startupFailure(c)}
-		v.Executed = executed(c)
+		v.Executed = c.Executed()
 		if c.Status == report.Pass || c.Status == report.Observed || c.Status == report.Fail {
 			switch {
+			case t.ScenarioID != "" && (t.ScenarioID != c.ScenarioID || (t.Disposition == diagnosticTask) != c.Observation):
+				v.Status, v.Reason = report.Error, "scenario differs from frozen plan"
+				a.EvidenceError = true
 			case t.Contract != "" && (t.Contract != c.CaseContractSHA256 || t.Definition != c.CaseDefinitionSHA256):
 				v.Status, v.Reason = report.Error, "case contract differs from frozen plan"
 				a.EvidenceError = true
@@ -152,13 +155,4 @@ func (s *State) record(a *Attempt, r report.Report, runErr error) {
 		a.Problem = "child report contains unselected tasks"
 		a.finish(report.Error, a.Problem)
 	}
-}
-
-func executed(c report.CaseResult) bool {
-	for _, step := range c.StepExecutions {
-		if !step.StartedAt.IsZero() && step.Status != "SKIP" && step.Status != "NOT_RUN" {
-			return true
-		}
-	}
-	return false
 }

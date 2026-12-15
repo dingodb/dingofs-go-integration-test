@@ -23,6 +23,7 @@ type RunInfo struct {
 	TaskID         string `json:"task_id,omitempty"`
 	Batch          int    `json:"batch,omitempty"`
 	Batches        int    `json:"batch_count,omitempty"`
+	AttemptKind    string `json:"attempt_kind,omitempty"` // Regression batch only: initial, retry or resume.
 	RootRun        string `json:"root_run,omitempty"`
 	Retry          int    `json:"retry_index,omitempty"`
 }

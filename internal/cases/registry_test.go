@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -133,14 +133,24 @@ func TestEmbeddedCatalogHasStableCaseIDs(t *testing.T) {
 		"metadata.rsync_incremental", "metadata.rsync_small_file_dataset", "metadata.tar_backup_restore",
 		"io.block_size_integrity_matrix", "io.random_sequential_pattern_matrix",
 	}
-	sort.Strings(want)
-	got := Catalog()
-	if len(got) != len(want) {
-		t.Fatalf("catalog count=%d want=%d", len(got), len(want))
+	// New reusable cases need no Go registration. Still require every existing
+	// ID, a sorted unique catalog, and a fully bound definition for each entry.
+	var ids []string
+	for _, c := range Catalog() {
+		if c.Definition.ID != c.ID || len(c.DefinitionDigest) != 64 || strings.TrimSpace(c.Definition.Description) == "" || c.Run == nil {
+			t.Errorf("incomplete definition %s", c.ID)
+		}
+		if len(ids) > 0 && ids[len(ids)-1] >= c.ID {
+			t.Fatalf("unsorted or duplicate case %s", c.ID)
+		}
+		if !slices.Contains(want, c.ID) && !c.Reusable() {
+			t.Errorf("unreviewed custom handler %s", c.ID)
+		}
+		ids = append(ids, c.ID)
 	}
-	for i, testCase := range got {
-		if testCase.ID != want[i] || testCase.Definition.ID != testCase.ID || len(testCase.DefinitionDigest) != 64 || strings.TrimSpace(testCase.Definition.Description) == "" {
-			t.Fatalf("case[%d]=%+v want id=%s", i, testCase, want[i])
+	for _, id := range want {
+		if _, ok := slices.BinarySearch(ids, id); !ok {
+			t.Errorf("missing case %s", id)
 		}
 	}
 }

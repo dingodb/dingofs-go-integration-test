@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --mount PATH [--case ID | --suite smoke] [--output DIR] [--seed N] [--timeout 30s]\n       dingofs-test-runner run|plan --config FILE --suite NAME [--timeout 30s]\n       dingofs-test-runner plan --config FILE --suite NAME --dry-run [--describe | --summary]\n       dingofs-test-runner resume --run-id ID [--retry-failed] [--allow-disk-fixture] [--allow-process-fault] [--allow-filesystem-control]\n       dingofs-test-runner cases list|show|validate|audit\n       dingofs-test-runner audit --report PATH\n       dingofs-test-runner cache recover --journal ABSOLUTE_PATH\n       dingofs-test-runner environment status|recover --id ID --lock-dir DIR [--expected-run ID --reason TEXT]\n       dingofs-test-runner validate --config FILE [--environment FILE]\n       dingofs-test-runner suites list --config FILE\nOptions: --run-name LABEL, --run-type dev|smoke|integration|fault, --keep-report, --failed-from PATH|NAME|ID [--history-root DIR], --report-context FILE (build information and known issues), --strict-coverage (complete suite or run file), --allow-disk-fixture (run only, dedicated disk fixtures), --allow-process-fault (run only, owned processes), --task-id NAME, --lock-wait 10m, --environment FILE, --upgrade (explicit unified upgrade), --allow-filesystem-control (explicit per-run filesystem management permission), --case ID (with --suite or --mount), --tag TAG, --environment-profile NAME, --client-profile ROLE=PRESET (Suite filters), --fsync-execution operations|stages (data.fsync_visibility)\n"
+const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --mount PATH [--case ID | --suite smoke] [--output DIR] [--seed N] [--timeout 30s]\n       dingofs-test-runner run|plan --config FILE --suite NAME [--timeout 30s]\n       dingofs-test-runner plan --config FILE --suite NAME --dry-run [--describe | --summary]\n       dingofs-test-runner resume --run-id ID [--retry-failed] [--allow-disk-fixture] [--allow-process-fault] [--allow-filesystem-control]\n" + casesUsage + "       dingofs-test-runner audit --report PATH\n       dingofs-test-runner cache recover --journal ABSOLUTE_PATH\n       dingofs-test-runner environment status|recover --id ID --lock-dir DIR [--expected-run ID --reason TEXT]\n       dingofs-test-runner validate --config FILE [--environment FILE]\n       dingofs-test-runner suites list --config FILE\nOptions: --run-name LABEL, --run-type dev|smoke|integration|fault, --keep-report, --failed-from PATH|NAME|ID [--history-root DIR], --report-context FILE (build information and known issues), --strict-coverage (complete suite or run file), --allow-disk-fixture (run only, dedicated disk fixtures), --allow-process-fault (run only, owned processes), --task-id NAME, --lock-wait 10m, --auto-recover (run only, verify a matching interrupted managed run), --environment FILE, --upgrade (explicit unified upgrade), --allow-filesystem-control (explicit per-run filesystem management permission), --case ID (with --suite or --mount), --tag TAG, --environment-profile NAME, --client-profile ROLE=PRESET (Suite filters), --fsync-execution operations|stages (data.fsync_visibility)\n"
 
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
@@ -114,6 +114,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	f.BoolVar(&o.StrictCoverage, "strict-coverage", false, "require each applicable task and explicitly requested profile in the complete suite")
 	allowDisk := false
 	if args[0] == "run" {
+		f.BoolVar(&o.AutoRecover, "auto-recover", false, "checkpoint owned managed clients and recover an interrupted matching run under the environment lock")
 		f.BoolVar(&allowDisk, "allow-disk-fixture", false, "authorize dedicated privileged disk fixtures for this run")
 		f.BoolVar(&o.AllowProcessFault, "allow-process-fault", false, "authorize fault injection on owned clients and isolated cache members for this run")
 	}
@@ -126,7 +127,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	f.StringVar(&o.ConfigPath, "config", "", "explicit YAML config")
 	f.StringVar(&o.SuiteName, "suite", "", "select a named suite, or smoke with --mount")
 	f.BoolVar(&o.Describe, "describe", false, "include case descriptions, parameters and expanded steps in plan output")
-	for _, name := range []string{"run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "mount", "config", "suite", "describe", "dry-run", "summary", "environment", "case", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "fsync-execution"} {
+	for _, name := range []string{"run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "mount", "config", "suite", "describe", "dry-run", "summary", "environment", "case", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution"} {
 		count := 0
 		for _, arg := range args[1:] {
 			if arg == "--"+name || strings.HasPrefix(arg, "--"+name+"=") || arg == "-"+name || strings.HasPrefix(arg, "-"+name+"=") {
@@ -201,6 +202,10 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	if f.NArg() != 0 || o.RunFile == "" && (o.Mount == "") == (o.ConfigPath == "") || o.ConfigPath != "" && (!suiteSpecified || o.SuiteName == "") || o.Timeout < 0 || timeoutSpecified && o.Timeout == 0 || args[0] == "run" && describeSpecified {
 		fmt.Fprintln(stderr, "one explicit mount/config and exactly one nonempty --suite with --config, positive timeout required")
+		return 2
+	}
+	if o.AutoRecover && (o.Mount != "" || o.Upgrade || allowDisk || o.AllowFilesystemControl || o.AllowProcessFault || o.FailedFrom != "" || regression.IsManifest(o.RunFile)) {
+		fmt.Fprintln(stderr, "--auto-recover requires an ordinary managed run without upgrades, control, faults or replay")
 		return 2
 	}
 	if o.Mount != "" && (o.EnvironmentPath != "" || o.Upgrade || o.AllowFilesystemControl || o.AllowProcessFault || allowDisk) {

@@ -11,7 +11,10 @@ import (
 
 func executionInfo(o Options, cfg environment.Config, id string) report.RunInfo {
 	lock, _ := lockSpec(cfg, o)
-	info := report.RunInfo{RunLabel: o.RunName, RunType: o.RunType, ExecutionID: o.ExecutionID, TaskID: o.TaskID, Batch: o.Batch, Batches: o.Batches, RunEnvironment: lock.ID}
+	info := report.RunInfo{
+		RunLabel: o.RunName, RunType: o.RunType, ExecutionID: o.ExecutionID, TaskID: o.TaskID,
+		Batch: o.Batch, Batches: o.Batches, AttemptKind: o.AttemptKind, RunEnvironment: lock.ID,
+	}
 	info.KeepReport = o.KeepReport || cfg.KeepReport
 	if info.ExecutionID == "" {
 		info.ExecutionID = id

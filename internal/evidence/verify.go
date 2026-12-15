@@ -81,6 +81,9 @@ func verifyFailure(tc cases.Case, c report.CaseResult, identity steptrace.Identi
 		if step.ID != want.ID || step.Operation != want.Operation || step.Actor != want.Actor {
 			return fmt.Errorf("failed step %q differs from contract", step.ID)
 		}
+		if err := verifyRemoval(tc, c, identity, step.Index); err != nil {
+			return err
+		}
 		if step.Detail != "" {
 			return nil
 		}
@@ -151,6 +154,50 @@ func verifySteps(tc cases.Case, c report.CaseResult, identity steptrace.Identity
 	for _, k := range tc.Spec.Required {
 		if !verified[k] {
 			return fmt.Errorf("no step evidence for %s", k)
+		}
+	}
+	return verifyRemoval(tc, c, identity, len(steps))
+}
+
+// The separate remove action contributes no ledger key. Even a subsequent
+// ENOENT cannot establish that the writer actually removed the expected file.
+// A failure before this action legitimately leaves it unexecuted.
+func verifyRemoval(tc cases.Case, c report.CaseResult, identity steptrace.Identity, through int) error {
+	for i, declared := range tc.Definition.Steps[:through] {
+		if declared.ID != "remove" || declared.Operation != "删除文件" || len(declared.Checks) != 0 {
+			continue
+		}
+		want := tc.Definition.StepInfo(i)
+		status := "PASS"
+		if c.Status == report.Fail && want.Index == through {
+			status = "FAIL"
+		}
+		found := false
+		for _, step := range c.StepExecutions {
+			if step.ParentID != "" {
+				continue
+			}
+			if step.Index > want.Index && !found {
+				return fmt.Errorf("%s precedes the remove step", step.ID)
+			}
+			if step.ID != want.ID {
+				continue
+			}
+			if found || step.Identity != identity || step.Index != want.Index || step.Total != want.Total ||
+				step.Operation != want.Operation || step.Actor != want.Actor || step.Path != want.Path ||
+				step.StartedAt.IsZero() || step.At.Before(step.StartedAt) || step.Status != status ||
+				len(step.Checks) != 0 || len(step.Results) != 0 || len(step.HelperEvents) != 1 {
+				return fmt.Errorf("invalid remove step or missing helper evidence")
+			}
+			event := step.HelperEvents[0]
+			if event.Seq == 0 || event.Actor != want.Actor || event.Op != "remove" || event.Path != want.Path ||
+				event.Unknown || event.Error != "" || event.Errno < 0 || (event.Errno == 0) != (status == "PASS") {
+				return fmt.Errorf("remove helper outcome differs from step verdict")
+			}
+			found = true
+		}
+		if !found {
+			return fmt.Errorf("missing remove step")
 		}
 	}
 	return nil

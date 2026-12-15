@@ -111,7 +111,8 @@ func Execute(ctx context.Context, q Request, out, log io.Writer) (int, error) {
 		fmt.Fprintf(out, "发布必测 %d 项 · 通过 %d 项 · 单列 %d 项诊断、%d 项能力缺口（均未计通过）\n", plan.Tasks, summary.Statuses[report.Pass], scope.Diagnostics, scope.Gaps)
 	}
 	fmt.Fprintf(out, "首轮实际启动 %d/%d 项 · 首轮通过 %d 项 · 补测后通过 %d 项 · 回收未确认 %d 次\n", summary.FirstExecuted, plan.Tasks, summary.First[report.Pass], summary.Recovered, summary.CleanupProblems)
-	fmt.Fprintf(out, "回归 %s · %d/%d 个用例有执行步骤 · %d 个新失败任务 · %d 个已知问题任务 · %d 个阻塞任务\n报告 %s/report.html\n", s.ID, summary.ExecutedCases, plan.Unique, summary.NewFailures, summary.Known, summary.Latest[report.Blocked], db.dir)
+	sc := summary.Scenarios
+	fmt.Fprintf(out, "回归 %s · 已启动 %d/%d 个测试用例 · %d/%d 个测试场景 · 未匹配规则的失败 %d · 已知失败 %d · 未决 %d（阻塞 %d） · 诊断 %d · 清理未确认 %d\n报告 %s/report.html\n", s.ID, sc.ExecutedCases, sc.Cases, sc.Executed, sc.Total, sc.NewFailures, sc.KnownFailures, sc.Unresolved, sc.AssertionStatuses[report.Blocked], sc.Observations, summary.CleanupProblems, db.dir)
 	return summary.ExitCode, err
 }
 
@@ -266,6 +267,7 @@ func (e *engine) dispatch(ctx context.Context, b Batch, a *Attempt) error {
 	grant := e.request.Options
 	o := b.options()
 	o.ExecutionID = s.ID
+	o.AttemptKind = a.Kind
 	o.Batch = a.Batch
 	o.Batches = len(s.Plan.Batches)
 	o.TaskID = grant.TaskID

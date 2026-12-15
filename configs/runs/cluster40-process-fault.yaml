@@ -1,0 +1,15 @@
+# 仅操作本次创建的客户端和 lifecycle-tests 池中的临时缓存成员。
+# 主环境走 SSH。需要本地进程控制的恢复场景在 node40 上执行。
+version: 3
+startup_retries: 0
+routes:
+  local-clients:
+    environment: ../environments/40-dingostore-client-local.yaml
+    controller: node40
+    work_root: /home/dingofs/dingofs-test
+selections:
+  - config: ../suites/managed/cache-integration.yaml
+    suites: [fault]
+  - config: ../suites/managed/recovery.yaml
+    suites: [fault]
+    route: local-clients

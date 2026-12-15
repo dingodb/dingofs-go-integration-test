@@ -31,7 +31,7 @@ type ReleaseScope struct {
 	Excluded    []Task `json:"excluded"`
 }
 
-// Freeze task coordinates, classification and both digests without tying
+// Freeze task coordinates, resolved scenario, classification and both digests without tying
 // the matrix to the absolute checkout directory or run-specific credentials.
 // The plan fingerprint separately pins the actual environment and all inputs.
 func (p Plan) matrixDigest() string {
@@ -42,7 +42,7 @@ func (p Plan) matrixDigest() string {
 			path = b.Config
 		}
 		for _, t := range b.Tasks {
-			rows = append(rows, []string{b.Route, filepath.ToSlash(path), b.Suite, t.Group, t.Profile, t.Case, t.Disposition, t.Definition, t.Contract})
+			rows = append(rows, []string{b.Route, filepath.ToSlash(path), b.Suite, t.Group, t.Profile, t.Case, t.Disposition, t.Definition, t.Contract, t.ScenarioID})
 		}
 	}
 	data, _ := json.Marshal(rows)
@@ -111,6 +111,7 @@ func (m releasePolicy) compile(ctx context.Context, target Plan, hash string) (P
 		return Plan{}, errors.New("empty release selection or stale release exceptions")
 	}
 	p.Unique, p.Pairs = len(ids), len(pairs)
+	p.countScenarios()
 	return p, nil
 }
 

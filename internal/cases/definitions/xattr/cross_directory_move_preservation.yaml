@@ -5,24 +5,12 @@ description: 将带有 user 属性的文件移动到同一文件系统的另一�
 category: metadata-consistency
 run_level: regression
 steps:
-  - id: prepare
-    actor: client1
+  - actor: client1
     operation: 准备文件并设置属性
-    description: 创建 left 和 right 目录，写入 left/source，设置 user 属性并记录 inode。
-    checks:
-      - {id: source-inode, expect: 源文件的 inode 非零。}
-  - id: mutate
-    actor: client1
+    checks: [源文件inode非零]
+  - actor: client1
     operation: 跨目录移动文件
-    description: 跨目录移动文件（left/source → right/target）。
-    checks:
-      - {id: mutation-complete, expect: 操作返回 errno 0。}
-  - id: observe
-    actor: client2
+    checks: [变更成功]
+  - actor: client2
     operation: 核验文件身份和属性
-    description: 变更成功满 10 秒后从 right/target 核验文件身份和属性。
-    checks:
-      - expect: 操作后文件 inode 编号与操作前相同且非零。
-        id: inode-preserved
-      - expect: 操作后读取的扩展属性值与操作前设置的字节一致。
-        id: xattr-preserved
+    checks: [inode保持不变, 指定扩展属性值不变]

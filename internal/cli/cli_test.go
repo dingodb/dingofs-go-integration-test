@@ -30,6 +30,24 @@ func TestInvalidArguments(t *testing.T) {
 		}
 	}
 }
+func TestAutoRecoveryRequiresOrdinaryRun(t *testing.T) {
+	for _, args := range [][]string{
+		{"plan", "--mount", "/tmp", "--auto-recover"},
+		{"run", "--mount", "/tmp", "--auto-recover"},
+		{"run", "--config", "x", "--suite", "s", "--allow-process-fault", "--auto-recover"},
+		{"run", "--config", "x", "--suite", "s", "--auto-recover", "--auto-recover"},
+	} {
+		var b bytes.Buffer
+		want := "auto-recover"
+		if args[len(args)-2] == "--auto-recover" {
+			want = "duplicate target option"
+		}
+		if Main(t.Context(), args, &b, &b) != 2 || !strings.Contains(b.String(), want) {
+			t.Fatal(args, b.String())
+		}
+	}
+}
+
 func TestExplicitEmptyGroupIsRejectedBeforeLoadingConfig(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())

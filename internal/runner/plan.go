@@ -21,6 +21,9 @@ import (
 )
 
 type PlanItem struct {
+	ScenarioID                     string                    `json:"scenario_id,omitempty"`
+	Observation                    bool                      `json:"observation,omitempty"`
+	RequiresIsolation              bool                      `json:"-"`
 	SelectionSources               []environment.GroupSource `json:"selection_sources,omitempty"`
 	ClientProfiles                 map[string]string         `json:"client_profiles,omitempty"`
 	CaseConcurrency                *casePolicy               `json:"case_concurrency,omitempty"`
@@ -66,12 +69,14 @@ func usesDiskFixture(cfg environment.Config) bool {
 }
 
 type PlanReport struct {
-	UsesDiskFixture   bool                   `json:"uses_disk_fixture,omitempty"`
-	EffectiveTimeout  time.Duration          `json:"-"`
-	SelectionDigest   string                 `json:"-"`
-	Sources           []report.ProfileSource `json:"-"`
-	StrictCoverage    bool                   `json:"strict_coverage,omitempty"`
-	ProcessFaultCases []string               `json:"process_fault_cases,omitempty"`
+	ScenarioIDs       map[string]map[string]string `json:"-"`
+	Seed              uint64                       `json:"-"`
+	UsesDiskFixture   bool                         `json:"uses_disk_fixture,omitempty"`
+	EffectiveTimeout  time.Duration                `json:"-"`
+	SelectionDigest   string                       `json:"-"`
+	Sources           []report.ProfileSource       `json:"-"`
+	StrictCoverage    bool                         `json:"strict_coverage,omitempty"`
+	ProcessFaultCases []string                     `json:"process_fault_cases,omitempty"`
 
 	SuiteFilters               *report.SuiteFilters               `json:"suite_filters,omitempty"`
 	DryRun                     *DryRunSummary                     `json:"dry_run,omitempty"`
@@ -244,6 +249,8 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	if err == nil {
 		err = resolveSelection(&cfg, o)
 	}
+	result.ScenarioIDs = plannedScenarioIDs(cfg)
+	result.Seed = cfg.Seed
 	result.GroupSources = cfg.GroupSources
 	result.EffectiveTimeout = effectiveTimeout(o.Timeout, cfg.Timeout)
 	result.SelectionDigest = cfg.SelectionDigest
@@ -322,7 +329,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 		return result, nil
 	}
 	o.Timeout = effectiveTimeout(o.Timeout, cfg.Timeout)
-	lease, err := acquireEnvironment(ctx, cfg, o, ID(), "plan", "")
+	lease, err := acquireEnvironment(ctx, cfg, o, ID(), "plan", "", nil)
 	if err != nil {
 		result.Errors = append(result.Errors, err.Error())
 		return result, err
@@ -531,7 +538,11 @@ func setupPlanItem(cfg environment.Config, g environment.GroupSpec, id, status s
 	if len(sources) > 0 {
 		source = sources[0]
 	}
-	item := PlanItem{SelectionSources: sources, Suite: source.Suite, EnvironmentProfile: source.EnvironmentProfile, SlotID: g.SlotID, GroupID: g.ID, CaseID: id, Applicability: status}
+	item := PlanItem{
+		ScenarioID: scenarioID(cfg, g, id), Observation: cases.CrashDiagnosticBoundary(id) != "",
+		SelectionSources: sources, Suite: source.Suite, EnvironmentProfile: source.EnvironmentProfile,
+		SlotID: g.SlotID, GroupID: g.ID, CaseID: id, Applicability: status,
+	}
 	if source.EnvironmentProfile != "" {
 		item.ClientProfiles = make(map[string]string, len(g.Clients))
 		for _, client := range g.Clients {
@@ -543,6 +554,7 @@ func setupPlanItem(cfg environment.Config, g environment.GroupSpec, id, status s
 	if c, ok := cases.Lookup(id); ok {
 		policy := policyFor(c)
 		item.CaseConcurrency = &policy
+		item.RequiresIsolation = requiresIsolation(g, c)
 	}
 	return item
 }

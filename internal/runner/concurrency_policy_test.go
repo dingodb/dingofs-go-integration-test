@@ -1,10 +1,14 @@
 package runner
 
 import (
-	"dingofs-test/internal/cases"
 	"encoding/json"
+	"os"
+	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
+
+	"dingofs-test/internal/cases"
 )
 
 func TestConcurrencyPolicySeparatesModeFromIsolationReason(t *testing.T) {
@@ -86,14 +90,13 @@ func TestPolicyForCatalog(t *testing.T) {
 		want, ok := wants[testCase.ID]
 		if !ok {
 			want = unreviewedPolicy
-			if testCase.Execution.JointMode != "" {
-				want = cacheLifecyclePolicy
-			}
-			if strings.HasPrefix(testCase.ID, "cache_node.") {
-				want = cacheLifecyclePolicy
-			}
-			if testCase.Execution.JointMode == "" && len(testCase.ID) >= 6 && testCase.ID[:6] == "cache." {
-				want = sharedObservationPolicy
+			if _, registered := casePolicies[policyKey{testCase.ID, testCase.Definition.Version}]; registered {
+				switch {
+				case testCase.Execution.JointMode != "", strings.HasPrefix(testCase.ID, "cache_node."):
+					want = cacheLifecyclePolicy
+				case strings.HasPrefix(testCase.ID, "cache."):
+					want = sharedObservationPolicy
+				}
 			}
 		}
 		if got := policyFor(testCase); got != want {
@@ -131,8 +134,36 @@ func TestPolicyCatalogSync(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
 	for _, s := range cases.Catalog() {
-		if _, ok := casePolicies[policyKey{s.ID, s.Definition.Version}]; !ok {
+		if _, ok := casePolicies[policyKey{s.ID, s.Definition.Version}]; !ok && (!s.Reusable() || policyFor(s) != unreviewedPolicy) {
 			t.Errorf("unreviewed catalog entry %s v%d", s.ID, s.Definition.Version)
 		}
+	}
+}
+
+func TestCatalogAuditRequiresReviewForCustomWorkflows(t *testing.T) {
+	raw, err := os.ReadFile("../cases/definitions/data/overwrite_visibility.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = []byte(strings.Replace(string(raw), "data.overwrite_visibility", "data.audit_example", 1))
+	catalog, err := cases.LoadCatalog(fstest.MapFS{"definitions/data/audit_example.yaml": {Data: raw}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := catalog[0]
+	if !c.Reusable() || policyFor(c) != unreviewedPolicy || groupCaseIsolated(c) {
+		t.Fatalf("new case must run alone within and across groups: %+v", policyFor(c))
+	}
+	if review := auditCatalog(catalog); review.Invalid != 0 || review.Unreviewed != 1 {
+		t.Fatalf("unexpected reusable action audit: %+v", review)
+	}
+	custom, ok := cases.Lookup("data.remount_persistence")
+	if !ok || custom.Reusable() {
+		t.Fatal("expected a dedicated workflow")
+	}
+	custom.Definition.Version++
+	review := auditCatalog([]cases.Case{custom})
+	if review.Invalid != 1 || !slices.Contains(review.Cases[0].Problems, "missing concurrency review entry") {
+		t.Fatalf("unregistered custom workflow accepted: %+v", review)
 	}
 }

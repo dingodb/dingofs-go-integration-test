@@ -22,7 +22,19 @@ class ArchiveTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve() / "output"
         self.root.mkdir()
+        # Do not probe the operator's active cluster locks from a fixture.
+        self.external_locks = self.root.parent / "external-locks"
+        override = patch.dict(os.environ, DINGOFS_ENV_LOCK_DIR=str(self.external_locks))
+        override.start()
+        self.addCleanup(override.stop)
         self.seq = 0
+
+    def test_configured_lock_directory_blocks_archiving(self):
+        self.external_locks.mkdir()
+        with (self.external_locks / "cluster.lock").open("wb") as f:
+            ar.locked(f)
+            with self.assertRaisesRegex(ValueError, "holds a lock"):
+                ar.execute(self.root, NOW)
 
     def run_dir(self, kind="dev", age=200, **overrides):
         self.seq += 1

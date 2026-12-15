@@ -60,6 +60,8 @@ type SelectionSource struct {
 }
 
 type CaseResult struct {
+	ScenarioID                     string                         `json:"scenario_id,omitempty"`
+	Observation                    bool                           `json:"observation,omitempty"`
 	Members                        []MemberState                  `json:"members_before_cleanup,omitempty"`
 	Previous                       *Issue                         `json:"previous_result,omitempty"`
 	EventJournals                  []string                       `json:"event_journals,omitempty"`

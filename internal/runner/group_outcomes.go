@@ -78,24 +78,9 @@ func applyCaseOutcomes(r *report.Report, base int, groupID, sessionID, output st
 				session.HoldCleanup(outcome.CleanupErr)
 			}
 		}
-		for role, events := range outcome.Events {
-			b, err := json.MarshalIndent(events, "", "  ")
-			if err == nil {
-				suffix := ""
-				if role != "" {
-					suffix = "-" + role
-				}
-				name := outcome.InstanceID + suffix + "-events.json"
-				err = report.AtomicWrite(output, name, b)
-				if err == nil {
-					result.EventJournals = append(result.EventJournals, name)
-				}
-			}
-			if err != nil {
-				r.Errors = append(r.Errors, err.Error())
-			}
+		if err := errors.Join(outcome.ArtifactErr, saveCaseEvents(output, result, outcome.Events)); err != nil {
+			r.Errors = append(r.Errors, err.Error())
 		}
-		sort.Strings(result.EventJournals)
 		if fatalCase(outcome) {
 			quarantined = true
 		}
@@ -104,4 +89,28 @@ func applyCaseOutcomes(r *report.Report, base int, groupID, sessionID, output st
 		session.Quarantine()
 	}
 	return quarantined
+}
+
+func saveCaseEvents(output string, result *report.CaseResult, eventsByRole map[string][]executor.Event) error {
+	var errs []error
+	for role, events := range eventsByRole {
+		b, err := json.MarshalIndent(events, "", "  ")
+		if err == nil {
+			suffix := ""
+			if role != "" {
+				suffix = "-" + role
+			}
+			name := result.InstanceID + suffix + "-events.json"
+			err = report.AtomicWrite(output, name, b)
+			if err == nil {
+				result.EventJournals = append(result.EventJournals, name)
+			}
+		}
+		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+	sort.Strings(result.EventJournals)
+
+	return errors.Join(errs...)
 }

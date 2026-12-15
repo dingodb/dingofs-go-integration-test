@@ -68,7 +68,12 @@ func RenderMarkdown(r Report) string {
 		b.WriteString("**长期保留**\n\n")
 	}
 	summary := r.Summary()
-	fmt.Fprintf(&b, "**%s**　范围 `%s`　退出码 `%d`　通过 %d / %d 个任务　不同用例 %d 个　静态排除 %d 项\n\n", summary.Verdict, md(summary.Scope), summary.ExitCode, summary.Statuses["PASS"], summary.Tasks, summary.UniqueCases, summary.Excluded)
+	q := summary.Scenarios
+	fmt.Fprintf(&b, "**%s**　范围 `%s`　退出码 `%d`　测试用例 %d 个　测试场景 %d 个\n\n", summary.Verdict, md(summary.Scope), summary.ExitCode, q.Cases, q.Total)
+	fmt.Fprintf(&b, "断言场景 %d 个，已通过 %d 个，失败 %d 个，未判定 %d 个。另有诊断场景 %d 个。计划执行项 %d 个，静态排除 %d 项。\n\n", q.Assertions, q.AssertionStatuses[Pass], q.AssertionStatuses[Fail], q.Unresolved, q.Observations, q.PlannedItems, summary.Excluded)
+	if q.Legacy {
+		b.WriteString("历史记录按用例和配置名估算场景。\n\n")
+	}
 	if r.Context != nil {
 		fmt.Fprintf(&b, "CI 声明　%s　%s　%s　%s　%s　%s\n\n", md(r.Context.Revision), md(r.Context.Branch), md(r.Context.BuiltAt), md(r.Context.Trigger), md(r.Context.Filesystem), md(r.Context.Storage))
 	}

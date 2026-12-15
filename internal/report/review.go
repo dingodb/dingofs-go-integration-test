@@ -10,9 +10,27 @@ import (
 	"time"
 )
 
-// A reviewed full regression is a selection across several saved runs.
-// Keep it separate from History.Runs and the original trend denominators.
+// Only project the evidence needed to explain the frozen release boundary.
+type releaseExclusion struct {
+	Case, Profile, Disposition, Unsupported string
+}
+
+type releaseView struct {
+	Excluded    []releaseExclusion `json:"excluded,omitempty"`
+	Diagnostics int                `json:"observations"`
+	Gaps        int                `json:"unsupported"`
+}
+
+// A review selects results across saved runs without changing trend denominators.
 type review struct {
+	Matrix      string `json:",omitempty"`
+	PlanName    string `json:",omitempty"`
+	MissingExit bool   `json:",omitempty"`
+	Scenarios   ScenarioSummary
+	Release     *releaseView `json:",omitempty"`
+	Executed    int
+	Start       time.Time
+
 	Name                 string
 	Native               bool
 	Environment, Problem string
@@ -22,6 +40,7 @@ type review struct {
 }
 
 type reviewTask struct {
+	ScenarioID                                        string
 	Suite, Group, Known, Last                         string
 	Batch                                             int
 	Source, ID, Profile, First, Attempts, Detail, Run string
@@ -34,14 +53,15 @@ func (h *History) loadReviews(root string, paths []string) {
 		return
 	}
 	type key struct{ run, id, profile string }
-	index := make(map[key]int)
+	index := make(map[key]*portalTask)
 	for _, r := range h.Runs {
-		for _, t := range r.portal.Tasks {
+		for i := range r.portal.Tasks {
+			t := &r.portal.Tasks[i]
 			k := key{r.ID, t.ID, t.Profile}
 			if _, found := index[k]; found {
-				index[k] = 0
+				index[k] = nil
 			} else {
-				index[k] = t.Number
+				index[k] = t
 			}
 		}
 	}
@@ -54,18 +74,43 @@ func (h *History) loadReviews(root string, paths []string) {
 				if item.Run == "" && item.Status == Blocked {
 					continue
 				}
-				n := index[key{item.Run, item.ID, item.Profile}]
-				if n == 0 {
+				c := index[key{item.Run, item.ID, item.Profile}]
+				if c == nil {
 					err = fmt.Errorf("第 %d 项与运行记录无法唯一匹配", i+1)
 					break
 				}
-				v.Tasks[i].Number = n
+				v.Tasks[i].Number = c.Number
+				if item.Status == Fail && len(c.Known) > 0 {
+					v.Tasks[i].Known = c.Known[0]
+				}
 			}
 		}
 		if err != nil {
 			h.Warnings = append(h.Warnings, name+" · 无法载入复核清单 · "+err.Error())
 			continue
 		}
+		// Legacy CSV has no immutable scenario identities or verified attempt kinds.
+		entries := make([]ScenarioEntry, len(v.Tasks))
+		for i, t := range v.Tasks {
+			history := strings.Split(t.Attempts, ">")
+			last := strings.TrimSpace(history[len(history)-1])
+			if last == "" {
+				last = string(t.Status)
+			}
+			v.Tasks[i].Last = last
+			e := ScenarioEntry{Case: t.ID, Profile: t.Profile, Verdict: t.Status, First: Status(t.First), Last: Status(last), Known: t.Known, Observation: t.Status == Observed}
+			if c := index[key{t.Run, t.ID, t.Profile}]; c != nil {
+				e.Observation = e.Observation || c.Observation
+				for _, step := range c.Steps {
+					if step.Start != 0 && step.Status != "NOT_RUN" && step.Status != "SKIP" {
+						e.Executed = true
+						break
+					}
+				}
+			}
+			entries[i] = e
+		}
+		v.Scenarios = SummarizeScenarios(entries)
 		h.reviews = append(h.reviews, v)
 	}
 }

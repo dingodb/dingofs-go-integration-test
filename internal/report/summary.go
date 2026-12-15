@@ -11,6 +11,7 @@ import (
 // Summary is the small CI artifact. A task is a (group, case) occurrence,
 // even when several selections contributed it. Static exclusions are separate.
 type Summary struct {
+	Scenarios ScenarioSummary `json:"scenario_summary"`
 	RunInfo
 	Revision         string            `json:"revision,omitempty"`
 	Branch           string            `json:"branch,omitempty"`
@@ -170,6 +171,7 @@ func (r Report) Summary() Summary {
 	s := Summary{RunInfo: r.RunInfo, RunID: r.RunID, ParentRun: r.ParentRun, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt, Scope: r.SelectionScope, Suite: r.SuiteName,
 		Strict: r.StrictCoverage, SuiteComplete: r.SuiteComplete, Tasks: len(r.Cases), Statuses: map[string]int{}, ExitCode: r.ExitCode()}
 	s.Versions = r.Versions()
+	s.Scenarios = r.scenarioSummary()
 	if r.Context != nil {
 		s.Revision, s.Branch = r.Context.Revision, r.Context.Branch
 	}
@@ -236,8 +238,8 @@ func (r Report) Summary() Summary {
 }
 
 func (s Summary) Line() string {
-	return fmt.Sprintf("verdict=%s scope=%s tasks=%d passed=%d excluded=%d suite_complete=%t exit=%d",
-		s.Verdict, s.Scope, s.Tasks, s.Statuses[string(Pass)], s.Excluded, s.SuiteComplete, s.ExitCode)
+	return fmt.Sprintf("verdict=%s scope=%s tasks=%d passed=%d excluded=%d suite_complete=%t exit=%d cases=%d scenarios=%d assertion_scenarios=%d observations=%d",
+		s.Verdict, s.Scope, s.Tasks, s.Statuses[string(Pass)], s.Excluded, s.SuiteComplete, s.ExitCode, s.Scenarios.Cases, s.Scenarios.Total, s.Scenarios.Assertions, s.Scenarios.Observations)
 }
 
 func (s Summary) JSON() ([]byte, error) {

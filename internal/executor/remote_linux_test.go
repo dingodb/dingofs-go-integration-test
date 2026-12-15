@@ -75,7 +75,11 @@ func TestSSHCommandRejectsTwoPasswordSources(t *testing.T) {
 
 func TestSSHCommandRejectsInsecurePasswordFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ssh-password")
-	if err := os.WriteFile(path, []byte("secret\n"), 0644); err != nil {
+	if err := os.WriteFile(path, []byte("secret\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// A restrictive umask can silently turn a requested 0644 into 0600.
+	if err := os.Chmod(path, 0644); err != nil {
 		t.Fatal(err)
 	}
 	_, err := SSHCommand(RemoteEndpoint{Host: "tester@node17", Helper: "/opt/dingofs-test", PasswordFile: path}, "--internal-helper")

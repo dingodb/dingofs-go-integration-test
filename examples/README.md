@@ -1,5 +1,7 @@
 # 配置示例入口
 
+[用两份 YAML 新增普通用例](step-preview/README.md)包含可直接预览的单端连续读回用例、Suite 和跨客户端六步覆盖写。
+
 查看 v2 测试用例的写法，可从[正式定义 fs.smoke](../internal/cases/definitions/fs/smoke.yaml) 开始。运行 `./bin/dingofs-test-runner cases show fs.smoke --format yaml` 可导出当前程序使用的定义。
 
 [data.overwrite](../internal/cases/definitions/data/overwrite.yaml) 展示同一路径上写入 v1、读回 v1、覆盖为 v2、读回 v2 和删除文件的五步。

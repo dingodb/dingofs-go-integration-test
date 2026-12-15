@@ -101,6 +101,9 @@ type Plan struct {
 	EnvironmentID string            `json:"environment_id"`
 	Retries       int               `json:"startup_retries"`
 	Unique        int               `json:"unique_cases"`
+	Scenarios     int               `json:"unique_scenarios"`
+	Assertions    int               `json:"assertion_scenarios"`
+	Observations  int               `json:"observation_scenarios"`
 	Pairs         int               `json:"unique_case_profiles"`
 	Tasks         int               `json:"tasks"`
 	Unsupported   int               `json:"unsupported"`
@@ -109,27 +112,31 @@ type Plan struct {
 	lock          envlock.Spec
 }
 type Batch struct {
-	Timeout       time.Duration `json:"timeout_ns"`
-	DiskFixture   bool          `json:"privileged_disk_fixture,omitempty"`
-	Config        string        `json:"config"`
-	Suite         string        `json:"suite"`
-	Route         string        `json:"route"`
-	Controller    string        `json:"controller,omitempty"`
-	Profile       string        `json:"profile,omitempty"`
-	Jobs          int           `json:"jobs"`
-	GroupJobs     int           `json:"group_jobs"`
-	InitialMounts int           `json:"initial_mounts"`
-	Fault         bool          `json:"requires_process_fault,omitempty"`
-	Control       bool          `json:"requires_filesystem_control,omitempty"`
-	Digest        string        `json:"selection_digest,omitempty"`
-	Tasks         []Task        `json:"tasks"`
-	target        route
-	sources       []report.ProfileSource
+	Seed              uint64        `json:"seed"`
+	EnvironmentSHA256 string        `json:"environment_sha256"`
+	Timeout           time.Duration `json:"timeout_ns"`
+	DiskFixture       bool          `json:"privileged_disk_fixture,omitempty"`
+	Config            string        `json:"config"`
+	Suite             string        `json:"suite"`
+	Route             string        `json:"route"`
+	Controller        string        `json:"controller,omitempty"`
+	Profile           string        `json:"profile,omitempty"`
+	Jobs              int           `json:"jobs"`
+	GroupJobs         int           `json:"group_jobs"`
+	InitialMounts     int           `json:"initial_mounts"`
+	Fault             bool          `json:"requires_process_fault,omitempty"`
+	Control           bool          `json:"requires_filesystem_control,omitempty"`
+	Digest            string        `json:"selection_digest,omitempty"`
+	Tasks             []Task        `json:"tasks"`
+	target            route
+	sources           []report.ProfileSource
 }
 type Task struct {
-	Contract    string `json:"contract_sha256"`
-	Definition  string `json:"definition_sha256"`
-	Disposition string `json:"disposition"`
+	ScenarioID        string `json:"scenario_id"`
+	RequiresIsolation bool   `json:"requires_isolation"`
+	Contract          string `json:"contract_sha256"`
+	Definition        string `json:"definition_sha256"`
+	Disposition       string `json:"disposition"`
 	runner.TaskRef
 	Profile     string `json:"profile"`
 	Unsupported string `json:"unsupported,omitempty"`
@@ -195,6 +202,7 @@ func (b *Batch) compile(ctx context.Context) error {
 	opts.DryRun = true
 	opts.AllowFilesystemControl = true
 	preview, err := runner.Plan(ctx, opts)
+	b.Seed = preview.Seed
 	if err != nil {
 		// Native control support is checked before Plan emits its item list.
 		// Only explicitly unsupported profiles can become preflight BLOCKED.
@@ -223,7 +231,12 @@ func (b *Batch) compile(ctx context.Context) error {
 					return err
 				}
 				b.Control = true
-				b.Tasks = append(b.Tasks, plannedTask(c, g.Session, g.EnvironmentProfile, reason))
+				t := plannedTask(c, g.Session, g.EnvironmentProfile, reason)
+				t.ScenarioID, t.RequiresIsolation = preview.ScenarioIDs[g.Session][id], true
+				if t.ScenarioID == "" {
+					return err
+				}
+				b.Tasks = append(b.Tasks, t)
 			}
 		}
 		if len(b.Tasks) == 0 || !strings.Contains(err.Error(), b.Tasks[0].Unsupported) {
@@ -255,7 +268,12 @@ func (b *Batch) compile(ctx context.Context) error {
 				b.Control = true
 			}
 		}
-		b.Tasks = append(b.Tasks, plannedTask(c, i.GroupID, i.EnvironmentProfile, ""))
+		t := plannedTask(c, i.GroupID, i.EnvironmentProfile, "")
+		t.ScenarioID, t.RequiresIsolation = i.ScenarioID, i.RequiresIsolation
+		if t.ScenarioID == "" {
+			return fmt.Errorf("missing scenario ID for %s/%s", t.Group, t.Case)
+		}
+		b.Tasks = append(b.Tasks, t)
 	}
 	if len(b.Tasks) == 0 {
 		return errors.New("empty selection")
@@ -367,7 +385,7 @@ func build(ctx context.Context, path, environment string, fullSource bool) (Plan
 		}
 		for _, suite := range s.Suites {
 			for _, profile := range s.Profiles {
-				b := Batch{Config: filepath.Join(dir, s.Config), Suite: suite, Route: s.Route, Controller: r.Controller, Profile: profile, target: r}
+				b := Batch{EnvironmentSHA256: p.Hashes[r.Environment], Config: filepath.Join(dir, s.Config), Suite: suite, Route: s.Route, Controller: r.Controller, Profile: profile, target: r}
 				if err = b.compile(ctx); err != nil {
 					return p, fmt.Errorf("%s/%s/%s: %w", s.Config, suite, profile, err)
 				}
@@ -407,17 +425,34 @@ func build(ctx context.Context, path, environment string, fullSource bool) (Plan
 		}
 	}
 	p.Unique, p.Pairs = len(ids), len(pairs)
+	p.countScenarios()
 	p.MatrixSHA256 = p.matrixDigest()
 	return p, nil
+}
+
+func (p *Plan) countScenarios() {
+	ids := map[string]bool{}
+	for _, b := range p.Batches {
+		for _, t := range b.Tasks {
+			ids[t.ScenarioID] = t.Disposition == diagnosticTask
+		}
+	}
+	p.Scenarios, p.Observations = len(ids), 0
+	for _, diagnostic := range ids {
+		if diagnostic {
+			p.Observations++
+		}
+	}
+	p.Assertions = p.Scenarios - p.Observations
 }
 
 func (p Plan) Fingerprint() string { data, _ := json.Marshal(p); return digest(data) }
 func (p Plan) Summary(w io.Writer) error {
 	var out strings.Builder
 	if r := p.Release; r != nil {
-		fmt.Fprintf(&out, "发布必测 · 仅验收可断言任务 · 另列 %d 项诊断、%d 项能力缺口 · 不计通过\n", r.Diagnostics, r.Gaps)
+		fmt.Fprintf(&out, "发布必测 · 仅验收断言场景 · 另列 %d 项诊断、%d 项能力缺口 · 不计通过\n", r.Diagnostics, r.Gaps)
 	}
-	fmt.Fprintf(&out, "环境 %s · %d 个套件选择 · %d 个独立用例 · %d 个用例与配置组合 · %d 个任务 · %d 个能力受限\n", p.EnvironmentID, len(p.Batches), p.Unique, p.Pairs, p.Tasks, p.Unsupported)
+	fmt.Fprintf(&out, "环境 %s · %d 个套件选择 · %d 个独立用例 · %d 个测试场景（断言 %d，诊断 %d） · %d 个计划执行项 · %d 个能力受限\n", p.EnvironmentID, len(p.Batches), p.Unique, p.Scenarios, p.Assertions, p.Observations, p.Tasks, p.Unsupported)
 	for i, b := range p.Batches {
 		needs := ""
 		if b.DiskFixture {

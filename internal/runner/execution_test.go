@@ -32,6 +32,23 @@ func TestRetentionSeparateFromRunType(t *testing.T) {
 	}
 }
 
+func TestRegressionAttemptKindInReport(t *testing.T) {
+	for _, kind := range []string{"", "initial", "retry", "resume"} {
+		info := executionInfo(Options{AttemptKind: kind}, environment.Config{}, "id")
+		data, err := json.Marshal(report.Report{RunInfo: info})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got report.Report
+		if err := json.Unmarshal(data, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.AttemptKind != kind || strings.Contains(string(data), `"attempt_kind"`) != (kind != "") || got.Retry != 0 {
+			t.Fatalf("regression attempt %q encoded incorrectly: %+v", kind, got.RunInfo)
+		}
+	}
+}
+
 func TestManagedRunArchiveAtValidation(t *testing.T) {
 	const input = "../../configs/runs/smoke.yaml"
 	cfg, err := config.LoadRunFile(input, "../../configs/environments/40-dingostore.yaml")

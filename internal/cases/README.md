@@ -2,7 +2,9 @@
 
 配置中的客户端统一命名为 `client1/client2/client3`。下文的 writer、reader 表示用例步骤中的操作职责：双客户端用例通常由 client1 写、client2 观察，三客户端用例增加 client3；单客户端用例在 client1 上完成读写。这些描述不是 Suite 的客户端键名。
 
-**v2 用例按 `steps` 展开后的顺序执行。** `operation` 写业务动作，`actor` 指明执行的客户端，`checks` 列出通过条件。仓库中的 136 个定义均已采用 v2。普通读写直接组合动作；需要跨步骤保存句柄、基线或故障回调的用例按 YAML 顺序驱动相应的 Go 阶段。每次运行独立保存状态。[用例迁移清单](../../docs/case-migration-inventory.md)。其中并发定位写是一个业务步骤，运行时展开为八个带客户端、块号和偏移的分支。[读写片段](fragments/write-read.yaml) · [并发用例](definitions/data/disjoint_pwrite.yaml)
+[新增普通用例只需两份 YAML](#新增用例的接入约定) · [跨端覆盖写六步与失败示例](../../examples/step-preview/README.md)
+
+**v2 用例按 `steps` 展开后的顺序执行。** `operation` 写业务动作，`actor` 指明执行的客户端。简写的每一步都要填写 `checks`，用固定中文短句列出通过条件。框架分配步骤 ID，并核对这些条件与实际动作的检查是否一致。仓库中的 136 个定义均已采用 v2。普通读写直接组合动作；需要跨步骤保存句柄、基线或故障回调的用例按 YAML 顺序驱动相应的 Go 阶段。每次运行独立保存状态。[用例迁移清单](../../docs/case-migration-inventory.md)。其中并发定位写是一个业务步骤，运行时展开为八个带客户端、块号和偏移的分支。[读写片段](fragments/write-read.yaml) · [并发用例](definitions/data/disjoint_pwrite.yaml)
 
 两个动作失败后需要排查不同原因时，分别给它们一个步骤 ID。比如覆盖写后重新打开的用例把“打开路径”和“校验新版”分开。路径不存在时，报告在 `reopen-after-window` 记录打开失败，`verify-v2` 显示 `NOT_RUN`。打开成功但读到旧内容时，可以在 `verify-v2` 查看 `reopen-content` 的首个差异。不同 Suite 或 Profile 选取同一个 Case 时，报告沿用这些步骤 ID。[覆盖写后重新打开的用例 YAML](definitions/data/overwrite_reopen_visibility.yaml)
 
@@ -12,11 +14,11 @@
 
 可用 `go run ./cmd/dingofs-test-runner-report --input /path/report.json --output /path/report.md` 从保存的 JSON 重新生成展示，无需连接集群或读取当前用例 YAML。旧报告没有快照时仅显示原始检查和观察证据，不补写历史步骤。带有通过条件的快照在同一行显示当时的中文条件、检查 ID、结果和证据。
 
-`steps[].checks` 列出必须出现且通过的检查。Go 动作或 handler 执行操作，用 `check.Ledger` 记录证据。Ledger 拒绝未知或重复检查，缺少必需检查时用例无法通过。每项检查可以写成中文通过条件 `expect` 和稳定的 `id`，也可以直接写检查 ID。两种写法可以混用，检查 ID 在同一用例内须唯一。运行中的 v2 步骤会先把 `START` 追加到 `<InstanceID>-steps.jsonl`，完成记录给出耗时、检查结果和可关联的 Helper 事件。最终记录可从 `report.json` 的 `step_executions` 查看。每步的 `results` 给出检查 ID、预期值、实际值和判定。通过 Helper 执行的调用还会出现在该步的 `helper_events` 中，可用客户端名和序号定位到原始操作。Markdown、JUnit 和终端会合并连续相同的成功调用，并对长列表保留首尾及异常；JSON 和步骤日志保留逐条明细。
+`steps[].checks` 列出必须出现且通过的检查。Go 动作或 handler 执行操作，用 `check.Ledger` 记录证据。Ledger 拒绝未知或重复检查，缺少必需检查时用例无法通过。带步骤 ID 的完整定义中，每项检查可以写成中文通过条件 `expect` 和稳定的 `id`，也可以直接写检查 ID。两种写法可以混用，检查 ID 在同一用例内须唯一。运行中的 v2 步骤会先把 `START` 追加到 `<InstanceID>-steps.jsonl`，完成记录给出耗时、检查结果和可关联的 Helper 事件。最终记录可从 `report.json` 的 `step_executions` 查看。每步的 `results` 给出检查 ID、预期值、实际值和判定。通过 Helper 执行的调用还会出现在该步的 `helper_events` 中，可用客户端名和序号定位到原始操作。Markdown、JUnit 和终端会合并连续相同的成功调用，并对长列表保留首尾及异常；JSON 和步骤日志保留逐条明细。
 
-用例位于 `definitions/`，公共步骤位于 `fragments/`，动作实现和单元测试位于本目录。v4 Suite 在 `coverage_rules` 中用 `profiles` 选择环境组合，`cases` 列出这些组合要执行的用例 ID。同一 Suite 内的用例与环境组合配对必须唯一。标签或分类选择器可自动选中新注册的用例。[跨客户端 v4 配置](../../configs/suites/managed/consistency.yaml) · [缓存模式配置](../../configs/suites/managed/client-cache.yaml)
+用例位于 `definitions/`，[简写检查名称](compact_checks.go)对应已有动作的检查键和系统调用结果，动作实现和单元测试位于本目录。v4 Suite 在 `coverage_rules` 中用 `profiles` 选择环境组合，`cases` 列出这些组合要执行的用例 ID。同一 Suite 内的用例与环境组合配对必须唯一。标签或分类选择器可自动选中新注册的用例。[跨客户端 v4 配置](../../configs/suites/managed/consistency.yaml) · [缓存模式配置](../../configs/suites/managed/client-cache.yaml)
 
-`definitions/` 中的 `parameters` 是 Go handler 的执行输入：文件名、数据大小、数量等修改后，实际写入、读取和预期校验随之改变。定义通过 `go:embed` 编入程序，修改 YAML 后必须重新构建；当前不提供运行命令的参数覆盖入口。`design` 保存固定的发布顺序、生命周期和文件布局等说明，修改它不会改变执行逻辑。
+`definitions/` 中的 `parameters` 是 Go handler 的执行输入：文件名、数据大小、数量等修改后，实际写入、读取和预期校验随之改变。Case 通过 `go:embed` 编入程序。草稿可直接用 `cases validate --file` 和 `cases show --file` 校验、展开。修改 Case 后需要重新构建才能执行。`design` 保存固定的发布顺序、生命周期和文件布局等说明，修改它不会改变执行逻辑。
 
 没有可调参数的用例省略 `parameters`；`cases show` 会显示“无可调参数”。
 
@@ -24,7 +26,7 @@
 
 在[四种写入模式的跨端读回用例](definitions/io/random_sequential_pattern_matrix.yaml)中，作者只配置文件大小。写入模式固定为顺序、逆序、随机和重叠。报告按读端和模式展示实际读回的字节数、SHA-256 及其期望值。例如 `client2/overlap` 失败时，可以直接区分短读与等长内容损坏。原有的 `--tag multi-client`、`io`、`random`、`integrity` 查询仍可找到此用例。
 
-此用例的报告保留原始 YAML 摘要，并通过 `case_contract_sha256` 识别执行契约。仅润色文字可以复用同一契约的证据。修改 Go 实现中影响判定的行为时，在注册项中递增行为修订号。执行参数、必需检查和注册的执行要求参与契约摘要计算。缺少契约摘要的旧报告，仅在其原始 YAML 摘要与迁移基线匹配、且当前契约仍与该基线一致时可复用。IO 样板未登记旧基线，其验收报告须带契约摘要。
+此用例的报告保留原始 YAML 摘要，并通过 `case_contract_sha256` 识别执行契约。仅润色文字保留执行契约摘要。当前版本的严格审计还会核对原始 YAML 摘要，改写源文件后需要重新取证。修改 Go 实现中影响判定的行为时，在注册项中递增行为修订号。执行参数、必需检查和注册的执行要求参与契约摘要计算。缺少契约摘要的旧报告，仅在其原始 YAML 摘要与迁移基线匹配、且当前契约仍与该基线一致时可复用。IO 样板未登记旧基线，其验收报告须带契约摘要。
 
 `cases show` 展示当前用例的角色、步骤和检查。对于 v2，还会展示动作、数据版本及引用片段的来源。执行契约摘要包含展开后的步骤顺序、动作修订号和执行参数，使用同一片段的用例也随其行为变化更新契约。
 
@@ -50,19 +52,76 @@ parameters: {filename: sample.bin, version_size: 128KiB}
 
 ## 新增用例的接入约定
 
-以 `fs.smoke` 为例，写入、读回和删除都在同一个挂载上完成。YAML 决定执行顺序，Go 动作完成读写和检查，Group 决定使用哪组客户端。
+**普通功能用例改两份 YAML。** Case 按顺序指定真实动作，Suite 选择环境组合。完整示例见[连续两次读回](../../examples/step-preview/README.md)。
 
-1. **写 YAML 定义。** 在 `definitions/<分类>/` 下填写用例 ID、用途、步骤和所需参数。每一步在 `checks` 中列出必须通过的检查，例如 `content/v1` 要求读回内容与写入前生成的预期一致。[fs.smoke 定义](definitions/fs/smoke.yaml)
-2. **组合已有动作。** v2 直接填写动作和检查，编译器按动作选择客户端要求。多处重复的步骤可放在片段中。开发全新动作时一并实现参数校验、错误分类和证据采集。文件描述符或采样状态可以保存在单次运行的工作流中，取消时执行清理。[动作与校验](definition_compiler.go) · [动作实现](action.go) · [注册表](registry.go)
-3. **加入目标 Suite。** 在 `coverage_rules` 中找到覆盖范围相同的规则，把用例 ID 加到它的 `cases`。缓存专项需要不同的环境时，新增一条规则并显式列出 `profiles`。[套件配置示例](../../configs/suites/managed/client-cache.yaml)
+在 `definitions/data/repeated_read.yaml` 中写入以下用例。每次读回都实际打开并读取文件，独立核对长度和全部字节。
 
-在仓库根目录运行以下命令。第一条中的 `fs.smoke` 替换为新用例 ID。
+```yaml
+id: data.repeated_read
+name: 同一文件连续两次完整读回
+parameters: {filename: read-twice.bin, version_size: 32KiB}
+steps:
+  - actor: client1
+    operation: 写入文件
+    generation: 1
+    checks: [写入成功, 写入长度正确]
+  - actor: client1
+    operation: 读回校验
+    generation: 1
+    checks: [读取长度正确, 完整内容一致]
+  - actor: client1
+    operation: 读回校验
+    generation: 1
+    checks: [读取长度正确, 完整内容一致]
+  - actor: client1
+    operation: 删除并确认
+    checks: [删除成功, 原路径不存在]
+```
+
+在已声明 `single.no-cache.stage-off` 的 Suite 里，找到对应规则，在 `cases` 中加上该 ID。下面展示一条独立规则。
+
+```yaml
+suites:
+  integration:
+    coverage_rules:
+      - profiles: [single.no-cache.stage-off]
+        cases: [data.repeated_read]
+```
+
+`actor` 指定执行客户端。涉及多个客户端的联合动作按原有示例省略它。`operation` 必须是已有动作名。`generation` 指文件内容版本，同一版本会生成相同的预期字节。重复读取时再写一个步骤，每次读取独立取证。简写不用填写步骤 ID，不支持变量、条件或循环。
+
+**每步的 `checks` 必填。** 复制下表中的相应动作和检查，按原顺序填写中文名称。漏写、拼错、重复、调换顺序或添加动作不支持的条件，编译器会拒绝执行并提示该步的完整清单。旧版省略 `checks` 的简写草稿需要补上这些条件。带步骤 ID 和检查键的完整定义继续可用。
+
+- `写入成功` 核对写操作成功返回。`写入长度正确` 还要求实际写入字节数等于预期长度。
+- `读取长度正确` 核对读回字节数。`完整内容一致` 对比独立生成的预期数据，等长的旧版本也会失败。单独检查元数据大小时选用包含 `文件大小正确` 的动作。
+- `删除成功` 核对写端删除调用结果。`原路径不存在` 核对查询结果。跨端覆盖写把这两项分到不同客户端的两个步骤中。
+
+`cases show` 的文本预览同时显示操作成功条件和账本检查。展开的 YAML、JSON 用 `checks` 保存有内部 ID 的账本检查。操作成功条件由执行器检查返回值，调用证据在 `helper_events`，不重复计入账本。比如跨端覆盖写有 10 项账本检查，另有两次写入与一次删除的成功检查。
+
+| 要验证的行为 | 可复制的用例 | 组合规则 |
+| --- | --- | --- |
+| 单端写、读、覆盖、删 | [基本读写](definitions/fs/smoke.yaml) · [同路径覆盖](definitions/data/overwrite.yaml) | 先写再读，同一版本可重复读，删除后需重新写入 |
+| 双端覆盖写后读回 | [覆盖写可见性](definitions/data/overwrite_visibility.yaml) | 保留六步、角色和版本顺序，覆盖与删除各自计时 |
+| 追加、缩小与读端可见性 | [追加](definitions/data/append_visibility.yaml) · [截断](definitions/data/truncate_visibility.yaml) | 各自先建立基线，保留同一轮的内容和长度检查 |
+| 并发定位写 | [分区写入](definitions/data/disjoint_pwrite.yaml) | 准备文件、两端并发写、核验八个区段 |
+| 属性与 inode | [改名](definitions/xattr/rename_preservation.yaml) · [跨目录移动](definitions/xattr/cross_directory_move_preservation.yaml) · [截短](definitions/xattr/truncate_preservation.yaml) | 准备、变更、对应的属性及长度核验 |
+| 关闭后重开 | [缩小](definitions/data/close_to_open_shrink_visibility.yaml) · [扩展](definitions/data/close_to_open_extend_visibility.yaml) · [追加](definitions/data/close_to_open_append_visibility.yaml) · [跨块写](definitions/data/close_to_open_chunk_visibility.yaml) | 分三次发布并核验，保留对应大小约束与同步方式 |
+
+这些用例都可以更换 ID 和名称，按原参数约束修改输入。各类动作对同一文件的预期内容不同，不能把单端版本写和并发定位写等混在一起。简写默认使用 v2 和 `regression`，可填写 `description`、`category` 和 `run_level`。未填写分类时，`fs` 对应基础功能，`xattr`、`metadata`、`meta` 对应元数据一致性，其余默认数据一致性。实际执行范围由 Suite 和 Profile 选择。
+
+从仓库根目录运行以下命令。草稿校验和正式目录共用编译器。文本预览可核对角色、步骤 ID、检查及其预期，展开 YAML 可查看内部检查键。
 
 ```bash
-go run ./cmd/dingofs-test-runner cases show fs.smoke  # 核对注册信息和检查项
-go test ./internal/cases                              # 验证用例行为
-go run ./cmd/dingofs-test-runner-cases-doc            # 更新用例目录
+runner=./bin/dingofs-test-runner
+draft=examples/step-preview/repeated_read.yaml
+"$runner" cases validate --file "$draft"
+"$runner" cases show --file "$draft"
+"$runner" cases show --file "$draft" --format yaml
 ```
+
+Case 随二进制构建。把文件放入 `internal/cases/definitions/<分类>/` 后需要重新构建 Runner，再用 `plan --dry-run --describe` 核对选择。只调整 Suite 时直接读取新配置。全量和发布必测还有[范围审核](../../docs/regression-quality.md)。
+
+只有已有动作无法验证目标时才开发 Go 动作，同时补齐参数校验、执行逻辑、证据和反例。重挂载、崩溃恢复、缓存故障等流程保留专用 Go 实现和显式步骤。专用动作绑定资源要求和生命周期，不能仅换一个用例 ID 复用。
 
 **何时需要检查并发策略？** 新增用例可以先按默认独占策略接入。需要并行时，再分别核对组内和跨组策略。例如 `fs.smoke` 的组内策略允许并行，但两个 Group 共用同一固定挂载时仍须串行。若用例会重启客户端或读取共享缓存计数，还要把这些资源纳入判断。[并行调度与资源隔离](../../docs/group-parallel-execution.md)
 
@@ -70,7 +129,7 @@ go run ./cmd/dingofs-test-runner-cases-doc            # 更新用例目录
 
 ## 时序敏感用例的编排
 
-按“普通文件读写、步骤顺序明确、无需缓存指标或跨客户端观察窗口”筛选当前定义时，`fs.smoke` 和 `data.overwrite` 适合直接复用单端动作，均已迁移并在 40-dingofs 环境运行通过。跨客户端观察的第一条试点 `data.append_visibility` 也已按基线、追加、删除三个完整业务动作迁移，并在 40-dingofs 的两个客户端上运行通过。每个动作保留原有的观察窗口和同一轮检查。
+单端读写可以按需要重复。跨端覆盖写将每次写入和观察分开记录。追加、截断等动作把同一次采样的多个检查保留在一起。每个步骤使用单次调用的状态，发布后从对应操作返回时计时。
 
 | 用例范围 | 当前必须保留的判定 |
 | --- | --- |
@@ -105,28 +164,21 @@ go run ./cmd/dingofs-test-runner-cases-doc            # 更新用例目录
 
 ### `fs.smoke`：基本读写
 
-在仓库根目录运行 `./bin/dingofs-test-runner cases show fs.smoke --format yaml` 可导出完整定义。源 YAML 按执行顺序列出三步，下面用简短 ID 展示检查项。
+在仓库根目录运行 `./bin/dingofs-test-runner cases show fs.smoke --format yaml` 可导出完整定义。源 YAML 按执行顺序列出三步和对应的中文检查条件。
 
 ```yaml
 steps:
-  - id: write-v1
-    description: 写入第一版并核对写入字节数。
-    actor: client1
+  - actor: client1
     operation: 写入文件
     generation: 1
-    checks: [write-complete/v1]
-  - id: read-v1
-    description: 读回第一版，核对长度与全部字节。
-    actor: client1
+    checks: [写入成功, 写入长度正确]
+  - actor: client1
     operation: 读回校验
     generation: 1
-    after: write-v1
-    checks: [length/v1, content/v1]
-  - id: cleanup
-    description: 删除文件并查询路径。
-    actor: client1
+    checks: [读取长度正确, 完整内容一致]
+  - actor: client1
     operation: 删除并确认
-    checks: [deleted]
+    checks: [删除成功, 原路径不存在]
 ```
 
 `data.overwrite` 复用相同的写入和读回动作，在删除前增加覆盖为 v2、读回 v2 两步。[基本读写用例](definitions/fs/smoke.yaml) · [覆盖写用例](definitions/data/overwrite.yaml)
@@ -181,17 +233,18 @@ Managed 双客户端 group 写入并 `fsync` 4 MiB，关闭写端 FD，reader �
 
 writer 创建并写入 4 MiB 确定性内容，调用 `fsync` 并保持写入 FD 打开。独立 reader 在 `fsync` 返回后重新打开同一路径，按组的一致性契约核对完整内容与长度。读端检查完成后 writer 显式关闭 FD；用例隔离目录由 helper 按既有策略清理。YAML 中 `sync-open.boundary` 和 `reader-open.after` 记录两个阶段的顺序边界，实际执行由 handler 和 helper 协议实现。此用例不检查重挂载或故障后的持久性。
 
-### `data.overwrite_visibility`：双客户端覆盖写可见性
+### `data.overwrite_visibility` 双客户端覆盖写可见性
 
-**目标：**先建立独立读端的旧版基线，再验证覆盖和删除各自 10 秒边界的状态。
+同一文件系统上的两个独立客户端访问 `payload`。v1、v2 各 64 KiB，内容不同。多客户端批次使用 `final-consistency`，窗口为 10 秒。
 
-**前提与参数：**同一文件系统的两个独立客户端 `writer`、`reader`；文件名 `payload`；v1、v2 各 64 KiB；多客户端 Group 使用 `final-consistency`，`consistency_window` 省略或填 `10s`。
-
-| 步骤 | 操作 | 验证 |
+| 步骤 | 客户端 | 验证与证据 |
 | --- | --- | --- |
-| 发布 v1 | 写端写入 v1；读端重复读取。 | `write-complete/v1` 为 65,536 字节；`reader-converged/v1` 在窗口内；`reader-length/v1`、`reader-content/v1` 与 v1 一致。 |
-| 覆盖为 v2 | 写端覆盖同一路径，读端静默至边界再打开文件。 | `write-complete/v2` 为 65,536 字节；`reader-converged/v2` 通过最终边界检查；`reader-length/v2`、`reader-content/v2` 与 v2 一致。 |
-| 删除 | 写端删除，读端在删除后的 10 秒边界查询。 | `reader-delete-converged` 通过最终边界检查，`reader-deleted` 为不存在。 |
+| `write-v1` | client1 | 写入 v1，核对写入字节数 |
+| `read-v1` | client2 | 在窗口内轮询，确认读到完整 v1 |
+| `write-v2` | client1 | 同路径覆盖写 v2，核对写入字节数 |
+| `read-v2` | client2 | 覆盖写完成满 10 秒后读回，核对长度和内容 |
+| `remove` | client1 | 删除文件，核验 Helper 调用、路径与返回结果 |
+| `check-deleted` | client2 | 删除完成满 10 秒后查询原路径，确认已消失 |
 
 **通过条件：**每次变更返回后各自开始计时，v1 在窗口内首次匹配即可建立基线。v2 和删除分别检查各自边界，返回旧版或删除后仍可见判为 FAIL。
 
@@ -413,7 +466,7 @@ writer 先创建 1 MiB 目标文件，再连续 200 次写入完整暂存文件�
 
 ## 判定与证据
 
-- `definitions/` 中 YAML 的 `steps[].checks` 列出必须出现且通过的检查项，缺项不能得到 PASS。报告 JSON 的 `Checks` 给出每项检查结果，`cache_path` 保存远程缓存路径证据；已验证字节数仅作为统计信息。
+- `definitions/` 中 YAML 的 `steps[].checks` 列出必须出现且通过的检查项，缺项不能得到 PASS。报告 JSON 的 `Checks` 给出账本检查结果，`step_executions` 中的 `helper_events` 记录系统调用证据，`cache_path` 保存远程缓存路径证据；已验证字节数仅作为统计信息。
 - `data.overwrite_visibility` 和 `data.remote_cache_overwrite_visibility` 使用两个独立挂载、指向同一文件系统的 writer/reader。旧版本、长度错误或删除后持续可见超过窗口，判为 FAIL。单客户端用例不能证明跨客户端一致性。
 - 上述远程读取、覆盖写与共享缓存覆盖写用例通过读端 `.stats` 的计数器增量判断测量窗口：远程读取字节和命中数都增加，miss 与本地 cache load 不增加，才判定缓存路径 PASS。内容不正确或观测到本地加载、远程 miss 为 FAIL；指标缺失、计数器重置、静默窗口内有背景流量、没有可归因的远程读取，或不支持直接读取时为 INCONCLUSIVE。缓存客户端计数器不能证明服务端从未回源。
 - 配置加载和执行前的身份检查由 `internal/config`、`internal/runner` 与环境驱动协作完成。用例 handler 编排文件操作、指标采样与所需的生命周期操作，按契约记录断言。执行出错的分类与资源清理记录由 runner 和报告层完成。

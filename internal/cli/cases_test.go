@@ -3,14 +3,15 @@ package cli
 import (
 	"bytes"
 	"context"
-	"dingofs-test/internal/cases"
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
+	"dingofs-test/internal/cases"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -25,7 +26,7 @@ func TestSmokeShowsExpandedExecutableSteps(t *testing.T) {
 	if code != 0 {
 		t.Fatal(out)
 	}
-	for _, want := range []string{"write-v1", "read-v1", "写入文件", "读回校验", "删除并确认", "client1", "payload", "content/v1"} {
+	for _, want := range []string{"write-v1", "read-v1", "写入文件", "读回校验", "删除并确认", "client1", "payload", "content/v1", "写入成功", "删除成功", "Helper"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in expanded plan:\n%s", want, out)
 		}
@@ -212,6 +213,172 @@ func TestCasesValidate(t *testing.T) {
 	code, output := runCLI("cases", "validate")
 	if code != 0 || !strings.Contains(output, fmt.Sprintf("%d case definitions valid", len(cases.Catalog()))) {
 		t.Fatalf("code=%d output=%q", code, output)
+	}
+}
+
+const overwriteDraft = "../../examples/step-preview/overwrite_visibility.yaml"
+
+func TestCasesFileMatchesCatalog(t *testing.T) {
+	for _, d := range cases.Definitions() {
+		path := filepath.Join("../cases", d.SourcePath)
+		code, draft := runCLI("cases", "show", "--file", path, "--format", "json")
+		if code != 0 {
+			t.Fatalf("cannot expand %s: %s", path, draft)
+		}
+		if code, embedded := runCLI("cases", "show", d.ID, "--format", "json"); code != 0 || draft != embedded {
+			t.Errorf("expanded %s differs from registered %s", path, d.ID)
+		}
+	}
+}
+
+func TestCasesFilePreview(t *testing.T) {
+	t.Setenv("DINGOFS_ENV_LOCK_DIR", "")
+	t.Setenv("DINGOFS_ENVIRONMENT_ID", "")
+	code, out := runCLI("cases", "validate", "--file", overwriteDraft)
+	if code != 0 || !strings.Contains(out, "data.overwrite_visibility valid (6 steps, 10 checks) · 另含 3 项操作成功检查") {
+		t.Fatalf("validate draft: code=%d output=%q", code, out)
+	}
+	code, out = runCLI("cases", "show", "--file", overwriteDraft, "--format", "json")
+	var view caseDefinitionView
+	if code != 0 || json.Unmarshal([]byte(out), &view) != nil || len(view.Steps) != 6 || view.Execution.Clients.Mode != cases.WriterReader {
+		t.Fatalf("show draft: code=%d output=%q", code, out)
+	}
+	for i, op := range []string{"写入文件", "轮询校验内容", "覆盖写入", "窗口到期校验内容", "删除文件", "窗口到期确认路径不存在"} {
+		s := view.Steps[i]
+		if s.ID == "" || s.Operation != op || s.Actor != fmt.Sprintf("client%d", 1+i%2) || s.Description == "" || s.Checks == nil {
+			t.Errorf("step %d was not expanded correctly: %+v", i+1, s)
+		}
+	}
+	registered, ok := cases.Lookup(view.ID)
+	if !ok || !reflect.DeepEqual(view.RequiredChecks(), registered.Spec.Required) {
+		t.Fatalf("draft changed the required checks: %v", view.RequiredChecks())
+	}
+	if !reflect.DeepEqual(view.Steps[0].Checks, []string{"write-complete/v1"}) ||
+		!reflect.DeepEqual(view.Steps[2].Checks, []string{"write-complete/v2"}) || len(view.Steps[4].Checks) != 0 {
+		t.Fatalf("operation outcomes must remain separate from ledger checks: %v", view.Steps)
+	}
+	code, out = runCLI("cases", "show", "--file="+overwriteDraft, "--format=yaml")
+	expanded, err := cases.ParseDefinition("preview.yaml", []byte(out))
+	if code != 0 || err != nil || !reflect.DeepEqual(expanded.Steps, view.Steps) {
+		t.Fatalf("expanded YAML differs from JSON: %v\n%s", err, out)
+	}
+	code, out = runCLI("cases", "show", "--file", overwriteDraft)
+	if code != 0 || !strings.Contains(out, "6. "+view.Steps[5].ID+" [client2]") || !strings.Contains(out, "reader-content/v2") {
+		t.Fatalf("text preview: code=%d output=%q", code, out)
+	}
+	for i, want := range map[int][]string{
+		0: {"写入成功", "Helper", "[write-complete/v1]"},
+		2: {"写入成功", "Helper", "[write-complete/v2]"},
+		4: {"删除成功", "Helper", "remove", "errno 为 0"},
+	} {
+		_, tail, found := strings.Cut(out, fmt.Sprintf("\n%d. %s ", i+1, view.Steps[i].ID))
+		block, _, next := strings.Cut(tail, fmt.Sprintf("\n%d. ", i+2))
+		if !found || !next {
+			t.Fatalf("missing step %d in text preview: %s", i+1, out)
+		}
+		for _, part := range want {
+			if !strings.Contains(block, part) {
+				t.Errorf("step %d lacks %q: %s", i+1, part, block)
+			}
+		}
+	}
+}
+
+func TestCasesFileUsesDraftRequirementsWithoutRegisteringIt(t *testing.T) {
+	const id = "data.cli_draft_visibility"
+	raw, err := os.ReadFile(overwriteDraft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "draft.yaml")
+	draft := strings.NewReplacer("data.overwrite_visibility", id, "64KiB", "8192B").Replace(string(raw))
+	if err := os.WriteFile(path, []byte(draft), 0600); err != nil {
+		t.Fatal(err)
+	}
+	code, out := runCLI("cases", "show", "--file", path)
+	if code != 0 || !strings.Contains(out, id) || !strings.Contains(out, "8192B") || !strings.Contains(out, "client2: required=true") {
+		t.Fatalf("draft requirements missing: code=%d output=%s", code, out)
+	}
+	if !strings.Contains(out, "删除成功（Helper") {
+		t.Fatalf("helper requirement missing for a new draft ID: %s", out)
+	}
+	if _, ok := cases.Lookup(id); ok {
+		t.Fatal("offline preview registered a draft")
+	}
+}
+
+func TestCasesFileRejectsInvalidDraft(t *testing.T) {
+	raw, err := os.ReadFile(overwriteDraft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "draft.yaml")
+	for _, tc := range []struct {
+		name, step, detail string
+		edit               func([]map[string]any)
+	}{
+		{"wrong role", "step 2 (read-v1)", "client2", func(s []map[string]any) { s[1]["actor"] = "client1" }},
+		{"wrong order", "step 1 (write-v1)", "", func(s []map[string]any) { s[0], s[1] = s[1], s[0] }},
+		{"missing helper check", "step 1 (write-v1)", "checks", func(s []map[string]any) {
+			s[0]["checks"] = []string{"写入长度正确"}
+		}},
+		{"misspelled check", "step 2 (read-v1)", "checks", func(s []map[string]any) {
+			s[1]["checks"] = []string{"10秒内可见", "读取长度正确", "完整内容一至"}
+		}},
+		{"missing checks", "step 5 (remove)", "checks", func(s []map[string]any) { delete(s[4], "checks") }},
+		{"misordered checks", "step 6 (check-deleted)", "checks", func(s []map[string]any) {
+			s[5]["checks"] = []string{"原路径不存在", "删除完成满10秒后检查"}
+		}},
+	} {
+		var draft struct {
+			Fields map[string]any   `yaml:",inline"`
+			Steps  []map[string]any `yaml:"steps"`
+		}
+		if err := yaml.Unmarshal(raw, &draft); err != nil || len(draft.Steps) != 6 {
+			t.Fatalf("invalid overwrite example: %v", err)
+		}
+		tc.edit(draft.Steps)
+		data, err := yaml.Marshal(draft)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		for _, action := range []string{"validate", "show"} {
+			var stdout, stderr bytes.Buffer
+			code := Main(context.Background(), []string{"cases", action, "--file", path}, &stdout, &stderr)
+			msg := stderr.String()
+			if code != 2 || stdout.Len() != 0 || !strings.Contains(msg, "draft.yaml") || !strings.Contains(msg, tc.step) || !strings.Contains(msg, tc.detail) {
+				t.Fatalf("%s %s: code=%d stdout=%q stderr=%q", tc.name, action, code, stdout.String(), msg)
+			}
+		}
+	}
+}
+
+func TestCasesFileUsage(t *testing.T) {
+	for _, args := range [][]string{{"--help"}, {"cases", "--help"}, {"cases", "show", "--help"}, {"cases", "validate", "--help"}} {
+		code, out := runCLI(args...)
+		if code != 0 || !strings.Contains(out, "cases validate [--file PATH]") || !strings.Contains(out, "cases show --file PATH") {
+			t.Fatalf("args=%v code=%d output=%q", args, code, out)
+		}
+	}
+	for _, args := range [][]string{
+		{"cases", "validate", "--file="},
+		{"cases", "validate", "--file", overwriteDraft, "--file", overwriteDraft},
+		{"cases", "validate", "--file", overwriteDraft, "--format", "json"},
+		{"cases", "validate", "fs.smoke"},
+		{"cases", "show", "--file", "does-not-exist.yaml"},
+		{"cases", "show", "fs.smoke", "--file", overwriteDraft},
+		{"cases", "show", "--file", overwriteDraft, "fs.smoke"},
+		{"cases", "show", "--file", overwriteDraft, "--format", "unknown"},
+		{"cases", "show", "--file", overwriteDraft, "--format", "yaml", "--format", "text"},
+		{"run", "--file", overwriteDraft},
+		{"plan", "--file", overwriteDraft},
+	} {
+		if code, out := runCLI(args...); code != 2 || out == "" {
+			t.Fatalf("args=%v code=%d output=%q", args, code, out)
+		}
 	}
 }
 

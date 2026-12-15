@@ -12,13 +12,73 @@ import (
 	"dingofs-test/internal/cases"
 )
 
+// Reconcile both plans against their individual sources, including cases that
+// appear under more than one suite or profile.
+func checkPlanSources(t *testing.T, p Plan) map[string]int {
+	t.Helper()
+	ids := map[string]bool{}
+	pairs := map[[2]string]bool{}
+	counts := map[string]int{}
+	var tasks, blocked, observations int
+	for _, b := range p.Batches {
+		if len(b.Tasks) == 0 || b.EnvironmentSHA256 == "" {
+			t.Fatalf("empty or unidentified batch %s/%s", b.Config, b.Suite)
+		}
+		for _, task := range b.Tasks {
+			if !strings.HasPrefix(task.ScenarioID, "v1-") {
+				t.Fatalf("missing scenario identity for %s", task.Case)
+			}
+			if !ids[task.Case] {
+				if _, ok := cases.Lookup(task.Case); !ok {
+					t.Fatalf("unregistered case %s", task.Case)
+				}
+				ids[task.Case] = true
+			}
+			pairs[[2]string{task.Case, task.Profile}] = true
+			if task.Unsupported != "" {
+				blocked++
+			}
+			if counts[task.ScenarioID] == 0 && cases.CrashDiagnosticBoundary(task.Case) != "" {
+				observations++
+			}
+			counts[task.ScenarioID]++
+			tasks++
+		}
+	}
+	if p.Tasks != tasks || p.Unique != len(ids) || p.Pairs != len(pairs) || p.Unsupported != blocked {
+		t.Fatalf("expected %d tasks, %d cases, %d case/profile pairs, %d blocked", tasks, len(ids), len(pairs), blocked)
+	}
+	if p.Scenarios != len(counts) || p.Observations != observations || p.Assertions != len(counts)-observations {
+		t.Fatalf("expected %d scenarios including %d observations", len(counts), observations)
+	}
+	return counts
+}
+
 func TestFullPlan(t *testing.T) {
 	p, err := Build(context.Background(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingostore.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Unique != len(cases.Definitions()) || p.Unsupported != 7 || p.Tasks != 274 {
-		t.Fatalf("unique=%d tasks=%d blocked=%d", p.Unique, p.Tasks, p.Unsupported)
+	counts := checkPlanSources(t, p)
+	if p.Unique != len(cases.Definitions()) || p.Unique < 136 || p.Tasks < 274 || p.Pairs < 250 || len(p.Batches) < 33 {
+		t.Fatalf("full plan shrank: %d cases, %d tasks, %d pairs, %d batches", p.Unique, p.Tasks, p.Pairs, len(p.Batches))
+	}
+	if p.Scenarios < 250 || p.Assertions < 242 || p.Observations != 8 || p.Unsupported != 7 {
+		t.Fatal("wrong full scenario counts", p.Scenarios, p.Assertions, p.Observations, p.Unsupported)
+	}
+	// Retain the reviewed coverage of 229 single, 18 double and 3 triple
+	// sources. A new suite may add a source to an existing scenario.
+	var multi, triple int
+	for _, n := range counts {
+		if n >= 2 {
+			multi++
+		}
+		if n >= 3 {
+			triple++
+		}
+	}
+	if multi < 21 || triple < 3 {
+		t.Fatalf("lost multi-source coverage: %d with >=2, %d with >=3 sources", multi, triple)
 	}
 	var fault, control, disk int
 	for _, b := range p.Batches {
@@ -32,7 +92,7 @@ func TestFullPlan(t *testing.T) {
 			control += len(b.Tasks)
 		}
 	}
-	if p.Pairs != 250 || len(p.Batches) != 33 || fault != 25 || control != 3 || disk != 2 {
+	if fault != 25 || control != 3 || disk != 2 {
 		t.Fatalf("unexpected plan: %d pairs, %d batches, grants fault=%d, control=%d, disk=%d", p.Pairs, len(p.Batches), fault, control, disk)
 	}
 }

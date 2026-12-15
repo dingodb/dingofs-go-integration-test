@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
 	"encoding/hex"
@@ -129,89 +128,50 @@ func waitDeleted(ctx context.Context, reader Client, path string, window time.Du
 	}
 }
 
-// OverwriteVisibility 实现 data.overwrite_visibility，验证双客户端覆盖写可见性。
-// 步骤：写端依次发布 64 KiB 的 v1、v2，独立读端在每次写入后重复读取；
-// 写端删除文件后，读端重复查询文件是否存在。
-// 判定：读端须在各自的收敛窗口内读到每版完整内容，并在删除后观察到不存在；
-// 超时仍读到旧版或错误内容为 FAIL。窗口由 consistency_window 指定，最多 60 秒。
+// OverwriteVisibility 供直接调用。用例目录使用同一组动作，按展开后的定义记录步骤证据。
 func OverwriteVisibility(ctx context.Context, c *CaseContext) error {
-	return overwriteVisibilityPhases(ctx, c, directDataPhases(ctx))
+	next := overwriteActions(c)
+	for _, step := range overwriteStepDefaults() {
+		if err := next(ctx, step); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-func overwriteVisibilityPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
-	var phaseErr error
-	ctx, phaseErr = begin("写入并验证第一版")
-	if phaseErr != nil {
-		return phaseErr
+func verifyOverwriteVersion(ctx context.Context, c *CaseContext, step StepDefinition, path string, expected, firstVersion []byte, window time.Duration, published time.Time) error {
+	contract := c.ConsistencyContract
+	if step.Generation == 1 {
+		contract = baselineObservation(contract)
 	}
-	if c == nil || c.Client == nil || c.Reader == nil || c.Checks == nil {
-		return fmt.Errorf("writer, reader and checks are required")
-	}
-	window, err := visibilityWindow(c.ConsistencyWindow)
+	version := fmt.Sprintf("v%d", step.Generation)
+	actual, read, elapsed, err := waitContent(ctx, c.Reader, path, expected, window, published, contract, version, c.Observations, firstVersion, nil)
 	if err != nil {
 		return err
 	}
-	var firstVersion []byte
-	for _, generation := range []uint64{1, 2} {
-		if generation == 2 {
-			ctx, phaseErr = begin("覆盖并验证第二版")
-			if phaseErr != nil {
-				return phaseErr
-			}
-		}
-		data, err := check.Payload(c.Seed, c.paramString("filename", "payload"), generation, 0, c.paramSize("version_size", 65536))
-		if err != nil {
-			return err
-		}
-		if generation == 1 {
-			firstVersion = data
-		}
-		written, err := c.Client.WriteFile(ctx, c.paramString("filename", "payload"), data)
-		mutationDone := time.Now()
-		if err = operation("writer write", written, err); err != nil {
-			return err
-		}
-		version := fmt.Sprintf("v%d", generation)
-		if err = c.Checks.Length("write-complete/"+version, int64(len(data)), written.Bytes); err != nil {
-			return err
-		}
-		contract := c.ConsistencyContract
-		if generation == 1 {
-			contract = baselineObservation(contract)
-		}
-		actual, read, elapsed, err := waitContent(ctx, c.Reader, c.paramString("filename", "payload"), data, window, mutationDone, contract, version, c.Observations, firstVersion, nil)
-		if err != nil {
-			return err
-		}
-		if read.Errno == int(syscall.ENOENT) {
-			actual = nil
-		}
-		err = errors.Join(
-			c.Checks.Duration("reader-converged/"+version, window, elapsed),
-			c.Checks.Length("reader-length/"+version, int64(len(data)), int64(len(actual))),
-			c.Checks.Content("reader-content/"+version, data, actual),
-		)
-		if err != nil {
-			if generation == 2 && bytes.Equal(actual, firstVersion) {
-				return fmt.Errorf("reader observed stale version 1 beyond %s (elapsed %s): %w", window, elapsed, err)
-			}
-			return fmt.Errorf("reader did not converge within %s (elapsed %s, errno=%d, expected=%x actual=%x): %w", window, elapsed, read.Errno, sha256.Sum256(data), sha256.Sum256(actual), err)
-		}
+	if read.Errno == int(syscall.ENOENT) {
+		actual = nil
 	}
-	ctx, phaseErr = begin("删除并确认路径消失")
-	if phaseErr != nil {
-		return phaseErr
+	err = errors.Join(
+		c.Checks.Duration(step.Checks[0], window, elapsed),
+		c.Checks.Length(step.Checks[1], int64(len(expected)), int64(len(actual))),
+		c.Checks.Content(step.Checks[2], expected, actual),
+	)
+	if err != nil {
+		if step.Generation == 2 && bytes.Equal(actual, firstVersion) {
+			return fmt.Errorf("reader observed stale version 1 beyond %s (elapsed %s): %w", window, elapsed, err)
+		}
+		return fmt.Errorf("reader did not converge within %s (elapsed %s, errno=%d, expected=%x actual=%x): %w", window, elapsed, read.Errno, sha256.Sum256(expected), sha256.Sum256(actual), err)
 	}
-	removed, err := c.Client.Remove(ctx, c.paramString("filename", "payload"))
-	mutationDone := time.Now()
-	if err = operation("writer remove", removed, err); err != nil {
-		return err
-	}
-	exists, elapsed, err := waitDeleted(ctx, c.Reader, c.paramString("filename", "payload"), window, mutationDone, c.ConsistencyContract, "delete", c.Observations)
+	return nil
+}
+
+func verifyOverwriteDeletion(ctx context.Context, c *CaseContext, step StepDefinition, path string, window time.Duration, published time.Time) error {
+	exists, elapsed, err := waitDeleted(ctx, c.Reader, path, window, published, c.ConsistencyContract, "delete", c.Observations)
 	if err != nil {
 		return err
 	}
-	if err = errors.Join(c.Checks.Duration("reader-delete-converged", window, elapsed), c.Checks.Bool("reader-deleted", false, exists)); err != nil {
+	if err = errors.Join(c.Checks.Duration(step.Checks[0], window, elapsed), c.Checks.Bool(step.Checks[1], false, exists)); err != nil {
 		return fmt.Errorf("reader deletion did not converge within %s (elapsed %s): %w", window, elapsed, err)
 	}
 	return nil

@@ -195,12 +195,6 @@ func init() {
 		})
 	})
 
-	registerWorkflow("data.overwrite_visibility", []string{"multi-client", "overwrite", "visibility"}, []workflowStep{
-		{Operation: "写入并验证第一版", Checks: []string{"write-complete/v1", "reader-converged/v1", "reader-length/v1", "reader-content/v1"}},
-		{Operation: "覆盖并验证第二版", Checks: []string{"write-complete/v2", "reader-converged/v2", "reader-length/v2", "reader-content/v2"}},
-		{Operation: "删除并确认路径消失", Checks: []string{"reader-delete-converged", "reader-deleted"}},
-	}, dataWorkflow(overwriteVisibilityPhases))
-
 	registerWorkflow("data.remote_cache_overwrite_visibility", []string{"multi-client", "remote-cache", "overwrite", "visibility"}, []workflowStep{
 		{Operation: "写入并验证第一版", Checks: []string{"write-complete/v1", "reader-converged/v1", "reader-length/v1", "reader-content/v1"}},
 		{Operation: "覆盖并验证第二版", Checks: []string{"write-complete/v2", "reader-converged/v2", "reader-length/v2", "reader-content/v2"}},

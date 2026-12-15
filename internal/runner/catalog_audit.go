@@ -35,8 +35,12 @@ type CatalogReview struct {
 // CatalogAudit checks static contracts only. It neither probes a cluster nor
 // treats a successful compilation as evidence of a successful product test.
 func CatalogAudit() CatalogReview {
+	return auditCatalog(cases.Catalog())
+}
+
+func auditCatalog(catalog []cases.Case) CatalogReview {
 	var result CatalogReview
-	for _, c := range cases.Catalog() {
+	for _, c := range catalog {
 		policy := policyFor(c)
 		e := CatalogEntry{ID: c.ID, Source: c.Definition.SourcePath, Category: c.Definition.Category, Definition: c.DefinitionDigest, Contract: c.ContractDigest, Steps: len(c.Definition.Steps), Required: c.Spec.Required, Observer: cases.CrashDiagnosticBoundary(c.ID) != "", ProcessFault: c.Execution.ProcessFault(), FreshClient: cases.RequiresFreshClientSession(c.ID), Execution: c.Execution, Concurrency: policy}
 		declared := map[string]string{}
@@ -56,8 +60,14 @@ func CatalogAudit() CatalogReview {
 		if len(e.Required) == 0 || e.Steps == 0 {
 			e.Problems = append(e.Problems, "empty execution contract")
 		}
-		if _, ok := casePolicies[policyKey{c.ID, c.Definition.Version}]; !ok {
+		// A new combination of reusable actions can run without a review
+		// only under policyFor's exclusive fallback. Custom workflows must
+		// register their lifecycle and concurrency policy explicitly.
+		registered, ok := casePolicies[policyKey{c.ID, c.Definition.Version}]
+		if !ok && (!c.Reusable() || policy != unreviewedPolicy) {
 			e.Problems = append(e.Problems, "missing concurrency review entry")
+		} else if ok && !registered.valid() {
+			e.Problems = append(e.Problems, "invalid concurrency review entry")
 		}
 		if policy.Mode == parallelMode && (e.ProcessFault || usesRemountRunner(caseTask{Case: c}) || slices.Contains(e.Execution.Capabilities, "client.role-restart")) {
 			e.Problems = append(e.Problems, "lifecycle change cannot run in parallel")

@@ -54,7 +54,7 @@ func RenderHTML(r Report) ([]byte, error) {
 		Rows     []taskView
 		Profiles []string
 	}{Report: r, Result: r.Summary()}
-	view.Portal.Runs = []*portalRun{portalSnapshot(r, view.Result, "")}
+	view.Portal = portalData{Runs: []*portalRun{portalSnapshot(r, view.Result, "")}, Domains: portalDomains()}
 	groups := map[string]GroupResult{}
 	for _, g := range r.Groups {
 		groups[g.GroupID] = g

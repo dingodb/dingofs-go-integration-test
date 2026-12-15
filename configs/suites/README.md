@@ -9,6 +9,8 @@
 
 ## 按 Profile 生成任务
 
+新增普通功能用例时，先用 `cases validate --file` 校验 Case，再把用例 ID 放进目标 Profile 对应的规则。[两份 YAML 的完整示例](../../examples/step-preview/README.md)
+
 正式 Suite 使用 `version: 4`。在 `coverage_rules` 中，每条覆盖规则把一组环境组合和一组用例配在一起。先看 `profiles` 了解在哪些客户端上跑，再看 `cases` 了解跑什么。Run 的 `selections` 负责选择 Suite 入口，见[冒烟清单](../runs/smoke.yaml)。
 
 下面节选[缓存联测](managed/cache-integration.yaml)的 `integration`。前两条用例在写时填充模式运行，第三条只在读时填充模式运行。

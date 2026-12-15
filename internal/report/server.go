@@ -2,6 +2,7 @@ package report
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
@@ -24,6 +25,8 @@ type reportSite struct {
 	root                  *os.Root
 	workers               map[string]bool
 	index, history, daily []byte
+	gzipIndex             []byte
+	packets               map[string][]byte
 	runs                  map[string]string // slash-separated directory -> RunID
 }
 
@@ -33,7 +36,7 @@ func loadSite(dir string, root *os.Root) (*reportSite, error) {
 		return nil, err
 	}
 	h.Archives = nil
-	site := &reportSite{root: root, workers: map[string]bool{}, runs: map[string]string{}}
+	site := &reportSite{packets: map[string][]byte{}, root: root, workers: map[string]bool{}, runs: map[string]string{}}
 	for i := range h.Runs {
 		row := &h.Runs[i]
 		if workerFile.MatchString(filepath.Base(row.reportPath)) {
@@ -46,11 +49,39 @@ func loadSite(dir string, root *os.Root) (*reportSite, error) {
 		row.portal.URL = row.URL
 		row.Format = "HTML"
 	}
+	// Keep the offline file self contained. The live view only loads the
+	// selected evidence. Content addresses prevent mixing different refreshes.
+	for i := range h.Runs {
+		row := &h.Runs[i]
+		data, err := json.Marshal(row.portal)
+		if err != nil {
+			return nil, err
+		}
+		key := fmt.Sprintf("portal/%x.json", sha256.Sum256(data))
+		site.packets[key] = data
+		p := row.portal
+		p.DetailURL = key
+		p.Groups, p.Excluded, p.Replay = nil, nil, nil
+		for n := range p.Tasks {
+			t := &p.Tasks[n]
+			t.Steps, t.Checks, t.Files, t.Observations, t.Mount, t.Paths, t.Cache = nil, nil, nil, nil, nil, nil, nil
+			t.Description, t.Session, t.Instance, t.Remount = "", "", "", ""
+		}
+	}
 	var b bytes.Buffer
 	if err := historyTemplate.Execute(&b, &h); err != nil {
 		return nil, err
 	}
 	site.index = b.Bytes()
+	var compressed bytes.Buffer
+	z, _ := gzip.NewWriterLevel(&compressed, gzip.BestSpeed)
+	if _, err := z.Write(site.index); err != nil {
+		return nil, err
+	}
+	if err := z.Close(); err != nil {
+		return nil, err
+	}
+	site.gzipIndex = compressed.Bytes()
 	site.history, err = json.Marshal(h)
 	if err != nil {
 		return nil, err
@@ -81,7 +112,7 @@ func (s *reportSite) serveArtifacts(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, "read only", http.StatusMethodNotAllowed)
@@ -92,8 +123,20 @@ func (s *reportSite) serveArtifacts(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", kind+"; charset=utf-8")
 		http.ServeContent(w, r, path.Base(name), time.Time{}, bytes.NewReader(content))
 	}
+	if packet, ok := s.packets[name]; ok {
+		send("application/json", packet)
+		return
+	}
 	switch name {
 	case "", "index.html":
+		w.Header().Set("Vary", "Accept-Encoding")
+		for _, encoding := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
+			if strings.EqualFold(strings.TrimSpace(encoding), "gzip") && r.Header.Get("Range") == "" {
+				w.Header().Set("Content-Encoding", "gzip")
+				send("text/html", s.gzipIndex)
+				return
+			}
+		}
 		send("text/html", s.index)
 		return
 	case "history.json":
@@ -216,6 +259,10 @@ func previewHandler(addr, prefix string, next http.Handler) http.Handler {
 		ip := net.ParseIP(host)
 		if err != nil || !(ip.IsPrivate() || ip.IsLoopback()) || (r.Host != addr && r.Host+":80" != addr) {
 			http.Error(w, "仅限工作机内网访问", http.StatusForbidden)
+			return
+		}
+		if r.URL.Path == prefix && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			http.Redirect(w, r, prefix+"/", http.StatusTemporaryRedirect)
 			return
 		}
 		if !strings.HasPrefix(r.URL.Path, prefix+"/") {

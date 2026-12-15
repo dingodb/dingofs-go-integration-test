@@ -111,7 +111,12 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 		index += len(g.Cases)
 		return r
 	}
-	probed, evidenceErr := groupEvidence(ctx, o, g, output, &r)
+	tracker := trackerFrom(ctx)
+	var probed map[string]executor.Identity
+	evidenceErr := tracker.preparing(g)
+	if evidenceErr == nil {
+		probed, evidenceErr = groupEvidence(ctx, o, g, output, &r)
+	}
 	if evidenceErr == nil && g.Mode == "attached" {
 		evidenceErr = validateClaimedIdentities(claimed, probed)
 	}
@@ -352,6 +357,9 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 			session.Quarantine()
 		}
 	}
+	if prepErr == nil && tracker != nil {
+		prepErr = tracker.ready(g, session.Resources(), portLeases)
+	}
 	if prepErr != nil {
 		group.Errors = append(group.Errors, prepErr.Error())
 		for range g.Cases {
@@ -381,8 +389,41 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 			tasks = append(tasks, caseTask{Index: i, Case: testCase, InstanceID: ID(), Policy: policyFor(testCase)})
 		}
 		outcomes, peak := scheduleCases(ctx, jobs, tasks, func(caseCtx context.Context, task caseTask) caseOutcome {
+			p := progressFrom(caseCtx)
+			c := report.CaseResult{GroupID: g.ID, ID: task.Case.ID, InstanceID: task.InstanceID, SessionID: g.SessionID}
+			if err := p.record(c, false); err != nil {
+				c.Status, c.Errors = report.Error, []string{err.Error()}
+				return caseOutcome{Result: c}
+			}
+			changing := tracker != nil && changesClientLifecycle(task)
+			if changing {
+				if err := tracker.preparing(g); err != nil {
+					c.Status, c.Errors = report.Error, []string{err.Error()}
+					_ = p.record(c, true)
+					return caseOutcome{Result: c}
+				}
+			}
 			outcome := executeGroupCase(caseCtx, task, cfg, g, byRole, o, output, r.RunID, cfg.Seed, session)
 			afterLifecycleCase(task, &outcome, byRole, session)
+			if tracker != nil && (outcome.SafetyErr != nil || outcome.CleanupErr != nil) {
+				tracker.unsafe(g.ID)
+			} else if changing {
+				if err := tracker.ready(g, session.Resources(), portLeases); err != nil {
+					outcome.Result.Status = report.Error
+					outcome.Result.Errors = append(outcome.Result.Errors, err.Error())
+				}
+			}
+			result := &outcome.Result
+			result.GroupID, result.SessionID, result.InstanceID = g.ID, g.SessionID, task.InstanceID
+			result.EnvironmentMode = g.Mode
+			setCaseSources(result, cfg, g)
+			result.ConcurrencyMode, result.IsolationReason = string(task.Policy.Mode), string(task.Policy.Reason)
+			outcome.ArtifactErr = saveCaseEvents(output, result, outcome.Events)
+			outcome.Events = nil
+			if err := p.record(*result, true); err != nil {
+				result.Status = report.Error
+				result.Errors = append(result.Errors, err.Error())
+			}
 			return outcome
 		})
 		group.PeakJobs = peak

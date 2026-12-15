@@ -1,15 +1,53 @@
 package runner
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/environment"
+	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
 )
+
+func TestFailureLogsKeepCompletedPeersOnTimeout(t *testing.T) {
+	group := environment.GroupSpec{ID: "batch", SessionID: "session", Clients: []environment.ClientSpec{
+		{Role: "reader", Host: "fast"}, {Role: "writer", Host: "slow"},
+	}}
+	client := func(role, host, session string) report.ClientConfigEvidence {
+		return report.ClientConfigEvidence{GroupID: group.ID, SessionID: session,
+			Role: role, Host: host, Status: "generated", Snapshot: &configfile.Snapshot{
+				Kind: "generated_config", SHA256: role, Flags: map[string]string{"log_dir": "/" + role},
+			}}
+	}
+	configs := []report.ClientConfigEvidence{
+		client("reader", "fast", "another-session"),
+		client("reader", "fast", group.SessionID),
+		client("writer", "slow", group.SessionID),
+	}
+	var calls atomic.Int32
+	read := func(ctx context.Context, host executor.RemoteEndpoint, s configfile.Snapshot) (string, string) {
+		calls.Add(1)
+		if host.Host == "slow" {
+			<-ctx.Done()
+			return "", "too late"
+		}
+		return "reader detail", "captured"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
+	defer cancel()
+	logs := captureLogs(ctx, group, configs, read)
+	if len(logs) != 3 || calls.Load() != 2 || logs[0].Directory != "/writer" || logs[0].ConfigSHA256 != "writer" ||
+		!strings.Contains(logs[0].Note, "超时") || logs[1].Text != "reader detail" || logs[1].Host != "fast" ||
+		logs[2].Text != "" || !strings.Contains(logs[2].Note, "未确认") {
+		t.Fatalf("logs = %+v, remote reads = %d", logs, calls.Load())
+	}
+}
 
 func TestFailureLogsBoundedOwnedOnly(t *testing.T) {
 	root := t.TempDir()

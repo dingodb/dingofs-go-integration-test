@@ -68,6 +68,15 @@ func TestPureCachePilotOverlapsIndependentGroupsAndClosesEveryCase(t *testing.T)
 	if err != nil || !r.SuiteComplete || !r.Passed() || r.PeakGroupJobs != 2 {
 		t.Fatalf("report=%+v err=%v", r, err)
 	}
+	index := readProgress(t, r.Environment["output"])
+	if !index.Final || len(index.Tasks) != 4 {
+		t.Fatal("cache progress missing")
+	}
+	for i, task := range index.Tasks {
+		if task.Session != r.Cases[i].SessionID || task.State != "recorded" || task.Observed != r.Cases[i].Status {
+			t.Fatal(task)
+		}
+	}
 	if len(sessions) != 4 || len(r.Cases) != 4 {
 		t.Fatalf("case sessions=%d cases=%d", len(sessions), len(r.Cases))
 	}

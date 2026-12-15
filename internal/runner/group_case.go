@@ -19,8 +19,11 @@ func usesRemountRunner(task caseTask) bool {
 	return e.Clients.Mode != cases.WriterReaders && slices.Contains(e.Capabilities, "client.remount")
 }
 
+func changesClientLifecycle(task caseTask) bool {
+	return usesRemountRunner(task) || slices.Contains(task.Case.Execution.Capabilities, "client.role-restart")
+}
 func afterLifecycleCase(task caseTask, outcome *caseOutcome, byRole map[string]environment.Resource, session *environment.Session) {
-	if !usesRemountRunner(task) && !slices.Contains(task.Case.Execution.Capabilities, "client.role-restart") {
+	if !changesClientLifecycle(task) {
 		return
 	}
 	outcome.SafetyErr = session.UnsafeReason()

@@ -21,6 +21,7 @@ const managedOverrideVersion = 4
 const managedMaxFrame = 4 << 20
 
 type managedRequest struct {
+	Recovery      *ClientRecovery   `json:",omitempty"`
 	OverrideFlags map[string]string `json:",omitempty"`
 	Version       int
 	Op            string
@@ -265,6 +266,12 @@ func ServeManaged(ctx context.Context, in io.Reader, out io.Writer) error {
 		res := managedResponse{Version: req.Version}
 		var callErr error
 		switch req.Op {
+		case "recover-client":
+			if owned.ID != "" || req.Recovery == nil {
+				callErr = fmt.Errorf("invalid recovery session")
+				break
+			}
+			callErr = reconcileLocal(bounded, *req.Recovery)
 		case "inspect-writer-stage":
 			res.Stage, callErr = inspectWriterStage(bounded, req.Resource)
 		case "probe":

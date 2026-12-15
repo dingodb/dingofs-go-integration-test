@@ -1,10 +1,10 @@
-# 发布必测范围与全量审计共用一个来源。变更前先评审 full 的所有任务、配置组合和契约。
+# 发布必测范围与全量审计共用一个来源，摘要包含解析后的场景身份。变更前先评审 full 的所有任务、配置组合和契约。
 # 仅当本清单的必测任务全部通过且环境回收已确认时，发布必测返回 0。
 # 排除项不计通过，也不代表产品层面的豁免或发布批准。
 version: 3
 release:
   source: full.yaml
-  matrix_sha256: 0ef4113f2d25a3ed8b4f07397ba48ec73d88e829216362a5c63d4bda2658fa71
+  matrix_sha256: 00fb7b4c48b208a3fb2ae2fc9995e932800b155ca86db212c3e722feb2fa0969
   observations:
     - data.close_only_crash_diagnostic
     - data.open_unsynced_crash_diagnostic

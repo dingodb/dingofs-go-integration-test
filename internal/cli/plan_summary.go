@@ -11,8 +11,8 @@ import (
 )
 
 func dryRunTotals(s *runner.DryRunSummary) string {
-	return fmt.Sprintf("%d 个批次，选中 %d 项，不适用 %d 项，缺失必选项 %d，预计初始挂载 %d 次、最终卸载 %d 次",
-		s.Batches, s.SelectedTasks, s.InapplicableTasks, s.UnmetRequiredSelections, s.EstimatedInitialMounts, s.EstimatedFinalUnmounts)
+	return fmt.Sprintf("%d 个测试用例，%d 个测试场景（断言 %d，诊断 %d） · %d 个批次，选中 %d 项，不适用 %d 项，缺失必选项 %d，预计初始挂载 %d 次、最终卸载 %d 次",
+		s.SelectedCases, s.UniqueScenarios, s.AssertionScenarios, s.ObservationScenarios, s.Batches, s.SelectedTasks, s.InapplicableTasks, s.UnmetRequiredSelections, s.EstimatedInitialMounts, s.EstimatedFinalUnmounts)
 }
 
 func planSummary(p runner.PlanReport) string {

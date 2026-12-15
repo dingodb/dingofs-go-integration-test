@@ -2,21 +2,75 @@
 
 ## 合并前离线核对
 
-在仓库根目录执行下列命令。脚本构建临时 Runner、执行授权和判定反例、检查共享 YAML、检查自动生成的 Suite 文档并展开三份计划。无需连接集群、创建挂载或申请环境锁。首次构建需要 Go 依赖。
+在仓库根目录执行下列命令。脚本构建临时 Runner、执行授权和判定反例、检查共享 YAML、检查自动生成的 Suite 文档并展开四份计划。无需连接集群、创建挂载或申请环境锁。首次构建需要 Go 依赖。
 
 ```bash
 python3 tools/check_regression_quality.py
 ```
 
-加 `--output 输出目录` 可把 `cases.json`、`regular.json`、`full.json`、`release.json` 保存到新目录。脚本拒绝覆盖已有目录。非零退出码表示某项检查失败，不能据此推断文件系统是否通过功能验收。
+加 `--output 输出目录` 可把 `cases.json`、`regular.json`、`full.json`、`release.json`、`cluster40-process-fault.json` 保存到新目录。脚本拒绝覆盖已有目录。非零退出码表示某项检查失败，不能据此推断文件系统是否通过功能验收。
 
 | 用途 | 清单 | 40 环境的计划 | 如何判定 |
 | --- | --- | --- | --- |
-| 日常回归 | [regular](../configs/runs/regular.yaml) | 42 个用例，75 个任务，21 个批次，预计 32 次初始挂载 | 使用 `--strict-coverage`，核对 6 个历史失败组合。需具备 tar 工具、三个客户端和共享缓存 |
-| 全量审计 | [full](../configs/runs/full.yaml) | 136 个用例，274 个任务 | 保留所有来源、诊断和阻塞项。当前有 7 项能力阻塞，即使其余项目符合预期也会返回 2 |
-| 发布必测 | [release](../configs/runs/release.yaml) | 127 个用例，259 个任务，29 个套件选择 | 只执行明确列入必测的任务。全部启动并通过、回收可确认、控制机无异常才返回 0 |
+| 日常回归 | [regular](../configs/runs/regular.yaml) | 42 个用例，75 个场景，21 个批次，预计 32 次初始挂载 | 使用 `--strict-coverage`，核对 6 个历史失败组合。需具备 tar 工具、三个客户端和共享缓存 |
+| 进程故障 | [cluster40-process-fault](../configs/runs/cluster40-process-fault.yaml) | 2 项临时缓存成员中断和 5 项客户端崩溃恢复 | 与全量的两个 fault 批次逐项对照。执行前核实[专用池和路由](../configs/runs/README.md#隔离故障回归)，仅授予本次受管进程故障权限 |
+| 全量审计 | [full](../configs/runs/full.yaml) | 136 个用例，250 个场景，274 个计划执行项 | 保留所有来源、诊断和阻塞项。当前有 7 项能力阻塞，即使其余项目符合预期也会返回 2 |
+| 发布必测 | [release](../configs/runs/release.yaml) | 127 个用例，235 个场景，259 个计划执行项，29 个套件选择 | 逐项验收所有计划执行项。全部启动并通过、回收可确认、控制机无异常才返回 0 |
 
 日常回归固定 3 项 `dual.no-cache.stage-on` 改名检查、1 项 `dual.shared-remote.fill-on-write` 目录树改名、2 项 `dual.no-cache.stage-off` 的旧句柄重开和 tar 恢复。新组合复用原有套件中的客户端配置。未修改等待窗口、比较规则或已知问题签名。
+
+## 中断后查看进度
+
+Runner 在调度前生成 `progress.json`。若任务在获取环境锁或预检时就被拦截，或运行的是旧版本，可能只有 `report.json`。将 `run_dir` 设为控制台输出的运行目录。
+
+```bash
+python3 tools/analyze_run_progress.py "$run_dir"
+python3 tools/analyze_run_progress.py "$run_dir" --json
+"$runner" audit --report "$run_dir/report.json"
+```
+
+分析工具只读本地证据，校验 RunID、选择摘要、任务顺序、实例与会话身份、文件名及每份结果的 SHA-256。退出 0 表示进度证据通过校验。读取失败、引用不合法、文件缺失或摘要不一致时退出 2。输出中的 `observations_only` 固定为真。不要把观察值计入发布通过率。
+
+| 进度状态 | 解释 |
+| --- | --- |
+| `pending` | 已选择，尚未开始 |
+| `running` | 已记录实例，尚无完整的持久化结果。工具会检查 `<instance_id>-steps.jsonl`，如有完整记录会显示最后一步和状态。末尾未写完的行单独标记 |
+| `recorded` | 已保存 `<instance_id>-result.json`，含用例观测、断言和事件文件引用。失败时可从 `failure_step` 定位已记录的首个异常步骤 |
+| `skipped` | 静态能力检查跳过 |
+| `not_dispatched` | 本轮结束前未调度，详见最终报告 |
+
+控制进程在用例启动前和结束后同步写入进度。单项结果文件先持久化，随后原子替换索引。若进程在两次写入之间退出，以已发布的索引为准。没有索引引用的单项文件不能据此补判。并发组共享同一个索引，写入失败会停止继续调度并报告异常。
+
+`report_written` 仅在整轮报告写完后置为真。即使为真，资源审计、收尾错误或执行证据校验仍可能使正式结论与 `observed_status` 不同。中断时保留初始报告，使用 [环境锁恢复说明](environment-lock.md#受管客户端自动恢复) 判断是否可以重新运行。
+
+## 多轮日常回归
+
+在测试前用同一套输入保存严格计划。使用同一可信二进制、配置路径、环境、种子与并发数顺序执行。相邻两轮之间核对环境锁、客户端、挂载、端口租约和共享缓存基线。发生隔离或回收存疑时暂停调度，按[环境锁恢复说明](environment-lock.md)核实归属。不要用复测或故障注入结果替换日常首跑样本。
+
+```bash
+# runner 和 env40 指向本次实际使用的二进制和环境配置。计划在第一轮前生成。
+"$runner" plan --dry-run --strict-coverage --run-file configs/runs/regular.yaml \
+  --environment "$env40" > regular-plan.json
+# 每轮使用相同的参数，分别保存输出中的 report.json 路径。
+"$runner" run --strict-coverage --run-file configs/runs/regular.yaml \
+  --environment "$env40" --report-context configs/ci/cluster40-known-issues.yaml --keep-report
+# 按时间顺序传入至少两轮普通报告，下面使用三轮。
+python3 tools/analyze_regression_stability.py --runner "$runner" --plan regular-plan.json \
+  --output stability.json "$report1" "$report2" "$report3"
+```
+
+脚本逐份调用 `audit` 并核对 Runner 摘要。每个任务以批次 ID、用例 ID 和环境 Profile 对齐。重复 RunID、复测、轮次重叠、计划来源或输入摘要不一致、同批次同角色的主机、客户端构建或基础配置变化均会拒绝合并。每轮还会按批次和会话对照进程启动数和生成的客户端配置数。输出含每轮的实例 ID 和失败步骤，按 RunID 可回查 `diagnostics.json`。输出文件必须是新文件。
+
+| 指标 | 算法 |
+| --- | --- |
+| 首轮通过率与多轮首次执行通过率 | `first_round_pass_rate` 为首轮经核实通过数除以单轮计划数。`attempt_pass_rate` 为各轮经核实通过数之和除以总计划数。缺失和阻塞仍计入分母 |
+| 结果波动率 | `mixed_rate` 为各轮均有可信断言且同时出现 PASS 和 FAIL 的任务组合数除以单轮计划数。缺失、超时和证据异常等列为 `incomplete`。存在不完整组合时不计算总波动率，输出 `null`。短期波动不能直接归因为框架故障 |
+| 环境隔离率 | `isolated_rate` 为环境锁或任一组被隔离的轮次占比 |
+| 资源回收 | `resource_gap_rate` 为任一组启动客户端数或就绪挂载数大于对应释放数的轮次占比。`unconfirmed_cleanup_rate` 为回收未确认的轮次占比。另需现场检查端口、进程、挂载和缓存成员。保留排障数据单列 |
+
+控制进程中断时，传入留下的初始报告。没有结束时间的报告计入 `unfinished_runs`，整轮仍占计划分母。`started` 仅统计报告中有启动证据的任务，中断时需另查步骤日志。未完成的报告不能证明已回收，也无法据此确定是否发生隔离。先给出所有尝试的统计，再单独对已完成轮次计算波动率。
+
+退出 0 表示全部任务经核实通过，1 表示存在断言失败，2 表示输入不可比、执行异常、证据异常或覆盖不完整。审计发现证据问题或不能确认回收时，整轮的 PASS 和 FAIL 保留在原始分布中，统计中标为 `UNVERIFIED`。
 
 ## 审核发布范围
 
@@ -30,7 +84,7 @@ env40=configs/environments/40-dingostore.yaml
 
 `cases audit` 给出每个用例的源文件、定义和契约摘要、检查清单、执行要求、并发策略和静态问题。无并发评审结论的用例按独占执行。静态检查能发现漏声明、重复检查和调度策略冲突。检查内容是否正确仍要结合产品语义和正反例验证。
 
-发布清单引用完整的 `full.yaml`。`matrix_sha256` 固定套件路径、路由、分组、Profile 名、用例、分类、定义和契约的有序组合。新增用例、漏选、配置组合变化、契约变化、未列明的排除项以及已恢复支持的排除项都会触发校验。发布清单只排除整批的诊断或能力缺口。混合批次应先在全量来源中拆分。环境、Profile 文件内容和 Runner 二进制由本次执行的计划、输入摘要及续跑检查另行约束。
+发布清单引用完整的 `full.yaml`。`matrix_sha256` 固定套件路径、路由、分组、Profile 名、用例、分类、定义、契约及解析后的 `scenario_id` 的有序组合。即使 Profile 名称不变，影响场景的缓存参数或拓扑发生变化也需要重新评审。新增用例、漏选、配置组合变化、契约变化、未列明的排除项以及已恢复支持的排除项都会触发校验。发布清单只排除整批的诊断或能力缺口。混合批次应先在全量来源中拆分。环境、Profile 文件内容和 Runner 二进制由本次执行的计划、输入摘要及续跑检查另行约束。
 
 变更时先对比 `plan --dry-run --run-file configs/runs/full.yaml --environment "$env40"` 返回的 `batches[].tasks` 和上次评审的清单，审核每一项增删与契约差异。确认后在 `release.yaml` 更新 `matrix_sha256`，同步必要的例外清单、测试和文档。不要自动用新摘要覆盖基线。Suite 变化后执行 `go run ./cmd/dingofs-test-runner-suite-doc` 更新覆盖文档。
 
@@ -39,14 +93,14 @@ env40=configs/environments/40-dingostore.yaml
 | close-only、open-unsynced 两类崩溃诊断 | 8 | 全量执行时保留 `OBSERVED`，只记录实际结果 |
 | 5 个 quota、1 个 warmup、1 个 trash 任务 | 7 | 全量显示 `BLOCKED` 和具体原因。恢复能力后重新评审并纳入必测 |
 
-发布范围外的任务记录在 `plan.release.excluded`。通过必测只说明这 259 个任务满足条件。产品发布仍需为能力缺口记录实际责任人、目标版本和处置结论，仓库中没有代填审批或豁免。
+发布范围外的任务记录在 `plan.release.excluded`。通过必测说明这 235 个场景涉及的 259 个计划执行项都满足条件。产品发布仍需为能力缺口记录实际责任人、目标版本和处置结论，仓库中没有代填审批或豁免。
 
 现场执行前按[全量运行说明](full-regression.md)核实环境、目录、鉴权和授权范围。发布清单复用相同路由和授权参数，把运行命令中的 `full.yaml` 换为 `release.yaml` 即可。磁盘夹具、进程故障及文件系统管理权限只对当次执行生效。复测和续跑均需重新确认权限。
 
 ## 失败定位与复测
 
 1. 先看 `summary.json` 的结论、版本和已知问题匹配。普通运行与 v3 子报告可执行 `"$runner" audit --report "$report_json"`，其中 `report_json` 指向该次的 `report.json`。审计只读取指定文件，不执行其中的命令，也不打开归档内引用的路径。
-2. 查看 `diagnostics.json` 的 `tasks[].failure` 和 `timeline`。定位步骤、角色、最先失败的检查、期望值、实际值和未知事件。`assertion` 表示有实测偏差，根因仍需调查。证据不足、执行异常、超时与环境阻塞分别记录。远端控制台只采集本次受管客户端的已核实配置对应的日志尾部，最多 8 KiB 和 40 行。共享采集预算为 2 秒。敏感行会隐藏，无法确认时只记录线索。
+2. 查看 `diagnostics.json` 的 `tasks[].failure` 和 `timeline`。定位步骤、角色、最先失败的检查、期望值、实际值和未知事件。`assertion` 表示有实测偏差，根因仍需调查。证据不足、执行异常、超时与环境阻塞分别记录。远端控制台只采集本次受管客户端的已核实配置对应的日志尾部，最多 8 KiB 和 40 行。同批并行采集，本地批次共享 2 秒上限，含远端客户端的批次共享 4 秒上限。超时保留已完成的片段和未完成客户端的目录线索。敏感行会隐藏。
 3. 查 `resources.json` 的环境锁属主、执行 ID、组、槽位、客户端、端口、用例实例和缓存会话，按资源日志复核清理状态。只核销本次拥有的资源。准备失败时可能在就绪前卸载，释放数可大于就绪数。锁被隔离或回收证据异常时，先由环境负责人核查现场。
 4. 普通失败报告中的 `replay_plan_args` 是给原 Runner 的参数数组，以 `plan --dry-run --failed-from` 开头。核对路径、参数和作用范围，在原工作目录用原二进制预览。人工确认后可将 `plan --dry-run` 改为 `run`，补齐本次必要的权限。不要直接拼接为 shell 命令。原程序、种子、配置、用例定义、契约或可确认的资源槽位不一致时复测会被拒绝。
 5. v3 查看 `output/regressions/<ID>/report.html` 和 `report.json`。`first_task_counts`、`first_executed_tasks`、`latest_task_counts`、`task_counts` 分别记录首轮分布、首轮实际启动数、最新分布和保留历史断言的综合结果。可复测时参考 `resume_args`。已知问题仍计失败，补测通过不会覆盖之前的断言失败。远程批次的子报告由控制机保存，续跑以控制机检查点为准。

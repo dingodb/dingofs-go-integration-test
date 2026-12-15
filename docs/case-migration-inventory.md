@@ -65,7 +65,7 @@
 | [data.open_unsynced_crash_diagnostic](../internal/cases/definitions/data/open_unsynced_crash_diagnostic.yaml) | ownership → write → crash → observe | 4 | writer-reader, client.remount, client.crash, final-consistency |
 | [data.overwrite](../internal/cases/definitions/data/overwrite.yaml) | write-v1 → read-v1 → write-v2 → read-v2 → cleanup | 7 | single |
 | [data.overwrite_reopen_visibility](../internal/cases/definitions/data/overwrite_reopen_visibility.yaml) | open-read-v1 → overwrite-v2 → reopen-after-window → verify-v2 | 5 | writer-reader, final-consistency |
-| [data.overwrite_visibility](../internal/cases/definitions/data/overwrite_visibility.yaml) | version-one → version-two → cleanup | 10 | writer-reader, final-consistency |
+| [data.overwrite_visibility](../internal/cases/definitions/data/overwrite_visibility.yaml) | write-v1 → read-v1 → write-v2 → read-v2 → remove → check-deleted | 10 | writer-reader, final-consistency |
 | [data.remote_cache_overwrite_visibility](../internal/cases/definitions/data/remote_cache_overwrite_visibility.yaml) | version-one → version-two → measure → cleanup | 13 | writer-reader, cache.observe, final-consistency |
 | [data.remote_shared_cache_overwrite_visibility](../internal/cases/definitions/data/remote_shared_cache_overwrite_visibility.yaml) | version-one → version-two → cleanup | 16 | writer-reader, cache.observe, final-consistency |
 | [data.remount_persistence](../internal/cases/definitions/data/remount_persistence.yaml) | publish → baseline → remount → verify-new-mount | 9 | writer-reader, client.remount, final-consistency |

@@ -24,6 +24,16 @@ func parseDefinition(fsys fs.FS, name string, data []byte) (CaseDefinition, erro
 	if err := decodeStrictYAML(name, data, &d); err != nil {
 		return CaseDefinition{}, err
 	}
+	if len(d.Steps) > 0 && d.Steps[0].ID == "" && d.Steps[0].Operation != "" {
+		for i, s := range d.Steps {
+			if s.ID != "" {
+				return CaseDefinition{}, fmt.Errorf("%s: step %d: cannot mix compact and explicit steps", name, i+1)
+			}
+		}
+		if err := expandCompact(&d); err != nil {
+			return CaseDefinition{}, fmt.Errorf("%s: %w", name, err)
+		}
+	}
 	if d.Version == 2 {
 		var err error
 		d.Steps, err = expandSteps(fsys, d.Steps, "", "", 0, nil)
@@ -115,6 +125,12 @@ func validateYAMLType(node *yaml.Node, typ reflect.Type, path string) error {
 			field, ok := fields[key.Value]
 			if !ok {
 				return fmt.Errorf("%s: unknown field %q", path, key.Value)
+			}
+			if typ == reflect.TypeFor[CaseDefinition]() && key.Value == "version" {
+				var v int
+				if node.Content[i+1].Decode(&v) == nil && v == 0 {
+					return fmt.Errorf("version must be 1 or 2")
+				}
 			}
 			if err := validateYAMLType(node.Content[i+1], field, path+"."+key.Value); err != nil {
 				return err
@@ -217,7 +233,10 @@ func ValidateDefinition(d CaseDefinition) error {
 				return fmt.Errorf("step %q must follow an earlier step %q", step.ID, step.After)
 			}
 		}
-		if strings.TrimSpace(step.Description) == "" || len(step.Checks) == 0 {
+		// The remove syscall has its own helper evidence. The following
+		// observation owns the two deletion checks in this exact plan.
+		remove := d.Version == 2 && step.ID == "remove" && step.Operation == "删除文件" && step.Actor == "client1" && isOverwritePlan(d)
+		if strings.TrimSpace(step.Description) == "" || (len(step.Checks) == 0 && !remove) {
 			return fmt.Errorf("step %q requires description and checks", step.ID)
 		}
 		for _, check := range step.Checks {

@@ -28,7 +28,7 @@ func lockSpec(cfg environment.Config, o Options) (envlock.Spec, error) {
 	}
 	return s, s.Validate()
 }
-func acquireEnvironment(ctx context.Context, cfg environment.Config, o Options, runID, action, output string) (*envlock.Lease, error) {
+func acquireEnvironment(ctx context.Context, cfg environment.Config, o Options, runID, action, output string, tracker *recoveryTracker) (*envlock.Lease, error) {
 	s, e := lockSpec(cfg, o)
 	if e != nil {
 		return nil, e
@@ -37,11 +37,15 @@ func acquireEnvironment(ctx context.Context, cfg environment.Config, o Options, 
 	if task == "" {
 		task = runID
 	}
-	return envlock.Acquire(ctx, s, envlock.Owner{RunID: runID, Task: task, Action: action, Output: output}, func(state envlock.State) {
+	var verify envlock.Verify
+	if tracker != nil {
+		verify = tracker.verify
+	}
+	return envlock.AcquireWithRecovery(ctx, s, envlock.Owner{RunID: runID, Task: task, Action: action, Output: output}, func(state envlock.State) {
 		if o.LockNotify != nil {
 			o.LockNotify(fmt.Sprintf("waiting for environment %s: task=%s run=%s host=%s pid=%d started=%s", s.ID, state.Owner.Task, state.Owner.RunID, state.Owner.Host, state.Owner.PID, state.Owner.Started))
 		}
-	})
+	}, verify)
 }
 func environmentReusable(r report.Report) bool {
 	return len(r.CleanupErrors) == 0 && evidence.Resources(r) == nil

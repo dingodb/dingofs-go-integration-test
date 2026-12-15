@@ -112,8 +112,10 @@ func runBatches(ctx context.Context, command string, options runner.Options, std
 	if options.DryRun && code == 0 && len(results) == len(selections) {
 		summary = &runner.DryRunSummary{InapplicableReasons: map[string]int{}}
 		unique := map[string]struct{}{}
+		var items []runner.PlanItem
 		for _, batch := range results {
 			s := batch.Plan.DryRun
+			items = append(items, batch.Plan.Items...)
 			for _, item := range batch.Plan.Items {
 				unique[item.CaseID] = struct{}{}
 			}
@@ -130,6 +132,7 @@ func runBatches(ctx context.Context, command string, options runner.Options, std
 				summary.InapplicableReasons[reason] += n
 			}
 		}
+		summary.CountSelected(items)
 		summary.UniqueCases = len(unique)
 	}
 	var complete *bool

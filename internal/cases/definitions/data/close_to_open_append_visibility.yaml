@@ -7,69 +7,36 @@ run_level: regression
 parameters: {filename: payload, version_sizes: "65536,98304,131072"}
 design: {final_consistency_boundary: 10s}
 steps:
-  - id: v1
-    operation: 写入基线并核验
+  - operation: 写入基线并核验
     generation: 1
-    boundary: close-returned
-    description: client1 写入基线数据后关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v1 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
     checks:
-      - expect: v1 发布返回的字节数等于初始版本的数据长度。
-        id: publish-bytes/v1
-      - expect: v1：写端 stat 的大小等于该版本的预期文件长度。
-        id: writer-size/v1
-      - expect: v1：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
-        id: first-open/v1
-      - expect: v1：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
-        id: content/v1
-      - expect: v1：stat 成功，目标不是目录，大小等于本阶段预期长度，mtime 与写端记录的纳秒值相同。
-        id: metadata/v1
-      - expect: v1：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
-        id: eof/v1
-      - expect: v1：整文件摘要读取返回 errno 0。
-        id: read/v1
-      - expect: v1：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
-        id: stable/v1
-  - id: v2
-    operation: 追加数据后关闭并核验
+      - 操作返回字节数正确
+      - 写端文件大小正确
+      - 关闭满10秒后首次打开
+      - 整文件长度与SHA-256正确
+      - 读端文件大小和修改时间与写端一致
+      - 文件末尾再读1字节返回0字节
+      - 摘要读取成功
+      - 同一轮检查全部通过
+  - operation: 追加数据后关闭并核验
     generation: 2
-    boundary: close-returned
-    description: client1 追加数据后关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v2 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
     checks:
-      - expect: v2 发布返回的字节数等于本次追加的字节数，即新旧文件长度之差。
-        id: publish-bytes/v2
-      - expect: v2：写端 stat 的大小等于该版本的预期文件长度。
-        id: writer-size/v2
-      - expect: v2：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
-        id: first-open/v2
-      - expect: v2：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
-        id: content/v2
-      - expect: v2：stat 成功，目标不是目录，大小等于本阶段预期长度，mtime 与写端记录的纳秒值相同。
-        id: metadata/v2
-      - expect: v2：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
-        id: eof/v2
-      - expect: v2：整文件摘要读取返回 errno 0。
-        id: read/v2
-      - expect: v2：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
-        id: stable/v2
-  - id: v3
-    operation: 追加数据后同步关闭并核验
+      - 操作返回字节数正确
+      - 写端文件大小正确
+      - 关闭满10秒后首次打开
+      - 整文件长度与SHA-256正确
+      - 读端文件大小和修改时间与写端一致
+      - 文件末尾再读1字节返回0字节
+      - 摘要读取成功
+      - 同一轮检查全部通过
+  - operation: 追加数据后同步关闭并核验
     generation: 3
-    boundary: fsync-and-close-returned
-    description: client1 追加数据后执行 fsync 并关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v3 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
     checks:
-      - expect: v3 发布返回的字节数等于本次追加的字节数，即新旧文件长度之差。
-        id: publish-bytes/v3
-      - expect: v3：写端 stat 的大小等于该版本的预期文件长度。
-        id: writer-size/v3
-      - expect: v3：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
-        id: first-open/v3
-      - expect: v3：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
-        id: content/v3
-      - expect: v3：stat 成功，目标不是目录，大小等于本阶段预期长度，mtime 与写端记录的纳秒值相同。
-        id: metadata/v3
-      - expect: v3：从预期文件大小处读取 1 字节成功，数据和返回的字节计数均为零。
-        id: eof/v3
-      - expect: v3：整文件摘要读取返回 errno 0。
-        id: read/v3
-      - expect: v3：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
-        id: stable/v3
+      - 操作返回字节数正确
+      - 写端文件大小正确
+      - 关闭满10秒后首次打开
+      - 整文件长度与SHA-256正确
+      - 读端文件大小和修改时间与写端一致
+      - 文件末尾再读1字节返回0字节
+      - 摘要读取成功
+      - 同一轮检查全部通过

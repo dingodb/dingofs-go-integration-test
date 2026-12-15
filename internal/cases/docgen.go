@@ -109,6 +109,8 @@ func QueryTags(d CaseDefinition) []string {
 		return append([]string(nil), tags...)
 	}
 	switch d.ID {
+	case "data.overwrite_visibility":
+		return []string{"multi-client", "overwrite", "visibility"}
 	case "data.close_to_open_shrink_visibility":
 		return []string{"multi-client", "final-consistency", "shrink", "fsync", "metadata"}
 	case "data.close_to_open_extend_visibility":

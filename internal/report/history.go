@@ -41,7 +41,8 @@ type Window struct {
 }
 
 type HistoryRun struct {
-	portal *portalRun
+	portal          *portalRun
+	RegressionChild bool `json:"regression_child,omitempty"`
 	RunInfo
 	Migrated    bool      `json:"migrated,omitempty"`
 	ClientMode  string    `json:"client_mode,omitempty"`

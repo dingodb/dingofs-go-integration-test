@@ -29,6 +29,7 @@ import (
 )
 
 type Options struct {
+	AutoRecover bool
 	// ResumeTasks narrows an already validated managed selection for the regression coordinator.
 	ResumeTasks                                                    []TaskRef
 	ExpectedDigest                                                 string
@@ -36,6 +37,7 @@ type Options struct {
 	RunName, RunType, HistoryRoot                                  string
 	KeepReport                                                     bool
 	ExecutionID                                                    string
+	AttemptKind                                                    string
 	Batch, Batches                                                 int
 	SequenceSource                                                 report.ProfileSource
 	CommandArgs                                                    []string
@@ -237,7 +239,9 @@ func configuration(o Options) (environment.Config, error) {
 	return environment.Config{SuiteName: o.SuiteName, OutputDir: o.OutputDir, Seed: o.Seed, Groups: []environment.GroupSpec{g}, Required: map[string][]string{"attached": ids}}, nil
 }
 
-func setCaseSources(c *report.CaseResult, cfg environment.Config) {
+func setCaseSources(c *report.CaseResult, cfg environment.Config, g environment.GroupSpec) {
+	c.ScenarioID = scenarioID(cfg, g, c.ID)
+	c.Observation = cases.CrashDiagnosticBoundary(c.ID) != ""
 	c.SelectionSources = cfg.CaseSources(c.GroupID, c.ID)
 	if len(c.SelectionSources) > 0 {
 		c.Suite, c.EnvironmentProfile = c.SelectionSources[0].Suite, c.SelectionSources[0].EnvironmentProfile
@@ -248,6 +252,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	ctx = withStepHook(ctx, options.OnStep)
 	r = report.Report{Context: options.ReportContext, StartedAt: time.Now().UTC(), StrictCoverage: options.StrictCoverage, SchemaVersion: 3, RunID: ID(), Environment: map[string]string{}}
 	var previous *report.Report
+	var progress *runProgress
 	o := options
 	// Registered before the lease defer so final artifacts include lock release
 	// failures. A panic must leave the initial snapshot visibly unfinished.
@@ -261,8 +266,8 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		r.SuiteComplete = (r.SelectionScope == "suite" || r.SelectionScope == "run-file") && r.CoverageComplete()
 		if output := r.Environment["output"]; output != "" {
 			r.ReplayPlan = replayPlan(o, r)
-			if e := report.WriteFinal(output, &r); e != nil {
-				runErr = errors.Join(runErr, e)
+			if err := writeRunFinal(output, &r, progress); err != nil {
+				runErr = errors.Join(runErr, err)
 			}
 		}
 	}()
@@ -342,7 +347,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	for _, g := range cfg.Groups {
 		for _, id := range g.Cases {
 			c := pendingCaseResult(id, g.ID, "not executed")
-			setCaseSources(&c, cfg)
+			setCaseSources(&c, cfg, g)
 			c.EnvironmentMode = g.Mode
 			testCase, _ := cases.Lookup(id)
 			if missing := applicability.Missing(testCase, g); len(missing) > 0 {
@@ -358,7 +363,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	for _, g := range cfg.Groups {
 		for _, id := range missingRequired(cfg, g) {
 			c := pendingCaseResult(id, g.ID, "required case not selected")
-			setCaseSources(&c, cfg)
+			setCaseSources(&c, cfg, g)
 			r.Cases = append(r.Cases, c)
 		}
 	}
@@ -429,7 +434,11 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		finishUnscheduledSteps(ctx, r.RunID, r.Cases[:selectedCount], "")
 		return r, nil
 	}
-	lease, err := acquireEnvironment(ctx, cfg, o, r.RunID, "run", output)
+	tracker, err := engine.newTracker(o, cfg, r.RunID, r.RunnerSHA256)
+	if err != nil {
+		return fatal(err)
+	}
+	lease, err := acquireEnvironment(ctx, cfg, o, r.RunID, "run", output, tracker)
 	if err != nil {
 		return fatal(err)
 	}
@@ -488,12 +497,32 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 			probed[c.Spec.ID+"/"+c.Spec.SlotID] = c.Probed
 		}
 	}
+	progress, err = newProgress(output, r, cancel)
+	if err != nil {
+		return fatal(fmt.Errorf("initialize run progress: %w", err))
+	}
+	ctx = context.WithValue(ctx, progressKey{}, progress)
+	if tracker != nil {
+		tracker.lease, tracker.cancel = lease, cancel
+		if err = lease.SetInventory(tracker.inventory); err != nil {
+			return fatal(err)
+		}
+		ctx = context.WithValue(ctx, recoveryKey{}, tracker)
+	}
 	safeRelease = false
 	beforeScheduling = false
 	outcomes, peak := scheduleGroups(ctx, cfg.GroupJobs, tasks, func(groupCtx context.Context, g environment.GroupSpec) report.Report {
 		start := offsets[g.ID]
-		return engine.executeGroup(groupCtx, cfg, g, o, output, r.RunID, r.Cases[start:start+len(g.Cases)], manager, probed[g.ID+"/"+g.SlotID])
+		partial := engine.executeGroup(groupCtx, cfg, g, o, output, r.RunID, r.Cases[start:start+len(g.Cases)], manager, probed[g.ID+"/"+g.SlotID])
+		tracker.finish(g, partial)
+		return partial
 	})
+	if tracker != nil && tracker.err != nil {
+		r.Errors = append(r.Errors, tracker.err.Error())
+	}
+	if progress.err != nil {
+		r.Errors = append(r.Errors, progress.err.Error())
+	}
 	r.GroupJobs = cfg.GroupJobs
 	if r.GroupJobs == 0 {
 		r.GroupJobs = 1
@@ -522,7 +551,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		}
 		r.Groups = append(r.Groups, partial.Groups...)
 		for j := range partial.Cases {
-			setCaseSources(&partial.Cases[j], cfg)
+			setCaseSources(&partial.Cases[j], cfg, outcome.Candidate.Spec)
 		}
 		copy(r.Cases[start:start+len(g.Cases)], partial.Cases)
 		r.Errors = append(r.Errors, partial.Errors...)

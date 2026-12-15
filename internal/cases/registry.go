@@ -17,7 +17,7 @@ import (
 
 type Handler func(context.Context, *CaseContext) error
 
-//go:embed definitions/*/*.yaml fragments/*.yaml
+//go:embed actions.yaml definitions/*/*.yaml fragments/*.yaml
 var definitionFiles embed.FS
 
 var registrations = map[string]Registration{
@@ -112,7 +112,6 @@ var registrations = map[string]Registration{
 	"data.truncate_append_visibility":                    pairRegistration(TruncateAppendVisibility),
 	"meta.directory_tree_rename_visibility":              pairRegistration(DirectoryTreeRenameVisibility),
 	"meta.deep_path_functionality":                       pairRegistration(DeepPathFunctionality),
-	"data.overwrite_visibility":                          pairRegistration(OverwriteVisibility),
 	"data.unlink_recreate_visibility":                    pairRegistration(UnlinkRecreateVisibility),
 	"cache.remote_read":                                  withAttachedMetrics(cacheReadRegistration(RemoteCacheRead, "remote-fill"), "client1"),
 	"cache.remote_read_fill_false":                       cacheReadRegistration(RemoteCacheFillFalseRead, "remote-no-fill-cto"),
@@ -171,41 +170,12 @@ func LoadCatalog(fsys fs.FS, registered map[string]Registration) ([]Case, error)
 			return nil, fmt.Errorf("duplicate case id %q in %s and %s", definition.ID, previous, path)
 		}
 		definition.SourcePath = path
-		registration, ok := registered[definition.ID]
-		if definition.Version == 2 {
-			if _, native := workflows[definition.ID]; native {
-				if !ok || registration.Handler == nil {
-					return nil, fmt.Errorf("case %s missing registered execution requirements", definition.ID)
-				}
-				registration.Handler = executableRegistration(definition).Handler
-			} else {
-				if registration.Handler != nil {
-					return nil, fmt.Errorf("case %q has both executable steps and a registered handler", definition.ID)
-				}
-				registration = executableRegistration(definition)
-			}
-		} else if !ok || registration.Handler == nil {
-			return nil, fmt.Errorf("case %q has no handler", definition.ID)
-		}
-		if err := validateRegisteredDefinition(definition, registration.Execution); err != nil {
-			return nil, fmt.Errorf("case %s: %w", definition.ID, err)
-		}
-		required := definition.RequiredChecks()
-		contractDigest, err := registration.contractDigest(definition, required)
+		item, err := compileCase(definition, data, registered)
 		if err != nil {
-			return nil, fmt.Errorf("case %s: hash execution contract: %w", definition.ID, err)
+			return nil, err
 		}
 		seen[definition.ID] = path
-		digest := sha256.Sum256(data)
-		catalog = append(catalog, Case{
-			ID:               definition.ID,
-			Execution:        registration.Execution.Clone(),
-			Spec:             check.Spec{Required: required},
-			Run:              bindParameters(registration.Handler, definition.Parameters),
-			Definition:       definition,
-			DefinitionDigest: fmt.Sprintf("%x", digest),
-			ContractDigest:   contractDigest,
-		})
+		catalog = append(catalog, item)
 	}
 	for id := range registered {
 		if _, ok := seen[id]; !ok {
@@ -214,6 +184,64 @@ func LoadCatalog(fsys fs.FS, registered map[string]Registration) ([]Case, error)
 	}
 	sort.Slice(catalog, func(i, j int) bool { return catalog[i].ID < catalog[j].ID })
 	return catalog, nil
+}
+
+// CompileDefinition checks a standalone draft with the same compiler used by LoadCatalog.
+func CompileDefinition(name string, data []byte) (Case, error) {
+	d, err := ParseDefinition(name, data)
+	if err != nil {
+		return Case{}, err
+	}
+	d.SourcePath = name
+	c, err := compileCase(d, data, registrations)
+	if err != nil {
+		return Case{}, fmt.Errorf("%s: %w", name, err)
+	}
+	return c, nil
+}
+
+// Reusable reports whether the actions select the implementation independently of the case ID.
+func (c Case) Reusable() bool {
+	_, native := workflows[c.ID]
+	_, member := memberRecipes[c.ID]
+	return c.Definition.Version == 2 && !native && !member
+}
+
+func compileCase(definition CaseDefinition, data []byte, registered map[string]Registration) (Case, error) {
+	registration, ok := registered[definition.ID]
+	if definition.Version == 2 {
+		if _, native := workflows[definition.ID]; native {
+			if !ok || registration.Handler == nil {
+				return Case{}, fmt.Errorf("case %s missing registered execution requirements", definition.ID)
+			}
+			registration.Handler = executableRegistration(definition).Handler
+		} else {
+			if registration.Handler != nil {
+				return Case{}, fmt.Errorf("case %q has both executable steps and a registered handler", definition.ID)
+			}
+			registration = executableRegistration(definition)
+		}
+	} else if !ok || registration.Handler == nil {
+		return Case{}, fmt.Errorf("case %q has no handler", definition.ID)
+	}
+	if err := validateRegisteredDefinition(definition, registration.Execution); err != nil {
+		return Case{}, fmt.Errorf("case %s: %w", definition.ID, err)
+	}
+	required := definition.RequiredChecks()
+	contractDigest, err := registration.contractDigest(definition, required)
+	if err != nil {
+		return Case{}, fmt.Errorf("case %s: hash execution contract: %w", definition.ID, err)
+	}
+	digest := sha256.Sum256(data)
+	return Case{
+		ID:               definition.ID,
+		Execution:        registration.Execution.Clone(),
+		Spec:             check.Spec{Required: required},
+		Run:              bindParameters(registration.Handler, definition.Parameters),
+		Definition:       definition,
+		DefinitionDigest: fmt.Sprintf("%x", digest),
+		ContractDigest:   contractDigest,
+	}, nil
 }
 
 func (r Registration) contractDigest(d CaseDefinition, required []string) (string, error) {
@@ -235,7 +263,7 @@ func (r Registration) contractDigest(d CaseDefinition, required []string) (strin
 			if _, ok := workflows[d.ID]; ok {
 				revision = int(r.BehaviorRevision) + 1
 			}
-			if _, ok := memberRecipes[d.ID]; ok || publicationKind(d) != "" {
+			if _, ok := memberRecipes[d.ID]; ok || publicationKind(d) != "" || isOverwritePlan(d) {
 				revision = 1
 			}
 			contract.Steps = append(contract.Steps, action{

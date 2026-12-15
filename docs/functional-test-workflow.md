@@ -9,8 +9,8 @@
 | 开发单挂载自测 | `--mount PATH --suite smoke` | 在同一个已有挂载上运行 `fs.smoke` 和 `data.overwrite`。验证基本读写和覆盖后的字节内容 |
 | 已有双端回归 | [16 TiKV Attached](../configs/suites/attached/README.md) 的 `--suite integration --environment-profile cross-client` | 两个独立挂载上的可见性和文件系统语义。环境配置须匹配实际挂载 |
 | 双端基础冒烟 | [跨客户端一致性](../configs/suites/managed/consistency.yaml) 的 `smoke` | 无数据读缓存，保留 stage，检查 rename 和 fsync 可见性。只需两端 |
-| 双端缓存冒烟 | [smoke.yaml](../configs/runs/smoke.yaml) | 40 参考环境选中 9 个用例、14 个任务、5 批次，预计初始挂载 10 次。包含无缓存、本地读、远程读端、共享远程和写回 |
-| 日常集成 | [regular.yaml](../configs/runs/regular.yaml) | 40 参考环境选中 72 个任务、20 批次。包含单端缓存路径、跨端可见性、重挂和多读端检查 |
+| 双端缓存冒烟 | [smoke.yaml](../configs/runs/smoke.yaml) | 40 参考环境选中 9 个用例、14 个场景、5 批次，预计初始挂载 10 次。包含无缓存、本地读、远程读端、共享远程和写回 |
+| 日常集成 | [regular.yaml](../configs/runs/regular.yaml) | 40 参考环境选中 42 个用例、75 个场景、21 批次。包含单端缓存路径、跨端可见性、重挂和多读端检查 |
 | 受控故障 | [process-fault.yaml](../configs/runs/process-fault.yaml) | 使用独立资源和显式授权。检查持久化、成员中断与恢复。普通冒烟不需要故障授权 |
 
 ### 开发单挂载
@@ -49,7 +49,7 @@ DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks \
 
 | 文件 | 作用 |
 |---|---|
-| `summary.json` | CI 收集任务计数、不同用例数、覆盖缺口、失败定位、环境锁状态及复测对照 |
+| `summary.json` | CI 收集[测试用例与测试场景](reporting.md#测试用例与测试场景)、计划执行项、覆盖缺口、失败定位、环境锁状态及复测对照 |
 | `report.html` | 浏览器本地打开。按环境组合、状态和关键字筛选，展开查看检查项、步骤和日志链接 |
 | `diagnostics.json` | 已定稿的异常或整套覆盖不完整时生成。汇总首条异常、最近观察、缓存路径和可用的清理前证据 |
 | `report.json` | 完整定义快照、角色参数、来源、会话、检查、观察、缓存与生命周期证据。用于复测 |

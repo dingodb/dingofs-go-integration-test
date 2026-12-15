@@ -2,9 +2,11 @@ package runner
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
+	"dingofs-test/internal/cases"
 	"dingofs-test/internal/environment"
 )
 
@@ -84,8 +86,28 @@ func TestManagedRegularBatchPlanRetainsCacheAndLifecycleIsolation(t *testing.T) 
 		t.Fatal(err)
 	}
 	reasons := map[isolationReason]int{}
+	// Keep the reviewed fixture counts exact. Additional YAML-only cases
+	// must add only RunAlone tasks and their own group barriers.
+	added := map[string][]string{}
+	newSelected, newSkipped := 0, 0
 	var target string
 	for _, item := range p.Items {
+		c, ok := cases.Lookup(item.CaseID)
+		if !ok {
+			t.Fatalf("unknown case %s", item.CaseID)
+		}
+		_, registered := casePolicies[policyKey{c.ID, c.Definition.Version}]
+		if !registered && c.Reusable() {
+			if item.Applicability == "SKIP" {
+				newSkipped++
+				continue
+			}
+			if item.Applicability != "PENDING_PROBE" || item.CaseConcurrency == nil || *item.CaseConcurrency != unreviewedPolicy {
+				t.Fatalf("unexpected policy for %s: %+v", c.ID, item)
+			}
+			newSelected++
+			added[item.GroupID] = append(added[item.GroupID], "unreviewed-case:"+c.ID)
+		}
 		if item.Applicability != "PENDING_PROBE" {
 			continue
 		}
@@ -97,8 +119,8 @@ func TestManagedRegularBatchPlanRetainsCacheAndLifecycleIsolation(t *testing.T) 
 			target = item.GroupID
 		}
 	}
-	if p.Jobs != 2 || p.GroupJobs != 2 || p.DryRun.SelectedTasks != 75 || p.DryRun.InapplicableTasks != 89 ||
-		reasons[""] != 56 || reasons[unreviewedReason] != 2 || reasons[sharedObservationReason] != 14 || reasons[clientLifecycleReason] != 2 || reasons[metadataLoadReason] != 1 {
+	if p.Jobs != 2 || p.GroupJobs != 2 || p.DryRun.SelectedTasks != 75+newSelected || p.DryRun.InapplicableTasks != 89+newSkipped ||
+		reasons[""] != 56 || reasons[unreviewedReason] != 2+newSelected || reasons[sharedObservationReason] != 14 || reasons[clientLifecycleReason] != 2 || reasons[metadataLoadReason] != 1 {
 		t.Fatalf("unexpected selected policies %+v", reasons)
 	}
 	total, mounts, observed := 0, 0, 0
@@ -107,12 +129,17 @@ func TestManagedRegularBatchPlanRetainsCacheAndLifecycleIsolation(t *testing.T) 
 		total += b.SelectedTasks
 		mounts += b.InitialMounts
 		if b.GroupID == target {
-			found = b.SelectedTasks == 23 && b.ParallelTasks == 20 && b.InitialMounts == 2 && !b.FreshClient
+			found = b.SelectedTasks == 23+len(added[target]) && b.ParallelTasks == 20 && b.InitialMounts == 2 && !b.FreshClient
 		}
 	}
 	for _, r := range p.GroupResources {
-		if r.GroupID == target && len(r.Scheduling.ExclusiveReasons) > 0 {
-			t.Fatalf("pagination blocks other groups: %v", r.Scheduling.ExclusiveReasons)
+		for _, reason := range added[r.GroupID] {
+			if !slices.Contains(r.Scheduling.ExclusiveReasons, reason) {
+				t.Fatalf("missing group barrier %s", reason)
+			}
+		}
+		if r.GroupID == target && len(r.Scheduling.ExclusiveReasons) != len(added[target]) {
+			t.Fatalf("unexpected pagination group barriers: %v", r.Scheduling.ExclusiveReasons)
 		}
 		members, cacheGroups := 0, 0
 		for _, claim := range r.Scheduling.ResourceClaims {

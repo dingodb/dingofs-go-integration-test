@@ -85,6 +85,9 @@ func (s *StepDefinition) UnmarshalYAML(node *yaml.Node) error {
 	*s = StepDefinition(raw.stepFields)
 	for i := 0; i < len(node.Content); i += 2 {
 		key := node.Content[i].Value
+		if s.ID == "" && s.Operation != "" && key != "actor" && key != "operation" && key != "generation" && key != "checks" {
+			return fmt.Errorf("compact step %q: unexpected field %q", s.Operation, key)
+		}
 		if key == "generation" && s.Generation <= 0 {
 			return fmt.Errorf("step %q: generation must be positive", s.ID)
 		}
@@ -94,6 +97,10 @@ func (s *StepDefinition) UnmarshalYAML(node *yaml.Node) error {
 		if s.Include != "" && key != "id" && key != "include" && key != "generation" && key != "after" {
 			return fmt.Errorf("step %q: unexpected %q on fragment include", s.ID, key)
 		}
+	}
+	// Keep checks an array when a step is witnessed solely by a helper call.
+	if s.Operation != "" {
+		s.Checks = make([]string, 0, len(raw.Checks))
 	}
 	for _, c := range raw.Checks {
 		s.Checks = append(s.Checks, c.ID)

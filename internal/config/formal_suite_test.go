@@ -65,8 +65,20 @@ func loadFormalSuite(path, suite string) (environment.Config, error) {
 }
 func TestFormalSuitesRequireExplicitEnvironment(t *testing.T) {
 	files, err := FormalSuiteFiles("../..")
-	if err != nil || len(files) != 10 {
-		t.Fatalf("inventory: %v %v", files, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// New files join the validation loop without replacing a reviewed suite.
+	for _, name := range []string{
+		"attached/16-tikv.yaml", "managed/16-tikv.yaml",
+		"managed/cache-capacity.yaml", "managed/cache-integration.yaml",
+		"managed/cache-member.yaml", "managed/client-cache.yaml",
+		"managed/consistency.yaml", "managed/filesystem-management.yaml",
+		"managed/filesystem.yaml", "managed/recovery.yaml",
+	} {
+		if !slices.Contains(files, filepath.Join("../../configs/suites", name)) {
+			t.Errorf("missing reviewed suite file %s", name)
+		}
 	}
 	for _, path := range files {
 		if _, err := ValidateFile(path, ""); err == nil {

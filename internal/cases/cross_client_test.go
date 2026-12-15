@@ -235,7 +235,10 @@ func TestOverwriteWorkflowStopsAtStaleVersion(t *testing.T) {
 	ctx := steptrace.WithRecorder(context.Background(), recorder)
 	err = tc.Run(ctx, &CaseContext{Client: base, Reader: &staleReader{Client: base}, Checks: ledger, Seed: 1, ConsistencyWindow: time.Millisecond, ConsistencyContract: "close-to-open"})
 	steps := recorder.Snapshot()
-	if err == nil || len(steps) != 3 || steps[0].Status != "PASS" || steps[1].ID != "version-two" || steps[1].Status != "FAIL" || steps[2].Status != "NOT_RUN" {
+	if err == nil || !strings.Contains(err.Error(), "stale version 1") || len(steps) != 6 ||
+		steps[0].Status != "PASS" || steps[1].Status != "PASS" || steps[2].Status != "PASS" ||
+		steps[3].ID != "read-v2" || steps[3].Status != "FAIL" ||
+		steps[4].Status != "NOT_RUN" || steps[5].Status != "NOT_RUN" {
 		t.Fatalf("steps=%+v err=%v", steps, err)
 	}
 	exists, _, err := base.Exists(ctx, "payload")

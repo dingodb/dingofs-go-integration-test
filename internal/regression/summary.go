@@ -2,7 +2,9 @@ package regression
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"path/filepath"
 	"time"
@@ -11,6 +13,9 @@ import (
 )
 
 type row struct {
+	ScenarioID  string `json:"scenario_id"`
+	Observation bool   `json:"observation"`
+	report.ExecutionCounts
 	Batch    int           `json:"batch"`
 	Source   string        `json:"source"`
 	Profile  string        `json:"profile"`
@@ -26,6 +31,7 @@ type row struct {
 }
 
 type Summary struct {
+	Scenarios       report.ScenarioSummary   `json:"scenario_summary"`
 	First           map[report.Status]int    `json:"first_task_counts"`
 	FirstExecuted   int                      `json:"first_executed_tasks"`
 	ResumeArgs      []string                 `json:"resume_args,omitempty"`
@@ -51,28 +57,6 @@ type Summary struct {
 	Unmounts        int                      `json:"released_mounts"`
 }
 
-const pendingStatus report.Status = "PENDING"
-
-func severity(s report.Status) int {
-	switch s {
-	case report.Pass:
-		return 1
-	case report.Observed:
-		return 2
-	case report.Inconclusive:
-		return 3
-	case pendingStatus, report.Skip:
-		return 4
-	case report.Blocked:
-		return 5
-	case report.Error, report.Timeout, report.CancelledStatus:
-		return 6
-	case report.Fail:
-		return 7
-	default:
-		return 8
-	}
-}
 func (s *State) summary() Summary {
 	x := Summary{First: map[report.Status]int{}, RunID: s.ID, Problem: s.Problem, Cancelled: s.Cancelled, Latest: map[report.Status]int{}, Statuses: map[report.Status]int{}, Cases: map[string]report.Status{}, CaseCounts: map[report.Status]int{}}
 	cases := map[string]bool{}
@@ -81,7 +65,7 @@ func (s *State) summary() Summary {
 	for i, b := range s.Plan.Batches {
 		starts[i+1] = len(x.Tasks)
 		for _, t := range b.Tasks {
-			v := row{Batch: i + 1, Source: filepath.Base(b.Config) + "/" + b.Suite, Case: t.Case, Profile: t.Profile, Group: t.Group, First: pendingStatus, Last: pendingStatus, Verdict: pendingStatus}
+			v := row{ScenarioID: t.ScenarioID, Observation: t.Disposition == diagnosticTask, Batch: i + 1, Source: filepath.Base(b.Config) + "/" + b.Suite, Case: t.Case, Profile: t.Profile, Group: t.Group, First: report.Pending, Last: report.Pending, Verdict: report.Pending}
 			if t.Unsupported != "" {
 				v.First = report.Blocked
 				v.Last = report.Blocked
@@ -117,6 +101,9 @@ func (s *State) summary() Summary {
 				}
 			}
 			v.Attempts++
+			if r.Executed {
+				v.Started(a.Kind)
+			}
 			v.Last = r.Status
 			v.Executed = v.Executed || r.Executed
 			if r.Status != report.Pass && r.Status != report.Observed && r.Status != report.Fail {
@@ -133,7 +120,12 @@ func (s *State) summary() Summary {
 			infra = true
 		}
 	}
+	entries := make([]report.ScenarioEntry, 0, len(x.Tasks))
 	for _, v := range x.Tasks {
+		entries = append(entries, report.ScenarioEntry{
+			ScenarioID: v.ScenarioID, Case: v.Case, Profile: v.Profile, Group: v.Group, First: v.First, Last: v.Last, Verdict: v.Verdict,
+			Observation: v.Observation, Known: v.Known, Executed: v.Executed, ExecutionCounts: v.ExecutionCounts,
+		})
 		if v.Executed {
 			x.ExecutedTasks++
 			cases[v.Case] = true
@@ -149,9 +141,7 @@ func (s *State) summary() Summary {
 		case report.Blocked, report.Timeout, report.CancelledStatus, report.Error:
 			infra = true
 		}
-		if old, ok := x.Cases[v.Case]; !ok || severity(v.Verdict) > severity(old) {
-			x.Cases[v.Case] = v.Verdict
-		}
+		x.Cases[v.Case] = report.WorstStatus(x.Cases[v.Case], v.Verdict)
 		switch v.Verdict {
 		case report.Pass:
 		case report.Fail:
@@ -160,7 +150,7 @@ func (s *State) summary() Summary {
 			} else {
 				x.NewFailures++
 			}
-		case report.Inconclusive, report.Observed, pendingStatus, report.Skip:
+		case report.Inconclusive, report.Observed, report.Pending, report.Skip:
 			if x.ExitCode == 0 {
 				x.ExitCode = 3
 			}
@@ -168,6 +158,7 @@ func (s *State) summary() Summary {
 			infra = true
 		}
 	}
+	x.Scenarios = report.SummarizeScenarios(entries)
 	x.ExecutedCases = len(cases)
 	x.ExecutedPairs = len(pairs)
 	for _, status := range x.Cases {
@@ -231,6 +222,9 @@ func (s *State) publish(dir string) error {
 	return report.AtomicWrite(dir, "report.html", page.Bytes())
 }
 
+//go:embed report.html.tmpl
+var reportTemplate string
+
 var htmlReport = template.Must(template.New("regression").Funcs(template.FuncMap{
 	"duration": func(a Attempt) string {
 		if a.Ended.IsZero() {
@@ -240,36 +234,22 @@ var htmlReport = template.Must(template.New("regression").Funcs(template.FuncMap
 	},
 	"batch": func(p Plan, i int) Batch { return p.Batches[i-1] },
 	"base":  filepath.Base,
-}).Parse(`<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DingoFS {{if .Plan.Release}}发布必测{{else}}全量回归{{end}} · {{.Plan.EnvironmentID}}</title>
-<style>
-body{font:15px/1.55 system-ui;color:#142f42;background:#f4f7fa;padding:2vw;margin:auto;max-width:1480px}
-h1,h2{letter-spacing:.02em}header{border-left:6px solid #187b76;padding:4px 20px;background:white}
-table{font-size:14px;width:100%;border-collapse:collapse;background:white}td,th{text-align:left;padding:8px;border-bottom:1px solid #dde5ea;overflow-wrap:anywhere}th{background:#e4edf4}
-.FAIL,.ERROR,.TIMEOUT,.unverified{color:#b22928;font-weight:bold}.PASS,.ready{color:#126956}.BLOCKED,.INCONCLUSIVE,.PENDING{color:#925500}
-a{color:#165994}details{margin:1em 0}summary{font-size:18px;cursor:pointer}small{color:#566d79}
-</style>
-<header><h1>{{.Plan.EnvironmentID}} · {{if .Plan.Release}}发布必测{{else}}全量回归{{end}}</h1>
-{{with .Plan.Release}}<details><summary>范围外单列 {{.Diagnostics}} 项诊断、{{.Gaps}} 项能力缺口，均未计入通过</summary>
-<table><tr><th>用例</th><th>环境组合</th><th>原因</th></tr>{{range .Excluded}}<tr><td>{{.Case}}</td><td>{{.Profile}}</td><td>{{if .Unsupported}}{{.Unsupported}}{{else}}仅观察{{end}}</td></tr>{{end}}</table></details>{{end}}
-<p>{{if .End.IsZero}}执行中{{else}}本轮结束 · 退出码 {{.ExitCode}}{{end}} · {{.RunID}} · <a href="report.json">下载 JSON</a></p>
-<p>已执行 {{.ExecutedCases}} / {{.Plan.Unique}} 个独立用例 · {{.ExecutedPairs}} / {{.Plan.Pairs}} 个用例与配置组合 · {{.ExecutedTasks}} / {{.Plan.Tasks}} 个套件任务</p>
-<p>新失败 {{.NewFailures}} · 已知问题 {{.Known}} · 补测通过 {{.Recovered}} · 清理未确认 {{.CleanupProblems}}</p>
-<p>首次执行累计 {{.FirstTime}} · 补测累计 {{.RetryTime}} · 挂载 {{.Mounts}} · 卸载 {{.Unmounts}}</p></header>
-{{if .Problem}}<p class="ERROR">{{.Problem}}</p>{{end}}
-<p>按用例统计　{{range $k,$v:=.CaseCounts}}<b class="{{$k}}">{{$k}} {{$v}}</b>　{{end}}</p>
-<p>首轮启动 {{.FirstExecuted}} / {{.Plan.Tasks}}　{{range $k,$v:=.First}}<b class="{{$k}}">{{$k}} {{$v}}</b>　{{end}}</p>
-{{if .ResumeArgs}}<p>复测候选命令 <code>dingofs-test-runner{{range .ResumeArgs}} {{.}}{{end}}</code>。执行前复核环境和所需权限，已知失败保留。</p>{{end}}
-<p>按任务统计　{{range $k,$v:=.Statuses}}<b class="{{$k}}">{{$k}} {{$v}}</b>　{{end}}</p>
-<p>最近一次执行　{{range $k,$v:=.Latest}}<b class="{{$k}}">{{$k}} {{$v}}</b>　{{end}}</p>
-<small>执行覆盖按实际启动的步骤统计。断言失败始终保留，已知问题仍计入失败。诊断观测单列。</small>
-{{define "head"}}<tr><th>批次与套件</th><th>用例</th><th>环境组合</th><th>首轮 → 最新</th><th>结论</th><th>说明</th></tr>{{end}}
-{{define "row"}}<tr><td>{{.Batch}} · {{.Source}}</td><td>{{.Case}}</td><td>{{.Profile}}</td><td>{{.First}} → {{.Last}}</td><td class="{{.Verdict}}">{{.Verdict}}</td><td>{{if .Known}}已知问题 {{.Known}} · {{end}}{{.Reason}}</td></tr>{{end}}
-<h2>新失败</h2><table>{{template "head"}}{{range .Tasks}}{{if and (eq .Verdict "FAIL") (not .Known)}}{{template "row" .}}{{end}}{{end}}</table>
-<h2>已知问题</h2><table>{{template "head"}}{{range .Tasks}}{{if .Known}}{{template "row" .}}{{end}}{{end}}</table>
-<h2>阻塞、异常与证据不足</h2><table>{{template "head"}}{{range .Tasks}}{{if and (ne .Verdict "PASS") (ne .Verdict "OBSERVED") (ne .Verdict "FAIL") (ne .Verdict "PENDING")}}{{template "row" .}}{{end}}{{end}}</table>
-<details><summary>全部任务与诊断观测</summary><table>{{template "head"}}{{range .Tasks}}{{template "row" .}}{{end}}</table></details>
-<h2>执行记录与资源回收</h2><table><tr><th>批次</th><th>路由与套件</th><th>轮次</th><th>耗时</th><th>并发峰值 / 配置</th><th>挂载 / 卸载</th><th>清理</th><th>证据及异常</th></tr>
-{{range .Attempts}}{{$b:=batch $.Plan .Batch}}<tr><td>{{.Batch}}</td><td>{{$b.Route}} · {{base $b.Config}}/{{$b.Suite}}</td><td>{{.Kind}}</td><td>{{duration .}}</td>
-<td>组 {{.PeakGroups}} / {{$b.GroupJobs}}<br>用例 {{.PeakJobs}} / {{$b.Jobs}}</td><td>{{.Efficiency.ReadyMounts}} / {{.Efficiency.ReleasedMounts}}</td><td class="{{.Cleanup}}">{{.Cleanup}}</td>
-<td>{{if .Path}}<a href="{{.Path}}">子报告</a>{{end}} {{.Problem}} {{.Remote}} {{.LockOwner}}</td></tr>{{end}}</table></html>`))
+	"count": func(counts map[report.Status]int, key report.Status) int { return counts[key] },
+	"issues": func(items []report.Scenario) []report.Scenario {
+		var issues []report.Scenario
+		for _, item := range items {
+			switch item.Verdict {
+			case report.Pass, report.Observed, report.Pending:
+				continue
+			}
+			issues = append(issues, item)
+		}
+		return issues
+	},
+	"percent": func(n, total int) string {
+		if total == 0 {
+			return "—"
+		}
+		return fmt.Sprintf("%.2f%%", 100*float64(n)/float64(total))
+	},
+}).Parse(reportTemplate))

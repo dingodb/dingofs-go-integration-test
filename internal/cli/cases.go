@@ -1,29 +1,39 @@
 package cli
 
 import (
-	"dingofs-test/internal/cases"
-	"dingofs-test/internal/runner"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
-
+	"os"
 	"sort"
 	"strings"
 
+	"dingofs-test/internal/cases"
+	"dingofs-test/internal/runner"
 	"go.yaml.in/yaml/v3"
 )
 
+const casesUsage = `       dingofs-test-runner cases list|audit
+       dingofs-test-runner cases validate [--file PATH]
+       dingofs-test-runner cases show ID [--format text|yaml|json]
+       dingofs-test-runner cases show --file PATH [--format text|yaml|json]
+       --file reads and expands one YAML draft offline, without registering or running it.
+`
+
 func casesMain(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "cases requires list, show, validate, or audit")
+		fmt.Fprint(stderr, casesUsage)
 		return 2
 	}
 	switch args[0] {
+	case "-h", "--help":
+		fmt.Fprint(stdout, casesUsage)
+		return 0
 	case "list":
 		return casesList(args[1:], stdout, stderr)
-	case "show":
-		return casesShow(args[1:], stdout, stderr)
+	case "show", "validate":
+		return caseDefinitionCommand(args[0], args[1:], stdout, stderr)
 	case "audit":
 		if len(args) != 1 {
 			fmt.Fprintln(stderr, "cases audit accepts no arguments")
@@ -37,13 +47,6 @@ func casesMain(args []string, stdout, stderr io.Writer) int {
 		if result.Invalid > 0 {
 			return 2
 		}
-		return 0
-	case "validate":
-		if len(args) != 1 {
-			fmt.Fprintln(stderr, "cases validate accepts no arguments")
-			return 2
-		}
-		fmt.Fprintf(stdout, "%d case definitions valid\n", len(cases.Definitions()))
 		return 0
 	default:
 		fmt.Fprintln(stderr, "unknown cases command")
@@ -80,35 +83,64 @@ func casesList(args []string, stdout, stderr io.Writer) int {
 	return encodeDefinitions(stdout, format, filtered)
 }
 
-func casesShow(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || strings.HasPrefix(args[0], "-") || duplicateOption(args, "format") {
-		fmt.Fprintln(stderr, "cases show requires one case id")
+func caseDefinitionCommand(action string, args []string, stdout, stderr io.Writer) int {
+	if action == "validate" && len(args) == 0 {
+		fmt.Fprintf(stdout, "%d case definitions valid\n", len(cases.Definitions()))
+		return 0
+	}
+	if duplicateOption(args, "file", "format") {
+		fmt.Fprintln(stderr, "duplicate cases option")
 		return 2
 	}
-	id := args[0]
-	f := flag.NewFlagSet("cases show", flag.ContinueOnError)
+	f := flag.NewFlagSet("cases "+action, flag.ContinueOnError)
 	f.SetOutput(stderr)
+	f.Usage = func() { fmt.Fprint(stderr, casesUsage) }
+	var id, path string
 	format := "text"
-	f.StringVar(&format, "format", "text", "text, json, or yaml")
-	if err := f.Parse(args[1:]); err != nil || f.NArg() != 0 || !oneOf(format, "text", "json", "yaml") {
-		if err == nil {
-			fmt.Fprintln(stderr, "invalid cases show arguments")
+	if action == "show" {
+		f.StringVar(&format, "format", "text", "text, json, or yaml")
+		if len(args) > 0 && args[0] != "" && !strings.HasPrefix(args[0], "-") {
+			id, args = args[0], args[1:]
+		}
+	}
+	if id == "" {
+		f.StringVar(&path, "file", "", "YAML draft to expand offline")
+	}
+	if err := f.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
 		}
 		return 2
 	}
-	testCase, ok := cases.Lookup(id)
-	if !ok {
-		fmt.Fprintf(stderr, "unknown case %q", id)
-		if nearest := nearestCase(id); nearest != "" {
-			fmt.Fprintf(stderr, "; did you mean %q?", nearest)
-		}
-		fmt.Fprintln(stderr)
+	if f.NArg() != 0 || (id == "" && strings.TrimSpace(path) == "") || !oneOf(format, "text", "json", "yaml") {
+		fmt.Fprint(stderr, casesUsage)
+		return 2
+	}
+	testCase, err := loadCaseDefinition(id, path)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
 		return 2
 	}
 	definition := testCase.Definition
+	if action == "validate" {
+		fmt.Fprintf(stdout, "%s valid (%d steps, %d checks)", definition.ID, len(definition.Steps), len(definition.RequiredChecks()))
+		if testCase.Reusable() {
+			calls := 0
+			for _, s := range definition.Steps {
+				if s.OperationCheck() != "" {
+					calls++
+				}
+			}
+			if calls > 0 {
+				fmt.Fprintf(stdout, " · 另含 %d 项操作成功检查", calls)
+			}
+		}
+		fmt.Fprintln(stdout)
+		return 0
+	}
 	switch format {
 	case "json":
-		if err := json.NewEncoder(stdout).Encode(definitionView(definition)); err != nil {
+		if err := json.NewEncoder(stdout).Encode(definitionView(definition, testCase.Execution)); err != nil {
 			fmt.Fprintln(stderr, err)
 			return 2
 		}
@@ -120,9 +152,26 @@ func casesShow(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprint(stdout, string(data))
 	default:
-		writeDefinitionText(stdout, definition)
+		writeDefinitionText(stdout, testCase)
 	}
 	return 0
+}
+
+func loadCaseDefinition(id, path string) (cases.Case, error) {
+	if path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return cases.Case{}, err
+		}
+		return cases.CompileDefinition(path, data)
+	}
+	if c, ok := cases.Lookup(id); ok {
+		return c, nil
+	}
+	if nearest := nearestCase(id); nearest != "" {
+		return cases.Case{}, fmt.Errorf("unknown case %q; did you mean %q?", id, nearest)
+	}
+	return cases.Case{}, fmt.Errorf("unknown case %q", id)
 }
 
 func encodeDefinitions(w io.Writer, format string, definitions []cases.CaseDefinition) int {
@@ -151,14 +200,14 @@ func encodeDefinitions(w io.Writer, format string, definitions []cases.CaseDefin
 	return 0
 }
 
-func writeDefinitionText(w io.Writer, d cases.CaseDefinition) {
+func writeDefinitionText(w io.Writer, c cases.Case) {
+	d, execution := c.Definition, c.Execution
 	fmt.Fprintf(w, "%s — %s\n\n%s\n\n", d.ID, d.Name, strings.TrimSpace(d.Description))
 	fmt.Fprintf(w, "Category: %s\nRun level: %s\n", d.Category, d.RunLevel)
 	if len(d.Tags) > 0 {
 		fmt.Fprintf(w, "Tags: %s\n", strings.Join(d.Tags, ", "))
 	}
 	fmt.Fprintln(w, "\nRoles:")
-	execution, _ := cases.ExecutionFor(d.ID)
 	fmt.Fprintf(w, "- client mode: %s\n", execution.Clients.Mode)
 	for _, role := range execution.RequiredRoles() {
 		fmt.Fprintf(w, "- %s: required=true\n", role)
@@ -222,6 +271,7 @@ func writeDefinitionText(w io.Writer, d cases.CaseDefinition) {
 		}
 	}
 	fmt.Fprintln(w, "\nSteps:")
+	reusable := c.Reusable()
 	for i, step := range d.Steps {
 		actor := ""
 		if step.Actor != "" {
@@ -238,11 +288,25 @@ func writeDefinitionText(w io.Writer, d cases.CaseDefinition) {
 			}
 			fmt.Fprintln(w)
 		}
-		if len(step.Expectations) == 0 {
-			fmt.Fprintf(w, "   Required checks: %s\n", strings.Join(step.Checks, ", "))
+		// Helper evidence is separate from the ordered ledger checks.
+		var operationCheck string
+		if reusable {
+			operationCheck = step.OperationCheck()
+		}
+		if operationCheck == "" && len(step.Expectations) == 0 {
+			if len(step.Checks) != 0 {
+				fmt.Fprintf(w, "   Required checks: %s\n", strings.Join(step.Checks, ", "))
+			}
 			continue
 		}
 		fmt.Fprintln(w, "   通过条件")
+		if operationCheck != "" {
+			if step.Operation == "删除文件" {
+				fmt.Fprintf(w, "   - %s（Helper 的 remove 记录须匹配本步角色和路径，且 errno 为 0）\n", operationCheck)
+			} else {
+				fmt.Fprintf(w, "   - %s（本步 Helper 对应操作的 errno 须为 0）\n", operationCheck)
+			}
+		}
 		for _, id := range step.Checks {
 			if expect, ok := step.Expectations[id]; ok {
 				fmt.Fprintf(w, "   - %s [%s]\n", strings.TrimSpace(expect), id)
@@ -319,15 +383,15 @@ type caseDefinitionView struct {
 	Execution cases.ExecutionRequirements `json:"execution"`
 }
 
-func definitionView(d cases.CaseDefinition) caseDefinitionView {
-	e, _ := cases.ExecutionFor(d.ID)
+func definitionView(d cases.CaseDefinition, e cases.ExecutionRequirements) caseDefinitionView {
 	d.Tags = cases.QueryTags(d)
 	return caseDefinitionView{d, e}
 }
 func definitionViews(ds []cases.CaseDefinition) []caseDefinitionView {
 	out := make([]caseDefinitionView, len(ds))
 	for i, d := range ds {
-		out[i] = definitionView(d)
+		e, _ := cases.ExecutionFor(d.ID)
+		out[i] = definitionView(d, e)
 	}
 	return out
 }

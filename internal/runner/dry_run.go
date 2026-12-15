@@ -16,6 +16,10 @@ import (
 // Mounts count managed clients acquired when a batch opens. Later case-driven
 // mounts, retries and recovery depend on execution and are outside this estimate.
 type DryRunSummary struct {
+	SelectedCases            int            `json:"selected_cases"`
+	UniqueScenarios          int            `json:"unique_scenarios"`
+	AssertionScenarios       int            `json:"assertion_scenarios"`
+	ObservationScenarios     int            `json:"observation_scenarios"`
 	UniqueCases              int            `json:"unique_cases"`
 	EnvironmentCombinations  int            `json:"environment_combinations"`
 	CandidateTasks           int            `json:"candidate_tasks"`
@@ -42,6 +46,25 @@ type BatchPlan struct {
 	FreshClient   bool   `json:"fresh_client_session,omitempty"`
 	JointCache    bool   `json:"joint_cache,omitempty"`
 	NewFilesystem bool   `json:"new_filesystem,omitempty"`
+}
+
+// CountSelected excludes static exclusions and missing selections from the
+// selected plan. UniqueCases retains its original candidate-based meaning.
+func (s *DryRunSummary) CountSelected(items []PlanItem) {
+	cases, scenarios := map[string]bool{}, map[string]bool{}
+	for _, item := range items {
+		if item.Applicability == "PENDING_PROBE" {
+			cases[item.CaseID] = true
+			scenarios[item.ScenarioID] = item.Observation
+		}
+	}
+	s.SelectedCases, s.UniqueScenarios, s.ObservationScenarios = len(cases), len(scenarios), 0
+	for _, observation := range scenarios {
+		if observation {
+			s.ObservationScenarios++
+		}
+	}
+	s.AssertionScenarios = s.UniqueScenarios - s.ObservationScenarios
 }
 
 func fillDryRun(ctx context.Context, cfg environment.Config, describe bool, result *PlanReport) error {
@@ -124,6 +147,7 @@ func fillDryRun(ctx context.Context, cfg environment.Config, describe bool, resu
 			result.BatchPlans = append(result.BatchPlans, batch)
 		}
 	}
+	totals.CountSelected(result.Items)
 	totals.EnvironmentCombinations = len(environments)
 	totals.UniqueCases = len(selectedCases)
 	totals.EstimatedFinalUnmounts = totals.EstimatedInitialMounts

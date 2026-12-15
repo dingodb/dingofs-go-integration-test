@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -21,21 +22,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="new directory for the reviewed plans")
     args = parser.parse_args()
+    run(sys.executable, "-m", "unittest", "discover", "-s", "tools",
+        "-p", "test_analyze*.py")
     go = shutil.which("go") or ROOT / ".tools/go1.24.13/bin/go"
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
         "^Test(SharedConfigsHaveNoInlineSSHPasswords|CatalogAuditAndHistoricalRegressionCoordinates|"
-        "RunSnapshotRedaction|FailureLogsBoundedOwnedOnly|"
-        "ConsoleCollectionVerifiesGeneratedConfigurationAndRedactsAtSource|"
+        "CatalogAuditRequiresReviewForCustomWorkflows|OverwriteVisibilityHelperEvidence|"
+        "RunSnapshotRedaction|FailureLogsBoundedOwnedOnly|FailureLogsKeepCompletedPeersOnTimeout|"
+        "ConsoleCollectionVerifiesGeneratedConfigurationAndRedactsAtSource|SSHCommandRejectsInsecurePasswordFile|"
         "DiskAuthorizationBeforeRunDirectoryAndAcquire|ReleaseIsFrozenSubsetOfFull|"
+        "ScenarioRollupDoesNotRelaxRelease|ScenarioVerdictsAndDenominator|RejectScenarioEvidenceDrift|"
+        "DiagnosticOnlyRates|FullPlan|WorkerInputs|ScenarioStartsUseStepsAndAttemptKind|"
         "ReleaseRequiresExecutedPassAndConfirmedRelease|ChildCannotRewriteCheckListOrClaimAnotherLease)$",
         "./internal/config", "./internal/runner", "./internal/regression",
         "./internal/report", "./internal/executor")
+    run(go, "test", "-buildvcs=false", "-count=1", "-run",
+        "^Test(Recovery|RecoverAbandonedPort|AutoRecovery|ProgressSurvivesControllerKill|"
+        "ConcurrentProgressAndPersistenceFailure|FinalProgressFailure|TimeoutRetainsProof|PureCachePilot)",
+        "./internal/envlock", "./internal/portlease", "./internal/drivers/dingofs",
+        "./internal/runner", "./internal/cli")
     run(go, "run", "-buildvcs=false", "./cmd/dingofs-test-runner-suite-doc", "--check")
     with tempfile.TemporaryDirectory(prefix="dingofs-quality-") as temp:
         binary = Path(temp) / "runner"
         run(go, "build", "-buildvcs=false", "-o", binary, "./cmd/dingofs-test-runner")
         reports = {"cases": json.loads(run(binary, "cases", "audit", capture=True))}
-        for name in ("regular", "full", "release"):
+        for name in ("regular", "full", "release", "cluster40-process-fault"):
             flags = ["--strict-coverage"] if name == "regular" else []
             reports[name] = json.loads(run(
                 binary, "plan", "--dry-run", "--run-file", f"configs/runs/{name}.yaml",
@@ -45,6 +56,19 @@ def main():
     if (full["matrix_sha256"] != required["matrix_sha256"] or
             full["tasks"] != required["tasks"] + scope["observations"] + scope["unsupported"]):
         raise SystemExit("release selection does not reconcile with the full plan")
+    for plan in (full, required):
+        tasks = [t for b in plan["batches"] for t in b["tasks"]]
+        scenarios = {t["scenario_id"] for t in tasks}
+        observations = {t["scenario_id"] for t in tasks if t["disposition"] == "observation"}
+        if (len(scenarios) != plan["unique_scenarios"] or len(observations) != plan["observation_scenarios"]
+                or len(scenarios - observations) != plan["assertion_scenarios"]
+                or any(not sid.startswith("v1-") for sid in scenarios)):
+            raise SystemExit("scenario counts do not reconcile with plan")
+    faults = reports["cluster40-process-fault"]
+    if (faults["batches"] != [b for b in full["batches"] if b["suite"] == "fault"]
+            or faults["tasks"] != 7 or faults["unsupported"] or faults["startup_retries"]
+            or not all(b.get("requires_process_fault") for b in faults["batches"])):
+        raise SystemExit("process fault plan differs from the reviewed full regression batches")
     if args.output:
         args.output.mkdir(mode=0o700, parents=True, exist_ok=False)
         for name, data in reports.items():
@@ -54,8 +78,10 @@ def main():
     print(f"离线核对通过 · {reports['cases']['count']} 个用例 · "
           f"{reports['cases']['required_checks']} 个检查项 · "
           f"日常 {reports['regular']['dry_run']['selected_tasks']} 项")
-    print(f"全量 {full['tasks']} 项 · 必测 {required['tasks']} 项 · "
-          f"仅观察 {scope['observations']} 项 · 能力缺口 {scope['unsupported']} 项")
+    print(f"全量 {full['unique_scenarios']} 个场景，{full['tasks']} 个计划执行项 · "
+          f"必测 {required['unique_scenarios']} 个场景，{required['tasks']} 个计划执行项 · "
+          f"仅观察 {scope['observations']} 项 · 能力缺口 {scope['unsupported']} 项 · "
+          f"进程故障专项 {faults['tasks']} 项")
 
 
 if __name__ == "__main__":

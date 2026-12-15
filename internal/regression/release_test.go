@@ -2,6 +2,8 @@ package regression
 
 import (
 	"context"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -10,12 +12,41 @@ import (
 )
 
 func TestReleaseIsFrozenSubsetOfFull(t *testing.T) {
-	p, err := Build(t.Context(), "../../configs/runs/release.yaml", "../../configs/environments/40-dingostore.yaml")
+	const environment = "../../configs/environments/40-dingostore.yaml"
+	full, err := Build(t.Context(), "../../configs/runs/full.yaml", environment)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Tasks != 259 || p.Unique != 127 || p.Unsupported != 0 || p.Release == nil || p.Release.Gaps != 7 || p.Release.Diagnostics != 8 || len(p.Release.Excluded) != 15 {
-		t.Fatal("unexpected gate", p.Tasks, p.Unique, p.Release)
+	p, err := Build(t.Context(), "../../configs/runs/release.yaml", environment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkPlanSources(t, p)
+	if p.Release == nil || p.Release.Source != full.RunFile || p.MatrixSHA256 != full.matrixDigest() {
+		t.Fatal("release must pin the reviewed full matrix")
+	}
+	var required []Batch
+	var excluded []Task
+	for _, b := range full.Batches {
+		if len(b.Tasks) != 0 && b.Tasks[0].Disposition == requiredTask {
+			required = append(required, b)
+			continue
+		}
+		for _, v := range b.Tasks {
+			if v.Disposition != gapTask && v.Disposition != diagnosticTask {
+				t.Fatalf("release dropped %s/%s", b.Suite, v.Case)
+			}
+			excluded = append(excluded, v)
+		}
+	}
+	if !reflect.DeepEqual(p.Batches, required) || !slices.Equal(p.Release.Excluded, excluded) || p.Tasks+len(excluded) != full.Tasks {
+		t.Fatal("release batches and exclusions do not partition the full plan")
+	}
+	if p.Scenarios < 235 || p.Assertions != p.Scenarios || p.Observations != 0 || p.Tasks < 259 || p.Unique < 127 || p.Unsupported != 0 {
+		t.Fatal("unexpected release scope", p.Tasks, p.Unique, p.Scenarios)
+	}
+	if p.Release.Gaps != 7 || p.Release.Diagnostics != 8 || len(excluded) != 15 {
+		t.Fatal("unexpected release exclusions", p.Release.Gaps, p.Release.Diagnostics, len(excluded))
 	}
 	if p.Hashes[p.Release.Source] == "" || p.Hashes[p.RunFile] == "" {
 		t.Fatal("source not pinned")
@@ -28,6 +59,12 @@ func TestReleaseIsFrozenSubsetOfFull(t *testing.T) {
 		}
 	}
 	before := p.matrixDigest()
+	original := p.Batches[0].Tasks[0].ScenarioID
+	p.Batches[0].Tasks[0].ScenarioID = "changed"
+	if p.matrixDigest() == before {
+		t.Fatal("scenario drift undetected")
+	}
+	p.Batches[0].Tasks[0].ScenarioID = original
 	profile := p.Batches[0].Tasks[0].Profile
 	p.Batches[0].Tasks[0].Profile += "changed"
 	if p.matrixDigest() == before {

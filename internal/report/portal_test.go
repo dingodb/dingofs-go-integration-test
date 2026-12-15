@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +52,9 @@ func TestPortalSingleAndReviewedHistory(t *testing.T) {
 		t.Fatalf("unsafe HTML: %v", err)
 	}
 	view := portalPayload(t, page)
+	if !reflect.DeepEqual(view.Domains, portalDomains()) {
+		t.Fatal("missing domain catalog in standalone report")
+	}
 	row := view.Runs[0].Tasks[0]
 	if view.History != nil || row.Name != r.Cases[0].CaseName || row.Number != 1 || len(row.Sources) != 2 || row.Steps[0].Results[0].Actual != "<untrusted>" || row.Steps[0].Start == 0 {
 		t.Fatalf("missing task evidence: %+v", row)
@@ -75,6 +79,9 @@ func TestPortalSingleAndReviewedHistory(t *testing.T) {
 	}
 	page = []byte(artifact(t, filepath.Join(root, "index.html")))
 	view = portalPayload(t, page)
+	if !reflect.DeepEqual(view.Domains, portalDomains()) {
+		t.Fatal("missing domain catalog in history index")
+	}
 	if bytes.Contains(page, []byte("</script><img")) || len(view.Reviews) != 1 || len(view.Runs) != 1 || len(view.Reviews[0].Tasks) != 2 ||
 		view.Reviews[0].Tasks[0].Number != 1 || view.Reviews[0].Tasks[1].Number != 0 || view.Reviews[0].Tasks[1].Status != Blocked {
 		t.Fatal("invalid review or unsafe output")

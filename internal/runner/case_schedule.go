@@ -24,6 +24,7 @@ type caseOutcome struct {
 	RunDuration     time.Duration
 	Result          report.CaseResult
 	Events          map[string][]executor.Event
+	ArtifactErr     error
 	CleanupErr      error
 	SafetyErr       error
 	InstanceID      string

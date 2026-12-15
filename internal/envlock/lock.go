@@ -51,13 +51,15 @@ type Owner struct {
 	Output  string    `json:"output,omitempty"`
 }
 type State struct {
-	Version       int       `json:"version"`
-	EnvironmentID string    `json:"environment_id"`
-	Status        string    `json:"status"`
-	Owner         Owner     `json:"owner"`
-	Updated       time.Time `json:"updated"`
-	Reason        string    `json:"reason,omitempty"`
-	Held          bool      `json:"held"`
+	Version       int         `json:"version"`
+	EnvironmentID string      `json:"environment_id"`
+	Status        string      `json:"status"`
+	Owner         Owner       `json:"owner"`
+	Updated       time.Time   `json:"updated"`
+	Reason        string      `json:"reason,omitempty"`
+	Held          bool        `json:"held"`
+	Recovery      *Checkpoint `json:"recovery,omitempty"`
+	RecoveredRun  string      `json:"recovered_run,omitempty"`
 }
 type Lease struct {
 	file   *os.File
@@ -134,6 +136,12 @@ func write(path string, s State) error {
 	return errors.Join(d.Sync(), d.Close())
 }
 func Acquire(ctx context.Context, s Spec, owner Owner, notify func(State)) (*Lease, error) {
+	return AcquireWithRecovery(ctx, s, owner, notify, nil)
+}
+
+// AcquireWithRecovery keeps the same exclusive flock throughout inspection,
+// reclamation, audit and handover. There is no intervening ready window.
+func AcquireWithRecovery(ctx context.Context, s Spec, owner Owner, notify func(State), verify Verify) (*Lease, error) {
 	if owner.RunID == "" {
 		return nil, fmt.Errorf("lock owner RunID required")
 	}
@@ -186,8 +194,15 @@ func Acquire(ctx context.Context, s Spec, owner Owner, notify func(State)) (*Lea
 	if e != nil {
 		return nil, e
 	}
+	recovered := ""
 	if old.Status != "ready" {
-		return nil, fmt.Errorf("%w: %s previous run=%s status=%s reason=%s", ErrRecovery, s.ID, old.Owner.RunID, old.Status, old.Reason)
+		if verify == nil {
+			return nil, fmt.Errorf("%w: %s previous run=%s status=%s reason=%s", ErrRecovery, s.ID, old.Owner.RunID, old.Status, old.Reason)
+		}
+		if e := recoverUnderLock(ctx, path, old, owner, verify); e != nil {
+			return nil, fmt.Errorf("%w: %s previous run=%s: %w", ErrRecovery, s.ID, old.Owner.RunID, e)
+		}
+		recovered = old.Owner.RunID
 	}
 	if e = ctx.Err(); e != nil {
 		return nil, e
@@ -195,7 +210,7 @@ func Acquire(ctx context.Context, s Spec, owner Owner, notify func(State)) (*Lea
 	owner.Host, _ = os.Hostname()
 	owner.PID = os.Getpid()
 	owner.Started = time.Now().UTC()
-	state := State{Version: 1, EnvironmentID: s.ID, Status: "running", Owner: owner, Updated: time.Now().UTC()}
+	state := State{Version: 1, EnvironmentID: s.ID, Status: "running", Owner: owner, Updated: time.Now().UTC(), RecoveredRun: recovered}
 	if e = write(path, state); e != nil {
 		return nil, e
 	}
@@ -221,6 +236,7 @@ func (l *Lease) Close(safe bool, reason string) error {
 	if safe {
 		state.Status = "ready"
 		state.Reason = ""
+		state.Recovery = nil
 	}
 	state.Updated = time.Now().UTC()
 	if err := write(l.path, state); err != nil {
@@ -267,6 +283,16 @@ func Recover(s Spec, expectedRun, reason string) error {
 	if state.Status == "ready" || state.Owner.RunID != expectedRun {
 		return fmt.Errorf("recovery owner/state mismatch")
 	}
+	if e = logRecovery(path, state, "manual", "", reason); e != nil {
+		return e
+	}
+	state.Status = "ready"
+	state.Recovery = nil
+	state.Reason = "operator verified: " + reason
+	return write(path, state)
+}
+
+func logRecovery(path string, state State, action, next, reason string) error {
 	history, e := os.OpenFile(path+".recovery.jsonl", os.O_WRONLY|os.O_APPEND|os.O_CREATE|syscall.O_NOFOLLOW, 0600)
 	if e != nil {
 		return e
@@ -275,13 +301,9 @@ func Recover(s Spec, expectedRun, reason string) error {
 		Before State     `json:"before"`
 		Reason string    `json:"reason"`
 		At     time.Time `json:"at"`
-	}{state, reason, time.Now().UTC()}
+		Action string    `json:"action"`
+		Next   string    `json:"next_run,omitempty"`
+	}{state, reason, time.Now().UTC(), action, next}
 	e = json.NewEncoder(history).Encode(record)
-	e = errors.Join(e, history.Sync(), history.Close())
-	if e != nil {
-		return e
-	}
-	state.Status = "ready"
-	state.Reason = "operator verified: " + reason
-	return write(path, state)
+	return errors.Join(e, history.Sync(), history.Close())
 }

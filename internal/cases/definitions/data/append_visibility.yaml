@@ -6,45 +6,23 @@ category: data-consistency
 run_level: regression
 parameters: {filename: payload, initial_size: 64KiB, append_size: 96KiB}
 steps:
-  - id: baseline
-    operation: 写入并观察基线
-    description: 写端写入 initial_size 字节并关闭文件。读端在 10 秒内轮询，每轮先执行 stat，再读取整个文件。同一轮中文件大小和读取长度均为 initial_size 字节，且内容与写入数据完全一致时，进入追加步骤。
+  - operation: 写入并观察基线
     checks:
-      - expect: 写端返回的写入字节数等于 initial_size。
-        id: baseline/write-complete
-      - expect: 读端在 10 秒内轮询，至少一轮的大小、读取长度和内容均匹配初始文件。
-        id: baseline/converged
-      - expect: stat 成功，目标不是目录，文件大小为 initial_size 字节。
-        id: baseline/size
-      - expect: 读端成功读取整个文件，得到 initial_size 字节。
-        id: baseline/length
-      - expect: 读回的全部字节等于初始写入的数据。
-        id: baseline/content
-  - id: append
-    operation: 追加并观察结果
-    description: 写端使用 O_APPEND 追加 append_size 字节并关闭文件。关闭成功后等待 10 秒，读端在同一轮核对文件大小和实际读取长度，两者均须为 initial_size + append_size 字节。原前缀须与追加前一致，新增尾部须与追加数据一致，完整内容须等于两者按此顺序拼接的结果。
+      - 写入成功
+      - 写入长度正确
+      - 10秒内可见
+      - 文件大小正确
+      - 读取长度正确
+      - 完整内容一致
+  - operation: 追加并观察结果
     checks:
-      - expect: 写端返回的写入字节数等于 append_size。
-        id: append/write-complete
-      - expect: 到达本阶段 10 秒边界时，读端同一轮观察到大小为 initial_size + append_size 字节且内容等于追加前数据与追加尾部依次拼接的结果。
-        id: append/converged
-      - expect: stat 成功，目标不是目录，文件大小为 initial_size + append_size 字节。
-        id: append/size
-      - expect: 读端成功读取整个文件，得到 initial_size + append_size 字节。
-        id: append/length
-      - expect: 读回数据的前缀与追加前的完整数据逐字节相同。
-        id: append/prefix
-      - expect: 读回数据的尾部与本次追加的数据逐字节相同。
-        id: append/suffix
-      - expect: 读回的全部字节等于追加前数据与追加尾部依次拼接的结果。
-        id: append/content
-  - id: cleanup
-    operation: 删除并观察消失
-    description: writer 删除文件；reader 同轮 stat 和读取均须返回 ENOENT。
-    checks:
-      - expect: 写端删除原路径返回 errno 0。
-        id: cleanup/remove-complete
-      - expect: 删除后 10 秒边界，读端的 stat 和读取均返回 ENOENT。
-        id: cleanup/converged
-      - expect: 读端同一轮对原路径执行 stat 和读取，均返回 ENOENT。
-        id: cleanup/absent
+      - 追加成功
+      - 追加长度正确
+      - 追加完成满10秒后检查
+      - 文件大小等于追加前后两段长度之和
+      - 读取长度正确
+      - 原有内容不变
+      - 追加内容正确
+      - 完整内容一致
+  - operation: 删除并观察消失
+    checks: [删除成功, 删除完成满10秒后检查, 查询属性和读取文件均返回ENOENT]

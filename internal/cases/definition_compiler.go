@@ -16,36 +16,47 @@ func isInodePlan(d CaseDefinition) bool {
 	return len(d.Steps) > 0 && d.Steps[0].Operation == "准备文件并设置属性"
 }
 
+// A plan operates on one file model. In particular a prepared zero-filled
+// positioning target cannot also be treated as a deterministic version.
+type fileModel uint8
+
+const (
+	versionedFile fileModel = iota
+	appendFile
+	truncatedFile
+	inodeFile
+	positionedFile
+)
+
 // Changes to the Go semantics of an operation must bump its revision so old
 // acceptance evidence cannot certify the changed operation.
 type operationSpec struct {
-	inode      bool
+	model      fileModel
 	revision   int
 	actor      string
 	generation bool
-	positioned bool
 	checks     []string
 }
 
 var operations = map[string]operationSpec{
-	"写入并读回截断前文件":   {revision: 1, checks: []string{"write-complete", "reader-baseline-converged", "reader-baseline-length", "reader-baseline-content"}},
-	"截断并校验大小和内容":   {revision: 1, checks: []string{"truncate-complete", "reader-truncate-converged", "reader-truncated-size", "reader-truncated-length", "reader-truncated-content"}},
-	"删除并确认读端不可见":   {revision: 1, checks: []string{"reader-delete-converged", "reader-deleted"}},
-	"准备文件并设置属性":    {revision: 1, inode: true, actor: "client1", checks: []string{"source-inode"}},
-	"改名文件":         {revision: 1, inode: true, actor: "client1", checks: []string{"mutation-complete"}},
-	"跨目录移动文件":      {revision: 1, inode: true, actor: "client1", checks: []string{"mutation-complete"}},
-	"截短至三字节":       {revision: 1, inode: true, actor: "client1", checks: []string{"mutation-complete"}},
-	"核验文件身份和属性":    {revision: 1, inode: true, actor: "client2", checks: []string{"inode-preserved", "xattr-preserved"}},
-	"核验文件身份、属性和长度": {revision: 1, inode: true, actor: "client2", checks: []string{"inode-preserved", "xattr-preserved", "size-truncated"}},
+	"写入并读回截断前文件":   {model: truncatedFile, revision: 1, checks: []string{"write-complete", "reader-baseline-converged", "reader-baseline-length", "reader-baseline-content"}},
+	"截断并校验大小和内容":   {model: truncatedFile, revision: 1, checks: []string{"truncate-complete", "reader-truncate-converged", "reader-truncated-size", "reader-truncated-length", "reader-truncated-content"}},
+	"删除并确认读端不可见":   {model: truncatedFile, revision: 1, checks: []string{"reader-delete-converged", "reader-deleted"}},
+	"准备文件并设置属性":    {revision: 1, model: inodeFile, actor: "client1", checks: []string{"source-inode"}},
+	"改名文件":         {revision: 1, model: inodeFile, actor: "client1", checks: []string{"mutation-complete"}},
+	"跨目录移动文件":      {revision: 1, model: inodeFile, actor: "client1", checks: []string{"mutation-complete"}},
+	"截短至三字节":       {revision: 1, model: inodeFile, actor: "client1", checks: []string{"mutation-complete"}},
+	"核验文件身份和属性":    {revision: 1, model: inodeFile, actor: "client2", checks: []string{"inode-preserved", "xattr-preserved"}},
+	"核验文件身份、属性和长度": {revision: 1, model: inodeFile, actor: "client2", checks: []string{"inode-preserved", "xattr-preserved", "size-truncated"}},
 	"写入文件":         {revision: 1, actor: "client1", generation: true, checks: []string{"write-complete/v${generation}"}},
 	"读回校验":         {revision: 1, actor: "client1", generation: true, checks: []string{"length/v${generation}", "content/v${generation}"}},
 	"删除并确认":        {revision: 1, actor: "client1", checks: []string{"deleted"}},
-	"准备定位写文件":      {revision: 1, actor: "client1", positioned: true, checks: []string{"initial-size"}},
-	"并发定位写":        {revision: 1, positioned: true, checks: []string{"write-count"}},
-	"校验定位写结果":      {revision: 1, actor: "client2", positioned: true, checks: []string{"final-digest", "reader-converged", "block-content"}},
-	"写入并观察基线":      {revision: 1, checks: []string{"baseline/write-complete", "baseline/converged", "baseline/size", "baseline/length", "baseline/content"}},
-	"追加并观察结果":      {revision: 1, checks: []string{"append/write-complete", "append/converged", "append/size", "append/length", "append/prefix", "append/suffix", "append/content"}},
-	"删除并观察消失":      {revision: 1, checks: []string{"cleanup/remove-complete", "cleanup/converged", "cleanup/absent"}},
+	"准备定位写文件":      {revision: 1, actor: "client1", model: positionedFile, checks: []string{"initial-size"}},
+	"并发定位写":        {revision: 1, model: positionedFile, checks: []string{"write-count"}},
+	"校验定位写结果":      {revision: 1, actor: "client2", model: positionedFile, checks: []string{"final-digest", "reader-converged", "block-content"}},
+	"写入并观察基线":      {model: appendFile, revision: 1, checks: []string{"baseline/write-complete", "baseline/converged", "baseline/size", "baseline/length", "baseline/content"}},
+	"追加并观察结果":      {model: appendFile, revision: 1, checks: []string{"append/write-complete", "append/converged", "append/size", "append/length", "append/prefix", "append/suffix", "append/content"}},
+	"删除并观察消失":      {model: appendFile, revision: 1, checks: []string{"cleanup/remove-complete", "cleanup/converged", "cleanup/absent"}},
 }
 
 type fragment struct {
@@ -138,6 +149,9 @@ func validateExecutable(d CaseDefinition) error {
 	if recipe, ok := memberRecipes[d.ID]; ok {
 		return recipe.validate(d)
 	}
+	if isOverwritePlan(d) {
+		return validateOverwritePlan(d)
+	}
 	if kind := publicationKind(d); kind != "" {
 		return validatePublication(d, kind)
 	}
@@ -168,7 +182,10 @@ func validateExecutable(d CaseDefinition) error {
 		if !ok {
 			return fmt.Errorf("step %q: unknown operation %q", step.ID, step.Operation)
 		}
-		if spec.inode != inodePlan {
+		if spec.model != operations[d.Steps[0].Operation].model {
+			return fmt.Errorf("step %q: %s cannot share file state with %s", step.ID, step.Operation, d.Steps[0].Operation)
+		}
+		if (spec.model == inodeFile) != inodePlan {
 			return fmt.Errorf("step %q requires a matching inode plan", step.ID)
 		}
 		if step.Actor != spec.actor {
@@ -222,7 +239,10 @@ func validateExecutable(d CaseDefinition) error {
 		}
 		for i, pattern := range spec.checks {
 			key := strings.ReplaceAll(pattern, "${generation}", strconv.Itoa(step.Generation))
-			if step.Checks[i] != key && (inodePlan || step.Checks[i] != key+"/"+step.ID) {
+			if step.Checks[i] != key && spec.model != versionedFile && spec.model != positionedFile {
+				return fmt.Errorf("step %q: expected check %q, got %q", step.ID, key, step.Checks[i])
+			}
+			if step.Checks[i] != key && step.Checks[i] != key+"/"+step.ID {
 				return fmt.Errorf("step %q: expected check %q or %q, got %q", step.ID, key, key+"/"+step.ID, step.Checks[i])
 			}
 		}
@@ -301,6 +321,9 @@ func compiledActions(plan CaseDefinition, c *CaseContext) workflowRun {
 		var members memberState
 		return func(ctx context.Context, s StepDefinition) error { return members.execute(ctx, c, s) }
 	}
+	if isOverwritePlan(plan) {
+		return overwriteActions(c)
+	}
 	if isInodePlan(plan) {
 		paths := inodePaths[plan.Steps[1].Operation]
 		state := inodeChange{source: paths[0], target: paths[1]}
@@ -360,11 +383,14 @@ func executableRegistration(d CaseDefinition) Registration {
 		reg.Handler = run
 		return reg
 	}
+	if isOverwritePlan(plan) {
+		return pairRegistration(run)
+	}
 	if publicationKind(plan) != "" || isInodePlan(plan) {
 		return withContracts(pairRegistration(run), "final-consistency")
 	}
 	for _, step := range plan.Steps {
-		if operations[step.Operation].positioned {
+		if operations[step.Operation].model == positionedFile {
 			pair := withCrossClientAccess(pairRegistration(run), CrossClientWrite)
 			pair.Execution.Clients.SameNamespaceRoot = true
 			return pair

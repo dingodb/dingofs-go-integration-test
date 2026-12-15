@@ -32,17 +32,23 @@ type portalData struct {
 	History *History
 	Runs    []*portalRun
 	Reviews []review
+	Domains []portalDomain
 }
 
 type portalRun struct {
+	DetailURL                          string   `json:",omitempty"`
+	Replay                             []string `json:",omitempty"`
+	Runner                             string   `json:",omitempty"`
 	S                                  Summary
 	URL, Environment, File, Mode, Seed string
-	Groups                             []portalGroup
+	Groups                             []portalGroup `json:",omitempty"`
 	Tasks                              []portalTask
-	Excluded                           map[string][]ProfileExclusion
+	Excluded                           map[string][]ProfileExclusion `json:",omitempty"`
 }
 
 type portalGroup struct {
+	Clients                              []portalClient
+	Window                               int64
 	ID, State, Session                   string
 	Hosts                                map[string]string
 	Start, End, Duration, Prepare, Close int64
@@ -52,6 +58,13 @@ type portalGroup struct {
 }
 
 type portalTask struct {
+	Observation                                                        bool `json:",omitempty"`
+	ScenarioID                                                         string
+	Description                                                        string              `json:",omitempty"`
+	Finding                                                            string              `json:",omitempty"`
+	Mount                                                              *portalMount        `json:",omitempty"`
+	Observations                                                       []portalObservation `json:",omitempty"`
+	Paths                                                              []portalPath        `json:",omitempty"`
 	ID, Name, Profile, Group, Suite, Mode, Session, Instance, Contract string
 	Status                                                             Status
 	Number                                                             int
@@ -59,10 +72,10 @@ type portalTask struct {
 	Issue                                                              *Issue
 	Previous                                                           *Issue
 	Sources                                                            []SelectionSource
-	Steps                                                              []portalStep
-	Checks                                                             []CheckResult
-	Cache, Known, Files                                                []string
-	Remount                                                            string
+	Steps                                                              []portalStep  `json:",omitempty"`
+	Checks                                                             []CheckResult `json:",omitempty"`
+	Cache, Known, Files                                                []string      `json:",omitempty"`
+	Remount                                                            string        `json:",omitempty"`
 }
 
 type portalStep struct {
@@ -73,7 +86,7 @@ type portalStep struct {
 }
 
 func (h *History) Portal() portalData {
-	data := portalData{History: h, Reviews: h.reviews}
+	data := portalData{History: h, Reviews: h.reviews, Domains: portalDomains()}
 	for i := range h.Runs {
 		if r := h.Runs[i].portal; r != nil {
 			data.Runs = append(data.Runs, r)
@@ -86,6 +99,7 @@ func millis(d time.Duration) float64 { return float64(d) / float64(time.Millisec
 
 func portalSnapshot(r Report, s Summary, link string) *portalRun {
 	out := &portalRun{S: s, URL: link, Environment: s.EnvironmentID, Mode: r.Environment["kind"], Seed: fmt.Sprint(r.Seed), Excluded: r.ProfileExclusions}
+	out.Replay, out.Runner = previewArgs(r.ReplayPlan), r.RunnerSHA256
 	out.S.Issues = nil // Individual issues are carried by the corresponding tasks.
 	if out.Environment == "" {
 		out.Environment = r.RunEnvironment
@@ -102,9 +116,10 @@ func portalSnapshot(r Report, s Summary, link string) *portalRun {
 			Duration: g.WallDuration.Milliseconds(), Prepare: g.PrepareDuration.Milliseconds(),
 			Close: g.CloseDuration.Milliseconds(), Restarts: g.RestartCount, Lifecycle: g.ClientLifecycle, Errors: g.Errors,
 		})
+		out.Groups[len(out.Groups)-1].configuration(r.EffectiveGroups[g.GroupID])
 	}
 	for i, c := range r.Cases {
-		t := portalTask{ID: c.ID, Name: c.CaseName, Profile: c.EnvironmentProfile, Group: c.GroupID, Suite: c.Suite,
+		t := portalTask{Observation: c.Observation || c.Diagnostic != nil, ScenarioID: c.ScenarioID, ID: c.ID, Name: c.CaseName, Profile: c.EnvironmentProfile, Group: c.GroupID, Suite: c.Suite,
 			Mode: c.EnvironmentMode, Session: c.SessionID, Instance: c.InstanceID, Contract: c.ConsistencyContract,
 			Status: c.Status, Number: i + 1, Millis: millis(c.RunDuration), Previous: c.Previous, Sources: c.SelectionSources,
 			Checks: c.Checks, Files: journals(c, groups[c.GroupID]), Cache: cacheFacts(c)}
@@ -119,8 +134,12 @@ func portalSnapshot(r Report, s Summary, link string) *portalRun {
 			t.Issue = &issue
 		}
 		if m := c.Remount; m != nil {
-			t.Remount = fmt.Sprintf("写端 %d → %d · 读端 %d → %d · %s", m.BeforeWriter.MountID, m.AfterWriter.MountID, m.BeforeReader.MountID, m.AfterReader.MountID, m.CacheMode)
+			t.Remount = strings.Join([]string{
+				mountSummary("写端", m.BeforeWriter, m.AfterWriter),
+				mountSummary("读端", m.BeforeReader, m.AfterReader),
+			}, " · ")
 		}
+		t.addEvidence(c)
 		for _, m := range r.Matches(c) {
 			t.Known = append(t.Known, m.Issue)
 		}
@@ -141,24 +160,6 @@ func cacheFacts(c CaseResult) []string {
 	var facts []string
 	add := func(format string, args ...any) {
 		facts = append(facts, strings.TrimSpace(fmt.Sprintf(format, args...)))
-	}
-	if v := c.CachePath; v != nil {
-		add("远程缓存 %s · 命中 %v · 未命中 %v · 远程 %v B · 本地 %v B %s", v.Status, v.Hits, v.Misses, v.RemoteBytes, v.LocalBytes, v.Reason)
-	}
-	if v := c.LocalCachePath; v != nil {
-		add("本地缓存 %s · 加载 %v B %s", v.Status, v.LoadBytes, v.Reason)
-	}
-	if v := c.LocalWritePath; v != nil {
-		add("写回 %s · 暂存 %v B · 远程写入 %v B %s", v.Status, v.StageBytes, v.RemotePutBytes, v.Reason)
-	}
-	if v := c.WritePlacementPath; v != nil {
-		add("写入路径 %s · 暂存 %v B %s", v.Status, v.StageBytes, v.Reason)
-	}
-	if v := c.ObjectReadPath; v != nil {
-		add("对象读取 %s · GET %v B %s", v.Status, v.GetBytes, v.Reason)
-	}
-	if v := c.ObjectWritePath; v != nil {
-		add("对象写入 %s · PUT %v B %s", v.Status, v.PutBytes, v.Reason)
 	}
 	if v := c.CacheClear; v != nil {
 		add("本地清理 %v → %v B · 参数恢复 %t", v.BeforeBytes, v.AfterBytes, v.FlagsRestored)
