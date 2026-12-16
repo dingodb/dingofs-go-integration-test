@@ -26,7 +26,15 @@ def main():
         "-p", "test_analyze*.py")
     go = shutil.which("go") or ROOT / ".tools/go1.24.13/bin/go"
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
-        "^Test(SharedConfigsHaveNoInlineSSHPasswords|CatalogAuditAndHistoricalRegressionCoordinates|"
+        "^Test(SharedConfigsHaveNoInlineSSHPasswords|OneSharedInventoryPerCluster|SharedRoutePlans|"
+        "WorkerProjectionIsLocalAndRestricted|SharedInventoryChecksUnselectedResources|"
+        "InventoryOwnershipAndPlacement|SharedInventoryNeverRunsDiskFixtureOnController|RunSequenceSharedEnvironment|"
+        "WorkerRoundTripAndDroppedResponse|"
+        "CatalogAuditAndHistoricalRegressionCoordinates|ResolvedSuiteSubsets|"
+        "FormalIndex|IndexCommands|ReadSavedPlans|DiffCountsDuplicatesAndOrder|DiffManagedSuiteMoves|"
+        "FormalSuiteInventoryIgnoresHiddenFiles|FormalSuitesRequireExplicitEnvironment|"
+        "ProfileLibrariesAndSuiteDescriptions|PublicTopologyNames|"
+        "CacheCapacityTopologyGroupsByResourceConfiguration|PermissionFollowsBoundDiskFixture|"
         "CatalogAuditRequiresReviewForCustomWorkflows|OverwriteVisibilityHelperEvidence|"
         "RunSnapshotRedaction|FailureLogsBoundedOwnedOnly|FailureLogsKeepCompletedPeersOnTimeout|"
         "ConsoleCollectionVerifiesGeneratedConfigurationAndRedactsAtSource|SSHCommandRejectsInsecurePasswordFile|"
@@ -34,7 +42,7 @@ def main():
         "ScenarioRollupDoesNotRelaxRelease|ScenarioVerdictsAndDenominator|RejectScenarioEvidenceDrift|"
         "DiagnosticOnlyRates|FullPlan|WorkerInputs|ScenarioStartsUseStepsAndAttemptKind|"
         "ReleaseRequiresExecutedPassAndConfirmedRelease|ChildCannotRewriteCheckListOrClaimAnotherLease)$",
-        "./internal/config", "./internal/runner", "./internal/regression",
+        "./internal/config", "./internal/cli", "./internal/suiteindex", "./internal/runner", "./internal/regression",
         "./internal/report", "./internal/executor")
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
         "^Test(Recovery|RecoverAbandonedPort|AutoRecovery|ProgressSurvivesControllerKill|"
@@ -45,6 +53,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="dingofs-quality-") as temp:
         binary = Path(temp) / "runner"
         run(go, "build", "-buildvcs=false", "-o", binary, "./cmd/dingofs-test-runner")
+        for inventory in ("16-tikv", "40-dingostore"):
+            run(binary, "validate", "--environment", f"configs/environments/{inventory}.yaml")
+        run(binary, "validate", "--run-file", "configs/runs/16-tikv-regression.yaml", capture=True)
         reports = {"cases": json.loads(run(binary, "cases", "audit", capture=True))}
         for name in ("regular", "full", "release", "cluster40-process-fault"):
             flags = ["--strict-coverage"] if name == "regular" else []

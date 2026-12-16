@@ -33,7 +33,29 @@ func suiteSnapshotRoot(t *testing.T, snapshot string) string {
 			t.Fatal(err)
 		}
 	}
+	restoreSnapshotPlacement(t, root)
 	return root
+}
+
+// These historical suites acquired their placement from the retired
+// same-host and 16-managed files. Translate only the private test copies.
+func restoreSnapshotPlacement(t *testing.T, root string) {
+	t.Helper()
+	for _, name := range []string{"16-tikv.yaml", "filesystem-features.yaml", "filesystem-management.yaml"} {
+		path := filepath.Join(root, "configs/suites/managed", name)
+		raw, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), "client_placement:") {
+			if err := os.WriteFile(path, append(raw, []byte("\nclient_placement: same-host\n")...), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 }
 
 // The old suite name is retained unless the same domain already used it.

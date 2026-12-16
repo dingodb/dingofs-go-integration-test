@@ -1,0 +1,151 @@
+package cases
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"dingofs-test/internal/check"
+	"dingofs-test/internal/drivers/posix"
+	"dingofs-test/internal/executor"
+	"dingofs-test/internal/report"
+)
+
+// During the replacement loop, return seven bytes on successful reads.
+// The regular local fixture serves both the baseline and the final version.
+type reviewReader struct {
+	localMetadata
+	replacing atomic.Bool
+	remaining int
+}
+
+func (r *reviewReader) WriteFile(ctx context.Context, p string, b []byte) (executor.OpResult, error) {
+	if p == "staged" {
+		r.replacing.Store(true)
+	}
+	return r.localMetadata.WriteFile(ctx, p, b)
+}
+func (r *reviewReader) RenameReplace(ctx context.Context, src, dst string) (executor.OpResult, error) {
+	res, err := r.localMetadata.RenameReplace(ctx, src, dst)
+	r.remaining--
+	if r.remaining == 0 {
+		r.replacing.Store(false)
+	}
+	return res, err
+}
+func (r *reviewReader) ReadFile(ctx context.Context, p string) ([]byte, executor.OpResult, error) {
+	if r.replacing.Load() {
+		time.Sleep(time.Millisecond)
+		return []byte("partial"), executor.OpResult{Bytes: 7}, nil
+	}
+	return r.localMetadata.ReadFile(ctx, p)
+}
+
+func TestReviewBoundary(t *testing.T) {
+	const window = 10 * time.Second
+	start := time.Now().Add(-30 * time.Second)
+	reader := &finalSequenceReader{start: start, window: window}
+	var obs []report.VisibilityObservation
+	_, _, logical, err := waitContent(t.Context(), reader, "file", []byte("target"), window, start, "final-consistency", "late", &obs)
+	if len(obs) != 1 {
+		t.Fatal("expected a single observation")
+	}
+	t.Logf("late sample: started=%v logical=%v err=%v", obs[0].RoundStartedElapsed, logical, err)
+
+	tc, ok := Lookup("meta.rename_overwrite_atomicity")
+	if !ok {
+		t.Fatal("case not found")
+	}
+	fixture := &reviewReader{localMetadata: localMetadata{localClient{t.TempDir()}}, remaining: renameOverwriteRounds}
+	ledger, err := check.New(tc.Spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	obs = nil
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	err = tc.Run(ctx, &CaseContext{Client: fixture, Reader: fixture, WriterRenameReplace: fixture, Checks: ledger, Seed: 1, ConsistencyWindow: 20 * time.Millisecond, ConsistencyContract: "final-consistency", Observations: &obs})
+	n := 0
+	for _, o := range obs {
+		if o.Phase == "concurrent-read" && o.Length == 7 {
+			n++
+		}
+	}
+	if n == 0 {
+		t.Fatal("no short read was sampled")
+	}
+	t.Logf("rename: observed short reads=%d status=%s err=%v", n, ledger.Finish().Status, err)
+}
+
+// Inject the same stored error into both views. Use the real manifest builder.
+type reviewManifestClient struct {
+	localClient
+	DirectoryClient
+	root *posix.Root
+}
+
+func (m reviewManifestClient) Mkdir(_ context.Context, name string) (executor.OpResult, error) {
+	return executor.OpResult{}, m.root.Mkdir(name)
+}
+func (m reviewManifestClient) WriteFile(ctx context.Context, name string, b []byte) (executor.OpResult, error) {
+	if name == "manifest/f-05432" {
+		b = bytes.Clone(b)
+		b[0] ^= 1
+	}
+	f, err := m.root.OpenFile(name, true)
+	if err != nil {
+		return executor.OpResult{}, err
+	}
+	n, err := posix.FullWrite(f, b)
+	closeErr := f.Close()
+	if err == nil {
+		err = closeErr
+	}
+	return executor.OpResult{Bytes: n}, err
+}
+func (m reviewManifestClient) BuildManifest(_ context.Context, name string) (executor.ManifestSummary, executor.OpResult, error) {
+	summary, err := m.root.BuildManifest(name)
+	return summary, executor.OpResult{}, err
+}
+func TestReviewManifest(t *testing.T) {
+	mount := t.TempDir()
+	writer, err := posix.Open(mount, "review", "manifestcase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close(false)
+	reader, err := posix.OpenShared(mount, "review", "manifestcase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close(false)
+	local := localClient{filepath.Join(mount, ".dingofs-test", "review", "manifestcase")}
+	w := reviewManifestClient{localClient: local, root: writer}
+	r := reviewManifestClient{localClient: local, root: reader}
+	tc, ok := Lookup("metadata.cross_client_manifest_10k")
+	if !ok {
+		t.Fatal("case not found")
+	}
+	ledger, err := check.New(tc.Spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runErr := tc.Run(t.Context(), &CaseContext{Client: w, Reader: r, Checks: ledger, Seed: 1, ConsistencyContract: "final-consistency", ConsistencyWindow: 10 * time.Second})
+	name := "manifest/f-05432"
+	want, err := check.Payload(1, name, 5433, 0, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := os.ReadFile(filepath.Join(local.dir, name))
+	if err != nil || len(actual) != 64 || check.FirstMismatch(want, actual) != 0 {
+		t.Fatal("fixture error", err)
+	}
+	if actual[0] != want[0]^1 || !bytes.Equal(actual[1:], want[1:]) {
+		t.Fatal("fixture must change exactly one bit")
+	}
+	t.Logf("manifest: f-05432 expected=%02x actual=%02x status=%s err=%v", want[0], actual[0], ledger.Finish().Status, runErr)
+}

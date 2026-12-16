@@ -1,0 +1,61 @@
+# 分布式缓存容量测试的磁盘布局。每个用例从 capacity-tests 池独立申请一个成员。
+# member1 初始未启动，由用例启动，结束后框架回收。每个 {} 表示一个使用默认容量的目录。
+version: 1
+
+environment_profiles:
+  # 普通双目录，两个目录均使用默认容量。
+  directories:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          scope: case
+          members: [member1]
+          initial_online: []
+          disk_layout:
+            directories: [{}, {}]
+
+  # 双目录，分别为 10 KiB 和 20 KiB。
+  capacity:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          scope: case
+          members: [member1]
+          initial_online: []
+          disk_layout:
+            directories:
+              - capacity_bytes: 10240
+              - capacity_bytes: 20480
+
+  # 水位测试使用单目录磁盘夹具。free_space_ratio 表示剩余空间比例。
+  threshold-10pct:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          scope: case
+          members: [member1]
+          initial_online: []
+          disk_layout:
+            directories: [{}]
+            fixture: true
+            free_space_ratio: 0.10
+
+  threshold-5pct:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: capacity-tests
+          scope: case
+          members: [member1]
+          initial_online: []
+          disk_layout:
+            directories: [{}]
+            fixture: true
+            free_space_ratio: 0.05

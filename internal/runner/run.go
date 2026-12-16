@@ -29,7 +29,9 @@ import (
 )
 
 type Options struct {
-	AutoRecover bool
+	// WorkerSnapshot is only for offline preflight on the controller.
+	WorkerSnapshot []byte `json:"-"`
+	AutoRecover    bool
 	// ResumeTasks narrows an already validated managed selection for the regression coordinator.
 	ResumeTasks                                                    []TaskRef
 	ExpectedDigest                                                 string
@@ -198,7 +200,10 @@ func configuration(o Options) (environment.Config, error) {
 		if o.SuiteName != "" && (o.CaseName != "" || o.hasSuiteFilters()) {
 			match = o.matchesBatch
 		}
-		cfg, err := config.LoadScopedSelection(o.ConfigPath, o.GroupName, o.SuiteName, o.EnvironmentPath, match)
+		if o.WorkerSnapshot != nil && !o.DryRun {
+			return environment.Config{}, fmt.Errorf("worker snapshot requires offline planning")
+		}
+		cfg, err := config.LoadScopedEnvironment(o.ConfigPath, o.GroupName, o.SuiteName, o.EnvironmentPath, match, o.WorkerSnapshot)
 		if err == nil && o.RequireSuite && cfg.ConfigVersion != 4 {
 			return cfg, fmt.Errorf("suite file requires version 4 with environment profiles and suites")
 		}
@@ -304,6 +309,9 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	}
 	if !o.AllowDiskFixture && usesDiskFixture(cfg) {
 		return fatal(fmt.Errorf("dedicated disk fixtures require --allow-disk-fixture on this run"))
+	}
+	if err := checkFixtureLocation(cfg); err != nil {
+		return fatal(err)
 	}
 	if !o.AllowProcessFault {
 		if ids := processFaultCases(cfg); len(ids) > 0 {
@@ -470,6 +478,15 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		if e != nil {
 			return fatal(fmt.Errorf("environment preparation: %w", e))
 		}
+	}
+	// Capture the prepared environment once per run, before starting the
+	// workload timeout. Rendering and planning never contact the cluster.
+	var endpoints []string
+	for _, g := range cfg.Groups {
+		endpoints = append(endpoints, g.MDS...)
+	}
+	r.MDSVersions = probeMDSVersions(ctx, endpoints)
+	if r.Preparation != nil || len(r.MDSVersions) != 0 {
 		if err = report.WriteJSON(output, r); err != nil {
 			return fatal(err)
 		}

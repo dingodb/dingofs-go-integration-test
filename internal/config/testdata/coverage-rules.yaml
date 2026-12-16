@@ -1,0 +1,300 @@
+# Fixed v4 conversion of the 2026-12-14-coverage-rules suite sections.
+# Reuse that snapshot for the matrices, run defaults, and manifests.
+# Only the coverage syntax changes. Do not regenerate from live suites.
+attached/16-tikv.yaml:
+  smoke:
+    coverage_rules:
+    - profiles: [single-client]
+      cases: [fs.smoke, data.overwrite]
+  integration:
+    coverage_rules:
+    - profiles: [single-client]
+      cases: [fs.smoke, data.overwrite, xattr.lifecycle_matrix, xattr.namespace_mutation_matrix, xattr.unlink_recreate_isolation, xattr.large_value_boundary]
+    - profiles: [cross-client]
+      cases: [data.overwrite_visibility, data.append_visibility, data.truncate_visibility, data.unlink_recreate_visibility, meta.rename_visibility,
+        data.sparse_seek_write, data.disjoint_pwrite, data.unlink_open_fd, meta.readdir_mutation, meta.readdir_pagination_large_dir, meta.single_dir_create_visibility,
+        data.close_to_open_visibility, data.fsync_visibility, data.truncate_append_visibility, data.truncate_append_continuous_visibility,
+        data.truncate_extend_zero_fill, io.block_size_integrity_matrix, io.random_sequential_pattern_matrix, meta.batch_namespace_visibility,
+        meta.deep_path_functionality, meta.directory_tree_rename_visibility, meta.negative_dentry_create_publish, meta.negative_dentry_rename_publish,
+        meta.rename_overwrite_atomicity, meta.rename_recreate_old_visibility, metadata.ctime_cross_client, metadata.mtime_cross_client,
+        metadata.directory_attr_roundtrip, metadata.rename_overwrite_identity, metadata.unlink_recreate_identity, xattr.cross_client_visibility,
+        xattr.rename_preservation, xattr.cross_directory_move_preservation, xattr.truncate_preservation, xattr.hardlink_inode_sharing,
+        data.close_to_open_append_visibility, data.close_to_open_chunk_visibility, data.close_to_open_extend_visibility, data.close_to_open_overwrite_visibility,
+        data.close_to_open_shrink_visibility, data.serial_strict_matrix, data.size_transition_matrix, data.writeback_rename_publish, data.hardlink_inode_coherence,
+        data.hardlink_open_fd_lifecycle, data.rename_open_fd_persistence, data.symlink_semantics, data.truncate_open_fd_visibility, data.write_during_read_consistency,
+        meta.remote_metadata_matrix, metadata.cross_client_manifest_10k, metadata.readdir_stat_manifest_consistency]
+managed/16-tikv.yaml:
+  smoke:
+    coverage_rules:
+    - profiles: [no-cache]
+      cases: [cache.no_cache_read]
+  integration:
+    coverage_rules:
+    - profiles: [remote-reader]
+      cases: [cache.remote_read]
+    - profiles: [remote-writer-reader]
+      cases: [data.remote_cache_overwrite_visibility, data.remote_shared_cache_overwrite_visibility, meta.remote_cache_rename_overwrite_atomicity]
+    - profiles: [local-disk-cache-cto]
+      cases: [cache.local_disk_read]
+    - profiles: [local-disk-cache-writeback]
+      cases: [cache.local_disk_writeback_read]
+    - profiles: [local-stage-remote-fill-false-cto]
+      cases: [cache.local_stage_remote_fill_false_cto_read]
+    - profiles: [local-stage-remote-fill-true-cto]
+      cases: [cache.local_stage_remote_fill_true_cto_read]
+    - profiles: [no-cache]
+      cases: [cache.no_cache_read]
+    - profiles: [remote-only-fill-false-cto]
+      cases: [cache.remote_read_fill_false]
+    - profiles: [joint-fill]
+      cases: [cache.joint_remote_fill_write_read, cache.joint_remote_repeated_hit, cache.joint_remote_direct_read, cache.joint_remote_overwrite_refresh,
+        cache.joint_remote_truncate_refresh, cache.joint_remote_rename_visibility, cache.joint_remote_delete_recreate]
+    - profiles: [joint-lazy]
+      cases: [cache.joint_remote_lazy_fill_read]
+    - profiles: [cache-members]
+      cases: [cache_node.start_conf, cache_node.member_list, cache_node.member_weight, cache_node.member_unlock, cache_node.member_leave,
+        cache_node.member_delete, cache_node.sigterm_restart, cache_node.sigkill_restart]
+    - profiles: [three-clients]
+      cases: [data.multi_reader_visibility, metadata.permission_change_visibility, metadata.three_client_convergence]
+    - profiles: [subdir-scope]
+      cases: [mount_subdir.bidirectional_visibility]
+    - profiles: [subdir-nested]
+      cases: [mount_subdir.nested_mapping, mount_subdir.rename_boundary_visibility]
+managed/cache-capacity.yaml:
+  integration:
+    coverage_rules:
+    - profiles: [directories]
+      cases: [cache_node.multi_cache_dirs_initialization, cache_node.multi_dir_independent_status]
+    - profiles: [capacity]
+      cases: [cache_node.multi_dir_size_ratio_initialization, cache_node.capacity_ratio_configuration]
+  privileged-integration:
+    coverage_rules:
+    - profiles: [threshold-10pct]
+      cases: [cache_node.free_space_threshold_10pct]
+    - profiles: [threshold-5pct]
+      cases: [cache_node.free_space_threshold_5pct]
+managed/cache-integration.yaml:
+  smoke:
+    coverage_rules:
+    - profiles: [single.isolated-remote.fill-on-write]
+      cases: [cache.joint_remote_fill_write_read, cache.joint_remote_repeated_hit, cache.joint_remote_direct_read]
+    - profiles: [single.isolated-remote.fill-on-read]
+      cases: [cache.joint_remote_lazy_fill_read]
+  integration:
+    coverage_rules:
+    - profiles: [single.isolated-remote.fill-on-write]
+      cases: [cache.joint_remote_fill_write_read, cache.joint_remote_repeated_hit, cache.joint_remote_direct_read, cache.joint_remote_remount_persistence,
+        cache.joint_remote_overwrite_refresh, cache.joint_remote_truncate_refresh, cache.joint_remote_rename_visibility, cache.joint_remote_delete_recreate]
+    - profiles: [single.isolated-remote.fill-on-read]
+      cases: [cache.joint_remote_lazy_fill_read]
+    - profiles: [single.isolated-remote.writeback]
+      cases: [cache.joint_remote_writeback_flush]
+  node-read:
+    coverage_rules:
+    - profiles: [single.isolated-remote.fill-on-read]
+      cases: [cache.joint_remote_node_read]
+  writeback-recovery:
+    coverage_rules:
+    - profiles: [single.isolated-remote.writeback]
+      cases: [cache.joint_remote_writeback_pending_restart, cache.joint_remote_writeback_flushed_restart]
+  fault:
+    coverage_rules:
+    - profiles: [single.isolated-remote.fill-on-write]
+      cases: [cache.member_outage_read]
+    - profiles: [dual.isolated-remote.fill-on-write]
+      cases: [cache.member_outage_overwrite_visibility]
+  remote-metadata:
+    run: {timeout: 15m}
+    coverage_rules:
+    - profiles: [dual.isolated-remote.fill-on-write]
+      cases: [meta.remote_metadata_matrix]
+managed/cache-member.yaml:
+  integration:
+    coverage_rules:
+    - profiles: all
+      cases: [cache_node.start_conf, cache_node.member_list, cache_node.member_weight, cache_node.member_unlock, cache_node.member_leave,
+        cache_node.member_delete, cache_node.sigterm_restart, cache_node.sigkill_restart]
+managed/client-cache.yaml:
+  integration:
+    environment_profiles_file: ../../profiles/topologies/single-client.yaml
+    coverage_rules:
+    - profiles: all
+      cases: [fs.smoke, data.overwrite, cache.no_cache_read, cache.local_disk_read, cache.local_disk_writeback_read, cache.local_stage_remote_fill_false_cto_read,
+        cache.local_stage_remote_fill_false_writeback_read, cache.local_stage_remote_fill_true_cto_read, cache.local_stage_remote_fill_true_writeback_read,
+        cache.remote_read_fill_false]
+    - profiles: all
+      required_profiles: [single.shared-remote.writeback-fill-off, single.shared-remote.writeback-fill-on]
+      cases: [cache.remote_writeback_read]
+    - profiles: [single.shared-remote.fill-on-write]
+      cases: [cache.remote_read]
+  local-remote-cache:
+    run: {timeout: 30m, jobs: 1}
+    coverage_rules:
+    - profiles: [single.layered-cache]
+      cases: [cache.layered_read]
+managed/consistency.yaml:
+  smoke:
+    coverage_rules:
+    - profiles: [dual.no-cache.stage-on]
+      cases: [meta.rename_visibility, data.fsync_visibility]
+  integration:
+    coverage_rules:
+    - profiles: [dual.no-cache.stage-on]
+      cases: [meta.rename_visibility, meta.negative_dentry_create_publish, data.truncate_visibility, data.truncate_extend_zero_fill, data.fsync_visibility,
+        data.close_to_open_visibility, meta.single_dir_create_visibility, meta.deep_path_functionality, data.unlink_recreate_visibility,
+        meta.rename_overwrite_atomicity]
+    - profiles: [dual.no-cache.stage-on, dual.no-cache.reader-vfs-dentry-off, dual.no-cache.reader-vfs-inode-attr-off, dual.no-cache.reader-fuse-metadata-off]
+      cases: [meta.negative_dentry_rename_publish]
+    - profiles: [dual.no-cache.stage-on]
+      cases: [meta.rename_recreate_old_visibility, meta.batch_namespace_visibility, meta.directory_tree_rename_visibility, data.append_visibility,
+        data.truncate_append_visibility, meta.readdir_mutation, data.disjoint_pwrite, data.sparse_seek_write, meta.readdir_pagination_large_dir,
+        data.unlink_open_fd, data.chunk_boundary_partial_overwrite, data.remount_persistence]
+  multi-reader:
+    run: {timeout: 30m, group_jobs: 1}
+    coverage_rules:
+    - profiles: [triple.no-cache.stage-off]
+      cases: [data.multi_reader_visibility]
+  close-to-open:
+    environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+    run: {jobs: 1, group_jobs: 1}
+    coverage_rules:
+    - profiles: [dual.no-cache.stage-on, dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]
+      cases: [data.close_to_open_visibility, data.close_to_open_overwrite_visibility, data.close_to_open_shrink_visibility, data.close_to_open_extend_visibility,
+        data.close_to_open_append_visibility, data.close_to_open_chunk_visibility, data.overwrite_reopen_visibility]
+  cache-smoke:
+    environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+    run: {group_jobs: 1}
+    profile_order: [dual.local-read.stage-off, dual.writer-no-cache.reader-shared-remote, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]
+    coverage_rules:
+    - profiles: [dual.writer-no-cache.reader-shared-remote]
+      cases: [data.overwrite_visibility, data.remote_cache_overwrite_visibility]
+    - profiles: [dual.local-read.stage-off, dual.writer-no-cache.reader-shared-remote]
+      cases: [data.unlink_recreate_visibility]
+    - profiles: [dual.local-read.stage-off, dual.local-writeback.default-suffix]
+      cases: [meta.rename_overwrite_atomicity]
+    - profiles: [dual.shared-remote.fill-on-write]
+      cases: [data.remote_shared_cache_overwrite_visibility]
+    - profiles: [dual.local-writeback.default-suffix]
+      cases: [data.fsync_visibility]
+    - profiles: [dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]
+      cases: [data.close_to_open_visibility]
+    - profiles: [dual.shared-remote.fill-on-write]
+      cases: [meta.remote_cache_rename_overwrite_atomicity]
+  cache-consistency:
+    environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+    run: {group_jobs: 1}
+    coverage_rules:
+    - profiles: [dual.local-read.stage-off, dual.writer-no-cache.reader-shared-remote]
+      cases: [data.overwrite_visibility]
+    - profiles: [dual.writer-no-cache.reader-shared-remote]
+      cases: [data.remote_cache_overwrite_visibility]
+    - profiles: [dual.local-read.stage-off, dual.writer-no-cache.reader-shared-remote]
+      cases: [data.unlink_recreate_visibility]
+    - profiles: [dual.shared-remote.fill-on-write]
+      cases: [data.remote_shared_cache_overwrite_visibility]
+    - profiles: [dual.local-read.stage-off, dual.local-writeback.default-suffix]
+      cases: [meta.rename_overwrite_atomicity]
+    - profiles: [dual.local-writeback.default-suffix]
+      cases: [data.fsync_visibility]
+    - profiles: [dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]
+      cases: [data.close_to_open_visibility]
+    - profiles: [dual.shared-remote.fill-on-write]
+      cases: [meta.remote_cache_rename_overwrite_atomicity]
+    - profiles: [triple.local-writeback.default-suffix, triple.local-read.stage-off]
+      cases: [data.chunk_cache_matrix]
+    - profiles: [triple.local-writeback.default-suffix, triple.layered-cache]
+      cases: [data.generation_invalidation_matrix]
+    - profiles: [triple.local-writeback.default-suffix]
+      cases: [data.writeback_rename_held_fd, data.writeback_recreate_inode, data.two_writer_truncate_append]
+    - profiles: [dual.local-writeback.default-suffix, dual.no-cache.stage-off]
+      cases: [data.size_transition_matrix]
+    - profiles: [dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]
+      cases: [data.serial_strict_matrix]
+    - profiles: [dual.shared-remote.fill-on-write]
+      cases: [meta.directory_tree_rename_visibility, meta.remote_metadata_matrix]
+    - profiles: [dual.local-writeback.default-suffix]
+      cases: [data.writeback_rename_publish]
+    - profiles: [dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]
+      cases: [data.sparse_seek_write, data.disjoint_pwrite, meta.readdir_mutation]
+  metadata-cache:
+    run: {timeout: 30m, jobs: 1, group_jobs: 1}
+    coverage_rules:
+    - profiles: [triple.local-writeback.default-suffix, triple.local-writeback.client2-fuse-off, triple.local-writeback.client2-vfs-off,
+        triple.local-writeback.client2-fuse-vfs-off, triple.local-writeback.client2-fuse-attr-off, triple.local-writeback.client2-fuse-entry-off,
+        triple.local-writeback.client2-fuse-readdir-off]
+      cases: [data.two_writer_truncate_append]
+    - profiles: [dual.shared-remote.fill-on-write, dual.shared-remote.reader-fuse-off, dual.shared-remote.reader-vfs-off, dual.shared-remote.reader-fuse-vfs-off,
+        dual.shared-remote.reader-fuse-inode-off, dual.shared-remote.reader-fuse-dentry-off]
+      cases: [meta.remote_metadata_matrix]
+  metadata-single:
+    run: {timeout: 30m, jobs: 1, group_jobs: 1}
+    coverage_rules:
+    - profiles: [dual.local-writeback.default-suffix, dual.local-writeback.reader-vfs-dentry-off, dual.local-writeback.reader-vfs-inode-attr-off,
+        dual.local-writeback.reader-fuse-attr-off, dual.local-writeback.reader-fuse-entry-off, dual.local-writeback.reader-fuse-readdir-off]
+      cases: [meta.remote_metadata_matrix, meta.negative_dentry_create_publish, meta.negative_dentry_rename_publish]
+managed/filesystem-management.yaml:
+  accounting:
+    coverage_rules:
+    - profiles: [dirstat-control]
+      cases: [dirstat.basic_delta_matrix, dirstat.rename_accounting, dirstat.recursive_reconcile]
+  integration:
+    coverage_rules:
+    - profiles: [subdir-scope]
+      cases: [mount_subdir.bidirectional_visibility, mount_subdir.remount_persistence]
+    - profiles: [subdir-nested]
+      cases: [mount_subdir.nested_mapping, mount_subdir.rename_boundary_visibility]
+    - profiles: [quota-control]
+      cases: [quota.fs_capacity_boundary, quota.fs_inode_boundary, quota.subdir_capacity_inode_matrix, quota.mutation_reclaim_matrix,
+        quota.cross_directory_move_accounting]
+    - profiles: [dirstat-control]
+      cases: [dirstat.basic_delta_matrix, dirstat.rename_accounting, dirstat.recursive_reconcile]
+    - profiles: [warmup-control]
+      cases: [warmup.directory_filelist_matrix]
+    - profiles: [trash-control]
+      cases: [trash.delete_restore_integrity]
+managed/filesystem.yaml:
+  integration:
+    coverage_rules:
+    - profiles: [dual.no-cache.stage-off]
+      cases: [data.write_during_read_consistency, data.rename_open_fd_persistence, data.truncate_open_fd_visibility, data.hardlink_open_fd_lifecycle,
+        io.block_size_integrity_matrix, io.random_sequential_pattern_matrix, xattr.rename_preservation, xattr.cross_directory_move_preservation,
+        xattr.truncate_preservation, xattr.hardlink_inode_sharing, metadata.cross_client_manifest_10k, data.hardlink_inode_coherence,
+        data.symlink_semantics, xattr.cross_client_visibility]
+    - profiles: [triple.no-cache.stage-off]
+      cases: [metadata.ctime_cross_client, metadata.mtime_cross_client, metadata.directory_attr_roundtrip, metadata.rename_overwrite_identity,
+        metadata.unlink_recreate_identity, metadata.readdir_stat_manifest_consistency, metadata.three_client_convergence, metadata.permission_change_visibility]
+    - profiles: [single.no-cache.stage-off]
+      cases: [xattr.lifecycle_matrix, xattr.namespace_mutation_matrix, xattr.unlink_recreate_isolation, xattr.large_value_boundary]
+  tools:
+    run: {timeout: 10m}
+    coverage_rules:
+    - profiles: [dual.no-cache.stage-off]
+      cases: [metadata.rsync_incremental, metadata.rsync_small_file_dataset, metadata.tar_backup_restore]
+managed/recovery.yaml:
+  integration:
+    environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+    run: {jobs: 2}
+    coverage_rules:
+    - profiles: [triple.local-writeback.all-suffixes]
+      cases: [data.writeback_stale_stage_no_replay]
+    - profiles: [dual.local-writeback.all-suffixes]
+      cases: [data.writeback_restart_recovery, data.writeback_remote_persistence]
+  writeback-limited:
+    run: {timeout: 15m}
+    coverage_rules:
+    - profiles: [triple.local-writeback.writer-rate-limited]
+      cases: [data.writeback_stale_stage_no_replay]
+    - profiles: [dual.local-writeback.writer-backlog]
+      cases: [data.writeback_restart_recovery]
+  diagnostics:
+    environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+    coverage_rules:
+    - profiles: [dual.no-cache.stage-on, dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]
+      cases: [data.close_only_crash_diagnostic, data.open_unsynced_crash_diagnostic]
+  fault:
+    environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+    coverage_rules:
+    - profiles: [dual.no-cache.stage-off]
+      cases: [data.fdatasync_open_crash_recovery]
+    - profiles: [dual.no-cache.stage-on, dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]
+      cases: [data.fsync_crash_recovery]

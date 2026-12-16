@@ -138,7 +138,7 @@ func TestFaultAuthorizationCheckedBeforeStartingFirstSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	suite, err := filepath.Abs("../../configs/suites/managed/cache-integration.yaml")
+	suite, err := filepath.Abs("../../configs/suites/managed/distributed-cache/integration.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestManagedSmokeRun(t *testing.T) {
 }
 
 func TestCoverageRulesKeepIsolatedSessionsWhenFiltering(t *testing.T) {
-	base := []string{"plan", "--dry-run", "--config", "../../configs/suites/managed/cache-integration.yaml", "--suite", "integration", "--environment", "../../configs/environments/40-dingostore.yaml"}
+	base := []string{"plan", "--dry-run", "--config", "../../configs/suites/managed/distributed-cache/integration.yaml", "--suite", "integration", "--environment", "../../configs/environments/40-dingostore.yaml"}
 	for _, tt := range []struct {
 		profile string
 		count   int

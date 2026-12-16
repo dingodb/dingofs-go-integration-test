@@ -7,7 +7,7 @@ import (
 )
 
 func TestCrashDiagnosticsAndCombinedSuitesIsolateBoundaries(t *testing.T) {
-	p := filepath.Join("..", "..", "configs", "suites", "managed/recovery.yaml")
+	p := filepath.Join("..", "..", "configs", "suites", "managed/client/recovery.yaml")
 	for _, tc := range []struct {
 		name                string
 		groups, diagnostics int

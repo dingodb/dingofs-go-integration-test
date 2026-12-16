@@ -327,7 +327,7 @@ func TestWriteArtifactsCreatesValidBoundedBatchAndStableProvenance(t *testing.T)
 
 func TestExternalBatchPreservesSharedProfileBindings(t *testing.T) {
 	root := filepath.Join("..", "..")
-	const source = "configs/suites/managed/client-cache.yaml"
+	const source = "configs/suites/managed/client/cache.yaml"
 	const group = "integration--single.local-read.stage-on"
 	const profile = "local-read-cache"
 	env := filepath.Join(root, config.FormalSuiteEnvironment(source))

@@ -10,6 +10,24 @@
 
 [报告上下文样例](report-context.yaml) 供 `--report-context` 使用。配置版本和已知缺陷时参阅[报告指南](../docs/reporting.md)。
 
+## 只跑一个场景
+
+[scenario](scenario) 是一个 Python 3 示例，调用[已构建的 Runner](../README.md#构建与查看用例)。示例的 `plan` 只做离线预览。40 环境从[一致性套件](../configs/suites/managed/client/consistency.yaml)选取场景，16 环境从[已有挂载套件](../configs/suites/attached/16-tikv.yaml)选取场景。
+
+```bash
+# 同一用例在 40 环境有四种候选拓扑
+./examples/scenario plan --env 40-dingostore --case data.close_to_open_visibility
+
+# 选中双端本地读缓存，预计初始挂载两次
+./examples/scenario plan --env 40-dingostore --case data.close_to_open_visibility \
+  --topology dual.local-read.stage-off
+
+# 16 环境只有一种候选拓扑，直接预览两个已有挂载
+./examples/scenario plan --env 16-tikv --case data.close_to_open_visibility
+```
+
+把 `plan` 换成 `run` 即可实际执行。40 环境先将 `DINGOFS_ENV_LOCK_DIR` 设为[集群共用的锁目录](../docs/environment-lock.md)。存在多种候选时，省略 `--topology` 只会列出选项。多个 Suite 选中同一拓扑时，示例先核对场景 ID，出现歧义就停止。ID 相同时优先选择对该用例覆盖拓扑最多的 Suite，数量相同时按名称排序。单项调试只运行一次，不复现整批的前序操作和并发负载。
+
 ## 按场景选择
 
 | 场景 | 运行配置 | 配套环境文件 | 选择参数 |
@@ -21,7 +39,7 @@
 | 同一套件切换已有挂载/动态挂载 | [environment-suite.yaml](environment-suite.yaml) | [existing-environment.yaml](existing-environment.yaml) | `--suite attached` 或 `--suite managed` |
 | 联合升级后测试 | [upgrade-suite.yaml](upgrade-suite.yaml) | [upgrade-environment.yaml](upgrade-environment.yaml) | `--suite smoke --upgrade` |
 | 跨主机、多读端与远端动态挂载 | [topology/suite.yaml](topology/suite.yaml) | [topology/environment.yaml](topology/environment.yaml) | `--suite integration` |
-| 缓存成员上线、下线、离组和删除 | `configs/suites/managed/cache-member.yaml` | [cache-members/environment.yaml](cache-members/environment.yaml) | `--suite integration` |
+| 缓存成员上线、下线、离组和删除 | `configs/suites/managed/distributed-cache/member.yaml` | [cache-members/environment.yaml](cache-members/environment.yaml) | `--suite integration` |
 | 动态客户端资源并发 | [dynamic-client-ports/suite.yaml](dynamic-client-ports/suite.yaml) | [dynamic-client-ports/environment.yaml](dynamic-client-ports/environment.yaml) | `--suite integration` |
 | 客户端与缓存故障环境模板 | `configs/ci/client-cache-integration.yaml` | [joint-cache/environment.yaml](joint-cache/environment.yaml) | `--suite recovery` |
 
@@ -86,13 +104,15 @@ Managed 需要已部署的文件系统、可用 MDS 和客户端程序；Profile
 
 ## 缓存成员功能测试
 
-缓存成员示例使用已部署的 MDS 和缓存程序，但每个用例创建独立缓存组名、成员 ID、配置和目录，不挂载客户端。环境中的节点是专用测试槽位，不能填写已有缓存实例的数据目录或占用端口。
+新建共享环境可用 [v3 端口列表和模板生成命令](../configs/environments/README.md#新环境如何配置专用缓存)，三成员池只需登记三个端口并指定公共资源。以下命令演示旧版单机环境的逐节点写法。
+
+缓存成员示例使用已部署的 MDS 和缓存程序。每个用例创建独立缓存组名、成员 ID、配置和目录，不挂载客户端。请预留测试专用的端口和目录，避免占用现有缓存资源。
 
 ```bash
-./bin/dingofs-test-runner validate --config configs/suites/managed/cache-member.yaml --environment examples/cache-members/environment.yaml
-./bin/dingofs-test-runner plan --config configs/suites/managed/cache-member.yaml --environment examples/cache-members/environment.yaml --suite integration
+./bin/dingofs-test-runner validate --config configs/suites/managed/distributed-cache/member.yaml --environment examples/cache-members/environment.yaml
+./bin/dingofs-test-runner plan --config configs/suites/managed/distributed-cache/member.yaml --environment examples/cache-members/environment.yaml --suite integration
 # 确认使用专用节点并配置共享锁目录 DINGOFS_ENV_LOCK_DIR 后，显式允许进程故障测试
-./bin/dingofs-test-runner run --config configs/suites/managed/cache-member.yaml --environment examples/cache-members/environment.yaml --suite integration --allow-process-fault
+./bin/dingofs-test-runner run --config configs/suites/managed/distributed-cache/member.yaml --environment examples/cache-members/environment.yaml --suite integration --allow-process-fault
 ```
 
 先替换占位环境，再执行现场 plan/run。原有客户端测试继续借用已有缓存组。详细边界见[缓存资源生命周期](../docs/cache-resource-lifecycle.md)。

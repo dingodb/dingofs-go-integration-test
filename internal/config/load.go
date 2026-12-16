@@ -47,7 +47,8 @@ type profileDocument struct {
 
 type clientRuntimeDocument struct {
 	Ports struct {
-		Range []int `yaml:"range"`
+		Range   []int `yaml:"range"`
+		Exclude []int `yaml:"exclude,omitempty"`
 	} `yaml:"ports"`
 }
 
@@ -68,12 +69,27 @@ type environmentClientSettingsDocument struct {
 	Lifecycle    lifecycleDocument      `yaml:"lifecycle"`
 }
 
+type mountExpectation struct {
+	Source string `yaml:"source"`
+	Root   string `yaml:"root"`
+}
+type attachedMount struct {
+	Host             string `yaml:"host"`
+	Mount            string `yaml:"mount"`
+	ConfigFile       string `yaml:"config_file"`
+	CacheMetricsPort int    `yaml:"cache_metrics_port"`
+}
 type environmentClientsDocument struct {
-	Settings  environmentClientSettingsDocument `yaml:"settings"`
-	Instances map[string]clientDocument         `yaml:"instances"`
+	ManagedHosts  []string                          `yaml:"managed_hosts"`
+	Attached      map[string]attachedMount          `yaml:"attached"`
+	ExpectedMount *mountExpectation                 `yaml:"expected_mount"`
+	Settings      environmentClientSettingsDocument `yaml:"settings"`
+	Instances     map[string]clientDocument         `yaml:"instances"`
 }
 
 type environmentDocument struct {
+	Workers               map[string]workerDocument `yaml:"workers"`
+	common                bool
 	Clients               *environmentClientsDocument `yaml:"clients"`
 	Hosts                 map[string]hostDocument     `yaml:"hosts"`
 	RemoteCache           *cacheLayoutDocument        `yaml:"remote_cache"`
@@ -148,13 +164,10 @@ type groupDocument struct {
 		DirectoryMode string `yaml:"directory_mode"`
 		FileMode      string `yaml:"file_mode"`
 	} `yaml:"cross_host_permissions"`
-	ExpectedMount *struct {
-		Source string `yaml:"source"`
-		Root   string `yaml:"root"`
-	} `yaml:"expected_mount"`
-	Clients  map[string]clientDocument `yaml:"clients"`
-	Cases    []string                  `yaml:"cases"`
-	CaseSets []string                  `yaml:"case_sets"`
+	ExpectedMount *mountExpectation         `yaml:"expected_mount"`
+	Clients       map[string]clientDocument `yaml:"clients"`
+	Cases         []string                  `yaml:"cases"`
+	CaseSets      []string                  `yaml:"case_sets"`
 }
 type cacheGroupDocument struct {
 	MemberConfigs   map[string]configFileDocument `yaml:"member_configs"`
@@ -171,6 +184,7 @@ type groupDefaultsDocument struct {
 }
 
 type document struct {
+	ClientPlacement    string `yaml:"client_placement"`
 	clientConfigSource environment.ProfileSource
 	referencedPresets  map[string]bool
 	setupNames         map[string]setupOrigin
@@ -301,6 +315,12 @@ func (cfg *document) resolveProfileSources(configPath string) ([]environment.Pro
 }
 
 func validateSingleModeDocument(cfg document) (environment.Config, error) {
+	return validateMode(cfg, false)
+}
+
+// Static inventory validation stops after the resource checks shared by all
+// modes. It never invents a profile, client group or case selection.
+func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) {
 	var out environment.Config
 	var err error
 	out.ConfigVersion = 3
@@ -368,8 +388,10 @@ func validateSingleModeDocument(cfg document) (environment.Config, error) {
 		out.GroupJobs = 1
 	}
 	out.Jobs = cfg.Run.Jobs
+	out.JobsSource = "file run.jobs"
 	if out.Jobs == 0 {
 		out.Jobs = 1
+		out.JobsSource = "runner default"
 	}
 	out.Required = make(map[string][]string, len(cfg.Groups))
 	filesystemPolicy := e.filesystemPolicy()
@@ -390,7 +412,7 @@ func validateSingleModeDocument(cfg document) (environment.Config, error) {
 			return out, fmt.Errorf("dingo_binary requires a clean absolute managed path; mutable_test_filesystem requires dingo_binary")
 		}
 	}
-	if e.Mode == "managed" && !pureCache {
+	if e.Mode == "managed" && !pureCache && (!inventoryOnly || e.Clients != nil && len(e.Clients.ManagedHosts) > 0) {
 		name := e.filesystemName()
 		identityValid := posix.SafeName(name) && !strings.ContainsAny(name, " ?#%:")
 		if e.Filesystem != nil && e.Filesystem.Mode == "create" {
@@ -399,10 +421,10 @@ func validateSingleModeDocument(cfg document) (environment.Config, error) {
 		if !identityValid || len(e.MDS) != 1 {
 			return out, fmt.Errorf("managed requires filesystem.name or create-mode filesystem.name_prefix, plus absolute binary/work_root and one MDS")
 		}
-		if h, p, err := net.SplitHostPort(e.MDS[0]); err != nil || h == "" || p == "" {
+		if err := validateCacheMDS(e.MDS); err != nil {
 			return out, fmt.Errorf("invalid MDS host:port")
 		}
-		if len(cfg.Profiles) == 0 {
+		if len(cfg.Profiles) == 0 && !inventoryOnly {
 			return out, fmt.Errorf("managed requires explicit profiles")
 		}
 	} else if !pureCache && e.Mode == "attached" && (cfg.Profiles != nil || (cfg.CacheGroups != nil || cfg.CacheGroupBindings != nil) && !hasExplicitCacheResources(cfg)) {
@@ -430,6 +452,13 @@ func validateSingleModeDocument(cfg document) (environment.Config, error) {
 			if e != nil || parseErr != nil || net.ParseIP(host) == nil || n < 1 || n > 65535 || net.JoinHostPort(host, port) != endpoint || seenMembers[endpoint] {
 				return out, fmt.Errorf("invalid or duplicate cache member %q in %s", endpoint, name)
 			}
+			for _, pool := range out.CachePools {
+				for _, node := range pool.Nodes {
+					if net.ParseIP(host).Equal(net.ParseIP(node.ListenIP)) && n == node.ListenPort {
+						return out, fmt.Errorf("borrowed group %s and isolated pool %s node %s share endpoint %s", name, pool.Name, node.ID, endpoint)
+					}
+				}
+			}
 			seenMembers[endpoint] = true
 			members = append(members, endpoint)
 		}
@@ -440,10 +469,13 @@ func validateSingleModeDocument(cfg document) (environment.Config, error) {
 		}
 		out.CacheGroups[name] = cachegroup.Spec{Name: name, Ownership: group.Ownership, DingoBinary: group.DingoBinary, ExpectedMembers: members, MemberConfigs: sources}
 	}
-	profiles := make(map[string]environment.ProfileSpec, len(cfg.Profiles))
 	if err := validateCacheGroupBindings(cfg); err != nil {
 		return out, err
 	}
+	if inventoryOnly {
+		return out, nil
+	}
+	profiles := make(map[string]environment.ProfileSpec, len(cfg.Profiles))
 	usedProfiles := map[string]bool{}
 	for _, g := range cfg.Groups {
 		for _, c := range g.Clients {
@@ -681,7 +713,11 @@ func validateSingleModeDocument(cfg document) (environment.Config, error) {
 			if dummyPort == 0 && e.ClientRuntime != nil {
 				portRange = append([]int(nil), e.ClientRuntime.Ports.Range...)
 			}
-			group.Clients = append(group.Clients, environment.ClientSpec{Overrides: c.Overrides, PortRange: portRange, BaseConfig: c.BaseConfig, ConfigFile: c.ConfigFile, ID: c.ID, HostName: c.HostName, ClientBinary: c.ClientBinary, WorkRoot: c.WorkRoot, Role: role, ComponentID: c.ComponentID, Profile: c.Profile, Mount: c.Mount, Host: c.Host, RemoteHelper: remoteHelper, SSHPort: port, SSHConnectTimeout: connectTimeout, SSHPasswordFile: c.SSHPasswordFile, SSHPassword: c.SSHPassword, DummyServerPort: dummyPort, CacheMetricsPort: c.CacheMetricsPort, SubdirSourceRole: c.SubdirSourceRole, Subdir: c.Subdir})
+			var reserved []int
+			if len(portRange) > 0 && e.common {
+				reserved = reservedInventoryPorts(e, c.HostName)
+			}
+			group.Clients = append(group.Clients, environment.ClientSpec{Overrides: c.Overrides, ReservedPorts: reserved, PortRange: portRange, BaseConfig: c.BaseConfig, ConfigFile: c.ConfigFile, ID: c.ID, HostName: c.HostName, ClientBinary: c.ClientBinary, WorkRoot: c.WorkRoot, Role: role, ComponentID: c.ComponentID, Profile: c.Profile, Mount: c.Mount, Host: c.Host, RemoteHelper: remoteHelper, SSHPort: port, SSHConnectTimeout: connectTimeout, SSHPasswordFile: c.SSHPasswordFile, SSHPassword: c.SSHPassword, DummyServerPort: dummyPort, CacheMetricsPort: c.CacheMetricsPort, SubdirSourceRole: c.SubdirSourceRole, Subdir: c.Subdir})
 		}
 		if _, err := group.SubdirTopology(); err != nil {
 			return out, fmt.Errorf("group %s: %w", name, err)

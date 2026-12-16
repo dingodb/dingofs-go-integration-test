@@ -1,0 +1,20 @@
+id: data.repeated_read
+name: 同一文件连续两次完整读回
+profiles: [single.no-cache.stage-off]
+parameters: {filename: read-twice.bin, version_size: 32KiB}
+steps:
+  - actor: client1
+    operation: 写入文件
+    generation: 1
+    checks: [写入成功, 写入长度正确]
+  - actor: client1
+    operation: 读回校验
+    generation: 1
+    checks: [读取长度正确, 完整内容一致]
+  - actor: client1
+    operation: 读回校验
+    generation: 1
+    checks: [读取长度正确, 完整内容一致]
+  - actor: client1
+    operation: 删除并确认
+    checks: [删除成功, 原路径不存在]

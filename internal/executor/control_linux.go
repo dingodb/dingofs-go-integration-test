@@ -143,6 +143,9 @@ func prepareLocal(r LocalPreparation) (LocalPaths, error) {
 	}
 	defer root.Close()
 	name := r.SessionID + "-" + r.Role
+	if err = CheckOwnedDirectory(filepath.Join(r.WorkRoot, name)); err != nil {
+		return p, err
+	}
 	if err = root.Mkdir(name, 0700); err != nil {
 		return p, fmt.Errorf("owned workspace already occupied: %w", err)
 	}
@@ -159,7 +162,13 @@ func prepareLocal(r LocalPreparation) (LocalPaths, error) {
 	base := filepath.Join(r.WorkRoot, name)
 	return LocalPaths{Mount: filepath.Join(base, "mount"), CacheDir: filepath.Join(base, "cache"), LogDir: filepath.Join(base, "log"), ConfigPath: filepath.Join(base, "client.conf")}, nil
 }
-func checkLocal(path string) error {
+func checkLocal(path string) error { return checkWorkspace(path, false) }
+
+// CheckOwnedDirectory runs on the execution host, including when a different
+// SSH alias names that host. Never prepare or remove a tree containing a mount.
+func CheckOwnedDirectory(path string) error { return checkWorkspace(path, true) }
+
+func checkWorkspace(path string, owned bool) error {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return fmt.Errorf("clean absolute local path required")
 	}
@@ -174,6 +183,9 @@ func checkLocal(path string) error {
 			continue
 		}
 		mount := strings.NewReplacer(`\040`, " ", `\134`, `\`).Replace(f[4])
+		if owned && (mount == path || strings.HasPrefix(mount, path+"/")) {
+			return fmt.Errorf("owned directory %q contains a mount at %q", path, mount)
+		}
 		if mount == path || strings.HasPrefix(path, mount+"/") || mount == "/" {
 			for i, v := range f {
 				if v == "-" && i+1 < len(f) {

@@ -105,6 +105,14 @@ run: {output: output/test, timeout: 1m, seed: 7, group_jobs: 2}
 	if _, err := LoadRunFile(p, env); err == nil {
 		t.Fatal("retired type accepted")
 	}
+	write(manifest)
+	body = strings.Replace(base, "all: {run_on_profiles", "all: {run: {jobs: 2}, run_on_profiles", 1)
+	if err := os.WriteFile(filepath.Join(dir, "two.yaml"), []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadRunFile(p, env); err == nil || !strings.Contains(err.Error(), "one.yaml#all jobs=1 (file run.jobs)") || !strings.Contains(err.Error(), "two.yaml#all has jobs=2 (suite run.jobs)") {
+		t.Fatalf("missing conflicting selection and jobs: %v", err)
+	}
 }
 
 func TestRegularRunConfigLoads(t *testing.T) {

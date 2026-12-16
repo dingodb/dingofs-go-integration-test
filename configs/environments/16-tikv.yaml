@@ -1,18 +1,29 @@
-# 16 TiKV 集群：复用已有挂载，只清理测试数据，不卸载客户端或删除文件系统。
+version: 3
 environment:
-  # 本控制机的 16 集群任务统一使用此固定磁盘目录。
   id: cluster16
+  driver: dingofs
   lock:
     directory: /mnt/disk3/sun-ai/go-auto/output/environment-locks
-  mode: attached
-  driver: dingofs
-  clients:
-    settings:
-      # Attached 模式只清理测试数据，不控制已有客户端的启停。
-      lifecycle:
-        cleanup_timeout: 5m
-    # 对应主机上的已有普通挂载。
-    instances:
+  cleanup_timeout: 5m
+
+  # 主机连接默认使用 SSH 密钥、端口 22 和连接超时 8s。
+  hosts:
+    node16: {address: sunjj@10.220.32.16}
+    node17: {address: sunjj@10.220.32.17}
+
+  # 集群入口和控制机上的管理程序。
+  mds: ["10.220.32.16:6910"]
+  filesystem:
+    mode: existing
+    name: dingofs-main-auto
+  dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
+
+  # 借用已有挂载，保留原挂载和进程。
+  attached:
+    expected_mount:
+      source: "DingoFS:dingofs-main-auto"
+      root: /
+    clients:
       client1:
         host: node16
         mount: /home/sunjj/dingofs-tikv
@@ -23,12 +34,33 @@ environment:
         mount: /home/sunjj/dingofs-tikv
         cache_metrics_port: 10062
         config_file: /mnt/disk7/jenkins/jenkins_workdir/dingofs-client-tikv/client1/client.conf
-  hosts:
-    node16:
-      address: sunjj@10.220.32.16
-      ssh_port: 22
-      ssh_connect_timeout: 8s
-    node17:
-      address: sunjj@10.220.32.17
-      ssh_port: 22
-      ssh_connect_timeout: 8s
+
+  # 按套件需求创建并回收客户端。主机列表按角色顺序排列。
+  managed:
+    hosts: [node16]
+    binary: /home/sunjj/.dingo/components/dingo-client/main/dingo-client
+    work_root: /tmp/go-auto-tikv-remote-only-20261118/client-work
+    port_range: [51400, 51428]
+    lifecycle:
+      health_timeout: 60s
+
+  # 临时缓存实例使用的主机和专用端口。
+  remote_cache:
+    cluster_id: cluster16
+    binary: /home/sunjj/.dingo/components/dingo-cache/main/dingo-cache
+    isolated:
+      host: node16
+      listen_ip: 10.220.32.16
+      ports:
+        joint: [51381]  # 客户端与缓存联合测试
+        members: [51386, 51387, 51388]  # 缓存成员测试
+      # 沿用已有缓存的组名前缀、节点 ID 和工作根。新集群填写 work_root，省略 existing。
+      existing:
+        joint:
+          pool: remote-only-test
+          group_prefix: go-auto-tikv-remote-only
+          nodes: {remote-only-slot: /tmp/go-auto-tikv-remote-only-20261118/cache-work}
+        members:
+          group_prefix: go-auto-tikv-member-tests
+          work_root: /tmp/go-auto-tikv-member-tests-20261118
+          node_ids: [slot1, slot2, slot3]

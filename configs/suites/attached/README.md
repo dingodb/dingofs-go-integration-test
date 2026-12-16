@@ -16,7 +16,7 @@
 
 单独复测双端写入用 `--suite integration --case data.disjoint_pwrite`。截断后追加的可见性检查可分别用 `--case data.truncate_append_visibility` 和 `--case data.truncate_append_continuous_visibility`，复用 `integration` 的双端挂载。只查扩展属性用 `--suite integration --tag xattr`。需要完整验收时，使用 `--suite integration --strict-coverage`，去掉筛选参数。
 
-远程缓存读写由 [Managed 16 TiKV](../managed/16-tikv.yaml) 的 `integration` 覆盖，使用 [Managed 环境](../../environments/16-tikv-managed.yaml)。可分别按 `--case cache.remote_read` 和 `--case data.remote_cache_overwrite_visibility` 复测。已有挂载的指标端口和用例适用性由[缓存观测测试夹具](../../../internal/config/testdata/16-tikv-remote-cache-observation.yaml)离线验证。
+远程缓存读写由 [Managed 16 TiKV](../managed/cluster-specific/16-tikv.yaml) 的 `integration` 覆盖，使用 [Managed 环境](../../environments/16-tikv.yaml)。可分别按 `--case cache.remote_read` 和 `--case data.remote_cache_overwrite_visibility` 复测。已有挂载的指标端口和用例适用性由[缓存观测测试夹具](../../../internal/config/testdata/16-tikv-remote-cache-observation.yaml)离线验证。
 
 ## 2. 预检并运行
 

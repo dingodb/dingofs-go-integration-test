@@ -1,0 +1,11 @@
+# 仅执行两个需要节点本地磁盘夹具的容量场景，run 需 --allow-disk-fixture。
+version: 3
+routes:
+  local-disk:
+    controller: node40
+    resources:
+      isolated_pools: [capacity-tests]
+selections:
+  - config: ../suites/managed/distributed-cache/capacity.yaml
+    suites: [privileged-integration]
+    route: local-disk

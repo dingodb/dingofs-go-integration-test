@@ -102,7 +102,7 @@ func TestRemovedScenarioFlagAndMissingSelectionAreRejected(t *testing.T) {
 }
 
 func TestFilesystemControlAuthorizationCLI(t *testing.T) {
-	base := []string{"plan", "--config", "../../configs/suites/managed/filesystem-management.yaml", "--environment", "../../configs/environments/40-dingostore-same-host.yaml", "--suite", "integration"}
+	base := []string{"plan", "--config", "../../configs/suites/managed/filesystem/management.yaml", "--environment", "../../configs/environments/40-dingostore.yaml", "--suite", "integration"}
 	var out bytes.Buffer
 	if code := Main(context.Background(), base, &out, &out); code != 2 || !strings.Contains(out.String(), "requires --allow-filesystem-control") {
 		t.Fatalf("missing gate: %d %s", code, out.String())

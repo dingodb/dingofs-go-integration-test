@@ -18,7 +18,7 @@ func runBatches(ctx context.Context, command string, options runner.Options, std
 		return 2
 	}
 	// Check all batches before the first one can modify the environment.
-	if command == "run" && (options.StrictCoverage || !options.AllowProcessFault || !options.AllowDiskFixture) {
+	if command == "run" {
 		for i, selection := range selections {
 			o := options
 			o.RunFile, o.ConfigPath, o.EnvironmentPath, o.SuiteName = "", selection.Config, selection.Environment, selection.Suite
@@ -30,6 +30,10 @@ func runBatches(ctx context.Context, command string, options runner.Options, std
 			}
 			if !options.AllowDiskFixture && plan.UsesDiskFixture {
 				fmt.Fprintf(stderr, "selection %d requires --allow-disk-fixture\n", i+1)
+				return 2
+			}
+			if plan.RequiresWorker {
+				fmt.Fprintf(stderr, "selection %d requires a node-local worker route in a version 3 run file\n", i+1)
 				return 2
 			}
 			if !options.AllowProcessFault && len(plan.ProcessFaultCases) > 0 {

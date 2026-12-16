@@ -2,6 +2,25 @@
 
 `tools/analyze_scenarios.py` 只读本地 JSON，使用 Python 3 标准库。它保留调度、断言和发布判定的原有行为。以下命令从项目根目录运行。
 
+## 对比两份离线计划
+
+用相同的环境、入口和选项在修改前后各保存一次 JSON。在仓库根目录执行，先保留基线，再修改配置并生成第二份计划。
+
+```bash
+runner=./bin/dingofs-test-runner
+plan_args=(plan --dry-run --strict-coverage --run-file configs/runs/regular.yaml --environment configs/environments/40-dingostore.yaml)
+"$runner" "${plan_args[@]}" > before.json
+# 修改配置后再执行下面两行
+"$runner" "${plan_args[@]}" > after.json
+"$runner" plan diff --before before.json --after after.json
+```
+
+`plan diff` 只读取保存的完整 JSON，支持单 Suite 和 v1、v2、v3 Run。它保留同一场景的执行次数，逐项核对 Case、场景、来源、组、路由和分类，v3 还比较契约与定义摘要。任务集合相同时，`reordered` 标出顺序变化。`schedule_changed` 标出计划公开的批次、并发和授权等差异。`exclusions_changed` 对照 v1、v2 的静态排除项，v3 没有这份排除列表，表中显示 `-`。v3 的批次数按编排选择统计。
+
+对照目录调整前后的计划时，`plan diff` 会把[已知的路径迁移](../configs/suites/managed/README.md#旧入口迁移)单列为 `moved`，JSON 中对应 `moved_configs`。只有两侧文件能一一对应时才按新路径比较，仍逐项核对场景、来源和调度。若同一计划同时包含旧、新文件，则分别比较。
+
+追加 `--format json` 可读出完整差异。成功比较返回 0，输入无效返回 2。比较范围限于离线计划公开的字段，忽略输入路径前缀和配置文件摘要。复测、续跑和发布冻结仍须通过原有摘要校验。需要核实物理资源、文件路径或运行时状态时请另查原始计划及运行证据。
+
 ## 复核多套件重复选择
 
 ```bash
@@ -18,7 +37,7 @@ python3 tools/analyze_scenarios.py duplicates full-plan.json --json > duplicates
 - `retain` 列出应独立执行的额外来源及原因。只重叠部分用例、会话内顺序不同、任一用例有隔离要求、批次间允许并发、涉及特权资源或节点本地执行时，保留原执行。诊断和能力缺口也独立保留。
 - 人工决定是否共用证据前，还应确认独立冒烟的要求、缓存冷热状态、实际客户端与挂载边界。离线计划无法证明运行时初始状态相同。例如 `cache-smoke` 和 `cache-consistency` 下的 `dual.writer-no-cache.reader-shared-remote` 即使用例顺序相同，也要保留 `data.remote_cache_overwrite_visibility` 对共享缓存观测的隔离要求。
 
-在 40 集群全量清单的离线结果中，274 条来源对应 250 个场景。21 个多来源场景共多出 24 条选择，其中 16 条所在会话有隔离要求，2 条允许批次并发，6 条的整组场景或顺序不同。按当前规则全部保留。清单变更后以重新分析的结果为准。
+40 集群全量清单的当前规模见[入口索引](generated/suite-index.md#run)。同一场景在独立冒烟和完整入口中出现时，按以上命令检查各个来源。无法确认隔离、调度和初始状态等价时，保留独立执行。
 
 ## 比较独立运行
 

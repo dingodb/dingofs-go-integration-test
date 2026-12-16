@@ -13,7 +13,7 @@ func noDuplicateKeys(n *yaml.Node) error {
 		for i := 0; i < len(n.Content); i += 2 {
 			k := n.Content[i].Value
 			if seen[k] {
-				return fmt.Errorf("duplicate YAML key %q", k)
+				return fmt.Errorf("duplicate YAML key %q (line %d)", k, n.Content[i].Line)
 			}
 			seen[k] = true
 		}

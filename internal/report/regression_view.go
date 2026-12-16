@@ -48,7 +48,7 @@ func regressionReview(raw []byte) (review, bool) {
 			Indices []int  `json:"task_indices"`
 			Results []struct {
 				Status   Status
-				Executed bool
+				Executed *bool
 				Known    string `json:"known_issue"`
 			}
 		}
@@ -79,18 +79,33 @@ func regressionReview(raw []byte) (review, bool) {
 		}
 		entries[i] = ScenarioEntry{ScenarioID: t.ScenarioID, Case: t.Case, Profile: t.Profile, Group: t.Group, Verdict: t.Verdict, First: Status(t.First), Last: Status(t.Last), Known: t.Known, Observation: obs, Executed: t.Executed}
 		indices[t.Batch] = append(indices[t.Batch], i)
-		v.Tasks = append(v.Tasks, reviewTask{ScenarioID: t.ScenarioID, Source: t.Source, ID: t.Case, Profile: t.Profile, First: t.First, Last: t.Last, Detail: t.Reason, Status: t.Verdict, Suite: doc.Plan.Batches[t.Batch-1].Suite, Group: t.Group, Batch: t.Batch, Known: t.Known})
+		v.Tasks = append(v.Tasks, reviewTask{
+			ScenarioID: t.ScenarioID, Source: t.Source, ID: t.Case, Profile: t.Profile, First: t.First, Last: t.Last,
+			Detail: t.Reason, Status: t.Verdict, Suite: batch.Suite, Group: t.Group, Batch: t.Batch, Known: t.Known,
+			Starts: []portalStart{},
+		})
 	}
+	// Some old aggregates recorded statuses without marking which tasks
+	// actually started. Keep their trajectory and use nil for incomplete
+	// evidence. An empty array means no start, e.g. preflight blocking.
+	order := 0
 	for _, a := range doc.Attempts {
 		for i, result := range a.Results {
 			if i >= len(a.Indices) || a.Indices[i] < 0 || a.Indices[i] >= len(indices[a.Batch]) {
 				return review{}, false
 			}
 			idx := indices[a.Batch][a.Indices[i]]
-			if result.Executed {
-				entries[idx].Started(a.Kind)
-			}
 			t := &v.Tasks[idx]
+			if result.Executed == nil || result.Status == "" {
+				t.Starts = nil
+			}
+			if result.Executed != nil && *result.Executed {
+				entries[idx].Started(a.Kind)
+				order++
+				if t.Starts != nil {
+					t.Starts = append(t.Starts, portalStart{Order: order, Kind: a.Kind, Status: result.Status, Run: a.Run})
+				}
+			}
 			if t.Attempts != "" {
 				t.Attempts += " → "
 			}
@@ -101,8 +116,34 @@ func regressionReview(raw []byte) (review, bool) {
 			}
 		}
 	}
+	for i, task := range doc.Tasks {
+		requiresStart := task.Executed || task.Verdict == Pass || task.Verdict == Fail || task.Verdict == Observed
+		if requiresStart && len(v.Tasks[i].Starts) == 0 {
+			v.Tasks[i].Starts = nil
+		}
+	}
 	v.Scenarios = SummarizeScenarios(entries)
 	return v, true
+}
+
+// Task indices belong to the plan. A retried subset can have different
+// positions in its child report, so match that report independently.
+func (t *reviewTask) child(r *portalRun, plan string, status Status) *portalTask {
+	if r == nil || r.S.ExecutionID != plan || r.S.Batch != t.Batch {
+		return nil
+	}
+	var match *portalTask
+	for i := range r.Tasks {
+		c := &r.Tasks[i]
+		if (t.ScenarioID != "" && t.ScenarioID != c.ScenarioID) || t.Group != c.Group || t.ID != c.ID || t.Profile != c.Profile || status != c.Status {
+			continue
+		}
+		if match != nil {
+			return nil
+		}
+		match = c
+	}
+	return match
 }
 
 func (h *History) bindRegressions() {
@@ -131,20 +172,21 @@ func (h *History) bindRegressions() {
 		missing := 0
 		for j := range v.Tasks {
 			t := &v.Tasks[j]
+			for k := range t.Starts {
+				start := &t.Starts[k]
+				r := runs[start.Run]
+				child := t.child(r, v.Name, start.Status)
+				if child == nil || !child.Started || (r.S.AttemptKind != "" && r.S.AttemptKind != start.Kind) {
+					start.Run = ""
+					continue
+				}
+				start.Number = child.Number
+			}
 			if t.Run == "" {
 				continue
 			}
-			r := runs[t.Run]
-			if r != nil && r.S.ExecutionID == v.Name && r.S.Batch == t.Batch {
-				for _, c := range r.Tasks {
-					if (t.ScenarioID == "" || t.ScenarioID == c.ScenarioID) && t.Group == c.Group && t.ID == c.ID && t.Profile == c.Profile && t.Status == c.Status {
-						if t.Number != 0 {
-							t.Number = 0
-							break
-						}
-						t.Number = c.Number
-					}
-				}
+			if c := t.child(runs[t.Run], v.Name, t.Status); c != nil {
+				t.Number = c.Number
 			}
 			if t.Number == 0 {
 				missing++

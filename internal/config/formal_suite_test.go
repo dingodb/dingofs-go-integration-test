@@ -11,10 +11,10 @@ import (
 
 func migratedSuitePath(path string) string {
 	if strings.Contains(path, "/suites/40-single-client-modes.yaml") {
-		return strings.Replace(path, "/suites/40-single-client-modes.yaml", "/suites/managed/client-cache.yaml", 1)
+		return strings.Replace(path, "/suites/40-single-client-modes.yaml", "/suites/managed/client/cache.yaml", 1)
 	}
 	if strings.Contains(path, "/suites/40-strict-cto.yaml") {
-		return strings.Replace(path, "/suites/40-strict-cto.yaml", "/suites/managed/consistency.yaml", 1)
+		return strings.Replace(path, "/suites/40-strict-cto.yaml", "/suites/managed/client/consistency.yaml", 1)
 	}
 	if strings.Contains(path, "/suites/40-") {
 		return strings.Replace(path, "/suites/40-", "/suites/managed/", 1)
@@ -70,11 +70,11 @@ func TestFormalSuitesRequireExplicitEnvironment(t *testing.T) {
 	}
 	// New files join the validation loop without replacing a reviewed suite.
 	for _, name := range []string{
-		"attached/16-tikv.yaml", "managed/16-tikv.yaml",
-		"managed/cache-capacity.yaml", "managed/cache-integration.yaml",
-		"managed/cache-member.yaml", "managed/client-cache.yaml",
-		"managed/consistency.yaml", "managed/filesystem-management.yaml",
-		"managed/filesystem.yaml", "managed/recovery.yaml",
+		"attached/16-tikv.yaml", "managed/cluster-specific/16-tikv.yaml",
+		"managed/distributed-cache/capacity.yaml", "managed/distributed-cache/integration.yaml",
+		"managed/distributed-cache/member.yaml", "managed/client/cache.yaml",
+		"managed/client/consistency.yaml", "managed/filesystem/management.yaml",
+		"managed/filesystem/basic-operations.yaml", "managed/client/recovery.yaml",
 	} {
 		if !slices.Contains(files, filepath.Join("../../configs/suites", name)) {
 			t.Errorf("missing reviewed suite file %s", name)
@@ -94,7 +94,11 @@ func TestFormalSuitesRequireExplicitEnvironment(t *testing.T) {
 
 func TestFormalSuiteInventoryIgnoresHiddenFiles(t *testing.T) {
 	root := t.TempDir()
-	for _, name := range []string{"managed/latest.yaml", "managed/.old.yaml", ".archive/old.yaml", "managed/.archive/old.yaml", ".archive/2026-12-14/managed/old.yaml"} {
+	for _, name := range []string{
+		"attached/latest.yaml", "managed/latest.yaml", "managed/client/latest.yaml", "managed/filesystem/latest.yaml",
+		"managed/.old.yaml", ".archive/old.yaml", "managed/.archive/old.yaml", ".archive/2026-12-14/managed/old.yaml",
+		"managed/client/.hidden.yaml", "managed/client/.archive/old.yaml", "managed/client/extra/ignored.yaml",
+	} {
 		path := filepath.Join(root, "configs", "suites", name)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)
@@ -104,7 +108,11 @@ func TestFormalSuiteInventoryIgnoresHiddenFiles(t *testing.T) {
 		}
 	}
 	files, err := FormalSuiteFiles(root)
-	if err != nil || len(files) != 1 || filepath.Base(files[0]) != "latest.yaml" {
+	want := []string{"attached/latest.yaml", "managed/client/latest.yaml", "managed/filesystem/latest.yaml", "managed/latest.yaml"}
+	for i, name := range want {
+		want[i] = filepath.Join(root, "configs/suites", name)
+	}
+	if err != nil || !slices.Equal(files, want) {
 		t.Fatalf("files=%v err=%v", files, err)
 	}
 }
@@ -112,7 +120,7 @@ func TestFormalSuiteInventoryIgnoresHiddenFiles(t *testing.T) {
 func TestConsolidatedFileToolsSelections(t *testing.T) {
 	rsync := []string{"metadata.rsync_incremental", "metadata.rsync_small_file_dataset"}
 	tar := []string{"metadata.tar_backup_restore"}
-	cfg, err := loadFormalSuite("../../configs/suites/managed/filesystem.yaml", "tools")
+	cfg, err := loadFormalSuite("../../configs/suites/managed/filesystem/basic-operations.yaml", "tools")
 	if err != nil {
 		t.Fatal(err)
 	}

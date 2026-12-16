@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"encoding/json"
-	"path/filepath"
 	"strings"
 )
 
@@ -67,7 +66,10 @@ func TestTikvSuiteMigrationCoverage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, mode := range []string{"attached", "managed"} {
-		path := filepath.Join("../../configs/suites", mode, "16-tikv.yaml")
+		path := attached16Suite
+		if mode == "managed" {
+			path = managed16Suite
+		}
 		list, err := ListFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -120,7 +122,7 @@ func TestAttached16CrossNodeSuiteUsesFinalTenSecondBoundary(t *testing.T) {
 
 		}
 	}
-	managed, err := loadFormalSuite("../../configs/suites/managed/consistency.yaml", "close-to-open")
+	managed, err := loadFormalSuite("../../configs/suites/managed/client/consistency.yaml", "close-to-open")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,8 @@ trigger: manual
 filesystem: example-fs
 storage: example-storage
 components:
+  # 有统一发布记录时，取消下一行注释并填入本次集群的发布版本。
+  # cluster: main-1c98d6ee1
   client: example-client-build
   mds: example-mds-build
   cache: example-cache-build

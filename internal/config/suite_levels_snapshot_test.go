@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"dingofs-test/internal/environment"
 )
 
 // The same task could be selected by both a subset suite and its parent.
@@ -38,6 +40,13 @@ func checkSuiteLevels(t *testing.T) {
 				for _, b := range domainBatches(cfg) {
 					if b.Profile == "layered" {
 						b.Profile = "local-remote-cache"
+					}
+					// The old standalone member-lifecycle selection has no client
+					// inventory. Its merged successor inherits unused client defaults
+					// from sibling groups. Keep all cache resources and bindings.
+					if b.Profile == "cache-members" && len(b.Clients) == 0 && b.FilesystemLifecycle == nil {
+						b.Filesystem, b.ClientBinary, b.WorkRoot = "", "", ""
+						b.Lifecycle = environment.LifecycleSpec{}
 					}
 					ids := b.Cases
 					b.ID, b.Cases, b.Required, b.Excluded = "", nil, nil, nil

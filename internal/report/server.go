@@ -219,7 +219,7 @@ func siteStamp(dir string) (string, error) {
 			return filepath.SkipDir
 		}
 		switch n := d.Name(); {
-		case n == "report.json", n == "manifest.json", n == "tasks.csv", n == "case-summary.csv", workerFile.MatchString(n):
+		case n == "report.json", n == "manifest.json", n == "tasks.csv", n == "case-summary.csv", n == "attempts.csv", workerFile.MatchString(n):
 			info, err := d.Info()
 			if err != nil {
 				return err

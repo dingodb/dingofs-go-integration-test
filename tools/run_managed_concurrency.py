@@ -42,9 +42,9 @@ def selection(target, output):
         path = snapshot(config_root / "runs/regular.yaml", "runs")
         manifest = yaml.safe_load(path.read_text())
     else:
-        path = snapshot(config_root / "suites/managed/consistency.yaml", "suites/managed")
+        path = snapshot(config_root / "suites/managed/client/consistency.yaml", "suites/managed")
         run = yaml.safe_load(path.read_text())["run"]
-        manifest = {"version": 1, "selections": [{"config": "../suites/managed/consistency.yaml", "suite": "integration"}],
+        manifest = {"version": 1, "selections": [{"config": "../suites/managed/client/consistency.yaml", "suite": "integration"}],
                     "run": {"type": "integration", "seed": run["seed"], "timeout": run["timeout"]}}
     for item in manifest["selections"]:
         source = (config_root / "runs" / item["config"]).resolve(strict=True)
@@ -142,8 +142,11 @@ def overlap_seconds(groups, target):
         if duration <= 0:
             continue
         a, b = left["scheduling"], right["scheduling"]
+        a_keys, b_keys = set(a.get("resource_claims", ())), set(b.get("resource_claims", ()))
         if (a.get("exclusive_reasons") or b.get("exclusive_reasons")
-                or set(a.get("resource_claims", ())).intersection(b.get("resource_claims", ()))):
+                or a_keys & b_keys
+                or a_keys.intersection(b.get("shared_resource_claims", ()))
+                or b_keys.intersection(a.get("shared_resource_claims", ()))):
             raise ValueError("overlap with an exclusive or shared resource")
         if target in (left["GroupID"], right["GroupID"]):
             overlap += duration
@@ -249,7 +252,7 @@ def verify(report, plan):
                 or counts["ready_mounts"] != mounts or counts["started_processes"] != mounts
                 or restarts[key] > g["RestartCount"] or (not failed and restarts[key] != g["RestartCount"])):
             raise ValueError(f"unbalanced client lifecycle for {key}")
-        for field in ("resource_claims", "exclusive_reasons"):
+        for field in ("resource_claims", "shared_resource_claims", "exclusive_reasons"):
             if sorted(g["scheduling"].get(field, [])) != sorted(resources[key].get(field, [])):
                 raise ValueError(f"scheduling changed for {key}")
         lifecycle[key] = (g["RestartCount"], counts)

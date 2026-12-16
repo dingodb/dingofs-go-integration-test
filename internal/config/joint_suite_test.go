@@ -10,7 +10,7 @@ import (
 )
 
 func TestJointNormalRejectsUnownedOrUnreadyCache(t *testing.T) {
-	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/cache-integration.yaml", "integration--single.isolated-remote.fill-on-write--cache.joint_remote_fill_write_read", "", "../../configs/environments/40-dingostore.yaml")
+	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/distributed-cache/integration.yaml", "integration--single.isolated-remote.fill-on-write--cache.joint_remote_fill_write_read", "", "../../configs/environments/40-dingostore.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestJointNormalRejectsUnownedOrUnreadyCache(t *testing.T) {
 }
 
 func TestJointNormalTenSelected(t *testing.T) {
-	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/cache-integration.yaml", "", "integration", "../../configs/environments/40-dingostore.yaml")
+	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/distributed-cache/integration.yaml", "", "integration", "../../configs/environments/40-dingostore.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

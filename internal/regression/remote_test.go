@@ -45,6 +45,13 @@ func TestMain(m *testing.M) {
 // Exercise both real locks and worker IPC while replacing SSH and the Dingo
 // metadata CLI with local fixtures. The client intentionally does not exist.
 func TestWorkerRoundTripAndDroppedResponse(t *testing.T) {
+	t.Run("legacy", func(t *testing.T) { checkWorkerRoundTrip(t, 1) })
+	t.Run("common-inventory", func(t *testing.T) { checkWorkerRoundTrip(t, 2) })
+	t.Run("v3", func(t *testing.T) { checkWorkerRoundTrip(t, 3) })
+}
+
+func checkWorkerRoundTrip(t *testing.T, version int) {
+	common := version >= 2
 	profiles, err := os.ReadFile("../../configs/profiles/clients/local.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -90,14 +97,18 @@ printf 'READY\n%s\n' "$RUNNER_FIXTURE"
 echo '[{"fs_name":"fixture"}]'
 `)
 	write("profiles/local.yaml", string(profiles))
+	route := fmt.Sprintf("{controller: node, environment: ../worker.yaml, work_root: %s/node}", dir)
+	if common {
+		route = "{controller: node, resources: {clients: [client1]}}"
+	}
 	write("runs/full.yaml", fmt.Sprintf(`version: 3
 routes:
-  worker: {controller: node, environment: ../worker.yaml, work_root: %s/node}
+  worker: %s
 selections:
   - config: ../suite.yaml
     suites: [smoke]
     route: worker
-`, dir))
+`, route))
 	write("suite.yaml", `version: 4
 profile_files: [profiles/local.yaml]
 environment_profiles:
@@ -128,8 +139,24 @@ run: {timeout: 15s}
     instances:
       client1: {}
 `, dir)
-	write("worker.yaml", inventory)
-	write("main.yaml", strings.Replace(inventory, "  clients:", "  hosts: {node: {address: test@worker.invalid}}\n  clients:", 1))
+	main := strings.Replace(inventory, "  clients:", "  hosts: {node: {address: test@worker.invalid}}\n  clients:", 1)
+	if common {
+		main = "version: 2\n" + strings.Replace(main, "  mode: managed\n", fmt.Sprintf("  workers: {node: {work_root: %[1]s/node, dingo_binary: %[1]s/dingo}}\n", dir), 1)
+		main = strings.Replace(main, "    instances:\n      client1: {}", "    managed_hosts: [node]", 1)
+	} else {
+		write("worker.yaml", inventory)
+	}
+	if version == 3 {
+		main = strings.Split(main, "  clients:")[0] + fmt.Sprintf(`  managed:
+    hosts: [node]
+    binary: %[1]s/missing-client
+    base_config: %[1]s/base.conf
+    work_root: %[1]s/work
+    port_range: [12000,12100]
+`, dir)
+		main = strings.Replace(main, "version: 2", "version: 3", 1)
+	}
+	write("main.yaml", main)
 	run := func(id string) State {
 		t.Helper()
 		var log bytes.Buffer

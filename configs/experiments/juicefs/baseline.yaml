@@ -1,0 +1,17 @@
+# 双端 14 个场景和单端分层缓存对照。真实执行会管理挂载并清理测试客户端的独立缓存。
+# 缓存成员停机、受控崩溃均留给隔离的故障套件。
+version: 1
+selections:
+  - config: pilot.yaml
+    suite: visibility
+  - config: pilot.yaml
+    suite: integrity
+  - config: pilot.yaml
+    suite: recovery
+  - config: ../../suites/managed/client/cache.yaml
+    suite: local-remote-cache
+run:
+  type: integration
+  seed: 1
+  timeout: 120m
+  group_jobs: 1

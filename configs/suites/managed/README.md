@@ -1,26 +1,28 @@
 # Managed 测试入口
 
-40 集群全量执行见[全量回归与断点续跑](../../../docs/full-regression.md)。日常回归直接选 [regular.yaml](../../runs/regular.yaml)。定位单项问题时，先按下表选文件，再用 `--suite` 选择测试范围。`integration` 只执行该文件的常规集成项。要看所有可选项，可用 `suites list --describe`。
+先选功能域，再选文件和 Suite。跨领域执行直接选 [Run](../../runs/README.md)，例如[日常回归](../../runs/regular.yaml)或[全量回归](../../runs/full.yaml)。每个入口的参考环境、任务数和授权见[生成索引](../../../docs/generated/suite-index.md#suite)。
 
-| 想验证什么 | 配置文件 | 建议选择 |
+| 功能域 | 文件 | 选择依据 |
 | --- | --- | --- |
-| 读写、目录、链接和扩展属性 | [filesystem.yaml](filesystem.yaml) | `integration` 测基础功能，`continuous` 测连续截断追加。`tools` 需要 rsync 和 tar，复测一项用 `--case` |
-| 单个客户端如何读写缓存 | [client-cache.yaml](client-cache.yaml) | `integration` 遍历 11 种常规配置。`local-remote-cache` 验证本地与远程读路径，会清理自管客户端的本地缓存 |
-| 写端发布后，其他客户端读到了什么 | [consistency.yaml](consistency.yaml) | 双端用 `integration`，一写两读用 `multi-reader`。其他组合见下表 |
-| 重启、积压或中断后数据是否完整 | [recovery.yaml](recovery.yaml) | `integration` 验证常规写回，限速积压选 `writeback-limited`。已同步数据的进程中断选 `fault`，未同步写观察选 `diagnostics` |
-| 客户端与临时缓存组的联动 | [cache-integration.yaml](cache-integration.yaml) | `integration` 测读写与版本更新，`node-read` 看节点指标，`isolated-clients` 对照临时组下的客户端组合，`remote-metadata` 看元数据。中断专项选 `fault` 或 `writeback-recovery` |
-| 缓存成员创建、上下线和回收 | [cache-member.yaml](cache-member.yaml) | `integration` 只管理专用缓存成员，无需挂载客户端 |
-| 缓存容量和磁盘水位 | [cache-capacity.yaml](cache-capacity.yaml) | `integration` 测多目录和容量比例。`privileged-integration` 运行时须显式传入 `--allow-disk-fixture`，需要特权磁盘夹具 |
-| 子目录挂载、配额及目录统计 | [filesystem-management.yaml](filesystem-management.yaml) | `integration` 用同机拓扑和专用文件系统，单测目录统计选 `accounting` |
-| 16 TiKV 专用资源 | [16-tikv.yaml](16-tikv.yaml) | 搭配 [16-tikv-managed.yaml](../../environments/16-tikv-managed.yaml)。连同已有挂载一起回归用 [16-tikv-regression.yaml](../../runs/16-tikv-regression.yaml) |
+| 文件系统 `filesystem` | [basic-operations.yaml](filesystem/basic-operations.yaml) | 验证基础 I/O、inode、目录、链接和扩展属性。`continuous` 测连续截断追加，`tools` 测 rsync 和 tar |
+| | [management.yaml](filesystem/management.yaml) | 验证子目录挂载、配额、目录统计、预热和回收站。仅测目录统计用 `accounting` |
+| 客户端 `client` | [cache.yaml](client/cache.yaml) | 验证客户端缓存策略，`local-remote-cache` 单独核对本地和远程命中路径 |
+| | [consistency.yaml](client/consistency.yaml) | 验证写端发布后其他客户端看到的数据和元数据，含一写两读、关闭重开和缓存对照 |
+| | [recovery.yaml](client/recovery.yaml) | 验证正常重启、限速积压和客户端崩溃后的恢复。`fault` 测已同步数据，`diagnostics` 只观察未同步写 |
+| 分布式缓存 `distributed-cache` | [integration.yaml](distributed-cache/integration.yaml) | 验证客户端和临时缓存组的交互，包括节点命中、元数据、成员中断及写回恢复 |
+| | [member.yaml](distributed-cache/member.yaml) | 验证成员创建、上下线、权重和回收，无需客户端挂载 |
+| | [capacity.yaml](distributed-cache/capacity.yaml) | 验证多目录、容量比例和磁盘水位。复用布局时在对应的 `cases` 下追加用例 ID。新增布局改[磁盘预设](../../profiles/topologies/cache-capacity.yaml)。`privileged-integration` 需要特权磁盘夹具 |
+| 集群专属 `cluster-specific` | [16-tikv.yaml](cluster-specific/16-tikv.yaml) | 保留 16 TiKV 的动态资源组合。两种资源模式连跑用 [16-tikv-regression.yaml](../../runs/16-tikv-regression.yaml) |
 
-同一类功能的不同缓存组合由 Profile 描述。跨领域回归由 [Run 清单](../../runs/README.md)组合。管理、进程故障和磁盘夹具分别有独立的资源条件，执行前请查看 YAML 文件头和离线计划。实际中断进程需要 `--allow-process-fault`，文件系统控制需要 `--allow-filesystem-control`。
+**新增用例按核心断言归类。** 例如 `cache.remote_read` 在 `client/cache.yaml` 中使用已有共享组，在 `distributed-cache/integration.yaml` 中验证独立创建的缓存组。只调整客户端参数或角色搭配时改 [Profile](../../profiles/README.md)，机器和资源库存放在[环境清单](../../environments/README.md)。新增集群优先复用通用 Suite 和 Run。
 
-**配额限制**　当前项目适配的 `dingo quota` 只接受整数 GiB，而容量边界用例需要 4–8 KiB。因此 `filesystem-management.yaml` 的 `integration` 在严格预演中会报不支持。目录统计可单独选择 `accounting`。
+[日常回归](../../runs/regular.yaml) 还选入 `filesystem/basic-operations#regression` 和 `client/consistency#regression`，保留曾经失败的并发读写、tar 和目录树改名组合。变更时检查父入口和日常清单。
+
+**资源与权限**　实际中断进程需要 `--allow-process-fault`，文件系统控制需要 `--allow-filesystem-control`，磁盘夹具需要 `--allow-disk-fixture`。当前适配的 `dingo quota` 只接受整数 GiB，容量边界用例需要 4–8 KiB，`filesystem/management.yaml` 的 `integration` 在严格预演中仍会报不支持。
 
 ## 怎么选一致性测试
 
-| 目标 | `consistency.yaml` 中的 Suite |
+| 目标 | `client/consistency.yaml` 中的 Suite |
 | --- | --- |
 | 两端不使用数据读缓存，检查改名、同步写及基础可见性 | `smoke` 运行 2 项，`integration` 加入读端参数对照，共 26 项 |
 | 一次发布后两个读端分别读取 | `multi-reader` |
@@ -32,11 +34,15 @@
 
 ## 离线预览
 
-在仓库根目录执行。第一条查看可选项，第二条预演双端基础回归，第三条预演完整缓存一致性回归。三条命令都不会操作集群。
+在仓库根目录按目录查找入口、查看单文件声明，再离线预演所选范围。以下命令不会操作集群。
 
 ```bash
 runner=./bin/dingofs-test-runner
-config=configs/suites/managed/consistency.yaml
+"$runner" suites list --domain filesystem
+"$runner" suites list --domain client
+"$runner" suites list --domain distributed-cache
+"$runner" suites list --domain cluster-specific
+config=configs/suites/managed/client/consistency.yaml
 env_file=configs/environments/40-dingostore.yaml
 "$runner" suites list --describe --config "$config"
 "$runner" plan --dry-run --strict-coverage --config "$config" --suite integration --environment "$env_file"
@@ -45,20 +51,40 @@ env_file=configs/environments/40-dingostore.yaml
 
 ## 旧入口迁移
 
-**注意 `recovery.yaml` 的执行范围变化。** 旧脚本要验证进程崩溃，请改用 `--suite fault`。当前 `--suite integration` 运行三个普通写回恢复任务，不会主动中断写端进程。
+路径相对于 `configs/suites/managed/`。本次只调整目录、文件名和相对引用，所有 Suite 名保持不变。脚本中的 `--config` 和外部 Run 的 `config` 请按表更新。
+
+| 迁移前 | 当前路径 |
+| --- | --- |
+| `filesystem.yaml`、`filesystem/semantics.yaml` | [filesystem/basic-operations.yaml](filesystem/basic-operations.yaml) |
+| `filesystem-management.yaml` | [filesystem/management.yaml](filesystem/management.yaml) |
+| `client-cache.yaml` | [client/cache.yaml](client/cache.yaml) |
+| `consistency.yaml` | [client/consistency.yaml](client/consistency.yaml) |
+| `recovery.yaml` | [client/recovery.yaml](client/recovery.yaml) |
+| `cache-integration.yaml` | [distributed-cache/integration.yaml](distributed-cache/integration.yaml) |
+| `cache-member.yaml` | [distributed-cache/member.yaml](distributed-cache/member.yaml) |
+| `cache-capacity.yaml` | [distributed-cache/capacity.yaml](distributed-cache/capacity.yaml) |
+| `16-tikv.yaml` | [cluster-specific/16-tikv.yaml](cluster-specific/16-tikv.yaml) |
+
+`suites list --domain` 支持目录名、新旧文件名去掉扩展名后的查询。`filesystem` 覆盖两份文件，只查基本操作时传 `basic-operations`，旧查询 `semantics` 仍可用。`16-tikv` 仍可查两种资源模式。
+
+[`plan diff`](../../../docs/scenario-analysis.md#对比两份离线计划)能标出新旧路径的对应关系。历史报告保留原始来源。恢复旧任务时，使用当时的 Runner、清单及配置快照。路径会影响批次标识及[发布矩阵摘要](../../../docs/regression-quality.md)，查询兼容不改变执行和续跑校验。
+
+### 更早的 Suite 名称调整
+
+**注意 `client/recovery.yaml` 的执行范围变化。** 旧脚本要验证进程崩溃，请改用 `--suite fault`。当前 `--suite integration` 运行三个普通写回恢复任务，不会主动中断写端进程。
 
 | 文件 | 旧 Suite | 当前用法 |
 | --- | --- | --- |
-| `recovery.yaml` | `writeback` | `--suite integration` |
-| `recovery.yaml` | `integration` | `--suite fault`，包含四项 fsync 和一项 fdatasync |
-| `recovery.yaml` | `recovery` | `--suite fault --case data.fsync_crash_recovery` |
-| `recovery.yaml` | `fdatasync` | `--suite fault --case data.fdatasync_open_crash_recovery` |
-| `client-cache.yaml` | `layered` | `--suite local-remote-cache`，同名环境组合也已改名 |
-| `consistency.yaml` | `reopen` | `--suite close-to-open --case data.overwrite_reopen_visibility` |
-| `consistency.yaml` | `metadata-writeback`、`metadata-remote` | 选择 `metadata-cache`，按上表用 `--case` 复测 |
-| `filesystem.yaml` | `rsync`、`tar` | `--suite tools --tag rsync` 选两项，`--suite tools --tag tar` 选一项 |
-| `cache-capacity.yaml` | `full` | 分开运行 `integration` 和 `privileged-integration`，后者需要特权磁盘夹具 |
-| `16-tikv.yaml` | `remote-cache`、`client-cache`、`member-lifecycle`、`client-topology` | 完整回归用 `integration`，选特定资源加 `--environment-profile`，例如 `cache-members` 或 `three-clients` |
+| `client/recovery.yaml` | `writeback` | `--suite integration` |
+| `client/recovery.yaml` | `integration` | `--suite fault`，包含四项 fsync 和一项 fdatasync |
+| `client/recovery.yaml` | `recovery` | `--suite fault --case data.fsync_crash_recovery` |
+| `client/recovery.yaml` | `fdatasync` | `--suite fault --case data.fdatasync_open_crash_recovery` |
+| `client/cache.yaml` | `layered` | `--suite local-remote-cache`，同名环境组合也已改名 |
+| `client/consistency.yaml` | `reopen` | `--suite close-to-open --case data.overwrite_reopen_visibility` |
+| `client/consistency.yaml` | `metadata-writeback`、`metadata-remote` | 选择 `metadata-cache`，按上表用 `--case` 复测 |
+| `filesystem/basic-operations.yaml` | `rsync`、`tar` | `--suite tools --tag rsync` 选两项，`--suite tools --tag tar` 选一项 |
+| `distributed-cache/capacity.yaml` | `full` | 分开运行 `integration` 和 `privileged-integration`，后者需要特权磁盘夹具 |
+| `cluster-specific/16-tikv.yaml` | `remote-cache`、`client-cache`、`member-lifecycle`、`client-topology` | 完整回归用 `integration`，选特定资源加 `--environment-profile`，例如 `cache-members` 或 `three-clients` |
 
 带筛选参数的复测只代表部分覆盖，不能与 `--strict-coverage` 同用。完整验收请选择未筛选的 Suite 或 Run 清单。
 
@@ -68,21 +94,21 @@ env_file=configs/environments/40-dingostore.yaml
 
 | 旧文件 | 新文件与选择方式 |
 | --- | --- |
-| `inode-metadata-io` | `filesystem` 的 `integration` |
-| `file-tools` | `filesystem` 的 `tools`，按用例筛选 rsync 和 tar |
-| `single-client-cache-modes` | `client-cache` 的 `integration` |
-| `cache-path-validation` | 原 `layered` 改为 `client-cache` 的 `local-remote-cache`，`metadata-single` 在 `consistency` |
-| `cross-client-consistency` | `consistency` 的 `smoke`、`integration` |
-| `multi-reader-visibility` | `consistency` 的 `multi-reader` |
-| `strict-close-to-open` | `consistency` 的 `close-to-open`，包含原 `reopen` |
-| `cache-isolation` | `consistency` 的 `metadata-cache`，按上表用 `--case` 选择写回或远程 |
-| `cache-consistency` | `smoke` 改用 `consistency` 的 `cache-smoke`。完整 `integration` 改用 `--run-file configs/runs/cache-consistency.yaml`，含 37 项缓存一致性和 3 项常规写回恢复 |
-| `crash-boundaries` | `recovery` 的 `fault` 覆盖同步写，`diagnostics` 覆盖未同步写 |
-| `cache-observation-regression` | `--run-file configs/runs/cache-observation-regression.yaml`，含 `recovery` 的 `writeback-limited` 和 `cache-integration` 的 `remote-metadata` |
-| `cache-client-lifecycle` | `cache-integration` |
-| `cache-member-lifecycle` | `cache-member` |
-| `cache-capacity-topology` | `cache-capacity` |
-| `filesystem-features` | `filesystem-management` |
+| `inode-metadata-io` | `filesystem/basic-operations` 的 `integration` |
+| `file-tools` | `filesystem/basic-operations` 的 `tools`，按用例筛选 rsync 和 tar |
+| `single-client-cache-modes` | `client/cache` 的 `integration` |
+| `cache-path-validation` | 原 `layered` 改为 `client/cache` 的 `local-remote-cache`，`metadata-single` 在 `client/consistency` |
+| `cross-client-consistency` | `client/consistency` 的 `smoke`、`integration` |
+| `multi-reader-visibility` | `client/consistency` 的 `multi-reader` |
+| `strict-close-to-open` | `client/consistency` 的 `close-to-open`，包含原 `reopen` |
+| `cache-isolation` | `client/consistency` 的 `metadata-cache`，按上表用 `--case` 选择写回或远程 |
+| `cache-consistency` | `smoke` 改用 `client/consistency` 的 `cache-smoke`。完整 `integration` 改用 `--run-file configs/runs/cache-consistency.yaml`，含 37 项缓存一致性和 3 项常规写回恢复 |
+| `crash-boundaries` | `client/recovery` 的 `fault` 覆盖同步写，`diagnostics` 覆盖未同步写 |
+| `cache-observation-regression` | `--run-file configs/runs/cache-observation-regression.yaml`，含 `client/recovery` 的 `writeback-limited` 和 `distributed-cache/integration` 的 `remote-metadata` |
+| `cache-client-lifecycle` | `distributed-cache/integration` |
+| `cache-member-lifecycle` | `distributed-cache/member` |
+| `cache-capacity-topology` | `distributed-cache/capacity` |
+| `filesystem-features` | `filesystem/management` |
 | `16-tikv` | 保留 `smoke` 和 `integration`，通过 `--case` 或 `--environment-profile` 复测 |
 
 使用 `--run-file` 时省略 `--config` 和 `--suite`。上述两份跨领域清单仍需传入 `--environment`。完整用例、批次与客户端参数对应关系可查[自动生成的覆盖清单](../../../docs/generated/suite-coverage.md)。

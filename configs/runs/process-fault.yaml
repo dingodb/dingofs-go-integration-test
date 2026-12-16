@@ -2,9 +2,9 @@
 # 使用 --environment 指定环境，实际执行需要 --allow-process-fault。
 version: 1
 selections:
-  - config: ../suites/managed/recovery.yaml
+  - config: ../suites/managed/client/recovery.yaml
     suite: fault
-  - config: ../suites/managed/cache-integration.yaml
+  - config: ../suites/managed/distributed-cache/integration.yaml
     suite: fault
 run:
   type: fault

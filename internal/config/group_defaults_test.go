@@ -89,9 +89,9 @@ func TestGroupResourceDefaultsRejectAmbiguity(t *testing.T) {
 }
 
 func TestGroupResourceDefaultsMigratedSuitesEquivalent(t *testing.T) {
-	for _, path := range []string{"../../configs/suites/managed/cache-integration.yaml", "../../configs/ci/client-cache-integration.yaml"} {
+	for _, path := range []string{"../../configs/suites/managed/distributed-cache/integration.yaml", "../../configs/ci/client-cache-integration.yaml"} {
 		suite := "full"
-		if filepath.Base(path) == "cache-integration.yaml" {
+		if filepath.Base(path) == "integration.yaml" {
 			suite = "integration"
 		}
 		got, err := LoadSelectionEnvironmentFile(path, "", suite, "../../configs/environments/40-dingostore.yaml")
@@ -99,7 +99,7 @@ func TestGroupResourceDefaultsMigratedSuitesEquivalent(t *testing.T) {
 			t.Fatal(err)
 		}
 		old := "testdata/resource-defaults/" + filepath.Base(path)
-		if filepath.Base(path) == "cache-integration.yaml" {
+		if filepath.Base(path) == "integration.yaml" {
 			old = "testdata/resource-defaults/cache-client-lifecycle-10.yaml"
 		}
 		raw, err := os.ReadFile(old)

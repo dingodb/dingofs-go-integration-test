@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>DingoFS · 异常复核示例</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#132c42;--muted:#51687d;--line:#dce5eb;--soft:#f2f6f9;--accent:#006c70;--teal:#00595d;--FAIL:#ae332e;--INCONCLUSIVE:#875006;--BLOCKED:#5c588d}
+body{margin:0;background:var(--soft);color:var(--ink);font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main,header>div{width:min(1370px,94vw);margin:auto}
+header{background:#102c40;color:white}
+header>div,.bar,.toprow,.legend,.meta,.facts,.ctx,.bottom,.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header>div{min-height:57px;padding:11px 0}
+header strong{font-size:19px;letter-spacing:.4px}
+header span{font-size:13px;color:#c7dbe8}
+.right{margin-left:auto}
+.mark{display:grid;grid-template-columns:11px 11px;gap:3px;transform:rotate(0)}
+.mark i{width:11px;height:11px;border-radius:2px;background:#78e0c9}.mark i:last-child{background:#e2f5f4}.mark i:nth-child(3){opacity:.55}
+.bar{margin:22px 0 15px;justify-content:space-between}
+h1,h2,h3,p{margin:0}h1{font-size:24px;letter-spacing:-.6px}h2{font-size:23px;line-height:1.4;margin:10px 0 4px}h3{font-size:15px;margin:0 0 7px}
+small,.muted,.context{font-size:13px;color:var(--muted)}code,time,.id{font:13px/1.65 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+button{font:inherit;cursor:pointer;color:inherit;background:white;border:1px solid var(--line);padding:7px 14px;border-radius:7px}
+button:focus-visible,summary:focus-visible{outline:3px solid #219da4;outline-offset:2px}
+button:hover{border-color:var(--accent);background:#f7fcfb}
+button[aria-pressed=true],.primary{background:var(--teal);color:white;border-color:var(--teal)}
+.primary:hover{background:#0c7476}
+#filters{display:flex;flex-wrap:wrap;gap:6px}
+#filters button{font-size:14px;font-weight:550}
+.layout{display:grid;grid-template-columns:minmax(290px,340px) minmax(0,1fr);gap:16px;align-items:start}
+aside,article,dialog{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+aside{position:sticky;top:10px}
+.toprow,.bottom{justify-content:space-between}
+aside>.toprow{padding:14px 17px;border-bottom:1px solid var(--line)}
+#list{max-height:calc(100vh - 245px);min-height:180px;overflow:auto;scrollbar-width:thin}
+.item{width:100%;display:block;position:relative;border:none;border-bottom:1px solid var(--line);padding:13px 14px 13px 17px;border-radius:0;text-align:left}
+.item[aria-current=true]{background:#eaf7f6;box-shadow:inset 4px 0 var(--teal)}
+.item b{font-size:14px;line-height:1.6;display:block;margin:3px 0}
+.id{display:block;font-size:12px;color:var(--muted)}
+.pill{display:inline-block;font-size:12px;line-height:1.6;border-radius:4px;padding:2px 7px;font-weight:650}
+.FAIL{color:var(--FAIL);background:#ffefec}.INCONCLUSIVE{color:var(--INCONCLUSIVE);background:#fff4dc}.BLOCKED{color:var(--BLOCKED);background:#f1f0fa}
+article{padding:22px 26px;overflow-wrap:anywhere}
+.meta{gap:7px}.meta code{background:var(--soft);padding:3px 7px;border-radius:4px}
+.ctx{gap:6px 12px}
+.focus{padding:16px 18px;margin:18px 0;border-radius:8px;background:#f2f7fa;display:grid;grid-template-columns:72px minmax(0,1fr);gap:9px 12px}
+.focus dt{font-size:13px;font-weight:650;color:var(--muted);line-height:1.85}.focus dd{margin:0}
+.hot{font-weight:650;color:var(--ink)}
+.event{padding:11px 0 12px;border-top:1px solid var(--line)}
+.event p{margin:5px 0}.event strong{font-size:14px}.facts{gap:6px 15px;color:var(--muted);font-size:13px}
+.facts b{color:var(--ink)}.event .muted{display:block;margin:3px 0}
+.note{border-left:3px solid #64b4aa;background:#edf8f6;padding:10px 13px;font-size:14px;margin:10px 0}
+.next{border-top:1px solid var(--line);padding:15px 0 0;margin-top:8px}
+.next p{margin:7px 0}.next b{color:var(--teal);margin-right:8px}
+.bottom{border-top:1px solid var(--line);margin-top:15px;padding-top:14px}
+footer{padding:16px 0 24px;font-size:12px;color:var(--muted)}
+dialog{margin:auto;width:min(740px,94vw);padding:22px;color:var(--ink);max-height:96vh;overflow:auto}
+dialog::backdrop{background:#122b4090}
+textarea{resize:vertical;display:block;width:100%;height:50vh;background:#f5f8fa;border:1px solid var(--line);resize:vertical;padding:14px;border-radius:6px;margin:12px 0;color:var(--ink);font:14px/1.75 system-ui,sans-serif}
+@media(max-width:850px){.layout{grid-template-columns:100%}aside{position:static}#list{height:185px;min-height:0}header .right{margin:0}header>div{gap:6px 10px}article{padding:16px}.bar{margin:15px 0}h1,h2{font-size:20px}.focus{grid-template-columns:1fr;padding:12px;gap:2px 0}.focus dd{margin-bottom:6px}#filters button{font-size:13px;padding:6px 8px}.meta button{padding:6px 9px}.event .ctx{display:grid;gap:2px}.toprow{gap:6px}.bottom button{width:100%}}
+</style>
+<header><div><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>DingoFS</strong><span>异常复核样例 · 离线快照</span><span class="right">40 集群　2026-12-15 至 12-16　北京时间</span></div></header>
+<main>
+<div class="bar">
+  <div><h1>全量回归未通过</h1><p class="muted">250 个场景中，功能验证通过 227 / 242，另有 8 个仅观察。34 份子报告均确认环境释放。</p></div>
+  <div id="filters" role="group" aria-label="按判定筛选"></div>
+</div>
+<div class="layout">
+<aside><div class="toprow"><strong>待处理场景</strong><small id="count"></small></div><nav id="list" aria-label="场景列表"></nav></aside>
+<article id="detail" aria-live="polite"></article>
+</div>
+<footer>本页仅展示本次归档中的 15 个异常场景。记录保留首轮和补测，按场景计数。常规与限速配置独立判定。原始标识仅显示前缀，排查建议由评审者编写。页面不连接集群，不会提单或发起复测。</footer>
+</main>
+<dialog id="draft" aria-labelledby="label">
+<div class="toprow"><strong id="label">核对摘要</strong><button id="close">关闭</button></div>
+<textarea id="text" aria-label="可编辑的摘要" spellcheck="false"></textarea>
+<div class="tools"><button class="primary" id="copy">复制文本</button><small id="msg" role="status">可先补充信息再复制，关闭后不保存编辑。</small></div>
+</dialog>
+<script>
+const rows=[
+  {
+    "key": "rename",
+    "id": "meta.rename_recreate_old_visibility",
+    "profile": "dual.no-cache.stage-on",
+    "sc": "v1-a25272d5c900",
+    "kind": "FAIL",
+    "history": [
+      {
+        "start": "12-15 20:25:06.919",
+        "end": "12-15 20:25:16.928",
+        "run": "5f109f77",
+        "instance": "d794a33e",
+        "actor": "client2",
+        "phase": "verify-rename",
+        "passed": 11,
+        "failed": 0,
+        "required": 41,
+        "unused": 4,
+        "sample": "轮次发起 +10.000544 s，整轮完成 +10.009567 s",
+        "actual": "client2 助手事件 #9 stat(old) 返回 errno=0，事件 #10 readdir 只列出 new。"
+      }
+    ],
+    "title": "目录仅列新名，旧名仍能查到",
+    "want": "同轮 readdir 只列 new，stat(old) 返回 ENOENT，新路径内容为 V1。",
+    "steps": "两个客户端确认旧路径基线，client1 将 old 改名为 new。到达 10 秒窗口后，client2 检查新路径、旧路径和目录。",
+    "scope": "同一轮路径查询和目录视图不一致。本轮未进入旧路径重建 V2 阶段。",
+    "action": "先核对 client2 的 stat 和 readdir 结果，再用独立会话交换查名顺序。固定读写端参数，单独调整目录项缓存。",
+    "acceptance": "原场景同轮满足旧名消失和新名内容正确，重建旧名后两路径分别返回 V2、V1。",
+    "known": "rename-old-path"
+  },
+  {
+    "key": "reopen",
+    "id": "data.write_during_read_consistency",
+    "profile": "dual.no-cache.stage-off",
+    "sc": "v1-50fd3ce70fe1",
+    "kind": "FAIL",
+    "history": [
+      {
+        "start": "12-15 19:44:03.989",
+        "end": "12-15 19:44:04.312",
+        "run": "9a717f9c",
+        "instance": "7ef9b84f",
+        "actor": "client2",
+        "phase": "verify-v2",
+        "passed": 5,
+        "failed": 1,
+        "required": 6,
+        "unused": 0,
+        "actual": "读回 4 MiB 完整 V1。偏移 0 处期望 0xca，实际 0x35。"
+      }
+    ],
+    "title": "重开文件后仍读到完整旧版",
+    "want": "独立读端重开原路径后，读到完整的 4 MiB V2。",
+    "steps": "读端先打开 V1，写端覆盖为 V2。等到约定边界后读旧句柄，关闭并重开原路径，逐字节比较。",
+    "scope": "新句柄内容陈旧。旧句柄上的 V1 仅作诊断，现有结果无法确认后端是否丢失新版。",
+    "action": "交叉控制是否读取旧句柄、是否启用 keep_cache，固定其他参数。分别关联新句柄 open、FUSE 读请求与版本摘要。",
+    "acceptance": "原组合新句柄读到 V2，模拟返回等长 V1 时检查在首个差异字节失败。",
+    "known": "reopen-old-content"
+  },
+  {
+    "key": "tree",
+    "id": "meta.directory_tree_rename_visibility",
+    "profile": "dual.no-cache.stage-on",
+    "sc": "v1-7249d06703d9",
+    "kind": "FAIL",
+    "history": [
+      {
+        "start": "12-15 20:25:47.594",
+        "end": "12-15 20:25:57.629",
+        "run": "5f109f77",
+        "instance": "48f9a3f2",
+        "actor": "client2",
+        "phase": "verify-rename",
+        "passed": 13,
+        "failed": 0,
+        "required": 31,
+        "unused": 2,
+        "sample": "轮次发起 +10.000212 s，整轮完成 +10.036143 s",
+        "actual": "旧树 6 个路径仍存在、3 个文件仍可读、3 个目录仍可列出，共 12 项偏差。"
+      }
+    ],
+    "title": "目录树改名后旧路径仍可读",
+    "want": "10 秒边界的同一轮检查中，旧树不能查到或打开，新树的结构、属性和内容正确。",
+    "steps": "client1 把 old-tree 改名为 new-tree。client2 同轮检查新树、旧树路径和目录项。",
+    "scope": "读端还能通过旧路径访问文件。当前只确认异常表现，两个配置是否同一根因待验证。",
+    "action": "从 client2 的事件 31 和 37 核对旧路径 stat 与读取。对比独立冷读端、预热读端，记录旧 FD 与新路径的不同结果。",
+    "acceptance": "保留两个配置分别验收。新树内容正确，旧路径上的新查询及读取均符合消失语义。",
+    "known": "rename-old-path"
+  },
+  {
+    "key": "shared",
+    "id": "meta.directory_tree_rename_visibility",
+    "profile": "dual.shared-remote.fill-on-write",
+    "sc": "v1-713ab4bc4336",
+    "kind": "FAIL",
+    "history": [
+      {
+        "start": "12-15 21:08:26.611",
+        "end": "12-15 21:08:36.648",
+        "run": "75c58cc4",
+        "instance": "188280f4",
+        "actor": "client2",
+        "phase": "verify-rename",
+        "passed": 13,
+        "failed": 0,
+        "required": 31,
+        "unused": 2,
+        "sample": "轮次发起 +10.001035 s，整轮完成 +10.037606 s",
+        "actual": "旧树 6 个路径仍存在、3 个文件仍可读、3 个目录仍可列出，共 12 项偏差。"
+      }
+    ],
+    "title": "共享远端缓存下旧树仍可读",
+    "want": "10 秒边界的同一轮检查中，旧树不能查到或打开，新树的结构、属性和内容正确。",
+    "steps": "client1 把 old-tree 改名为 new-tree。client2 同轮检查新树、旧树路径和目录项。",
+    "scope": "读端还能通过旧路径访问文件。当前只确认异常表现，两个配置是否同一根因待验证。",
+    "action": "从 client2 的事件 31 和 37 核对旧路径 stat 与读取。对比独立冷读端、预热读端，记录旧 FD 与新路径的不同结果。",
+    "acceptance": "保留两个配置分别验收。新树内容正确，旧路径上的新查询及读取均符合消失语义。",
+    "known": "rename-old-path"
+  },
+  {
+    "key": "tar",
+    "id": "metadata.tar_backup_restore",
+    "profile": "dual.no-cache.stage-off",
+    "sc": "v1-4b4a6e11e199",
+    "kind": "FAIL",
+    "history": [
+      {
+        "start": "12-15 20:13:35.972",
+        "end": "12-15 20:13:46.086",
+        "run": "b9f70600",
+        "instance": "cdb87175",
+        "actor": "client2",
+        "phase": "verify",
+        "passed": 1,
+        "failed": 1,
+        "required": 2,
+        "unused": 0,
+        "actual": "hardlink.mtime 期望 1700000000 秒，实际 1797336815 秒。"
+      },
+      {
+        "start": "12-16 00:01:37.307",
+        "end": "12-16 00:01:47.438",
+        "run": "4f29d030",
+        "instance": "1bb1099f",
+        "actor": "client2",
+        "phase": "verify",
+        "passed": 1,
+        "failed": 1,
+        "required": 2,
+        "unused": 0,
+        "actual": "hardlink.mtime 期望 1700000000 秒，实际 1797350497 秒。"
+      }
+    ],
+    "title": "tar 恢复后硬链接修改时间不符",
+    "want": "恢复清单中 hardlink 的 mtime 为 1700000000 秒，其他约定属性与内容均与独立清单一致。",
+    "steps": "client1 恢复固定 tar 归档。发布后，client2 在约定窗口生成清单并与预期比较。",
+    "scope": "时间属性不一致。首条差异无法单独证明硬链接断裂或内容损坏。",
+    "action": "比较关闭前设置时间、关闭后设置时间、同步后设置时间三种顺序。核对同一 inode 的两个名称、链接数和两端纳秒时间。",
+    "acceptance": "两个名称的修改时间满足归档精度，inode 关系、权限、内容和 xattr 全部通过。",
+    "known": ""
+  },
+  {
+    "key": "writeback",
+    "id": "data.writeback_restart_recovery",
+    "profile": "dual.local-writeback.all-suffixes",
+    "sc": "v1-31c3a63c7781",
+    "kind": "INCONCLUSIVE",
+    "history": [
+      {
+        "start": "12-15 22:04:31.279",
+        "end": "12-15 22:05:07.794",
+        "run": "26ecebee",
+        "instance": "99a5f224",
+        "actor": "写端重启过程",
+        "phase": "restart-reuse",
+        "passed": 9,
+        "failed": 0,
+        "required": 9,
+        "unused": 0,
+        "sample": "旧端停止后采样于 12-15 22:04:36.822，统计单位为块",
+        "actual": "新增 2 块，旧写端停止时留存 0 块，确认新写端接管上传 0 块。"
+      },
+      {
+        "start": "12-16 00:03:12.751",
+        "end": "12-16 00:03:42.426",
+        "run": "214cac1f",
+        "instance": "5ac14821",
+        "actor": "写端重启过程",
+        "phase": "restart-reuse",
+        "passed": 9,
+        "failed": 0,
+        "required": 9,
+        "unused": 0,
+        "sample": "旧端停止后采样于 12-16 00:03:19.258，统计单位为块",
+        "actual": "新增 1 块，旧写端停止时留存 0 块，确认新写端接管上传 0 块。"
+      }
+    ],
+    "title": "旧写端停止后没有留存块",
+    "want": "旧写端停止后仍有本次写入的块待交接，新进程上传这些块，排空暂存并由新读端确认内容。",
+    "steps": "同步 V1 并核验，重写同内容制造积压，停止旧写端，复用原目录重启，最终读回。",
+    "scope": "基线内容与重启后内容检查通过。没有观察到本轮要求的新写端接管过程。",
+    "action": "按块 ID 取新增、旧端停止后留存、新端成功上传三组交集。原配置与限速对照分列，再用可区分的 V2 单独测旧映射。",
+    "acceptance": "没有交接块时明确显示证据不足。命中后核对块身份、进程和内容，独立记录最后一次写入的确认边界。",
+    "comparison": "另一配置 dual.local-writeback.writer-backlog 通过。新增 4 块，旧写端停止时留存 3 块，确认新写端接管上传 3 块。仅说明限速条件下的重放。",
+    "known": ""
+  },
+  {
+    "key": "member",
+    "id": "cache.joint_remote_writeback_pending_restart",
+    "profile": "single.isolated-remote.writeback",
+    "sc": "v1-695063575bea",
+    "kind": "INCONCLUSIVE",
+    "history": [
+      {
+        "start": "12-15 23:33:28.084",
+        "end": "12-15 23:33:28.156",
+        "run": "6c76d688",
+        "instance": "71541394",
+        "actor": "member1",
+        "phase": "fault",
+        "passed": 4,
+        "failed": 0,
+        "required": 15,
+        "unused": 6,
+        "actual": "故障前未观察到待上传块，停止与重启动作未执行。"
+      },
+      {
+        "start": "12-16 00:04:45.203",
+        "end": "12-16 00:04:45.352",
+        "run": "2100820a",
+        "instance": "f52de46e",
+        "actor": "member1",
+        "phase": "fault",
+        "passed": 4,
+        "failed": 0,
+        "required": 15,
+        "unused": 6,
+        "actual": "故障前未观察到待上传块，停止与重启动作未执行。"
+      }
+    ],
+    "title": "未命中待上传窗口，故障未注入",
+    "want": "在目标成员有待上传块时实施故障，核验离线、重启、新进程上传和新挂载读取。",
+    "steps": "独立成员完成绑定，client1 写入 64 KiB，故障前重新检查目标成员暂存状态。",
+    "scope": "本轮未验证故障恢复。成员在计划窗口内没有被停用。",
+    "action": "先采集目标块身份和待上传状态，在独立测试池验证触发条件。只有命中条件才进行授权的故障测试。",
+    "acceptance": "区分窗口命中、实际中断、恢复、内容验证四项，故障未触发时不得声称恢复成功。",
+    "known": ""
+  },
+  {
+    "key": "cache",
+    "id": "cache.layered_read",
+    "profile": "single.layered-cache",
+    "sc": "v1-b13cd883287d",
+    "kind": "INCONCLUSIVE",
+    "history": [
+      {
+        "start": "12-15 20:20:42.827",
+        "end": "12-15 20:20:43.849",
+        "run": "6624bb75",
+        "instance": "d5afcc7c",
+        "actor": "client1",
+        "phase": "warm",
+        "passed": 4,
+        "failed": 0,
+        "required": 14,
+        "unused": 5,
+        "actual": "缓存和对象 GET 计数均从 18 增至 65,554 字节，各增加 64 KiB。"
+      },
+      {
+        "start": "12-16 00:02:19.279",
+        "end": "12-16 00:02:20.301",
+        "run": "631ed7ca",
+        "instance": "d019f993",
+        "actor": "client1",
+        "phase": "warm",
+        "passed": 4,
+        "failed": 0,
+        "required": 14,
+        "unused": 5,
+        "actual": "缓存和对象 GET 计数均从 18 增至 65,554 字节，各增加 64 KiB。"
+      }
+    ],
+    "title": "静默期已有缓存和对象读取",
+    "want": "热读前的静默期没有影响本次归因的缓存和对象存储流量。",
+    "steps": "完成分层缓存冷读后，client1 在热读前采集两次计数器。",
+    "scope": "无法把随后观测的增量归给目标读请求。现有证据不能判断热读命中或未命中。",
+    "action": "核对两次 cache_stats，按对象、字节范围及请求区分预取与业务读。加入不发起业务读的对照。",
+    "acceptance": "计数可归因时分别验证冷、热和清理后读取。存在干扰时保留证据不足。",
+    "known": ""
+  },
+  {
+    "key": "quota.fs_capacity_boundary",
+    "kind": "BLOCKED",
+    "id": "quota.fs_capacity_boundary",
+    "profile": "quota-control",
+    "sc": "v1-c94f0eccf9d0",
+    "title": "配额粒度不匹配",
+    "scope": "当前案例需要 4–8 KiB 级限制，已核验 CLI 接受整数 GiB。",
+    "action": "与目标版本核对配额接口及最小粒度，按可控测试预算验证边界。",
+    "history": []
+  },
+  {
+    "key": "quota.fs_inode_boundary",
+    "kind": "BLOCKED",
+    "id": "quota.fs_inode_boundary",
+    "profile": "quota-control",
+    "sc": "v1-92717c61d6e3",
+    "title": "配额粒度不匹配",
+    "scope": "当前案例需要 4–8 KiB 级限制，已核验 CLI 接受整数 GiB。",
+    "action": "与目标版本核对配额接口及最小粒度，按可控测试预算验证边界。",
+    "history": []
+  },
+  {
+    "key": "quota.subdir_capacity_inode_matrix",
+    "kind": "BLOCKED",
+    "id": "quota.subdir_capacity_inode_matrix",
+    "profile": "quota-control",
+    "sc": "v1-5e3a883a73be",
+    "title": "配额粒度不匹配",
+    "scope": "当前案例需要 4–8 KiB 级限制，已核验 CLI 接受整数 GiB。",
+    "action": "与目标版本核对配额接口及最小粒度，按可控测试预算验证边界。",
+    "history": []
+  },
+  {
+    "key": "quota.mutation_reclaim_matrix",
+    "kind": "BLOCKED",
+    "id": "quota.mutation_reclaim_matrix",
+    "profile": "quota-control",
+    "sc": "v1-406b1254c1b4",
+    "title": "配额粒度不匹配",
+    "scope": "当前案例需要 4–8 KiB 级限制，已核验 CLI 接受整数 GiB。",
+    "action": "与目标版本核对配额接口及最小粒度，按可控测试预算验证边界。",
+    "history": []
+  },
+  {
+    "key": "quota.cross_directory_move_accounting",
+    "kind": "BLOCKED",
+    "id": "quota.cross_directory_move_accounting",
+    "profile": "quota-control",
+    "sc": "v1-2d392dcbff14",
+    "title": "配额粒度不匹配",
+    "scope": "当前案例需要 4–8 KiB 级限制，已核验 CLI 接受整数 GiB。",
+    "action": "与目标版本核对配额接口及最小粒度，按可控测试预算验证边界。",
+    "history": []
+  },
+  {
+    "key": "warmup.directory_filelist_matrix",
+    "kind": "BLOCKED",
+    "id": "warmup.directory_filelist_matrix",
+    "profile": "warmup-control",
+    "sc": "v1-d96407d2c01d",
+    "title": "预热缺少完成计数",
+    "scope": "已核验 CLI 未提供本用例要求的结构化完成计数。",
+    "action": "核对目标对象、预热完成事件和首次读路径。",
+    "history": []
+  },
+  {
+    "key": "trash.delete_restore_integrity",
+    "kind": "BLOCKED",
+    "id": "trash.delete_restore_integrity",
+    "profile": "trash-control",
+    "sc": "v1-4b5560cbb457",
+    "title": "恢复粒度不匹配",
+    "scope": "用例要求恢复单条记录，已核验 CLI 按小时桶恢复。",
+    "action": "确认版本承诺，另测同桶无关文件的处置。",
+    "history": []
+  }
+];
+const labels={all:"全部",FAIL:"断言失败",INCONCLUSIVE:"证据不足",BLOCKED:"预检阻塞"};
+const byId=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const badge=t=>'<span class="pill '+t.kind+'">'+labels[t.kind]+'</span>';
+const prefix=t=>t.kind==='BLOCKED'?'能力核对':t.kind==='INCONCLUSIVE'?'补证安排':'问题摘要';
+let selected=rows.find(t=>t.key===location.hash.slice(1))||rows[0],filter='all';
+const scope=()=>rows.filter(t=>filter==='all'||t.kind===filter);
+function choose(t){
+ selected=t;
+ if(location.hash.slice(1)!==t.key)location.hash=t.key;
+ render();
+}
+function render(){
+ const list=scope();
+ const scroll=byId('list').scrollTop;
+ byId('count').textContent=list.length+' / 15';
+ byId('filters').replaceChildren(...Object.entries(labels).map(([k,label])=>{
+  const button=document.createElement('button');
+  button.textContent=label+' '+rows.filter(t=>k==='all'||t.kind===k).length;
+  button.setAttribute('aria-pressed',String(k===filter));
+  button.onclick=()=>{filter=k;choose(scope()[0]);byId('list').scrollTop=0;byId('filters').querySelector('[aria-pressed=true]').focus({preventScroll:true})};
+  return button;
+ }));
+ byId('list').replaceChildren(...list.map(t=>{
+  const button=document.createElement('button');button.className='item';
+  button.setAttribute('aria-current',String(t===selected));
+  button.innerHTML='<div class="toprow">'+badge(t)+'<small>'+(t.history.length? t.history.length+' 次执行':'未启动')+'</small></div><b>'+esc(t.title)+'</b><span class="id">'+esc(t.kind==='BLOCKED'?t.id:t.profile)+'</span>';
+  button.onclick=()=>{choose(t);byId('list').querySelector('[aria-current=true]').focus({preventScroll:true})};
+  return button;
+ }));
+ byId('list').scrollTop=scroll;
+ const t=selected,a=t.history[0],blocked=t.kind==='BLOCKED';
+ const facts=[['场景组合',t.profile],['验证目标',t.want],['操作顺序',t.steps],['首轮实测',a?.actual],[blocked?'阻塞原因':'影响边界',t.scope]];
+ const info=facts.filter(([_,v])=>v).map(([k,v])=>'<dt>'+k+'</dt><dd class="'+(k==='首轮实测'?'hot':'')+'">'+esc(v)+'</dd>').join('');
+ const evidence=t.history.map((h,j)=>{
+  const pending=h.required-h.passed-h.failed;
+  return '<section class="event"><div class="ctx"><strong>'+(j?'手动补测':'首轮')+' · '+esc(h.actor)+'</strong><code>'+esc(h.phase)+'</code><time>'+esc(h.start)+' — '+esc(h.end.slice(6))+'</time></div>'
+   +(j?'<p>'+esc(h.actual)+'</p>':'')+(h.sample?'<span class="muted">'+esc(h.sample)+'</span>':'')
+   +'<div class="facts"><span>必需检查 <b>'+h.required+'</b></span><span>已通过 <b>'+h.passed+'</b></span><span>已记失败 <b>'+h.failed+'</b></span><span>未记结果 <b>'+pending+'</b></span><span>未执行步骤 <b>'+h.unused+'</b></span></div>'
+   +'<span class="id">Run '+esc(h.run)+' · Instance '+esc(h.instance)+'</span></section>';
+ }).join('');
+ const note=t.key==='writeback'?'4 步和 9 项检查通过，交接条件未成立。'+t.comparison:
+  ['shared','tree','rename'].includes(t.key)?'失败步骤在写入检查结果前返回。原始观测支持失败判定，其余检查没有结果，后续步骤尚未执行。':
+  t.key==='member'?'故障窗口未命中。服务未按计划中断，恢复时间不适用。':'';
+ byId('detail').innerHTML='<div class="toprow"><div class="meta">'+badge(t)+'<small>'+esc(t.known?'匹配规则 · '+t.known:t.kind==='FAIL'?'未匹配规则 · 是否新增待比对':blocked?'能力核对 · 未启动':'测试条件待核实')+'</small></div><code>'+esc(t.sc)+'</code></div>'
+  +'<h2>'+esc(t.title)+'</h2><code>'+esc(t.id)+'</code>'
+  +'<dl class="focus">'+info+'</dl>'
+  +(blocked?'<p class="note">该组合在预检阶段被拦截。无子执行时间，不能据此判定产品失败。</p>':'<h3>判定依据 <small>· 相关步骤起止时间</small></h3>'+evidence)
+  +(note?'<p class="note">'+esc(note)+'</p>':'')
+  +'<div class="next"><p><b>建议排查</b>'+esc(t.action)+'</p>'+(t.acceptance?'<p><b>复核标准</b>'+esc(t.acceptance)+'</p>':'')+'</div>'
+  +'<div class="bottom"><small>回归 4be0f180 · 历史快照 · 根因未定</small><button class="primary" id="show">预览'+prefix(t)+'</button></div>';
+ byId('show').onclick=()=>openDraft(t);
+}
+function openDraft(t){
+ const evidence=t.history.map((h,i)=>(i?'补测':'首轮')+' · '+h.actor+' / '+h.phase+' · '+h.start+' 至 '+h.end.slice(6)+' · Run '+h.run+' / Instance '+h.instance+(h.sample?' · '+h.sample:'')).join('\n');
+ const title=(t.kind==='BLOCKED'?'【能力核对】':t.kind==='INCONCLUSIVE'?'【补证安排】':'【功能测试】【待定位】')+t.title;
+ const content=[title,'【版本环境】40 集群 · '+t.profile+(t.history.length?' · 客户端 main-1c98d6ee1 [local] · MDS main-1c98d6e':' · 预检阶段未获取运行版本'),
+ '【影响范围】'+t.scope,
+ '【复现过程】'+(t.steps||'预检阻塞，无实际业务操作。'),
+ '【预期结果】'+(t.want||'确认目标版本支持所需操作和观测方式。'),
+ '【实际结果】'+(t.history.map((h,i)=>(i?'补测':'首轮')+' · '+h.actual).join('\n')||'未启动。'+t.scope),
+ '【现场证据】2026 年 · 北京时间 · 回归 4be0f180 · '+t.sc+' · '+t.id+(evidence?'\n'+evidence:''),
+ '【建议排查】'+t.action,t.acceptance?'【复核标准】'+t.acceptance:''];
+ byId('text').value=content.filter(Boolean).join('\n\n');
+ byId('label').textContent=prefix(t)+' · 草稿';
+ byId('msg').textContent='可先补充信息再复制，关闭后不保存编辑。';byId('draft').showModal();
+}
+byId('close').onclick=()=>byId('draft').close();
+byId('copy').onclick=async()=>{const box=byId('text');try{await navigator.clipboard.writeText(box.value);byId('msg').textContent='已复制到剪贴板。'}catch{box.focus();box.select();byId('msg').textContent='已选中文本，按 Ctrl+C 或 ⌘C 复制。'}};
+window.onhashchange=()=>{
+ const t=rows.find(t=>t.key===location.hash.slice(1))||rows[0];
+ if(t===selected)return;
+ if(!scope().includes(t))filter='all';
+ selected=t;render();byId('list').querySelector('[aria-current=true]').scrollIntoView({block:'nearest'});
+};
+render();
+</script>
+</html>

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"dingofs-test/internal/configfile"
+	"dingofs-test/internal/executor"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -465,7 +467,7 @@ func probeNode(ctx context.Context, r NodeResource, mds []string) (NodeResource,
 	if e := validateResource(r); e != nil {
 		return r, e
 	}
-	if e := noSymlinkPath(r.Node.WorkRoot); e != nil {
+	if e := executor.CheckOwnedDirectory(r.Directory); e != nil {
 		return r, e
 	}
 	id, e := hostIdentity()
@@ -622,6 +624,13 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 		if e := validateResource(r); e != nil {
 			return r, e
 		}
+		// Recovery may own a live disk fixture. Its nested mounts are
+		// verified and removed by cleanupDiskFixture before release.
+		if !q.Recover {
+			if e := executor.CheckOwnedDirectory(r.Directory); e != nil {
+				return r, e
+			}
+		}
 		if e := noSymlinkPath(r.Node.WorkRoot); e != nil {
 			return r, e
 		}
@@ -730,6 +739,7 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 		if err != nil {
 			return l.resource, err
 		}
+		l.recordVersion(version)
 		if q.Op == "node_read_snapshot" {
 			sample, e := readNodeSnapshot(ctx, l.resource, string(version))
 			if e == nil {
@@ -813,7 +823,7 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 			l.resource.DiskFixture = nil
 		}
 		// Remove only this session's generated runtime tree; never a supplied base.
-		if e := noSymlinkPath(l.resource.Directory); e != nil {
+		if e := executor.CheckOwnedDirectory(l.resource.Directory); e != nil {
 			return l.resource, e
 		}
 		if e := os.RemoveAll(l.resource.Directory); e != nil {
@@ -846,6 +856,44 @@ func (l *localNode) checkProcess() error {
 	}
 	return nil
 }
+
+// DingoShortVersionString prints the build and its source, e.g. main-1234abcd [local].
+// Never retain diagnostics emitted by an incompatible binary.
+var cacheShortVersion = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+/-]{0,127} \[[A-Za-z0-9._+/-]{1,32}\]$`)
+
+func (l *localNode) recordVersion(raw []byte) {
+	version := strings.TrimSpace(string(raw))
+	if !cacheShortVersion.MatchString(version) || slices.Contains(l.resource.BinaryVersions, version) || l.checkProcess() != nil {
+		return
+	}
+	l.resource.BinaryVersions = append(l.resource.BinaryVersions, version)
+}
+
+// Optional evidence for an owned cache process. Skip wrappers, changed
+// binaries and short operation budgets. A version never gates startup.
+func (l *localNode) observeStartupVersion(ctx context.Context) {
+	r := &l.resource
+	if filepath.Base(r.Node.Binary) != "dingo-cache" || filepath.Base(r.Executable) != "dingo-cache" || l.checkProcess() != nil {
+		return
+	}
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < 2*time.Second {
+		return
+	}
+	exe := fmt.Sprintf("/proc/%d/exe", r.PID)
+	configured, err := os.Stat(r.Node.Binary)
+	if err != nil {
+		return
+	}
+	if active, err := os.Stat(exe); err != nil || !os.SameFile(configured, active) {
+		return
+	}
+	bounded, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer cancel()
+	if raw, err := binaryOutput(bounded, exe, "--version"); err == nil {
+		l.recordVersion(raw)
+	}
+}
+
 func (l *localNode) start(ctx context.Context) (NodeResource, error) {
 	if l.resource.PID > 0 {
 		if e := l.checkProcess(); e == nil {
@@ -902,6 +950,7 @@ func (l *localNode) start(ctx context.Context) (NodeResource, error) {
 		cmd.Process.Kill()
 		return l.resource, e
 	}
+	l.observeStartupVersion(ctx)
 	return l.resource, nil
 }
 func (l *localNode) stop(ctx context.Context, sig syscall.Signal) error {

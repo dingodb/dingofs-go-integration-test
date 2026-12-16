@@ -19,7 +19,7 @@ SAFE_PATH = re.compile(r"^/[A-Za-z0-9_./-]+$")
 
 def inventory(path):
     data = yaml.safe_load(path.read_text())
-    hosts = data.get("hosts") or {}
+    hosts = data.get("environment", data).get("hosts") or {}
     targets = []
     for name, host in sorted(hosts.items()):
         address, helper = host.get("address", ""), host.get("remote_helper", "")

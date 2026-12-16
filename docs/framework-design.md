@@ -6,13 +6,13 @@
 
 ## 1. 从配置到一次可判定的测试
 
-以跨客户端覆盖写为例，`consistency.yaml` 的 `close-to-open` 套件让同一条用例在四种缓存配置下回答同一个问题。
+以跨客户端覆盖写为例，`client/consistency.yaml` 的 `close-to-open` 套件让同一条用例在四种缓存配置下回答同一个问题。
 
 | 对象 | 它决定什么 | 在这套回归中 |
 | --- | --- | --- |
 | Case（用例） | 做哪些操作，怎样算通过 | `data.close_to_open_overwrite_visibility` 让写端覆盖旧版文件，读端在发布后 10 秒边界重新打开，核对新版内容和属性。[用例定义](../internal/cases/definitions/data/close_to_open_overwrite_visibility.yaml) |
 | 客户端配置 | 各个角色使用哪种客户端参数预设 | 例如 `dual.local-read.stage-off` 为两端选择本地读缓存。client1 写入，client2 观察。[客户端配置矩阵](../configs/profiles/topologies/multi-client.yaml) |
-| Suite（套件） | 选哪些 Case 和环境配置 | `close-to-open` 在一条覆盖规则中用 `profiles: [dual.no-cache.stage-on, dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]` 选出四套配置，各运行相同的七个 Case，每个 Case 与配置组合有独立结果。[套件配置](../configs/suites/managed/consistency.yaml) |
+| Suite（套件） | 选哪些 Case 和环境配置 | `close-to-open` 在一条覆盖规则中用 `profiles: [dual.no-cache.stage-on, dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]` 选出四套配置，各运行相同的七个 Case，每个 Case 与配置组合有独立结果。[套件配置](../configs/suites/managed/client/consistency.yaml) |
 
 运行时，Runner 将选中的 Group 展开为用例实例，再按资源条件调度。
 
@@ -199,7 +199,7 @@ flowchart TB
 ```bash
 go run -buildvcs=false ./cmd/dingofs-test-runner cases show data.close_to_open_overwrite_visibility
 go run -buildvcs=false ./cmd/dingofs-test-runner validate \
-  --config configs/suites/managed/consistency.yaml \
+  --config configs/suites/managed/client/consistency.yaml \
   --environment configs/environments/40-dingostore.yaml
 go test -count=1 -buildvcs=false \
   -run '^(TestFinalConsistencyQuietRead|TestLedgerVerdicts|TestScheduleCasesExclusiveBarrier|TestExitCode)$' \

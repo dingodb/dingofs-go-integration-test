@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"dingofs-test/internal/envlock"
 	"encoding/json"
 	"flag"
@@ -9,9 +10,12 @@ import (
 	"os"
 )
 
-func environmentLockMain(args []string, stdout, stderr io.Writer) int {
+func environmentMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && (args[0] == "init" || args[0] == "inspect" || args[0] == "diff") {
+		return inventoryMain(ctx, args[0], args[1:], stdout, stderr)
+	}
 	if len(args) == 0 || (args[0] != "status" && args[0] != "recover") {
-		fmt.Fprintln(stderr, "expected environment status|recover --id ID --lock-dir DIR")
+		fmt.Fprintln(stderr, "expected environment init|inspect|diff|status|recover")
 		return 2
 	}
 	action := args[0]

@@ -1,115 +1,67 @@
-# 40 集群：按需创建客户端，复用已有文件系统；缓存由套件选择已有组或专用池。
+version: 3
 environment:
-  # 同一环境的任务使用相同 id 和共享 DINGOFS_ENV_LOCK_DIR。
+  # 所有控制机通过 DINGOFS_ENV_LOCK_DIR 指向同一共享锁目录。
   id: cluster40
-  mode: managed
   driver: dingofs
+  cleanup_timeout: 5m
+
+  # 主机连接默认使用 SSH 密钥、端口 22 和连接超时 8s。
+  hosts:
+    node40: {address: dingofs@10.220.32.40}
+    node41: {address: dingofs@10.220.32.41}
+    node42: {address: dingofs@10.220.32.42}
+
+  # 集群入口和控制机上的管理程序。
+  mds: ["10.220.32.42:26900"]
   filesystem:
     mode: existing
     name: dingofs-main-auto
-    timeout: 60s
-  mds:
-  - 10.220.32.42:26900
-  # Managed 客户端由控制机通过 SSH 分布到三台节点。
-  # 默认使用 SSH 密钥。密码认证请在私有环境副本中设置 ssh_password_file。
-  hosts:
-    node40:
-      address: dingofs@10.220.32.40
-      ssh_port: 22
-      ssh_connect_timeout: 8s
-    node41:
-      address: dingofs@10.220.32.41
-      ssh_port: 22
-      ssh_connect_timeout: 8s
-    node42:
-      address: dingofs@10.220.32.42
-      ssh_port: 22
-      ssh_connect_timeout: 8s
-  clients:
-    settings:
-      binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
-      base_config: /home/dingofs/dingofs-test/config/client-base.conf
-      work_root: /home/dingofs/dingofs-test/work
-    # 每个 Group 的客户端启动时自动分配端口。
-      runtime:
-        ports:
-          range: [12000, 12100]
-    # Managed 客户端的启动检查、卸载、停止及整体清理超时。
-      lifecycle:
-        health_timeout: 60s
-        unmount_timeout: 10s
-        stop_timeout: 30s
-        cleanup_timeout: 5m
-    # 实例名就是 Suite 和用例使用的客户端身份。
-    instances:
-      client1:
-        host: node40
-      client2:
-        host: node41
-      client3:
-        host: node42
-  # 管理用例执行时仍需 --allow-filesystem-control。
   dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
 
-# 远端缓存使用已有的共享缓存组。
+  # 按套件需求创建并回收客户端。主机列表按角色顺序排列。
+  managed:
+    hosts: [node40, node41, node42]
+    binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+    base_config: /home/dingofs/dingofs-test/config/client-base.conf
+    work_root: /home/dingofs/dingofs-test/work
+    port_range: [12000, 12100]
+    lifecycle:
+      health_timeout: 60s
+      unmount_timeout: 10s
+      stop_timeout: 30s
+
+  # 借用常驻缓存，临时实例仅使用下列测试专用端口。
   remote_cache:
-    bindings:
-      shared: client-gn-auto
-    # 已有共享缓存，框架不回收。
-    borrowed_groups:
-      client-gn-auto:
-        dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
-        expected_members:
-        - 10.220.32.40:50020
-        - 10.220.32.41:50020
-        - 10.220.32.42:50022
-    # 专用缓存池：仅在套件引用时创建测试资源，并由框架负责回收。
-    isolated_pools:
-      # 缓存成员增删、启停测试。
-      member-tests:
-        cluster_id: 40-dingofs
-        dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
-        group_prefix: go-auto-cache-node-20261109
-        nodes:
-          slot1:
-            host: node40
-            binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
-            work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot1
-            listen_ip: 10.220.32.40
-            listen_port: 51231
-          slot2:
-            host: node40
-            binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
-            work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot2
-            listen_ip: 10.220.32.40
-            listen_port: 51232
-          slot3:
-            host: node40
-            binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
-            work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work/slot3
-            listen_ip: 10.220.32.40
-            listen_port: 51233
-      # 客户端与分布式缓存集成测试。
-      lifecycle-tests:
-        cluster_id: 40-dingofs
-        dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
-        group_prefix: go-auto-joint-normal
-        nodes:
-          lifecycle-tests-slot1:
-            host: node40
-            binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
-            work_root: /home/dingofs/dingofs-test/joint-normal/cache-slot1
-            listen_ip: 10.220.32.40
-            listen_port: 51251
-      # 缓存容量与磁盘布局测试。
-      capacity-tests:
-        cluster_id: 40-dingofs
-        dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
-        group_prefix: go-auto-cache-capacity-20261111
-        nodes:
-          capacity-tests-slot1:
-            host: node40
-            binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
-            work_root: /home/dingofs/dingofs-test/cache-capacity-20261111/slot1
-            listen_ip: 10.220.32.40
-            listen_port: 51241
+    cluster_id: 40-dingofs
+    binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
+    borrowed:
+      group: client-gn-auto
+      members:
+        - "10.220.32.40:50020"
+        - "10.220.32.41:50020"
+        - "10.220.32.42:50022"
+    isolated:
+      host: node40
+      listen_ip: 10.220.32.40
+      ports:
+        members: [51231, 51232, 51233]  # 缓存成员测试
+        joint: [51251]  # 客户端与缓存联合测试
+        capacity: [51241]  # 容量和多目录测试
+      # 沿用已有缓存的组名前缀、节点 ID 和工作根。新集群填写 work_root，省略 existing。
+      existing:
+        members:
+          group_prefix: go-auto-cache-node-20261109
+          work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work
+          node_ids: [slot1, slot2, slot3]
+        joint:
+          group_prefix: go-auto-joint-normal
+          nodes: {lifecycle-tests-slot1: /home/dingofs/dingofs-test/joint-normal/cache-slot1}
+        capacity:
+          group_prefix: go-auto-cache-capacity-20261111
+          nodes: {capacity-tests-slot1: /home/dingofs/dingofs-test/cache-capacity-20261111/slot1}
+
+  # 节点本地执行。程序路径按节点填写。
+  workers:
+    node40:
+      work_root: /home/dingofs/dingofs-test
+      dingo_binary: /home/dingofs/.dingo/bin/dingo

@@ -42,7 +42,18 @@ func decodeDocumentAt(r io.Reader, target any, path string) ([]byte, error) {
 	if len(node.Content) != 1 || node.Content[0].Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("config requires a mapping")
 	}
-	switch target.(type) {
+	dst := target
+	file, inventory := target.(*environmentFileDocument)
+	var v3 inventoryV3File
+	if inventory {
+		file.origin = mappingValue(node.Content[0], "environment")
+		v := mappingValue(node.Content[0], "version")
+		var number int
+		if v != nil && v.ShortTag() == "!!int" && v.Decode(&number) == nil && number == 3 {
+			dst = &v3
+		}
+	}
+	switch dst.(type) {
 	case *document, *environmentFileDocument:
 		if err = rejectLegacyEnvironmentLayout(node.Content[0]); err != nil {
 			return nil, err
@@ -76,13 +87,18 @@ func decodeDocumentAt(r io.Reader, target any, path string) ([]byte, error) {
 			}
 		}
 	}
-	if err = validateIntegerScalars(node.Content[0], reflect.TypeOf(target), "config"); err != nil {
+	if err = validateYAMLFields(node.Content[0], reflect.TypeOf(dst), "config", dst == &v3); err != nil {
 		return nil, err
 	}
 	d = yaml.NewDecoder(bytes.NewReader(input))
 	d.KnownFields(true)
-	if err = d.Decode(target); err != nil {
+	if err = d.Decode(dst); err != nil {
 		return nil, err
+	}
+	if dst == &v3 {
+		if err := v3.normalize(file); err != nil {
+			return nil, err
+		}
 	}
 	return b, nil
 }
@@ -135,9 +151,9 @@ func loadResolved(r io.Reader, path string) (environment.Config, document, error
 	return loadResolvedEnvironment(r, path, "")
 }
 func loadResolvedEnvironment(r io.Reader, path, external string) (environment.Config, document, error) {
-	return loadEnvironmentSelection(r, path, external, "", "", nil)
+	return loadEnvironmentSelection(r, path, external, "", "", nil, nil)
 }
-func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName string, match BatchFilter) (environment.Config, document, error) {
+func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName string, match BatchFilter, projected []byte) (environment.Config, document, error) {
 	var doc document
 	var zero environment.Config
 	b, err := decodeDocumentAt(r, &doc, path)
@@ -164,7 +180,11 @@ func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName 
 	}
 	if external != "" {
 		var err error
-		envFile, source, err = readEnvironment(external)
+		if projected != nil {
+			envFile, source, err = decodeEnvironment(bytes.NewReader(projected), external)
+		} else {
+			envFile, source, err = readEnvironment(external)
+		}
 		if err != nil {
 			return zero, doc, err
 		}
@@ -192,26 +212,15 @@ func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName 
 		if err != nil {
 			return zero, doc, err
 		}
-		var env environmentFileDocument
-		raw, err := decodeDocument(f, &env)
+		env, src, err := decodeEnvironment(f, ref)
 		f.Close()
 		if err != nil {
 			return zero, doc, err
 		}
-		if err = adaptEnvironmentLayout(&env); err != nil {
-			return zero, doc, err
-		}
-		if env.Version != nil && *env.Version != 1 {
-			return zero, doc, fmt.Errorf("unsupported environment version %d: omit version or use legacy version 1", *env.Version)
-		}
-		if env.Environment == nil {
-			return zero, doc, fmt.Errorf("environment file requires environment")
-		}
-		envFile = &env
+		envFile, source = env, src
 		doc.Environment, doc.CacheGroups = env.Environment, env.CacheGroups
 		doc.CacheGroupBindings = env.CacheGroupBindings
 		doc.CacheNodes, doc.CachePools = env.CacheNodes, env.CachePools
-		source = report.NewSource(ref, raw)
 	}
 	if err := expandGroupResourceDefaults(b, &doc, path); err != nil {
 		return zero, doc, err
@@ -263,6 +272,9 @@ func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName 
 			}
 		}
 		if envFile != nil {
+			for _, p := range reservedInventoryPorts(envFile.Environment, "") {
+				reserved[p] = true
+			}
 			for _, c := range envFile.Clients {
 				if c.DummyServerPort != nil {
 					reserved[*c.DummyServerPort] = true
@@ -273,6 +285,9 @@ func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName 
 			cfg.ReservedClientPorts = append(cfg.ReservedClientPorts, p)
 		}
 		sort.Ints(cfg.ReservedClientPorts)
+		if err := validatePortBudget(cfg); err != nil {
+			return zero, doc, err
+		}
 	}
 	cfg.EnvironmentSource = source
 	if path != "" {
@@ -305,6 +320,11 @@ func LoadSelectionEnvironmentFile(path, groupName, suiteName, external string) (
 type BatchFilter func(profile string, presets map[string]string, ids []string) bool
 
 func LoadScopedSelection(path, groupName, suiteName, external string, match BatchFilter) (environment.Config, error) {
+	return LoadScopedEnvironment(path, groupName, suiteName, external, match, nil)
+}
+
+// LoadScopedEnvironment also supports an in-memory snapshot for worker preflight.
+func LoadScopedEnvironment(path, groupName, suiteName, external string, match BatchFilter, projected []byte) (environment.Config, error) {
 	var zero environment.Config
 	if (groupName == "") == (suiteName == "") {
 		return zero, fmt.Errorf("exactly one group or suite selection is required")
@@ -318,7 +338,7 @@ func LoadScopedSelection(path, groupName, suiteName, external string, match Batc
 		return zero, err
 	}
 	defer f.Close()
-	cfg, doc, err := loadEnvironmentSelection(f, real, external, groupName, suiteName, match)
+	cfg, doc, err := loadEnvironmentSelection(f, real, external, groupName, suiteName, match, projected)
 	if err != nil {
 		return zero, err
 	}
@@ -344,6 +364,7 @@ func LoadScopedSelection(path, groupName, suiteName, external string, match Batc
 		}
 		if limits.Jobs != nil {
 			cfg.Jobs = *limits.Jobs
+			cfg.JobsSource = "suite run.jobs"
 		}
 		if limits.GroupJobs != nil {
 			cfg.GroupJobs = *limits.GroupJobs
@@ -396,11 +417,39 @@ func LoadSuiteFile(path, name string) (environment.Config, error) {
 // original scalar tag before decoding so version, port and budget identities
 // cannot silently change. Omitted/null optional fields retain their defaults.
 func validateIntegerScalars(node *yaml.Node, typ reflect.Type, path string) error {
+	return validateYAMLFields(node, typ, path, false)
+}
+
+// Locate invalid inventory input on the original tree. A typed decoder may
+// include literal values in shape errors, so report paths before decoding.
+func validateYAMLFields(node *yaml.Node, typ reflect.Type, path string, strict bool) error {
 	for typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
 	}
 	if node.Tag == "!!null" {
+		if strict {
+			return fmt.Errorf("%s (line %d) cannot be null, omit unused fields", path, node.Line)
+		}
 		return nil
+	}
+	if strict && reflect.PointerTo(typ).Implements(reflect.TypeFor[yaml.Unmarshaler]()) {
+		return nil // The custom decoder owns this subtree, e.g. base_config_overrides.
+	}
+	if strict {
+		switch typ.Kind() {
+		case reflect.Struct, reflect.Map:
+			if node.Kind != yaml.MappingNode {
+				return fmt.Errorf("%s (line %d) requires a mapping", path, node.Line)
+			}
+		case reflect.Slice:
+			if node.Kind != yaml.SequenceNode {
+				return fmt.Errorf("%s (line %d) requires a sequence", path, node.Line)
+			}
+		case reflect.String:
+			if node.Kind != yaml.ScalarNode {
+				return fmt.Errorf("%s (line %d) requires a scalar", path, node.Line)
+			}
+		}
 	}
 	switch typ.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
@@ -422,9 +471,11 @@ func validateIntegerScalars(node *yaml.Node, typ reflect.Type, path string) erro
 		for i := 0; i < len(node.Content); i += 2 {
 			name := node.Content[i].Value
 			if ft, ok := fields[name]; ok {
-				if err := validateIntegerScalars(node.Content[i+1], ft, path+"."+name); err != nil {
+				if err := validateYAMLFields(node.Content[i+1], ft, path+"."+name, strict); err != nil {
 					return err
 				}
+			} else if strict {
+				return fmt.Errorf("%s.%s (line %d): unknown field in environment v3", path, name, node.Content[i].Line)
 			}
 		}
 	case reflect.Map:
@@ -432,7 +483,7 @@ func validateIntegerScalars(node *yaml.Node, typ reflect.Type, path string) erro
 			return nil
 		}
 		for i := 0; i < len(node.Content); i += 2 {
-			if err := validateIntegerScalars(node.Content[i+1], typ.Elem(), path+"."+node.Content[i].Value); err != nil {
+			if err := validateYAMLFields(node.Content[i+1], typ.Elem(), path+"."+node.Content[i].Value, strict); err != nil {
 				return err
 			}
 		}
@@ -441,7 +492,7 @@ func validateIntegerScalars(node *yaml.Node, typ reflect.Type, path string) erro
 			return nil
 		}
 		for i, child := range node.Content {
-			if err := validateIntegerScalars(child, typ.Elem(), fmt.Sprintf("%s[%d]", path, i)); err != nil {
+			if err := validateYAMLFields(child, typ.Elem(), fmt.Sprintf("%s[%d]", path, i), strict); err != nil {
 				return err
 			}
 		}

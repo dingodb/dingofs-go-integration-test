@@ -34,13 +34,25 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 | Attached | 在已有挂载上验证读写，或检查两个现有客户端能否看到同一份数据 | 使用者提供挂载。Runner 通过挂载执行用例，结束后保留原客户端及挂载。 |
 | Managed | 切换缓存 Profile，或验证重挂载、客户端重启和崩溃恢复 | Runner 按环境批次启动和挂载客户端。普通用例在独立目录中复用挂载，批次结束时卸载并回收。清理状态不确定时隔离并保留现场。 |
 
-使用配置文件时，`environment.mode` 给出默认模式，每个环境 Profile 可用 `mode` 单独指定。Profile 的 `client1`、`client2` 对应运行环境中登记的实例。Managed 的文件系统策略单独配置，可以复用已有文件系统，也可以为测试组创建临时文件系统。[客户端拓扑](docs/client-topology.md) · [文件系统生命周期](docs/filesystem-lifecycle.md)
+正式环境按集群选择一份 [v3 公共清单](configs/environments/README.md)。`attached.clients` 登记已有挂载，`managed.hosts` 登记可启动客户端的机器。套件在 Profile 中选择 Attached 或默认的 Managed。同机受控客户端由套件顶层的 `client_placement: same-host` 指定。旧环境文件仍支持 `environment.mode` 和 `clients.instances`。[客户端拓扑](docs/client-topology.md) · [文件系统生命周期](docs/filesystem-lifecycle.md)
 
 ## Case、Suite 和环境 Profile
 
+[Managed 测试](configs/suites/managed/README.md)按 `filesystem`、`client`、`distributed-cache` 三个功能域维护。`cluster-specific` 保留集群专属入口。旧脚本请查[路径对照](configs/suites/managed/README.md#旧入口迁移)。
+
+从[自动生成的入口索引](docs/generated/suite-index.md)查看每份回归的覆盖规模、资源和权限。以下命令在仓库根目录离线查询，支持 `--format json`。
+
+```bash
+./bin/dingofs-test-runner runs list
+./bin/dingofs-test-runner suites list --domain client
+./bin/dingofs-test-runner suites find --case data.fsync_visibility
+```
+
+修改配置前后可保存两份 `plan --dry-run` JSON，用 [`plan diff`](docs/scenario-analysis.md#对比两份离线计划) 对照执行项、批次和预计挂载次数。
+
 **[新增普通用例](examples/step-preview/README.md)主要改两份 YAML。** Case 用 `operation` 组合已有动作，用 `checks` 逐步列出中文通过条件。框架校验条件并绑定实际检查，每一步分别记录状态、耗时和证据。Suite 选择执行这些动作的 Profile。Case 随 Runner 构建，Suite 在运行时读取。[可复用动作与专用流程](internal/cases/README.md#新增用例的接入约定)
 
-Suite 的 `coverage_rules` 把环境组合（`profiles`）与用例（`cases`）配对。环境 Profile 指定每个角色的客户端参数或缓存资源。同一用例验证无缓存和本地读缓存两种配置，报告会显示 **1 个测试用例、2 个测试场景**。若冒烟与集成套件分别执行了其中一个场景，该场景在首页只计一次。展开“计划执行项”可分别查看各来源的结果。同一 Profile 下相邻的普通用例仍可共享客户端批次。
+Suite 的 `coverage_rules` 把环境组合（`profiles`）与用例（`cases`）配对。环境 Profile 指定每个角色的客户端参数或缓存资源。同一用例验证无缓存和本地读缓存两种配置，报告会显示 **1 个测试用例、2 个测试场景**。若冒烟与集成套件分别执行了其中一个场景，该场景在首页只计一次。在该场景详情中展开“计划执行项”可分别查看各来源的结果。同一 Profile 下相邻的普通用例仍可共享客户端批次。
 
 40 环境的全量计划包含 136 个测试用例、250 个测试场景。发布必测单独统计 127 个用例、235 个场景。[如何读场景统计](docs/reporting.md#测试用例与测试场景) · [分析重复来源和多轮变化](docs/scenario-analysis.md)
 
@@ -50,7 +62,7 @@ Suite 的 `coverage_rules` 把环境组合（`profiles`）与用例（`cases`）
 
 每次执行都会生成可读名称和 `manifest.json`。可用 `--run-name issue-1234` 指定标签，通过 `./bin/dingofs-test-runner-report --history output --lookup issue-1234` 查找唯一运行。[执行命名与复测](docs/reporting.md#识别一次执行)
 
-[测试报告与失败定位](docs/reporting.md) 介绍组件版本、已知缺陷、失败现场、历史对比、日报和 Allure 导出。执行 `./bin/dingofs-test-runner-report --history output` 后打开 [离线报告中心](output/index.html)。从“测试总览”查看结论和可比变化，点击“优先排查”定位首个异常。进入“测试场景”可对照同一用例在不同缓存策略下的结果。
+[测试报告与失败定位](docs/reporting.md) 介绍组件版本、已知缺陷、失败现场、历史对比、日报和 Allure 导出。执行 `./bin/dingofs-test-runner-report --history output` 后打开 [离线报告中心](output/index.html)。从“测试总览”查看结论、用例数、场景数和场景通过率。点击失败场景查看具体证据。重复执行的场景可展开执行记录，查看每次结果。在“测试场景”中可以对照同一用例在不同缓存策略下的结果。
 
 在工作机上可运行 `./bin/dingofs-test-runner-report --history output --serve 127.0.0.1:8890`，打开[报告中心](http://127.0.0.1:8890/)或[故障套件](http://127.0.0.1:8890/#suites/fault)。从其他电脑访问时，可使用 [SSH 隧道](docs/reporting.md#从浏览器访问)或[内网临时预览链接](docs/reporting.md#内网临时预览)。
 
@@ -112,7 +124,7 @@ suite=integration
 ```bash
 export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
 runner=./bin/dingofs-test-runner
-config=configs/suites/managed/consistency.yaml
+config=configs/suites/managed/client/consistency.yaml
 env_file=configs/environments/40-dingostore.yaml
 suite=integration
 

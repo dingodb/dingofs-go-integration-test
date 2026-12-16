@@ -25,6 +25,8 @@ env40=configs/environments/40-dingostore.yaml
 | local-clients | node40 本机运行故障恢复和未同步写诊断，管理本机启动的客户端进程 |
 | local-disk | node40 本机启动专用缓存成员，验证 10% 和 5% 磁盘水位 |
 
+四条路由使用同一份 `--environment`。同机路由通过 `use_main: true` 使用公共资源，套件选择同机部署。节点路由引用清单中的 `workers` 和本次允许使用的资源。单独预检可使用[客户端诊断](../configs/runs/cluster40-diagnostics.yaml)或[磁盘水位](../configs/runs/cluster40-capacity.yaml)。旧版显式环境路由仍可读取。
+
 ## 执行与权限
 
 先按[环境安装说明](../configs/environments/README.md)确认测试文件系统、已有缓存组、专用缓存池、客户端配置、SSH 主机密钥和程序。所有控制机必须指向同一现有锁目录，不能通过换目录绕过隔离。下例要求终端已经设置好该值。

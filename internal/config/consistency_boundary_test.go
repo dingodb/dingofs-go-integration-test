@@ -25,7 +25,7 @@ func TestConsistencySuiteBoundary(t *testing.T) {
 }
 
 func TestCacheConsistencySelectionsAndSessionBoundaries(t *testing.T) {
-	const path = "../../configs/suites/managed/consistency.yaml"
+	const path = "../../configs/suites/managed/client/consistency.yaml"
 	type task struct{ setup, id string }
 	members := map[string]map[task]bool{}
 	for suite, want := range map[string]int{"smoke": 12, "integration": 40} {

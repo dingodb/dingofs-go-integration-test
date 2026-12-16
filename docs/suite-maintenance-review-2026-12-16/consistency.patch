@@ -1,0 +1,286 @@
+diff --git a/configs/profiles/topologies/consistency-metadata.yaml b/configs/profiles/topologies/consistency-metadata.yaml
+new file mode 100644
+--- /dev/null
++++ b/configs/profiles/topologies/consistency-metadata.yaml
+@@ -0,0 +1,89 @@
++# 元数据缓存对照。各组合沿用多端默认契约 final-consistency，发布 10 秒后核验。
++version: 1
++environment_profiles:
++  # 元数据逐层对照。三端使用本地写回，双端使用共享远程缓存。
++  triple.local-writeback.default-suffix:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-default-suffix}
++      client3: {profile: local-writeback-default-suffix}
++  triple.local-writeback.client2-fuse-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-fuse-off}
++      client3: {profile: local-writeback-default-suffix}
++  triple.local-writeback.client2-vfs-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-vfs-off}
++      client3: {profile: local-writeback-default-suffix}
++  triple.local-writeback.client2-fuse-vfs-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-fuse-vfs-off}
++      client3: {profile: local-writeback-default-suffix}
++  triple.local-writeback.client2-fuse-attr-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-fuse-attr-off}
++      client3: {profile: local-writeback-default-suffix}
++  triple.local-writeback.client2-fuse-entry-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-fuse-entry-off}
++      client3: {profile: local-writeback-default-suffix}
++  triple.local-writeback.client2-fuse-readdir-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-fuse-readdir-off}
++      client3: {profile: local-writeback-default-suffix}
++  dual.shared-remote.fill-on-write:
++    clients:
++      client1: {profile: shared-remote-fill-on-write}
++      client2: {profile: shared-remote-fill-on-write}
++  dual.shared-remote.reader-fuse-off:
++    clients:
++      client1: {profile: shared-remote-fill-on-write}
++      client2: {profile: shared-remote-fuse-off}
++  dual.shared-remote.reader-vfs-off:
++    clients:
++      client1: {profile: shared-remote-fill-on-write}
++      client2: {profile: shared-remote-vfs-off}
++  dual.shared-remote.reader-fuse-vfs-off:
++    clients:
++      client1: {profile: shared-remote-fill-on-write}
++      client2: {profile: shared-remote-fuse-vfs-off}
++  dual.shared-remote.reader-fuse-inode-off:
++    clients:
++      client1: {profile: shared-remote-fill-on-write}
++      client2: {profile: shared-remote-fuse-inode-off}
++  dual.shared-remote.reader-fuse-dentry-off:
++    clients:
++      client1: {profile: shared-remote-fill-on-write}
++      client2: {profile: shared-remote-fuse-dentry-off}
++
++  # 元数据单变量对照。只改 client2 的一项参数，统一在发布 10 秒后核对。
++  dual.local-writeback.default-suffix:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-default-suffix}
++  dual.local-writeback.reader-vfs-dentry-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-vfs-dentry-off}
++  dual.local-writeback.reader-vfs-inode-attr-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-vfs-inode-attr-off}
++  dual.local-writeback.reader-fuse-attr-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-fuse-attr-off}
++  dual.local-writeback.reader-fuse-entry-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-fuse-entry-off}
++  dual.local-writeback.reader-fuse-readdir-off:
++    clients:
++      client1: {profile: local-writeback-default-suffix}
++      client2: {profile: local-writeback-fuse-readdir-off}
+diff --git a/configs/suites/managed/consistency.yaml b/configs/suites/managed/consistency.yaml
+--- a/configs/suites/managed/consistency.yaml
++++ b/configs/suites/managed/consistency.yaml
+@@ -1,5 +1,5 @@
+ # 跨端数据与元数据一致性。smoke 和 integration 使用无缓存写端，缓存对照另选 cache-smoke 或 cache-consistency。
+-# 关闭重开和缓存一致性共用多端矩阵。其余入口只从本文件的组合中选择。
++# 基础双端和一写两读使用文件内的组合。缓存与回归入口引用多端矩阵，元数据对照引用独立矩阵。
+ version: 4
+ profile_files:
+ - ../../profiles/clients/local.yaml
+@@ -30,105 +30,6 @@
+       client2: {profile: no-cache-stage-off}
+       client3: {profile: no-cache-stage-off}
+ 
+-  # 元数据逐层对照。三端使用本地写回，双端使用共享远程缓存。
+-  triple.local-writeback.default-suffix:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-default-suffix}
+-      client3: {profile: local-writeback-default-suffix}
+-  triple.local-writeback.client2-fuse-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-fuse-off}
+-      client3: {profile: local-writeback-default-suffix}
+-  triple.local-writeback.client2-vfs-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-vfs-off}
+-      client3: {profile: local-writeback-default-suffix}
+-  triple.local-writeback.client2-fuse-vfs-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-fuse-vfs-off}
+-      client3: {profile: local-writeback-default-suffix}
+-  triple.local-writeback.client2-fuse-attr-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-fuse-attr-off}
+-      client3: {profile: local-writeback-default-suffix}
+-  triple.local-writeback.client2-fuse-entry-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-fuse-entry-off}
+-      client3: {profile: local-writeback-default-suffix}
+-  triple.local-writeback.client2-fuse-readdir-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-fuse-readdir-off}
+-      client3: {profile: local-writeback-default-suffix}
+-  dual.shared-remote.fill-on-write:
+-    clients:
+-      client1: {profile: shared-remote-fill-on-write}
+-      client2: {profile: shared-remote-fill-on-write}
+-  dual.shared-remote.reader-fuse-off:
+-    clients:
+-      client1: {profile: shared-remote-fill-on-write}
+-      client2: {profile: shared-remote-fuse-off}
+-  dual.shared-remote.reader-vfs-off:
+-    clients:
+-      client1: {profile: shared-remote-fill-on-write}
+-      client2: {profile: shared-remote-vfs-off}
+-  dual.shared-remote.reader-fuse-vfs-off:
+-    clients:
+-      client1: {profile: shared-remote-fill-on-write}
+-      client2: {profile: shared-remote-fuse-vfs-off}
+-  dual.shared-remote.reader-fuse-inode-off:
+-    clients:
+-      client1: {profile: shared-remote-fill-on-write}
+-      client2: {profile: shared-remote-fuse-inode-off}
+-  dual.shared-remote.reader-fuse-dentry-off:
+-    clients:
+-      client1: {profile: shared-remote-fill-on-write}
+-      client2: {profile: shared-remote-fuse-dentry-off}
+-
+-  # 元数据单变量对照。只改 client2 的一项参数，统一在发布 10 秒后核对。
+-  dual.local-writeback.default-suffix:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-default-suffix}
+-    consistency_contract: final-consistency
+-    consistency_window: 10s
+-  dual.local-writeback.reader-vfs-dentry-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-vfs-dentry-off}
+-    consistency_contract: final-consistency
+-    consistency_window: 10s
+-  dual.local-writeback.reader-vfs-inode-attr-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-vfs-inode-attr-off}
+-    consistency_contract: final-consistency
+-    consistency_window: 10s
+-  dual.local-writeback.reader-fuse-attr-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-fuse-attr-off}
+-    consistency_contract: final-consistency
+-    consistency_window: 10s
+-  dual.local-writeback.reader-fuse-entry-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-fuse-entry-off}
+-    consistency_contract: final-consistency
+-    consistency_window: 10s
+-  dual.local-writeback.reader-fuse-readdir-off:
+-    clients:
+-      client1: {profile: local-writeback-default-suffix}
+-      client2: {profile: local-writeback-fuse-readdir-off}
+-    consistency_contract: final-consistency
+-    consistency_window: 10s
+-
+ suites:
+   # 基础可见性。负目录项改名发布只对照原有四组读端参数。
+   smoke:
+@@ -138,6 +39,7 @@
+           - meta.rename_visibility
+           - data.fsync_visibility
+   regression:
++    environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+     coverage_rules:
+       - profiles: [dual.shared-remote.fill-on-write]
+         cases: [meta.directory_tree_rename_visibility]
+@@ -207,34 +109,28 @@
+   cache-smoke:
+     environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+     run: {group_jobs: 2}
+-    # 多条规则覆盖同一组合，显式保留已有的执行顺序。
+-    profile_order:
+-      - dual.local-read.stage-off
+-      - dual.writer-no-cache.reader-shared-remote
+-      - dual.shared-remote.fill-on-write
+-      - dual.local-writeback.default-suffix
+-    coverage_rules:
++    coverage_rules:
++      - profiles: [dual.local-read.stage-off]
++        cases:
++          - data.unlink_recreate_visibility
++          - meta.rename_overwrite_atomicity
++          - data.close_to_open_visibility
+       - profiles: [dual.writer-no-cache.reader-shared-remote]
+         cases:
+           - data.overwrite_visibility
+           - data.remote_cache_overwrite_visibility
+-      - profiles:
+-          - dual.local-read.stage-off
+-          - dual.writer-no-cache.reader-shared-remote
+-        cases: [data.unlink_recreate_visibility]
+-      - profiles: [dual.local-read.stage-off, dual.local-writeback.default-suffix]
+-        cases: [meta.rename_overwrite_atomicity]
+-      - profiles: [dual.shared-remote.fill-on-write]
+-        cases: [data.remote_shared_cache_overwrite_visibility]
++          - data.unlink_recreate_visibility
++      - profiles: [dual.shared-remote.fill-on-write]
++        cases:
++          - data.remote_shared_cache_overwrite_visibility
++          - data.close_to_open_visibility
++          - meta.remote_cache_rename_overwrite_atomicity
+       - profiles: [dual.local-writeback.default-suffix]
+-        cases: [data.fsync_visibility]
+-      - profiles:
+-          - dual.local-read.stage-off
+-          - dual.shared-remote.fill-on-write
+-          - dual.local-writeback.default-suffix
+-        cases: [data.close_to_open_visibility]
+-      - profiles: [dual.shared-remote.fill-on-write]
+-        cases: [meta.remote_cache_rename_overwrite_atomicity]
++        cases:
++          - meta.rename_overwrite_atomicity
++          - data.fsync_visibility
++          - data.close_to_open_visibility
++
+   cache-consistency:
+     environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+     run: {group_jobs: 2}
+@@ -296,6 +192,7 @@
+   # 元数据缓存诊断。按层关闭和逐项关闭分别运行。
+   # 三端写回和双端远程对照共用验收入口，复测通过 --case 区分。
+   metadata-cache:
++    environment_profiles_file: ../../profiles/topologies/consistency-metadata.yaml
+     run: {timeout: 30m, jobs: 1, group_jobs: 2}
+     coverage_rules:
+       - profiles:
+@@ -316,6 +213,7 @@
+           - dual.shared-remote.reader-fuse-dentry-off
+         cases: [meta.remote_metadata_matrix]
+   metadata-single:
++    environment_profiles_file: ../../profiles/topologies/consistency-metadata.yaml
+     run: {timeout: 30m, jobs: 2, group_jobs: 2}
+     coverage_rules:
+       - profiles:

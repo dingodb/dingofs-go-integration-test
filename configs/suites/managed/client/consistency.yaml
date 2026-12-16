@@ -1,0 +1,236 @@
+# 跨端数据与元数据一致性。smoke 和 integration 使用无缓存写端，缓存对照另选 cache-smoke 或 cache-consistency。
+# 基础双端和一写两读使用文件内的组合。缓存与回归入口引用多端矩阵，元数据对照引用独立矩阵。
+version: 4
+profile_files:
+- ../../../profiles/clients/local.yaml
+- ../../../profiles/clients/remote-shared.yaml
+- ../../../profiles/clients/metadata.yaml
+
+environment_profiles:
+  # 基础双端和一写两读。基础双端保留 stage，三端关闭 stage。
+  dual.no-cache.stage-on:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: no-cache}
+  dual.no-cache.reader-vfs-dentry-off:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: vfs-dentry-off}
+  dual.no-cache.reader-vfs-inode-attr-off:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: vfs-inode-attr-off}
+  dual.no-cache.reader-fuse-metadata-off:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: fuse-metadata-off}
+  triple.no-cache.stage-off:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: no-cache-stage-off}
+      client3: {profile: no-cache-stage-off}
+
+suites:
+  # 基础可见性。负目录项改名发布只对照原有四组读端参数。
+  smoke:
+    coverage_rules:
+      - profiles: [dual.no-cache.stage-on]
+        cases:
+          - meta.rename_visibility
+          - data.fsync_visibility
+
+  # regular 单独补测共享远程组下的目录树改名。完整矩阵由 cache-consistency 覆盖。
+  regression:
+    environment_profiles_file: ../../../profiles/topologies/multi-client.yaml
+    coverage_rules:
+      - profiles: [dual.shared-remote.fill-on-write]
+        cases: [meta.directory_tree_rename_visibility]
+
+  integration:
+    coverage_rules:
+      - profiles: [dual.no-cache.stage-on]
+        cases:
+          - meta.rename_visibility
+          - meta.negative_dentry_create_publish
+          - data.truncate_visibility
+          - data.truncate_extend_zero_fill
+          - data.fsync_visibility
+          - data.close_to_open_visibility
+          - meta.single_dir_create_visibility
+          - meta.deep_path_functionality
+          - data.unlink_recreate_visibility
+          - meta.rename_overwrite_atomicity
+      - profiles:
+          - dual.no-cache.stage-on
+          - dual.no-cache.reader-vfs-dentry-off
+          - dual.no-cache.reader-vfs-inode-attr-off
+          - dual.no-cache.reader-fuse-metadata-off
+        cases: [meta.negative_dentry_rename_publish]
+      - profiles: [dual.no-cache.stage-on]
+        cases:
+          - meta.rename_recreate_old_visibility
+          - meta.batch_namespace_visibility
+          - meta.directory_tree_rename_visibility
+          - data.append_visibility
+          - data.truncate_append_visibility
+          - meta.readdir_mutation
+          - data.disjoint_pwrite
+          - data.sparse_seek_write
+          - meta.readdir_pagination_large_dir
+          - data.unlink_open_fd
+          - data.chunk_boundary_partial_overwrite
+          - data.remount_persistence
+  multi-reader:
+    run: {timeout: 30m, group_jobs: 1}
+    coverage_rules:
+      - profiles: [triple.no-cache.stage-off]
+        cases: [data.multi_reader_visibility]
+
+  # 发布后首次打开与旧句柄关闭后重开。
+  close-to-open:
+    environment_profiles_file: ../../../profiles/topologies/multi-client.yaml
+    # 各配置使用独立挂载，单个会话内依次核对每次发布。
+    run: {jobs: 1, group_jobs: 2}
+    coverage_rules:
+      - profiles:
+          - dual.no-cache.stage-on
+          - dual.local-read.stage-off
+          - dual.shared-remote.fill-on-write
+          - dual.local-writeback.default-suffix
+        cases:
+          - data.close_to_open_visibility
+          - data.close_to_open_overwrite_visibility
+          - data.close_to_open_shrink_visibility
+          - data.close_to_open_extend_visibility
+          - data.close_to_open_append_visibility
+          - data.close_to_open_chunk_visibility
+          - data.overwrite_reopen_visibility
+
+  # 缓存对照。公共矩阵中的 dual.no-cache.stage-off 关闭暂存，基础双端保留暂存。
+  # 写回重放和重启持久性移至 recovery.yaml 的 integration。
+  cache-smoke:
+    environment_profiles_file: ../../../profiles/topologies/multi-client.yaml
+    run: {group_jobs: 2}
+    coverage_rules:
+      - profiles: [dual.local-read.stage-off]
+        cases:
+          - data.unlink_recreate_visibility
+          - meta.rename_overwrite_atomicity
+          - data.close_to_open_visibility
+      - profiles: [dual.writer-no-cache.reader-shared-remote]
+        cases:
+          - data.overwrite_visibility
+          - data.remote_cache_overwrite_visibility
+          - data.unlink_recreate_visibility
+      - profiles: [dual.shared-remote.fill-on-write]
+        cases:
+          - data.remote_shared_cache_overwrite_visibility
+          - data.close_to_open_visibility
+          - meta.remote_cache_rename_overwrite_atomicity
+      - profiles: [dual.local-writeback.default-suffix]
+        cases:
+          - meta.rename_overwrite_atomicity
+          - data.fsync_visibility
+          - data.close_to_open_visibility
+
+  cache-consistency:
+    environment_profiles_file: ../../../profiles/topologies/multi-client.yaml
+    run: {group_jobs: 2}
+    coverage_rules:
+      - profiles:
+          - dual.local-read.stage-off
+          - dual.writer-no-cache.reader-shared-remote
+        cases: [data.overwrite_visibility]
+      - profiles: [dual.writer-no-cache.reader-shared-remote]
+        cases: [data.remote_cache_overwrite_visibility]
+      - profiles:
+          - dual.local-read.stage-off
+          - dual.writer-no-cache.reader-shared-remote
+        cases: [data.unlink_recreate_visibility]
+      - profiles: [dual.shared-remote.fill-on-write]
+        cases: [data.remote_shared_cache_overwrite_visibility]
+      - profiles: [dual.local-read.stage-off, dual.local-writeback.default-suffix]
+        cases: [meta.rename_overwrite_atomicity]
+      - profiles: [dual.local-writeback.default-suffix]
+        cases: [data.fsync_visibility]
+      - profiles:
+          - dual.local-read.stage-off
+          - dual.shared-remote.fill-on-write
+          - dual.local-writeback.default-suffix
+        cases: [data.close_to_open_visibility]
+      - profiles: [dual.shared-remote.fill-on-write]
+        cases: [meta.remote_cache_rename_overwrite_atomicity]
+      - profiles: [triple.local-writeback.default-suffix, triple.local-read.stage-off]
+        cases: [data.chunk_cache_matrix]
+      - profiles: [triple.local-writeback.default-suffix, triple.layered-cache]
+        cases: [data.generation_invalidation_matrix]
+      - profiles: [triple.local-writeback.default-suffix]
+        cases:
+          - data.writeback_rename_held_fd
+          - data.writeback_recreate_inode
+          - data.two_writer_truncate_append
+      - profiles: [dual.local-writeback.default-suffix, dual.no-cache.stage-off]
+        cases: [data.size_transition_matrix]
+      - profiles:
+          - dual.local-read.stage-off
+          - dual.shared-remote.fill-on-write
+          - dual.local-writeback.default-suffix
+        cases: [data.serial_strict_matrix]
+      - profiles: [dual.shared-remote.fill-on-write]
+        cases:
+          - meta.directory_tree_rename_visibility
+          - meta.remote_metadata_matrix
+      - profiles: [dual.local-writeback.default-suffix]
+        cases: [data.writeback_rename_publish]
+      - profiles:
+          - dual.local-read.stage-off
+          - dual.shared-remote.fill-on-write
+          - dual.local-writeback.default-suffix
+        cases:
+          - data.sparse_seek_write
+          - data.disjoint_pwrite
+          - meta.readdir_mutation
+
+  # 元数据缓存诊断。按层关闭和逐项关闭分别运行。
+  # 三端写回和双端远程对照共用验收入口，复测通过 --case 区分。
+  metadata-cache:
+    environment_profiles_file: ../../../profiles/topologies/consistency-metadata.yaml
+    run: {timeout: 30m, jobs: 1, group_jobs: 2}
+    coverage_rules:
+      - profiles:
+          - triple.local-writeback.default-suffix
+          - triple.local-writeback.client2-fuse-off
+          - triple.local-writeback.client2-vfs-off
+          - triple.local-writeback.client2-fuse-vfs-off
+          - triple.local-writeback.client2-fuse-attr-off
+          - triple.local-writeback.client2-fuse-entry-off
+          - triple.local-writeback.client2-fuse-readdir-off
+        cases: [data.two_writer_truncate_append]
+      - profiles:
+          - dual.shared-remote.fill-on-write
+          - dual.shared-remote.reader-fuse-off
+          - dual.shared-remote.reader-vfs-off
+          - dual.shared-remote.reader-fuse-vfs-off
+          - dual.shared-remote.reader-fuse-inode-off
+          - dual.shared-remote.reader-fuse-dentry-off
+        cases: [meta.remote_metadata_matrix]
+  metadata-single:
+    environment_profiles_file: ../../../profiles/topologies/consistency-metadata.yaml
+    run: {timeout: 30m, jobs: 2, group_jobs: 2}
+    coverage_rules:
+      - profiles:
+          - dual.local-writeback.default-suffix
+          - dual.local-writeback.reader-vfs-dentry-off
+          - dual.local-writeback.reader-vfs-inode-attr-off
+          - dual.local-writeback.reader-fuse-attr-off
+          - dual.local-writeback.reader-fuse-entry-off
+          - dual.local-writeback.reader-fuse-readdir-off
+        cases:
+          - meta.remote_metadata_matrix
+          - meta.negative_dentry_create_publish
+          - meta.negative_dentry_rename_publish
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 2

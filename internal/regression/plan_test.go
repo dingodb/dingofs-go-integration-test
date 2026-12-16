@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"dingofs-test/internal/cases"
+	"dingofs-test/internal/config"
 )
 
 // Reconcile both plans against their individual sources, including cases that
@@ -135,22 +136,78 @@ func TestWorkerInputs(t *testing.T) {
 }
 
 func TestPermissionFollowsBoundDiskFixture(t *testing.T) {
-	raw, err := os.ReadFile("../../configs/suites/managed/cache-capacity.yaml")
+	const suitePath = "suites/managed/distributed-cache/capacity.yaml"
+	raw, err := os.ReadFile(filepath.Join("../../configs", suitePath))
 	if err != nil {
+		t.Fatal(err)
+	}
+	// Preserve the suite's relative path to its disk layout profiles.
+	root := t.TempDir()
+	path := filepath.Join(root, suitePath)
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(filepath.Join(root, "profiles/topologies"), os.DirFS("../../configs/profiles/topologies")); err != nil {
 		t.Fatal(err)
 	}
 	// A normally unprivileged single-member case can be assigned a disk layout
 	// that creates a loop device. Permissions follow that resource, not the ID.
-	path := filepath.Join(t.TempDir(), "capacity.yaml")
 	suite := strings.ReplaceAll(string(raw), "cache_node.free_space_threshold_10pct", "cache_node.multi_cache_dirs_initialization")
 	if err = os.WriteFile(path, []byte(suite), 0600); err != nil {
 		t.Fatal(err)
 	}
-	b := Batch{Config: path, Suite: "privileged-integration", Profile: "threshold-10pct", target: route{Environment: "../../configs/environments/40-dingostore-capacity-local.yaml"}}
+	b := Batch{Config: path, Suite: "privileged-integration", Profile: "threshold-10pct", target: route{Environment: "../../configs/environments/40-dingostore.yaml"}}
+	if err = b.compile(t.Context()); err == nil || !strings.Contains(err.Error(), "node-local") {
+		t.Fatal("a non-local disk fixture must not be dispatched", err)
+	}
+	b.target.snapshot, _, _, err = config.ProjectWorker(b.target.Environment, "node40", config.WorkerResources{Pools: []string{"capacity-tests"}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err = b.compile(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if !b.DiskFixture || len(b.Tasks) != 1 || b.Tasks[0].Case != "cache_node.multi_cache_dirs_initialization" {
 		t.Fatal("bound fixture missing from authorization check")
+	}
+}
+
+func TestSharedRoutePlans(t *testing.T) {
+	full, err := Build(t.Context(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingostore.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path := range full.Hashes {
+		if filepath.Base(filepath.Dir(path)) == "environments" && path != full.Environment {
+			t.Fatal("extra inventory", path)
+		}
+	}
+	for _, tc := range []struct {
+		entry, route, suite string
+		count               int
+	}{
+		{"cluster40-capacity", "local-disk", "privileged-integration", 2},
+		{"cluster40-diagnostics", "local-clients", "diagnostics", 8},
+	} {
+		plan, err := Build(t.Context(), "../../configs/runs/"+tc.entry+".yaml", full.Environment)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(plan.Batches) != 1 || plan.Tasks != tc.count {
+			t.Fatalf("%s: invalid task count", tc.entry)
+		}
+		b := plan.Batches[0]
+		if b.Controller != "node40" || b.Route != tc.route || b.Suite != tc.suite || b.DiskFixture != (tc.route == "local-disk") || b.Fault != (tc.route == "local-clients") {
+			t.Fatalf("%s: changed route or grant", tc.entry)
+		}
+		match := false
+		for _, original := range full.Batches {
+			if original.Route == tc.route && original.Suite == tc.suite && slices.Equal(original.Tasks, b.Tasks) && original.EnvironmentSHA256 == b.EnvironmentSHA256 {
+				match = true
+			}
+		}
+		if !match {
+			t.Fatalf("standalone scope differs from full: %s", tc.entry)
+		}
 	}
 }

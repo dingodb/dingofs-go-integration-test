@@ -27,3 +27,19 @@ func TestPrepareLocalRejectsOccupiedAndSymlink(t *testing.T) {
 		t.Fatal("symlink accepted")
 	}
 }
+
+func TestOwnedDirectoryProtectsMountsAndRejectsSymlinks(t *testing.T) {
+	if err := CheckOwnedDirectory("/proc"); err == nil {
+		t.Fatal("accepted an existing mount as a removable directory")
+	}
+	dir := t.TempDir()
+	if err := CheckOwnedDirectory(filepath.Join(dir, "future", "workspace")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dir, filepath.Join(dir, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckOwnedDirectory(filepath.Join(dir, "alias", "workspace")); err == nil {
+		t.Fatal("accepted symlink ancestor")
+	}
+}

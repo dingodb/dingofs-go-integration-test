@@ -98,7 +98,7 @@ python3 tools/run_resource_concurrency.py \
 
 ```bash
 ./bin/dingofs-test-runner plan --summary --strict-coverage \
-  --config configs/suites/managed/consistency.yaml --suite integration \
+  --config configs/suites/managed/client/consistency.yaml --suite integration \
   --environment configs/environments/40-dingostore.yaml
 ```
 
@@ -106,7 +106,7 @@ python3 tools/run_resource_concurrency.py \
 
 一份配置统一选择任务。同一批次内兼容的用例共享客户端，每项用例仍单独创建实例目录、文件句柄和检查记录。不同客户端参数、指定全新客户端的用例、临时缓存联合测试会产生独立批次。借用已有挂载时保留挂载。纯缓存批次按用例创建和回收缓存会话。
 
-以 40 参考环境为例，`consistency.yaml` 的 `integration` 有 26 项任务、4 个双端批次，预计 8 次初始挂载。第一批 `dual.no-cache.stage-on` 有 23 项任务，共享一对客户端。20 项可以在 `jobs` 上限内并发。其余 3 项等同批其他任务完成后单独执行。
+以 40 参考环境为例，`client/consistency.yaml` 的 `integration` 有 26 项任务、4 个双端批次，预计 8 次初始挂载。第一批 `dual.no-cache.stage-on` 有 23 项任务，共享一对客户端。20 项可以在 `jobs` 上限内并发。其余 3 项等同批其他任务完成后单独执行。
 
 | 用例 | 单独执行的原因 | 对其他批次的影响 |
 | --- | --- | --- |

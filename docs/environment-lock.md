@@ -21,7 +21,7 @@ directory 必须是所有控制端访问的同一共享存储目录，并支持�
 
 字段缺省时分别读取 DINGOFS_ENVIRONMENT_ID、DINGOFS_ENV_LOCK_DIR。配置文件字段优先。run、在线 plan（含直接 --mount）缺少 ID 或目录会报错；静态 validate 不需要锁。旧配置仍能静态解析，但运行前必须补齐两项。
 
-仓库中的 40 系列环境使用 `cluster40`，锁目录取自 `DINGOFS_ENV_LOCK_DIR`。16 系列的两份环境文件使用 `cluster16`，并在 YAML 中指定 `/mnt/disk3/sun-ai/go-auto/output/environment-locks`。不同 YAML、suite 或 attached/managed 模式只要共享实际资源，就必须使用同一 ID。不能通过改 ID 绕过占用。只有实际资源独立的环境才可以采用不同 ID；框架不能自动识别配置别名、共享后端或人工集群操作。
+仓库中的 40 系列环境使用 `cluster40`，锁目录取自 `DINGOFS_ENV_LOCK_DIR`。16 的公共环境文件使用 `cluster16`，并在 YAML 中指定 `/mnt/disk3/sun-ai/go-auto/output/environment-locks`。不同 YAML、suite 或 attached/managed 模式只要共享实际资源，就必须使用同一 ID。不能通过改 ID 绕过占用。只有实际资源独立的环境才可以采用不同 ID；框架不能自动识别配置别名、共享后端或人工集群操作。
 
 ## 使用
 
@@ -30,7 +30,7 @@ directory 必须是所有控制端访问的同一共享存储目录，并支持�
 export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
 
 ./bin/dingofs-test-runner run \
-  --config configs/suites/managed/consistency.yaml \
+  --config configs/suites/managed/client/consistency.yaml \
   --environment configs/environments/40-dingostore.yaml \
   --suite integration --task-id ci-123 --lock-wait 10m
 

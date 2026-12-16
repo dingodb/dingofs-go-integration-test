@@ -1,8 +1,7 @@
 version: 2
+environment: ../environments/16-tikv.yaml
 selections:
   - config: ../suites/attached/16-tikv.yaml
-    environment: ../environments/16-tikv.yaml
     suite: integration
-  - config: ../suites/managed/16-tikv.yaml
-    environment: ../environments/16-tikv-managed.yaml
+  - config: ../suites/managed/cluster-specific/16-tikv.yaml
     suite: integration

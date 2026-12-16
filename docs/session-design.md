@@ -4,7 +4,7 @@
 
 ## 两个客户端怎样跑三条 Case
 
-跨客户端一致性套件中的 `integration--dual.no-cache.stage-on` 使用两个 Managed 客户端。下面选取其中的重命名、截断和追加写三条 Case，按串行执行展示。Runner 在组开始时准备好两个挂载。每条 Case 都由 `client1` 修改文件，再从 `client2` 的挂载检查变化。[套件配置](../configs/suites/managed/consistency.yaml)
+跨客户端一致性套件中的 `integration--dual.no-cache.stage-on` 使用两个 Managed 客户端。下面选取其中的重命名、截断和追加写三条 Case，按串行执行展示。Runner 在组开始时准备好两个挂载。每条 Case 都由 `client1` 修改文件，再从 `client2` 的挂载检查变化。[套件配置](../configs/suites/managed/client/consistency.yaml)
 
 ```mermaid
 sequenceDiagram

@@ -167,9 +167,10 @@ type ClientCrashEvidence struct {
 
 // SchedulingEvidence explains allocation without granting additional capabilities.
 type SchedulingEvidence struct {
-	ResourceClaims   []string `json:"resource_claims,omitempty"`
-	ExclusiveReasons []string `json:"exclusive_reasons,omitempty"`
-	WaitReasons      []string `json:"wait_reasons,omitempty"`
+	ResourceClaims       []string `json:"resource_claims,omitempty"`
+	SharedResourceClaims []string `json:"shared_resource_claims,omitempty"`
+	ExclusiveReasons     []string `json:"exclusive_reasons,omitempty"`
+	WaitReasons          []string `json:"wait_reasons,omitempty"`
 }
 
 // ResourcePolicy describes configured intent, not evidence of acquisition or cleanup.
@@ -280,6 +281,7 @@ type Report struct {
 	AttachedMounts    []AttachedMount               `json:"attached_mounts,omitempty"`
 	CrossHostAccess   []CrossHostAccessEvidence     `json:"cross_host_access,omitempty"`
 	ClientConfigs     []ClientConfigEvidence        `json:"client_configs,omitempty"`
+	MDSVersions       []VersionEvidence             `json:"mds_versions,omitempty"`
 
 	GroupJobs               int                   `json:"group_jobs"`
 	PeakGroupJobs           int                   `json:"peak_group_jobs"`

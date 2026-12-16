@@ -25,7 +25,7 @@ func TestFortyCacheModeSuitesMatchReferenceConfMatrix(t *testing.T) {
 		{"single.shared-remote.fill-on-write", "none", "client-gn-auto", false, true, true, false},
 		{"single.shared-remote.writeback-fill-on", "none", "client-gn-auto", false, true, true, true},
 	}
-	path := filepath.Join("..", "..", "configs", "suites", "managed/client-cache.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "managed/client/cache.yaml")
 	for _, tc := range modes {
 		t.Run(tc.name, func(t *testing.T) {
 			batch := "integration--" + tc.name
@@ -89,7 +89,7 @@ func TestFortyCacheModeSuitesMatchReferenceConfMatrix(t *testing.T) {
 }
 
 func TestFortyCacheModeAllKeepsOneSessionPerProfile(t *testing.T) {
-	path := filepath.Join("..", "..", "configs", "suites", "managed/client-cache.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "managed/client/cache.yaml")
 	cfg, err := loadFormalSuite(path, "integration")
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +136,7 @@ func TestFortyCacheModeAllKeepsOneSessionPerProfile(t *testing.T) {
 }
 
 func TestCacheCoverageUsesEffectiveProfileAndExplainsExclusions(t *testing.T) {
-	path := "../../configs/suites/managed/client-cache.yaml"
+	path := "../../configs/suites/managed/client/cache.yaml"
 	cfg, err := loadFormalSuite(path, "integration")
 	if err != nil {
 		t.Fatal(err)

@@ -84,25 +84,30 @@ func TestPublicTopologyNames(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatal("missing topology library", err)
 	}
-	format := regexp.MustCompile(`^(single|dual|triple)(\.[a-z0-9]+(-[a-z0-9]+)*){1,2}$`)
+	clientName := regexp.MustCompile(`^(single|dual|triple)(\.[a-z0-9]+(-[a-z0-9]+)*){1,2}$`)
+	cacheName := regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 	count := map[string]int{"single": 1, "dual": 2, "triple": 3}
-	seen := map[string]map[string]any{}
+	seen := map[string]groupDocument{}
 	for _, file := range files {
 		raw, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
 		var doc struct {
-			Profiles map[string]map[string]any `yaml:"environment_profiles"`
+			Profiles map[string]groupDocument `yaml:"environment_profiles"`
 		}
 		if err := yaml.Unmarshal(raw, &doc); err != nil || len(doc.Profiles) == 0 {
 			t.Fatalf("%s: invalid topology library: %v", file, err)
 		}
 		for name, profile := range doc.Profiles {
 			prefix, _, _ := strings.Cut(name, ".")
-			clients, _ := profile["clients"].(map[string]any)
-			if !format.MatchString(name) || count[prefix] != len(clients) {
-				t.Errorf("%s: unexpected topology name %q for %d clients", file, name, len(clients))
+			if len(profile.Clients) == 0 && len(profile.Resources.Cache) > 0 {
+				// Cache-only profiles describe the layout, not a client count.
+				if !cacheName.MatchString(name) {
+					t.Errorf("%s: unexpected cache layout name %q", file, name)
+				}
+			} else if !clientName.MatchString(name) || count[prefix] != len(profile.Clients) {
+				t.Errorf("%s: unexpected topology name %q for %d clients", file, name, len(profile.Clients))
 			}
 			if prior, ok := seen[name]; ok && !reflect.DeepEqual(prior, profile) {
 				t.Errorf("%s: %q conflicts with another public matrix", file, name)
@@ -115,26 +120,26 @@ func TestPublicTopologyNames(t *testing.T) {
 // A shared matrix can grow without changing the existing suites' coverage.
 func TestSharedTopologySelectionBoundaries(t *testing.T) {
 	sharedMatrix := map[string]string{
-		"filesystem":  "no-cache-clients",
-		"consistency": "multi-client",
-		"recovery":    "multi-client",
+		"filesystem/basic-operations": "no-cache-clients",
+		"client/consistency":          "multi-client",
+		"client/recovery":             "multi-client",
 	}
 	for _, s := range []struct {
 		file, suite string
 		profiles    []string
 	}{
-		{"filesystem", "tools", []string{"dual.no-cache.stage-off"}},
-		{"consistency", "close-to-open", []string{"dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix"}},
+		{"filesystem/basic-operations", "tools", []string{"dual.no-cache.stage-off"}},
+		{"client/consistency", "close-to-open", []string{"dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix"}},
 		// The two diagnostics require separate client sessions for each profile.
-		{"recovery", "diagnostics", []string{"dual.no-cache.stage-on", "dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix", "dual.local-writeback.default-suffix"}},
-		{"recovery", "fault", []string{"dual.no-cache.stage-off", "dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix"}},
-		{"filesystem", "integration", []string{"dual.no-cache.stage-off", "triple.no-cache.stage-off", "single.no-cache.stage-off"}},
+		{"client/recovery", "diagnostics", []string{"dual.no-cache.stage-on", "dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix", "dual.local-writeback.default-suffix"}},
+		{"client/recovery", "fault", []string{"dual.no-cache.stage-off", "dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix"}},
+		{"filesystem/basic-operations", "integration", []string{"dual.no-cache.stage-off", "triple.no-cache.stage-off", "single.no-cache.stage-off"}},
 	} {
 		cfg, err := loadFormalSuite("../../configs/suites/managed/"+s.file+".yaml", s.suite)
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := "../../profiles/topologies/" + sharedMatrix[s.file] + ".yaml"
+		want := "../../../profiles/topologies/" + sharedMatrix[s.file] + ".yaml"
 		found := false
 		for _, source := range cfg.ProfileSources {
 			if source.Path == want {

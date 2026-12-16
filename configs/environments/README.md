@@ -1,47 +1,170 @@
-# 环境与客户端拓扑
+# 集群公共环境清单
 
-共享配置使用 SSH 密钥登录。若站点使用密码认证，在受控的私有环境副本中为对应的 `environment.hosts.<节点名>` 设置 `ssh_password_file`，值为控制机上由当前用户持有、权限为 0600 的普通文件绝对路径。需要安装 `sshpass` 并核对 SSH 主机密钥。不要将密码文件或私有清单提交或打包。v3 的 `same-host` 路由有独立的环境文件，需一并配置。历史上曾明文分发的密码应由环境管理员轮换。
+每套物理环境在本目录维护一份 `version: 3` YAML。主机、挂载、服务端入口、程序路径、端口预算、锁和可用缓存资源归环境管理。角色数量、缓存策略、同机要求由套件或 Profile 决定。需要在指定机器上启动 Runner 的任务由 Run 路由调度。
 
-当前保留 5 份环境 YAML 和 40 集群的客户端基础配置。相同集群的不同文件分别描述可用资源和拓扑。选择时先看测试需要哪些客户端、缓存组和操作权限。[整理前版本](.archive/README.md)
+| 集群清单 | 公共资源 | 入口 |
+| --- | --- | --- |
+| [40 DingoStore](40-dingostore.yaml) | node40、41、42 可启动客户端。node40 可运行节点任务。共享组和三个测试专用池 | [日常](../runs/regular.yaml) · [全量](../runs/full.yaml) · [发布](../runs/release.yaml) |
+| [16 TiKV](16-tikv.yaml) | node16、17 已有挂载。node16 可启动客户端和两个专用池中的缓存成员 | [已有挂载](../suites/attached/16-tikv.yaml) · [动态客户端](../suites/managed/cluster-specific/16-tikv.yaml) · [串行回归](../runs/16-tikv-regression.yaml) |
 
-| 文件 | 对应实际环境 |
+## 日常维护
+
+| 要修改的内容 | YAML 路径及作用 |
 | --- | --- |
-| `40-dingostore.yaml` | 40 集群：动态客户端、已有共享缓存、测试专用缓存池 |
-| `40-dingostore-same-host.yaml` | 40 集群：node40 同主机双客户端，供子目录挂载专项使用 |
-| `40-dingostore-capacity-local.yaml` | 在 node40 控制机本地运行缓存容量、目录和水位夹具专项 |
-| `16-tikv.yaml` | 16 TiKV 集群：node16/node17 已有普通挂载 |
-| `16-tikv-managed.yaml` | 16 TiKV Managed 客户端和隔离缓存池 |
+| 集群与锁 | `id`、`lock`、`mds`、`filesystem`。同一集群共用主控锁和 `cleanup_timeout` 清理预算 |
+| 主机连接 | `hosts.<名称>` 提供 SSH 地址、端口、连接超时和可选凭据引用 |
+| 已有挂载 | `attached.clients.<角色>` 提供主机、路径、实际配置和指标端口。`attached.expected_mount` 统一声明预期来源及根目录 |
+| 动态客户端 | `managed` 提供程序、工作根、`port_range` 和启动、卸载、停止超时。`managed.hosts` 依次对应 client1、client2 等。缺少所需主机会报错 |
+| 同机双端或多端 | 在套件文件顶层设置 `client_placement: same-host`，动态角色都使用第一个可用节点，各自分配端口和目录 |
+| 缓存资源 | `remote_cache.borrowed` 借用现有服务，`remote_cache.isolated` 指定临时实例的主机、目录和端口。[生成与检查](#新环境如何配置专用缓存) |
+| 节点本地执行 | `workers.<主机名>` 登记该节点的 Runner 工作根及管理程序。路由只能选取它拥有的资源 |
 
-40 环境登记客户端程序、工作根目录和动态端口范围，以及共享缓存、专用缓存池和管理工具路径。Suite/Group 使用与 environment.clients.instances 相同的 client1/client2/client3 名称，每个客户端单独指定 Profile；运行时为每个 Group 创建独立客户端、端口和工作目录。16 的已有挂载也使用相同身份格式。同一集群的不同拓扑使用同一个环境锁 ID。客户端 binding 和 client_slots 已删除；缓存的 cache_group_ref 和 pool 不受此变更影响。
+Attached 组合明确写 `mode: attached`，使用已有挂载，不获取动态客户端或专用池的管理权。默认 Managed 组合按需创建客户端。套件的 `clients` 只写角色、Profile 和子目录关系。环境 v3 与 Suite v4、Run v1/v2/v3 的版本号独立。公共 v2 清单继续可读，升级时按[字段迁移表](../../docs/environment-yaml-final-design.md#三从-v2-迁移到-v3)整体切换。旧式 `clients.instances` 仍用于省略版本或版本 1 的个人环境、示例和独立 CI 模板。
 
-```bash
-# 普通回归
-./bin/dingofs-test-runner run --environment configs/environments/40-dingostore.yaml \
-  --config configs/suites/managed/consistency.yaml --suite integration
+共享配置使用 SSH 密钥。密码认证请在受控私有副本的 `hosts.<名称>.ssh_password_file` 填写当前用户拥有、权限 0600 的普通文件绝对路径，安装 sshpass 并核实主机密钥。不要提交、分发密码或私有副本。历史上分发过的密码应由管理员轮换。
 
-# 缓存专项：仍然使用同一份环境
-./bin/dingofs-test-runner run --environment configs/environments/40-dingostore.yaml \
-  --config configs/suites/managed/cache-integration.yaml --suite integration
-```
+## 新建和查看环境
 
-16 TiKV Attached 的单客户端与跨节点入口共用一个环境：
+先选择资源类型生成一份模板。模板中的主机、程序、目录和文件系统名是示例值，运行前改为现场值，并设置共享锁目录。新文件权限为 0600，生成命令拒绝覆盖现有文件。已有集群新增能力时直接在原清单增加分区。
 
 ```bash
-./bin/dingofs-test-runner plan --environment configs/environments/16-tikv.yaml \
-  --config configs/suites/attached/16-tikv.yaml --suite integration --environment-profile cross-client
-./bin/dingofs-test-runner plan --environment configs/environments/16-tikv.yaml \
-  --config configs/suites/attached/16-tikv.yaml --suite integration --environment-profile single-client
+runner=./bin/dingofs-test-runner
+"$runner" environment init --mode both --id lab01 --output /tmp/lab01.yaml
+"$runner" environment inspect --environment configs/environments/16-tikv.yaml
+"$runner" environment diff --environment configs/environments/16-tikv.yaml --other /tmp/lab01.yaml
 ```
 
-Attached 的 `integration` 覆盖 58 项，分 2 批，复用两个已有挂载。现有主机数不会授予停机或重启权限。要复现重挂，选择 `16-tikv-managed.yaml` 和 [跨客户端套件](../suites/managed/consistency.yaml)，在已有文件系统上单独启动受控客户端。
+- `--mode attached|managed|both|cache` 只决定模板包含哪些资源。环境清单不写 `mode`，实际模式由套件选择。
+- `inspect` 显示已登记的角色、主机顺序、端口范围、缓存池规模、展开后的节点 ID、端点和目录、Worker 和锁来源，实际可用性由在线预检确认。
+- `diff` 对比两份已通过校验的原始清单，按字段列出新增 `+`、删除 `-` 和改动 `~`。保留列表顺序，忽略注释和映射顺序，不显示字段值。跨版本比较会列出改名的字段，计划等价性需另外核对。
+- `plan --summary` 显示选中资源的角色、挂载点、工作根、静态端口预算及回收范围。`plan --dry-run` 的 JSON 中对应 `resource_preview`，专用缓存的实际成员绑定见 `bindings[].cache_members`。两者都无需 SSH。
 
-## 故障环境
+## 新环境如何配置专用缓存
 
-执行缓存成员停机或客户端崩溃需要明确传入 `run --allow-process-fault`。16 全量清单包含缓存成员停止步骤。共享组只能借用。40 常规环境的写端通过 SSH 连接，可以单独规划缓存 `fault` 专项，缺少完整崩溃恢复需要的本地写端。完整故障清单可用[本地双端示例](../../examples/joint-cache/environment.yaml)离线检查，执行前需替换占位值并准备独立资源。[故障运行说明](../runs/README.md)
+先看测试是否需要远程缓存。没有这类测试时省略整个 `remote_cache`。只访问已经部署的缓存组时填 `borrowed`。由框架启动和回收临时实例时填 `isolated`。两项可同时配置，客户端是否使用已有挂载由 `environment.attached` 和 `environment.managed` 独立决定。
+
+### 按回归清单生成模板
+
+```bash
+runner=./bin/dingofs-test-runner
+run=configs/runs/full.yaml
+file=/tmp/lab50.yaml
+"$runner" environment init --id lab50 --run-file "$run" --output "$file"
+"$runner" environment inspect --summary --environment "$file" --run-file "$run"
+"$runner" plan --summary --run-file "$run" --environment "$file"
+```
+
+生成器读取所选的 Suite、Profile 和 Worker 路由。相同用途按单个组合所需的最大成员数准备端口。发布清单先解析全量来源并验证发布矩阵。示例共享组使用三个占位成员，匹配当前发布基线。真实部署的成员数若不同，需要核对发布矩阵，不能用占位端点凑数。
+
+全量清单的本地任务指定了 `node40`。模板沿用这个主机别名并生成 Worker。为新集群填入实际地址时保留路由引用的别名。需要改名时也要调整 Run 中的 `controller`。生成器不读取旧环境的凭据。Run v2 内嵌的环境路径保持原样，生成新环境后先确认 Run 指向目标清单。
+
+`inspect --summary` 给出中文资源说明。加上 `--run-file` 或 `--config` 和 `--suite` 后，还会列出缺少的挂载、主机、借用组、测试端口和 Worker。自动化可以省略 `--summary`，读取 JSON 中的 `cache_capabilities` 和 `resource_check.missing`。清单有效但资源不足时，inspect 仍会返回报告。执行前用 validate 和离线计划确认选定范围。端口是否空闲、挂载身份、二进制、权限和服务健康需在现场预检。
+
+### 只填写需要的资源
+
+以下是 v3 清单里 `environment` 下的片段。假设 `hosts.node50`、`mds` 和 `dingo_binary` 已配置。地址和路径为示例。
+
+```yaml
+remote_cache:
+  borrowed:
+    group: demo-shared
+    members: ["192.0.2.50:50020", "192.0.2.51:50020"]
+  binary: /opt/dingofs/bin/dingo-cache
+  cluster_id: lab50
+  isolated:
+    host: node50
+    listen_ip: 192.0.2.50
+    work_root: /data/test-cache
+    ports:
+      members: [52001, 52002, 52003]  # 缓存成员测试
+      joint: [52004]                  # 客户端与缓存联合测试
+      capacity: [52005]               # 容量和多目录测试
+```
+
+| 要运行的测试 | 需要配置的内容 |
+|---|---|
+| 借用已有缓存服务 | `borrowed.group` 填真实组名，`borrowed.members` 登记全部真实端点，自动绑定 `shared`。只借用时可省略缓存程序、集群 ID 和临时实例区 |
+| 成员启停、权重、离组 | `isolated.ports.members`。当前成员套件需要 3 个专用端口 |
+| 客户端与临时缓存联合读写 | `isolated.ports.joint`。当前组合需要 1 个专用端口 |
+| 容量、多目录、空间阈值 | `isolated.ports.capacity`。当前组合需要 1 个专用端口。空间阈值用例额外需要本地 Worker、磁盘夹具和执行时显式授权 |
+
+`host` 引用已登记的主机，`listen_ip` 使用实际存储网络地址。`cluster_id` 省略时，简写的专用缓存默认使用环境 ID。各用途只填已预留的测试端口，范围 1024 到 65535。工作根必须是可清理的测试目录，禁止使用已有挂载或常驻缓存数据目录。
+
+以成员测试为例，第二项端口 52002 对应 `members-02`，工作根为 `/data/test-cache/members/02`。框架在其下为会话和角色分配目录。修改原位置的端口不会改变实例 ID 和目录。扩容优先在末尾追加，删除或重排前查看 `environment diff` 的 `!` 提示和 `plan --summary` 的绑定结果。
+
+### 只生成单个套件需要的模板
+
+```bash
+runner=./bin/dingofs-test-runner
+suite=configs/suites/managed/distributed-cache/member.yaml
+file=/tmp/lab-cache.yaml
+"$runner" environment init --id lab-cache --config "$suite" --suite integration \
+  --cache-host node50 --cache-ip 192.0.2.50 --cache-ports 52001,52002,52003 \
+  --cache-work-root /data/test-cache --output "$file"
+"$runner" environment inspect --summary --config "$suite" --suite integration --environment "$file"
+"$runner" plan --summary --config "$suite" --suite integration --environment "$file"
+```
+
+- `--mode cache` 默认生成三成员测试模板。使用 `--mode both` 时可以同时登记已有挂载和动态客户端。
+- `--config` 与 `--suite` 配对使用，不能同时指定 `--run-file`。省略 `--mode` 时按所选范围推导客户端资源。
+- 多种用途按 `members`、`joint`、`capacity` 的顺序使用 `--cache-ports`，跳过未申请的用途。要求总数匹配，单一用途允许预留额外端口。未填写时从 51381 开始生成示例值。
+
+### 迁移和特殊部署
+
+旧版 v3 清单仍可使用 `remote_cache.managed`。迁移时只将 `remote_cache` 下的 `managed` 改名为 `isolated`，保留子字段及顶层客户端 `environment.managed`。两个缓存字段不能同时出现。新模板统一生成 `remote_cache.isolated`。
+
+新集群无需填写 `existing`。[16 TiKV](16-tikv.yaml) 和 [40 DingoStore](40-dingostore.yaml) 的 `isolated.existing` 保留原组名前缀、节点 ID 和实际目录。目录末级与 ID 一致时可使用父目录 `work_root` 和有序 `node_ids`。路径不规则时用 `nodes` 登记 ID 到完整路径的映射，原来按 ID 字典序绑定的端口顺序保持不变。迁移段中的节点数量必须与对应用途的端口数量一致。已有环境改变这些字段前先核对旧任务与资源恢复记录。
+
+多共享组或逐成员基础配置仍使用 `bindings`、`borrowed_groups`。多主机、单实例换盘或自定义资源池仍支持 `isolated_defaults`、`isolated_pools`。同一个共享绑定、借用组或专用用途只能声明一次。以下高级配置可以替代简写中的成员测试，其他用途仍可保留简写。
+
+```yaml
+isolated_pools:
+  member-tests:
+    group_prefix: lab-members
+    host: node50
+    listen_ip: 192.0.2.50
+    work_root: /data/test-cache/members
+    ports: [52001, 52002, 52003]
+    overrides:
+      "02":
+        work_root: /mnt/disk2/cache-test
+```
+
+高级池中，公共工作根追加池名和编号，池级工作根只追加编号，覆盖项使用完整节点工作根。编号从 `"01"` 开始，切换主机时必须一并指定监听 IP。每池可选择 `ports` 或逐节点 `nodes`。Worker 只接收白名单内归属本机的节点。
+
+## 离线检查
+
+在项目根目录执行以下命令。独立检查覆盖公共清单的资源定义。配合套件或运行清单可进一步检查实际角色绑定、场景选择和资源权限要求。
+
+```bash
+runner=./bin/dingofs-test-runner
+env40=configs/environments/40-dingostore.yaml
+env16=configs/environments/16-tikv.yaml
+"$runner" validate --environment "$env40"
+"$runner" validate --environment "$env16"
+"$runner" validate --config configs/suites/managed/filesystem/management.yaml --environment "$env40"
+"$runner" plan --dry-run --summary --run-file configs/runs/full.yaml --environment "$env40"
+"$runner" plan --dry-run --run-file configs/runs/16-tikv-regression.yaml
+```
+
+同一主机上的 Managed 工作根、Worker 工作根及专用缓存工作根必须位于已有挂载之外。动态端口范围允许与固定端点交叉。校验时扣除已知预留端口，按组核算同机角色数。执行时在目标主机再次核验目录、挂载关系和端口租约。配置中使用不同登录账号指向同一地址也会触发隔离检查。
+
+## 专项选择
+
+| 需求 | 使用同一份 40 环境文件的入口 |
+| --- | --- |
+| 同机子目录、目录统计 | [文件系统管理套件](../suites/managed/filesystem/management.yaml) 已声明同机要求 |
+| 缓存进程中断与客户端崩溃恢复 | [进程故障清单](../runs/cluster40-process-fault.yaml)，执行时需 `--allow-process-fault` |
+| 本地客户端崩溃诊断 | [诊断清单](../runs/cluster40-diagnostics.yaml)，执行时需 `--allow-process-fault` |
+| 磁盘水位夹具 | [容量清单](../runs/cluster40-capacity.yaml)，执行时需 `--allow-disk-fixture` |
+
+本地路由按 `resources` 白名单生成运行时快照，只发送选定客户端、借用绑定或隔离池。主机清单、SSH 凭据、控制端锁目录留在控制端。节点使用 `workers.<主机名>.work_root` 下的独立锁。带有 `base_config_overrides` 的客户端或缓存节点以及含 `member_configs` 的借用组无法直接发送给节点，预检会明确拒绝。普通远程套件仍支持这些字段。
+
+迁移旧命令时，40 三个专项环境路径统一换为 `40-dingostore.yaml`，本地执行专项改用上表的 `--run-file`。16 两种模式统一选择 `16-tikv.yaml`。运行中的旧任务应保留原程序与输入快照，新计划的输入摘要已变化。历史配置见[整理前版本](.archive/README.md)。
 
 ## 40 客户端基础配置
 
-普通拓扑的 client1、client2、client3 分别在 node40、node41、node42 读取 `/home/dingofs/dingofs-test/config/client-base.conf`。同机拓扑的两个角色都读取 node40 上的同一份文件。两份环境 YAML 在 `environment.clients.settings.base_config` 声明该路径。
+普通拓扑的 client1、client2、client3 分别在 node40、node41、node42 读取 `/home/dingofs/dingofs-test/config/client-base.conf`。同机拓扑的两个角色都读取 node40 上的同一份文件。公共清单只在 `environment.managed.base_config` 声明一次，节点本地客户端也使用这份配置。
 
 仓库基础文件以 node40 原挂载客户端 `/home/dingofs/pkg/v52/client1/client.conf` 为完整起点。Runner 依次应用环境 YAML 的 `base_config_overrides`、Group 选择的 Profile，以及本次分配的日志目录、缓存目录和端口。[查看基础文件](40-dingostore/client-base.conf)
 
@@ -78,8 +201,8 @@ Attached 的 `integration` 覆盖 58 项，分 2 批，复用两个已有挂载�
 现有 quota 用例需要 KiB 级配额，而已核实的 dingo 仅接受整数 GiB；warmup 缺少测试所需的结构化完成结果；trash 仅支持按小时批次恢复。这些专项目前会在创建资源前明确报错，不能以整个 filesystem 套件可解析作为可运行证明。详见[原生管理接口](../../docs/filesystem-admin.md)。
 
 ```bash
-./bin/dingofs-test-runner plan --environment configs/environments/40-dingostore-same-host.yaml \
-  --config configs/suites/managed/filesystem-management.yaml \
+./bin/dingofs-test-runner plan --environment configs/environments/40-dingostore.yaml \
+  --config configs/suites/managed/filesystem/management.yaml \
   --suite accounting --allow-filesystem-control
 ```
 

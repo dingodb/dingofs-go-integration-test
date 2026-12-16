@@ -3,6 +3,7 @@
 package config
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,14 +15,25 @@ import (
 // A set of distinct tasks cannot detect an extra mount, a repeated case, a
 // different execution order or a fault that has moved into the daily run.
 func TestSuiteLevelRunParity(t *testing.T) {
-	checkRunMigration(t, suiteLevelsSnapshot, loadTopologyRenames(t))
+	checkRunMigration(t, snapshotWithRuns(t, suiteLevelsSnapshot), snapshotWithRuns(t, coverageRulesSnapshot), loadTopologyRenames(t))
 }
 
-func checkRunMigration(t *testing.T, snapshot string, renames topologyRenames) {
+func snapshotWithRuns(t *testing.T, snapshot string) string {
+	t.Helper()
 	old := suiteSnapshotRoot(t, snapshot)
 	const repo = "../.."
 	archive := filepath.Join(repo, "configs/suites/.archive", snapshot, "runs")
 	if err := os.CopyFS(filepath.Join(old, "configs/runs"), os.DirFS(archive)); err != nil {
+		t.Fatal(err)
+	}
+	// Both historical modes now resolve against the same physical inventory.
+	seqPath := filepath.Join(old, "configs/runs/16-tikv-regression.yaml")
+	seq, err := os.ReadFile(seqPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seq = bytes.ReplaceAll(seq, []byte("../environments/16-tikv-managed.yaml"), []byte("../environments/16-tikv.yaml"))
+	if err := os.WriteFile(seqPath, seq, 0600); err != nil {
 		t.Fatal(err)
 	}
 	envDir, err := filepath.Abs(filepath.Join(repo, "configs/environments"))
@@ -31,6 +43,13 @@ func checkRunMigration(t *testing.T, snapshot string, renames topologyRenames) {
 	if err := os.Symlink(envDir, filepath.Join(old, "configs/environments")); err != nil {
 		t.Fatal(err)
 	}
+	return old
+}
+
+func checkRunMigration(t *testing.T, old, current string, renames topologyRenames) {
+	t.Helper()
+	const repo = "../.."
+	envDir := filepath.Join(repo, "configs/environments")
 	load := func(t *testing.T, root, file string) []environment.Config {
 		t.Helper()
 		path := filepath.Join(root, "configs/runs", file)
@@ -59,14 +78,14 @@ func checkRunMigration(t *testing.T, snapshot string, renames topologyRenames) {
 		}
 		return []environment.Config{c}
 	}
-	files, err := filepath.Glob(filepath.Join(archive, "*.yaml"))
+	files, err := filepath.Glob(filepath.Join(old, "configs/runs", "*.yaml"))
 	if err != nil || len(files) == 0 {
 		t.Fatal("missing run snapshot", err)
 	}
 	for _, path := range files {
 		file := filepath.Base(path)
 		t.Run(file, func(t *testing.T) {
-			before, after := load(t, old, file), load(t, repo, file)
+			before, after := load(t, old, file), load(t, current, file)
 			if len(before) != len(after) {
 				t.Fatalf("selections changed from %d to %d", len(before), len(after))
 			}

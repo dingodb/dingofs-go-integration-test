@@ -70,6 +70,94 @@ func TestPortalProjection(t *testing.T) {
 	}
 }
 
+func TestPortalSingleRunStartsUseStepEvidence(t *testing.T) {
+	r := regressionRun("retry-run", time.Now(), Fail)
+	r.AttemptKind, r.ParentRun = "retry", "previous"
+	r.Cases = append(r.Cases, CaseResult{ID: "blocked", Status: Blocked})
+	p := portalSnapshot(r, r.Summary(), "")
+	if !p.Tasks[0].Started || p.Tasks[1].Started || p.S.Scenarios.Executions != 1 {
+		t.Fatal("task status or selection was counted as a start")
+	}
+	for _, data := range []any{r, p.S} {
+		raw, err := json.Marshal(data)
+		if err != nil || !bytes.Contains(raw, []byte(`"attempt_kind":"retry"`)) || !bytes.Contains(raw, []byte(`"parent_run":"previous"`)) {
+			t.Fatal("attempt context unavailable to browser")
+		}
+	}
+}
+
+func TestPortalRegressionStartsUseTheirOwnChildren(t *testing.T) {
+	const raw = `{
+		"run_id":"plan","plan":{"tasks":2,"batches":[{"suite":"smoke"},{"suite":"integration"}]},
+		"tasks":[
+			{"batch":1,"case":"fs.smoke","group":"pair","profile":"no-cache","scenario_id":"same","verdict":"FAIL"},
+			{"batch":2,"case":"fs.smoke","group":"pair","profile":"no-cache","scenario_id":"same","verdict":"PASS"}
+		],
+		"attempts":[
+			{"batch":1,"kind":"initial","task_indices":[0],"results":[{"status":"BLOCKED","executed":false}]},
+			{"batch":1,"kind":"retry","task_indices":[0],"run_id":"failed","results":[{"status":"FAIL","executed":true}]},
+			{"batch":2,"kind":"initial","task_indices":[0],"run_id":"missing","results":[{"status":"PASS","executed":true}]},
+			{"batch":1,"kind":"resume","task_indices":[0],"run_id":"passed","results":[{"status":"PASS","executed":true}]}
+		]} `
+	v, ok := regressionReview([]byte(raw))
+	if !ok || v.Scenarios.Total != 1 || v.Scenarios.Executions != 3 || v.Scenarios.Items[0].Verdict != Fail {
+		t.Fatal("unexpected scenario verdict or starts")
+	}
+	h := History{reviews: []review{v}}
+	for _, tc := range []struct {
+		id, kind string
+		status   Status
+	}{{"failed", "retry", Fail}, {"passed", "resume", Pass}} {
+		r := regressionRun(tc.id, time.Now(), tc.status)
+		r.ExecutionID, r.Batch, r.AttemptKind = "plan", 1, tc.kind
+		r.Cases[0].ScenarioID = "same"
+		if tc.status == Fail {
+			r.Cases = append([]CaseResult{{ID: "other", Status: Skip}}, r.Cases...)
+		}
+		h.Runs = append(h.Runs, HistoryRun{ID: tc.id, portal: portalSnapshot(r, r.Summary(), "")})
+	}
+	h.bindRegressions()
+	items := h.Portal().Reviews[0].Tasks
+	want := []portalStart{
+		{Order: 1, Kind: "retry", Status: Fail, Run: "failed", Number: 2},
+		{Order: 3, Kind: "resume", Status: Pass, Run: "passed", Number: 1},
+	}
+	if !slices.Equal(items[0].Starts, want) || items[0].Run != "failed" || items[0].Number != 2 || items[0].Attempts != "BLOCKED → FAIL → PASS" {
+		t.Fatalf("lost attempts or mixed child evidence: %+v", items[0])
+	}
+	if !slices.Equal(items[1].Starts, []portalStart{{Order: 2, Kind: "initial", Status: Pass}}) {
+		t.Fatalf("linked missing child to a different attempt: %+v", items[1])
+	}
+	old, ok := regressionReview([]byte(strings.Replace(raw, `,"executed":false`, "", 1)))
+	if !ok || old.Tasks[0].Starts != nil || old.Tasks[0].Attempts != items[0].Attempts {
+		t.Fatal("claimed a complete timeline from incomplete evidence")
+	}
+}
+
+func TestPortalStartsDistinguishBlockedFromMissingHistory(t *testing.T) {
+	v, ok := regressionReview([]byte(`{
+		"run_id":"plan","plan":{"tasks":2,"batches":[{"suite":"smoke"}]},
+		"tasks":[{"batch":1,"case":"a","verdict":"BLOCKED"},{"batch":1,"case":"b","verdict":"FAIL","executed":true}],
+		"attempts":[{"batch":1,"kind":"initial","task_indices":[0],"results":[{"status":"BLOCKED","executed":false}]}]
+	}`))
+	if !ok || len(v.Tasks) != 2 {
+		t.Fatal("could not read partial history")
+	}
+	for _, tc := range []struct {
+		item reviewTask
+		want string
+	}{
+		{v.Tasks[0], `"Starts":[]`},
+		{v.Tasks[1], `"Starts":null`},
+		{reviewTask{Attempts: "FAIL > PASS"}, `"Starts":null`},
+	} {
+		raw, err := json.Marshal(tc.item)
+		if err != nil || !bytes.Contains(raw, []byte(tc.want)) {
+			t.Fatalf("want %s in %s", tc.want, raw)
+		}
+	}
+}
+
 func TestPortalReplayIsReadOnly(t *testing.T) {
 	args := []string{"plan", "--dry-run", "--failed-from", "output/a/report.json", "--run-file", "configs/my run.yaml"}
 	if !slices.Equal(previewArgs(args), args) {

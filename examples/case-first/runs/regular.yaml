@@ -1,0 +1,4 @@
+# 仅展示试点新增的日常范围，原有日常计划保持不变。
+# 当且仅当用例只声明一个 Profile 时可省略 profiles。
+selections:
+  - case: data.repeated_read

@@ -145,6 +145,13 @@ func (r Report) Versions() []VersionEvidence {
 			out = append(out, v)
 		}
 	}
+	// An empty version on a queried endpoint is an explicit coverage gap.
+	for _, v := range r.MDSVersions {
+		if !unique[v] {
+			unique[v] = true
+			out = append(out, v)
+		}
+	}
 	if r.Context != nil {
 		for k, v := range r.Context.Components {
 			add(k, "", v, "CI 声明")
@@ -156,8 +163,12 @@ func (r Report) Versions() []VersionEvidence {
 			kinds[c.ID] = c.Kind
 		}
 		if p.Before != nil {
+			source := "准备前探测"
+			if p.Status == "READY" && p.Policy == "keep" && p.After == nil {
+				source = "环境实测"
+			}
 			for _, c := range p.Before.Components {
-				add(kinds[c.ID], c.ID, c.Version, "准备前探测")
+				add(kinds[c.ID], c.ID, c.Version, source)
 			}
 		}
 		if p.After != nil {
@@ -193,15 +204,26 @@ func (r Report) Versions() []VersionEvidence {
 			add("client", c.GroupID, ev.After.Read.Version, "客户端指标")
 		}
 		for _, read := range c.NodeReads {
+			add("cache", read.Quiet.MemberID, read.Quiet.Version, "缓存成员指标")
+			add("cache", read.Before.MemberID, read.Before.Version, "缓存成员指标")
 			add("cache", read.After.MemberID, read.After.Version, "缓存成员指标")
 		}
 		if c.ServerFlush != nil {
+			if s := c.ServerFlush.BeforeRestart; s != nil {
+				add("cache", s.MemberID, s.Version, "缓存成员指标")
+			}
 			for _, s := range c.ServerFlush.Samples {
 				add("cache", s.MemberID, s.Version, "缓存成员指标")
 			}
 		}
 		if c.CacheSession != nil {
 			for _, node := range c.CacheSession.Resources {
+				for _, version := range node.BinaryVersions {
+					add("cache", node.MemberID, version, "缓存进程 --version")
+				}
+				if s := node.NodeRead; s != nil {
+					add("cache", s.MemberID, s.Version, "缓存成员指标")
+				}
 				if s := node.Flush; s != nil {
 					add("cache", s.MemberID, s.Version, "缓存成员指标")
 				}

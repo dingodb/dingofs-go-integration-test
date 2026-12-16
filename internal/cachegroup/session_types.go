@@ -11,6 +11,7 @@ import (
 
 // Node is an explicitly reserved test slot, never a discovered service.
 type Node struct {
+	HostName                                                                        string `json:"-" yaml:"-"` // Inventory alias used for offline display only.
 	ID, Host, RemoteHelper, Binary, BaseConfig, WorkRoot, ListenIP, SSHPasswordFile string
 	SSHPassword                                                                     string `json:"-"`
 	ListenPort, SSHPort                                                             int
@@ -89,6 +90,7 @@ type DiskController interface {
 	CacheLogContains(context.Context, string, string) (bool, error)
 }
 type NodeResource struct {
+	BinaryVersions                                         []string           `json:",omitempty"`
 	OverrideFlags                                          map[string]string  `json:"-"`
 	ObservedLogEntries                                     []string           `json:",omitempty"`
 	NodeRead                                               *NodeReadSnapshot  `json:",omitempty"`

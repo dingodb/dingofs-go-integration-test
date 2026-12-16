@@ -1,0 +1,212 @@
+package regression
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"syscall"
+	"testing"
+
+	"dingofs-test/internal/evidence"
+	"dingofs-test/internal/report"
+	"dingofs-test/internal/runner"
+)
+
+// Read only explicit local fixtures. Never follow paths embedded in a report.
+func TestReviewEvidence(t *testing.T) {
+	dir := os.Getenv("DINGO_REVIEW_DIR")
+	if !filepath.IsAbs(dir) {
+		t.Fatal("set DINGO_REVIEW_DIR to the local fixture directory")
+	}
+	read := func(t *testing.T, name string, v any) {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(dir, name+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(raw, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var parent view
+	read(t, "parent", &parent)
+	inspect := func(t *testing.T, name string, r report.Report) (int, int) {
+		t.Helper()
+		if r.Batch < 1 || r.Batch > len(parent.Plan.Batches) {
+			t.Fatal("invalid batch")
+		}
+		b := parent.Plan.Batches[r.Batch-1]
+		if len(b.Tasks) == 0 {
+			t.Fatal("empty batch")
+		}
+		// Isolate the original batch, preserving its number, identities and digests.
+		p := Plan{Release: &ReleaseScope{}, EnvironmentID: parent.Plan.EnvironmentID, Tasks: len(b.Tasks), Batches: make([]Batch, r.Batch)}
+		p.Batches[r.Batch-1] = b
+		s := State{ID: parent.RunID, Binary: parent.Binary, Plan: p, Ended: parent.End}
+		a := Attempt{Kind: "initial", Batch: r.Batch, RunID: r.RunID, Started: r.StartedAt}
+		for j, task := range b.Tasks {
+			if task.Disposition != requiredTask {
+				t.Fatal("expected required tasks only")
+			}
+			a.Indices = append(a.Indices, j)
+		}
+		s.record(&a, r, nil)
+		s.Attempts = []Attempt{a}
+		x := s.summary()
+		audit := evidence.Inspect(r)
+		t.Logf("%s audit=%d releaseBatch=%d pass=%d/%d cleanup=%v", name, audit.ExitCode, x.ExitCode, x.Statuses[report.Pass], p.Tasks, audit.CleanupConfirmed)
+		return audit.ExitCode, x.ExitCode
+	}
+	for _, entry := range []struct{ file, variant string }{
+		{"smoke", "sync-EIO"}, {"smoke", "sync-unknown"}, {"smoke", "zero-lifecycle"}, {"smoke", "no-versions"}, {"smoke", "missing-check"},
+		{"node", "no-node-reads"}, {"fault", "no-cache-actions"}, {"disk", "no-release-result"}, {"crash", "same-reader"}, {"crash", "no-crash"},
+	} {
+		t.Run(entry.variant, func(t *testing.T) {
+			var r report.Report
+			read(t, entry.file, &r)
+			if a, b := inspect(t, "original", r); a != 0 || b != 0 {
+				t.Fatalf("baseline failed for %s", entry.file)
+			}
+			c := &r.Cases[0]
+			switch entry.variant {
+			case "sync-EIO", "sync-unknown":
+				c = &r.Cases[1]
+				events := c.StepExecutions[0].HelperEvents
+				e := &events[len(events)-1]
+				if c.ID != "data.fsync_visibility" || e.Op != "write_sync" || e.Errno != 0 || e.Unknown {
+					t.Fatal("expected successful write_sync")
+				}
+				if entry.variant == "sync-EIO" {
+					e.Errno = int(syscall.EIO)
+				} else {
+					e.Unknown = true
+				}
+			case "zero-lifecycle":
+				if r.Groups[0].ClientLifecycle.ReadyMounts == 0 {
+					t.Fatal("no managed client")
+				}
+				r.Groups[0].ClientLifecycle = &report.ClientLifecycleCounts{}
+			case "no-versions":
+				r.MDSVersions = nil
+				for i := range r.ClientConfigs {
+					r.ClientConfigs[i].Version = ""
+				}
+			case "missing-check":
+				c.Checks = c.Checks[1:]
+			case "no-node-reads":
+				if len(c.NodeReads) == 0 {
+					t.Fatal("no node reads")
+				}
+				c.NodeReads = nil
+			case "no-cache-actions":
+				for i := range r.Cases {
+					if len(r.Cases[i].CacheSession.Actions) == 0 {
+						t.Fatal("no actions")
+					}
+					r.Cases[i].CacheSession.Actions = nil
+				}
+			case "no-release-result":
+				a := c.CacheSession.Actions
+				if a[len(a)-1].Action != "release" || a[len(a)-1].Phase != "result" {
+					t.Fatal("no release result")
+				}
+				c.CacheSession.Actions = a[:len(a)-1]
+			case "same-reader":
+				if c.Remount.BeforeReader == c.Remount.AfterReader {
+					t.Fatal("unchanged reader")
+				}
+				c.Remount.AfterReader = c.Remount.BeforeReader
+			case "no-crash":
+				c.Remount.Crash = nil
+			}
+			a, b := inspect(t, entry.variant, r)
+			switch entry.variant {
+			case "sync-unknown", "missing-check", "no-crash":
+				if a == 0 || b == 0 {
+					t.Errorf("negative control unexpectedly accepted")
+				}
+			}
+		})
+	}
+	for _, name := range []string{"rename", "tree"} {
+		t.Run(name+"-missing-observations", func(t *testing.T) {
+			var r report.Report
+			read(t, name, &r)
+			before := evidence.Inspect(r)
+			if before.ExitCode != 1 || before.VerifiedFail == 0 {
+				t.Fatal("expected a baseline with verified rename failures")
+			}
+			for i := range r.Cases {
+				c := &r.Cases[i]
+				if c.Status != report.Fail {
+					continue
+				}
+				if len(c.Observations) == 0 {
+					t.Fatal("no observations in baseline")
+				}
+				c.Observations = nil
+				for j := range c.StepExecutions {
+					if c.StepExecutions[j].Status == "FAIL" {
+						c.StepExecutions[j].HelperEvents = nil
+					}
+				}
+			}
+			after := evidence.Inspect(r)
+			t.Logf("%s: verified_fail=%d -> %d audit=%d", name, before.VerifiedFail, after.VerifiedFail, after.ExitCode)
+		})
+	}
+}
+
+// Model a completed checkpoint after the saved child is no longer available.
+// The dispatch function is disabled. Only the in-memory resume paths are used.
+func TestReviewResume(t *testing.T) {
+	e := testEngine(t)
+	s := e.state
+	s.Plan.Release = &ReleaseScope{}
+	s.Fingerprint = s.Plan.Fingerprint()
+	r := child(runner.Options{ExecutionID: s.ID, Batch: 1, SuiteName: "integration", ExpectedDigest: "digest"})
+	r.Cases = []report.CaseResult{pass(r, "g", "local"), pass(r, "g2", "remote")}
+	path := filepath.Join(e.db.dir, "child.json")
+	raw, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	a := Attempt{Kind: "initial", Batch: 1, Indices: []int{0, 1}, RunID: r.RunID, Path: path, Started: r.FinishedAt}
+	s.record(&a, r, nil)
+	s.Attempts = []Attempt{a}
+	s.Ended = a.Ended
+	if s.summary().ExitCode != 0 {
+		t.Fatal("fixture did not pass")
+	}
+	if err = e.db.write(s); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Rename(path, path+".offline"); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := e.db.load()
+	if err != nil {
+		t.Logf("checkpoint rejected: %v", err)
+		return
+	}
+	restored.Plan = s.Plan
+	e.state = &restored
+	e.request = Request{Resume: restored.ID}
+	e.run = func(context.Context, runner.Options) (report.Report, error) {
+		t.Fatal("unexpected dispatch")
+		return report.Report{}, nil
+	}
+	if err = e.reconcile(); err != nil {
+		t.Logf("reconcile rejected: %v", err)
+		return
+	}
+	if err = e.runBatches(t.Context()); err != nil {
+		t.Logf("resume rejected: %v", err)
+		return
+	}
+	t.Logf("absent child, completed checkpoint: releaseBatch=%d", restored.summary().ExitCode)
+}

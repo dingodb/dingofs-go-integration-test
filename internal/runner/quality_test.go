@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"dingofs-test/internal/cases"
+	"dingofs-test/internal/config"
 	"dingofs-test/internal/report"
 )
 
@@ -40,7 +41,7 @@ func TestCatalogAuditAndHistoricalRegressionCoordinates(t *testing.T) {
 }
 
 func TestDiskAuthorizationBeforeRunDirectoryAndAcquire(t *testing.T) {
-	o := Options{ConfigPath: "../../configs/suites/managed/cache-capacity.yaml", SuiteName: "privileged-integration", EnvironmentPath: "../../configs/environments/40-dingostore-capacity-local.yaml", DryRun: true}
+	o := Options{ConfigPath: "../../configs/suites/managed/distributed-cache/capacity.yaml", SuiteName: "privileged-integration", EnvironmentPath: "../../configs/environments/40-dingostore.yaml", DryRun: true}
 	plan, err := Plan(t.Context(), o)
 	if err != nil || !plan.UsesDiskFixture {
 		t.Fatal("missing offline disk preflight", err)
@@ -63,5 +64,71 @@ func TestReplayPlanOnlyUsesSelectionOptions(t *testing.T) {
 	r.Cases[0].Status = report.Pass
 	if got := replayPlan(o, r); len(got) != 0 {
 		t.Fatal("unexpected replay", got)
+	}
+}
+
+func TestSharedInventoryNeverRunsDiskFixtureOnController(t *testing.T) {
+	o := Options{ConfigPath: "../../configs/suites/managed/distributed-cache/capacity.yaml", SuiteName: "privileged-integration", EnvironmentPath: "../../configs/environments/40-dingostore.yaml", AllowDiskFixture: true}
+	o.BeforeAcquire = func(string, string) error { t.Fatal("acquired lock on wrong host"); return nil }
+	if _, err := Plan(t.Context(), o); err == nil || !strings.Contains(err.Error(), "node-local") {
+		t.Fatal("online plan must require worker route", err)
+	}
+	r, err := Run(t.Context(), o)
+	if err == nil || !strings.Contains(err.Error(), "node-local") || r.EnvironmentLock != nil || r.Environment["output"] != "" {
+		t.Fatal("unsafe direct execution", err)
+	}
+}
+
+// Compare resolved intent, including the actual client presets and cache
+// resources. Matching case IDs and profile labels alone can hide drift.
+func TestResolvedSuiteSubsets(t *testing.T) {
+	for _, tc := range []struct {
+		file, subset string
+		parents      []string
+	}{
+		{"attached/16-tikv", "smoke", []string{"integration"}},
+		{"managed/cluster-specific/16-tikv", "smoke", []string{"integration"}},
+		{"managed/distributed-cache/integration", "smoke", []string{"integration"}},
+		{"managed/client/consistency", "smoke", []string{"integration"}},
+		{"managed/client/consistency", "cache-smoke", []string{"cache-consistency"}},
+		{"managed/client/consistency", "regression", []string{"cache-consistency"}},
+		{"managed/filesystem/basic-operations", "regression", []string{"integration", "tools"}},
+	} {
+		t.Run(tc.file+"/"+tc.subset, func(t *testing.T) {
+			path := "../../configs/suites/" + tc.file + ".yaml"
+			scenarios := func(suite string) []PlanItem {
+				t.Helper()
+				p, err := Plan(t.Context(), Options{ConfigPath: path, SuiteName: suite, EnvironmentPath: filepath.Join("../..", config.FormalSuiteEnvironment(path)), DryRun: true, StrictCoverage: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				var selected []PlanItem
+				for _, item := range p.Items {
+					if item.Applicability == "PENDING_PROBE" {
+						if item.ScenarioID == "" {
+							t.Fatalf("%s missing scenario ID", item.CaseID)
+						}
+						selected = append(selected, item)
+					}
+				}
+				if len(selected) == 0 {
+					t.Fatalf("no selected tasks for %s", suite)
+				}
+				return selected
+			}
+			parent := map[string]int{}
+			for _, suite := range tc.parents {
+				for _, item := range scenarios(suite) {
+					parent[item.ScenarioID]++
+				}
+			}
+			for _, item := range scenarios(tc.subset) {
+				if parent[item.ScenarioID] == 0 {
+					t.Errorf("%s @ %s (%s) missing from %v", item.CaseID, item.EnvironmentProfile, item.ScenarioID, tc.parents)
+				} else {
+					parent[item.ScenarioID]--
+				}
+			}
+		})
 	}
 }

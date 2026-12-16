@@ -46,6 +46,22 @@ type GroupResourcePlan struct {
 	Scheduling       report.SchedulingEvidence `json:"scheduling"`
 }
 
+func checkFixtureLocation(cfg environment.Config) error {
+	for _, g := range cfg.Groups {
+		for _, r := range g.CacheResources {
+			if !r.Request.DiskLayout.Fixture {
+				continue
+			}
+			for _, n := range r.Pool.Nodes {
+				if n.Host != "" {
+					return fmt.Errorf("disk fixture requires a node-local worker route via --run-file")
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func groupUsesDiskFixture(g environment.GroupSpec) bool {
 	for _, resource := range g.CacheResources {
 		if resource.Request.DiskLayout.Fixture {
@@ -69,9 +85,11 @@ func usesDiskFixture(cfg environment.Config) bool {
 }
 
 type PlanReport struct {
+	ResourcePreview   *ResourcePreview             `json:"resource_preview,omitempty"`
 	ScenarioIDs       map[string]map[string]string `json:"-"`
 	Seed              uint64                       `json:"-"`
 	UsesDiskFixture   bool                         `json:"uses_disk_fixture,omitempty"`
+	RequiresWorker    bool                         `json:"requires_node_local_worker,omitempty"`
 	EffectiveTimeout  time.Duration                `json:"-"`
 	SelectionDigest   string                       `json:"-"`
 	Sources           []report.ProfileSource       `json:"-"`
@@ -248,6 +266,13 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	cfg, err := configuration(o)
 	if err == nil {
 		err = resolveSelection(&cfg, o)
+	}
+	if err == nil {
+		locationErr := checkFixtureLocation(cfg)
+		result.RequiresWorker = locationErr != nil
+		if !o.DryRun {
+			err = locationErr
+		}
 	}
 	result.ScenarioIDs = plannedScenarioIDs(cfg)
 	result.Seed = cfg.Seed

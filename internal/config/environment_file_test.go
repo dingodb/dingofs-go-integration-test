@@ -359,7 +359,9 @@ func TestEnvironmentOptionalVersion(t *testing.T) {
 		{"omitted", "", true},
 		{"legacy", "version: 1\n", true},
 		{"zero", "version: 0\n", false},
-		{"unsupported", "version: 2\n", false},
+		{"legacy-shape-under-v2", "version: 2\n", false},
+		{"legacy-shape-under-v3", "version: 3\n", false},
+		{"unsupported", "version: 4\n", false},
 		{"negative", "version: -1\n", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

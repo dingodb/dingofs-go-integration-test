@@ -8,9 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -74,6 +77,13 @@ func (*configReportDriver) Ready(_ context.Context, r environment.Resource) (env
 func TestRunReportsManagedClientConfigAfterReadinessFailure(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", dir)
+	var queries atomic.Int32
+	mds := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		queries.Add(1)
+		fmt.Fprintln(w, `dingo_version : "main-1c98d6e"`)
+	}))
+	defer mds.Close()
+	endpoint := mds.Listener.Addr().String()
 	dingo := filepath.Join(dir, "dingo")
 	if err := os.WriteFile(dingo, []byte("#!/bin/sh\nprintf '[{\"fs_name\":\"fs\"}]'\n"), 0700); err != nil {
 		t.Fatal(err)
@@ -86,7 +96,7 @@ environment:
   driver: dingofs
   filesystem: {mode: existing, name: fs}
   dingo_binary: %q
-  mds: [127.0.0.1:6700]
+  mds: [%q]
   clients:
     settings: {binary: /client, work_root: %q, base_config: /etc/client-base.conf}
     instances: {client1: {}}
@@ -95,7 +105,7 @@ profiles:
 groups:
   read: {clients: {client1: {profile: local}}, cases: [fs.smoke]}
 run: {output: %q}
-`, dingo, filepath.Join(dir, "work"), filepath.Join(dir, "out"))
+`, dingo, endpoint, filepath.Join(dir, "work"), filepath.Join(dir, "out"))
 	if err := os.WriteFile(path, []byte(doc), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -114,6 +124,14 @@ run: {output: %q}
 	var saved report.Report
 	if err = json.Unmarshal(raw, &saved); err != nil {
 		t.Fatal(err)
+	}
+	mds.Close()
+	want := report.VersionEvidence{Component: "mds", Target: endpoint, Version: "main-1c98d6e", Source: "MDS 指标"}
+	if queries.Load() != 1 || len(saved.MDSVersions) != 1 || saved.MDSVersions[0] != want {
+		t.Fatalf("expected a single startup measurement, got %d queries, %+v", queries.Load(), saved.MDSVersions)
+	}
+	if versions := saved.Summary().Versions; len(versions) != 1 || versions[0] != want {
+		t.Fatalf("offline summary lost startup evidence: %+v", versions)
 	}
 	if len(saved.ClientConfigs) != 1 {
 		t.Fatalf("expected one launch in report.json, got %d", len(saved.ClientConfigs))

@@ -15,6 +15,7 @@ type groupCandidate struct {
 	Spec             environment.GroupSpec
 	Probed           map[string]executor.Identity
 	Keys             []string
+	SharedKeys       []string // ordinary cache traffic, conflicts with exclusive observations
 	QuarantineKeys   []string // checked only after a cleanup failure or quarantine
 	Exclusive        bool
 	ExclusiveReasons []string
@@ -43,6 +44,7 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 	}
 	queuedAt := time.Now()
 	held := map[string]bool{}
+	shared := map[string]int{}
 	poisoned := map[string]bool{}
 	// Dynamic clients can have no fixed resource keys. Even then a dirty
 	// session means we can no longer promise a clean global window.
@@ -87,6 +89,12 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 		}
 		for _, key := range candidate.Keys {
 			delete(held, key)
+			if quarantine {
+				poisoned[key] = true
+			}
+		}
+		for _, key := range candidate.SharedKeys {
+			shared[key]--
 			if quarantine {
 				poisoned[key] = true
 			}
@@ -138,6 +146,9 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 					for _, key := range candidate.Keys {
 						bad = bad || poisoned[key]
 					}
+					for _, key := range candidate.SharedKeys {
+						bad = bad || poisoned[key]
+					}
 					for _, key := range candidate.QuarantineKeys {
 						bad = bad || poisoned[key]
 					}
@@ -154,8 +165,14 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 						waits = append(waits, "exclusive-request")
 					}
 					for _, key := range candidate.Keys {
-						busy = busy || held[key]
+						if held[key] || shared[key] > 0 {
+							busy = true
+							waits = append(waits, "resource:"+key)
+						}
+					}
+					for _, key := range candidate.SharedKeys {
 						if held[key] {
+							busy = true
 							waits = append(waits, "resource:"+key)
 						}
 					}
@@ -192,6 +209,9 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 				outcomes[i] = groupOutcome{Started: true, Candidate: candidate, QueueDuration: time.Since(queuedAt), WaitReasons: outcomes[i].WaitReasons}
 				for _, key := range candidate.Keys {
 					held[key] = true
+				}
+				for _, key := range candidate.SharedKeys {
+					shared[key]++
 				}
 				exclusive = candidate.Exclusive
 				active++

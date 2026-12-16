@@ -9,6 +9,22 @@
 
 两个参数均默认 1，可设为 1–4。首次尝试跨组并行可从 `group_jobs: 2`、`jobs: 1` 开始。即使两者都为 1，一个双客户端 Case 仍可同时使用读写两个角色。对目标环境运行 `plan` 可查看实际生效的并发参数和资源限制。[正式套件配置](../configs/suites/) · [客户端会话](session-design.md)
 
+## 正式 Managed 套件
+
+下列套件覆盖通用默认值。引用这些套件的全量、发布和单独运行均使用相同的配置。不同套件之间仍按原编排执行。
+
+| 配置 | 套件 | 同时运行的组数上限 | 每组并发用例上限 |
+| --- | --- | ---: | ---: |
+| [client/cache.yaml](../configs/suites/managed/client/cache.yaml) | `integration` | 2 | 2 |
+| [client/consistency.yaml](../configs/suites/managed/client/consistency.yaml) | `close-to-open`、`metadata-cache` | 2 | 1 |
+| 同上 | `cache-smoke`、`cache-consistency`、`metadata-single` | 2 | 2 |
+
+跨组放行的发布可见性和元数据矩阵用例仍在各自会话内单独执行。调度器校验用例版本及契约摘要，限定使用已有文件系统、动态端口和独立客户端的 Managed 组。`close-to-open` 是套件名，若环境契约为严格的 `close-to-open`，仍然全局独占。
+
+需要串行对照时，在套件的 `run` 下设 `group_jobs: 1`。若也要关闭组内用例并发，再设 `jobs: 1`。调整后用新构建的 Runner 运行 `plan`，核对生效值、资源声明和用例清单。针对旧配置生成的试验补丁不必重复套用。
+
+单个 `metadata.cross_client_manifest_10k` 用例完成写入并等满发布窗口后，写端和读端可同时扫描各自挂载上的清单。两端都结束后才比对或返回错误并清理。这一步与上述两项调度上限独立。
+
 ## 配置
 
 完整示例见[动态客户端环境](../examples/dynamic-client-ports/environment.yaml)和[并发 Suite](../examples/dynamic-client-ports/suite.yaml)。需替换文件系统、地址及程序路径；示例尚未进行集群验收。
@@ -58,7 +74,7 @@ Attached 实例在环境中声明已有挂载及主机，不支持通过 profile
 | --- | --- |
 | Managed 客户端 | 共用固定实例、工作根目录或端口时串行。动态客户端使用各组独立的会话目录和端口，可并行运行。端口租约持续到客户端清理完成。 |
 | Attached 挂载 | 调度前探测挂载路径、主机、挂载 ID 和设备，识别指向同一挂载的别名。资源冲突时串行，Group 开始执行前再次核对挂载身份。 |
-| 缓存 | 普通读写可共享缓存组。需要核对精确指标、成员或容量状态时，使用同一观测资源的组串行。 |
+| 缓存 | 普通读写可共享缓存组。核对精确指标、成员或容量时，等同组或同一成员地址上的普通读写和观测全部清理完毕，再独占观测。观测期间，相同资源上的新读写也会等待。 |
 
 常见的全局独占条件包括联合缓存测试、特定进程故障用例、未经跨组并行审核的用例，以及固定客户端缺少端口声明。[跨组资源判定](../internal/runner/group_resources.go)
 
@@ -77,4 +93,5 @@ Helper 退出无法确认时，Session 会保留它可能仍在使用的挂载�
 ## 查看调度结果
 
 - **运行前**，用 `plan` 查看 Group 申请的资源、独占原因，以及生效的 `jobs` 和 `group_jobs`。
+- **核对冲突**时，查看 `scheduling.resource_claims` 中的独占资源和 `scheduling.shared_resource_claims` 中的共享资源。同一资源只有双方均声明共享时才能并行。清理失败时，调度器也会隔离涉及的共享资源。
 - **运行后**，在 `report.json` 中对照并行上限 `group_jobs` 与实际峰值 `peak_group_jobs`。排查某个 Group 时，看它的客户端绑定（`client_bindings`）、运行时端口、排队耗时和执行耗时。

@@ -8,7 +8,7 @@ import (
 )
 
 func TestFormerCTOSuiteUsesFinalConsistencyContract(t *testing.T) {
-	path := filepath.Join("..", "..", "configs", "suites", "managed/consistency.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "managed/client/consistency.yaml")
 	if _, err := loadFormalSuite(path, "strict-cto-all"); err == nil {
 		t.Fatal("retired suite name accepted")
 	}
@@ -27,7 +27,7 @@ func TestFormerCTOSuiteUsesFinalConsistencyContract(t *testing.T) {
 }
 
 func TestReopenAcrossFourCacheModes(t *testing.T) {
-	cfg, err := loadFormalSuite("../../configs/suites/managed/consistency.yaml", "close-to-open")
+	cfg, err := loadFormalSuite("../../configs/suites/managed/client/consistency.yaml", "close-to-open")
 	if err != nil {
 		t.Fatal(err)
 	}

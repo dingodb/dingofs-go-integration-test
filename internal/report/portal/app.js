@@ -13,7 +13,7 @@
     (a, b) =>
       Number(a.Native) - Number(b.Native) ||
       Number(isActive(a)) - Number(isActive(b)) ||
-      (a.End || '').localeCompare(b.End || '') ||
+      (a.Native && (a.End || '').localeCompare(b.End || '')) ||
       a.Name.localeCompare(b.Name),
   );
   const runMap = new Map(runs.map((r) => [r.S.run_id, r]));
@@ -38,6 +38,7 @@
     arrow: 'M4 12h16m-6-6 6 6-6 6',
     down: 'm6 9 6 6 6-6',
     check: 'm5 12 4 4L19 6',
+    info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.2',
     raw: 'M6 2h8l5 5v15H6zM14 2v6h5M10 12h5M10 16h4',
     search: 'M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14m5 12 6 6',
   };
@@ -178,7 +179,7 @@
         ]
           .filter(Boolean)
           .join(' · ')
-      : '全量复核 · ' + v.Name;
+      : '全量回归 · ' + v.Name;
   const choices = [
     ...reviews
       .slice()
@@ -255,13 +256,15 @@
     persistent: '持续失败',
     recovered: '本轮恢复',
     known: '已知问题复现',
-    unknown: '未匹配规则',
-    diagnostic: '诊断观察',
-    assertion: '断言场景',
+    unknown: '未匹配已知问题',
+    diagnostic: '仅观察场景',
+    assertion: '功能验证场景',
     unresolved: '断言未判定',
     repeated: '多来源场景',
     other: '需核查',
     pending: '待执行或未定稿',
+    blockedCases: '全部场景受阻的用例',
+    blockedScenes: '受阻且未启动的场景',
   };
   const changeFor = (t, row) => {
     const key = [t.Group, t.Profile || '', t.ID].join(' / ');
@@ -281,6 +284,10 @@
   function matchFilter(t, key) {
     if (!key) return true;
     switch (key) {
+      case 'blockedCases':
+        return t.caseBlocked;
+      case 'blockedScenes':
+        return blockedBeforeStart(t);
       case 'assertion':
         return t.scene && !t.scene.observation;
       case 'diagnostic':
@@ -336,6 +343,7 @@
     if (lastRun) return 'run:' + lastRun.run_id;
     return choices[0]?.[0] || '';
   }
+  const blockedBeforeStart = (t) => t.Status === 'BLOCKED' && t.scene?.executed === false;
   function scope() {
     review = reviews.find((v) => reviewKey(v) === selected);
     run = historyData ? runs.find((r) => scopeKey(r) === selected) : runs[0];
@@ -397,7 +405,6 @@
     suites = new Map([...suites].sort((a, b) => b[1].length - a[1].length));
     groups = activeRuns.flatMap((r) => (r.Groups || []).map((g) => ({ ...g, r })));
     quality = review ? review.Scenarios : run?.S.scenario_summary;
-    changes.unknown = quality?.legacy ? '未匹配' : '未匹配规则';
     // The runner owns scenario identities and verdicts. The browser only joins
     // those rows to evidence, keeping separate entries reachable by old links.
     scenarios = (quality?.items || []).map((item) => {
@@ -414,6 +421,7 @@
         ...chosen,
         scene: item,
         entries: sources,
+        attempts: repeatedStarts(item, sources),
         key: chosen?.key || item.scenario_id,
         ID: item.case,
         Profile: item.profile,
@@ -428,6 +436,11 @@
           .toLowerCase(),
       };
     });
+    for (const variants of byCase(scenarios).values()) {
+      if (variants.every(blockedBeforeStart)) {
+        for (const t of variants) t.caseBlocked = true;
+      }
+    }
   }
   function copyButton(label, read) {
     const b = button([icon('link'), label], async () => {
@@ -540,22 +553,13 @@
   function cards(entries) {
     return div(
       'cards',
-      entries.map(([k, v, n, ic, href]) => {
-        const parts = [div('line', muted(k), icon(ic)), el('strong', '', v), el('small', '', n)];
-        return href ? link(href, 'metric', parts) : div('metric', parts);
-      }),
-    );
-  }
-  function bar(rows, max = rows.length) {
-    return div(
-      'track',
-      counts(rows).map(([s, n]) => {
-        const chunk = span('');
-        chunk.style.width = (n / max) * 100 + '%';
-        chunk.style.background = color(s);
-        chunk.title = statusText(s) + ' ' + n;
-        return chunk;
-      }),
+      entries.map(([k, v, n, ic, href, hint]) =>
+        div('metric',
+          div('line', div('metric-label', href ? link(href, 'muted metric-action', k) : muted(k), hint), icon(ic)),
+          el('strong', '', v),
+          el('small', '', n),
+        ),
+      ),
     );
   }
   function callout(...children) {
@@ -578,17 +582,150 @@
     );
   }
   function versions(r) {
-    return unique([r?.S.revision, ...(r?.S.versions || []).map((v) => v.component + ' ' + v.version)]).join(' · ');
+    return unique([r?.S.revision, ...(r?.S.versions || []).map((v) => v.component + ' ' + (v.version || '未采集'))]).join(' · ');
   }
-  const scopeName = (r) =>
-    [
-      kindName(r.S.run_type),
-      r.S.run_label || (r.File || '').split('/').pop() || (r.S.suite_name !== 'run-file' && r.S.suite_name),
-    ]
-      .filter(Boolean)
-      .join(' · ');
   const outcomeTitle = () =>
-    review ? (review.Release ? '发布必测' : review.Native ? '回归计划' : '全量回归复核') : scopeName(run);
+    review ? (review.Release ? '发布必测' : review.Native ? '回归计划' : '全量回归测试') : kindName(run.S.run_type);
+
+  // Version and timing evidence can include earlier attempts that do not
+  // supply the retained verdict. Leave the diagnostic scope unchanged.
+  function reportSources() {
+    if (!review) return [run];
+    if (review.SourceRuns?.length) return review.SourceRuns.map((id) => runMap.get(id)).filter(Boolean);
+    const attempts = tasks.flatMap((t) => (t.Starts || []).map((a) => runMap.get(a.Run)));
+    return unique([...activeRuns, ...attempts]);
+  }
+  // CI release declarations and actual runtime builds are different facts.
+  // Never compare the runner revision, a pre-upgrade snapshot or a storage build.
+  function clusterVersion(sources) {
+    const parts = [
+      ['cluster', '统一发布'], ['mds', 'MDS'], ['client', '客户端'], ['cache', '缓存'],
+    ].map(([key, name]) => ({ key, name, values: new Set(), count: 0 }));
+    const [release, mds, client, cache] = parts;
+    let incomplete = Boolean(review && !review.Native && !review.SourceRuns?.length);
+    for (const r of sources) {
+      const observed = new Set();
+      for (const v of r.S.versions || []) {
+        if (v.source === '准备前探测') continue;
+        const key = v.component === 'server' && /^mds(?:$|[-_.0-9])/i.test(v.target) ? 'mds' : v.component;
+        const part = parts.find((p) => p.key === key);
+        if (!part || (v.source === 'CI 声明' && part !== release)) continue;
+        const build = (v.version || '').trim().replace(/\s+\[(local|ci\/cd)\]$/, '');
+        if (!build || /^(?:unknown|n\/a|-+)$/i.test(build)) {
+          incomplete = true;
+          continue;
+        }
+        part.values.add(build);
+        observed.add(part);
+      }
+      for (const part of observed) part.count++;
+      if (r.VersionGap || !observed.has(mds) || !observed.has(client) || !observed.has(release) ||
+          (r.UsesRemoteCache && !observed.has(cache))) incomplete = true;
+    }
+    const measured = unique([...mds.values, ...client.values, ...cache.values]);
+    // A Git abbreviation can agree with a longer revision without proving identity.
+    const longest = measured.reduce((a, b) => b.length > a.length ? b : a, '');
+    const revision = /^(.+)-([0-9a-f]{7,40})$/i;
+    const full = revision.exec(longest);
+    const compatible = (v) => {
+      if (v === longest) return true;
+      const short = revision.exec(v);
+      return full && short && full[1] === short[1] && full[2].startsWith(short[2]);
+    };
+    const mixed = !measured.every(compatible);
+    const declared = release.values.size === 1 && release.values.has(longest);
+    const verified = declared && !incomplete && measured.length === 1;
+    let label = longest;
+    let reason = '统一发布声明与已核实的组件版本一致。';
+    if (!longest) {
+      label = '未采集';
+      reason = '没有可核实的运行版本。';
+    } else if (mixed) {
+      label = '混合版本';
+      reason = '所选执行记录中的组件版本不一致。';
+    } else if (!verified) {
+      const onlyClient = !mds.count && !cache.count;
+      label += onlyClient ? '（客户端）' : '（部分核实）';
+      if (measured.length > 1) reason = '提交号仅前缀相符，无法确认是否为同一构建。';
+      else if (!release.count) reason = '缺少统一发布声明，仅展示已采集的组件版本。';
+      else if (!declared) reason = '统一发布声明与实测版本未能完全对应。';
+      else reason = '部分运行或组件缺少版本记录。';
+    }
+    return { parts, label, reason, mixed };
+  }
+  function versionField(info) {
+    const rows = info.parts.map((p) =>
+      div('version-row', span('', p.name), span('', [...p.values].join(' · ') || '未采集')));
+    const detail = div('version-info', rows, div('version-note', info.reason));
+    return explanation('cluster-version' + (info.mixed ? ' mixed' : ''), info.label, detail, info.reason);
+  }
+  function explanation(cls, label, message, description = message) {
+    const summary = el('summary', '', label, icon('info'));
+    summary.title = description;
+    if (!label) summary.setAttribute('aria-label', description);
+    const item = el('details', 'explanation ' + cls, summary, div('explanation-body', message));
+    item.onfocusout = (e) => { if (!item.contains(e.relatedTarget)) item.open = false; };
+    item.onkeydown = (e) => { if (e.key === 'Escape') item.open = false; };
+    return item;
+  }
+  function historyNotice() {
+    if (!review) return null;
+    if (review.Native) {
+      return quality?.manual_retests
+        ? explanation('history-notice', '含补测', '该计划包含手动复测。首次失败与后续结果可在场景详情中核对。')
+        : null;
+    }
+    const repeated = tasks.some((t) => t.Attempts?.includes('>'));
+    return explanation('history-notice', repeated ? '含补测' : '历史汇总',
+      (repeated ? '历史汇总含补测' : '该报告来自历史汇总') + '，不能作为单轮验收结果。');
+  }
+  const timestamp = (v) => v && !v.startsWith('0001-') && Number.isFinite(Date.parse(v)) ? v : '';
+  function reportTimes() {
+    return [timestamp(review ? review.Start : run.S.started_at), timestamp(review ? review.End : run.S.finished_at)];
+  }
+  function elapsedTime(ms) {
+    if (!(ms > 0)) return '—';
+    if (ms < 60000) return duration(ms);
+    const minutes = Math.floor(ms / 60000);
+    const seconds = Math.floor(ms / 1000) % 60;
+    return minutes >= 60
+      ? Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm'
+      : minutes + 'm ' + seconds + 's';
+  }
+  function elapsedSoFar(start, sources) {
+    const latest = sources.reduce((last, r) => {
+      const finished = timestamp(r.S.finished_at);
+      return finished ? Math.max(Date.parse(finished), last) : last;
+    }, 0);
+    const elapsed = latest - Date.parse(start);
+    return elapsed > 0 ? '至少 ' + elapsedTime(elapsed) : '待确认';
+  }
+  function overviewHeader(result, incomplete) {
+    const sources = reportSources();
+    const legacy = review && !review.Native;
+    const [start, end] = reportTimes();
+    const field = (label, value, help) => {
+      const item = div('meta-field', el('dt', '', label), el('dd', '', value || '—'));
+      if (help) item.title = help;
+      return item;
+    };
+    const environment = review?.Environment || unique(sources.map((r) => r.Environment || r.S.environment_id)).join(' / ');
+    // A draft can outlive a crashed process. Do not treat the browser clock as a heartbeat.
+    const elapsed = Date.parse(end) - Date.parse(start);
+    return el(
+      'section',
+      'overview-header',
+      div('heading', div('report-title', el('h1', '', outcomeTitle()), historyNotice()), result),
+      el('dl', 'report-meta',
+        field('测试环境', environment),
+        field('集群版本', versionField(clusterVersion(sources))),
+        field(legacy ? '首次执行时间' : '开始时间', date(start), '北京时间（UTC+8）'),
+        field(legacy ? '执行跨度' : incomplete ? '已运行' : '执行耗时',
+          incomplete ? elapsedSoFar(start, sources) : elapsedTime(elapsed),
+          legacy ? '首次运行开始至最后一次结束，包含期间等待时间。' : ''),
+      ),
+    );
+  }
   function headline(t) {
     const match = t.Status === 'FAIL' && t.matches.find((m) => m.reason);
     if (match) return match.reason;
@@ -597,7 +734,7 @@
   function indication(t) {
     if (t.Status === 'FAIL' && t.Known.length) return '已知问题复现 · ' + t.Known.join(' / ');
     if (t.Status === 'PASS' && t.Known.length) return '本轮未复现 · ' + t.Known.join(' / ');
-    return t.Status === 'FAIL' ? (quality?.legacy ? '未匹配' : '未匹配已知规则') : '';
+    return t.Status === 'FAIL' ? changes.unknown : '';
   }
   function taskLabel(t, href = taskURL(t)) {
     return div('tasklabel', link(href, 'more', t.Name || t.ID), t.Name ? mono(t.ID) : null);
@@ -636,28 +773,63 @@
       more('trends', '查看版本与基线'),
     );
   }
-  function executionPanel() {
-    const lanes = [...suites];
-    const max = Math.max(1, ...lanes.map(([, rows]) => rows.length));
+  function blockedLink(count, change) {
+    if (!count) return null;
+    const a = link(url('cases', { status: 'BLOCKED', change }), 'blocked-link', '受阻 ' + count);
+    a.title = changes[change];
+    return a;
+  }
+  function scenarioExecution(entries) {
+    if (!quality) return null;
+    const started = entries.filter((t) => t.scene?.executed);
+    const observed = started.filter((t) => t.scene.observation).length;
+    const blocked = entries.filter(blockedBeforeStart).length;
+    return div(
+      'scene-execution',
+      span('', '已执行场景 ' + quality.executed + ' / ' + quality.total),
+      quality.observations && started.length === quality.executed
+        ? muted('其中功能验证 ' + (started.length - observed) + ' 个，仅观察 ' + observed + ' 个')
+        : null,
+      blocked ? span('preflight-blocked', '启动前', blockedLink(blocked, 'blockedScenes')) : null,
+    );
+  }
+  function executionPanel(entries) {
+    const counts = quality && !quality.legacy && quality.executions > 0;
+    const [start, end] = reportTimes();
+    const sources = reportSources();
+    const version = clusterVersion(sources);
+    const builds = unique(sources.map((r) => r.Runner));
     return el(
       'details',
-      'panel compare-review execution-info',
-      el('summary', '', icon('suites'), '计划执行项', muted('执行来源与重试')),
-      note(
-        '共 ' +
-          (quality?.planned_items ?? tasks.length) +
-          ' 个计划执行项。每个执行项保留所属套件和原始判定，同一场景只计一次。',
-      ),
-      review && quality?.extra_items
+      'panel execution-info',
+      el('summary', '', '执行明细', muted((quality?.planned_items ?? tasks.length) + ' 个计划执行项')),
+      scenarioExecution(entries),
+      pairs([
+        ['任务名称', review ? review.PlanName || review.Name : run.S.run_name || run.S.run_label || run.S.suite_name],
+        [review ? '执行 ID' : 'Run ID', review ? review.Name : run.S.run_id],
+        ['挂载方式', run ? modeName(run.Mode) : null],
+        ['开始时间', start && date(start) + ' 北京时间'],
+        ['结束时间', end && date(end) + ' 北京时间'],
+        ['集群版本', version.label],
+        ...version.parts.map((p) => [
+          p.name, p.count
+            ? [...p.values].join(' · ') + (sources.length > 1 ? '（' + p.count + ' / ' + sources.length + ' 份报告）' : '')
+            : '未采集',
+        ]),
+        ['Runner 构建', builds.length ? mono(builds.join(' · ')) : null],
+      ]),
+      review
         ? note(
-            '执行项首次通过 ' +
-              tasks.filter((t) => good(t.First)).length +
-              '，最终通过 ' +
-              tasks.filter((t) => good(t.Status)).length +
-              '。',
+            sources.length + ' 份来源报告',
+            review.Matrix ? ' · 矩阵 ' + review.Matrix : '',
+            sources.length !== activeRuns.length ? ' · 最终判定引用 ' + activeRuns.length + ' 份。' : '',
+            !review.Native && !review.SourceRuns?.length ? ' · 部分执行记录无法核实，未推算时间跨度。' : '',
           )
         : null,
-      quality && !quality.legacy
+      quality?.extra_items
+        ? note(quality.total + ' 个场景，含 ' + quality.extra_items + ' 个重复覆盖的计划执行项。')
+        : null,
+      counts
         ? div(
             'execution-counts',
             pairs([
@@ -668,105 +840,61 @@
             ]),
           )
         : null,
-      div(
-        'suitelanes',
-        lanes.map(([k, rows]) =>
-          link(url('suites', { suite: k }), 'lane', span('', k), bar(rows, max), el('b', '', rows.length)),
-        ),
-      ),
-      more('suites', '查看计划执行项'),
+      review ? reviewChanges(entries) : comparePanel(historyIndex.get(run.S.run_id)),
     );
   }
   function scenarioPanel(incomplete) {
     const q = quality;
-    if (!q) return { summary: [note('未提供场景统计，可查看原始执行记录。')] };
-    const passed = q.assertion_statuses?.PASS || 0,
-      failed = q.assertion_statuses?.FAIL || 0;
-    const ratio = (n) => (incomplete || !q.assertions ? '—' : pct(n, q.assertions));
+    if (!q) return [note('未提供场景统计，可查看原始执行记录。')];
+    const passed = q.assertion_statuses?.PASS || 0;
+    const hasRate = !incomplete && q.assertions > 0;
+    const blockedCases = byCase(scenarios.filter((t) => t.caseBlocked)).size;
+    const caseProgress = [span('', '已执行 ' + q.executed_cases), blockedLink(blockedCases, 'blockedCases')];
+    // Classify by the planned purpose. An observation can itself be blocked or fail.
+    const types = [
+      q.assertions
+        ? link(url('cases', { change: 'assertion' }), 'assertion-link', '功能验证 ' + q.assertions)
+        : span('', '功能验证 0'),
+    ];
+    if (q.observations) {
+      const diagnostic = link(url('cases', { change: 'diagnostic' }), 'diagnostic-link', '仅观察 ' + q.observations);
+      diagnostic.title = '仅观察场景不计入通过率，包括受阻或异常的观察场景。';
+      types.push(span('type-separator', '·'), diagnostic);
+    }
+    const estimate = q.legacy
+      ? explanation('legacy-note', '', '历史数据按配置名估算场景。同一用例下，相同环境组合名称只计一次。')
+      : null;
     const metrics = cards([
-      ['测试用例数', q.cases, '已启动 ' + q.executed_cases + ' 个', 'cases', url('coverage')],
-      ['测试场景数', q.total, '已启动 ' + q.executed + ' 个', 'coverage', url('cases')],
+      ['测试用例', q.cases, caseProgress, 'cases', url('coverage')],
+      ['测试场景', q.total, types, 'coverage', url('cases'), estimate],
       [
         '场景通过率',
-        ratio(passed),
-        passed + ' / ' + q.assertions + ' 个断言场景',
+        hasRate ? pct(passed, q.assertions) : '—',
+        incomplete
+          ? '尚未定稿'
+          : q.assertions
+            ? [span('', '通过 ' + passed + ' /'), ' ', span('', '验证场景 ' + q.assertions)]
+            : '无验证场景',
         'check',
-        url('cases', { status: 'PASS', change: 'assertion' }),
-      ],
-      [
-        '场景失败率',
-        ratio(failed),
-        failed + ' / ' + q.assertions + ' 个断言场景',
-        'failures',
-        url('failures', { status: 'FAIL', change: 'assertion' }),
+        hasRate ? url('cases', { status: 'PASS', change: 'assertion' }) : null,
       ],
     ]);
     metrics.classList.add('scenario-metrics');
-    const styles = Object.entries(q.statuses || {})
-      .filter(([, n]) => n > 0)
-      .sort((a, b) => b[1] - a[1]);
-    let next = 0;
-    const ring = div('ring', div('', el('strong', '', q.total), muted('测试场景')));
-    if (q.total && styles.length)
-      ring.style.background =
-        'conic-gradient(' +
-        styles
-          .map(([k, n]) => {
-            const start = next;
-            next += (100 * n) / q.total;
-            return color(k) + ' ' + start + '% ' + next + '%';
-          })
-          .join(',') +
-        ')';
-    const legend = div(
-      'legend',
-      styles.map(([k, n]) =>
-        link(url('cases', { status: k }), 'legendrow', dot(k), statusText(k), el('b', '', n)),
-      ),
-    );
-    const rows = unique([
-      ...Object.keys(q.first_statuses || {}),
-      ...Object.keys(q.latest_statuses || {}),
-      ...Object.keys(q.statuses || {}),
-    ]);
-    const links = [
-      [changes.unknown, q.new_failures, 'unknown', 'failures'],
-      ['已知问题', q.known_failures, 'known', 'failures'],
-      ['未获判定', q.unresolved, 'unresolved', 'cases'],
-      ['诊断场景', q.observations, 'diagnostic', 'cases'],
-    ];
-    const diagnosticIssues = (q.items || []).filter((t) => t.observation && problem(t.verdict)).length;
-    if (diagnosticIssues) links.push(['诊断异常', diagnosticIssues, 'diagnostic', 'failures']);
-    const summary = [
-      metrics,
-      div(
-        'scenario-links',
-        links.map(([name, n, change, page]) => link(url(page, { change }), 'btn', name, el('b', '', n))),
-      ),
-      note(
-        '通过率和失败率按计划断言场景计算，阻塞仍在分母内，诊断场景单列。已知问题计入失败。' +
-          (q.legacy ? ' 历史数据按配置名估算场景。' : '') +
-          (q.legacy && q.new_failures ? ' 旧报告未记录的已知问题无法追溯，未匹配的失败无法确认是否为新增。' : ''),
-      ),
-    ];
-    const charts = div(
-      'charts scenario-charts',
-      panel('场景结论分布', div('distribution', ring, legend), more('cases', '查看场景')),
-      panel(
-        '首次与最新结果',
-        table(
-          ['场景状态', '首次', '最新', '最终判定'],
-          rows.map((k) => [
-            q.statuses?.[k] ? link(url('cases', { status: k }), '', badge(k)) : badge(k),
-            q.first_statuses?.[k] || 0,
-            q.latest_statuses?.[k] || 0,
-            q.statuses?.[k] || 0,
-          ]),
-        ),
-        muted('最终判定以报告为准'),
-      ),
-    );
-    return { summary, charts };
+    // The status strip partitions all scenarios. Only assertions enter the pass rate.
+    const primary = ['PASS', 'FAIL', 'BLOCKED', 'INCONCLUSIVE'];
+    const order = (status) => primary.includes(status) ? primary.indexOf(status) : primary.length + rank(status);
+    const statuses = Object.entries(q.statuses || {}).filter(([, n]) => n > 0).sort(([a], [b]) => order(a) - order(b));
+    const track = div('track');
+    const legend = div('legend', muted('场景结果'));
+    for (const [status, n] of statuses) {
+      const segment = span('');
+      segment.style.flex = String(n);
+      segment.style.background = color(status);
+      segment.title = statusText(status) + ' ' + n;
+      track.append(segment);
+      legend.append(link(url('cases', { status }), 'legendrow', dot(status), statusText(status), el('b', '', n)));
+    }
+    return [metrics, statuses.length ? div('panel distribution', track, legend) : null];
   }
   function reviewChanges(entries) {
     if (!entries.some((t) => t.First && !pending(t.First))) return null;
@@ -792,32 +920,28 @@
       ),
     );
   }
-  function issuePanel(failed) {
-    const problems = [...group(failed, family).values()].sort(
-      (a, b) => Number(!!a[0].Known.length) - Number(!!b[0].Known.length) || b.length - a.length,
-    );
+  function issuePanel(rows, failures) {
+    const label = failures ? '失败场景' : '待核查场景';
+    const filter = failures ? { status: 'FAIL' } : { change: 'other' };
     return panel(
-      '优先排查 · ' + problems.length + ' 类现象',
+      label + ' · ' + rows.length,
       div(
         'findings',
-        problems.slice(0, 6).map((items) => {
-          const t = items[0],
-            matched = t.Known.length > 0;
+        [...rows].sort(byPriority).slice(0, 8).map((t) => {
+          const cause = headline(t);
+          const name = t.Name || t.ID;
+          const context = t.scene?.observation ? '诊断异常' : t.Known.join(' / ') || (failures ? changes.unknown : '');
           return link(
-            url('failures', { family: family(t), task: t.key }),
+            taskURL(t, 'cases'),
             'finding',
-            span('issuecount' + (matched ? ' matched' : ''), items.length + (quality ? ' 个场景' : ' 项')),
-            div('', el('strong', '', matched ? t.Known.join(' / ') : t.Name || t.ID), div('clamp', headline(t))),
-            div(
-              'finding-meta',
-              muted(t.scene?.observation ? '诊断异常' : matched ? '已知问题复现' : changes.unknown),
-              mono(unique(items.map((t) => t.Profile)).join(' · ')),
-            ),
+            badge(t.Status),
+            div('', el('strong', '', name), cause !== name ? div('clamp', groupName(cause)) : null),
+            div('finding-meta', mono(t.Profile || t.Suite), context ? muted(context) : null),
             icon('arrow'),
           );
         }),
       ),
-      more('failures', '查看全部异常'),
+      link(url('failures', filter), 'more', '查看全部' + label, icon('arrow')),
     );
   }
   function overview() {
@@ -830,26 +954,6 @@
       other = entries.filter((t) => problem(t.Status) && t.Status !== 'FAIL');
     const pendingTasks = entries.filter((t) => pending(t.Status));
     const incomplete = review ? isActive(review) : s.verdict === 'UNFINISHED';
-    const labels = unique(activeRuns.map((r) => r.Environment));
-    const meta = review
-      ? [
-          review.Environment || labels.join(' / '),
-          review.Native ? review.PlanName : review.Name,
-          review.Native ? short(review.Name) : '',
-          review.Matrix ? '矩阵 ' + review.Matrix : '',
-          review.Start && !review.Start.startsWith('0001-') ? date(review.Start) + ' 北京时间' : '',
-          activeRuns.length + ' 份来源报告',
-        ]
-      : [
-          run.Environment,
-          modeName(run.Mode),
-          short(s.run_id),
-          s.started_at ? date(s.started_at) + ' 北京时间' : '',
-          s.started_at && s.finished_at
-            ? '耗时 ' + duration(Date.parse(s.finished_at) - Date.parse(s.started_at))
-            : '',
-          versions(run),
-        ];
     const release = review?.Release;
     const validated =
       review?.Native &&
@@ -874,13 +978,13 @@
             : 'REVIEW'
       : s.verdict;
     const result = badge(verdict);
-    if (review && !review.Native)
-      result.textContent = failed.length ? '复核有失败 · 非单轮验收' : '多轮复核 · 非单轮验收';
-    else if (review?.Native && !incomplete)
-      result.textContent =
-        (release ? '发布必测' : '回归计划') + (review.MissingExit ? '结论未核实' : validated ? '通过' : '未通过');
-    else if (!review && s.verdict === 'FAIL') result.textContent = '验证未通过';
-    const header = title(outcomeTitle(), meta.filter(Boolean).join('　·　'), result);
+    if (verdict === 'FAIL') result.textContent = '未通过';
+    else if (verdict === 'REVIEW') result.textContent = '历史汇总';
+    else if (review?.Native && verdict === 'INCOMPLETE') {
+      result.textContent = review.MissingExit ? '结论未核实' : '未通过';
+      result.style.setProperty('--tone', color(review.MissingExit ? 'BLOCKED' : 'FAIL'));
+    }
+    const header = overviewHeader(result, incomplete);
     const alerts = review?.Native
       ? [
           review.Problem,
@@ -892,7 +996,6 @@
     if (s?.environment_lock_status === 'quarantined' || run?.Groups?.some((g) => g.State === 'Quarantined'))
       alerts.unshift('环境已隔离，资源清理尚未核实。');
     const items = [header];
-    if (review && !review.Native) items.push(note('复核汇集原始执行与补测，不能用于单轮发布验收。'));
     if (incomplete || pendingTasks.length)
       items.push(
         div(
@@ -924,20 +1027,8 @@
           more('failures', '查看异常'),
         ),
       );
-    const { summary, charts } = scenarioPanel(incomplete);
-    items.push(...summary);
-    if (s?.verdict === 'UNFINISHED')
-      return [
-        ...items,
-        panel(
-          '待核查场景 · ' + entries.length,
-          table(
-            ['状态', '测试场景', '环境组合'],
-            entries.slice(0, 8).map((t) => [badge(t.Status), taskLabel(t), mono(t.Profile)]),
-          ),
-          more('cases', '查看全部计划'),
-        ),
-      ];
+    items.push(...scenarioPanel(incomplete));
+    if (s?.verdict === 'UNFINISHED') return items;
     if (s?.selection_scope && !['suite', 'run-file'].includes(s.selection_scope))
       items.push(note('只反映本次选择范围，不作为整套验收结论。'));
     if (row?.regression_child)
@@ -957,44 +1048,8 @@
           historyData ? link(url('overview', { scope: 'run:' + s.parent_run }), 'more', '查看上次执行') : null,
         ),
       );
-    items.push(review ? reviewChanges(entries) : comparePanel(row));
-    if (review && lastRun)
-      items.push(
-        div(
-          'latest',
-          muted('最近完成的整套执行'),
-          link(
-            url('overview', { scope: 'run:' + lastRun.run_id }),
-            'more',
-            lastRun.run_label || lastRun.suite,
-            ' · ' + short(lastRun.run_id),
-            icon('arrow'),
-          ),
-          badge(lastRun.verdict),
-        ),
-      );
-    if (failed.length) items.push(issuePanel(failed));
-    if (other.length)
-      items.push(
-        panel(
-          '执行与证据待核查',
-          div(
-            'findings',
-            [...group(other, (t) => t.Status + '|' + t.Suite + '|' + t.Profile).values()].slice(0, 5).map((ts) => {
-              const t = ts[0];
-              return link(
-                taskURL(t, 'failures'),
-                'finding',
-                badge(t.Status),
-                div('', el('strong', '', t.Name || t.ID), div('clamp', groupName(headline(t)))),
-                muted(ts.length + ' 个场景 · ' + t.Profile),
-                icon('arrow'),
-              );
-            }),
-          ),
-          link(url('failures', { change: 'other' }), 'more', '全部 ' + other.length + ' 个场景', icon('arrow')),
-        ),
-      );
+    if (failed.length) items.push(issuePanel(failed, true));
+    else if (other.length) items.push(issuePanel(other, false));
     if (s?.strict_coverage_gaps?.length || s?.required_excluded)
       items.push(
         div(
@@ -1012,38 +1067,6 @@
           muted('覆盖缺口可能与失败的执行项重叠。'),
         ),
       );
-    if (
-      s?.run_type === 'fault' ||
-      s?.run_type === 'dev' ||
-      s?.run_type === 'smoke' ||
-      s?.selection_scope === 'mount'
-    ) {
-      items.push(
-        panel(
-          '本次验证',
-          table(
-            ['结果', '测试场景', '环境组合', '耗时'],
-            entries.slice(0, 8).map((t) => [badge(t.Status), taskLabel(t), mono(t.Profile), duration(t.Millis)]),
-          ),
-          s.run_type === 'fault' ? more('faults', '故障与恢复') : more('cases', '查看步骤'),
-        ),
-      );
-    }
-
-    const otherReviews = reviews.filter((v) => v !== review);
-    if (otherReviews.length)
-      items.push(
-        div(
-          'comparison',
-          muted('其他范围'),
-          otherReviews
-            .slice(-3)
-            .reverse()
-            .map((v) => link(url('overview', { scope: reviewKey(v) }), 'more', reviewLabel(v), icon('arrow'))),
-          otherReviews.length > 3 ? more('history', '查看全部') : null,
-        ),
-      );
-    items.push(charts, executionPanel());
     return items;
   }
 
@@ -1346,6 +1369,49 @@
       (t.Cache || []).map((v) => div('fact', v)),
     );
   }
+  // A reference alone cannot prove a start. Legacy CSV summaries never
+  // counted starts, so only independently verified records can supply them.
+  function repeatedStarts(item, sources) {
+    const legacyReview = review && !review.Native;
+    if ((!legacyReview && !(item.executions > 1)) || sources.length !== item.indices?.length) return null;
+    if (review && sources.some((t) => !Array.isArray(t.Starts))) return null;
+    const rows = review
+      ? sources.flatMap((t) => t.Starts.map((a) => ({ ...a, task: t }))).sort((a, b) => a.Order - b.Order)
+      : sources.filter((t) => t.Started).map((t) => ({
+          Kind: run.S.attempt_kind || (run.S.parent_run ? 'resume' : 'initial'),
+          Status: t.Status,
+          task: t,
+        }));
+    if (rows.length < 2 || (!legacyReview && rows.length !== item.executions)) return null;
+    if (rows.some((a) => !a.Status || pending(a.Status))) return null;
+    return {
+      rows,
+      label: '执行 ' + rows.length + ' 次 · 失败 ' + rows.filter((a) => a.Status === 'FAIL').length + ' 次',
+    };
+  }
+  function attemptDetails(attempts, urlFor, entryLabel) {
+    if (!attempts) return null;
+    const kinds = { initial: '首次执行', retry: '自动重试', resume: '手动复测' };
+    return el(
+      'details',
+      'attempts',
+      el('summary', '', attempts.label, muted('执行记录')),
+      table(
+        ['执行', '结果', '来源', '证据'],
+        attempts.rows.map((a, i) => {
+          const target = review
+            ? a.Run && a.Number && runMap.has(a.Run) && url('cases', { scope: 'run:' + a.Run, task: a.Run + '/' + a.Number })
+            : urlFor(a.task);
+          return [
+            Object.hasOwn(kinds, a.Kind) ? kinds[a.Kind] : '第 ' + (i + 1) + ' 次',
+            badge(a.Status),
+            entryLabel(a.task),
+            target ? link(target, 'more', '查看详情', icon('arrow')) : muted('未关联'),
+          ];
+        }),
+      ),
+    );
+  }
   function scenarioDetail(t, urlFor, sourceKey) {
     if (!t?.scene) return detail(t);
     const source = t.entries.find((x) => x.key === sourceKey) || t.entries.find((x) => x.key === t.key);
@@ -1355,7 +1421,7 @@
       source.Status === t.Status &&
       t.First === t.Status &&
       t.Last === t.Status &&
-      t.scene.executions <= 1 &&
+      !t.attempts &&
       !t.scene.observation
     )
       return detail(source);
@@ -1388,21 +1454,17 @@
             ? muted(t.Known.length ? '已知问题' : changes.unknown)
             : null,
         ),
-        div(
-          'scene-meta',
-          span('', '首次 ', badge(t.First)),
-          span('', '最新 ', badge(t.Last)),
-          !quality.legacy && Number.isInteger(t.scene.executions)
-            ? span('', '执行 ' + t.scene.executions + ' 次')
-            : null,
-        ),
-        fold,
-        source ? div('source-note', muted('当前证据来源　'), entryLabel(source)) : null,
+        t.First !== t.Status || t.Last !== t.Status
+          ? div('scene-meta', span('', '首次 ', badge(t.First)), span('', '最新 ', badge(t.Last)))
+          : null,
+        attemptDetails(t.attempts, urlFor, entryLabel),
+        t.entries.length > 1 ? fold : null,
+        source && t.entries.length > 1 ? div('source-note', muted('当前证据来源　'), entryLabel(source)) : null,
       ),
-      source ? detail(source) : empty('该场景没有可关联的执行记录。'),
+      source ? detail(source, t.attempts) : empty('该场景没有可关联的执行记录。'),
     );
   }
-  function detail(t) {
+  function detail(t, attempts) {
     if (!t) return empty('没有匹配的记录');
     const g = batch(t),
       matched = indication(t);
@@ -1447,8 +1509,7 @@
           .filter(Boolean)
           .map((v) => span('', v)),
       ),
-      t.Attempts && t.Attempts !== t.Status ? note('复核轨迹　' + t.Attempts) : null,
-      t.Last && t.Last !== t.Status ? note('最近尝试　' + statusText(t.Last)) : null,
+      !attempts && t.Attempts && t.Attempts !== t.Status ? note('复核轨迹　' + t.Attempts) : null,
       t.rawStatus && t.rawStatus !== t.Status ? note('原始结果　' + statusText(t.rawStatus)) : null,
       t.Previous?.status ? note('上次结果　' + statusText(t.Previous.status)) : null,
       t.r
@@ -1584,7 +1645,6 @@
     function entry(t, single) {
       const notes = [
         t.scene?.observation && '诊断',
-        t.entries?.length > 1 && t.entries.length + ' 个执行项',
         t.change && changes[t.change],
         !review && t.Number && '#' + t.Number,
       ];
@@ -1593,6 +1653,7 @@
         'task' + (single ? ' case-row' : ' combination') + (t === current ? ' chosen' : ''),
         single ? span('case-name', t.Name || t.ID) : null,
         span('case-meta', badge(t.Status), mono(t.Profile || t.Suite), muted(notes.filter(Boolean).join(' · '))),
+        t.attempts ? span('attempt-count', t.attempts.label) : null,
       );
       a.title = [t.ID, t.Profile].filter(Boolean).join(' · ');
       return a;
@@ -1775,20 +1836,19 @@
               t.change ? span('delta ' + t.change, changes[t.change]) : null,
               t.scene
                 ? muted(
-                    t.entries.length > 1
-                      ? t.entries.length + ' 个执行项'
-                      : t.scene.observation
-                        ? '诊断'
-                        : t.Status === 'FAIL'
-                          ? t.Known.length
-                            ? '已知问题'
-                            : changes.unknown
-                          : '',
+                    t.scene.observation
+                      ? '诊断'
+                      : t.Status === 'FAIL'
+                        ? t.Known.length
+                          ? '已知问题'
+                          : changes.unknown
+                        : '',
                   )
                 : muted(duration(t.Millis)),
             ),
             div('caseid', t.Name || t.ID),
             t.Name ? div('sub', t.ID) : null,
+            t.attempts ? span('attempt-count', t.attempts.label) : null,
             tree && !origin
               ? t.origins
                   .filter((o) => (!suite || suite === o.suite) && (!profile || o.profiles.includes(profile)))
@@ -1827,12 +1887,15 @@
         profile = v;
         navigate(state.page, options());
       }),
-      modes.length && (!functional || change)
+      modes.length
         ? select(
             '对比与归类',
             [
               ['', '全部归类'],
-              ...modes.map((k) => [k, changes[k] + ' · ' + rows.filter((t) => matchFilter(t, k)).length]),
+              ...modes.map((k) => {
+                const matches = rows.filter((t) => matchFilter(t, k));
+                return [k, changes[k] + ' · ' + (k === 'blockedCases' ? byCase(matches).size : matches.length)];
+              }),
             ],
             change,
             (v) => {
@@ -1864,6 +1927,7 @@
               ? '展开用例对比环境组合，选择场景查看执行证据。' + (quality.legacy ? ' 历史数据按配置名估算场景。' : '')
               : '当前报告缺少场景汇总，按原始执行项展示。',
       ),
+      tree ? executionPanel(quality?.items ? scenarios : tasks) : null,
       issues.length
         ? el(
             'details',
@@ -2030,9 +2094,10 @@
     ];
   }
   function environment() {
+    const sources = reportSources();
     return [
       title('运行环境', '展开查看版本、实际角色绑定和来源。'),
-      activeRuns.map((r) => {
+      sources.map((r) => {
         const s = r.S;
         const item = el(
           'details',
@@ -2043,15 +2108,15 @@
             ['选择文件', r.File],
             ['执行范围', s.selection_scope],
             ['环境锁', s.environment_lock_status],
-            ['版本', s.revision],
+            ['CI 修订号', s.revision],
             ['Runner SHA-256', r.Runner ? mono(r.Runner) : null],
             ['分支', s.branch],
             ['种子', r.Seed],
             ['严格覆盖', s.strict_coverage ? '已开启' : '未开启'],
           ]),
           table(
-            ['组件', '角色', '版本', '来源'],
-            (s.versions || []).map((v) => [v.component, groupName(v.target), v.version, v.source]),
+            ['组件', '目标', '版本', '来源'],
+            (s.versions || []).map((v) => [v.component, groupName(v.target), v.version || '未采集', v.source]),
             '未采集版本',
           ),
           table(
@@ -2065,7 +2130,7 @@
             icon('arrow'),
           ),
         );
-        item.open = activeRuns.length === 1;
+        item.open = sources.length === 1;
         return item;
       }),
     ];
@@ -2640,7 +2705,8 @@
       faults,
       ...(historyData ? { history: records, trends } : {}),
     };
-    if (review && !activeRuns.length && ['environment', 'lifecycle'].includes(state.page)) {
+    const scopeRuns = state.page === 'environment' ? reportSources() : activeRuns;
+    if (review && !scopeRuns.length && ['environment', 'lifecycle'].includes(state.page)) {
       main.append(empty('未记录可关联的子报告。'));
       return;
     }
@@ -2649,7 +2715,7 @@
       return;
     }
     if (!['overview', 'history', 'trends'].includes(state.page)) {
-      const needed = activeRuns.filter((r) => r.DetailURL);
+      const needed = scopeRuns.filter((r) => r.DetailURL);
       if (needed.length) {
         const message = div('info', '正在加载所选运行的证据…');
         main.append(message);

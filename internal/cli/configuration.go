@@ -76,6 +76,14 @@ func configurationMain(ctx context.Context, args []string, stdout, stderr io.Wri
 		fmt.Fprintln(stdout, "VALID (configuration only; environment not probed)")
 		return 0
 	}
+	if command == "validate" && *path == "" && *external != "" && f.NArg() == 0 {
+		if err := config.ValidateInventory(*external); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		fmt.Fprintln(stdout, "VALID (shared inventory only; environment not probed)")
+		return 0
+	}
 	if *path == "" || f.NArg() != 0 || command != "validate" && *external != "" {
 		fmt.Fprintln(stderr, "--config required; --environment is validate-only")
 		return 2

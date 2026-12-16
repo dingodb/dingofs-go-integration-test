@@ -19,7 +19,7 @@ dingofs-test-runner run --config examples/environment-suite.yaml --environment e
 
 `--environment FILE` 支持仓库外个人文件，相对路径以当前工作目录解析。它在加载旧 environment_file 之前替换环境和 cache_groups，所以旧引用不存在也不会阻止切换。新通用套件可以不内联环境，但执行和 validate 必须提供 --environment。已有配置及旧引用规则不变。
 
-环境 `clients.instances` 保存具体端点；Group 使用相同的 `client1/client2/client3` 名称选择客户端，不接受 `binding`。Attached 的 mount/host/helper/SSH 字段来自环境，Profile 由 Group 为各客户端指定。Group.mode 覆盖环境默认 mode，每个 Group 只采用一种模式。有 preparation 时，同一客户端对应的 running/prepared 状态必须满足所选模式；升级示例因此单独使用 Attached Suite。
+本页的升级示例沿用版本 1 的环境文件。日常集群使用 [v3 公共清单](../configs/environments/README.md)，升级清单仍需单独提供 `preparation`。版本 1 的 `clients.instances` 保存具体端点；Group 使用相同的 `client1/client2/client3` 名称选择客户端，不接受 `binding`。Attached 的 mount/host/helper/SSH 字段来自环境，Profile 由 Group 为各客户端指定。Group.mode 覆盖环境默认 mode，每个 Group 只采用一种模式。有 preparation 时，同一客户端对应的 running/prepared 状态必须满足所选模式；升级示例因此单独使用 Attached Suite。
 
 当前 Managed 支持本机与 SSH 远端生命周期管理，远端需要与控制端协议一致的 helper；Attached 继续用于已有挂载。环境绑定的 dummy_server_port 可由顺序执行的多个 Group 复用，同组不能冲突；组清理失败或隔离后不继续后续组。旧 Group 内直接声明端口的全局唯一要求保持不变。
 

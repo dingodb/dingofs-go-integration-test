@@ -15,6 +15,12 @@ type RunSequenceSelection struct {
 	Suite string `yaml:"suite" json:"suite,omitempty"`
 }
 
+type runSequenceDocument struct {
+	Environment string                 `yaml:"environment"`
+	Version     int                    `yaml:"version"`
+	Selections  []RunSequenceSelection `yaml:"selections"`
+}
+
 // LoadRunSequence validates all batches before any execution starts.
 func LoadRunSequence(path string) ([]RunSequenceSelection, []string, error) {
 	file, err := os.Open(path)
@@ -22,10 +28,7 @@ func LoadRunSequence(path string) ([]RunSequenceSelection, []string, error) {
 		return nil, nil, err
 	}
 	defer file.Close()
-	var doc struct {
-		Version    int                    `yaml:"version"`
-		Selections []RunSequenceSelection `yaml:"selections"`
-	}
+	var doc runSequenceDocument
 	raw, err := decodeDocument(file, &doc)
 	if err != nil {
 		return nil, nil, err
@@ -40,6 +43,12 @@ func LoadRunSequence(path string) ([]RunSequenceSelection, []string, error) {
 	for i := range doc.Selections {
 		selection := &doc.Selections[i]
 		selection.ManifestSource = manifest
+		if doc.Environment != "" {
+			if selection.Environment != "" {
+				return nil, nil, fmt.Errorf("selection %d cannot override shared environment", i+1)
+			}
+			selection.Environment = doc.Environment
+		}
 		if selection.Config == "" || selection.Environment == "" || selection.Suite == "" {
 			return nil, nil, fmt.Errorf("selection %d requires config, environment and a suite", i+1)
 		}

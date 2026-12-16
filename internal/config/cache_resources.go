@@ -17,6 +17,9 @@ import (
 )
 
 type cacheNodeDocument struct {
+	portField         string
+	rootField         string               // Original v3 field for a generated work root.
+	HostName          string               `yaml:"-"`
 	Overrides         configfile.Overrides `yaml:"base_config_overrides"`
 	Host              string               `yaml:"host"`
 	RemoteHelper      string               `yaml:"remote_helper"`
@@ -37,6 +40,7 @@ type cachePoolDocument struct {
 	DingoBinary string   `yaml:"dingo_binary"`
 }
 type isolatedPoolDocument struct {
+	Order       []string                     `yaml:"node_order,omitempty"`
 	Nodes       map[string]cacheNodeDocument `yaml:"nodes"`
 	GroupPrefix string                       `yaml:"group_prefix"`
 	ClusterID   string                       `yaml:"cluster_id"`
@@ -102,6 +106,7 @@ func resolveCacheNodeHosts(env *environmentFileDocument) error {
 		if !ok {
 			return fmt.Errorf("cache node %s references unknown host %s", name, n.Host)
 		}
+		n.HostName = n.Host
 		n.Host = h.Address
 		if n.RemoteHelper == "" {
 			n.RemoteHelper = h.RemoteHelper
@@ -172,7 +177,7 @@ func validateCachePools(nodes map[string]cacheNodeDocument, pools map[string]cac
 		} else if n.RemoteHelper != "" || n.SSHPort != nil || n.SSHConnectTimeout != "" || n.SSHPasswordFile != "" || n.SSHPassword != "" {
 			return nil, fmt.Errorf("cache node %s SSH settings require host", id)
 		}
-		parsed[id] = cachegroup.Node{ID: id, Host: n.Host, RemoteHelper: n.RemoteHelper, Binary: n.Binary, BaseConfig: n.BaseConfig, WorkRoot: n.WorkRoot, ListenIP: endpoint.ListenIP, ListenPort: endpoint.ListenPort, SSHPort: port, SSHConnectTimeout: timeout, SSHPasswordFile: n.SSHPasswordFile, SSHPassword: n.SSHPassword}
+		parsed[id] = cachegroup.Node{ID: id, HostName: n.HostName, Host: n.Host, RemoteHelper: n.RemoteHelper, Binary: n.Binary, BaseConfig: n.BaseConfig, WorkRoot: n.WorkRoot, ListenIP: endpoint.ListenIP, ListenPort: endpoint.ListenPort, SSHPort: port, SSHConnectTimeout: timeout, SSHPasswordFile: n.SSHPasswordFile, SSHPassword: n.SSHPassword}
 	}
 	// Endpoint and root overlap within an inventory cannot be safely assigned to
 	// two simultaneous members. Host aliases are resolved to physical IDs at run.
@@ -187,7 +192,7 @@ func validateCachePools(nodes map[string]cacheNodeDocument, pools map[string]cac
 			if a.ListenIP != "" && a.ListenPort != 0 && a.ListenIP == b.ListenIP && a.ListenPort == b.ListenPort {
 				return nil, fmt.Errorf("cache nodes %s and %s share an endpoint", id, other)
 			}
-			if a.Host == b.Host && (pathContains(a.WorkRoot, b.WorkRoot) || pathContains(b.WorkRoot, a.WorkRoot)) {
+			if inventoryHost(a.Host) == inventoryHost(b.Host) && (pathContains(a.WorkRoot, b.WorkRoot) || pathContains(b.WorkRoot, a.WorkRoot)) {
 				return nil, fmt.Errorf("cache nodes %s and %s have overlapping work roots", id, other)
 			}
 		}
@@ -290,9 +295,20 @@ func validateCacheRequests(g groupDocument, d document, pools map[string]cachegr
 			if _, exists := d.CacheGroupBindings[name]; exists {
 				return nil, fmt.Errorf("isolated resource %s conflicts with environment binding", name)
 			}
-			pool, ok := pools[r.Pool]
-			if !ok || len(r.Members) > len(pool.Nodes) {
-				return nil, fmt.Errorf("cache resource %s has unknown pool or insufficient nodes", name)
+			physical := r.Pool
+			if d.Environment != nil {
+				physical = d.Environment.RemoteCache.physicalPool(r.Pool)
+			}
+			pool, ok := pools[physical]
+			hint := ""
+			if purpose := purposeOf(r.Pool); purpose != "" && d.Environment != nil && d.Environment.common {
+				hint = " (check " + d.Environment.RemoteCache.isolatedPath() + ".ports." + purpose + ")"
+			}
+			if !ok {
+				return nil, fmt.Errorf("cache resource %s: unknown pool %q, requires %d members%s", name, r.Pool, len(r.Members), hint)
+			}
+			if len(r.Members) > len(pool.Nodes) {
+				return nil, fmt.Errorf("cache resource %s: insufficient nodes in pool %q, requires %d members, %d available%s", name, r.Pool, len(r.Members), len(pool.Nodes), hint)
 			}
 			if len(req.DiskLayout.Directories) > 8 {
 				return nil, fmt.Errorf("cache resource %s disk layout supports at most 8 directories", name)
@@ -317,6 +333,14 @@ func validateCacheRequests(g groupDocument, d document, pools map[string]cachegr
 				}
 				for _, node := range pool.Nodes[:len(r.Members)] {
 					if node.Host != "" {
+						// The unprojected inventory is valid for offline coverage only.
+						// Online work requires the node-local regression worker.
+						if d.Environment.common {
+							owner := d.Environment.RemoteCache.IsolatedPools[pool.Name].Nodes[node.ID].Host
+							if _, ok := d.Environment.Workers[owner]; ok {
+								continue
+							}
+						}
 						return nil, fmt.Errorf("cache resource %s disk fixture must be local", name)
 					}
 				}

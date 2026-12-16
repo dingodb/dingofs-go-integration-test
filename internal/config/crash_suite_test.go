@@ -7,7 +7,7 @@ import (
 )
 
 func TestCrashRecoverySuiteFourIsolatedModes(t *testing.T) {
-	cfg, e := loadFormalSuite(filepath.Join("..", "..", "configs", "suites", "managed/recovery.yaml"), "fault")
+	cfg, e := loadFormalSuite(filepath.Join("..", "..", "configs", "suites", "managed/client/recovery.yaml"), "fault")
 	if e != nil {
 		t.Fatal(e)
 	}

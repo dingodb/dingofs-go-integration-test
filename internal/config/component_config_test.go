@@ -10,14 +10,12 @@ import (
 
 func TestCluster40ManagedBaseConfig(t *testing.T) {
 	dir := filepath.Join("..", "..", "configs", "environments")
-	for _, name := range []string{"40-dingostore.yaml", "40-dingostore-same-host.yaml"} {
-		doc, _, err := readEnvironment(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := doc.Environment.ClientBaseConfig; got != "/home/dingofs/dingofs-test/config/client-base.conf" {
-			t.Errorf("%s base_config = %q", name, got)
-		}
+	doc, _, err := readEnvironment(filepath.Join(dir, "40-dingostore.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := doc.Environment.ClientBaseConfig; got != "/home/dingofs/dingofs-test/config/client-base.conf" {
+		t.Errorf("base_config = %q", got)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "40-dingostore", "client-base.conf"))
 	if err != nil {

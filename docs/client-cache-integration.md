@@ -41,7 +41,7 @@ validate 仅做静态校验；plan 检查资源但不创建缓存和客户端，
 
 ## 双客户端故障覆盖写
 
-两条成员中断用例可通过 [Managed 套件](../configs/suites/managed/cache-integration.yaml) 的 `fault` 或 [CI 套件](../configs/ci/client-cache-integration.yaml) 的 `recovery` 选择。单独复现可用 `--suite recovery --case cache.member_outage_overwrite_visibility`，省略整套验收参数 `--strict-coverage`。
+两条成员中断用例可通过 [Managed 套件](../configs/suites/managed/distributed-cache/integration.yaml) 的 `fault` 或 [CI 套件](../configs/ci/client-cache-integration.yaml) 的 `recovery` 选择。单独复现可用 `--suite recovery --case cache.member_outage_overwrite_visibility`，省略整套验收参数 `--strict-coverage`。
 
 写读端挂载同一文件系统，绑定同一个本次创建的临时缓存组。读端先读 v1，成员离线后写端覆盖为 v2 并关闭。读端在约定边界首次重开必须读到 v2，恢复后再读仍为 v2。正式配置使用 final-consistency 和 10 秒窗口。用例也支持 close-to-open。三次完整读取均不重试旧数据。该断言只覆盖内容正确性和可见性。
 

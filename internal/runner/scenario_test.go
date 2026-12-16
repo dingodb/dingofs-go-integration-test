@@ -134,7 +134,12 @@ func TestScenarioBorrowedCacheIsNotAnExclusiveResource(t *testing.T) {
 
 func TestScenarioMetadataInOfflinePlan(t *testing.T) {
 	const base = "../../configs"
-	opts := Options{DryRun: true, ConfigPath: base + "/suites/managed/recovery.yaml", SuiteName: "diagnostics", EnvironmentPath: base + "/environments/40-dingostore-client-local.yaml"}
+	opts := Options{DryRun: true, ConfigPath: base + "/suites/managed/client/recovery.yaml", SuiteName: "diagnostics", EnvironmentPath: base + "/environments/40-dingostore.yaml"}
+	worker, _, _, err := config.ProjectWorker(opts.EnvironmentPath, "node40", config.WorkerResources{Clients: []string{"client1", "client2"}, Bindings: []string{"shared"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.WorkerSnapshot = worker
 	p, err := Plan(t.Context(), opts)
 	if err != nil {
 		t.Fatal(err)
@@ -147,8 +152,8 @@ func TestScenarioMetadataInOfflinePlan(t *testing.T) {
 			t.Fatalf("diagnostic metadata missing for %s", i.CaseID)
 		}
 	}
-	opts.ConfigPath = filepath.Join(base, "suites/managed/filesystem-management.yaml")
-	opts.EnvironmentPath = filepath.Join(base, "environments/40-dingostore-same-host.yaml")
+	opts.ConfigPath = filepath.Join(base, "suites/managed/filesystem/management.yaml")
+	opts.WorkerSnapshot = nil
 	opts.SuiteName, opts.EnvironmentProfile, opts.AllowFilesystemControl = "integration", "quota-control", true
 	p, err = Plan(t.Context(), opts)
 	if err == nil || !strings.Contains(err.Error(), "unsupported") {

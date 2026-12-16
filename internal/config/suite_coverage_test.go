@@ -20,7 +20,7 @@ func TestSuiteCoverageDeterministicAndComplete(t *testing.T) {
 	if err != nil || !bytes.Equal(a, b) {
 		t.Fatalf("nondeterministic output: %v", err)
 	}
-	for _, want := range []string{"| `data.multi_reader_visibility` | 已选择 |", "managed/16-tikv.yaml/integration--three-clients", "| `client1` | no-cache |", "final-consistency", "## Case 覆盖索引"} {
+	for _, want := range []string{"| `data.multi_reader_visibility` | 已选择 |", "managed/cluster-specific/16-tikv.yaml/integration--three-clients", "| `client1` | no-cache |", "final-consistency", "## Case 覆盖索引"} {
 		if !strings.Contains(string(a), want) {
 			t.Errorf("missing %q", want)
 		}
@@ -173,8 +173,8 @@ func TestNormalConsistencyTwentyScenariosSelected(t *testing.T) {
 }
 
 func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
-	const suite = "../../configs/suites/managed/filesystem-management.yaml"
-	const env = "../../configs/environments/40-dingostore-same-host.yaml"
+	const suite = "../../configs/suites/managed/filesystem/management.yaml"
+	const env = "../../configs/environments/40-dingostore.yaml"
 	groups := []struct {
 		name, contract, readerSubdir string
 		roles                        []string
@@ -236,7 +236,7 @@ func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
 }
 
 func TestInodeMetadataIOOwnsMetadataAndXattrCases(t *testing.T) {
-	const suite = "../../configs/suites/managed/filesystem.yaml"
+	const suite = "../../configs/suites/managed/filesystem/basic-operations.yaml"
 	const env = "../../configs/environments/40-dingostore.yaml"
 	groups := []struct {
 		name  string
@@ -289,41 +289,58 @@ func TestInodeMetadataIOOwnsMetadataAndXattrCases(t *testing.T) {
 }
 
 func TestCacheCapacityTopologyGroupsByResourceConfiguration(t *testing.T) {
-	const suite = "../../configs/suites/managed/cache-capacity.yaml"
-	const env = "../../configs/environments/40-dingostore-capacity-local.yaml"
+	const suite = "../../configs/suites/managed/distributed-cache/capacity.yaml"
+	const env = "../../configs/environments/40-dingostore.yaml"
 	scenarios := []struct {
-		group      string
-		cases      []string
-		capacities []int64
-		fixture    bool
+		group          string
+		cases          []string
+		capacities     []int64
+		freeSpaceRatio float64
 	}{
-		{"directories", []string{"cache_node.multi_cache_dirs_initialization", "cache_node.multi_dir_independent_status"}, []int64{0, 0}, false},
-		{"capacity", []string{"cache_node.multi_dir_size_ratio_initialization", "cache_node.capacity_ratio_configuration"}, []int64{10240, 20480}, false},
-		{"threshold-10pct", []string{"cache_node.free_space_threshold_10pct"}, []int64{0}, true},
-		{"threshold-5pct", []string{"cache_node.free_space_threshold_5pct"}, []int64{0}, true},
+		{"directories", []string{"cache_node.multi_cache_dirs_initialization", "cache_node.multi_dir_independent_status"}, []int64{0, 0}, 0},
+		{"capacity", []string{"cache_node.multi_dir_size_ratio_initialization", "cache_node.capacity_ratio_configuration"}, []int64{10240, 20480}, 0},
+		{"threshold-10pct", []string{"cache_node.free_space_threshold_10pct"}, []int64{0}, 0.10},
+		{"threshold-5pct", []string{"cache_node.free_space_threshold_5pct"}, []int64{0}, 0.05},
 	}
-	if len(scenarios) != 4 {
-		t.Fatalf("scenario count=%d", len(scenarios))
+	reviewed := map[string]bool{}
+	for _, scenario := range scenarios {
+		for _, id := range scenario.cases {
+			reviewed[id] = true
+		}
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.group, func(t *testing.T) {
 			entry := "integration"
-			if scenario.fixture {
+			fixture := scenario.freeSpaceRatio > 0
+			if fixture {
 				entry = "privileged-integration"
 			}
 			cfg, err := LoadSelectionEnvironmentFile(suite, entry+"--"+scenario.group, "", env)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(cfg.Groups) != 1 || !reflect.DeepEqual(cfg.Groups[0].Cases, scenario.cases) {
+			if len(cfg.Groups) != 1 {
 				t.Fatalf("unexpected selection: %+v", cfg.Groups)
 			}
-			resource := cfg.Groups[0].CacheResources["subject"]
-			if resource.Request.Scope != "case" || resource.Request.DiskLayout.Fixture != scenario.fixture {
-				t.Fatalf("resource=%+v", resource.Request)
+			// Ordinary layouts can gain cases. Keep the reviewed cases in order
+			// and require explicit review of every privileged selection.
+			var selected []string
+			for _, id := range cfg.Groups[0].Cases {
+				if fixture || reviewed[id] {
+					selected = append(selected, id)
+				}
+			}
+			if !slices.Equal(selected, scenario.cases) {
+				t.Fatalf("selected %v, want %v", selected, scenario.cases)
+			}
+			req := cfg.Groups[0].CacheResources["subject"].Request
+			if req.Mode != "isolated" || req.Pool != "capacity-tests" || req.Scope != "case" ||
+				!slices.Equal(req.Members, []string{"member1"}) || len(req.InitialOnline) != 0 ||
+				req.DiskLayout.Fixture != fixture || req.DiskLayout.FreeSpaceRatio != scenario.freeSpaceRatio {
+				t.Fatalf("resource=%+v", req)
 			}
 			var capacities []int64
-			for _, directory := range resource.Request.DiskLayout.Directories {
+			for _, directory := range req.DiskLayout.Directories {
 				capacities = append(capacities, directory.CapacityBytes)
 			}
 			if !reflect.DeepEqual(capacities, scenario.capacities) {
@@ -338,6 +355,9 @@ func TestCacheCapacityTopologyGroupsByResourceConfiguration(t *testing.T) {
 		cfg, err := LoadSelectionEnvironmentFile(suite, "", suiteName, env)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if len(cfg.ProfileSources) != 1 || cfg.ProfileSources[0].Path != "../../../profiles/topologies/cache-capacity.yaml" {
+			t.Fatalf("%s: unexpected capacity profile sources: %v", suiteName, cfg.ProfileSources)
 		}
 		var got []string
 		for _, group := range cfg.Groups {

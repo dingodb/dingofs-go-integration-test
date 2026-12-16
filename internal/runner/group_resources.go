@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
+	"slices"
 	"sort"
 )
 
@@ -23,6 +24,14 @@ func groupResources(g environment.GroupSpec) groupCandidate {
 		candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "joint-cache")
 	}
 	keys := map[string]bool{}
+	cacheKey := func(name string) {
+		key := "cache-group:" + name
+		if cacheEvidenceExclusive {
+			keys[key] = true
+		} else {
+			candidate.SharedKeys = append(candidate.SharedKeys, key)
+		}
+	}
 	if g.SlotID != "" {
 		keys["slot:"+g.SlotID] = true
 	}
@@ -54,13 +63,13 @@ func groupResources(g environment.GroupSpec) groupCandidate {
 		} else {
 			keys["mount-path:"+filepath.Clean(c.Mount)] = true
 		}
-		if name := g.Profiles[c.Profile].CacheGroup; cacheEvidenceExclusive && name != "" {
-			keys["cache-group:"+name] = true
+		if name := g.Profiles[c.Profile].CacheGroup; name != "" && !joint {
+			cacheKey(name)
 		}
 	}
 	for _, resource := range g.CacheResources {
-		if cacheEvidenceExclusive && resource.Request.Mode == "borrowed" && resource.Borrowed != nil {
-			keys["cache-group:"+resource.Borrowed.Name] = true
+		if resource.Request.Mode == "borrowed" && resource.Borrowed != nil {
+			cacheKey(resource.Borrowed.Name)
 		}
 		if resource.Request.Mode != "isolated" {
 			continue
@@ -86,7 +95,7 @@ func groupResources(g environment.GroupSpec) groupCandidate {
 			candidate.Exclusive = true
 			candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "borrowed-metadata-load:"+id)
 		}
-		if !ok || !groupCaseIsolated(c) {
+		if !ok || (!groupCaseIsolated(c) && !reviewedManagedGroup(g, c)) {
 			candidate.Exclusive = true
 			candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "unreviewed-case:"+id)
 		}
@@ -99,6 +108,8 @@ func groupResources(g environment.GroupSpec) groupCandidate {
 		candidate.Keys = append(candidate.Keys, key)
 	}
 	sort.Strings(candidate.Keys)
+	slices.Sort(candidate.SharedKeys)
+	candidate.SharedKeys = slices.Compact(candidate.SharedKeys)
 	sort.Strings(candidate.ExclusiveReasons)
 	return candidate
 }
@@ -120,7 +131,12 @@ func groupNeedsExclusiveCacheEvidence(g environment.GroupSpec) bool {
 }
 
 func (c groupCandidate) scheduling(wait []string) report.SchedulingEvidence {
-	return report.SchedulingEvidence{ResourceClaims: append([]string(nil), c.Keys...), ExclusiveReasons: append([]string(nil), c.ExclusiveReasons...), WaitReasons: append([]string(nil), wait...)}
+	return report.SchedulingEvidence{
+		ResourceClaims:       slices.Clone(c.Keys),
+		SharedResourceClaims: slices.Clone(c.SharedKeys),
+		ExclusiveReasons:     slices.Clone(c.ExclusiveReasons),
+		WaitReasons:          slices.Clone(wait),
+	}
 }
 
 func makeGroupTasks(cfg environment.Config) []groupTask {
@@ -132,13 +148,19 @@ func makeGroupTasks(cfg environment.Config) []groupTask {
 		}
 		for _, candidate := range candidates {
 			claims := groupResources(candidate)
+			// A plain workload may share a cache with another plain workload.
+			// Measurements need a quiet window even across aliases of one member.
+			keys := &claims.SharedKeys
 			if groupNeedsExclusiveCacheEvidence(candidate) {
-				for _, cache := range selectedCacheGroups(cfg, candidate) {
-					for _, member := range cache.ExpectedMembers {
-						claims.Keys = append(claims.Keys, "cache-member:"+member)
-					}
+				keys = &claims.Keys
+			}
+			for _, cache := range selectedCacheGroups(cfg, candidate) {
+				for _, member := range cache.ExpectedMembers {
+					*keys = append(*keys, "cache-member:"+member)
 				}
 			}
+			slices.Sort(*keys)
+			*keys = slices.Compact(*keys)
 			tasks[i].Candidates = append(tasks[i].Candidates, claims)
 		}
 	}

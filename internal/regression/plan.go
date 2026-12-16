@@ -41,34 +41,17 @@ type manifest struct {
 	}
 }
 type route struct {
+	UseMain                 bool                    `yaml:"use_main"`
+	Resources               *config.WorkerResources `yaml:"resources"`
+	snapshot                []byte
 	Environment, Controller string
 	Root                    string `yaml:"work_root"`
 	endpoint                executor.RemoteEndpoint
 }
-type inventory struct {
-	ID, Mode   string
-	MDS        []string
-	Filesystem struct{ Name, Mode string }
-	Hosts      map[string]struct {
-		Address  string
-		Port     int    `yaml:"ssh_port"`
-		Timeout  string `yaml:"ssh_connect_timeout"`
-		Password string `yaml:"ssh_password"`
-		File     string `yaml:"ssh_password_file"`
-	}
-	Lock *envlock.Spec
-}
+type inventory = config.RoutingInventory
 
 func readInventory(path string) (inventory, error) {
-	var d struct{ Environment inventory }
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return inventory{}, err
-	}
-	if yaml.Unmarshal(b, &d) != nil || d.Environment.ID == "" || d.Environment.Mode != "managed" || len(d.Environment.MDS) == 0 {
-		return inventory{}, fmt.Errorf("invalid managed environment %s", path)
-	}
-	return d.Environment, nil
+	return config.ReadRoutingInventory(path)
 }
 
 func IsManifest(path string) bool {
@@ -112,22 +95,23 @@ type Plan struct {
 	lock          envlock.Spec
 }
 type Batch struct {
-	Seed              uint64        `json:"seed"`
-	EnvironmentSHA256 string        `json:"environment_sha256"`
-	Timeout           time.Duration `json:"timeout_ns"`
-	DiskFixture       bool          `json:"privileged_disk_fixture,omitempty"`
-	Config            string        `json:"config"`
-	Suite             string        `json:"suite"`
-	Route             string        `json:"route"`
-	Controller        string        `json:"controller,omitempty"`
-	Profile           string        `json:"profile,omitempty"`
-	Jobs              int           `json:"jobs"`
-	GroupJobs         int           `json:"group_jobs"`
-	InitialMounts     int           `json:"initial_mounts"`
-	Fault             bool          `json:"requires_process_fault,omitempty"`
-	Control           bool          `json:"requires_filesystem_control,omitempty"`
-	Digest            string        `json:"selection_digest,omitempty"`
-	Tasks             []Task        `json:"tasks"`
+	ResourcePreview   *runner.ResourcePreview `json:"resource_preview,omitempty"`
+	Seed              uint64                  `json:"seed"`
+	EnvironmentSHA256 string                  `json:"environment_sha256"`
+	Timeout           time.Duration           `json:"timeout_ns"`
+	DiskFixture       bool                    `json:"privileged_disk_fixture,omitempty"`
+	Config            string                  `json:"config"`
+	Suite             string                  `json:"suite"`
+	Route             string                  `json:"route"`
+	Controller        string                  `json:"controller,omitempty"`
+	Profile           string                  `json:"profile,omitempty"`
+	Jobs              int                     `json:"jobs"`
+	GroupJobs         int                     `json:"group_jobs"`
+	InitialMounts     int                     `json:"initial_mounts"`
+	Fault             bool                    `json:"requires_process_fault,omitempty"`
+	Control           bool                    `json:"requires_filesystem_control,omitempty"`
+	Digest            string                  `json:"selection_digest,omitempty"`
+	Tasks             []Task                  `json:"tasks"`
 	target            route
 	sources           []report.ProfileSource
 }
@@ -171,25 +155,57 @@ func (r *route) bind(base inventory) error {
 		}
 		for id, h := range inv.Hosts {
 			p, ok := base.Hosts[id]
-			if !ok || h.Address != p.Address || h.Port != p.Port {
+			if !ok || h.Host != p.Host || h.Port != p.Port {
 				return fmt.Errorf("route host %q differs from main environment", id)
 			}
 		}
 		return nil
 	}
-	h, ok := base.Hosts[r.Controller]
-	if !ok || h.Address == "" || len(inv.Hosts) != 0 || inv.Lock != nil || !rootPattern.MatchString(r.Root) || filepath.Clean(r.Root) != r.Root {
+	if len(inv.Hosts) != 0 || inv.Lock != nil {
 		return fmt.Errorf("invalid local controller route %q", r.Controller)
 	}
-	var timeout time.Duration
-	if h.Timeout != "" {
-		timeout, err = time.ParseDuration(h.Timeout)
-		if err != nil {
-			return err
-		}
+	return r.bindController(base)
+}
+
+func (r *route) bindController(base inventory) error {
+	h, ok := base.Hosts[r.Controller]
+	if !ok || h.Host == "" || r.Root == "/" || !rootPattern.MatchString(r.Root) || filepath.Clean(r.Root) != r.Root {
+		return fmt.Errorf("invalid local controller route %q", r.Controller)
 	}
-	r.endpoint = executor.RemoteEndpoint{Host: h.Address, Port: h.Port, ConnectTimeout: timeout, Password: h.Password, PasswordFile: h.File}
+	r.endpoint = h
 	return nil
+}
+
+func (r *route) resolve(base inventory, dir, main string) error {
+	if r.Environment != "" {
+		if r.UseMain || r.Resources != nil || filepath.IsAbs(r.Environment) {
+			return errors.New("invalid legacy route environment")
+		}
+		r.Environment = filepath.Join(dir, r.Environment)
+		return r.bind(base)
+	}
+	r.Environment = main
+	if r.Root != "" {
+		return errors.New("shared inventory owns the worker work_root")
+	}
+	if r.UseMain {
+		if r.Controller != "" || r.Resources != nil {
+			return errors.New("use_main excludes controller and resources")
+		}
+		return nil
+	}
+	if r.Controller == "" || r.Resources == nil {
+		return errors.New("specify use_main or a controller with resources")
+	}
+	data, root, hash, err := config.ProjectWorker(main, r.Controller, *r.Resources)
+	if err != nil {
+		return err
+	}
+	if hash != base.Hash {
+		return errors.New("environment changed during worker projection")
+	}
+	r.Root, r.snapshot = root, data
+	return r.bindController(base)
 }
 
 func (b Batch) options() runner.Options {
@@ -200,6 +216,7 @@ func (b *Batch) compile(ctx context.Context) error {
 	opts := b.options()
 	// Inspect control capabilities without granting real execution permissions.
 	opts.DryRun = true
+	opts.WorkerSnapshot = b.target.snapshot
 	opts.AllowFilesystemControl = true
 	preview, err := runner.Plan(ctx, opts)
 	b.Seed = preview.Seed
@@ -244,7 +261,27 @@ func (b *Batch) compile(ctx context.Context) error {
 		}
 		return nil
 	}
+	if preview.RequiresWorker {
+		return errors.New("disk fixture requires a node-local worker route")
+	}
+	b.ResourcePreview = preview.ResourcePreview
+	if b.ResourcePreview != nil && b.Controller != "" {
+		for _, binding := range b.ResourcePreview.Bindings {
+			for i := range binding.Clients {
+				binding.Clients[i].Host = b.Controller
+			}
+			for i := range binding.CacheMembers {
+				binding.CacheMembers[i].Host = b.Controller
+			}
+		}
+	}
 	b.sources = preview.Sources
+	if b.target.snapshot != nil {
+		// The projection is derived from the pinned main inventory and route.
+		// It has no separate on-disk source and must never be re-opened.
+		b.sources = slices.DeleteFunc(b.sources, func(src report.ProfileSource) bool { return src.Path == b.target.Environment })
+		b.EnvironmentSHA256 = digest(b.target.snapshot)
+	}
 	for i, src := range b.sources {
 		if !filepath.IsAbs(src.Path) {
 			b.sources[i].Path = filepath.Join(filepath.Dir(b.Config), src.Path)
@@ -285,6 +322,31 @@ func Build(ctx context.Context, path, environment string) (Plan, error) {
 	return build(ctx, path, environment, false)
 }
 
+func decodeManifest(data []byte, fullSource bool) (manifest, error) {
+	d := yaml.NewDecoder(bytes.NewReader(data))
+	d.KnownFields(true)
+	var m manifest
+	if err := d.Decode(&m); err != nil {
+		return m, err
+	}
+	if d.Decode(new(any)) != io.EOF || m.Version != 3 {
+		return m, errors.New("expected one version 3 manifest")
+	}
+	if m.Release != nil {
+		if fullSource || m.RequireAll || len(m.Selections) != 0 || len(m.Routes) != 0 || m.Context != "" || m.Retries != 0 {
+			return m, errors.New("release must reference one complete regression without overriding its selections")
+		}
+		return m, nil
+	}
+	if fullSource && !m.RequireAll {
+		return m, errors.New("release source requires require_all_cases")
+	}
+	if m.Retries < 0 || m.Retries > 2 || len(m.Selections) == 0 {
+		return m, errors.New("expected one version 3 manifest with selections and 0–2 startup retries")
+	}
+	return m, nil
+}
+
 func build(ctx context.Context, path, environment string, fullSource bool) (Plan, error) {
 	var p Plan
 	if environment == "" {
@@ -303,26 +365,12 @@ func build(ctx context.Context, path, environment string, fullSource bool) (Plan
 	if err != nil {
 		return p, err
 	}
-	d := yaml.NewDecoder(bytes.NewReader(data))
-	d.KnownFields(true)
-	var m manifest
-	if err = d.Decode(&m); err != nil {
+	m, err := decodeManifest(data, fullSource)
+	if err != nil {
 		return p, err
 	}
-	if d.Decode(new(any)) != io.EOF || m.Version != 3 {
-		return p, errors.New("expected one version 3 manifest")
-	}
 	if m.Release != nil {
-		if fullSource || m.RequireAll || len(m.Selections) != 0 || len(m.Routes) != 0 || m.Context != "" || m.Retries != 0 {
-			return p, errors.New("release must reference one complete regression without overriding its selections")
-		}
 		return m.Release.compile(ctx, p, digest(data))
-	}
-	if fullSource && !m.RequireAll {
-		return p, errors.New("release source requires require_all_cases")
-	}
-	if m.Retries < 0 || m.Retries > 2 || len(m.Selections) == 0 {
-		return p, errors.New("expected one version 3 manifest with selections and 0–2 startup retries")
 	}
 	base, err := readInventory(p.Environment)
 	if err != nil {
@@ -353,17 +401,20 @@ func build(ctx context.Context, path, environment string, fullSource bool) (Plan
 		m.Routes = map[string]route{}
 	}
 	for name, r := range m.Routes {
-		if name == "" || name == "main" || r.Environment == "" || filepath.IsAbs(r.Environment) {
+		if name == "" || name == "main" {
 			return p, fmt.Errorf("invalid route %q", name)
 		}
-		r.Environment = filepath.Join(dir, r.Environment)
-		if err = r.bind(base); err != nil {
-			return p, err
+		if err = r.resolve(base, dir, p.Environment); err != nil {
+			return p, fmt.Errorf("invalid route %q: %w", name, err)
 		}
 		m.Routes[name] = r
 	}
 	m.Routes["main"] = route{Environment: p.Environment}
+	p.Hashes[p.Environment] = base.Hash
 	for _, r := range m.Routes {
+		if r.Environment == p.Environment {
+			continue
+		}
 		p.Hashes[r.Environment], err = hashFile(r.Environment)
 		if err != nil {
 			return p, err
@@ -388,6 +439,15 @@ func build(ctx context.Context, path, environment string, fullSource bool) (Plan
 				b := Batch{EnvironmentSHA256: p.Hashes[r.Environment], Config: filepath.Join(dir, s.Config), Suite: suite, Route: s.Route, Controller: r.Controller, Profile: profile, target: r}
 				if err = b.compile(ctx); err != nil {
 					return p, fmt.Errorf("%s/%s/%s: %w", s.Config, suite, profile, err)
+				}
+				if b.ResourcePreview != nil && b.Controller != "" {
+					source := "DINGOFS_ENV_LOCK_DIR"
+					if base.Lock != nil && base.Lock.Directory != "" {
+						source = "environment.lock.directory"
+					} else if p.lock.Directory == "" {
+						source += " (unset)"
+					}
+					b.ResourcePreview.LockSource = source + " + workers." + b.Controller + ".work_root"
 				}
 				for _, src := range b.sources {
 					if old, ok := p.Hashes[src.Path]; ok && old != src.SHA256 {
@@ -453,6 +513,7 @@ func (p Plan) Summary(w io.Writer) error {
 		fmt.Fprintf(&out, "发布必测 · 仅验收断言场景 · 另列 %d 项诊断、%d 项能力缺口 · 不计通过\n", r.Diagnostics, r.Gaps)
 	}
 	fmt.Fprintf(&out, "环境 %s · %d 个套件选择 · %d 个独立用例 · %d 个测试场景（断言 %d，诊断 %d） · %d 个计划执行项 · %d 个能力受限\n", p.EnvironmentID, len(p.Batches), p.Unique, p.Scenarios, p.Assertions, p.Observations, p.Tasks, p.Unsupported)
+	previews := make([]*runner.ResourcePreview, len(p.Batches))
 	for i, b := range p.Batches {
 		needs := ""
 		if b.DiskFixture {
@@ -468,7 +529,9 @@ func (p Plan) Summary(w io.Writer) error {
 			needs = " BLOCKED " + reason
 		}
 		fmt.Fprintf(&out, "%02d %-15s %-22s %-23s %s  %d 项  初始挂载 %d  并发 %d/%d%s\n", i+1, b.Route, filepath.Base(b.Config), b.Suite, b.Profile, len(b.Tasks), b.InitialMounts, b.Jobs, b.GroupJobs, needs)
+		previews[i] = b.ResourcePreview
 	}
+	out.WriteString(runner.BatchResourceSummary(previews))
 	_, err := io.WriteString(w, out.String())
 	return err
 }

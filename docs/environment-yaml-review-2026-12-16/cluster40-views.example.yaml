@@ -1,0 +1,30 @@
+# 设计示例，当前 Runner 不识别此语法。不能直接传给 --environment。
+# 主环境仍是完整 v1 文件。base_environment 相对 configs/environments/ 解析。
+# main 沿用主环境。其他视图只取所需资源，不做递归合并。
+base_environment: 40-dingostore.yaml
+
+# 控制机使用主环境的 dingo_binary。节点本地运行时使用下列节点自己的工具。
+controllers:
+  node40:
+    dingo_binary: /home/dingofs/.dingo/bin/dingo
+    work_root: /home/dingofs/dingofs-test
+
+views:
+  same-host:
+    controller: orchestrator
+    filesystem: existing
+    clients:
+      client1: {host: node40}
+      client2: {host: node40}
+
+  local-clients:
+    controller: node40
+    filesystem: existing
+    clients:
+      client1: {local: true}
+      client2: {local: true}
+    borrowed_bindings: [shared]
+
+  local-disk:
+    controller: node40
+    isolated_pools: [capacity-tests]

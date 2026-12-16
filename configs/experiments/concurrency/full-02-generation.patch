@@ -1,0 +1,36 @@
+--- a/configs/suites/managed/consistency.yaml
++++ b/configs/suites/managed/consistency.yaml
+@@ -236,7 +236,7 @@
+         cases: [meta.remote_cache_rename_overwrite_atomicity]
+   cache-consistency:
+     environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+-    run: {group_jobs: 1}
++    run: {group_jobs: 2}
+     coverage_rules:
+       - profiles:
+           - dual.local-read.stage-off
+@@ -261,15 +261,17 @@
+         cases: [data.close_to_open_visibility]
+       - profiles: [dual.shared-remote.fill-on-write]
+         cases: [meta.remote_cache_rename_overwrite_atomicity]
+-      - profiles: [triple.local-writeback.default-suffix, triple.local-read.stage-off]
+-        cases: [data.chunk_cache_matrix]
++      - profiles: [triple.local-writeback.default-suffix]
++        cases:
++          - data.chunk_cache_matrix
++          - data.two_writer_truncate_append
++          - data.writeback_rename_held_fd
++          - data.writeback_recreate_inode
++      # 两个 50 代场景各自建批，彼此相邻。每个文件的版本序列保持串行。
+       - profiles: [triple.local-writeback.default-suffix, triple.layered-cache]
+         cases: [data.generation_invalidation_matrix]
+-      - profiles: [triple.local-writeback.default-suffix]
+-        cases:
+-          - data.writeback_rename_held_fd
+-          - data.writeback_recreate_inode
+-          - data.two_writer_truncate_append
++      - profiles: [triple.local-read.stage-off]
++        cases: [data.chunk_cache_matrix]
+       - profiles: [dual.local-writeback.default-suffix, dual.no-cache.stage-off]
+         cases: [data.size_transition_matrix]
+       - profiles:

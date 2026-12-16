@@ -49,6 +49,10 @@ func (s *State) payload(b Batch, o runner.Options, dir string) (work, error) {
 		source = s.Plan.Release.Source
 	}
 	base := filepath.Dir(filepath.Dir(source))
+	if b.target.snapshot != nil {
+		w.Environment = "environments/worker.yaml"
+		w.Files[w.Environment] = b.target.snapshot
+	}
 	for _, src := range b.sources {
 		rel, err := filepath.Rel(base, src.Path)
 		if err != nil || !filepath.IsLocal(rel) || filepath.Ext(rel) != ".yaml" || src.Path == s.Plan.Environment {
@@ -57,6 +61,9 @@ func (s *State) payload(b Batch, o runner.Options, dir string) (work, error) {
 		raw, err := src.PortableYAML()
 		if err != nil {
 			return w, err
+		}
+		if _, exists := w.Files[rel]; exists && rel == w.Environment {
+			return w, fmt.Errorf("conflicting worker input %q", rel)
 		}
 		w.Files[rel] = raw
 		if src.Path == b.Config {
@@ -150,6 +157,9 @@ func (e *engine) remote(ctx context.Context, b Batch, a *Attempt, o runner.Optio
 		if output.Error != "" {
 			runErr = errors.New(output.Error)
 		}
+		// Persist the same controller-side release declaration that local
+		// children receive. No context file needs to be sent to the worker.
+		r.Context = s.Plan.annotations
 		data, marshalErr := json.Marshal(r)
 		if marshalErr != nil {
 			return marshalErr

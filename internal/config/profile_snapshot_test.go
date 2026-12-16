@@ -21,7 +21,8 @@ func TestProfileSnapshotEquivalence(t *testing.T) {
 	const originalSnapshot = "2026-12-14-profile-layout"
 	snapshot := os.Getenv("DINGOFS_PROFILE_SNAPSHOT")
 	if snapshot == coverageRulesSnapshot {
-		checkSuiteMigration(t, snapshot, nil)
+		old, converted := coverageRulePair(t)
+		checkSuiteMigration(t, old, converted, nil)
 		return
 	}
 	if snapshot == topologySnapshot {
@@ -53,6 +54,7 @@ func TestProfileSnapshotEquivalence(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	restoreSnapshotPlacement(t, before)
 	// Translate the renamed environment profile in the temporary copy. The full
 	// comparison below still checks the generated group IDs and all resources.
 	if snapshot == originalSnapshot {

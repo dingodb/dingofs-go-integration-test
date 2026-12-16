@@ -1,17 +1,19 @@
 # Managed 客户端动态端口
 
-环境可显式启用端口范围：
+公共环境在 `managed.port_range` 声明动态端口。以下为 v3 片段，完整示例见 [16 双模式清单](../configs/environments/16-tikv.yaml)。
 
 ```yaml
+version: 3
 environment:
-  mode: managed
-  # 其他文件系统、MDS、程序路径字段照常填写。
-  clients:
+  # 其他主机、文件系统和 MDS 字段照常填写。
+  managed:
+    hosts: [node1]
+    binary: /opt/dingofs/bin/dingo-client
     work_root: /var/tmp/dingofs-test
-    runtime:
-      ports:
-        range: [12000, 12100]
+    port_range: [12000, 12100]
 ```
+
+同一主机上已有挂载的指标端口和 SSH 端口需要预留。已知的 MDS 与缓存端点也会从候选范围扣除。独立环境校验拒绝没有可用端口的主机，套件校验进一步核算各组在同一主机上的角色数。多个并行组最终以运行时租约为准。
 
 省略 `dummy_server_port` 的 managed 客户端在 Group 执行时获得范围内的端口，不需要为并发组各写一套 alpha/beta。套件仍明确指定角色及 Profile。完整示例位于 `examples/dynamic-client-ports/`，其中两个双客户端组允许并发：
 

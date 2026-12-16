@@ -59,10 +59,10 @@ class ManagedConcurrencyTest(unittest.TestCase):
             config = root / "configs"
             out = root / "trial"
             files = {
-                "runs/regular.yaml": "version: 1\nselections: [{config: ../suites/managed/consistency.yaml, suite: integration}]",
-                "suites/managed/consistency.yaml": (
-                    "profile_files: [../../profiles/clients/sample.yaml]\n"
-                    "suites: {integration: {environment_profiles_file: ../../profiles/topologies/pair.yaml}}\n"
+                "runs/regular.yaml": "version: 1\nselections: [{config: ../suites/managed/client/consistency.yaml, suite: integration}]",
+                "suites/managed/client/consistency.yaml": (
+                    "profile_files: [../../../profiles/clients/sample.yaml]\n"
+                    "suites: {integration: {environment_profiles_file: ../../../profiles/topologies/pair.yaml}}\n"
                     "run: {seed: 1, timeout: 10m}"),
                 "profiles/clients/sample.yaml": "profiles: {}",
                 "profiles/topologies/pair.yaml": "environment_profiles: {}",
@@ -73,9 +73,9 @@ class ManagedConcurrencyTest(unittest.TestCase):
                 (config / name).write_text(contents)
             with patch("run_managed_concurrency.ROOT", root):
                 manifest = selection("regular", out)
-            (config / "suites/managed/consistency.yaml").write_text("changed")
+            (config / "suites/managed/client/consistency.yaml").write_text("changed")
             self.assertEqual(Path(manifest["selections"][0]["config"]).read_text(),
-                             files["suites/managed/consistency.yaml"])
+                             files["suites/managed/client/consistency.yaml"])
             for name in files:
                 self.assertEqual((out / "inputs" / name).exists(), not name.startswith("environments/"))
 
@@ -139,6 +139,23 @@ class ManagedConcurrencyTest(unittest.TestCase):
                 report, plan = fixture(2)
                 change(report, plan)
                 with self.assertRaises(ValueError):
+                    verify(report, plan)
+
+    def test_cache_traffic_overlaps_only_with_other_shared_users(self):
+        key = "cache-member:10.0.0.1:50020"
+        for exclusive in (None, 0, 1):
+            report, plan = fixture(2)
+            for rows in (report["Groups"], plan["group_resources"]):
+                for index, row in enumerate(rows):
+                    field = "resource_claims" if index == exclusive else "shared_resource_claims"
+                    row["scheduling"] = {field: [key]}
+            if exclusive is None:
+                verify(report, plan)
+                report["Groups"][0]["scheduling"] = {}
+                with self.assertRaisesRegex(ValueError, "scheduling changed"):
+                    verify(report, plan)
+            else:
+                with self.assertRaisesRegex(ValueError, "overlap with"):
                     verify(report, plan)
 
     def test_requires_target_overlap_even_if_peak_is_two(self):

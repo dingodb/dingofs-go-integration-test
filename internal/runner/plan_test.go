@@ -125,7 +125,7 @@ func TestGroupSelectionFiltersStrictRequirements(t *testing.T) {
 func TestDualGroupSelectionFiltersGroupsAndRequirements(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	path := "../../configs/suites/managed/consistency.yaml"
+	path := "../../configs/suites/managed/client/consistency.yaml"
 	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "integration--dual.no-cache.stage-on"})
 	if err != nil || cfg.GroupName != "integration--dual.no-cache.stage-on" || cfg.SuiteName != "" || cfg.ConfigVersion != 4 || len(cfg.Groups) != 1 || len(cfg.Required) != 1 {
 		t.Fatalf("group selection: %+v %v", cfg, err)
@@ -144,7 +144,7 @@ func TestDualGroupSelectionFiltersGroupsAndRequirements(t *testing.T) {
 func TestGroupSelectionUsesOwnCasesAndCoverage(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	path := "../../configs/suites/managed/client-cache.yaml"
+	path := "../../configs/suites/managed/client/cache.yaml"
 	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingostore.yaml", GroupName: "integration--single.local-read.stage-on"})
 	if err != nil || cfg.GroupName != "integration--single.local-read.stage-on" || cfg.SuiteName != "" || cfg.ConfigVersion != 4 || len(cfg.Groups) != 1 || len(cfg.Required["integration--single.local-read.stage-on"]) != 3 {
 		t.Fatalf("group selection: %+v %v", cfg, err)
@@ -403,7 +403,7 @@ func TestInlineEnvironmentDoesNotEmitEmptyExternalSource(t *testing.T) {
 }
 
 func TestCrossClientSuiteCaseSelection(t *testing.T) {
-	opts := Options{ConfigPath: "../../configs/suites/managed/consistency.yaml", EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "integration"}
+	opts := Options{ConfigPath: "../../configs/suites/managed/client/consistency.yaml", EnvironmentPath: "../../configs/environments/40-dingostore.yaml", SuiteName: "integration"}
 	for _, test := range []struct {
 		id       string
 		sessions int

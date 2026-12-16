@@ -4,12 +4,13 @@ version: 3
 startup_retries: 0
 routes:
   local-clients:
-    environment: ../environments/40-dingostore-client-local.yaml
     controller: node40
-    work_root: /home/dingofs/dingofs-test
+    resources:
+      clients: [client1, client2]
+      borrowed_bindings: [shared]
 selections:
-  - config: ../suites/managed/cache-integration.yaml
+  - config: ../suites/managed/distributed-cache/integration.yaml
     suites: [fault]
-  - config: ../suites/managed/recovery.yaml
+  - config: ../suites/managed/client/recovery.yaml
     suites: [fault]
     route: local-clients

@@ -98,6 +98,80 @@ func TestPortalSingleAndReviewedHistory(t *testing.T) {
 	}
 }
 
+func TestLegacyReviewStartsRequireCompleteIndexedHistory(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, s := range []Status{Blocked, Fail, Pass} {
+		r := regressionRun(string(s), time.Now(), s)
+		r.Cases[0].InstanceID = "case-" + string(s)
+		if s == Blocked {
+			r.Cases[0].StepExecutions = nil
+		}
+		raw, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(filepath.Join(dir, r.RunID), 0700); err != nil {
+			t.Fatal(err)
+		}
+		write(filepath.Join(r.RunID, "report.json"), string(raw))
+	}
+	write("case-summary.csv", "")
+	write("tasks.csv", "source,id,profile,status,first,history,detail,run_id\n"+
+		"daily,fs.smoke,no-cache,FAIL,BLOCKED,BLOCKED > FAIL > PASS,,FAIL\n")
+	read := func() review {
+		t.Helper()
+		h, err := ScanHistory(dir, time.Now())
+		if err != nil || len(h.reviews) != 1 {
+			t.Fatalf("lost review %v: %v", err, h.Warnings)
+		}
+		return h.reviews[0]
+	}
+	const header = "\ufeffselection,id,profile,dispatched,status,run_id,instance,report\n"
+	const blocked = "daily,fs.smoke,no-cache,0,BLOCKED,BLOCKED,case-BLOCKED,absent\n"
+	const failed = "daily,fs.smoke,no-cache,1,FAIL,FAIL,case-FAIL,../ignore\n"
+	const passed = "daily,fs.smoke,no-cache,1,PASS,PASS,case-PASS,absent\n"
+	const records = header + blocked + failed + passed
+	before := read()
+	stamp, err := siteStamp(dir)
+	write("attempts.csv", records+"extra,fs.smoke,no-cache,1,PASS,PASS,case-PASS,absent\n")
+	if after, e := siteStamp(dir); err != nil || e != nil || stamp == after {
+		t.Fatal("attempts.csv changes should trigger a refresh")
+	}
+	want := []portalStart{{Order: 2, Status: Fail, Run: "FAIL", Number: 1}, {Order: 3, Status: Pass, Run: "PASS", Number: 1}}
+	after := read()
+	if !reflect.DeepEqual(after.Tasks[0].Starts, want) || !reflect.DeepEqual(after.Scenarios, before.Scenarios) || after.Tasks[0].Status != Fail {
+		t.Fatalf("unverified starts or changed scenario verdict: %+v", after)
+	}
+	for _, invalid := range []string{
+		header + failed + passed, records + passed, header + blocked + passed + failed,
+		strings.Replace(records, "case-FAIL", "different", 1),
+		strings.Replace(records, "0,BLOCKED", "1,BLOCKED", 1),
+		records + "malformed\n",
+	} {
+		write("attempts.csv", invalid)
+		if !reflect.DeepEqual(read(), before) {
+			t.Fatal("invalid attempts changed the review")
+		}
+	}
+	write("outside.csv", records)
+	path := filepath.Join(dir, "attempts.csv")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("outside.csv", path); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(read(), before) {
+		t.Fatal("followed a symlink to optional evidence")
+	}
+}
+
 func TestReadOnlyReportSite(t *testing.T) {
 	root, _ := portalFixture(t)
 	dir := filepath.Join(root, "runs", "one")

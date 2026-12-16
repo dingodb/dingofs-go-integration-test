@@ -10,8 +10,43 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
+	"time"
 )
+
+func TestOwnedCacheStartupKeepsOnlyVerifiedVersions(t *testing.T) {
+	helper, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(helper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "dingo-cache")
+	if err = os.WriteFile(path, raw, 0700); err != nil {
+		t.Fatal(err)
+	}
+	node := &localNode{resource: NodeResource{Directory: dir, Node: Node{Binary: path}}}
+	defer node.close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for _, reply := range []string{"main-123456789 [local]", "error: unrelated diagnostic", "main-123456789 [local]", "main-987654321 [local]"} {
+		t.Setenv("CACHE_TEST_VERSION_REPLY", reply)
+		if _, err := node.start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := node.stop(ctx, syscall.SIGKILL); err != nil {
+			t.Fatal(err)
+		}
+	}
+	node.recordVersion([]byte("stale-process [local]"))
+	if !equalStrings(node.resource.BinaryVersions, []string{"main-123456789 [local]", "main-987654321 [local]"}) {
+		t.Fatalf("unexpected cache binary versions: %q", node.resource.BinaryVersions)
+	}
+}
 
 func TestDiskUsageRejectsChangedProcessBeforeObservation(t *testing.T) {
 	var called atomic.Bool

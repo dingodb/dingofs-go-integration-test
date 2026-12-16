@@ -11,13 +11,13 @@ import (
 
 // The v3 fixture uses the pre-layout preset library, independent of current presets.
 func TestCrossClientSetupMigration(t *testing.T) {
-	const path = "../../configs/suites/managed/consistency.yaml"
+	const path = "../../configs/suites/managed/client/consistency.yaml"
 	env := formalTestEnvironment(path)
 	raw, err := os.ReadFile("testdata/cross-client-consistency-v3.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw = bytes.ReplaceAll(raw, []byte("../../../profiles/"), []byte("../../profiles/.archive/2026-12-14-profile-layout/"))
+	raw = bytes.ReplaceAll(raw, []byte("../../../profiles/"), []byte("../../../profiles/.archive/2026-12-14-profile-layout/"))
 	old, doc, err := loadResolvedEnvironment(bytes.NewReader(raw), path, env)
 	if err != nil {
 		t.Fatal(err)

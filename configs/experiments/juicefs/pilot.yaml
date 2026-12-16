@@ -1,0 +1,64 @@
+# 复用已有用例的对照试验。Managed 双端，保留正式的 10 秒最终状态契约。详见 docs/juicefs-testing.md。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+
+# 与 recovery.yaml 的两种写端条件对齐。限速组的结果单列。
+environment_profiles:
+  dual.local-writeback.all-suffixes:
+    clients:
+      client1: {profile: local-writeback}
+      client2: {profile: local-writeback}
+  dual.local-writeback.writer-backlog:
+    clients:
+      client1: {profile: local-writeback-backlog}
+      client2: {profile: local-writeback}
+
+suites:
+  visibility:
+    environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+    coverage_rules:
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - data.write_during_read_consistency
+          - data.overwrite_reopen_visibility
+          - metadata.tar_backup_restore
+      - profiles: [dual.no-cache.stage-on]
+        cases:
+          - meta.rename_recreate_old_visibility
+          - meta.rename_overwrite_atomicity
+      - profiles: [dual.no-cache.stage-on, dual.shared-remote.fill-on-write]
+        cases: [meta.directory_tree_rename_visibility]
+
+  integrity:
+    environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+    coverage_rules:
+      - profiles: [dual.no-cache.stage-off]
+        cases: [metadata.cross_client_manifest_10k]
+      - profiles: [dual.no-cache.stage-on]
+        cases:
+          - data.chunk_boundary_partial_overwrite
+          - data.truncate_extend_zero_fill
+          - data.sparse_seek_write
+
+  # 从 visibility、integrity 选取 regular 未覆盖的两个组合，供 supplement.yaml 使用。
+  reopen-and-manifest:
+    environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+    coverage_rules:
+      - profiles: [dual.no-cache.stage-off]
+        cases: [data.overwrite_reopen_visibility, metadata.cross_client_manifest_10k]
+
+  # 正常重挂载和写回重放。这里不注入进程崩溃。
+  recovery:
+    coverage_rules:
+      - profiles: [dual.local-writeback.all-suffixes, dual.local-writeback.writer-backlog]
+        cases: [data.writeback_restart_recovery]
+      - profiles: [dual.local-writeback.all-suffixes]
+        cases: [data.writeback_remote_persistence]
+
+run:
+  seed: 1
+  timeout: 60m
+  jobs: 1
+  group_jobs: 1

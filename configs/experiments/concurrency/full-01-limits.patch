@@ -1,0 +1,39 @@
+--- a/configs/suites/managed/client-cache.yaml
++++ b/configs/suites/managed/client-cache.yaml
+@@ -11,6 +11,7 @@
+ 
+ suites:
+   integration:
++    run: {group_jobs: 2}
+     environment_profiles_file: ../../profiles/topologies/single-client.yaml
+     coverage_rules:
+       - profiles: all
+--- a/configs/suites/managed/consistency.yaml
++++ b/configs/suites/managed/consistency.yaml
+@@ -205,7 +205,7 @@
+   # 写回重放和重启持久性移至 recovery.yaml 的 integration。
+   cache-smoke:
+     environment_profiles_file: ../../profiles/topologies/multi-client.yaml
+-    run: {group_jobs: 1}
++    run: {group_jobs: 2}
+     # 多条规则覆盖同一组合，显式保留已有的执行顺序。
+     profile_order:
+       - dual.local-read.stage-off
+@@ -295,7 +295,7 @@
+   # 元数据缓存诊断。按层关闭和逐项关闭分别运行。
+   # 三端写回和双端远程对照共用验收入口，复测通过 --case 区分。
+   metadata-cache:
+-    run: {timeout: 30m, jobs: 1, group_jobs: 1}
++    run: {timeout: 30m, jobs: 1, group_jobs: 2}
+     coverage_rules:
+       - profiles:
+           - triple.local-writeback.default-suffix
+@@ -315,7 +315,7 @@
+           - dual.shared-remote.reader-fuse-dentry-off
+         cases: [meta.remote_metadata_matrix]
+   metadata-single:
+-    run: {timeout: 30m, jobs: 1, group_jobs: 1}
++    run: {timeout: 30m, jobs: 2, group_jobs: 1}
+     coverage_rules:
+       - profiles:
+           - dual.local-writeback.default-suffix

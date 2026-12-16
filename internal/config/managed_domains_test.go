@@ -15,6 +15,7 @@ func TestManagedSuiteResourceScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	var doc struct {
+		Version     int            `yaml:"version"`
 		Environment map[string]any `yaml:"environment"`
 	}
 	if err = yaml.Unmarshal(raw, &doc); err != nil {
@@ -30,23 +31,23 @@ func TestManagedSuiteResourceScope(t *testing.T) {
 	}
 	env := minimal("without-cache.yaml")
 	const base = "../../configs/suites/managed/"
-	if cfg, err := LoadSelectionEnvironmentFile(base+"recovery.yaml", "", "writeback-limited", env); err != nil || len(cfg.Groups) != 2 || cfg.Timeout != 15*time.Minute {
+	if cfg, err := LoadSelectionEnvironmentFile(base+"client/recovery.yaml", "", "writeback-limited", env); err != nil || len(cfg.Groups) != 2 || cfg.Timeout != 15*time.Minute {
 		t.Fatalf("local writeback should need no remote resources: %v", err)
 	}
-	if _, err := LoadScopedSelection(base+"recovery.yaml", "", "fault", env, func(profile string, _ map[string]string, _ []string) bool {
+	if _, err := LoadScopedSelection(base+"client/recovery.yaml", "", "fault", env, func(profile string, _ map[string]string, _ []string) bool {
 		return profile == "dual.no-cache.stage-off"
 	}); err != nil {
 		t.Fatalf("fdatasync-only filter required unused cache: %v", err)
 	}
-	clients := doc.Environment["clients"].(map[string]any)["instances"].(map[string]any)
-	delete(clients, "client3")
+	clients := doc.Environment["managed"].(map[string]any)
+	clients["hosts"] = clients["hosts"].([]any)[:2]
 	env = minimal("two-clients.yaml")
 	for _, entry := range []struct {
 		file, suite string
 		timeout     time.Duration
 	}{
-		{"consistency", "integration", 120 * time.Minute},
-		{"filesystem", "tools", 10 * time.Minute},
+		{"client/consistency", "integration", 120 * time.Minute},
+		{"filesystem/basic-operations", "tools", 10 * time.Minute},
 	} {
 		path := base + entry.file + ".yaml"
 		cfg, err := LoadSelectionEnvironmentFile(path, "", entry.suite, env)
@@ -62,7 +63,7 @@ func TestManagedSuiteResourceScope(t *testing.T) {
 		}
 	}
 	for _, suite := range []string{"multi-reader", "close-to-open", "cache-smoke"} {
-		if _, err := LoadSelectionEnvironmentFile(base+"consistency.yaml", "", suite, env); err == nil {
+		if _, err := LoadSelectionEnvironmentFile(base+"client/consistency.yaml", "", suite, env); err == nil {
 			t.Errorf("%s accepted missing resources", suite)
 		}
 	}

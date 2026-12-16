@@ -6,16 +6,14 @@
 
 ## 配置分工
 
-- `cache.isolated_pools.<池>.nodes`：可供测试启动实例的节点位置，声明 binary、work_root、listen_ip、listen_port，可选 base_config 和远端 SSH/helper 信息。
-- `cache.isolated_pools`：测试节点的有序集合，以及 cluster_id、dingo_binary、group_prefix。控制端 dingo CLI 用于访问 MDS，节点 helper 管理远端进程。
-- Group 的 `resources.cache`：声明 borrowed 或 isolated。borrowed 使用 binding 引用环境的 `cache.bindings`；isolated 使用 pool、members、initial_online 和 scope。
-- `members`：本次会话中的逻辑角色，与 MDS 实际 member ID 分开。按池内节点顺序绑定。
-- `initial_online: []`：用例从未启动成员的状态开始；不会被“所有成员必须在线”的借用组检查阻断。
-- `scope: case`：每个用例新建独立会话。Group 仍是调度单位，组内串行运行，清理结束后才进入下一例。
+- v3 在 `environment.remote_cache.isolated.ports` 中按用途登记测试端口。高级部署可以保留 `isolated_pools`。参阅[新环境配置](../configs/environments/README.md#新环境如何配置专用缓存)。
+- Group 的 `resources.cache` 声明资源申请。`borrowed` 通过 `binding` 引用已有组，`isolated` 使用 `pool`、`members`、`initial_online` 和 `scope`。
+- `members` 是测试角色。简写池按端口列表顺序绑定，显式节点按 ID 字典序绑定。MDS 中的真实成员身份按会话生成。
+- `initial_online: []` 让用例从成员未启动的状态开始。`scope: case` 为每个用例新建会话，组内串行执行，清理完成后进入下一例。
 
 当前一个纯缓存 Group 接受一个 isolated 请求。成员控制用例自己执行启动，要求 initial_online 为空；普通回归默认借用已有缓存，联合测试则按声明准备专用缓存。变更用例不能通过借用声明获得操作共享实例的权限。
 
-正式测试定义见 [缓存成员生命周期 Suite](../configs/suites/managed/cache-member.yaml)，用户自建资源见[环境模板](../examples/cache-members/environment.yaml)。模板的地址和路径必须按现场替换；`configs/environments/40-dingostore.yaml` 已包含现场验证的 `member-tests` 池：三个槽位均位于 40 节点，端口为 51231–51233。该环境须在 40 节点以 dingofs 用户执行；声明资源不会自动启动实例，只有运行请求该池的 isolated 用例时才启动。
+新建共享环境时，可以根据[缓存成员生命周期 Suite](../configs/suites/managed/distributed-cache/member.yaml) 生成[三成员模板](../configs/environments/README.md#新环境如何配置专用缓存)。[旧版单机示例](../examples/cache-members/environment.yaml)保留逐节点写法。模板的地址和路径需要按现场替换。声明资源不会启动实例，只有运行申请该池的 isolated 用例时才启动。
 
 ## 运行与证据
 
@@ -41,14 +39,12 @@
 
 容量与空间阈值测试使用 `disk_layout` 和受控磁盘 fixture；客户端与缓存联合场景使用专用实例及客户端会话绑定。具体可用用例以当前用例目录为准，不通过临时脚本操作共享服务。容量和联合测试的现有独占规则保持不变。
 
-## 40-dingofs 正式环境
+## 40 DingoStore 正式环境
 
 缓存成员 Suite 可直接选择统一环境：
 
 ```bash
-./bin/dingofs-test-runner validate --config configs/suites/managed/cache-member.yaml --environment configs/environments/40-dingostore.yaml
+./bin/dingofs-test-runner validate --config configs/suites/managed/distributed-cache/member.yaml --environment configs/environments/40-dingostore.yaml
 ```
 
-`cache.borrowed_groups.client-gn-auto` 用于借用已有服务；`cache.isolated_pools.member-tests.nodes` 的 slot1 至 slot3 用于独立测试实例。槽位沿用现场已验证的 `cache-node-validation-20261109/work/slot1` 至 `slot3` 目录，不使用已有缓存的数据目录。配置来源为该次现场验收环境，正式文件未声明远端 host，因此不能在控制端直接启动这些槽位。
-
-旧的顶层 cache_nodes/cache_pools 和内联写法仍兼容，新的环境文件推荐集中使用 `cache`。两套独立资源的并发试点及等待原因见[资源配置与并发](resource-concurrency.md)。
+40 集群的 `remote_cache.borrowed` 借用常驻组 `client-gn-auto`。专用池 `member-tests` 在 node40 上使用 51231 至 51233 三个独立端口。迁移段 `isolated.existing.members.node_ids` 保留原有 slot1 至 slot3 的身份与目录。容量专项通过 Worker 在节点上执行。资源并发规则见[资源配置与并发](resource-concurrency.md)。

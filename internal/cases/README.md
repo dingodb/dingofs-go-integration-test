@@ -16,7 +16,7 @@
 
 `steps[].checks` 列出必须出现且通过的检查。Go 动作或 handler 执行操作，用 `check.Ledger` 记录证据。Ledger 拒绝未知或重复检查，缺少必需检查时用例无法通过。带步骤 ID 的完整定义中，每项检查可以写成中文通过条件 `expect` 和稳定的 `id`，也可以直接写检查 ID。两种写法可以混用，检查 ID 在同一用例内须唯一。运行中的 v2 步骤会先把 `START` 追加到 `<InstanceID>-steps.jsonl`，完成记录给出耗时、检查结果和可关联的 Helper 事件。最终记录可从 `report.json` 的 `step_executions` 查看。每步的 `results` 给出检查 ID、预期值、实际值和判定。通过 Helper 执行的调用还会出现在该步的 `helper_events` 中，可用客户端名和序号定位到原始操作。Markdown、JUnit 和终端会合并连续相同的成功调用，并对长列表保留首尾及异常；JSON 和步骤日志保留逐条明细。
 
-用例位于 `definitions/`，[简写检查名称](compact_checks.go)对应已有动作的检查键和系统调用结果，动作实现和单元测试位于本目录。v4 Suite 在 `coverage_rules` 中用 `profiles` 选择环境组合，`cases` 列出这些组合要执行的用例 ID。同一 Suite 内的用例与环境组合配对必须唯一。标签或分类选择器可自动选中新注册的用例。[跨客户端 v4 配置](../../configs/suites/managed/consistency.yaml) · [缓存模式配置](../../configs/suites/managed/client-cache.yaml)
+用例位于 `definitions/`，[简写检查名称](compact_checks.go)对应已有动作的检查键和系统调用结果，动作实现和单元测试位于本目录。v4 Suite 在 `coverage_rules` 中用 `profiles` 选择环境组合，`cases` 列出这些组合要执行的用例 ID。同一 Suite 内的用例与环境组合配对必须唯一。标签或分类选择器可自动选中新注册的用例。[跨客户端 v4 配置](../../configs/suites/managed/client/consistency.yaml) · [缓存模式配置](../../configs/suites/managed/client/cache.yaml)
 
 `definitions/` 中的 `parameters` 是 Go handler 的执行输入：文件名、数据大小、数量等修改后，实际写入、读取和预期校验随之改变。Case 通过 `go:embed` 编入程序。草稿可直接用 `cases validate --file` 和 `cases show --file` 校验、展开。修改 Case 后需要重新构建才能执行。`design` 保存固定的发布顺序、生命周期和文件布局等说明，修改它不会改变执行逻辑。
 

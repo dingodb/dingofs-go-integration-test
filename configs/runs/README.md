@@ -2,17 +2,23 @@
 
 Run 文件通过 `suite`（版本 1、2）或 `suites`（版本 3）引用已有 Suite。通用清单可在满足专项要求的环境中复用，集群专用清单面向指定集群。环境的传入方式由 Run 文件版本决定。
 
-| 适用范围 | Run 文件 | 用途 | 环境指定方式 |
-| --- | --- | --- | --- |
-| 通用 | [smoke.yaml](smoke.yaml)（version 1） | 双端基础可见性与缓存冒烟。40 参考环境下 9 个用例、14 个场景、5 个批次、预计 10 次初始挂载 | 传入 `--environment`，需要双端和已有共享缓存组 |
-| 通用 | `regular.yaml`（version 1） | 40 参考环境的离线计划选中 42 个用例、75 个场景，分为 21 个批次，预计 32 次初始挂载。需要三个客户端、共享缓存和 tar | 命令行传入 `--environment`，所有 selection 共用 |
-| 通用 | [cache-consistency.yaml](cache-consistency.yaml)（version 1） | 缓存一致性 37 项和普通写回恢复 3 项，共 14 个批次 | 传入 `--environment`，需要三个客户端和已有共享缓存组 |
-| 通用 | [cache-observation-regression.yaml](cache-observation-regression.yaml)（version 1） | 限速写回 2 项和临时缓存组的元数据验证 1 项 | 传入 `--environment`，需要三个客户端和 `lifecycle-tests` 池 |
-| 通用 | `process-fault.yaml`（version 1） | 串行执行客户端崩溃恢复和缓存成员停机场景 | 命令行传入 `--environment`，指定独立的故障测试环境 |
-| 40 专用 | [cluster40-process-fault.yaml](cluster40-process-fault.yaml)（version 3） | 串行执行临时缓存成员中断 2 项、客户端崩溃恢复 5 项。关闭启动重试 | 主环境使用 `--environment`，客户端崩溃批次由 node40 本地执行 |
-| 40 专用 | [release.yaml](release.yaml)（version 3） | [发布必测](../../docs/regression-quality.md)，127 个用例、235 个场景、259 个计划执行项，8 项诊断与 7 项能力缺口不计入通过 | 传入 `--environment`，复用 full 的路由与授权规则 |
-| 40 专用 | [full.yaml](full.yaml)（version 3） | [全量回归、已知问题和续跑](../../docs/full-regression.md)，136 个用例、250 个场景、274 个计划执行项，含特权磁盘夹具 | 主环境使用 `--environment`，清单内声明同机和节点本地路由 |
-| 16 TiKV 专用 | `16-tikv-regression.yaml`（version 2） | 顺序执行 16 集群的 Attached 和 Managed 回归 | 每条 selection 在 YAML 中指定自己的 `environment`，命令行只传 `--run-file` |
+[自动生成的入口索引](../../docs/generated/suite-index.md#run)列出每份 Run 的版本、参考环境、覆盖规模、挂载估算、资源与权限。在仓库根目录运行 `./bin/dingofs-test-runner runs list --format json` 可同时查看实际选中的 Suite。
+
+| 入口 | 用途 | 环境指定方式 |
+| --- | --- | --- |
+| [smoke](smoke.yaml) | 双端基础可见性和缓存冒烟 | v1 传入 `--environment` |
+| [regular](regular.yaml) | 日常回归，含文件系统和一致性历史问题 | v1 传入 `--environment` |
+| [cache-consistency](cache-consistency.yaml) | 缓存一致性和普通写回恢复 | v1 传入 `--environment` |
+| [cache-observation-regression](cache-observation-regression.yaml) | 限速写回和临时缓存组的元数据验证 | v1 传入 `--environment` |
+| [process-fault](process-fault.yaml) | 串行验证客户端崩溃恢复和缓存成员中断 | v1 传入独立故障环境，需要本地写端 |
+| [16-tikv-regression](16-tikv-regression.yaml) | 顺序执行 Attached 和 Managed 回归 | v2 清单指定环境，只传 `--run-file` |
+| [cluster40-process-fault](cluster40-process-fault.yaml) | 缓存成员中断及客户端崩溃恢复，关闭启动重试 | v3 传入 40 主环境，客户端崩溃在 node40 执行 |
+| [cluster40-diagnostics](cluster40-diagnostics.yaml) | 观察未同步写崩溃边界 | v3 传入 40 主环境，node40 启动本地双端 |
+| [cluster40-capacity](cluster40-capacity.yaml) | 隔离池的磁盘水位检查 | v3 传入 40 主环境，node40 使用容量池 |
+| [release](release.yaml) | [发布必测](../../docs/regression-quality.md)，排除诊断和能力缺口 | v3 传入 40 主环境，复用 full 的路由与授权规则 |
+| [full](full.yaml) | [全量回归、已知问题和续跑](../../docs/full-regression.md) | v3 传入 40 主环境，清单声明同机和节点本地路由 |
+
+**维护 v1 清单时检查 `jobs`。** 一份清单中的 Suite 必须具有相同的有效值。加载时依次使用 Suite 自身的 `run.jobs`、配置文件顶层的 `run.jobs` 和默认值 1。清单的 `group_jobs` 单独控制批次间并发。合并等价批次后保留全部选择来源，可用 `suites find --case ID` 反查。
 
 [冒烟与集成选择、报告定位和复测](../../docs/functional-test-workflow.md)
 
@@ -38,7 +44,7 @@ Run 文件通过 `suite`（版本 1、2）或 `suites`（版本 3）引用已有
 runner=./bin/dingofs-test-runner
 "$runner" plan --dry-run --strict-coverage --run-file configs/runs/process-fault.yaml \
   --environment examples/joint-cache/environment.yaml
-"$runner" plan --dry-run --strict-coverage --config configs/suites/managed/cache-integration.yaml \
+"$runner" plan --dry-run --strict-coverage --config configs/suites/managed/distributed-cache/integration.yaml \
   --suite fault --environment configs/environments/40-dingostore.yaml
 "$runner" plan --dry-run --run-file configs/runs/cluster40-process-fault.yaml \
   --environment configs/environments/40-dingostore.yaml
@@ -50,11 +56,15 @@ runner=./bin/dingofs-test-runner
 
 ## 16 TiKV 专用回归
 
-在 version 2 的每条 selection 中，`config` 和 `environment` 的相对路径都以 Run YAML 所在目录为基准。例如，16 集群的 Managed 批次使用以下配置。
+16 的 Run v2 在顶层声明一次公共环境。声明后，单条 selection 不允许覆盖。多集群串行清单仍可省略顶层环境，为每条 selection 分别指定路径。相对路径以 Run 文件目录为基准。
 
 ```yaml
-  - config: ../suites/managed/16-tikv.yaml
-    environment: ../environments/16-tikv-managed.yaml
+version: 2
+environment: ../environments/16-tikv.yaml
+selections:
+  - config: ../suites/attached/16-tikv.yaml
+    suite: integration
+  - config: ../suites/managed/cluster-specific/16-tikv.yaml
     suite: integration
 ```
 

@@ -27,11 +27,11 @@ Case 在构建时嵌入，Suite 在运行时读取。以下命令把两份示例
 
 ```bash
 cp -n "$draft" internal/cases/definitions/data/repeated_read.yaml
-cp -n examples/step-preview/repeated-read.suite.yaml configs/suites/managed/repeated-read.yaml
+cp -n examples/step-preview/repeated-read.suite.yaml configs/suites/managed/filesystem/repeated-read.yaml
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases show data.repeated_read
 "$runner" plan --dry-run --strict-coverage --describe \
-  --config configs/suites/managed/repeated-read.yaml \
+  --config configs/suites/managed/filesystem/repeated-read.yaml \
   --suite integration --environment configs/environments/40-dingostore.yaml
 ```
 

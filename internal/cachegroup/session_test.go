@@ -126,6 +126,10 @@ func TestPlanSessionNeverCreatesWorkRoot(t *testing.T) {
 }
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println(os.Getenv("CACHE_TEST_VERSION_REPLY"))
+		os.Exit(1) // DingoFS returns 1 after printing --version.
+	}
 	if len(os.Args) > 1 && os.Args[1] == "--internal-cache-node" {
 		if e := ServeCacheNode(context.Background(), os.Stdin, os.Stdout); e != nil {
 			os.Exit(2)

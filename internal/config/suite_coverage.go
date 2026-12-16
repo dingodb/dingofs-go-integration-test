@@ -15,22 +15,27 @@ import (
 // repository coverage inventory and export an acceptance batch.
 func FormalSuiteEnvironment(source string) string {
 	name := "40-dingostore.yaml"
-	if strings.Contains(filepath.ToSlash(source), "/attached/") {
+	if strings.Contains(filepath.ToSlash(source), "/attached/") || filepath.Base(source) == "16-tikv.yaml" {
 		name = "16-tikv.yaml"
-	} else if filepath.Base(source) == "16-tikv.yaml" {
-		name = "16-tikv-managed.yaml"
-	} else if filepath.Base(source) == "cache-capacity.yaml" || filepath.Base(source) == "cache-capacity-topology.yaml" {
-		name = "40-dingostore-capacity-local.yaml"
-	} else if filepath.Base(source) == "filesystem-management.yaml" || filepath.Base(source) == "filesystem-features.yaml" {
-		name = "40-dingostore-same-host.yaml"
 	}
 	return filepath.ToSlash(filepath.Join("configs", "environments", name))
 }
 
-// FormalSuiteFiles excludes hidden archives, including archives placed directly
-// under a mode directory. filepath.Glob alone also matches dotfiles.
+// FormalSuiteFiles accepts mode/file.yaml (including historical snapshots)
+// and mode/domain/file.yaml. Never descend into archives or deeper trees.
 func FormalSuiteFiles(root string) ([]string, error) {
-	return filepath.Glob(filepath.Join(root, "configs", "suites", "[^.]*", "[^.]*.yaml"))
+	dir := filepath.Join(root, "configs", "suites", "[^.]*")
+	files, err := filepath.Glob(filepath.Join(dir, "[^.]*.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	nested, err := filepath.Glob(filepath.Join(dir, "[^.]*", "[^.]*.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	files = append(files, nested...)
+	sort.Strings(files)
+	return files, nil
 }
 
 // RenderSuiteCoverageMarkdown lists v4 tasks after matching the reference environment.
@@ -47,6 +52,7 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 		return nil, err
 	}
 	var overview, detail bytes.Buffer
+	var section string
 	selected := map[string][]string{}
 	groups, instances, suites := 0, 0, 0
 	for _, file := range files {
@@ -77,7 +83,15 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 		if err := doc.validateSelectionReferences(); err != nil {
 			return nil, fmt.Errorf("%s: %w", file, err)
 		}
-		label := filepath.Base(filepath.Dir(file)) + "/" + filepath.Base(file)
+		rel, err := filepath.Rel(filepath.Join(root, "configs", "suites"), file)
+		if err != nil {
+			return nil, err
+		}
+		label := filepath.ToSlash(rel)
+		if dir := filepath.ToSlash(filepath.Dir(rel)); dir != section {
+			section = dir
+			fmt.Fprintf(&overview, "\n### %s\n\n| 配置文件 | Suite | Group 数 | 用例实例数 |\n| --- | --- | ---: | ---: |\n", section)
+		}
 		fmt.Fprintf(&detail, "\n### %s\n\n[套件 YAML](../../configs/suites/%s)\n\n", label, label)
 		groupCases := make(map[string][]string, len(doc.Groups))
 		groupAnchors := make(map[string]string, len(doc.Groups))
@@ -167,7 +181,7 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteString("# 正式 Suite 覆盖清单\n\n")
 	out.WriteString("> 本清单由配置自动生成。v4 矩阵按正式参考环境筛选缓存路径。更新用 `go run ./cmd/dingofs-test-runner-suite-doc`，校验用 `go run ./cmd/dingofs-test-runner-suite-doc --check`。\n\n")
-	out.WriteString("按预设查适用用例，见[客户端预设与 Case 覆盖矩阵](#客户端预设与-case-覆盖矩阵)。按测试目标选择入口，见[套件选择指南](../suite-selection.md)。按用例 ID 查所属 Group，见[Case 覆盖索引](#case-覆盖索引)。\n\n")
+	out.WriteString("查 Run 范围、资源和权限，见[入口索引](suite-index.md)。按预设查适用用例，见[客户端预设与 Case 覆盖矩阵](#客户端预设与-case-覆盖矩阵)。按测试目标选择入口，见[套件选择指南](../suite-selection.md)。按用例 ID 查所属 Group，见[Case 覆盖索引](#case-覆盖索引)。\n\n")
 	fmt.Fprintf(&out, "%d 份配置定义了 %d 个 Suite 和 %d 个 Group。按每个 Group 计一次，共 %d 个用例实例，选用了 %d 个不同 Case（共注册 %d 个）。\n\n", len(files), suites, groups, instances, len(selected), len(definitions))
 	if unselected.Len() > 0 {
 		fmt.Fprintf(&out, "**未被正式 Group 选用的 Case（%d）**\n\n", len(definitions)-len(selected))
@@ -176,7 +190,6 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 		out.WriteString("全部已注册 Case 均被正式 Group 选用。\n")
 	}
 	out.WriteString("\n## Suite 总览\n\n选择 Suite 名称可查看成员 Group。同一 Case 被两个 Group 选用，在该 Suite 中计为两个实例。\n\n")
-	out.WriteString("| 配置文件 | Suite | Group 数 | 用例实例数 |\n| --- | --- | ---: | ---: |\n")
 	out.Write(overview.Bytes())
 	matrix.render(&out)
 	out.WriteString("\n## Group 明细\n\n客户端角色与 Profile 来自 Group 声明。用 `validate --environment` 校验配置，用 `plan` 检查现场资源和挂载条件。\n")

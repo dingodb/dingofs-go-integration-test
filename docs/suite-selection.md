@@ -1,29 +1,40 @@
 # 回归套件选择与覆盖边界
 
-先按测试目标选择配置文件，再选择文件内的 Suite 名。`smoke` 表示该测试目标的冒烟范围，`integration` 表示常规集成范围。少数文件另提供按资源权限、拓扑或诊断用途单独执行的专项，具体名称列在下表。
-
-同一套资源上只复测一个场景时优先使用 `--case`，只换客户端组合时使用 `--environment-profile`。独立缓存清理、故障、特权夹具和依赖特殊拓扑的测试保留单独入口。`--suite` 选择任务，`--run-type` 决定报告分类和保留策略。
+先按目的选入口。运行已有回归范围用 Run，单独验证一个领域用 Suite，复测一个场景再加 `--case` 或 `--environment-profile`。`--run-type` 只决定报告分类和保留策略。
 
 ## 正式入口
 
-[日常回归](../configs/runs/regular.yaml) 从两份文件选择四个 Suite。查找原有脚本入口时，请看 [Managed 文件迁移表](../configs/suites/managed/README.md#旧入口迁移)。
+[自动生成的入口索引](generated/suite-index.md)列出全部正式 Suite 和 Run、参考环境、覆盖规模、资源和执行授权。按功能查配置文件可看 [Managed 测试入口](../configs/suites/managed/README.md)，旧脚本看[迁移表](../configs/suites/managed/README.md#旧入口迁移)。
 
-| 测试目标 | 配置文件 | Suite |
-|---|---|---|
-| 借用 16 TiKV 已有挂载 | [attached/16-tikv.yaml](../configs/suites/attached/16-tikv.yaml) | smoke、integration |
-| 基础 I/O、inode、目录、链接、xattr 和工具兼容性 | [filesystem.yaml](../configs/suites/managed/filesystem.yaml) | integration、tools |
-| 单端缓存和分层读路径 | [client-cache.yaml](../configs/suites/managed/client-cache.yaml) | integration、local-remote-cache |
-| 跨端可见性、关闭重开、缓存和元数据对照 | [consistency.yaml](../configs/suites/managed/consistency.yaml) | smoke、integration、multi-reader、close-to-open、cache-smoke、cache-consistency、metadata-cache、metadata-single |
-| 写回恢复、崩溃边界和诊断 | [recovery.yaml](../configs/suites/managed/recovery.yaml) | integration、writeback-limited、fault、diagnostics |
-| 客户端与独立缓存组联测 | [cache-integration.yaml](../configs/suites/managed/cache-integration.yaml) | smoke、integration、node-read、writeback-recovery、fault、remote-metadata |
-| 缓存成员生命周期 | [cache-member.yaml](../configs/suites/managed/cache-member.yaml) | integration |
-| 缓存容量、磁盘布局和水位 | [cache-capacity.yaml](../configs/suites/managed/cache-capacity.yaml) | integration、privileged-integration |
-| 子目录挂载和文件系统管理 | [filesystem-management.yaml](../configs/suites/managed/filesystem-management.yaml) | integration、accounting |
-| 16 TiKV 专用客户端和缓存池 | [managed/16-tikv.yaml](../configs/suites/managed/16-tikv.yaml) | smoke、integration |
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 快速检查双端可见性和缓存 | [smoke](../configs/runs/smoke.yaml) 组合一致性冒烟入口，需要已有共享缓存 |
+| 跑日常回归 | [regular](../configs/runs/regular.yaml) 组合单端缓存、跨端一致性和历史失败子集。准备三端、共享缓存和 tar |
+| 比较全量与发布必测 | [full](../configs/runs/full.yaml) 保留观察项和能力缺口，[release](../configs/runs/release.yaml) 按冻结范围筛选 |
+| 在 16 TiKV 验证两种资源模式 | [16-tikv-regression](../configs/runs/16-tikv-regression.yaml) 先复用已有挂载，再运行 Managed，清单已指定环境 |
+| 定位故障、特权夹具或诊断入口 | [Run 指南](../configs/runs/README.md) 说明节点路由和授权。含进程中断的入口也可能叫 `integration` 或 `writeback-recovery` |
+
+从仓库根目录执行下列离线查询。在其他目录执行时追加 `--root 仓库路径`。三种查询都可追加 `--format json`，其中 `runs list` 的 JSON 还列出每份 Run 实际选中的文件和 Suite。
+
+```bash
+runner=./bin/dingofs-test-runner
+"$runner" runs list
+"$runner" suites list
+"$runner" suites list --domain filesystem
+"$runner" suites list --domain client
+"$runner" suites list --domain distributed-cache
+"$runner" suites list --domain cluster-specific
+"$runner" suites list --domain consistency
+"$runner" suites find --case data.fsync_visibility
+```
+
+`--domain` 可以查功能域，也接受文件名去掉 `.yaml` 后的名称和[迁移前的名字](../configs/suites/managed/README.md#旧入口迁移)。例如 `client` 查询客户端领域的三个文件，`consistency` 只查一致性。`filesystem` 包含基本操作和管理两份文件。只查基本操作用 `basic-operations`，也兼容旧查询 `semantics`。`attached` 只查已有挂载，`16-tikv` 同时查两种资源模式。JSON 的 `domain` 字段给出所属目录，`config` 给出完整相对路径。
+
+`find` 按有效的 Case 与 Profile 配对列出来源，排除静态不适用组合，保留合批来源，按实际 Run 计划处理选定 Profile 和发布排除。该入口下没有 Run 选中此配对时显示 `-`。正式目录不含历史快照和[独立分发的缓存 CI](generated/suite-index.md#独立-ci-包)。
 
 [缓存专项选择与诊断说明](../configs/profiles/clients/README.md#选择诊断入口)列出分层读、节点回源、写回重启及元数据对照的观察条件。[按客户端预设查 Case](generated/suite-coverage.md#客户端预设与-case-覆盖矩阵)
 
-`suites list` 提供当前二进制识别到的 Suite 名。传入 `--describe` 可列出按声明展开的环境 Profile、批次和 Case。绑定真实环境的配置后，通过 `plan --dry-run` 查看静态适用任务、排除原因和挂载预测。[自动生成的覆盖清单](generated/suite-coverage.md)
+`suites list --config FILE` 只读单个配置并保留原有 JSON 输出。再传入 `--describe` 可列出按声明展开的环境 Profile、批次和 Case。绑定真实环境的配置后，通过 `plan --dry-run` 查看静态适用任务、排除原因和挂载预测。[自动生成的覆盖清单](generated/suite-coverage.md)
 
 [严格覆盖及必测配置](../configs/suites/README.md)适用于整套验收。带有停机步骤的任务在离线计划中列出 `process_fault_cases`。实际执行需使用独立资源并传入 `--allow-process-fault`。[故障清单与环境要求](../configs/runs/README.md)
 
@@ -31,7 +42,7 @@
 
 ```bash
 runner=./bin/dingofs-test-runner
-suite_file=configs/suites/managed/consistency.yaml
+suite_file=configs/suites/managed/client/consistency.yaml
 env_file=configs/environments/40-dingostore.yaml
 "$runner" suites list --describe --config "$suite_file"
 "$runner" plan --dry-run --config "$suite_file" --suite integration \
@@ -50,7 +61,7 @@ env_file=configs/environments/40-dingostore.yaml
 runner=./bin/dingofs-test-runner
 "$runner" cases list --tag shrink
 "$runner" plan --dry-run --suite close-to-open \
-  --config configs/suites/managed/consistency.yaml \
+  --config configs/suites/managed/client/consistency.yaml \
   --environment configs/environments/40-dingostore.yaml \
   --tag shrink --environment-profile dual.local-read.stage-off \
   --client-profile client1=local-read-cache-stage-off \
@@ -63,10 +74,10 @@ Runner 会先检查整份 v4 文件的用例和预设引用，再为符合筛选
 
 `validate --config` 校验整份配置。环境只能满足部分场景时，使用与实际执行相同的条件做 `plan --dry-run`。`--strict-coverage` 用于完整 Suite 或 Run，不能同时指定局部筛选条件。
 
-`consistency.yaml` 中，`integration` 的基础组合是 `dual.no-cache.stage-on`。`cache-consistency` 使用[多客户端缓存矩阵](../configs/profiles/topologies/multi-client.yaml)的 `dual.no-cache.stage-off`。旧名按[迁移表](../configs/profiles/README.md#组合名迁移)更新。
+`client/consistency.yaml` 中，`integration` 的基础组合是 `dual.no-cache.stage-on`。`cache-consistency` 使用[多客户端缓存矩阵](../configs/profiles/topologies/multi-client.yaml)的 `dual.no-cache.stage-off`。旧名按[迁移表](../configs/profiles/README.md#组合名迁移)更新。
 
 ## 怎样解读覆盖
 
 - 单客户端集成套件在 11 套配置下复用基础用例，专项由角色的缓存路径要求和覆盖策略决定。跨客户端集成套件把同一负目录项用例用于基础组合 `dual.no-cache.stage-on` 及三个读端参数对照。
 - 普通任务复用一个环境批次，文件和句柄在各自的用例范围内隔离。需要独立客户端生命周期的 Case 由自己的定义声明。完整结果用 `GroupID`、`InstanceID` 和步骤 ID 定位。[按 Profile 编写 Suite](../configs/suites/README.md)
-- 子目录挂载专项使用 `40-dingostore-same-host.yaml`；容量和磁盘夹具使用 `40-dingostore-capacity-local.yaml`。管理、故障及特权资源只在具备相应授权和能力的环境中执行。诊断项记录为 `OBSERVED` 或 `INCONCLUSIVE` 时，报告会保留观测证据。[环境配置](environment-yaml-configuration.md)
+- 子目录挂载和容量专项共用 `40-dingostore.yaml`。子目录套件声明同机拓扑，磁盘夹具通过[节点路由](../configs/runs/cluster40-capacity.yaml)执行。管理、故障及特权资源只在具备相应授权和能力的环境中执行。诊断项记录为 `OBSERVED` 或 `INCONCLUSIVE` 时，报告会保留观测证据。[环境配置](environment-yaml-configuration.md)

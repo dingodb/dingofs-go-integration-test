@@ -106,8 +106,12 @@ func LoadRunFile(path, env string) (environment.Config, error) {
 			out.ProfileExclusions = nil
 			out.ProfileSources = nil
 			out.ReservedClientPorts = nil
-		} else if !reflect.DeepEqual(out.EnvironmentSource, cfg.EnvironmentSource) || !reflect.DeepEqual(out.Preparation, cfg.Preparation) || !reflect.DeepEqual(out.CacheGroups, cfg.CacheGroups) || !reflect.DeepEqual(out.CachePools, cfg.CachePools) || out.Jobs != cfg.Jobs {
-			return out, fmt.Errorf("selection %d has incompatible environment, cache inventory, preparation or jobs", i+1)
+		} else if out.Jobs != cfg.Jobs {
+			first := d.Selections[0]
+			return out, fmt.Errorf("selection %d %s#%s has jobs=%d (%s), incompatible with selection 1 %s#%s jobs=%d (%s)",
+				i+1, selection.Config, selection.Suite, cfg.Jobs, cfg.JobsSource, first.Config, first.Suite, out.Jobs, out.JobsSource)
+		} else if !reflect.DeepEqual(out.EnvironmentSource, cfg.EnvironmentSource) || !reflect.DeepEqual(out.Preparation, cfg.Preparation) || !reflect.DeepEqual(out.CacheGroups, cfg.CacheGroups) || !reflect.DeepEqual(out.CachePools, cfg.CachePools) {
+			return out, fmt.Errorf("selection %d has incompatible environment, cache inventory or preparation", i+1)
 		}
 		// A merged report contains all selected suites' evidence.
 		out.KeepReport = out.KeepReport || cfg.KeepReport || d.Run.KeepReport
@@ -115,6 +119,9 @@ func LoadRunFile(path, env string) (environment.Config, error) {
 		out.SuiteSources = append(out.SuiteSources, cfg.SuiteSource)
 		out.ProfileSources = append(out.ProfileSources, cfg.ProfileSources...)
 		mergeSuiteBatches(&out, cfg, selection.Suite, reuse)
+	}
+	if err := validatePortBudget(out); err != nil {
+		return out, err
 	}
 	out.RunType = d.Run.Type
 	out.SuiteSource = report.NewSource(path, raw)

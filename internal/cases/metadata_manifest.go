@@ -3,7 +3,10 @@ package cases
 import (
 	"context"
 	"dingofs-test/internal/check"
+	"dingofs-test/internal/executor"
+	"errors"
 	"fmt"
+	"sync"
 )
 
 func MetadataCrossClientManifest(ctx context.Context, c *CaseContext) error {
@@ -61,15 +64,25 @@ func phasesMetadataCrossClientManifest(ctx context.Context, c *CaseContext, begi
 	if phaseErr != nil {
 		return phaseErr
 	}
-	want, result, err := writerManifest.BuildManifest(ctx, root)
-	if err = operation("writer manifest", result, err); err != nil {
-		return err
+	// All writes and the publication barrier are complete. Scan the stable
+	// tree on independent helpers. Join both before updating checks or
+	// allowing either helper to clean up the tree, even on failure.
+	var want executor.ManifestSummary
+	var writerErr error
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		summary, op, e := writerManifest.BuildManifest(ctx, root)
+		want, writerErr = summary, operation("writer manifest", op, e)
+	}()
+	got, op, e := readerManifest.BuildManifest(ctx, root)
+	readerErr := operation("reader manifest", op, e)
+	wg.Wait()
+	if writerErr == nil {
+		writerErr = c.Checks.Bool("writer-manifest", true, want.Entries == int64(count) && len(want.SHA256) == 64)
 	}
-	if err = c.Checks.Bool("writer-manifest", true, want.Entries == int64(count) && len(want.SHA256) == 64); err != nil {
-		return err
-	}
-	got, result, err := readerManifest.BuildManifest(ctx, root)
-	if err = operation("reader manifest", result, err); err != nil {
+	if err = errors.Join(writerErr, readerErr); err != nil {
 		return err
 	}
 	equal := got.Entries == want.Entries && got.Files == want.Files && got.Directories == want.Directories && got.SHA256 == want.SHA256

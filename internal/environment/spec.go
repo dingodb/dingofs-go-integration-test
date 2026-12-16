@@ -20,6 +20,7 @@ type ClientSpec struct {
 	OverrideFlags map[string]string    `json:"-"`
 	// SubdirSource is populated only by Session from its ready, owned resources.
 	SubdirSource                                              *Resource `json:",omitempty"`
+	ReservedPorts                                             []int     `json:"-"`
 	PortRange                                                 []int     `json:"port_range,omitempty"`
 	BaseConfig                                                string    `json:",omitempty"`
 	ConfigFile                                                string    `json:",omitempty"`
@@ -156,6 +157,7 @@ type Config struct {
 	GroupCandidates     map[string][]GroupSpec
 	GroupJobs           int
 	Jobs                int
+	JobsSource          string `json:"-"`
 	SuiteName           string
 	GroupName           string
 	ConfigVersion       int

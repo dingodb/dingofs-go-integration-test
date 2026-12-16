@@ -1,0 +1,188 @@
+# 功能说明 · 在 16 TiKV 上动态挂载客户端，验证缓存路径、独立缓存成员、三端可见性和子目录映射。
+# 使用 16-tikv.yaml。integration 含成员停机，执行需 --allow-process-fault。
+version: 4
+client_placement: same-host
+profile_files:
+- ../../../profiles/clients/local.yaml
+- ../../../profiles/clients/remote-isolated.yaml
+
+environment_profiles:
+  remote-reader:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+    clients:
+      client1: {profile: remote-fill-on-write}
+  remote-writer-reader:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+    clients:
+      client1: {profile: remote-fill-on-write}
+      client2: {profile: remote-fill-on-write}
+  local-disk-cache-cto:
+    clients:
+      client1: {profile: local-read-cache}
+  local-disk-cache-writeback:
+    clients:
+      client1: {profile: local-writeback}
+  local-stage-remote-fill-false-cto:
+    clients:
+      client1: {profile: local-stage-remote-fill-on-read}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  local-stage-remote-fill-true-cto:
+    clients:
+      client1: {profile: local-stage-remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  no-cache:
+    clients:
+      client1: {profile: no-cache}
+  remote-only-fill-false-cto:
+    clients:
+      client1: {profile: remote-fill-on-read}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  joint-fill:
+    clients:
+      client1: {profile: remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  joint-lazy:
+    clients:
+      client1: {profile: remote-fill-on-read}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  cache-members:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: member-tests
+          scope: case
+          members: [member1, member2, member3]
+          initial_online: []
+  three-clients:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: no-cache-stage-off}
+      client3: {profile: no-cache-stage-off}
+  subdir-scope:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2:
+        profile: no-cache-stage-off
+        subdir_source_role: client1
+        subdir: scope
+  subdir-nested:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2:
+        profile: no-cache-stage-off
+        subdir_source_role: client1
+        subdir: nested/scope
+
+suites:
+  smoke:
+    coverage_rules:
+      - profiles: [no-cache]
+        cases: [cache.no_cache_read]
+  integration:
+    coverage_rules:
+      - profiles: [remote-reader]
+        cases: [cache.remote_read]
+      - profiles: [remote-writer-reader]
+        cases:
+          - data.remote_cache_overwrite_visibility
+          - data.remote_shared_cache_overwrite_visibility
+          - meta.remote_cache_rename_overwrite_atomicity
+      - profiles: [local-disk-cache-cto]
+        cases: [cache.local_disk_read]
+      - profiles: [local-disk-cache-writeback]
+        cases: [cache.local_disk_writeback_read]
+      - profiles: [local-stage-remote-fill-false-cto]
+        cases: [cache.local_stage_remote_fill_false_cto_read]
+      - profiles: [local-stage-remote-fill-true-cto]
+        cases: [cache.local_stage_remote_fill_true_cto_read]
+      - profiles: [no-cache]
+        cases: [cache.no_cache_read]
+      - profiles: [remote-only-fill-false-cto]
+        cases: [cache.remote_read_fill_false]
+      - profiles: [joint-fill]
+        cases:
+          - cache.joint_remote_fill_write_read
+          - cache.joint_remote_repeated_hit
+          - cache.joint_remote_direct_read
+          - cache.joint_remote_overwrite_refresh
+          - cache.joint_remote_truncate_refresh
+          - cache.joint_remote_rename_visibility
+          - cache.joint_remote_delete_recreate
+      - profiles: [joint-lazy]
+        cases: [cache.joint_remote_lazy_fill_read]
+      - profiles: [cache-members]
+        cases:
+          - cache_node.start_conf
+          - cache_node.member_list
+          - cache_node.member_weight
+          - cache_node.member_unlock
+          - cache_node.member_leave
+          - cache_node.member_delete
+          - cache_node.sigterm_restart
+          - cache_node.sigkill_restart
+      - profiles: [three-clients]
+        cases:
+          - data.multi_reader_visibility
+          - metadata.permission_change_visibility
+          - metadata.three_client_convergence
+      - profiles: [subdir-scope]
+        cases: [mount_subdir.bidirectional_visibility]
+      - profiles: [subdir-nested]
+        cases:
+          - mount_subdir.nested_mapping
+          - mount_subdir.rename_boundary_visibility
+run:
+  timeout: 150m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

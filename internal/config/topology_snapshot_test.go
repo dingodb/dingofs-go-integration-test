@@ -3,6 +3,8 @@
 package config
 
 import (
+	"go.yaml.in/yaml/v3"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -28,23 +30,76 @@ func (m topologyRenames) current(path, suite, old string) string {
 func TestTopologyMigration(t *testing.T) { checkTopologyMigration(t) }
 
 func checkTopologyMigration(t *testing.T) {
-	checkSuiteMigration(t, topologySnapshot, loadTopologyRenames(t))
+	checkSuiteMigration(t, suiteSnapshotRoot(t, topologySnapshot), suiteSnapshotRoot(t, coverageRulesSnapshot), loadTopologyRenames(t))
 }
 
 func TestCoverageRulesMigration(t *testing.T) {
-	checkSuiteMigration(t, coverageRulesSnapshot, nil)
-	t.Run("runs", func(t *testing.T) { checkRunMigration(t, coverageRulesSnapshot, nil) })
+	old, converted := coverageRulePair(t)
+	checkSuiteMigration(t, old, converted, nil)
+	t.Run("runs", func(t *testing.T) { checkRunMigration(t, old, converted, nil) })
+}
+
+// Keep the 2026-12-14 inventory on both sides of this syntax migration.
+// Only the converted suite sections are stored separately. Production
+// additions, budget changes and new runs belong to the live plan checks.
+func coverageRulePair(t *testing.T) (string, string) {
+	t.Helper()
+	old := snapshotWithRuns(t, coverageRulesSnapshot)
+	converted := snapshotWithRuns(t, coverageRulesSnapshot)
+	raw, err := os.ReadFile("testdata/coverage-rules.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sections map[string]yaml.Node
+	if err := yaml.Unmarshal(raw, &sections); err != nil {
+		t.Fatal(err)
+	}
+	files, err := FormalSuiteFiles(converted)
+	if err != nil || len(sections) != len(files) {
+		t.Fatalf("coverage rule fixture inventory: %v", err)
+	}
+	for _, file := range files {
+		name, err := filepath.Rel(filepath.Join(converted, "configs/suites"), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		section, ok := sections[filepath.ToSlash(name)]
+		if !ok {
+			t.Fatalf("missing converted suites for %s", name)
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc yaml.Node
+		if err := yaml.Unmarshal(data, &doc); err != nil {
+			t.Fatal(err)
+		}
+		suites := mappingValue(doc.Content[0], "suites")
+		if suites == nil {
+			t.Fatalf("missing suites in %s", file)
+		}
+		*suites = section
+		data, err = yaml.Marshal(&doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return old, converted
 }
 
 // Compare the ordered batches, including any isolated or fresh-client sessions.
 // Only the environment profile portion of an old session ID may change.
-func checkSuiteMigration(t *testing.T, snapshot string, names topologyRenames) {
-	old := suiteSnapshotRoot(t, snapshot)
+func checkSuiteMigration(t *testing.T, old, converted string, names topologyRenames) {
+	t.Helper()
 	files, err := FormalSuiteFiles(old)
 	if err != nil || len(files) == 0 {
 		t.Fatalf("snapshot inventory: %v", err)
 	}
-	current, err := FormalSuiteFiles("../..")
+	current, err := FormalSuiteFiles(converted)
 	if err != nil || len(current) != len(files) {
 		t.Fatalf("suite files changed: %v", err)
 	}
@@ -53,7 +108,7 @@ func checkSuiteMigration(t *testing.T, snapshot string, names topologyRenames) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		target := filepath.Join("../..", rel)
+		target := filepath.Join(converted, rel)
 		prev, err := ListFile(file)
 		if err != nil {
 			t.Fatal(err)

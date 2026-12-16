@@ -11,7 +11,7 @@ import (
 )
 
 func TestMetadataSingleChangesOnlyReaderFlag(t *testing.T) {
-	cfg, err := loadFormalSuite("../../configs/suites/managed/consistency.yaml", "metadata-single")
+	cfg, err := loadFormalSuite("../../configs/suites/managed/client/consistency.yaml", "metadata-single")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestProfileCoverageUsesBoundRolesAndRealLibraries(t *testing.T) {
 	}
 }
 func TestWritebackFaultSuiteIsolation(t *testing.T) {
-	cfg, err := loadFormalSuite("../../configs/suites/managed/cache-integration.yaml", "writeback-recovery")
+	cfg, err := loadFormalSuite("../../configs/suites/managed/distributed-cache/integration.yaml", "writeback-recovery")
 	if err != nil {
 		t.Fatal(err)
 	}

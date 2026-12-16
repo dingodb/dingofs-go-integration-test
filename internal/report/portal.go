@@ -37,6 +37,8 @@ type portalData struct {
 
 type portalRun struct {
 	DetailURL                          string   `json:",omitempty"`
+	UsesRemoteCache                    bool     `json:",omitempty"`
+	VersionGap                         bool     `json:",omitempty"`
 	Replay                             []string `json:",omitempty"`
 	Runner                             string   `json:",omitempty"`
 	S                                  Summary
@@ -59,6 +61,7 @@ type portalGroup struct {
 
 type portalTask struct {
 	Observation                                                        bool `json:",omitempty"`
+	Started                                                            bool
 	ScenarioID                                                         string
 	Description                                                        string              `json:",omitempty"`
 	Finding                                                            string              `json:",omitempty"`
@@ -101,6 +104,11 @@ func portalSnapshot(r Report, s Summary, link string) *portalRun {
 	out := &portalRun{S: s, URL: link, Environment: s.EnvironmentID, Mode: r.Environment["kind"], Seed: fmt.Sprint(r.Seed), Excluded: r.ProfileExclusions}
 	out.Replay, out.Runner = previewArgs(r.ReplayPlan), r.RunnerSHA256
 	out.S.Issues = nil // Individual issues are carried by the corresponding tasks.
+	for _, c := range r.ClientConfigs {
+		if c.Status == "generated" && strings.TrimSpace(c.Version) == "" {
+			out.VersionGap = true
+		}
+	}
 	if out.Environment == "" {
 		out.Environment = r.RunEnvironment
 	}
@@ -116,10 +124,24 @@ func portalSnapshot(r Report, s Summary, link string) *portalRun {
 			Duration: g.WallDuration.Milliseconds(), Prepare: g.PrepareDuration.Milliseconds(),
 			Close: g.CloseDuration.Milliseconds(), Restarts: g.RestartCount, Lifecycle: g.ClientLifecycle, Errors: g.Errors,
 		})
-		out.Groups[len(out.Groups)-1].configuration(r.EffectiveGroups[g.GroupID])
+		group := &out.Groups[len(out.Groups)-1]
+		group.configuration(r.EffectiveGroups[g.GroupID])
+		for _, c := range group.Clients {
+			if c.Policy != nil && c.Policy.CacheGroup != "" {
+				out.UsesRemoteCache = true
+			}
+		}
 	}
 	for i, c := range r.Cases {
-		t := portalTask{Observation: c.Observation || c.Diagnostic != nil, ScenarioID: c.ScenarioID, ID: c.ID, Name: c.CaseName, Profile: c.EnvironmentProfile, Group: c.GroupID, Suite: c.Suite,
+		if c.CacheSession != nil {
+			out.UsesRemoteCache = true
+			for _, node := range c.CacheSession.Resources {
+				if node.StartToken != "" && len(node.BinaryVersions) == 0 && node.NodeRead == nil && node.Flush == nil {
+					out.VersionGap = true
+				}
+			}
+		}
+		t := portalTask{Observation: c.Observation || c.Diagnostic != nil, Started: c.Executed(), ScenarioID: c.ScenarioID, ID: c.ID, Name: c.CaseName, Profile: c.EnvironmentProfile, Group: c.GroupID, Suite: c.Suite,
 			Mode: c.EnvironmentMode, Session: c.SessionID, Instance: c.InstanceID, Contract: c.ConsistencyContract,
 			Status: c.Status, Number: i + 1, Millis: millis(c.RunDuration), Previous: c.Previous, Sources: c.SelectionSources,
 			Checks: c.Checks, Files: journals(c, groups[c.GroupID]), Cache: cacheFacts(c)}

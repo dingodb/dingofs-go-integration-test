@@ -23,9 +23,10 @@ type releaseView struct {
 
 // A review selects results across saved runs without changing trend denominators.
 type review struct {
-	Matrix      string `json:",omitempty"`
-	PlanName    string `json:",omitempty"`
-	MissingExit bool   `json:",omitempty"`
+	Matrix      string   `json:",omitempty"`
+	PlanName    string   `json:",omitempty"`
+	SourceRuns  []string `json:",omitempty"` // All matched runs of a complete legacy attempt log.
+	MissingExit bool     `json:",omitempty"`
 	Scenarios   ScenarioSummary
 	Release     *releaseView `json:",omitempty"`
 	Executed    int
@@ -46,18 +47,31 @@ type reviewTask struct {
 	Source, ID, Profile, First, Attempts, Detail, Run string
 	Status                                            Status
 	Number                                            int
+	Starts                                            []portalStart // nil when the execution history cannot be verified
+}
+
+// Starts contain only executed results. Order follows the aggregate log across
+// tasks. A missing or ambiguous child leaves the outcome without a detail link.
+type portalStart struct {
+	Order  int
+	Kind   string
+	Status Status
+	Run    string `json:",omitempty"`
+	Number int    `json:",omitempty"`
 }
 
 func (h *History) loadReviews(root string, paths []string) {
 	if len(paths) == 0 {
 		return
 	}
-	type key struct{ run, id, profile string }
-	index := make(map[key]*portalTask)
-	for _, r := range h.Runs {
+	index := make(map[[3]string]*portalTask)
+	runs := make(map[string]*HistoryRun, len(h.Runs))
+	for i := range h.Runs {
+		r := &h.Runs[i]
+		runs[r.ID] = r
 		for i := range r.portal.Tasks {
 			t := &r.portal.Tasks[i]
-			k := key{r.ID, t.ID, t.Profile}
+			k := [3]string{r.ID, t.ID, t.Profile}
 			if _, found := index[k]; found {
 				index[k] = nil
 			} else {
@@ -74,7 +88,7 @@ func (h *History) loadReviews(root string, paths []string) {
 				if item.Run == "" && item.Status == Blocked {
 					continue
 				}
-				c := index[key{item.Run, item.ID, item.Profile}]
+				c := index[[3]string{item.Run, item.ID, item.Profile}]
 				if c == nil {
 					err = fmt.Errorf("第 %d 项与运行记录无法唯一匹配", i+1)
 					break
@@ -99,7 +113,7 @@ func (h *History) loadReviews(root string, paths []string) {
 			}
 			v.Tasks[i].Last = last
 			e := ScenarioEntry{Case: t.ID, Profile: t.Profile, Verdict: t.Status, First: Status(t.First), Last: Status(last), Known: t.Known, Observation: t.Status == Observed}
-			if c := index[key{t.Run, t.ID, t.Profile}]; c != nil {
+			if c := index[[3]string{t.Run, t.ID, t.Profile}]; c != nil {
 				e.Observation = e.Observation || c.Observation
 				for _, step := range c.Steps {
 					if step.Start != 0 && step.Status != "NOT_RUN" && step.Status != "SKIP" {
@@ -111,8 +125,139 @@ func (h *History) loadReviews(root string, paths []string) {
 			entries[i] = e
 		}
 		v.Scenarios = SummarizeScenarios(entries)
+		v.bindLegacyStarts(filepath.Join(filepath.Dir(path), "attempts.csv"), index)
+		v.legacyWindow(runs)
 		h.reviews = append(h.reviews, v)
 	}
+}
+
+func reviewColumns(reader *csv.Reader, required ...string) (map[string]int, error) {
+	header, err := reader.Read()
+	if err != nil {
+		return nil, err
+	}
+	cols := map[string]int{}
+	for i, name := range header {
+		cols[strings.TrimPrefix(name, "\ufeff")] = i
+	}
+	for _, col := range required {
+		if _, ok := cols[col]; !ok {
+			return nil, fmt.Errorf("缺少列 %s", col)
+		}
+	}
+	return cols, nil
+}
+
+// attempts.csv is optional evidence, never a source of verdicts or file paths.
+// Bind only complete, ordered histories corroborated by the indexed runs.
+func (v *review) bindLegacyStarts(path string, index map[[3]string]*portalTask) {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	if opened, err := f.Stat(); err != nil || !os.SameFile(info, opened) {
+		return
+	}
+	reader := csv.NewReader(f)
+	cols, err := reviewColumns(reader, "selection", "id", "profile", "run_id", "instance", "status", "dispatched")
+	if err != nil {
+		return
+	}
+	type trail struct {
+		task      *reviewTask
+		remaining []string
+		selected  bool
+		starts    []portalStart
+	}
+	trails := map[[3]string]*trail{}
+	for i := range v.Tasks {
+		t := &v.Tasks[i]
+		history := strings.Split(t.Attempts, ">")
+		if t.Run != "" && strings.TrimSpace(history[0]) == t.First {
+			trails[[3]string{t.Source, t.ID, t.Profile}] = &trail{task: t, remaining: history, starts: []portalStart{}}
+		}
+	}
+	seen := map[[2]string]*trail{}
+	matched := map[string]bool{}
+	var sources []string
+	for n := 1; ; n++ {
+		row, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return
+		}
+		id, profile, run := row[cols["id"]], row[cols["profile"]], row[cols["run_id"]]
+		a := trails[[3]string{row[cols["selection"]], id, profile}]
+		if a == nil || a.starts == nil {
+			continue
+		}
+		c := index[[3]string{run, id, profile}]
+		status, dispatched := row[cols["status"]], row[cols["dispatched"]]
+		if c == nil || len(a.remaining) == 0 || status != strings.TrimSpace(a.remaining[0]) ||
+			string(c.Status) != status || c.Instance != row[cols["instance"]] || (c.Started && c.Instance == "") ||
+			(dispatched != "0" && dispatched != "1") || c.Started != (dispatched == "1") {
+			a.starts = nil
+			continue
+		}
+		a.remaining = a.remaining[1:]
+		if !matched[run] {
+			matched[run] = true
+			sources = append(sources, run)
+		}
+		if run == a.task.Run && c.Status == a.task.Status {
+			a.selected = true
+		}
+		if c.Started {
+			key := [2]string{run, c.Instance}
+			if prev := seen[key]; prev != nil {
+				prev.starts, a.starts = nil, nil
+				continue
+			}
+			seen[key] = a
+			a.starts = append(a.starts, portalStart{Order: n, Status: c.Status, Run: run, Number: c.Number})
+		}
+	}
+	for _, a := range trails {
+		if a.selected && len(a.remaining) == 0 {
+			a.task.Starts = a.starts
+		}
+	}
+	// Partial evidence is still useful per task, but cannot bound the review.
+	for _, t := range v.Tasks {
+		if t.Run == "" && t.Status == Blocked && t.Attempts == string(Blocked) {
+			continue
+		}
+		if t.Starts == nil {
+			return
+		}
+	}
+	v.SourceRuns = sources
+}
+
+// Use the wall-clock span of all corroborated attempts, including earlier
+// failures. Overlapping runs and gaps make summed durations misleading.
+func (v *review) legacyWindow(runs map[string]*HistoryRun) {
+	var start, end time.Time
+	for _, id := range v.SourceRuns {
+		r := runs[id]
+		if r == nil || r.Start.IsZero() || r.At.IsZero() || r.At.Before(r.Start) {
+			return
+		}
+		if start.IsZero() || r.Start.Before(start) {
+			start = r.Start
+		}
+		if r.At.After(end) {
+			end = r.At
+		}
+	}
+	v.Start, v.End = start, end
 }
 
 func readReview(path string) (review, error) {
@@ -123,18 +268,9 @@ func readReview(path string) (review, error) {
 	}
 	defer f.Close()
 	reader := csv.NewReader(f)
-	header, err := reader.Read()
+	cols, err := reviewColumns(reader, "source", "id", "profile", "status", "first", "history", "detail", "run_id")
 	if err != nil {
 		return v, err
-	}
-	cols := map[string]int{}
-	for i, name := range header {
-		cols[strings.TrimPrefix(name, "\ufeff")] = i
-	}
-	for _, col := range []string{"source", "id", "profile", "status", "first", "history", "detail", "run_id"} {
-		if _, ok := cols[col]; !ok {
-			return v, fmt.Errorf("缺少列 %s", col)
-		}
 	}
 	seen := map[[3]string]bool{}
 	for {

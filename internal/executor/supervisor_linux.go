@@ -152,6 +152,11 @@ func validateSSHPasswordFile(path string) error {
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
+		// PathError includes the private credential location. Preserve the
+		// underlying cause for diagnostics without exposing that path.
+		if pe, ok := err.(*os.PathError); ok {
+			err = pe.Err
+		}
 		return fmt.Errorf("ssh_password_file: %w", err)
 	}
 	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {

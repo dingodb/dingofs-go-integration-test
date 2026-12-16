@@ -4,6 +4,7 @@ import (
 	"go.yaml.in/yaml/v3"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -15,7 +16,7 @@ func TestManagedSuitesUseRemoteRuntimeClients(t *testing.T) {
 		t.Fatalf("suite files: %v %v", files, err)
 	}
 	for _, file := range files {
-		if filepath.Base(filepath.Dir(file)) != "managed" {
+		if !strings.Contains(filepath.ToSlash(file), "/configs/suites/managed/") {
 			continue
 		}
 		portMin, portMax := 12000, 12100
@@ -50,6 +51,9 @@ func TestManagedSuitesUseRemoteRuntimeClients(t *testing.T) {
 				}
 			}
 		}
+	}
+	if len(seenGroups) == 0 {
+		t.Fatal("no managed groups validated")
 	}
 }
 

@@ -7,10 +7,13 @@ import (
 	"dingofs-test/internal/preparation"
 	"dingofs-test/internal/report"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
+
+	"go.yaml.in/yaml/v3"
 )
 
 type hostDocument struct {
@@ -26,11 +29,17 @@ type hostDocument struct {
 	WorkRoot          string               `yaml:"work_root"`
 }
 type cacheLayoutDocument struct {
+	isolatedJoint  string
+	legacyManaged  bool                            // Retain the input spelling for diagnostics.
+	Binary         string                          `yaml:"binary"`
+	ClusterID      string                          `yaml:"cluster_id"`
 	Bindings       map[string]string               `yaml:"bindings"`
 	BorrowedGroups map[string]cacheGroupDocument   `yaml:"borrowed_groups"`
 	IsolatedPools  map[string]isolatedPoolDocument `yaml:"isolated_pools"`
 }
 type environmentFileDocument struct {
+	origin      *yaml.Node
+	attached    map[string]clientDocument
 	Version     *int                 `yaml:"version"`
 	Environment *environmentDocument `yaml:"environment"`
 
@@ -44,7 +53,6 @@ type environmentFileDocument struct {
 }
 
 func readEnvironment(path string) (*environmentFileDocument, environment.ProfileSource, error) {
-	var doc environmentFileDocument
 	var source environment.ProfileSource
 	real, err := filepath.Abs(path)
 	if err != nil {
@@ -59,20 +67,23 @@ func readEnvironment(path string) (*environmentFileDocument, environment.Profile
 		return nil, source, err
 	}
 	defer f.Close()
-	b, err := decodeDocument(f, &doc)
+	return decodeEnvironment(f, real)
+}
+
+func decodeEnvironment(f io.Reader, path string) (*environmentFileDocument, environment.ProfileSource, error) {
+	var doc environmentFileDocument
+	var source environment.ProfileSource
+	b, err := decodeDocumentAt(f, &doc, path)
 	if err != nil {
-		return nil, source, err
+		return nil, source, fmt.Errorf("%s: %w", path, err)
 	}
 	if err = adaptEnvironmentLayout(&doc); err != nil {
-		return nil, source, err
-	}
-	if doc.Version != nil && *doc.Version != 1 {
-		return nil, source, fmt.Errorf("unsupported environment version %d: omit version or use legacy version 1", *doc.Version)
+		return nil, source, fmt.Errorf("%s: %w", path, err)
 	}
 	if doc.Environment == nil {
 		return nil, source, fmt.Errorf("environment file requires environment")
 	}
-	source = report.NewSource(real, b)
+	source = report.NewSource(path, b)
 	return &doc, source, nil
 }
 
@@ -81,6 +92,9 @@ func adaptEnvironmentLayout(doc *environmentFileDocument) error {
 		return nil
 	}
 	e := doc.Environment
+	if err := prepareInventory(doc); err != nil {
+		return err
+	}
 	doc.Hosts = e.Hosts
 	doc.Preparation = e.Preparation
 	if e.Clients != nil {
@@ -138,11 +152,32 @@ func adaptEnvironmentLayout(doc *environmentFileDocument) error {
 			nodeNames = append(nodeNames, id)
 		}
 		slices.Sort(nodeNames)
+		if pool.Order != nil {
+			// Generated v3 IDs are numeric by position. After 99, lexical
+			// order would put 100 before 11. Worker snapshots carry this
+			// order explicitly when needed, with no extra resource claims.
+			if !doc.v3() {
+				ordered := slices.Clone(pool.Order)
+				slices.Sort(ordered)
+				if doc.Version != nil || len(e.Hosts) > 0 || !slices.Equal(nodeNames, ordered) {
+					return fmt.Errorf("pool %s: node_order must exactly cover local worker nodes", name)
+				}
+			}
+			nodeNames = pool.Order
+		}
 		doc.CachePools[name] = cachePoolDocument{Nodes: nodeNames, GroupPrefix: pool.GroupPrefix, ClusterID: pool.ClusterID, DingoBinary: pool.DingoBinary}
 	}
 	return nil
 }
 func bindEnvironment(doc *document, env *environmentFileDocument) error {
+	if doc.ClientPlacement != "" && doc.ClientPlacement != "same-host" {
+		return fmt.Errorf("invalid client_placement %q", doc.ClientPlacement)
+	}
+	if env.Environment.common {
+		if err := bindInventory(doc, env); err != nil {
+			return err
+		}
+	}
 	if err := resolveHosts(env); err != nil {
 		return err
 	}
@@ -162,6 +197,9 @@ func bindEnvironment(doc *document, env *environmentFileDocument) error {
 			}
 			key := role
 			b, ok := env.Clients[key]
+			if mode == "attached" && env.Environment.common {
+				b, ok = env.attached[key]
+			}
 			if !ok {
 				return fmt.Errorf("group %s client %s: environment client instance not found", name, role)
 			}
@@ -226,6 +264,9 @@ func bindEnvironment(doc *document, env *environmentFileDocument) error {
 				}
 			}
 			g.Clients[role] = c
+		}
+		if doc.ClientPlacement == "same-host" && hasDifferentHosts(g.Clients) {
+			return fmt.Errorf("group %s requires same-host clients", name)
 		}
 		doc.Groups[name] = g
 	}
@@ -313,6 +354,11 @@ func validateDocument(doc document, path string) (environment.Config, error) {
 			continue
 		}
 		if mode == "attached" {
+			if env.common {
+				env.ClientBinary, env.WorkRoot, env.RemoteHelper = "", "", ""
+				env.MDS = nil
+				sub.CacheNodes, sub.CachePools = nil, nil
+			}
 			sub.Profiles = nil
 			sub.ProfileFiles = nil
 			if !hasExplicitCacheResources(sub) {
@@ -386,10 +432,11 @@ type SessionListing struct {
 }
 
 type Listing struct {
-	ConfigVersion int                         `json:"-"`
-	Selections    map[string][]SessionListing `json:"selections,omitempty"`
-	Groups        map[string][]string         `json:"groups"`
-	Suites        map[string][]string         `json:"suites"`
+	ConfigVersion   int                         `json:"-"`
+	ClientPlacement string                      `json:"-"`
+	Selections      map[string][]SessionListing `json:"selections,omitempty"`
+	Groups          map[string][]string         `json:"groups"`
+	Suites          map[string][]string         `json:"suites"`
 }
 
 func ListFile(path string) (Listing, error) {
@@ -404,6 +451,7 @@ func ListFile(path string) (Listing, error) {
 		return out, err
 	}
 	out.ConfigVersion = doc.Version
+	out.ClientPlacement = doc.ClientPlacement
 	if doc.setupNames != nil {
 		out.ConfigVersion = 4
 	}
