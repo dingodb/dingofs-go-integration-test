@@ -1,5 +1,5 @@
-# 单端缓存。integration 覆盖 11 种常规组合，local-remote-cache 单独核验本地与远程的命中路径。
-# 专项会清理自管客户端的本地读缓存，需要独立缓存目录和可用的客户端管理接口。
+# integration 覆盖 11 种单端组合。cache-refresh 验证双端两代内容和实际读取路径。
+# local-remote-cache 会清理自管客户端的本地读缓存，需要独立缓存目录和客户端管理接口。
 version: 4
 profile_files:
 - ../../../profiles/clients/local.yaml
@@ -9,7 +9,44 @@ environment_profiles:
     clients:
       client1: {profile: local-and-remote-cache}
 
+  dual.local-read.stage-on:
+    clients:
+      client1: {profile: local-read-cache}
+      client2: {profile: local-read-cache}
+  dual.local-writeback.all-suffixes:
+    clients:
+      client1: {profile: local-writeback}
+      client2: {profile: local-writeback}
+  dual.shared-remote.fill-on-write:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fill-on-write}
+  dual.layered-cache:
+    clients:
+      client1: {profile: local-and-remote-cache}
+      client2: {profile: local-and-remote-cache}
+
 suites:
+  cache-refresh:
+    run: {timeout: 30m, jobs: 1, group_jobs: 1}
+    coverage_rules:
+      - profiles: [dual.local-read.stage-on]
+        cases:
+          - cache.refresh_local_overwrite
+          - cache.refresh_local_recreate
+      - profiles: [dual.local-writeback.all-suffixes]
+        cases:
+          - cache.refresh_writeback_shorten
+          - cache.refresh_writeback_replace
+      - profiles: [dual.shared-remote.fill-on-write]
+        cases:
+          - cache.refresh_remote_shorten
+          - cache.refresh_remote_replace
+      - profiles: [dual.layered-cache]
+        cases:
+          - cache.refresh_layered_recreate
+          - cache.refresh_layered_replace
+
   integration:
     run: {group_jobs: 2}
     environment_profiles_file: ../../../profiles/topologies/single-client.yaml

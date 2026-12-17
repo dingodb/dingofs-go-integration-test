@@ -1,0 +1,111 @@
+# 40 环境旧路径、覆盖重开及 tar 时间问题的对照试验。每组只切换读端的一个元数据参数。
+# 每轮新建挂载，仅调整本次启动参数。串行保留同一批次顺序和正式的 10 秒终态契约。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+
+# 与所引用的 no-cache、shared-remote-fill-on-write、no-cache-stage-off 基线逐项对照。
+profiles:
+  plain-entry-zero:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+    fuse_entry_cache_timeout_s: 0
+  plain-dentry-zero:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+    vfs_meta_dentry_cache_ttl_s: 0
+  remote-entry-zero:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: true
+    vfs_data_writeback: false
+    fuse_entry_cache_timeout_s: 0
+  remote-dentry-zero:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group_ref: shared
+    fill_group_cache: true
+    vfs_data_writeback: false
+    vfs_meta_dentry_cache_ttl_s: 0
+  plain-attr-zero:
+    cache_store: none
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+    fuse_attr_cache_timeout_s: 0
+  plain-inode-zero:
+    cache_store: none
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+    vfs_meta_inode_attr_ttl_s: 0
+
+environment_profiles:
+  dual.no-cache.stage-on:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: no-cache}
+  dual.no-cache.on-entry-zero:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: plain-entry-zero}
+  dual.no-cache.on-dentry-zero:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: plain-dentry-zero}
+  dual.shared-remote.fill-on-write:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fill-on-write}
+  dual.shared-remote.fill-entry-zero:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: remote-entry-zero}
+  dual.shared-remote.fill-dentry-zero:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: remote-dentry-zero}
+  dual.no-cache.stage-off:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: no-cache-stage-off}
+  dual.no-cache.off-attr-zero:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: plain-attr-zero}
+  dual.no-cache.off-inode-zero:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: plain-inode-zero}
+
+suites:
+  diagnostics:
+    coverage_rules:
+      - profiles: [dual.no-cache.stage-on, dual.no-cache.on-entry-zero, dual.no-cache.on-dentry-zero]
+        cases: [meta.rename_recreate_old_visibility, meta.batch_namespace_visibility, meta.directory_tree_rename_visibility]
+      - profiles: [dual.shared-remote.fill-on-write, dual.shared-remote.fill-entry-zero, dual.shared-remote.fill-dentry-zero]
+        cases: [meta.directory_tree_rename_visibility]
+      - profiles: [dual.no-cache.stage-off, dual.no-cache.off-attr-zero, dual.no-cache.off-inode-zero]
+        cases: [data.write_during_read_consistency, metadata.tar_backup_restore]
+
+run:
+  timeout: 45m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

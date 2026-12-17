@@ -1,0 +1,27 @@
+version: 2
+id: data.overlap_serial
+name: 重叠定位写整段来源与三端复查
+description: 重叠定位写整段来源与三端复查。三端重新打开并核对完整文件。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 八份 8192 字节基线。
+  checks:
+  - id: baseline
+    expect: 第二端预读正确。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: 并发写 4096 字节，重叠 2048 字节。
+  checks:
+  - id: mutation
+    expect: 请求有重叠，重叠段只来自一个写者，第一端全量复读正确。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 三端重新打开并核对完整文件。
+  checks:
+  - id: participant
+    expect: 参与端及第一端复查一致。
+  - id: observer
+    expect: 第三端完整读取一致。

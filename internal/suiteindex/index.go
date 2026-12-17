@@ -42,6 +42,9 @@ func (s Suite) Label() string {
 
 // MatchesDomain also accepts current and historical file stems.
 func (s Suite) MatchesDomain(name string) bool {
+	if name == "filesystem" {
+		return s.Domain == name
+	}
 	if name == "" || name == s.Domain || path.Base(s.Config) == name+".yaml" {
 		return true
 	}

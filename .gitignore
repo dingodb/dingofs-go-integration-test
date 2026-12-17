@@ -14,3 +14,5 @@ __pycache__/
 /docs/**/*-results/
 /docs/**/results/
 /docs/.archive/
+# Keep retired private inventories out of version control.
+/configs/environments/devtest/*.yaml

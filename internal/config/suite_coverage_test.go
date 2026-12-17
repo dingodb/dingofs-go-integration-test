@@ -377,3 +377,16 @@ func containsAllIDs(ids, required []string) bool {
 	}
 	return true
 }
+
+func TestReferenceEnvironmentSurvivesSuiteMove(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "renamed.yaml")
+	if err := os.WriteFile(p, []byte("reference_environment: 16-tikv.yaml\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := FormalSuiteEnvironment(p); got != "configs/environments/16-tikv.yaml" {
+		t.Fatal(got)
+	}
+	if validReferenceEnvironment("../private.yaml") {
+		t.Fatal("path escapes inventory directory")
+	}
+}

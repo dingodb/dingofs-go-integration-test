@@ -180,6 +180,9 @@ func RenderMarkdown(r Report) string {
 	}
 	for _, c := range r.Cases {
 		fmt.Fprintf(&b, "## %s — %s\n\n结果：%s；Group：%s；Instance：%s；耗时：%s；已验证字节：%d。\n\n", md(c.ID), md(c.CaseName), md(string(c.Status)), md(c.GroupID), md(c.InstanceID), c.RunDuration, c.VerifiedBytes)
+		if c.BusinessModule != "" {
+			fmt.Fprintf(&b, "业务归属　%s / %s\n\n", md(c.BusinessDomain), md(c.BusinessModule))
+		}
 		if c.EnvironmentProfile != "" {
 			fmt.Fprintf(&b, "Suite %s · 环境 Profile %s\n\n", md(c.Suite), md(c.EnvironmentProfile))
 		}

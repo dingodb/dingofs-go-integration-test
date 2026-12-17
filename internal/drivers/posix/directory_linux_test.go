@@ -1,9 +1,11 @@
 package posix
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 	"testing"
 )
 
@@ -112,6 +114,32 @@ func TestDirectoryMutationSafety(t *testing.T) {
 	}
 	if err = w.Rename("old-tree", "new"); err == nil {
 		t.Fatal("replaced subtree renamed")
+	}
+}
+
+func TestProbeExclusiveRequiresOriginalOwnedFile(t *testing.T) {
+	w, base := directoryFixture(t)
+	const path = "old-tree/root.bin"
+	if err := w.ProbeExclusive(path); !errors.Is(err, syscall.EEXIST) {
+		t.Fatalf("owned entry: %v", err)
+	}
+	// Keep the original inode allocated so it cannot be reused by the new file.
+	if err := os.Rename(filepath.Join(base, path), filepath.Join(base, "unowned")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, path), []byte("different"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{path, "unowned", "missing", "old-tree", "../escape"} {
+		if err := w.ProbeExclusive(name); err == nil || errors.Is(err, syscall.EEXIST) {
+			t.Errorf("probe must reject %q before creating: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(base, "missing")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("missing path changed: %v", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(base, path)); err != nil || string(b) != "different" {
+		t.Fatalf("replacement changed: %q %v", b, err)
 	}
 }
 

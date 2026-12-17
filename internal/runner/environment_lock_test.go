@@ -49,3 +49,44 @@ func TestUnsafeResourceStateBlocksRelease(t *testing.T) {
 		t.Fatal("isolated retained data unnecessarily blocks environment")
 	}
 }
+
+func TestDevelopmentPairFencesBothSitesAndRollsBack(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	a := envlock.Spec{ID: "a", Directory: dir, WaitTimeout: "0s"}
+	b := envlock.Spec{ID: "b", Directory: dir, WaitTimeout: "0s"}
+	owner := envlock.Owner{RunID: "pair"}
+	hold, err := envlock.Acquire(ctx, b, envlock.Owner{RunID: "other"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := acquirePair(ctx, b, a, owner, nil); !errors.Is(err, envlock.ErrBusy) {
+		t.Fatal(err)
+	}
+	if s, err := envlock.Status(a); err != nil || s.Held {
+		t.Fatal(err, s.Status)
+	}
+	if err := hold.Close(true, ""); err != nil {
+		t.Fatal(err)
+	}
+	pair, err := acquirePair(ctx, b, a, owner, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pair.State.EnvironmentID != "b" {
+		t.Fatal("wrong primary lease")
+	}
+	for _, site := range []envlock.Spec{a, b} {
+		if _, err := envlock.Acquire(ctx, site, envlock.Owner{RunID: "other"}, nil); !errors.Is(err, envlock.ErrBusy) {
+			t.Fatal(site.ID, err)
+		}
+	}
+	if err := pair.Close(true, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, site := range []envlock.Spec{a, b} {
+		if s, err := envlock.Status(site); err != nil || s.Held || s.Status != "ready" {
+			t.Fatal(err, s.Status)
+		}
+	}
+}

@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 
+from case_matrix import case_matrix
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,12 +23,17 @@ def run(*args, capture=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="new directory for the reviewed plans")
+    parser.add_argument("--write-case-matrix", action="store_true", help="更新 Case × Profile 计划表")
     args = parser.parse_args()
     run(sys.executable, "-m", "unittest", "discover", "-s", "tools",
         "-p", "test_analyze*.py")
+    run(sys.executable, "-m", "unittest", "discover", "-s", "tools",
+        "-p", "test_check_dev*.py")
     go = shutil.which("go") or ROOT / ".tools/go1.24.13/bin/go"
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
-        "^Test(SharedConfigsHaveNoInlineSSHPasswords|OneSharedInventoryPerCluster|SharedRoutePlans|"
+        "^Test(BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
+        "DevDiagnosis.*|DevInspectAndCompatibleCases|RetryMultipleProfilesAndComponents|"
+        "CheckedInProjections|CaseProfiles|SharedConfigsHaveNoInlineSSHPasswords|OneSharedInventoryPerCluster|SharedRoutePlans|"
         "WorkerProjectionIsLocalAndRestricted|SharedInventoryChecksUnselectedResources|"
         "InventoryOwnershipAndPlacement|SharedInventoryNeverRunsDiskFixtureOnController|RunSequenceSharedEnvironment|"
         "WorkerRoundTripAndDroppedResponse|"
@@ -53,6 +60,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="dingofs-quality-") as temp:
         binary = Path(temp) / "runner"
         run(go, "build", "-buildvcs=false", "-o", binary, "./cmd/dingofs-test-runner")
+        run(sys.executable, "tools/check_scenario_design.py", "--runner", binary)
+        run(sys.executable, "tools/check_dev_modules.py", "--runner", binary)
         for inventory in ("16-tikv", "40-dingostore"):
             run(binary, "validate", "--environment", f"configs/environments/{inventory}.yaml")
         run(binary, "validate", "--run-file", "configs/runs/16-tikv-regression.yaml", capture=True)
@@ -62,6 +71,10 @@ def main():
             reports[name] = json.loads(run(
                 binary, "plan", "--dry-run", "--run-file", f"configs/runs/{name}.yaml",
                 "--environment", "configs/environments/40-dingostore.yaml", *flags, capture=True))
+        reports["core-matrix"] = json.loads(run(
+            binary, "plan", "--dry-run", "--strict-coverage",
+            "--config", "configs/suites/managed/client/core-matrix.yaml", "--suite", "core-matrix",
+            "--environment", "configs/environments/40-dingostore.yaml", capture=True))
     full, required = reports["full"], reports["release"]
     scope = required["release"]
     if (full["matrix_sha256"] != required["matrix_sha256"] or
@@ -80,6 +93,12 @@ def main():
             or faults["tasks"] != 7 or faults["unsupported"] or faults["startup_retries"]
             or not all(b.get("requires_process_fault") for b in faults["batches"])):
         raise SystemExit("process fault plan differs from the reviewed full regression batches")
+    matrix = case_matrix(full, reports["core-matrix"])
+    target = ROOT / "docs/generated/case-profile-matrix.csv"
+    if args.write_case_matrix:
+        target.write_bytes(matrix)
+    elif not target.exists() or target.read_bytes() != matrix:
+        raise SystemExit("Case × Profile 计划变化，请核对后用 --write-case-matrix 更新")
     if args.output:
         args.output.mkdir(mode=0o700, parents=True, exist_ok=False)
         for name, data in reports.items():

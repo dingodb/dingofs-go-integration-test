@@ -278,3 +278,39 @@ func (r *Root) cleanOwnedDirectories() error {
 	}
 	return errors.Join(errs...)
 }
+
+// ProbeExclusive exercises O_EXCL on an existing file owned by this actor.
+// Normal OpenFile on an owned name would truncate it instead.
+func (r *Root) ProbeExclusive(path string) error {
+	parent, leaf, err := r.boundPath(path, true)
+	if err != nil {
+		return err
+	}
+	defer parent.Close()
+	old, owned := r.owned[path]
+	current, err := parent.Lstat(leaf)
+	if err != nil || !owned || !current.Mode().IsRegular() || !os.SameFile(old, current) {
+		return fmt.Errorf("exclusive probe requires an unchanged owned file: %s", path)
+	}
+	f, err := parent.OpenFile(leaf, os.O_CREATE|os.O_WRONLY|os.O_EXCL|syscall.O_NOFOLLOW, r.fileMode)
+	if err != nil {
+		return err
+	}
+	// Creation succeeded unexpectedly. Preserve the namespace for diagnosis.
+	r.unsafeMutation = true
+	return f.Close()
+}
+
+// NameLimit reads the mounted filesystem's limit in bytes for one component.
+func (r *Root) NameLimit() (int64, error) {
+	f, err := r.root.Open(".")
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	var st syscall.Statfs_t
+	if err = syscall.Fstatfs(int(f.Fd()), &st); err != nil {
+		return 0, err
+	}
+	return int64(st.Namelen), nil
+}

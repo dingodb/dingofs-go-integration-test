@@ -12,8 +12,12 @@ import (
 )
 
 const (
-	shared40 = "../../configs/environments/40-dingostore.yaml"
-	shared16 = "../../configs/environments/16-tikv.yaml"
+	shared40      = "../../configs/environments/40-dingostore.yaml"
+	shared16      = "../../configs/environments/16-tikv.yaml"
+	minio16FS     = "dingofs-devtest16-minio"
+	minio16Mount  = "/home/sunjj/dingofs-tikv-minio"
+	minio16Config = "/home/sunjj/.local/share/dingofs-devtest/minio16/client.conf"
+	minio16Port   = 10862
 )
 
 func TestOneSharedInventoryPerCluster(t *testing.T) {
@@ -48,7 +52,7 @@ func TestOneSharedInventoryPerCluster(t *testing.T) {
 
 func TestInventoryOwnershipAndPlacement(t *testing.T) {
 	const root = "../../configs/suites/"
-	attached, err := LoadSelectionEnvironmentFile(root+"attached/16-tikv.yaml", "", "integration", shared16)
+	attached, err := LoadSelectionEnvironmentFile(root+"attached/filesystem.yaml", "", "integration", shared16)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,11 +60,11 @@ func TestInventoryOwnershipAndPlacement(t *testing.T) {
 		t.Fatal("borrowed mounts gained cache resources")
 	}
 	for _, g := range attached.Groups {
-		if g.Mode != "attached" || g.DingoBinary != "" || g.ClientBinary != "" || g.FilesystemLifecycle != nil || g.ExpectedMountSource != "DingoFS:dingofs-main-auto" || g.ExpectedMountRoot != "/" {
+		if g.Mode != "attached" || g.DingoBinary != "" || g.ClientBinary != "" || g.FilesystemLifecycle != nil || g.ExpectedMountSource != "DingoFS:"+minio16FS || g.ExpectedMountRoot != "/" {
 			t.Fatal("mount identity or ownership changed")
 		}
 		for _, c := range g.Clients {
-			if c.Mount == "" || c.ConfigFile == "" || c.CacheMetricsPort != 10062 || c.Role == "client2" && c.HostName != "node17" {
+			if c.Mount != minio16Mount || c.ConfigFile != minio16Config || c.CacheMetricsPort != minio16Port || c.Role == "client2" && c.HostName != "node17" {
 				t.Fatal("attached endpoint mismatch")
 			}
 		}
@@ -73,10 +77,13 @@ func TestInventoryOwnershipAndPlacement(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if tc.env == shared16 && cfg.EnvironmentLock != attached.EnvironmentLock {
+		if tc.env == shared16 && !reflect.DeepEqual(cfg.EnvironmentLock, attached.EnvironmentLock) {
 			t.Fatal("16 lost shared lock")
 		}
 		for _, g := range cfg.Groups {
+			if tc.env == shared16 && len(g.Clients) > 0 && (g.Filesystem != minio16FS || g.FilesystemLifecycle == nil || g.FilesystemLifecycle.Mode != "existing") {
+				t.Fatalf("%s must use the dedicated MinIO filesystem", g.ID)
+			}
 			for _, c := range g.Clients {
 				if g.Mode != "managed" || c.HostName != tc.host || c.Host == "" || c.Mount != "" || c.ConfigFile != "" || c.CacheMetricsPort != 0 {
 					t.Fatalf("%s: incorrect role binding", g.ID)

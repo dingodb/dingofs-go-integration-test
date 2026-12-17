@@ -159,6 +159,9 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 			spec.CacheAPIPort = binding.DummyServerPort
 		}
 		spec.ExpectedIdentity = &client.Identity
+		if testCase.ID == "fs.rename_nonempty_integrity" {
+			spec.MetadataCase = testCase.ID
+		}
 		var events []executor.Event
 		if testCase.Execution.JointMode != "" {
 			result, events, cleanupErr = runJointNormalCase(ctx, helper, remoteEndpoint(g, binding), spec, testCase, seed, session, client)

@@ -5,6 +5,7 @@ import (
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/drivers/posix"
 	"fmt"
+	"go.yaml.in/yaml/v3"
 	"os"
 	"path/filepath"
 	"sort"
@@ -15,8 +16,17 @@ import (
 // repository coverage inventory and export an acceptance batch.
 func FormalSuiteEnvironment(source string) string {
 	name := "40-dingostore.yaml"
-	if strings.Contains(filepath.ToSlash(source), "/attached/") || filepath.Base(source) == "16-tikv.yaml" {
+	// Historical exports can refer to a path relative to a different checkout.
+	if filepath.Base(source) == "16-tikv.yaml" {
 		name = "16-tikv.yaml"
+	}
+	if b, err := os.ReadFile(source); err == nil {
+		var header struct {
+			Reference string `yaml:"reference_environment"`
+		}
+		if yaml.Unmarshal(b, &header) == nil && validReferenceEnvironment(header.Reference) {
+			name = header.Reference
+		}
 	}
 	return filepath.ToSlash(filepath.Join("configs", "environments", name))
 }
@@ -228,4 +238,8 @@ func UpdateSuiteCoverageMarkdown(root, path string, check bool) error {
 		return err
 	}
 	return os.WriteFile(path, want, 0644)
+}
+
+func validReferenceEnvironment(name string) bool {
+	return profileNamePattern.MatchString(name) && strings.HasSuffix(name, ".yaml")
 }

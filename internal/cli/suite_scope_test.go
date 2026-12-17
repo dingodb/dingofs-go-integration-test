@@ -19,7 +19,7 @@ func TestAttachedIntegrationBindsOnlyMatchingClients(t *testing.T) {
 `), 0600); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"plan", "--dry-run", "--config", "../../configs/suites/attached/16-tikv.yaml", "--suite", "integration", "--environment", env}
+	args := []string{"plan", "--dry-run", "--config", "../../configs/suites/attached/filesystem.yaml", "--suite", "integration", "--environment", env}
 	for _, tc := range []struct {
 		filter []string
 		count  int

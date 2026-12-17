@@ -5,19 +5,22 @@ import "fmt"
 type JointMode string
 
 const (
-	JointLayeredCTO JointMode = "layered-fill-cto"
-	JointFillCTO    JointMode = "fill-cto"
-	JointLazyCTO    JointMode = "lazy-cto"
-	JointWriteback  JointMode = "remote-writeback"
+	JointLocalCTO       JointMode = "local-read-cto"
+	JointLocalWriteback JointMode = "local-read-writeback"
+	JointLayeredCTO     JointMode = "layered-fill-cto"
+	JointFillCTO        JointMode = "fill-cto"
+	JointLazyCTO        JointMode = "lazy-cto"
+	JointWriteback      JointMode = "remote-writeback"
 )
 
 type JointPhase string
 
 const (
-	JointWrite     JointPhase = "write"
-	JointLocalRead JointPhase = "local-read"
-	JointRead      JointPhase = "read"
-	JointHitRead   JointPhase = "hit-read"
+	JointWrite      JointPhase = "write"
+	JointOriginRead JointPhase = "origin-read"
+	JointLocalRead  JointPhase = "local-read"
+	JointRead       JointPhase = "read"
+	JointHitRead    JointPhase = "hit-read"
 )
 
 type JointSnapshot struct {
@@ -55,7 +58,7 @@ func ParseJointSnapshot(raw []byte, epoch string) (JointSnapshot, error) {
 // not imply a server disk hit; only JointHitRead requires client-visible hits.
 func EvaluateJointPhase(mode JointMode, phase JointPhase, before, after JointSnapshot) JointPhaseEvidence {
 	e := JointPhaseEvidence{Mode: mode, Phase: phase, Status: Inconclusive, Before: before, After: after}
-	if mode != JointLayeredCTO && mode != JointFillCTO && mode != JointLazyCTO && mode != JointWriteback {
+	if mode != JointLocalCTO && mode != JointLocalWriteback && mode != JointLayeredCTO && mode != JointFillCTO && mode != JointLazyCTO && mode != JointWriteback {
 		e.Reason = "unknown joint mode"
 		return e
 	}
@@ -80,6 +83,8 @@ func EvaluateJointPhase(mode JointMode, phase JointPhase, before, after JointSna
 	case JointWrite:
 		valid = w.StageBytes == 0 && w.CacheBytes == 0
 		switch mode {
+		case JointLocalWriteback:
+			valid = w.StageBytes > 0 && w.RemoteCacheBytes == 0 && w.RemotePutBytes == 0
 		case JointLayeredCTO, JointFillCTO:
 			valid = valid && o.PutBytes > 0 && w.RemoteCacheBytes > 0 && w.RemotePutBytes == 0
 		case JointLazyCTO:
@@ -87,8 +92,10 @@ func EvaluateJointPhase(mode JointMode, phase JointPhase, before, after JointSna
 		case JointWriteback:
 			valid = valid && w.RemotePutBytes > 0
 		}
+	case JointOriginRead:
+		valid = (mode == JointLocalCTO || mode == JointLocalWriteback) && o.GetBytes > 0 && r.LocalBytes == 0 && r.RemoteBytes == 0
 	case JointLocalRead:
-		valid = mode == JointLayeredCTO && r.LocalBytes > 0 && r.RemoteBytes == 0 && o.GetBytes == 0
+		valid = (mode == JointLayeredCTO || mode == JointLocalCTO || mode == JointLocalWriteback) && r.LocalBytes > 0 && r.RemoteBytes == 0 && o.GetBytes == 0
 	case JointRead, JointHitRead:
 		valid = r.RemoteBytes > 0 && r.LocalBytes == 0 && o.GetBytes == 0
 		if phase == JointHitRead {

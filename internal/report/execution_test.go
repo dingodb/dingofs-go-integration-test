@@ -82,6 +82,11 @@ func TestRunSnapshotRedaction(t *testing.T) {
 	dir := t.TempDir()
 	src := NewSource("../suite.yaml", []byte(`# do-not-copy
 version: 4
+minio:
+  s3:
+    s3_ak: do-not-copy
+    s3_sk: do-not-copy
+    credentials_file: do-not-copy
 clients:
   client1:
     ssh_password: do-not-copy

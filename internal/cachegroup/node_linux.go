@@ -153,6 +153,10 @@ func durableJSON(path string, value any) error {
 }
 func processIdentity(pid int) (string, string, error) {
 	b, e := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	// The process may exit between procfs open and read.
+	if errors.Is(e, syscall.ESRCH) {
+		return "", "", os.ErrNotExist
+	}
 	if e != nil {
 		return "", "", e
 	}
@@ -485,6 +489,11 @@ func probeNode(ctx context.Context, r NodeResource, mds []string) (NodeResource,
 		return r, e
 	}
 	r.BaseConfig = base
+	if r.Node.BinarySHA256 != "" {
+		if err := executor.VerifyBuild(r.Node.Binary, r.Node.BinarySHA256); err != nil {
+			return r, err
+		}
+	}
 	tmpl, e := binaryOutput(ctx, r.Node.Binary, "--tmpl")
 	if e != nil {
 		return r, e
@@ -918,6 +927,11 @@ func (l *localNode) start(ctx context.Context) (NodeResource, error) {
 		return l.resource, e
 	}
 	defer log.Close()
+	if n := l.resource.Node; n.BinarySHA256 != "" {
+		if err := executor.VerifyBuild(n.Binary, n.BinarySHA256); err != nil {
+			return l.resource, err
+		}
+	}
 	cmd := exec.Command(l.resource.Node.Binary, "--conf", l.resource.ConfigPath, "--daemonize=false")
 	cmd.Stdout = log
 	cmd.Stderr = log
@@ -946,6 +960,18 @@ func (l *localNode) start(ctx context.Context) (NodeResource, error) {
 		cmd.Process.Kill()
 		return l.resource, e
 	}
+	if n := l.resource.Node; n.RuntimeSHA256 != "" {
+		proof, err := executor.ConfirmLaunch(cmd.Process.Pid, l.resource.StartToken, n.Binary, n.RuntimeSHA256, cmd.Args[1:])
+		if err == nil {
+			proof.Console = log.Name()
+			proof.Observed, err = l.observeDevFlags(ctx)
+		}
+		l.resource.Launches = append(l.resource.Launches, proof)
+		if err != nil {
+			cmd.Process.Kill()
+			return l.resource, err
+		}
+	}
 	if e = l.save(); e != nil {
 		cmd.Process.Kill()
 		return l.resource, e
@@ -954,6 +980,15 @@ func (l *localNode) start(ctx context.Context) (NodeResource, error) {
 	return l.resource, nil
 }
 func (l *localNode) stop(ctx context.Context, sig syscall.Signal) error {
+	if n := len(l.resource.Launches); n > 0 && l.cmd != nil && l.done != nil {
+		defer func() {
+			select {
+			case <-l.done:
+				l.resource.Launches[n-1].ObserveExit(l.cmd.ProcessState)
+			default:
+			}
+		}()
+	}
 	if e := l.checkProcess(); errors.Is(e, os.ErrNotExist) {
 		return nil
 	} else if e != nil {

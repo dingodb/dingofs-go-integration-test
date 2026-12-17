@@ -17,11 +17,12 @@ import (
 )
 
 type Resource struct {
-	BinaryVersion                                                        string               `json:"binary_version,omitempty"`
-	CacheGroup                                                           string               `json:"cache_group,omitempty"`
-	ConfigFile                                                           *configfile.Snapshot `json:",omitempty"`
-	BaseConfig                                                           *configfile.Snapshot `json:",omitempty"`
-	ConfigOverrides                                                      []string             `json:",omitempty"`
+	Launch                                                               *executor.LaunchProof `json:"launch,omitempty"`
+	BinaryVersion                                                        string                `json:"binary_version,omitempty"`
+	CacheGroup                                                           string                `json:"cache_group,omitempty"`
+	ConfigFile                                                           *configfile.Snapshot  `json:",omitempty"`
+	BaseConfig                                                           *configfile.Snapshot  `json:",omitempty"`
+	ConfigOverrides                                                      []string              `json:",omitempty"`
 	Kind, ID, Role, Path, CacheDir, Host, HostID, StartToken, Executable string
 	PID                                                                  int
 	MountID                                                              uint64
@@ -266,6 +267,16 @@ func (s *Session) ClientConfigEvidence() []report.ClientConfigEvidence {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var configs []report.ClientConfigEvidence
+	type launchID struct {
+		pid   int
+		token string
+	}
+	ready := map[launchID]*executor.LaunchProof{}
+	for _, entry := range s.entries {
+		if p := entry.Resource.Launch; p != nil && p.Observed != nil {
+			ready[launchID{p.PID, p.Token}] = p
+		}
+	}
 	if s.spec.Mode != "managed" {
 		return configs
 	}
@@ -273,10 +284,13 @@ func (s *Session) ClientConfigEvidence() []report.ClientConfigEvidence {
 		switch entry.Action {
 		case "started", "case-started", "role-restart-started", "restart-started":
 			r := entry.Resource
+			if p := ready[launchID{r.PID, r.StartToken}]; p != nil {
+				r.Launch = p
+			}
 			if r.Owned && r.ConfigFile != nil && r.ConfigFile.Kind == "generated_config" {
 				configs = append(configs, report.ClientConfigEvidence{
 					GroupID: s.spec.ID, SlotID: s.spec.SlotID, SessionID: s.spec.SessionID,
-					Role: r.Role, Host: r.Host, Status: "generated", Version: r.BinaryVersion,
+					Launch: r.Launch, Role: r.Role, Host: r.Host, Status: "generated", Version: r.BinaryVersion,
 					BaseConfig: r.BaseConfig, Snapshot: r.ConfigFile, ConfigOverrides: r.ConfigOverrides,
 				})
 			}

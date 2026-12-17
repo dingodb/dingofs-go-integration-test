@@ -1,0 +1,41 @@
+version: 2
+id: meta.warm_tree_replacement
+name: 已预热目录树的同名替换
+description: 读端预读 48 个文件。写端先移走旧树再改名发布新树，第二次改名满 10 秒后读端独立核对两棵树。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: warm
+  operation: 准备两代同名文件并预热旧树
+  description: 读端对照第一代的所有文件，保留实际访问证据。
+  checks:
+  - id: warm/names
+    expect: 两层目录的名称集合及次数精确匹配。
+  - id: warm/files
+    expect: 每个文件的类型、大小和内容均匹配独立计划。
+  - id: warm/bytes
+    expect: 按文件名排序后拼接的完整字节匹配预期。
+- id: publish
+  operation: 移走旧树并替换为新版
+  description: 两次改名期间允许出现空档。
+  checks:
+  - id: replaced
+    expect: 两次改名均成功。
+- id: verify
+  operation: 对照新旧两棵树的完整内容
+  description: 从第二次改名成功计时，满 10 秒后核验两个根。
+  checks:
+  - id: parent
+    expect: 父目录只有 current 和 previous。
+  - id: current/names
+    expect: 两层目录的名称集合及次数精确匹配。
+  - id: current/files
+    expect: 每个文件的类型、大小和内容均匹配独立计划。
+  - id: current/bytes
+    expect: 按文件名排序后拼接的完整字节匹配预期。
+  - id: previous/names
+    expect: 两层目录的名称集合及次数精确匹配。
+  - id: previous/files
+    expect: 每个文件的类型、大小和内容均匹配独立计划。
+  - id: previous/bytes
+    expect: 按文件名排序后拼接的完整字节匹配预期。

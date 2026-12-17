@@ -21,3 +21,22 @@ func TestContentIdentifiesFirstIncorrectByte(t *testing.T) {
 		t.Fatalf("mismatch detail=%q verified bytes=%d", got, r.VerifiedBytes)
 	}
 }
+
+func TestContentIdentifiesFirstMissingOrExtraByte(t *testing.T) {
+	for _, tc := range []struct{ want, got, detail string }{
+		{"abc", "ab", "offset=2 expected_byte=0x63 actual_byte=EOF"},
+		{"", "x", "offset=0 expected_byte=EOF actual_byte=0x78"},
+	} {
+		l, err := New(Spec{Required: []string{"content"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l.Content("content", []byte(tc.want), []byte(tc.got)) == nil {
+			t.Fatal("accepted length mismatch")
+		}
+		r := l.Finish()
+		if !strings.Contains(r.Checks[0].Detail, tc.detail) || r.VerifiedBytes != 0 {
+			t.Fatal(r.Checks)
+		}
+	}
+}

@@ -59,6 +59,13 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 	for _, role := range roles {
 		resource := resources[role]
 		spec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, ActorID: role, Mount: resource.Path, OutputDir: output, TestSubdir: g.TestSubdir, RequestTimeout: timeout, ExpectedMountID: resource.MountID, ExpectedIdentity: &resource.Identity, JoinExisting: role != "client1", CrossHost: crossHost, CrossHostDirectoryMode: g.CrossHostDirectoryMode, CrossHostFileMode: g.CrossHostFileMode}
+		if testCase.ID == "meta.rename_unlink_race" {
+			spec.MetadataCase = testCase.ID
+		}
+		switch testCase.ID {
+		case "meta.exclusive_create_race", "meta.warm_exclusive_create", "meta.mkdir_race", "meta.file_directory_race", "meta.parallel_create_unlink", "meta.parallel_rename":
+			spec.AllowSharedMutation = role == "client2"
+		}
 		spec.AllowWriterHandoff = testCase.ID == "data.writeback_stale_stage_no_replay" && role == "client3"
 		startSpecs[role] = spec
 		supervisor, err := executor.StartOnEndpoint(ctx, helper, remoteEndpoint(g, clients[role]), spec)

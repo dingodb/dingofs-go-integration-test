@@ -23,7 +23,7 @@ environment:
 ./bin/dingofs-test-runner run --config examples/dynamic-client-ports/suite.yaml --environment examples/dynamic-client-ports/environment.yaml --suite integration
 ```
 
-运行前替换示例资源，设置共享 `DINGOFS_ENV_LOCK_DIR`。这些命令不是现场验收结果。
+运行前替换示例资源并核对协调节点。这些命令不是现场验收结果。
 
 固定端口优先：环境客户端实例已有 `dummy_server_port` 时使用原值。attached 客户端不参与动态分配。混合模式文件中的范围仅作用于 managed 组。
 

@@ -176,7 +176,7 @@ func probeGroupClaims(ctx context.Context, tasks []groupTask, o Options, output 
 			if c.Spec.Mode != "attached" || !applicability.GroupRunnable(c.Spec) {
 				continue
 			}
-			identities, _, err := probeAttachedGroup(ctx, o.HelperPath, c.Spec, output, o.Timeout)
+			identities, _, err := probeAttachedGroup(ctx, o, c.Spec, output)
 			if err != nil {
 				return fmt.Errorf("group %s slot %s: %w", c.Spec.ID, c.Spec.SlotID, err)
 			}

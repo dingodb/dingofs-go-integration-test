@@ -1,0 +1,27 @@
+version: 2
+id: fs.directory_failure_integrity
+name: 目录操作失败后父子对象完整性
+description: 创建非空目录并记录父子属性，重复mkdir后复核。在同一目录上执行rmdir，再与最初快照比较。
+category: filesystem-function
+run_level: regression
+steps:
+- id: duplicate
+  operation: 重复创建已有目录
+  description: 创建非空目录并记录父子属性，重复mkdir后复核。
+  checks:
+  - id: duplicate/errno
+    expect: 重复创建返回EEXIST。
+  - id: duplicate/state
+    expect: 父子身份、权限、时间、链接数与目录集合保持。
+  - id: duplicate/content
+    expect: 原文件字节不变。
+- id: nonempty
+  operation: 删除非空目录并复核
+  description: 在同一目录上执行rmdir，再与最初快照比较。
+  checks:
+  - id: nonempty/errno
+    expect: 非空目录删除返回ENOTEMPTY。
+  - id: nonempty/state
+    expect: 父子身份、权限、时间、链接数与目录集合保持。
+  - id: nonempty/content
+    expect: 原文件字节不变。

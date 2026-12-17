@@ -92,11 +92,18 @@ func jointRecord(ctx context.Context, c *CaseContext, checkID string, mode cache
 	e := cachepath.EvaluateJointPhase(mode, phase, a, b)
 	if payloadBytes > 0 && e.Status == cachepath.Pass {
 		switch phase {
+		case cachepath.JointOriginRead:
+			if e.ObjectDelta.GetBytes < payloadBytes {
+				e.Status, e.Reason = cachepath.Fail, "object read shorter than payload"
+			}
 		case cachepath.JointWrite:
+			if mode == cachepath.JointLocalWriteback && e.WriteDelta.StageBytes < payloadBytes {
+				e.Status, e.Reason = cachepath.Fail, "local staging shorter than payload"
+			}
 			if mode == cachepath.JointWriteback && (e.WriteDelta.RemotePutBytes < payloadBytes || e.ObjectDelta.PutBytes != 0 || e.WriteDelta.RemoteCacheBytes != 0) {
 				e.Status, e.Reason = cachepath.Fail, "remote staging does not exclusively cover payload"
 			}
-		case cachepath.JointLocalRead, cachepath.JointRead:
+		case cachepath.JointLocalRead, cachepath.JointRead, cachepath.JointHitRead:
 			if e.ReadDelta.RemoteBytes+e.ReadDelta.LocalBytes < payloadBytes {
 				e.Status, e.Reason = cachepath.Fail, "measured read bytes do not cover payload"
 			}

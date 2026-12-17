@@ -12,7 +12,7 @@
 
 ## 只跑一个场景
 
-[scenario](scenario) 是一个 Python 3 示例，调用[已构建的 Runner](../README.md#构建与查看用例)。示例的 `plan` 只做离线预览。40 环境从[一致性套件](../configs/suites/managed/client/consistency.yaml)选取场景，16 环境从[已有挂载套件](../configs/suites/attached/16-tikv.yaml)选取场景。
+[scenario](scenario) 是一个 Python 3 示例，调用[已构建的 Runner](../README.md#构建与查看用例)。示例的 `plan` 只做离线预览。40 环境从[一致性套件](../configs/suites/managed/client/consistency.yaml)选取场景，16 环境从[已有挂载套件](../configs/suites/attached/filesystem.yaml)选取场景。
 
 ```bash
 # 同一用例在 40 环境有四种候选拓扑

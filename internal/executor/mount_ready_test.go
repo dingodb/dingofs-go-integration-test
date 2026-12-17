@@ -34,3 +34,23 @@ func TestInitialMountWaitIsBoundedAndOptIn(t *testing.T) {
 		}
 	}
 }
+
+func TestDevMountReadOnlyProbe(t *testing.T) {
+	probe := func(string, string) (Identity, error) { return Identity{FSType: "fuse.dingofs"}, nil }
+	spec := StartSpec{Mount: t.TempDir(), ProbeOnly: true, RequireWritable: true}
+	if _, err := probeInitialMount(t.Context(), spec, true, probe); err != nil {
+		t.Fatal(err)
+	}
+	spec.Mount = "/sys"
+	var fs syscall.Statfs_t
+	if err := syscall.Statfs(spec.Mount, &fs); err != nil || fs.Flags&1 == 0 {
+		t.Skip("no read-only sysfs available")
+	}
+	if _, err := probeInitialMount(t.Context(), spec, true, probe); !errors.Is(err, syscall.EROFS) {
+		t.Fatalf("read-only writer accepted: %v", err)
+	}
+	spec.RequireWritable = false
+	if _, err := probeInitialMount(t.Context(), spec, true, probe); err != nil {
+		t.Fatalf("ordinary mount probe changed: %v", err)
+	}
+}

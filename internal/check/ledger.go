@@ -75,10 +75,17 @@ func (l *Ledger) Content(key string, expected, actual []byte) error {
 	i := FirstMismatch(expected, actual)
 	want, got := fmt.Sprint(len(expected)), fmt.Sprint(len(actual))
 	detail := fmt.Sprintf("content expected=%s actual=%s", want, got)
-	if i >= 0 && i < min(len(expected), len(actual)) {
-		detail += fmt.Sprintf(" offset=%d expected_byte=0x%02x actual_byte=0x%02x", i, expected[i], actual[i])
-		want = fmt.Sprintf("%d bytes, offset=%d byte=0x%02x", len(expected), i, expected[i])
-		got = fmt.Sprintf("%d bytes, offset=%d byte=0x%02x", len(actual), i, actual[i])
+	if i >= 0 {
+		byteAt := func(data []byte) string {
+			if i >= len(data) {
+				return "EOF"
+			}
+			return fmt.Sprintf("0x%02x", data[i])
+		}
+		expectedByte, actualByte := byteAt(expected), byteAt(actual)
+		detail += fmt.Sprintf(" offset=%d expected_byte=%s actual_byte=%s", i, expectedByte, actualByte)
+		want = fmt.Sprintf("%d bytes, offset=%d byte=%s", len(expected), i, expectedByte)
+		got = fmt.Sprintf("%d bytes, offset=%d byte=%s", len(actual), i, actualByte)
 	}
 	return l.record(key, i == -1, int64(len(expected)), detail, want, got)
 }

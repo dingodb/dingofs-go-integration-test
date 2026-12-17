@@ -1,0 +1,27 @@
+version: 2
+id: data.overlap_ranges
+name: 重叠区间并发定位写
+description: 八个文件各由两端在偏移0和2048并发同步写4096字节。独占区分别属于对应写端，重叠字节来自任一写端，尾部不变。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建8份8192字节基线，等待一致性窗口后由第二端逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: 八个文件各由两端在偏移0和2048并发同步写4096字节。
+  checks:
+  - id: mutation
+    expect: 独占区分别属于对应写端，重叠字节来自任一写端，尾部不变。至少一次请求区间重叠。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 等待一致性窗口后，第二端和第三端分别按名重新打开，读取到EOF并核对stat大小。
+  checks:
+  - id: participant
+    expect: 第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

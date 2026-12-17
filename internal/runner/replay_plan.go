@@ -12,8 +12,17 @@ import (
 // Construct an offline preview from parsed options. Never copy raw argv,
 // upgrades, grants or untrusted commands from an imported report.
 func replayPlan(o Options, r report.Report) []string {
-	if o.GroupName != "" || o.ResumeTasks != nil || !slices.ContainsFunc(r.Cases, report.CaseResult.NeedsDiagnosis) {
+	// A devtest inventory is projected in memory. An ordinary --failed-from
+	// command would resolve the original installed build instead.
+	if o.Development != nil || o.DevTarget != nil || o.GroupName != "" || o.ResumeTasks != nil || !slices.ContainsFunc(r.Cases, report.CaseResult.NeedsDiagnosis) {
 		return nil
+	}
+	// --case can only reproduce one ID. Never suggest a broader suite.
+	if len(o.BusinessCases) > 0 && o.CaseName == "" {
+		if len(o.BusinessCases) != 1 {
+			return nil
+		}
+		o.CaseName = o.BusinessCases[0]
 	}
 	args := []string{"plan", "--dry-run", "--failed-from", filepath.Join(r.Environment["output"], "report.json")}
 	add := func(flag, value string) {

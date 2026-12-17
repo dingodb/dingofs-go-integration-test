@@ -4,6 +4,7 @@ import (
 	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/environment"
+	"dingofs-test/internal/envlock"
 	"dingofs-test/internal/preparation"
 	"dingofs-test/internal/report"
 	"fmt"
@@ -38,7 +39,9 @@ type cacheLayoutDocument struct {
 	IsolatedPools  map[string]isolatedPoolDocument `yaml:"isolated_pools"`
 }
 type environmentFileDocument struct {
+	devPair     []DevMount
 	origin      *yaml.Node
+	minio       *minioV3
 	attached    map[string]clientDocument
 	Version     *int                 `yaml:"version"`
 	Environment *environmentDocument `yaml:"environment"`
@@ -53,6 +56,10 @@ type environmentFileDocument struct {
 }
 
 func readEnvironment(path string) (*environmentFileDocument, environment.ProfileSource, error) {
+	return readWithDefaults(path, nil)
+}
+
+func readWithDefaults(path string, dev *Development) (*environmentFileDocument, environment.ProfileSource, error) {
 	var source environment.ProfileSource
 	real, err := filepath.Abs(path)
 	if err != nil {
@@ -67,15 +74,24 @@ func readEnvironment(path string) (*environmentFileDocument, environment.Profile
 		return nil, source, err
 	}
 	defer f.Close()
-	return decodeEnvironment(f, real)
+	return decodeWithDevelopment(f, real, dev)
 }
 
 func decodeEnvironment(f io.Reader, path string) (*environmentFileDocument, environment.ProfileSource, error) {
+	return decodeWithDevelopment(f, path, nil)
+}
+
+func decodeWithDevelopment(f io.Reader, path string, dev *Development) (*environmentFileDocument, environment.ProfileSource, error) {
 	var doc environmentFileDocument
 	var source environment.ProfileSource
-	b, err := decodeDocumentAt(f, &doc, path)
+	b, err := decodeWithDefaults(f, &doc, path, dev)
 	if err != nil {
 		return nil, source, fmt.Errorf("%s: %w", path, err)
+	}
+	if dev != nil {
+		if err = dev.apply(&doc); err != nil {
+			return nil, source, err
+		}
 	}
 	if err = adaptEnvironmentLayout(&doc); err != nil {
 		return nil, source, fmt.Errorf("%s: %w", path, err)
@@ -525,4 +541,19 @@ func resolveHosts(env *environmentFileDocument) error {
 		env.Clients[id] = c
 	}
 	return nil
+}
+
+// EnvironmentAccess reads only the identity and lock policy from a validated
+// document. It does not resolve credentials or require a managed client.
+func EnvironmentAccess(path string) (envlock.Spec, error) {
+	f, _, err := readEnvironment(path)
+	if err != nil {
+		return envlock.Spec{}, err
+	}
+	var s envlock.Spec
+	if f.Environment.Lock != nil {
+		s = *f.Environment.Lock
+	}
+	s.ID = f.Environment.ID
+	return ResolveID(s), nil
 }

@@ -1,0 +1,33 @@
+version: 2
+id: data.manifest_first_read
+name: 深树遍历后的大清单首次读取
+description: 由独立计划生成 48 层主链、192 个非根目录和 3072 个文件。清单放在遍历范围外，两个读端各自在本地构建摘要后第一次读取清单。
+category: data-consistency
+run_level: regression
+steps:
+- id: create
+  operation: 按创建计划写入深树和独立清单
+  description: 按固定种子和路径生成预期内容及清单。
+  checks:
+  - id: entries-created
+    expect: 创建全部 3264 个条目并完整发布清单。
+- id: read
+  operation: 两读端各自遍历后首次打开清单
+  description: 发布满 10 秒后分别递归扫描和首读，两份结果均独立对照期望。
+  checks:
+  - id: client2/counts
+    expect: client2 的清单条目、目录数与文件数正确。
+  - id: client2/tree
+    expect: client2 的全部路径、类型、文件长度与内容组成的摘要符合计划。
+  - id: client2/length
+    expect: client2 的首次打开清单后读回的长度正确。
+  - id: client2/first
+    expect: client2 的首次读回清单所有字节精确匹配，含尾部。
+  - id: client3/counts
+    expect: client3 的清单条目、目录数与文件数正确。
+  - id: client3/tree
+    expect: client3 的全部路径、类型、文件长度与内容组成的摘要符合计划。
+  - id: client3/length
+    expect: client3 的首次打开清单后读回的长度正确。
+  - id: client3/first
+    expect: client3 的首次读回清单所有字节精确匹配，含尾部。

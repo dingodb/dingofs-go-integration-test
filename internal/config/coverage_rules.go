@@ -20,12 +20,16 @@ func selectCasesByProfile(suite, configs, defaultProfile *yaml.Node) (*suiteCove
 		return nil, fmt.Errorf("expected a suite mapping")
 	}
 	rules := mappingValue(suite, "coverage_rules")
+	byCase := mappingValue(suite, "case_profiles")
+	if byCase != nil && rules != nil {
+		return nil, fmt.Errorf("case_profiles cannot be combined with coverage_rules")
+	}
 	for i := 0; i < len(suite.Content); i += 2 {
 		switch key := suite.Content[i].Value; key {
-		case "coverage_rules", "environment_profiles_file", "run", "profile_order":
+		case "case_profiles", "coverage_rules", "environment_profiles_file", "run", "profile_order":
 		case "cases", "run_on_profiles", "coverage", "categories", "tags":
-			if rules != nil {
-				return nil, fmt.Errorf("coverage_rules cannot be combined with suite field %q", key)
+			if rules != nil || byCase != nil {
+				return nil, fmt.Errorf("coverage_rules or case_profiles cannot be combined with suite field %q", key)
 			}
 		default:
 			return nil, fmt.Errorf("unknown suite field %q; use coverage_rules for profile and case selections", key)
@@ -36,7 +40,27 @@ func selectCasesByProfile(suite, configs, defaultProfile *yaml.Node) (*suiteCove
 		required: map[string][]string{},
 		seen:     map[[2]string]bool{},
 	}
-	if rules == nil {
+	if byCase != nil {
+		// Walk the YAML nodes in declaration order, just like explicit rules.
+		if byCase.Kind != yaml.MappingNode || len(byCase.Content) == 0 {
+			return nil, fmt.Errorf("case_profiles must be a nonempty mapping")
+		}
+		seen := map[string]bool{}
+		for i := 0; i < len(byCase.Content); i += 2 {
+			id := byCase.Content[i]
+			if seen[id.Value] {
+				return nil, fmt.Errorf("duplicate case_profiles key %q", id.Value)
+			}
+			seen[id.Value] = true
+			names, err := profileNames(byCase.Content[i+1], configs)
+			if err != nil {
+				return nil, fmt.Errorf("case_profiles[%s] (line %d): %w", id.Value, id.Line, err)
+			}
+			if err := plan.addCases([]*yaml.Node{id}, profileSelection{names: names}, nil, configs); err != nil {
+				return nil, fmt.Errorf("case_profiles (line %d): %w", id.Line, err)
+			}
+		}
+	} else if rules == nil {
 		if err := plan.legacyCases(suite, configs, defaultProfile); err != nil {
 			return nil, err
 		}

@@ -4,7 +4,7 @@
 
 | 要配置什么 | 写在哪里 | 示例 |
 | --- | --- | --- |
-| 实际资源和访问方式 | 环境文件的 `environment` 下，包含环境 ID、锁目录、主机、客户端实例、文件系统及缓存资源 | [16 TiKV 双模式](../configs/environments/16-tikv.yaml) · [40 Managed](../configs/environments/40-dingostore.yaml) |
+| 实际资源和访问方式 | 环境文件的 `environment` 下，包含环境 ID、主机、客户端实例、文件系统及缓存资源 | [16 TiKV 双模式](../configs/environments/16-tikv.yaml) · [40 Managed](../configs/environments/40-dingostore.yaml) |
 | 客户端启动参数 | Managed Profile，内联于 `profiles` 或由 `profile_files` 导入 | [Profile 使用说明](../configs/profiles/README.md) |
 | 哪些角色执行哪些用例 | Suite 的 `coverage_rules` 用 `cases` 和 `profiles` 指定用例及环境组合，角色绑定在 `environment_profiles` 中 | [跨客户端一致性套件](../configs/suites/managed/client/consistency.yaml) |
 
@@ -14,11 +14,11 @@
 
 [公共环境维护说明](../configs/environments/README.md)列出了新版字段和专项入口。`validate --environment FILE` 独立检查 v2 和 v3 公共清单，包含未选中的主机、已有挂载、缓存池和绑定。指定 `--config` 后还会核对套件角色和资源需求。
 
-在线 `plan` 和 `run` 需要稳定的 `environment.id` 和 `environment.lock.directory`，缺省项分别取自 `DINGOFS_ENVIRONMENT_ID` 和 `DINGOFS_ENV_LOCK_DIR`。同一集群的 Attached、Managed 和不同拓扑共用环境锁。单控制机可使用固定本地目录，多控制机须共享支持跨主机 `flock` 的目录。[环境锁配置](environment-lock.md)
+在线任务根据稳定的环境 ID 选取固定协调节点。详见[环境使用状态与恢复](environment-lock.md)。
 
 ## 本机 Attached 开发自测
 
-将以下内容保存为个人环境文件，例如 `/home/your-user/dingofs-dev.yaml`。将挂载根、环境 ID 和锁目录改为现场值，确保执行账号能在挂载中创建测试目录。
+此示例使用旧版未登记的个人环境，需指定锁目录。16 和 40 可直接引用公共清单。将以下内容保存为个人环境文件，例如 `/home/your-user/dingofs-dev.yaml`。将挂载根、环境 ID 和锁目录改为现场值，确保执行账号能在挂载中创建测试目录。
 
 ```yaml
 environment:
@@ -51,7 +51,7 @@ env_file=/home/your-user/dingofs-dev.yaml
 
 ## Managed 客户端
 
-在环境中声明控制端使用的 `dingo_binary`、单个 MDS 地址、文件系统策略，以及客户端节点上的程序、基础配置和工作根目录。以下为 v3 公共环境片段。角色按 `managed.hosts` 顺序分配。在线运行还需按上文配置环境锁。
+在环境中声明控制端使用的 `dingo_binary`、单个 MDS 地址、文件系统策略，以及客户端节点上的程序、基础配置和工作根目录。以下为 v3 公共环境片段。角色按 `managed.hosts` 顺序分配。在线运行时请确保能通过 SSH 访问协调节点。
 
 ```yaml
 version: 3
@@ -176,13 +176,12 @@ run:
 
 ## 选择与执行
 
-以下命令在项目根目录运行。40 环境文件已提供环境 ID，请将锁目录替换为现场值。
+以下命令在项目根目录运行。40 环境按环境 ID 自动使用 node40 协调，无需配置锁目录。
 
 ```bash
 runner=./bin/dingofs-test-runner
 config=configs/suites/managed/client/consistency.yaml
 env_file=configs/environments/40-dingostore.yaml
-export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
 
 "$runner" validate --config "$config" --environment "$env_file"
 "$runner" plan --config "$config" --environment "$env_file" --suite integration --describe

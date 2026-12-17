@@ -21,7 +21,7 @@
 
 | 需求 | 需要登记的资源 | 运行结束后的边界 |
 |---|---|---|
-| 共用信息 | `id`、`driver`、所用主机及锁来源。可指定共享的 `cleanup_timeout` | 同一环境使用相同的 ID 与锁目录，控制机和节点按各自职责持锁 |
+| 共用信息 | `id`、`driver`、所用主机。可指定共享的 `cleanup_timeout` | 同一环境使用相同的 ID 与协调节点，控制机和节点按各自职责持锁 |
 | 仅 Attached | `attached.expected_mount` 与 `attached.clients`。每个角色明确主机、挂载点，按需填写实际配置文件和指标端口 | 允许读写、清理本次测试数据。保留挂载、进程和既有缓存 |
 | 仅 Managed | `mds`、`filesystem`、控制端 `dingo_binary`，以及 `managed` 中的主机顺序、程序、工作根、端口和超时 | 回收本次客户端及临时挂载。已有文件系统保留，异常时工作根下保留诊断日志和生成配置 |
 | 两种方式共存 | 同时声明上面两区，同名角色分别绑定。缺少所选资源时明确报错，禁止自动换模式 | [16 串行清单](../configs/runs/16-tikv-regression.yaml)先用已有挂载，再动态创建客户端。共存不代表跨任务并发授权 |
@@ -37,8 +37,6 @@ version: 3
 environment:
   id: cluster16
   driver: dingofs
-  lock:
-    directory: /mnt/disk3/sun-ai/go-auto/output/environment-locks
   cleanup_timeout: 5m
 
   # 主机连接默认使用 SSH 密钥、端口 22 和连接超时 8s。
@@ -76,7 +74,7 @@ environment:
       health_timeout: 60s
 ```
 
-在 [Attached 套件](../configs/suites/attached/16-tikv.yaml)中，`client2` 使用 node17 的已有挂载。在 [Managed 套件](../configs/suites/managed/cluster-specific/16-tikv.yaml)中，`client_placement: same-host` 让 1～3 个角色都在 node16 动态创建，各自分配端口和目录。更换 node17 的挂载点只需修改 `attached.clients.client2.mount`。
+在 [Attached 套件](../configs/suites/attached/filesystem.yaml)中，`client2` 使用 node17 的已有挂载。在 [Managed 套件](../configs/suites/managed/cluster-specific/16-tikv.yaml)中，`client_placement: same-host` 让 1～3 个角色都在 node16 动态创建，各自分配端口和目录。更换 node17 的挂载点只需修改 `attached.clients.client2.mount`。
 
 40 集群只声明 `managed`，省略 `attached`。普通客户端按 node40、node41、node42 的顺序分配。同机套件使用列表首台，Worker 使用路由选定的节点。[40 全量清单](../configs/runs/full.yaml)继续按需借用共享组或使用专用池。
 

@@ -6,6 +6,47 @@ profile_files:
 environment_profiles_file: ../../../profiles/topologies/no-cache-clients.yaml
 
 suites:
+  metadata-p0:
+    coverage_rules:
+      - profiles: [single.no-cache.stage-off]
+        cases: [fs.cross_parent_lifecycle, fs.directory_failure_integrity]
+      - profiles: [dual.no-cache.stage-off]
+        cases: [meta.unlink_open_race, metadata.access_revocation]
+
+  # 双写要求两个参与者都可写。独立权限组要求非属主。
+  namespace-races:
+    coverage_rules:
+      - profiles: [triple.no-cache.stage-off]
+        cases: [meta.exclusive_create_race, meta.rename_unlink_race]
+  namespace-integrity:
+    coverage_rules:
+      - profiles: [single.no-cache.stage-off]
+        cases: [fs.rename_nonempty_integrity]
+      - profiles: [triple.no-cache.stage-off]
+        cases: [meta.cross_parent_subtree]
+      - profiles: [dual.no-cache.stage-off]
+        cases: [metadata.denied_mutations]
+
+  namespace-parallel:
+    run: {jobs: 1, group_jobs: 1, timeout: 30m}
+    coverage_rules:
+      - profiles: [triple.no-cache.stage-off]
+        cases:
+          - meta.warm_exclusive_create
+          - meta.mkdir_race
+          - meta.file_directory_race
+          - meta.parallel_create_unlink
+          - meta.parallel_rename
+          - meta.cross_parent_replace_read
+          - meta.cross_parent_reuse
+
+  metadata-boundaries:
+    coverage_rules:
+      - profiles: [single.no-cache.stage-off]
+        cases: [fs.name_byte_boundary, fs.symlink_failure_lifecycle]
+      - profiles: [dual.no-cache.stage-off]
+        cases: [meta.replace_open_snapshot, metadata.directory_access_cycle]
+
   integration:
     coverage_rules:
       - profiles: [dual.no-cache.stage-off]

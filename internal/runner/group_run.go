@@ -36,7 +36,7 @@ func groupEvidence(ctx context.Context, o Options, g environment.GroupSpec, outp
 	}
 	if g.Mode == "attached" {
 		r.ClientConfigs = append(r.ClientConfigs, collectAttachedClientConfigs(ctx, o.HelperPath, g)...)
-		identities, processes, e := probeAttachedGroup(ctx, o.HelperPath, g, output, o.Timeout)
+		identities, processes, e := probeAttachedGroup(ctx, o, g, output)
 		if e != nil {
 			return nil, e
 		}
@@ -348,7 +348,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 			identities[resource.Role] = resource.Identity
 			paths[resource.Role] = resource.Path
 		}
-		access, accessErr := preflightCrossHostGroup(ctx, o.HelperPath, g, identities, paths, output, o.Timeout)
+		access, accessErr := preflightCrossHostGroup(ctx, o.HelperPath, g, identities, paths, output, o.mountProbeTimeout())
 		if access.Status != "" {
 			r.CrossHostAccess = append(r.CrossHostAccess, access)
 		}

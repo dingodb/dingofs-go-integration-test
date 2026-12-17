@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"dingofs-test/internal/suiteindex"
+	"dingofs-test/internal/testscope"
 )
 
 func TestIndexCommands(t *testing.T) {
@@ -24,10 +25,26 @@ func TestIndexCommands(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"suites", "list", "--domain="}, {"suites", "list", "--config="}, {"suites", "list", "--describe"},
-		{"suites", "find"}, {"suites", "find", "--case", "unknown"}, {"runs", "list", "--format", "junk"},
+		{"suites", "find", "--all", "--module", "io"}, {"suites", "find", "--module", "unknown"},
+		{"suites", "find", "--case", "fs.smoke", "--module", "io"}, {"suites", "find"}, {"suites", "find", "--case", "unknown"}, {"runs", "list", "--format", "junk"},
 		{"runs", "list", "--root=dir", "--root=dir2"}, {"plan", "diff", "--after", "after.json"},
 	} {
 		run(2, args...)
+	}
+	var links []suiteindex.Match
+	raw := run(0, "suites", "find", "--module", "namespace", "--format", "json", "--root", "../..")
+	if err := json.Unmarshal([]byte(raw), &links); err != nil || len(links) == 0 {
+		t.Fatal(err)
+	}
+	for _, m := range links {
+		if _, id := testscope.Ownership(m.Case); id != "namespace" {
+			t.Fatal(m)
+		}
+	}
+	for _, profile := range []string{"dual.shared-remote.fill-on-write", "dual.isolated-remote.cto"} {
+		if !strings.Contains(raw, profile) {
+			t.Fatal("missing cross-suite profile", profile)
+		}
 	}
 	const path = "../../configs/suites/managed/client/consistency.yaml"
 	// Single-file mode continues to return the legacy JSON object from outside the repo root.

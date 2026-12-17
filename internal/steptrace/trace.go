@@ -29,16 +29,41 @@ type Check struct {
 	Expected string `json:"expected"`
 	Actual   string `json:"actual"`
 }
+
+// FileCall describes an observed Go API call inside a helper request.
+// A nil error is reported as success, not a synthetic shell exit status.
+type FileCall struct {
+	EOF      bool   `json:"eof,omitempty"`
+	Value    string `json:"value,omitempty"`
+	Key      string `json:"key,omitempty"`
+	API      string `json:"api"`
+	FD       int    `json:"fd"`
+	Flags    *int   `json:"flags,omitempty"`
+	Count    *int   `json:"count,omitempty"`
+	Returned *int64 `json:"returned,omitempty"`
+	Errno    int    `json:"errno,omitempty"`
+	Error    string `json:"error,omitempty"`
+}
 type HelperEvent struct {
-	Path    string `json:"path,omitempty"`
-	NewPath string `json:"new_path,omitempty"`
-	Actor   string `json:"actor"`
-	Seq     uint64 `json:"seq"`
-	Op      string `json:"op"`
-	Bytes   int64  `json:"bytes"`
-	Errno   int    `json:"errno"`
-	Error   string `json:"error,omitempty"`
-	Unknown bool   `json:"unknown,omitempty"`
+	Calls         []FileCall    `json:"calls,omitempty"`
+	Started       time.Time     `json:"started,omitzero"`
+	Duration      time.Duration `json:"duration_ns,omitempty"`
+	Offset        int64         `json:"offset"`
+	Size          int64         `json:"size"`
+	InputBytes    int           `json:"input_bytes"`
+	OutputBytes   int           `json:"output_bytes"`
+	Permissions   uint32        `json:"permissions,omitempty"`
+	XattrFlags    int           `json:"xattr_flags,omitempty"`
+	ResponseKnown bool          `json:"response_known,omitempty"`
+	Path          string        `json:"path,omitempty"`
+	NewPath       string        `json:"new_path,omitempty"`
+	Actor         string        `json:"actor"`
+	Seq           uint64        `json:"seq"`
+	Op            string        `json:"op"`
+	Bytes         int64         `json:"bytes"`
+	Errno         int           `json:"errno"`
+	Error         string        `json:"error,omitempty"`
+	Unknown       bool          `json:"unknown,omitempty"`
 }
 type Identity struct {
 	GroupID    string `json:"group_id,omitempty"`

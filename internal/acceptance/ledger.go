@@ -351,7 +351,8 @@ func writeArtifacts(root, out string, ledger Ledger, limit int, program string) 
 		return err
 	}
 	ledgerJSON = append(ledgerJSON, '\n')
-	markdown := renderMarkdown(ledger, source, groups)
+	reference := config.FormalSuiteEnvironment(filepath.Join(root, filepath.FromSlash(source)))
+	markdown := renderMarkdown(ledger, source, reference, groups)
 	catalogHash := sha256.Sum256(catalogBytes(ledger))
 	reportHash, err := reportSetHash(root, ledger)
 	if err != nil {
@@ -362,7 +363,7 @@ func writeArtifacts(root, out string, ledger Ledger, limit int, program string) 
 		return err
 	}
 	batchHash := sha256.Sum256(batch)
-	p := Provenance{CatalogSHA256: fmt.Sprintf("%x", catalogHash), ReportSetSHA256: reportHash, SourceTreeSHA256: treeHash, BatchSHA256: fmt.Sprintf("%x", batchHash), BatchSource: source, EnvironmentPath: config.FormalSuiteEnvironment(source), BatchGroupCount: len(groups)}
+	p := Provenance{CatalogSHA256: fmt.Sprintf("%x", catalogHash), ReportSetSHA256: reportHash, SourceTreeSHA256: treeHash, BatchSHA256: fmt.Sprintf("%x", batchHash), BatchSource: source, EnvironmentPath: reference, BatchGroupCount: len(groups)}
 	if program != "" {
 		raw, e := os.ReadFile(program)
 		if e != nil {
@@ -484,11 +485,11 @@ func inlineSharedProfiles(path string, doc *yaml.Node) error {
 	return nil
 }
 
-func renderMarkdown(l Ledger, source string, groups []string) string {
+func renderMarkdown(l Ledger, source, reference string, groups []string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 40 集群 %d 用例验收账本\n\n当前定义覆盖：**%d = %d PASS + %d FAIL + %d INCONCLUSIVE + %d 未执行**。其中仅旧版本证据 %d，从未执行/无有效证据 %d。\n\n", l.Summary.Total, l.Summary.Total, l.Summary.Pass, l.Summary.Fail, l.Summary.Inconclusive, l.Summary.Unexecuted, l.Summary.OldVersionOnly, l.Summary.NeverExecuted)
 	b.WriteString("> 当前证据须匹配用例 ID 和定义版本。有执行契约摘要的用例按契约 SHA-256 匹配，其他用例按定义 SHA-256 匹配。两者均须提供原始定义摘要。缺少契约摘要的迁移前报告，仅当原始定义摘要和当前执行契约均命中冻结迁移记录时可复用。报告没有可靠执行时间，因此多个当前结果按 FAIL > INCONCLUSIVE > PASS 保守聚合。历史报告未记录统一程序哈希，当前 PASS 不能单独证明完整当前源码基线。\n\n")
-	fmt.Fprintf(&b, "## 第一批补验\n\n来源：`%s`；Group 数：%d；执行环境：`%s`。执行前必须构建并记录程序 SHA-256，持有 cluster40 environment lock；任一失败后停止该批并完成资源清理审计。\n\n", source, len(groups), config.FormalSuiteEnvironment(source))
+	fmt.Fprintf(&b, "## 第一批补验\n\n来源：`%s`；Group 数：%d；执行环境：`%s`。执行前必须构建并记录程序 SHA-256，持有所选环境的环境锁；任一失败后停止该批并完成资源清理审计。\n\n", source, len(groups), reference)
 	for _, g := range groups {
 		fmt.Fprintf(&b, "- `%s`\n", g)
 	}

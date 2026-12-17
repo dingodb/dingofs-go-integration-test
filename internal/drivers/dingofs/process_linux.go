@@ -142,6 +142,7 @@ func prepareLocalSubdir(sourcePath, subdir string) (uint64, []string, error) {
 }
 
 type Evidence struct {
+	Commands                []executor.CommandProof `json:"commands,omitempty"`
 	Version, Help, Template string
 	ExitCodes               map[string]int
 }
@@ -157,7 +158,9 @@ func ProbeBinary(ctx context.Context, binary string) (Evidence, error) {
 		dest *string
 	}{{"--version", &e.Version}, {"--help", &e.Help}, {"--tmpl", &e.Template}} {
 		bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
-		out, err := executor.Command(bounded, binary, []string{probe.flag}, "")
+		var info executor.CommandProof
+		out, err := executor.ObservedCommand(bounded, binary, []string{probe.flag}, &info)
+		e.Commands = append(e.Commands, info)
 		cancel()
 		if err != nil {
 			var exit *executor.CommandExitError
@@ -219,6 +222,11 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 		subdirInode, _, e = prepareLocalSubdir(source.Path, c.Subdir)
 		if e != nil {
 			return environment.Resource{}, e
+		}
+	}
+	if c.BinarySHA256 != "" {
+		if err := executor.VerifyBuild(g.ClientBinary, c.BinarySHA256); err != nil {
+			return environment.Resource{}, err
 		}
 	}
 	evidence, err := ProbeBinary(ctx, g.ClientBinary)
@@ -309,6 +317,13 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 	log.Close()
 	id, identityErr := processIdentity(cmd.Process.Pid)
 	r := environment.Resource{BinaryVersion: rendered.Version, CacheGroup: rendered.Flags["cache_group"], ConfigFile: finalConfig, BaseConfig: rendered.BaseConfig, ConfigOverrides: rendered.Overrides, Kind: "client", ID: g.SessionID + "-" + c.Role, Role: c.Role, Path: paths.Mount, CacheDir: paths.CacheDir, PID: cmd.Process.Pid, StartToken: id.StartToken, Executable: id.Executable, Owned: true, Subdir: c.Subdir, SubdirInode: subdirInode}
+	if identityErr == nil && c.RuntimeSHA256 != "" {
+		proof, err := executor.ConfirmLaunch(r.PID, r.StartToken, rendered.Binary, c.RuntimeSHA256, rendered.Args)
+		proof.Commands = evidence.Commands
+		proof.Console = logPath
+		r.Launch = &proof
+		identityErr = err
+	}
 	p := &process{cmd: cmd, done: make(chan struct{}), resource: r, group: g, rendered: rendered, logPath: logPath}
 	d.mu.Lock()
 	if d.processes == nil {
@@ -496,6 +511,9 @@ func (d *Driver) observe(p *process, r environment.Resource) error {
 			return fmt.Errorf("startup configuration evidence missing or mismatched: %s", k)
 		}
 	}
+	if r.Launch != nil {
+		r.Launch.Observed = configfile.Redact(observed)
+	}
 	data, err := json.MarshalIndent(struct {
 		At         time.Time
 		Scope      string
@@ -545,7 +563,11 @@ func (d *Driver) Stop(ctx context.Context, r environment.Resource) error {
 			return fmt.Errorf("ordinary fusermount unavailable")
 		}
 		bounded, cancel := context.WithTimeout(ctx, p.group.Lifecycle.WithDefaults().UnmountTimeout)
-		_, err = executor.Command(bounded, binary, args, "")
+		var info executor.CommandProof
+		_, err = executor.ObservedCommand(bounded, binary, args, &info)
+		if r.Launch != nil {
+			r.Launch.Commands = append(r.Launch.Commands, info)
+		}
 		cancel()
 		if err != nil {
 			return err
@@ -584,6 +606,7 @@ func (d *Driver) Stop(ctx context.Context, r environment.Resource) error {
 			}
 		}
 	}
+	r.Launch.ObserveExit(p.cmd.ProcessState)
 	_, still, e := mountIdentity(r.Path)
 	if e != nil || still {
 		return fmt.Errorf("mount remains after stop: %v", e)

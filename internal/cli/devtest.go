@@ -1,0 +1,425 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"dingofs-test/internal/config"
+	"dingofs-test/internal/evidence"
+	"dingofs-test/internal/executor"
+	"dingofs-test/internal/report"
+	"dingofs-test/internal/runner"
+	"dingofs-test/internal/steptrace"
+)
+
+const devUsage = `  ./devtest environment status [--target NAME | --environment FILE]
+  ./devtest environments [list | show NAME | inspect NAME [--offline] [--format json]]
+  ./devtest rerun ID|REPORT [--dry-run] [--client-binary PATH] [--cache-binary PATH] [--lock-wait DURATION]
+  ./devtest modules [list | pending]
+  ./devtest cases [--module ID] [--target NAME | --mount [HOST:]PATH] [--format json]
+  ./devtest plan|run --target NAME [--attached | --managed] [--module ID --require-all | --case ID ... | --smoke]
+  ./devtest plan|run --attached [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]
+  ./devtest plan|run --mount [HOST:]PATH [--mount [HOST:]PATH] [--worker HOST ...] [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]
+  ./devtest plan|run [--smoke] [--module ID] [--case ID ...] [--environment FILE] [--client-binary PATH] [--cache-binary PATH] [--client-flag KEY=VALUE] [--cache-flag KEY=VALUE] [--work-root DIR]
+  ./devtest CLIENT [--target NAME] [--mds-target NAME] [--module ID] [--worker HOST] [--suite quick|smoke|standard|recovery|full] [--case ID] [--dry-run | --preflight] [--baseline CLIENT]
+  ./devtest --mount PATH [--mount PATH] [--worker HOST [--worker HOST]] [--target NAME] [--suite smoke|quick|integration] [--case ID] [--dry-run | --preflight]
+`
+
+const (
+	attachedSuite = "configs/suites/attached/filesystem.yaml"
+	sameHostSuite = "configs/suites/managed/client/same-host.yaml"
+)
+
+type devOptions struct {
+	mdsTarget, module                                 string
+	wait                                              time.Duration
+	attached                                          bool
+	client, target, worker, suite, testCase, baseline string
+	mount, secondMount, secondWorker                  string
+	dry, preflight                                    bool
+}
+
+var targetName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$`)
+
+func (o *devOptions) bindMounts(f *flag.FlagSet) {
+	f.StringVar(&o.target, "target", "", "named inventory (see ./devtest environments)")
+	pair := func(first, second *string) func(string) error {
+		return func(value string) error {
+			switch {
+			case strings.TrimSpace(value) == "":
+				return fmt.Errorf("empty value")
+			case *first == "":
+				*first = value
+			case *second == "":
+				*second = value
+			default:
+				return fmt.Errorf("at most two values")
+			}
+			return nil
+		}
+	}
+	f.Func("worker", "registered host alias, one per mount or one for both", pair(&o.worker, &o.secondWorker))
+	f.Func("mount", "borrow an existing DingoFS mount root, repeat for two clients", pair(&o.mount, &o.secondMount))
+}
+
+func parseDev(args []string, stderr io.Writer) (devOptions, error) {
+	var o devOptions
+	f := flag.NewFlagSet("devtest", flag.ContinueOnError)
+	f.SetOutput(stderr)
+	o.bindMounts(f)
+	f.StringVar(&o.mdsTarget, "mds-target", "", "public service inventory for temporary volumes (default 16-tikv)")
+	f.StringVar(&o.module, "module", "", "filter same-host cases by business module")
+	f.DurationVar(&o.wait, "lock-wait", 0, "wait for a busy environment (default fail fast)")
+	f.StringVar(&o.suite, "suite", "", "default smoke for one mount, quick for two mounts or a binary")
+	f.StringVar(&o.testCase, "case", "", "one case in the selected suite")
+	f.StringVar(&o.baseline, "baseline", "", "on an assertion failure only, compare with this client build")
+	f.BoolVar(&o.dry, "dry-run", false, "offline selection without SSH or execution")
+	f.BoolVar(&o.preflight, "preflight", false, "probe existing mounts or publish and check a client, without creating a filesystem")
+	f.Usage = func() { fmt.Fprint(stderr, devUsage); f.PrintDefaults() }
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		o.client, args = args[0], args[1:]
+	}
+	if err := f.Parse(args); err != nil {
+		return o, err
+	}
+	if o.wait < 0 {
+		return o, fmt.Errorf("--lock-wait must not be negative")
+	}
+	if duplicateOption(args, "lock-wait", "mds-target", "module", "target", "suite", "case", "baseline", "dry-run", "preflight") {
+		return o, fmt.Errorf("duplicate devtest option")
+	}
+	var missing string
+	f.Visit(func(opt *flag.Flag) {
+		if opt.Name != "worker" && opt.Name != "mount" && strings.TrimSpace(opt.Value.String()) == "" {
+			missing = opt.Name
+		}
+	})
+	if missing != "" {
+		return o, fmt.Errorf("empty --%s", missing)
+	}
+	if o.client == "" && f.NArg() == 1 {
+		o.client = f.Arg(0)
+	} else if f.NArg() != 0 {
+		return o, fmt.Errorf("expected exactly one client file")
+	}
+	if (o.client == "") == (o.mount == "") {
+		return o, fmt.Errorf("provide either a client binary or --mount\n%s", devUsage)
+	}
+	if o.secondWorker != "" && o.secondMount == "" {
+		return o, fmt.Errorf("two workers require two --mount paths")
+	}
+	if o.mount != "" {
+		if o.mdsTarget != "" || o.module != "" {
+			return o, fmt.Errorf("--mds-target and --module require a client binary in this entry")
+		}
+		if o.baseline != "" {
+			return o, fmt.Errorf("--baseline requires a client binary")
+		}
+		fast := "smoke"
+		if o.secondMount != "" {
+			fast = "quick"
+		}
+		if o.suite == "" {
+			o.suite = fast
+			// Without an explicit suite let --case select any compatible
+			// case, including cases outside the short default.
+			if o.testCase != "" {
+				o.suite = "integration"
+			}
+		}
+		if o.suite != fast && o.suite != "integration" {
+			return o, fmt.Errorf("selected mounts support --suite %s or integration", fast)
+		}
+	} else if o.suite == "" {
+		o.suite = "quick"
+		if o.module != "" || o.testCase != "" {
+			o.suite = "full"
+		}
+	}
+	if o.target != "" && !targetName.MatchString(o.target) {
+		return o, fmt.Errorf("invalid target name")
+	}
+	if o.preflight && o.dry || o.baseline != "" && (o.dry || o.preflight) {
+		return o, fmt.Errorf("--dry-run, --preflight and --baseline are mutually exclusive")
+	}
+	return o, nil
+}
+
+func devMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "rerun":
+			return rerunDev(ctx, args[1:], stdout, stderr)
+		case "environments":
+			if len(args) > 1 && args[1] == "inspect" {
+				return inspectDev(ctx, args[2:], stdout, stderr)
+			}
+			if len(args) > 1 && args[1] == "status" {
+				return devStatus(ctx, args[2:], stdout, stderr)
+			}
+			return devEnvironments(args[1:], stdout, stderr)
+		case "modules", "cases":
+			if args[0] == "cases" {
+				for _, arg := range args[1:] {
+					name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+					if strings.HasPrefix(arg, "-") && oneOf(name, "target", "environment", "mount", "worker", "attached", "managed") {
+						return compatibleCases(ctx, args[1:], stdout, stderr)
+					}
+				}
+			}
+			if len(args) == 1 || strings.HasPrefix(args[1], "-") {
+				args = append([]string{args[0], "list"}, args[1:]...)
+			}
+			return Main(ctx, args, stdout, stderr)
+		}
+	}
+	if len(args) > 1 && args[0] == "environment" && args[1] == "status" {
+		return devStatus(ctx, args[2:], stdout, stderr)
+	}
+	if len(args) > 0 && oneOf(args[0], "plan", "run") {
+		return planOrRun(ctx, args, stdout, stderr, true)
+	}
+	o, err := parseDev(args, stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return 0
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	return o.compare(ctx, stderr, func(options devOptions) int {
+		return options.execute(ctx, stdout, stderr)
+	})
+}
+
+// A comparison is diagnostic only. Never replace the original result or
+// launch another test for an infrastructure, coverage or cleanup failure.
+func (o devOptions) compare(ctx context.Context, stderr io.Writer, execute func(devOptions) int) int {
+	code := execute(o)
+	if code == 1 && o.baseline != "" && ctx.Err() == nil {
+		fmt.Fprintln(stderr, "候选版本断言失败，使用对照版本新建文件系统复测，保留原结论。")
+		o.client, o.baseline = o.baseline, ""
+		comparison := execute(o)
+		fmt.Fprintf(stderr, "candidate_exit=%d baseline_exit=%d\n", code, comparison)
+	}
+	return code
+}
+
+func (d devOptions) mountInputs() ([]config.DevMount, string) {
+	mounts := []config.DevMount{{Worker: d.worker, Path: d.mount}}
+	if d.secondMount == "" {
+		return mounts, attachedSuite
+	}
+	worker := d.secondWorker
+	if worker == "" {
+		worker = d.worker
+	}
+	return append(mounts, config.DevMount{Worker: worker, Path: d.secondMount}), attachedSuite
+}
+
+func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
+	blocked := func(stage string, err error) int {
+		fmt.Fprintf(stderr, "devtest BLOCKED [%s] %v\n", stage, err)
+		if ctx.Err() != nil {
+			return 130
+		}
+		return 2
+	}
+	var client *os.File
+	var digest string
+	if d.client != "" {
+		info, err := os.Stat(d.client)
+		if err != nil {
+			return blocked("client", err)
+		}
+		if !info.Mode().IsRegular() {
+			return blocked("client", fmt.Errorf("expected a regular client file"))
+		}
+		client, err = os.Open(d.client)
+		if err != nil {
+			return blocked("client", err)
+		}
+		defer client.Close()
+		digest, err = executor.HashBuild(client)
+		if err != nil {
+			return blocked("client", err)
+		}
+	}
+	envPath, err := publicEnvironment(d.target)
+	if err != nil {
+		return blocked("environment", err)
+	}
+	helper, err := os.Executable()
+	if err != nil {
+		return blocked("runner", err)
+	}
+	var target *config.DevTarget
+	var runName, configPath string
+	reportContext := &report.Context{Version: 1, Trigger: "devtest"}
+	args := []string{"devtest"}
+	if d.mount != "" {
+		mounts, suitePath := d.mountInputs()
+		configPath = suitePath
+		target, err = config.NewDevMountTarget(envPath, mounts)
+		if err != nil {
+			return blocked("environment", err)
+		}
+		runName = "dev-attached-" + d.suite
+		fmt.Fprintf(stdout, "environment=%s mode=attached suite=%s\n", target.ID, d.suite)
+		for i, m := range mounts {
+			worker := m.Worker
+			if worker == "" {
+				worker = "local"
+			} else {
+				args = append(args, "--worker", worker)
+			}
+			args = append(args, "--mount", m.Path)
+			fmt.Fprintf(stdout, "client%d worker=%s mount=%s\n", i+1, worker, m.Path)
+		}
+	} else {
+		servicePath, err := publicEnvironment(d.mdsTarget)
+		if err != nil {
+			return blocked("mds-target", err)
+		}
+		target, err = config.NewDevTargetWithMDS(envPath, servicePath, d.worker, digest)
+		if err != nil {
+			return blocked("environment", err)
+		}
+		fmt.Fprintf(stdout, "environment=%s worker=%s suite=%s client_sha256=%s\n", target.ID, target.Worker, d.suite, digest)
+		fmt.Fprintf(stdout, "mds_environment=%s mds=%s filesystem=create placement=same-host\n", target.Service.ID, target.MDS)
+		args = append(args, d.client, "--worker", target.Worker, "--mds-target", strings.TrimSuffix(filepath.Base(servicePath), ".yaml"))
+		configPath = sameHostSuite
+		runName = "dev-" + d.suite + "-" + digest[:12]
+		reportContext.Components = map[string]string{"client": "sha256:" + digest}
+	}
+	args = append(args, "--suite", d.suite)
+	if d.target != "" {
+		args = append(args, "--target", d.target)
+	}
+	if d.testCase != "" {
+		args = append(args, "--case", d.testCase)
+	}
+	o := runner.Options{LockWaitSet: true, LockWait: d.wait,
+		CommandArgs:           args,
+		DevTarget:             target,
+		EnvironmentPath:       envPath,
+		ConfigPath:            configPath,
+		SuiteName:             d.suite,
+		CaseName:              d.testCase,
+		RequireSuite:          true,
+		StrictCoverage:        d.testCase == "" && d.module == "",
+		DryRun:                true,
+		HelperPath:            helper,
+		RunType:               "dev",
+		RunName:               runName,
+		ReportContext:         reportContext,
+		LockNotify:            func(s string) { fmt.Fprintln(stderr, s) },
+		OnRunDirectoryCreated: func(id, out string) { fmt.Fprintf(stderr, "run_id=%s output=%s\n", id, out) },
+	}
+	// Borrowed integration selects exactly one topology from the public
+	// suite. Never publish that partial result as full integration coverage.
+	if target.Attached() && d.suite == "integration" {
+		count := 1
+		if d.secondMount != "" {
+			count = 2
+		}
+		o.EnvironmentProfile = config.BorrowedProfile(count, d.suite)
+		o.StrictCoverage = false
+	}
+	if d.module != "" {
+		ids, err := (businessFlags{modules: []string{d.module}}).ids()
+		if err != nil {
+			return blocked("module", err)
+		}
+		if d.testCase != "" && !slices.Contains(ids, d.testCase) {
+			return blocked("module", fmt.Errorf("case %s does not belong to module %s", d.testCase, d.module))
+		}
+		o.BusinessCases = ids
+		o.CommandArgs = append(o.CommandArgs, "--module", d.module)
+	}
+	o.TaskID = fmt.Sprintf("%s-uid%d", o.RunName, os.Geteuid())
+	plan, err := runner.Plan(ctx, o)
+	if err != nil {
+		return blocked("plan", err)
+	}
+	if plan.DryRun == nil || plan.DryRun.SelectedTasks == 0 || plan.DryRun.InapplicableTasks > 0 || len(plan.ProcessFaultCases) > 0 || plan.UsesDiskFixture {
+		return blocked("plan", fmt.Errorf("expected a nonempty, applicable devtest selection without faults or disk fixtures"))
+	}
+	if d.module != "" && d.testCase == "" {
+		fmt.Fprintf(stdout, "同机套件 %s · 模块 %s 选中 %d/%d 个用例，未选用例不计入覆盖\n", d.suite, d.module, plan.DryRun.UniqueCases, len(o.BusinessCases))
+	}
+	if d.dry {
+		fmt.Fprint(stdout, planSummary(plan))
+		return 0
+	}
+	if !target.Attached() {
+		reused, err := executor.PublishClient(ctx, target.Endpoint, client, target.Binary, target.SHA256)
+		if err != nil {
+			return blocked("publish", err)
+		}
+		fmt.Fprintf(stdout, "client_path=%s reused=%t\n", target.Binary, reused)
+	}
+	o.DryRun = false
+	o.ExpectedDigest = plan.SelectionDigest
+	if _, err = runner.Plan(ctx, o); err != nil {
+		return blocked("preflight", err)
+	}
+	fmt.Fprintln(stdout, "preflight=PASS")
+	if d.preflight {
+		return 0
+	}
+	// Announce a task once, even if the case has parallel actors or nested steps.
+	var progress sync.Mutex
+	started := make(map[string]bool)
+	o.OnStep = func(step steptrace.Record) {
+		if step.Status != "START" {
+			return
+		}
+		progress.Lock()
+		defer progress.Unlock()
+		if !started[step.InstanceID] {
+			started[step.InstanceID] = true
+			fmt.Fprintf(stderr, "[%d/%d] %s %s\n", len(started), plan.DryRun.SelectedTasks, step.CaseID, step.GroupID)
+		}
+	}
+	r, err := runner.Run(ctx, o)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+	}
+	for _, c := range r.Cases {
+		fmt.Fprintf(stdout, "%s %s\n", c.Status, c.ID)
+	}
+	s := r.Summary()
+	fmt.Fprintln(stdout, s.Line())
+	if output := r.Environment["output"]; output != "" {
+		fmt.Fprintf(stdout, "report_html=%s/report.html\nsummary=%s/summary.json\n", output, output)
+	}
+	return devResult(r, err, plan.DryRun.SelectedTasks, o.StrictCoverage, stdout, stderr)
+}
+
+func devResult(r report.Report, err error, expected int, strict bool, stdout, stderr io.Writer) int {
+	s := r.Summary()
+	audit := evidence.Inspect(r)
+	fmt.Fprintf(stdout, "verified_pass=%d verified_fail=%d cleanup_confirmed=%t\n", audit.VerifiedPass, audit.VerifiedFail, audit.CleanupConfirmed)
+	for _, problem := range audit.Problems {
+		fmt.Fprintln(stderr, "evidence:", problem)
+	}
+	if code := audit.ExitCode; code != 0 {
+		return code
+	}
+	if err != nil || !audit.CleanupConfirmed || audit.VerifiedPass != s.Tasks || s.Tasks != expected || s.Statuses["PASS"] != s.Tasks || (strict && (!s.SuiteComplete || s.Verdict != "PASS")) {
+		fmt.Fprintln(stderr, "devtest INCOMPLETE: not all selected assertions passed")
+		return 3
+	}
+	return 0
+}

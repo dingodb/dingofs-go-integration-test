@@ -1,0 +1,43 @@
+version: 2
+id: meta.directory_publish_participant
+name: 目录发布后由参与修改的第二端核验
+description: 第二端先读取并同步覆盖临时子树的文件。第一端发布整棵树，参与修改的第二端记录首轮路径状态，发布满 10 秒后核对旧名消失及新树内容。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: prepare
+  operation: 准备临时目录树
+  description: 创建含三份确定性载荷的子树。
+  checks:
+  - id: created
+    expect: 三个文件均已完整写入。
+- id: modify
+  operation: 第二端预读并同步覆盖一个文件
+  description: 第二端确认初始版本，按原文件位置覆盖并同步。
+  checks:
+  - id: peer-before
+    expect: 读回初始内容正确。
+  - id: peer-write
+    expect: 第二端写满 4096 字节并同步成功。
+- id: publish
+  operation: 发布目录并采集新旧根状态
+  description: 改名后由参与修改的第二端采样路径。首次观测及 1 秒内的状态只用于定位。
+  checks:
+  - id: sampled
+    expect: 改名成功，观察端查询了新旧路径，未遇到意外错误。
+- id: verify
+  operation: 到期核验旧路径和发布清单
+  description: 在改名成功满 10 秒时检查旧根、旧文件、父目录及最终树。
+  checks:
+  - id: old-root
+    expect: 旧根查询返回 ENOENT。
+  - id: old-leaf
+    expect: 原文件路径返回 ENOENT。
+  - id: parent
+    expect: 父目录只有 current。
+  - id: published/names
+    expect: 两层目录的名称集合及次数精确匹配。
+  - id: published/files
+    expect: 每个文件的类型、大小和内容均匹配独立计划。
+  - id: published/bytes
+    expect: 按文件名排序后拼接的完整字节匹配预期。

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"hash"
+	"io"
 	"io/fs"
 	"os"
 	"strings"
@@ -29,11 +30,12 @@ type ManifestEntry struct {
 }
 
 type ManifestSummary struct {
-	Entries     int64
-	Files       int64
-	Directories int64
-	SHA256      string
-	Samples     []ManifestEntry
+	Entries       int64
+	Files         int64
+	Directories   int64
+	SHA256        string
+	Samples       []ManifestEntry
+	ContentSHA256 string
 }
 
 func manifestEntry(name string, info os.FileInfo, contentSHA string) (ManifestEntry, error) {
@@ -62,6 +64,19 @@ func writeManifestRecord(h hash.Hash, entry ManifestEntry) {
 	fmt.Fprintf(h, "%d:%s%d:%s%d:%d:%d:%d:%d:%d:%d:%s\n", len(entry.Path), entry.Path, len(entry.Type), entry.Type, entry.Inode, entry.Nlink, entry.Mode, entry.Size, entry.ModTimeUnixNano, entry.CTimeUnixNano, len(entry.ContentSHA256), entry.ContentSHA256)
 }
 
+// WriteContentRecord uses only fields known before publishing the file.
+// Directory sizes and inode/timestamp allocation vary between filesystems.
+func WriteContentRecord(w io.Writer, path, kind string, size int64, digest string) {
+	if kind == "directory" {
+		fmt.Fprintf(w, "ENTRY\t%s\tdirectory\tv01\t-\t-\n", path)
+		return
+	}
+	if kind == "file" {
+		kind = "regular file"
+	}
+	fmt.Fprintf(w, "ENTRY\t%s\t%s\tv01\t%d\t%s\n", path, kind, size, digest)
+}
+
 func (r *Root) BuildManifest(rootPath string) (ManifestSummary, error) {
 	if !SafeRelativePath(rootPath) {
 		return ManifestSummary{}, fmt.Errorf("unsafe manifest root")
@@ -72,6 +87,7 @@ func (r *Root) BuildManifest(rootPath string) (ManifestSummary, error) {
 	}
 	summary := ManifestSummary{}
 	h := sha256.New()
+	content := sha256.New()
 	err = fs.WalkDir(r.root.FS(), rootPath, func(name string, dirEntry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -117,6 +133,7 @@ func (r *Root) BuildManifest(rootPath string) (ManifestSummary, error) {
 			summary.Directories++
 		}
 		writeManifestRecord(h, entry)
+		WriteContentRecord(content, entry.Path, entry.Type, entry.Size, entry.ContentSHA256)
 		if len(summary.Samples) < maxManifestSamples {
 			summary.Samples = append(summary.Samples, entry)
 		}
@@ -126,5 +143,6 @@ func (r *Root) BuildManifest(rootPath string) (ManifestSummary, error) {
 		return ManifestSummary{}, err
 	}
 	summary.SHA256 = hex.EncodeToString(h.Sum(nil))
+	summary.ContentSHA256 = hex.EncodeToString(content.Sum(nil))
 	return summary, nil
 }

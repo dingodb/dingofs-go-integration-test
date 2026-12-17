@@ -176,6 +176,8 @@ func validateDataParameters(d CaseDefinition) (bool, error) {
 		return true, nil
 	}
 	switch d.ID {
+	case "data.overlap_ranges", "data.overwrite_read_race", "data.shrink_read_race", "data.regrow_cycles", "data.seeded_boundary_patches", "data.writer_return", "data.replace_held_updates", "data.recreate_held_updates", "data.fsync_two_readers":
+		return true, validateParameterKeys(d)
 	case "data.disjoint_pwrite":
 		if e := validateParameterKeys(d, "filename"); e != nil {
 			return true, e
@@ -196,7 +198,7 @@ func validateDataParameters(d CaseDefinition) (bool, error) {
 			return true, fmt.Errorf("hole_offset must be in 4KiB..64MiB")
 		}
 		return true, nil
-	case "fs.smoke", "data.overwrite", "data.overwrite_visibility", "data.unlink_recreate_visibility", "data.serial_strict_matrix",
+	case "fs.smoke", "data.overwrite", "data.overwrite_visibility", "data.unlink_recreate_visibility", "data.unlink_recreate_immediate", "data.serial_strict_matrix",
 		"data.fsync_visibility", "data.close_to_open_visibility", "data.close_to_open_overwrite_visibility",
 		"data.remount_persistence", "data.writeback_restart_recovery", "data.writeback_remote_persistence",
 		"data.fsync_crash_recovery", "data.fdatasync_open_crash_recovery", "data.close_only_crash_diagnostic", "data.open_unsynced_crash_diagnostic",

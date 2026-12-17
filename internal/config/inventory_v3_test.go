@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	attached16Suite = "../../configs/suites/attached/16-tikv.yaml"
+	attached16Suite = "../../configs/suites/attached/filesystem.yaml"
 	managed16Suite  = "../../configs/suites/managed/cluster-specific/16-tikv.yaml"
 )
 
@@ -31,16 +31,20 @@ func TestV3RejectsMixedOrUnsafeInventory(t *testing.T) {
 		{"managed.lifecycle.cleanup_timeout", "5m", "cleanup_timeout"},
 		{"managed.port_range", []float64{1001.5, 3000}, "integer"},
 		{"managed.port_range", []int{2000, 1000}, "managed.port_range"},
-		{"managed.port_range", []int{10062, 10062}, "available"},
+		{"managed.port_range", []int{minio16Port, minio16Port}, "available"},
 		{"cleanup_timeout", "5s!", "cleanup_timeout"},
 		{"attached.expected_mount", nil, "attached.expected_mount"},
 		{"attached.clients.client1.mount", "../borrowed", "attached.clients.client1.mount (line "},
 		{"attached.clients.client1.host", "missing", "attached.clients.client1.host"},
 		{"managed.hosts", []string{}, "managed.hosts"},
-		{"managed.work_root", "/home/sunjj/dingofs-tikv/client", "attached.clients.client1.mount"},
-		{"hosts.node16.work_root", "/home/sunjj/dingofs-tikv", "hosts.node16.work_root"},
-		{jointRoot, "/home/sunjj/dingofs-tikv/cache", jointRoot},
-		{"remote_cache.isolated.ports.joint", []int{10062}, "attached.clients.client1.cache_metrics_port"},
+		{"minio.s3.s3_endpoint", "http://user:unwanted@store", "minio.s3.s3_endpoint"},
+		{"minio.s3.s3_bucketname", "", "minio.s3.s3_bucketname"},
+		{"minio.s3.credentials_file", nil, "minio.s3"},
+		{"minio.s3.s3_ak", "unwanted", "conflicts"},
+		{"managed.work_root", minio16Mount + "/client", "attached.clients.client1.mount"},
+		{"hosts.node16.work_root", minio16Mount, "hosts.node16.work_root"},
+		{jointRoot, minio16Mount + "/cache", jointRoot},
+		{"remote_cache.isolated.ports.joint", []int{minio16Port}, "attached.clients.client1.cache_metrics_port"},
 	} {
 		t.Run(tt.key, func(t *testing.T) {
 			path := modifiedInventory(t, shared16, map[string]any{tt.key: tt.value})
@@ -52,11 +56,11 @@ func TestV3RejectsMixedOrUnsafeInventory(t *testing.T) {
 }
 
 func TestV3SameHostAliasesAndPathBoundary(t *testing.T) {
-	edits := map[string]any{"hosts.alias": map[string]string{"address": "other@10.220.32.16"}, "managed.hosts": []string{"alias"}, "managed.work_root": "/home/sunjj/dingofs-tikv/sub"}
+	edits := map[string]any{"hosts.alias": map[string]string{"address": "other@10.220.32.16"}, "managed.hosts": []string{"alias"}, "managed.work_root": minio16Mount + "/sub"}
 	if err := ValidateInventory(modifiedInventory(t, shared16, edits)); err == nil || !strings.Contains(err.Error(), "borrowed mount") {
 		t.Fatal(err)
 	}
-	edits["managed.work_root"] = "/home/sunjj/dingofs-tikv-other"
+	edits["managed.work_root"] = minio16Mount + "-other"
 	if err := ValidateInventory(modifiedInventory(t, shared16, edits)); err != nil {
 		t.Fatal(err)
 	}
@@ -91,10 +95,10 @@ func TestV3SelectionNeverChangesMode(t *testing.T) {
 }
 
 func TestV3PortBudgetIncludesBorrowedEndpoints(t *testing.T) {
-	for _, hi := range []int{10063, 10064} {
-		path := modifiedInventory(t, shared16, map[string]any{"managed.port_range": []int{10061, hi}})
+	for _, hi := range []int{minio16Port + 1, minio16Port + 2} {
+		path := modifiedInventory(t, shared16, map[string]any{"managed.port_range": []int{minio16Port - 1, hi}})
 		cfg, err := LoadSelectionEnvironmentFile(managed16Suite, "", "integration", path)
-		if hi == 10063 {
+		if hi == minio16Port+1 {
 			if err == nil || !strings.Contains(err.Error(), "requires 3 ports, 2 available") {
 				t.Fatal(err)
 			}
@@ -104,7 +108,7 @@ func TestV3PortBudgetIncludesBorrowedEndpoints(t *testing.T) {
 			}
 			for _, g := range cfg.Groups {
 				for _, c := range g.Clients {
-					if !slices.Contains(c.ReservedPorts, 10062) {
+					if !slices.Contains(c.ReservedPorts, minio16Port) {
 						t.Fatal("missing borrowed port on", c.HostName)
 					}
 				}

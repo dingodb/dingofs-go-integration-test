@@ -73,6 +73,11 @@ func selectionDigest(cfg environment.Config, fsync string) (string, error) {
 // Resolve the original selection first. A filtered rerun cannot gain tasks
 // when the source Suite changes. Slot binding follows the original assignment.
 func resolveSelection(cfg *environment.Config, o Options) error {
+	if o.Development != nil {
+		if err := bindDevelopment(cfg, o.Development); err != nil {
+			return err
+		}
+	}
 	if err := resolveOverrides(cfg); err != nil {
 		return err
 	}
@@ -83,6 +88,9 @@ func resolveSelection(cfg *environment.Config, o Options) error {
 	cfg.SelectionDigest = digest
 	if o.ExpectedDigest != "" && o.ExpectedDigest != digest {
 		return fmt.Errorf("selection changed since regression planning")
+	}
+	if o.Development != nil {
+		pinDevProcesses(cfg, o.Development)
 	}
 	if o.ResumeTasks != nil {
 		if o.ExpectedDigest == "" || o.FailedFrom != "" || o.Upgrade {

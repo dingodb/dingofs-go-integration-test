@@ -13,7 +13,6 @@ environment=$(realpath "$4")
 output=$5
 task=$6
 suite=${7:-integration}
-: "${DINGOFS_ENV_LOCK_DIR:?Set the shared environment lock directory}"
 case "$suite" in integration|diagnostics|full|recovery) ;; *) echo 'Invalid suite' >&2; exit 2;; esac
 # A new private directory prevents overwriting evidence from a prior task.
 mkdir -m 700 "$output"

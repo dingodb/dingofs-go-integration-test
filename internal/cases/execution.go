@@ -93,7 +93,7 @@ func (e ExecutionRequirements) Validate() error {
 		}
 		roles[req.Role] = true
 		switch req.Path {
-		case "remote-fill", "remote-fill-cto", "local-read-writeback":
+		case "remote-fill", "remote-fill-cto", "local-read-writeback", "local-read-cto", "layered-fill-cto":
 		default:
 			return fmt.Errorf("invalid role cache path %q", req.Path)
 		}

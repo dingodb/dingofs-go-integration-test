@@ -117,6 +117,11 @@ func TestCacheVariantsUseParameterizedPayloads(t *testing.T) {
 				expected = 8192
 			case "cache.member_outage_overwrite_visibility", "cache.member_outage_read", "data.remote_cache_overwrite_visibility", "cache.local_stage_remote_fill_true_writeback_read":
 				expected = 24576
+			case "cache.refresh_local_overwrite", "cache.refresh_local_recreate", "cache.refresh_writeback_shorten", "cache.refresh_writeback_replace", "cache.refresh_remote_shorten", "cache.refresh_remote_replace", "cache.refresh_layered_recreate", "cache.refresh_layered_replace":
+				expected = 32768
+				if strings.HasSuffix(original.ID, "_shorten") {
+					expected = 24576
+				}
 			case "cache.layered_read", "data.remote_shared_cache_overwrite_visibility":
 				expected = 32768
 			}

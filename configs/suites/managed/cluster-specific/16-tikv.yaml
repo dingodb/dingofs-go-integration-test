@@ -1,6 +1,7 @@
 # 功能说明 · 在 16 TiKV 上动态挂载客户端，验证缓存路径、独立缓存成员、三端可见性和子目录映射。
 # 使用 16-tikv.yaml。integration 含成员停机，执行需 --allow-process-fault。
 version: 4
+reference_environment: 16-tikv.yaml
 client_placement: same-host
 profile_files:
 - ../../../profiles/clients/local.yaml

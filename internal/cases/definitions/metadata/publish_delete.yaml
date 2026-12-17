@@ -1,0 +1,29 @@
+version: 2
+id: meta.publish_delete
+name: 删除文件后整树发布
+description: 删除文件后整树发布。单独判定早期可见性，再核对终态与复读。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: prepare
+  operation: 准备目录并跨端修改
+  description: 删除文件后整树发布。第二端预热旧树并同步写，第一端按计划增删或延长文件。
+  checks:
+  - id: prepared
+    expect: 修改前后内容、目录及对象身份正确。
+- id: rename
+  operation: 改名并记录首查
+  description: 将 staged 改名为 current，记录新旧路径采样。
+  checks:
+  - id: published
+    expect: 改名成功并完成采样。
+- id: verify
+  operation: 判定时限并复查目录树
+  description: 单独判定早期可见性，再核对终态与复读。
+  checks:
+  - id: early
+    expect: 冷端首次查旧根返回 ENOENT。
+  - id: final
+    expect: 旧根和旧叶消失，父目录、文件集合、身份和内容正确。
+  - id: repeat
+    expect: 再次读取无回退。

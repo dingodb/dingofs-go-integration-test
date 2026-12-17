@@ -10,7 +10,7 @@
 
 ## 1. 同一台机器可以同时提供两种能力
 
-[16 的串行回归](../configs/runs/16-tikv-regression.yaml)只引用一次环境，依次选择[已有挂载套件](../configs/suites/attached/16-tikv.yaml)和[动态客户端套件](../configs/suites/managed/cluster-specific/16-tikv.yaml)。两种方式共用环境 ID 和锁。可以在清单中同时声明两种能力，串行执行不等于允许两个任务并发操作同一环境。
+[16 的串行回归](../configs/runs/16-tikv-regression.yaml)只引用一次环境，依次选择[已有挂载套件](../configs/suites/attached/filesystem.yaml)和[动态客户端套件](../configs/suites/managed/cluster-specific/16-tikv.yaml)。两种方式共用环境 ID 和锁。可以在清单中同时声明两种能力，串行执行不等于允许两个任务并发操作同一环境。
 
 | 使用方式 | 16 集群的实际绑定 | 管理范围 |
 |---|---|---|
@@ -116,7 +116,7 @@ Managed   three-clients   client1、client2、client3 → node16    同机、独
 runner=./bin/dingofs-test-runner
 env16=configs/environments/16-tikv.yaml
 "$runner" validate --environment "$env16"
-"$runner" plan --summary --environment "$env16" --config configs/suites/attached/16-tikv.yaml --suite integration
+"$runner" plan --summary --environment "$env16" --config configs/suites/attached/filesystem.yaml --suite integration
 "$runner" plan --summary --environment "$env16" --config configs/suites/managed/cluster-specific/16-tikv.yaml --suite integration
 "$runner" plan --summary --run-file configs/runs/16-tikv-regression.yaml
 ```

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRunAnnouncesOutputBeforeLockWait(t *testing.T) {
@@ -75,5 +76,51 @@ func TestEnvironmentStatusAndRecovery(t *testing.T) {
 	}
 	if err := json.Unmarshal(out.Bytes(), &state); err != nil || state.Held || state.Status != "ready" {
 		t.Fatal(state, err)
+	}
+}
+
+func TestDevEnvironmentAccessPlans(t *testing.T) {
+	attachedWorkspace(t)
+	for _, q := range []struct{ args, want string }{
+		{"devtest plan --mount /m --smoke --summary", "共享使用"},
+		{"devtest plan --attached --environment configs/environments/16-tikv.yaml --smoke --summary", "共享使用"},
+		{"devtest plan --attached --environment configs/environments/16-tikv.yaml --case data.append_visibility --summary", "独占使用"},
+		{"plan --dry-run --run-file configs/runs/16-tikv-regression.yaml --summary", "独占使用"},
+	} {
+		var buf bytes.Buffer
+		if code := Main(t.Context(), strings.Fields(q.args), &buf, &buf); code != 0 || !strings.Contains(buf.String(), q.want) {
+			t.Fatalf("%s: %d %.600s", q.args, code, buf.String())
+		}
+	}
+}
+
+func TestDevEnvironmentStatusAndFastFail(t *testing.T) {
+	attachedWorkspace(t)
+	s := envlock.Spec{ID: "local-fixture", Directory: t.TempDir()}
+	local := filepath.Join(t.TempDir(), "local.yaml")
+	if err := os.WriteFile(local, []byte("version: 3\nenvironment: {id: local-fixture, driver: dingofs}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DINGOFS_TEST_ENVIRONMENT", local)
+	t.Setenv("DINGOFS_ENV_LOCK_DIR", s.Directory)
+	lease, err := envlock.Acquire(t.Context(), s, envlock.Owner{RunID: "active-regression"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Close(true, "")
+	for _, q := range []struct {
+		args string
+		code int
+	}{
+		{"devtest environment status --environment " + local, 0},
+		{"devtest run --mount /not-a-mount --smoke", 2},
+	} {
+		var buf bytes.Buffer
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		code := Main(ctx, strings.Fields(q.args), &buf, &buf)
+		cancel()
+		if code != q.code || !strings.Contains(buf.String(), "独占使用中") || !strings.Contains(buf.String(), "active-regression") {
+			t.Fatalf("%s: %d %.900s", q.args, code, buf.String())
+		}
 	}
 }

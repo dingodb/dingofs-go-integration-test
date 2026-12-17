@@ -106,3 +106,22 @@ func (o Overrides) ValidateOwned(component string) error {
 	}
 	return nil
 }
+
+// AddLiteral accepts a single CLI assignment without YAML type coercion.
+func (o *Overrides) AddLiteral(component, assignment string) error {
+	key, value, ok := strings.Cut(assignment, "=")
+	if !ok || !keyPattern.MatchString(key) || forbidden[strings.ToLower(key)] || !validOverrideValue(value) {
+		return fmt.Errorf("expected a valid %s flag KEY=VALUE", component)
+	}
+	if _, exists := (*o)[key]; exists {
+		return fmt.Errorf("duplicate %s flag %s", component, key)
+	}
+	if component == "cache" && (key == "listen_ip" || key == "listen_port") {
+		return fmt.Errorf("cache flag %s is controlled by the inventory", key)
+	}
+	if *o == nil {
+		*o = Overrides{}
+	}
+	(*o)[key] = Override{Literal: value}
+	return o.ValidateOwned(component)
+}

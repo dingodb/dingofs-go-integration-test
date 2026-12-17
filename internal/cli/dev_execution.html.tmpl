@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DingoFS 选测报告 · {{.State}}</title>
+{{define "style"}}<style>body{font:15px/1.6 system-ui;color:#152942;background:#f2f6fa;margin:3% auto;max-width:1150px;padding:0 2%;overflow-wrap:anywhere}details,section{background:white;border:1px solid #d8e1ee;border-radius:9px;padding:12px;margin:10px 0}summary{cursor:pointer;font-weight:600}code,pre{white-space:pre-wrap;word-break:break-all}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;border-bottom:1px solid #e0e5ea}a{color:#126498}.PASS{color:#087453}.bad,.BLOCKED,.FAIL,.ERROR{color:#ac3729}h1{font-size:24px}body{max-width:1200px;color:#193348}section,details{padding:16px}summary{line-height:1.8}details>summary{padding:2px}details[open]>summary{margin-bottom:8px}section,.scroll{overflow:auto}code{font-size:.92em}th{color:#36546d;background:#eff4f8}td{vertical-align:top}.problem{border-left:5px solid #b23d30;background:#fff8f5}.problem h2{font-size:18px;margin:0}.muted,small{color:#526a7a}.params td{font-family:monospace}.different{background:#fff0dd}.ok{color:#067353}.record{border-left:3px solid #c1d3de;padding:6px 12px;margin:8px 0;background:#f6f9fb}.record p{margin:.25em 0}.target:target,details:target{outline:3px solid #e69a42;scroll-margin-top:20px}a{font-weight:600}h3{font-size:17px}nav a{margin-right:16px}.command{background:#15354a;color:white;padding:10px;border-radius:6px}.command code{word-break:break-word}
+</style>{{end}}{{template "style"}}
+<h1>DingoFS 选测报告 · <span class="{{.State}}">{{.State}}</span></h1>
+<code>{{.ID}}</code> · {{stamp .Started}} {{if not .Finished.IsZero}}至 {{stamp .Finished}}{{end}} · {{.Phase}}
+{{with .Diagnosis}}
+<section class="problem">
+<h2>{{if eq .Status "UNKNOWN"}}步骤结果待确认{{else if .Step}}首个异常步骤{{else}}执行诊断{{end}} · {{.Status}}</h2>
+{{with .Case}}<b>{{.}}</b>{{end}}{{with .Profile}} / {{.}}{{end}}{{with .Step}} → <b>{{.}}</b> · 尝试 {{$.Diagnosis.Attempt}}{{end}}{{with .Actor}} · {{.}}{{end}}{{if not .At.IsZero}} · {{stamp .At}}{{end}}
+{{with .Check}}<p>检查项 <b>{{.Key}}</b></p><table><tr><th>预期</th><th>实际</th></tr><tr><td><code>{{.Expected}}</code></td><td><code>{{.Actual}}</code></td></tr></table><p>{{.Detail}}</p>{{end}}
+{{with .Reason}}<p>{{.}}</p>{{end}}
+{{with .Anchor}}<a href="#{{.}}">定位到执行证据 ↓</a>{{end}}
+</section>{{end}}
+<nav><a href="#scope">执行范围</a><a href="#builds">程序与参数</a><a href="#runs">用例与步骤</a><a href="#cleanup">工作目录</a></nav>
+<section id="scope"><b>{{.Environment}}</b> · {{range .Scope}}{{.}} {{end}}<p>执行 {{len .Batches}} / {{len .Planned}} 组 {{range $key,$n:=.Statuses}} · {{$key}} {{$n}}{{end}}</p>
+{{with .RetryHint}}<p><code>{{.}}</code></p>{{end}}
+{{if .RetryOf}}<p>重跑自 <a href="../{{.RetryOf}}/report.html">{{.RetryOf}}</a> · 仅包含原报告中明确失败的场景</p>
+{{range .PreviousBuilds}}<p>原运行 · {{.Host}} / {{.Component}} · SHA-256 <code>{{.SHA256}}</code></p>{{end}}
+{{range .Checks}}<p>本次运行 · {{.Host}} / {{.Component}} · SHA-256 <code>{{.Actual}}</code></p>{{end}}
+{{with .Request}}<table><tr><th>用例 / 配置</th><th>原结果</th><th>本次结果</th></tr>{{range .Required}}<tr><td>{{.Case}} / {{.Profile}}</td><td>FAIL</td><td>{{.Status}}</td></tr>{{end}}</table>{{end}}{{end}}
+{{with .Request}}<p>请求达成 {{.State}} · {{.Passed}} / {{len .Required}} 个必测场景通过 · 另有 {{len .Outside}} 个模块用例未选中</p>
+<details><summary>请求范围与选择来源</summary><table><tr><th>批次</th><th>用例与配置</th><th>来源</th><th>结果</th></tr>{{range .Required}}<tr><td>{{.Batch}}</td><td>{{.Case}}<br>{{.Profile}}<br>{{.Scenario}}</td><td>{{.Reasons}}</td><td>{{.Status}}</td></tr>{{end}}</table></details>
+{{with .Outside}}<details><summary>未覆盖的模块用例</summary>{{range .}}<p>{{.Module}} · {{.Case}} · {{.Reason}}</p>{{end}}</details>{{end}}{{end}}
+{{range $i,$item := .Completed}}<p class="target" id="completed-{{$i}}">{{.Step.RunID}} · {{.Step.CaseID}} / {{.Step.ID}} · 尝试 {{if .Step.Attempt}}{{.Step.Attempt}}{{else}}1{{end}} · {{.Step.Status}} {{.Step.Detail}} {{with .File}}<a href="{{.}}">操作详情</a>{{end}}</p>{{end}}
+{{range $i,$item := .Pending}}<p class="bad target" id="pending-{{$i}}">{{.RunID}} · {{.CaseID}} / {{.ID}} {{.Description}} · 尝试 {{if .Attempt}}{{.Attempt}}{{else}}1{{end}} · {{.Status}}</p>{{end}}
+{{if .Checks}}<p>成功场景中已核实进程身份的数量　客户端 {{index .Verified "client"}}　独立缓存 {{index .Verified "cache"}} · 已核实联合读写路径 {{.VerifiedCachePaths}}</p>{{end}}
+{{with .Pair}}{{.Summary}}{{end}}{{range .Problems}}<p class="bad">{{.}}</p>{{end}}</section>
+<h3 id="builds">程序与参数</h3><details><summary>选择范围与候选组件</summary>{{range .Planned}}<p>{{.Suite}} / {{.Profile}} · {{.Tasks}} 项 · {{.Components}}<br>{{.Cases}}</p>{{end}}</details>
+{{range .Checks}}<details open><summary>{{.Host}} · {{.Component}} · {{.Binary}}</summary><code>期望 SHA-256　{{.Expected}}<br>启动前实测　{{.Actual}}</code>
+<p>环境及本次覆盖 {{.Overrides}}</p>{{with .Requested}}<p>命令行请求 {{.}}</p>{{end}}<p>程序模板默认值 {{.Defaults}} · 各场景分别展示生成配置和启动日志实测值。</p></details>{{end}}
+<h3 id="runs">用例与步骤</h3>
+{{range $bi,$batch := .Batches}}<section class="target" id="batch-{{$bi}}"><b>{{.Suite}} · {{.RunID}}</b> {{if .HTML}}<a href="{{.HTML}}">批次原始报告</a>{{end}}
+{{range .Problems}}<p class="bad">{{.}}</p>{{end}}
+{{if .LockStatus}}<p>批次结束时环境锁 {{.LockEnvironment}} · {{.LockStatus}} · {{.LockReason}}</p>
+{{if eq .LockStatus "quarantined"}}<p class="bad">环境已隔离。先用站点锁目录查询 <code>environment status --id {{.LockEnvironment}}</code>。核实本次辅助进程、挂载、运行目录与受控资源后，再按恢复流程核对 RunID <code>{{.RunID}}</code>。保留借用挂载。</p>{{end}}{{end}}
+{{range .Mounts}}<p>{{.Role}} {{.Host}} {{.Mount}} · {{.Identity.Source}} {{.Identity.Root}}</p>{{end}}
+{{range $ci,$case := .Cases}}<details id="case-{{$bi}}-{{$ci}}" {{if or (ne .Status "PASS") .Reason}}open{{end}}><summary class="{{.Status}}">{{.Status}} · {{.Module}} / {{.ID}} · {{.Profile}} · {{len .Steps}} 条步骤记录 · {{.CacheUse}}</summary>
+{{range .Sources}}{{.Suite}} / {{.EnvironmentProfile}} {{end}}
+<small>场景 {{.Scenario}}<br>组 {{.Group}} · 会话 {{.Session}} · 实例 {{.Instance}}</small> <p class="bad">{{.Reason}}</p>
+{{with .CacheGroup}}<p>本次缓存组 <code>{{.}}</code></p>{{end}}
+{{range .Bindings}}<p>挂载 ID {{.MountID}} · 期望组 {{.ExpectedGroup}} · 生成配置绑定 {{.RenderedGroup}}</p>{{end}}
+{{with .LocalPath}}<p>本地缓存 · {{.Status}} · 加载 {{.LoadBytes}} B · 缓存 {{.CacheBytes}} B · 远端 {{.RemoteBytes}} B · {{.Reason}}</p>{{end}}
+{{if .Paths}}<h3>缓存路径 · 计数增量</h3>
+<table><tr><th>步骤与阶段</th><th>读取</th><th>写入</th><th>对象存储</th><th>结果</th></tr>
+{{range .Paths}}<tr><td>{{.Step}} {{.Phase}}</td><td>{{with .Read}}远端 {{.RemoteBytes}} B · 本地 {{.LocalBytes}} B<br>命中 {{.Hits}} · 未命中 {{.Misses}}{{else}}—{{end}}</td>
+<td>{{with .Write}}暂存 {{.StageBytes}} B · 本地 {{.CacheBytes}} B<br>远端填充 {{.RemoteCacheBytes}} B · 远端 PUT {{.RemotePutBytes}} B{{else}}—{{end}}</td>
+<td>{{with .Object}}GET {{.GetBytes}} B<br>PUT {{.PutBytes}} B{{else}}—{{end}}</td><td class="{{.Status}}">{{.Status}} {{.Reason}}</td></tr>{{end}}</table>{{end}}
+{{range .Launches}}<details {{if not .Verified}}open{{end}}><summary>{{.Component}} {{.Host}} {{.Role}} · PID {{.Proof.PID}} · {{.Version}} · {{if .Verified}}身份与请求已核实{{else}}核验未通过或证据不完整{{end}}</summary>
+<p>期望 SHA-256 <code>{{.Proof.ExpectedSHA256}}</code><br>运行 SHA-256 <code>{{.Proof.ActualSHA256}}</code></p>
+{{if .Parameters}}<h3>启动参数对照</h3><p class="muted">— 表示未指定或未采集，"" 表示显式空值。默认值来自目标程序模板，实测值来自启动日志。</p>
+<div class="scroll"><table class="params"><tr><th>参数</th><th>模板默认</th><th>本次请求</th><th>生成配置</th><th>进程实测</th><th>核对</th></tr>
+{{range .Parameters}}<tr {{if and (ne .Status "一致") (ne .Status "已脱敏")}}class="different"{{end}}><td>{{.Key}}</td><td>{{flagValue .Default}}</td><td>{{flagValue .Requested}}</td><td>{{flagValue .Generated}}</td><td>{{flagValue .Observed}}</td><td>{{.Status}}</td></tr>{{end}}</table></div>{{end}}
+<h3>启动与外部命令</h3>
+<div class="command"><code>{{.Proof.Binary}} {{range .Proof.Args}}{{printf "%q" .}} {{end}}</code></div>
+<p>{{stamp .Proof.At}} · 实际程序 {{.Proof.Executable}}<br>退出码 {{with .Proof.Exit}}{{.}}{{else}}未记录{{end}} · 信号 {{.Proof.Signal}} · 启动时合并输出路径 {{.Proof.Console}}</p>
+{{range .Proof.Commands}}<p>{{stamp .Started}}<br><code>{{.Binary}} {{range .Args}}{{printf "%q" .}} {{end}}</code> · 退出码 {{with .Exit}}{{.}}{{else}}未知{{end}} · 信号 {{.Signal}} · 超时 {{.Timeout}} · {{.Duration}}<br>stdout ({{.OutputBytes}} B) {{.Stdout}} {{with .StdoutFile}}<a href="{{.}}">stdout 附件</a>{{end}}<br>stderr ({{.ErrorBytes}} B) {{.Stderr}} {{with .StderrFile}}<a href="{{.}}">stderr 附件</a>{{end}}</p>{{end}}
+<details><summary>完整脱敏配置</summary><p>基础配置 {{.Base}}</p><p>最终生成 {{.Generated}}</p><p>进程启动日志 {{with .Proof.Observed}}{{.}}{{else}}未确认{{end}}</p></details></details>{{else}}无受控进程验证记录{{end}}
+{{range $si,$step := .Steps}}<div class="target" id="step-{{$bi}}-{{$ci}}-{{$si}}">{{template "detail" .}}</div>{{end}}
+<details><summary>汇总断言 · {{len .Assertions}} 项</summary>
+<table><tr><th>检查</th><th>预期</th><th>实际</th><th>结论</th></tr>{{range .Assertions}}<tr><td>{{.Key}}</td><td>{{.Expected}}</td><td>{{.Actual}}</td><td>{{if .Passed}}通过{{else}}<span class="bad">失败 {{.Detail}}</span>{{end}}</td></tr>{{end}}</table></details></details>{{end}}
+资源释放确认 {{if .Clean}}<b class="ok">已确认</b>{{else}}<b class="bad">未确认</b>{{end}}{{range .Groups}}<p>{{.GroupID}} · {{.State}} · 重启 {{.RestartCount}}{{with .ClientLifecycle}} · 启动 {{.Started}} / 释放 {{.Released}} · 挂载 {{.ReadyMounts}} / 卸载 {{.ReleasedMounts}}{{end}}</p>{{end}}</section>{{end}}
+<h3 id="cleanup">工作目录</h3>{{range .Workspaces}}<p>{{.Host}} · {{$.Root}} · {{.State}}</p>{{else}}无本次创建的工作根目录{{end}}</html>
+
+{{define "detail"}}<details {{if ne .Status "PASS"}}open{{end}}>
+<summary class="{{.Status}}">{{.Index}} · {{.Description}} {{.ID}} · {{.Status}} · 尝试 {{if .Attempt}}{{.Attempt}}{{else}}1{{end}} · {{.Duration}} · {{len .HelperEvents}} 次操作</summary>
+<small>{{stamp .StartedAt}} {{.Actor}} {{.Operation}} {{.Path}}{{with .ParentID}} · 父步骤 {{.}}{{end}}</small>
+{{with .Detail}}<p>{{.}}</p>{{end}}
+{{if .Results}}<table><tr><th>检查</th><th>预期</th><th>实际</th><th>结论与差异</th></tr>
+{{range .Results}}<tr><td>{{.Key}}</td><td><code>{{.Expected}}</code></td><td><code>{{.Actual}}</code></td><td>{{if .Passed}}<b class="ok">通过</b>{{else}}<b class="bad">失败</b>{{end}} {{.Detail}}</td></tr>{{end}}</table>{{end}}
+{{range .HelperEvents}}<div class="record"><b>{{.Actor}} #{{.Seq}} · {{.Op}}</b> · {{stamp .Started}} · {{.Duration}}
+<p><code>{{.Path}}{{with .NewPath}} → {{.}}{{end}} offset={{.Offset}} size={{.Size}} 输入={{.InputBytes}} B{{if .Permissions}} mode={{printf "%04o" .Permissions}}{{end}}{{if .XattrFlags}} xattr_flags={{.XattrFlags}}{{end}}</code></p>
+<p>{{if or .Unknown (not .ResponseKnown)}}<b class="bad">结果未知</b>{{else}}返回字节={{.Bytes}} 输出={{.OutputBytes}} B errno={{.Errno}}{{end}} {{.Error}}</p>
+{{range .Calls}}<p><code>{{.API}}({{if ge .FD 0}}fd={{.FD}}{{end}}{{with .Key}} key={{.}}{{end}}{{with .Flags}} flags={{.}}{{end}}{{with .Count}} count={{.}}{{end}}) → {{.Value}} {{if .EOF}}EOF {{end}}{{with .Returned}}{{.}} 字节{{end}} {{if or .Error .Errno}}{{.Error}} errno={{.Errno}}{{else}}成功{{end}}</code></p>{{end}}</div>
+{{else}}<p class="muted">{{if eq .Status "NOT_RUN"}}本步骤未执行{{else}}无关联的文件系统操作记录{{end}}</p>{{end}}
+</details>{{end}}
+{{define "step"}}<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>步骤记录</title>{{template "style"}}<a href="report.html">统一报告</a> {{.RunID}} / {{.CaseID}} / {{.InstanceID}}{{template "detail" .}}</html>{{end}}

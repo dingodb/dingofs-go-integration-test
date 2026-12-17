@@ -104,7 +104,7 @@ func TestLoadCatalogRejectsDefinitionHandlerMismatch(t *testing.T) {
 
 func TestEmbeddedCatalogHasStableCaseIDs(t *testing.T) {
 	want := []string{
-		"cache.layered_read", "cache.joint_remote_node_read", "cache.joint_remote_writeback_pending_restart", "cache.joint_remote_writeback_flushed_restart",
+		"cache.refresh_local_overwrite", "cache.refresh_local_recreate", "cache.refresh_writeback_shorten", "cache.refresh_writeback_replace", "cache.refresh_remote_shorten", "cache.refresh_remote_replace", "cache.refresh_layered_recreate", "cache.refresh_layered_replace", "cache.layered_read", "cache.joint_remote_node_read", "cache.joint_remote_writeback_pending_restart", "cache.joint_remote_writeback_flushed_restart",
 		"cache.joint_remote_fill_write_read", "cache.joint_remote_lazy_fill_read", "cache.joint_remote_repeated_hit", "cache.joint_remote_direct_read", "cache.joint_remote_remount_persistence", "cache.joint_remote_writeback_flush", "cache.joint_remote_overwrite_refresh", "cache.joint_remote_truncate_refresh", "cache.joint_remote_rename_visibility", "cache.joint_remote_delete_recreate",
 		"metadata.cross_client_manifest_10k", "data.hardlink_inode_coherence", "data.symlink_semantics", "xattr.lifecycle_matrix", "xattr.cross_client_visibility", "xattr.namespace_mutation_matrix", "xattr.unlink_recreate_isolation", "xattr.large_value_boundary",
 		"mount_subdir.bidirectional_visibility", "mount_subdir.remount_persistence",
@@ -131,6 +131,9 @@ func TestEmbeddedCatalogHasStableCaseIDs(t *testing.T) {
 		"xattr.rename_preservation", "xattr.cross_directory_move_preservation", "xattr.truncate_preservation", "xattr.hardlink_inode_sharing",
 		"mount_subdir.nested_mapping", "mount_subdir.rename_boundary_visibility",
 		"metadata.rsync_incremental", "metadata.rsync_small_file_dataset", "metadata.tar_backup_restore",
+		"meta.exclusive_create_race", "meta.rename_unlink_race", "meta.cross_parent_subtree", "metadata.denied_mutations", "fs.rename_nonempty_integrity", "data.overlap_ranges", "data.overwrite_read_race", "data.shrink_read_race", "data.regrow_cycles", "data.seeded_boundary_patches", "data.writer_return", "data.replace_held_updates", "data.recreate_held_updates", "data.fsync_two_readers", "meta.warm_exclusive_create", "meta.mkdir_race", "meta.file_directory_race", "meta.parallel_create_unlink", "meta.parallel_rename", "meta.cross_parent_replace_read", "meta.cross_parent_reuse", "meta.publish_add", "meta.publish_delete", "meta.publish_edit", "meta.publish_positive", "meta.publish_negative", "meta.publish_first", "meta.swap_plain", "meta.swap_local", "meta.swap_layered", "data.hot_replace", "data.hot_replace_held", "data.overlap_serial", "fs.name_byte_boundary", "fs.symlink_failure_lifecycle", "meta.replace_open_snapshot", "metadata.directory_access_cycle", "fs.cross_parent_lifecycle", "fs.directory_failure_integrity", "meta.unlink_open_race", "metadata.access_revocation",
+		"fs.failed_operations_preserve_state", "data.unlink_recreate_immediate", "data.manifest_first_read",
+		"meta.directory_publish_cold", "meta.directory_publish_participant", "meta.warm_tree_replacement", "metadata.rsync_directory_mtime",
 		"io.block_size_integrity_matrix", "io.random_sequential_pattern_matrix",
 	}
 	// New reusable cases need no Go registration. Still require every existing

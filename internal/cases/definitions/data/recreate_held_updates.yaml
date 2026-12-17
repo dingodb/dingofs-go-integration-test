@@ -1,0 +1,27 @@
+version: 2
+id: data.recreate_held_updates
+name: 同名重建后继续读写旧句柄
+description: 持有旧句柄删除并重建同名文件，四次更新旧对象并逐次读取新路径。两个对象身份不同，旧句柄可读回更新，新对象不受影响。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建1份8192字节基线，等待一致性窗口后由第二端逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: 持有旧句柄删除并重建同名文件，四次更新旧对象并逐次读取新路径。
+  checks:
+  - id: mutation
+    expect: 两个对象身份不同，旧句柄可读回更新，新对象不受影响。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 等待一致性窗口后，第二端和第三端分别按名重新打开，读取到EOF并核对stat大小。
+  checks:
+  - id: participant
+    expect: 第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

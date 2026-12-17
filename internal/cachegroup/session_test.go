@@ -465,11 +465,15 @@ func TestCacheSessionRemoteHelperRoundTrip(t *testing.T) {
 	defer remote.close()
 	o := testSessionOptions(t)
 	o.Pool.Nodes[0].Binary = exe
+	o.Pool.Nodes[0].HostName = "node40"
 	o.Pool.OverrideFlags = map[string]map[string]string{o.Pool.Nodes[0].ID: {"secret_key": "roundtrip"}}
 	r := sessionResources(o, "remote-test")[0]
 	r, e = remote.call(context.Background(), nodeRequest{Op: "probe", Resource: r, MDS: o.MDS, Timeout: 5 * time.Second})
 	if e != nil {
 		t.Fatal(e)
+	}
+	if r.Node.HostName != "node40" || r.HostID == "" {
+		t.Fatal("missing controller alias or verified host identity")
 	}
 	r, e = remote.call(context.Background(), nodeRequest{Op: "init", Resource: r, MDS: o.MDS, Timeout: 5 * time.Second})
 	if e != nil {

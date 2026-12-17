@@ -28,7 +28,7 @@
 
 | 离线选择 | 候选 | 选中 | 执行批次 | 初始挂载 |
 |---|---:|---:|---:|---:|
-| [16 TiKV Attached integration](../configs/suites/attached/16-tikv.yaml) | 58 | 58 | 2 | 0 |
+| [16 TiKV Attached integration](../configs/suites/attached/filesystem.yaml) | 58 | 58 | 2 | 0 |
 | [16 TiKV Managed integration](../configs/suites/managed/cluster-specific/16-tikv.yaml) | 32 | 32 | 22 | 26 |
 | [40 单客户端缓存矩阵](../configs/suites/managed/client/cache.yaml) | 122 | 33 | 11 | 11 |
 | [40 跨客户端 integration](../configs/suites/managed/client/consistency.yaml) | 26 | 26 | 4 | 8 |

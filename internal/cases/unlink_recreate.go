@@ -18,6 +18,14 @@ func UnlinkRecreateVisibility(ctx context.Context, c *CaseContext) error {
 }
 
 func unlinkRecreateVisibilityPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	return runUnlinkRecreate(ctx, c, begin, false)
+}
+
+func immediateRecreate(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	return runUnlinkRecreate(ctx, c, begin, true)
+}
+
+func runUnlinkRecreate(ctx context.Context, c *CaseContext, begin workflowBegin, immediate bool) error {
 	var phaseErr error
 	ctx, phaseErr = begin("写入并观察原版本")
 	if phaseErr != nil {
@@ -41,7 +49,11 @@ func unlinkRecreateVisibilityPhases(ctx context.Context, c *CaseContext, begin w
 	if err = publishAndObserve(ctx, c, first, "v1", window, nil); err != nil {
 		return err
 	}
-	ctx, phaseErr = begin("删除并观察旧路径消失")
+	phase := "删除并观察旧路径消失"
+	if immediate {
+		phase = "删除后直接同名重建并核验新版"
+	}
+	ctx, phaseErr = begin(phase)
 	if phaseErr != nil {
 		return phaseErr
 	}
@@ -50,16 +62,22 @@ func unlinkRecreateVisibilityPhases(ctx context.Context, c *CaseContext, begin w
 	if err = operation("writer remove v1", removed, err); err != nil {
 		return err
 	}
-	exists, elapsed, err := waitDeleted(ctx, c.Reader, c.paramString("filename", "payload"), window, mutationDone, c.ConsistencyContract, "delete-v1", c.Observations)
-	if err != nil {
+	// The immediate path must not touch the reader or wait for invalidation
+	// between unlink and the new creation.
+	if !immediate {
+		exists, elapsed, err := waitDeleted(ctx, c.Reader, c.paramString("filename", "payload"), window, mutationDone, c.ConsistencyContract, "delete-v1", c.Observations)
+		if err != nil {
+			return err
+		}
+		if err = errors.Join(c.Checks.Duration("reader-delete-converged/v1", window, elapsed), c.Checks.Bool("reader-deleted/v1", false, exists)); err != nil {
+			return fmt.Errorf("reader did not observe deletion before recreate within %s (elapsed %s): %w", window, elapsed, err)
+		}
+		ctx, phaseErr = begin("重建路径并读取新版")
+		if phaseErr != nil {
+			return phaseErr
+		}
+	} else if err = c.Checks.Bool("unlink-success", true, true); err != nil {
 		return err
-	}
-	if err = errors.Join(c.Checks.Duration("reader-delete-converged/v1", window, elapsed), c.Checks.Bool("reader-deleted/v1", false, exists)); err != nil {
-		return fmt.Errorf("reader did not observe deletion before recreate within %s (elapsed %s): %w", window, elapsed, err)
-	}
-	ctx, phaseErr = begin("重建路径并读取新版")
-	if phaseErr != nil {
-		return phaseErr
 	}
 	if err = publishAndObserve(ctx, c, second, "v2", window, first); err != nil {
 		return err
@@ -73,7 +91,7 @@ func unlinkRecreateVisibilityPhases(ctx context.Context, c *CaseContext, begin w
 	if err = operation("writer cleanup", removed, err); err != nil {
 		return err
 	}
-	exists, elapsed, err = waitDeleted(ctx, c.Reader, c.paramString("filename", "payload"), window, mutationDone, c.ConsistencyContract, "cleanup", c.Observations)
+	exists, elapsed, err := waitDeleted(ctx, c.Reader, c.paramString("filename", "payload"), window, mutationDone, c.ConsistencyContract, "cleanup", c.Observations)
 	if err != nil {
 		return err
 	}
@@ -94,6 +112,14 @@ func publishAndObserve(ctx context.Context, c *CaseContext, expected []byte, ver
 	}
 	actual, read, elapsed, err := waitContent(ctx, c.Reader, c.paramString("filename", "payload"), expected, window, mutationDone, c.ConsistencyContract, version, c.Observations, stale)
 	if err != nil {
+		var mismatch *ConsistencyError
+		if c.ConsistencyContract == "final-consistency" && errors.As(err, &mismatch) {
+			// The final sample is already available. Preserve its length and
+			// first differing byte without making a second (cache-warming) read.
+			return errors.Join(err,
+				c.Checks.Length("reader-length/"+version, int64(len(expected)), int64(len(actual))),
+				c.Checks.Content("reader-content/"+version, expected, actual))
+		}
 		return err
 	}
 	if read.Errno == int(syscall.ENOENT) {

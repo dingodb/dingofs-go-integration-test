@@ -62,7 +62,7 @@ runner=./bin/dingofs-test-runner
 version: 2
 environment: ../environments/16-tikv.yaml
 selections:
-  - config: ../suites/attached/16-tikv.yaml
+  - config: ../suites/attached/filesystem.yaml
     suite: integration
   - config: ../suites/managed/cluster-specific/16-tikv.yaml
     suite: integration

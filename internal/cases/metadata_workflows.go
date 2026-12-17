@@ -97,7 +97,7 @@ func init() {
 		{Operation: "核验读端文件身份", Checks: []string{"stat-identities"}},
 		{Operation: "比对写端和读端清单", Checks: []string{"writer-manifest-expected", "reader-manifest-expected", "manifest-match"}},
 	}, metadataPhases(phasesReaddirStatManifestConsistency))
-	registerWorkflow("meta.remote_cache_rename_overwrite_atomicity", []string{"multi-client", "rename", "overwrite", "final-consistency", "remote-cache"}, []workflowStep{
+	registerWorkflow("meta.remote_cache_rename_overwrite_atomicity", []string{"concurrency", "multi-client", "rename", "overwrite", "final-consistency", "remote-cache"}, []workflowStep{
 		{Operation: "发布并核验覆盖基线", Checks: []string{"baseline-write-complete", "baseline-visible", "baseline-content"}},
 		{Operation: "并发改名覆盖与读端采样", Checks: []string{"concurrent-reads-recorded", "concurrent-read-sampled"}},
 		{Operation: "核验最终覆盖版本", Checks: []string{"final-visible", "final-length", "final-content"}},
@@ -107,7 +107,7 @@ func init() {
 			return phasesRenameOverwriteAtomicity(ctx, c, true, begin)
 		})
 	})
-	registerWorkflow("meta.rename_overwrite_atomicity", []string{"multi-client", "rename", "overwrite", "final-consistency"}, []workflowStep{
+	registerWorkflow("meta.rename_overwrite_atomicity", []string{"concurrency", "multi-client", "rename", "overwrite", "final-consistency"}, []workflowStep{
 		{Operation: "发布并核验覆盖基线", Checks: []string{"baseline-write-complete", "baseline-visible", "baseline-content"}},
 		{Operation: "并发改名覆盖与读端采样", Checks: []string{"concurrent-reads-recorded", "concurrent-read-sampled"}},
 		{Operation: "核验最终覆盖版本", Checks: []string{"final-visible", "final-length", "final-content"}},
@@ -152,7 +152,7 @@ func init() {
 		{Operation: "导入小文件数据集", Checks: []string{"published"}},
 		{Operation: "核验读端目录树清单", Checks: []string{"dataset-manifest"}},
 	}, metadataPhases(phasesRsyncSmallFileDataset))
-	registerWorkflow("meta.single_dir_create_visibility", []string{"multi-client", "directory", "create", "concurrent-visibility"}, []workflowStep{
+	registerWorkflow("meta.single_dir_create_visibility", []string{"concurrency", "multi-client", "directory", "create", "concurrent-visibility"}, []workflowStep{
 		{Operation: "并发发布文件与扫描目录", Checks: []string{"writer-published-count", "reader-scans-during-create"}},
 		{Operation: "核验最终目录清单与完整内容", Checks: []string{"reader-no-duplicate-entries", "reader-published-readable", "final-file-count", "final-converged", "final-manifest-content"}},
 	}, func(c *CaseContext) workflowRun {
@@ -197,12 +197,12 @@ func init() {
 		{Operation: "写入指定长度的扩展属性", Checks: []string{"large-set"}},
 		{Operation: "读回并核对大属性的全部字节", Checks: []string{"large-content"}},
 	}, metadataPhases(phasesXattrLargeValueBoundary))
-	registerWorkflow("xattr.lifecycle_matrix", []string{"xattr", "lifecycle"}, []workflowStep{
+	registerWorkflow("xattr.lifecycle_matrix", []string{"xattr", "lifecycle", "exception"}, []workflowStep{
 		{Operation: "创建属性并核验初值", Checks: []string{"file-created", "create", "create-visible"}},
 		{Operation: "替换属性并核验新值", Checks: []string{"replace", "replace-visible"}},
 		{Operation: "列举并删除属性", Checks: []string{"listed", "removed"}},
 	}, metadataPhases(phasesXattrLifecycleMatrix))
-	registerWorkflow("xattr.namespace_mutation_matrix", []string{"xattr", "namespace"}, []workflowStep{
+	registerWorkflow("xattr.namespace_mutation_matrix", []string{"xattr", "namespace", "exception"}, []workflowStep{
 		{Operation: "创建并列举三个扩展属性", Checks: []string{"file-created", "keys-created", "keys-listed"}},
 		{Operation: "替换中间键并核验三个值", Checks: []string{"middle-updated", "alpha-unchanged", "omega-unchanged"}},
 		{Operation: "删除首键并核验剩余属性", Checks: []string{"edge-removed", "final-list", "final-middle", "final-omega"}},

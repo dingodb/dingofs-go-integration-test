@@ -4,7 +4,9 @@
   const data = JSON.parse(document.getElementById('portal-data').textContent);
   const historyData = data.History;
   const domains = new Map((data.Domains || []).flatMap((d) => d.Cases.map((id) => [id, d.Name])));
-  const domainOf = (t) => domains.get(t.ID) || '未分类';
+  const modules = new Map((data.Domains || []).flatMap((d) => Object.entries(d.Modules || {})));
+  const moduleOf = (t) => t.BusinessModule || modules.get(t.ID) || '';
+  const domainOf = (t) => t.BusinessDomain || domains.get(t.ID) || '未分类';
   const byCase = (rows) => group(rows, (t) => t.ID);
   const runs = data.Runs || [],
     reviews = data.Reviews || [];
@@ -372,6 +374,7 @@
           x.status === t.Status,
       );
       t.search = [
+        domainOf(t), moduleOf(t),
         t.ID,
         t.Name,
         t.Description,
@@ -1644,6 +1647,7 @@
   function domainList(list, rows, current, urlFor) {
     function entry(t, single) {
       const notes = [
+        moduleOf(t),
         t.scene?.observation && '诊断',
         t.change && changes[t.change],
         !review && t.Number && '#' + t.Number,
@@ -1716,10 +1720,12 @@
         ? suites.get(suite) || []
         : dataRows;
     const rows = (origin ? [...(branch?.keys() || [])] : [...source]).sort(byPriority);
+    const moduleNames = functional ? unique(rows.map(moduleOf).filter(Boolean)) : [];
     const domainNames = functional ? unique(rows.map(domainOf)) : [];
     const totalCases = functional ? byCase(rows).size : 0;
     const profiles = unique(rows.flatMap(rowProfiles)).sort();
-    let domain = functional ? state.domain || '' : '',
+    let module = functional ? state.module || '' : '',
+      domain = functional ? state.domain || '' : '',
       filter = state.q || '',
       profile = state.profile || '',
       status = state.status || '',
@@ -1746,12 +1752,13 @@
       );
       layout.prepend(div('treepane', div('minihead', '配置文件 / 套件'), item('', tasks.length), branches));
     }
-    const options = () => ({ suite, origin, domain, profile, status, q: filter, change, family: cluster });
+    const options = () => ({ suite, origin, domain, module, profile, status, q: filter, change, family: cluster });
     const urlFor = (t) => url(state.page, { ...options(), task: t?.key });
     function paint(initial = false) {
       const filtered = rows.filter(
         (t) =>
           (!domain || domainOf(t) === domain) &&
+          (!module || moduleOf(t) === module) &&
           (!profile || rowProfiles(t).includes(profile)) &&
           (!status || t.Status === status) &&
           (!cluster || family(t) === cluster) &&
@@ -1871,6 +1878,13 @@
       domainNames.length > 1 || domain
         ? select('功能域', [['', '全部功能'], ...domainNames.map((d) => [d, d])], domain, (v) => {
             domain = v;
+            module = '';
+            navigate(state.page, options());
+          })
+        : null,
+      moduleNames.length > 1 || module
+        ? select('业务模块', [['', '全部模块'], ...moduleNames.filter((m) => !domain || rows.some((t) => domainOf(t) === domain && moduleOf(t) === m)).map((m) => [m, m])], module, (v) => {
+            module = v;
             paint();
           })
         : null,

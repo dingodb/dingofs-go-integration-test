@@ -24,8 +24,8 @@ func TestSuiteLevelEntryPoints(t *testing.T) {
 		{"managed/client/consistency", normal, "metadata-cache", "--case", "meta.remote_metadata_matrix", 6, 0},
 		{"managed/filesystem/basic-operations", normal, "tools", "--tag", "rsync", 2, 0},
 		{"managed/filesystem/basic-operations", normal, "tools", "--tag", "tar", 1, 0},
-		{"attached/16-tikv", attached, "integration", "--environment-profile", "single-client", 6, 0},
-		{"attached/16-tikv", attached, "integration", "--environment-profile", "cross-client", 52, 0},
+		{"attached/filesystem", attached, "integration", "--environment-profile", "single-client", 6, 0},
+		{"attached/filesystem", attached, "integration", "--environment-profile", "cross-client", 52, 0},
 		{"managed/cluster-specific/16-tikv", managed, "integration", "--environment-profile", "cache-members", 8, 4},
 		{"managed/cluster-specific/16-tikv", managed, "integration", "--environment-profile", "three-clients", 3, 0},
 	} {

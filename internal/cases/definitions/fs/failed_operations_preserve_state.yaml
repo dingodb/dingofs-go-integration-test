@@ -1,0 +1,63 @@
+version: 2
+id: fs.failed_operations_preserve_state
+name: 失败操作的错误码及状态保持
+description: 分别核对排他创建、缺失路径、非空目录及路径分量类型错误，逐项检查原文件身份、内容和目录集合。
+category: filesystem-function
+run_level: regression
+steps:
+- id: exclusive
+  operation: 排他创建已有文件
+  description: 在独立父目录创建一个 4 KiB 文件，排他创建已有文件，复核目录和完整文件。
+  checks:
+  - id: exclusive/errno
+    expect: 系统调用返回 EEXIST。
+  - id: exclusive/listing
+    expect: 父目录只有原文件。
+  - id: exclusive/identity
+    expect: 原文件身份保持。
+  - id: exclusive/size
+    expect: 原文件大小不变。
+  - id: exclusive/content
+    expect: 原文件的所有字节均未变化。
+- id: missing
+  operation: 打开缺失文件
+  description: 在独立父目录创建一个 4 KiB 文件，打开缺失文件，复核目录和完整文件。
+  checks:
+  - id: missing/errno
+    expect: 系统调用返回 ENOENT。
+  - id: missing/listing
+    expect: 父目录只有原文件。
+  - id: missing/identity
+    expect: 原文件身份保持。
+  - id: missing/size
+    expect: 原文件大小不变。
+  - id: missing/content
+    expect: 原文件的所有字节均未变化。
+- id: nonempty
+  operation: 删除非空目录
+  description: 在独立父目录创建一个 4 KiB 文件，删除非空目录，复核目录和完整文件。
+  checks:
+  - id: nonempty/errno
+    expect: 系统调用返回 ENOTEMPTY。
+  - id: nonempty/listing
+    expect: 父目录只有原文件。
+  - id: nonempty/identity
+    expect: 原文件身份保持。
+  - id: nonempty/size
+    expect: 原文件大小不变。
+  - id: nonempty/content
+    expect: 原文件的所有字节均未变化。
+- id: notdir
+  operation: 通过普通文件访问子项
+  description: 在独立父目录创建一个 4 KiB 文件，通过普通文件访问子项，复核目录和完整文件。
+  checks:
+  - id: notdir/errno
+    expect: 系统调用返回 ENOTDIR。
+  - id: notdir/listing
+    expect: 父目录只有原文件。
+  - id: notdir/identity
+    expect: 原文件身份保持。
+  - id: notdir/size
+    expect: 原文件大小不变。
+  - id: notdir/content
+    expect: 原文件的所有字节均未变化。

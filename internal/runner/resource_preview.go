@@ -15,6 +15,7 @@ import (
 // ResourcePreview is deliberately allowlisted. Never embed a whole ClientSpec,
 // endpoint, override or lock state (these can contain private credentials).
 type ResourcePreview struct {
+	Access      string            `json:"access,omitempty"`
 	Environment string            `json:"environment_id,omitempty"`
 	LockSource  string            `json:"lock_source"`
 	Bindings    []ResourceBinding `json:"bindings"`
@@ -49,7 +50,9 @@ type ClientBinding struct {
 
 func newResourcePreview(cfg environment.Config) *ResourcePreview {
 	p := &ResourcePreview{Environment: cfg.EnvironmentLock.ID, LockSource: "environment.lock.directory"}
-	if cfg.EnvironmentLock.Directory == "" {
+	if cfg.EnvironmentLock.Remote != nil {
+		p.LockSource = "ssh:" + cfg.EnvironmentLock.Remote.Name
+	} else if cfg.EnvironmentLock.Directory == "" {
 		p.LockSource = "DINGOFS_ENV_LOCK_DIR"
 		if os.Getenv(p.LockSource) == "" {
 			p.LockSource += " (unset)"
@@ -139,10 +142,12 @@ func BatchResourceSummary(batches []*ResourcePreview) string {
 		if p == nil {
 			continue
 		}
-		index := slices.IndexFunc(merged, func(m *ResourcePreview) bool { return m.Environment == p.Environment && m.LockSource == p.LockSource })
+		index := slices.IndexFunc(merged, func(m *ResourcePreview) bool {
+			return m.Environment == p.Environment && m.LockSource == p.LockSource && m.Access == p.Access
+		})
 		if index < 0 {
 			index = len(merged)
-			merged = append(merged, &ResourcePreview{Environment: p.Environment, LockSource: p.LockSource})
+			merged = append(merged, &ResourcePreview{Environment: p.Environment, LockSource: p.LockSource, Access: p.Access})
 		}
 		for _, row := range p.Bindings {
 			row.Groups = []string{fmt.Sprintf("%02d", i+1)}
@@ -163,7 +168,11 @@ func (p *ResourcePreview) summary(batches bool) string {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "资源预览 · %s · 锁来源 %s · 实际端口与挂载身份在线核验\n", p.Environment, p.LockSource)
+	access := "独占"
+	if p.Access == "shared" {
+		access = "共享"
+	}
+	fmt.Fprintf(&b, "资源预览 · %s · %s使用 · 实际端口与挂载身份在线核验\n", p.Environment, access)
 	for _, r := range p.Bindings {
 		if batches {
 			fmt.Fprintf(&b, "  %s · 批次 %s", r.Mode, strings.Join(r.Groups, "、"))

@@ -83,3 +83,46 @@ func runTransfer(ctx context.Context, c *CaseContext, phase, publish string, beg
 	}
 	return nil
 }
+
+func directoryMtime(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	step, err := begin("同步目录并立即查询时间")
+	if err != nil {
+		return err
+	}
+	client, ok := c.Client.(rsyncClient)
+	if !ok {
+		return fmt.Errorf("missing rsync capability")
+	}
+	difference, op, err := client.RsyncIncremental(step, "write", "directory-mtime")
+	if err = operation("directory mtime import", op, err); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("mtime-first-stat", true, difference == ""); err != nil {
+		return fmt.Errorf("%s: %w", difference, err)
+	}
+	step, err = begin("校验同步后的两个子文件")
+	if err != nil {
+		return err
+	}
+	dir, ok := c.Client.(DirectoryClient)
+	if !ok {
+		return fmt.Errorf("missing directory capability")
+	}
+	names, op, err := dir.ReadDirAt(step, "rsync-tree")
+	if err = operation("rsync listing", op, err); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("exact-list", true, len(names) == 2 && names[0] == "alpha" && names[1] == "beta"); err != nil {
+		return err
+	}
+	for _, name := range []string{"alpha", "beta"} {
+		data, op, err := c.Client.ReadFile(step, "rsync-tree/"+name)
+		if err = operation("rsync read "+name, op, err); err != nil {
+			return err
+		}
+		if err = c.Checks.Content("content/"+name, []byte(name), data); err != nil {
+			return err
+		}
+	}
+	return nil
+}

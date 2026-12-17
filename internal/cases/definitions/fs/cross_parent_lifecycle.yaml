@@ -1,0 +1,33 @@
+version: 2
+id: fs.cross_parent_lifecycle
+name: 文件跨父目录改名与删除生命周期
+description: 新建左右父目录，写入确定性文件，核验原始目录项和对象。查询旧名、新名和两侧目录，重开目标文件。先删除目标，再删除两个目录并列出根目录。
+category: filesystem-function
+run_level: regression
+steps:
+- id: create
+  operation: 创建双目录与源文件
+  description: 新建左右父目录，写入确定性文件，核验原始目录项和对象。
+  checks:
+  - id: source
+    expect: 源文件是具有有效 inode 的普通文件，只有一个链接且大小正确。
+- id: move
+  operation: 跨父目录移动并改名
+  description: 查询旧名、新名和两侧目录，重开目标文件。
+  checks:
+  - id: old
+    expect: 旧路径返回 ENOENT。
+  - id: parents
+    expect: 源目录为空且目标目录仅有新名。
+  - id: identity
+    expect: 目标 inode、属性和大小保持。
+  - id: content
+    expect: 目标文件内容完整。
+- id: delete
+  operation: 删除文件并移除空目录
+  description: 先删除目标，再删除两个目录并列出根目录。
+  checks:
+  - id: gone
+    expect: 删除后文件路径返回 ENOENT。
+  - id: empty
+    expect: 用例根目录为空。

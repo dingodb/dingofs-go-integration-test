@@ -14,7 +14,7 @@ import (
 )
 
 func TestAttached16SelectsRunnableCasesForItsDeclaredContracts(t *testing.T) {
-	const path = "../../configs/suites/attached/16-tikv.yaml"
+	const path = "../../configs/suites/attached/filesystem.yaml"
 	cfg, err := loadFormalSuite(path, "integration")
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestAttached16SelectsRunnableCasesForItsDeclaredContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 	clients := pair.Groups[0].Clients
-	if local.Groups[0].ExpectedMountSource != "DingoFS:dingofs-main-auto" || pair.Groups[0].ExpectedMountSource != "DingoFS:dingofs-main-auto" {
+	if local.Groups[0].ExpectedMountSource != "DingoFS:"+minio16FS || pair.Groups[0].ExpectedMountSource != "DingoFS:"+minio16FS {
 		t.Fatal("local and cross-node attached groups must validate the user-selected filesystem")
 	}
 	if len(clients) != 2 || clients[0].ID != "client1" || clients[0].HostName != "node16" || clients[0].Host != "sunjj@10.220.32.16" || clients[1].ID != "client2" || clients[1].HostName != "node17" || clients[1].Host != "sunjj@10.220.32.17" {
@@ -46,7 +46,7 @@ func TestAttached16SelectsRunnableCasesForItsDeclaredContracts(t *testing.T) {
 }
 
 func TestAttached16LargeMetadataGroupHasCleanupBudget(t *testing.T) {
-	cfg, err := loadFormalGroup("../../configs/suites/attached/16-tikv.yaml", "integration--cross-client")
+	cfg, err := loadFormalGroup("../../configs/suites/attached/filesystem.yaml", "integration--cross-client")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,8 +74,15 @@ func TestTikvSuiteMigrationCoverage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(list.Suites) != 2 || len(list.Suites["smoke"]) == 0 || len(list.Suites["integration"]) == 0 {
-			t.Fatalf("%s: expected only smoke and integration, got %v", mode, list.Suites)
+		wantSuites := 2
+		if mode == "attached" {
+			wantSuites++
+			if len(list.Suites["quick"]) == 0 {
+				t.Fatal("missing shared quick suite")
+			}
+		}
+		if len(list.Suites) != wantSuites || len(list.Suites["smoke"]) == 0 || len(list.Suites["integration"]) == 0 {
+			t.Fatalf("%s: unexpected public selections, got %v", mode, list.Suites)
 		}
 		cfg, err := loadFormalSuite(path, "integration")
 		if err != nil {
@@ -105,7 +112,7 @@ func TestTikvSuiteMigrationCoverage(t *testing.T) {
 }
 
 func TestAttached16CrossNodeSuiteUsesFinalTenSecondBoundary(t *testing.T) {
-	const path = "../../configs/suites/attached/16-tikv.yaml"
+	const path = "../../configs/suites/attached/filesystem.yaml"
 	cfg, err := loadFormalGroup(path, "integration--cross-client")
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +162,7 @@ func TestAttached16RemoteCacheObservationSuite(t *testing.T) {
 			t.Fatalf("%s is not eligible for Attached cache observation", group.ID)
 		}
 		for _, client := range group.Clients {
-			if client.CacheMetricsPort != 10062 {
+			if client.CacheMetricsPort != minio16Port {
 				t.Fatalf("%s lost the environment metrics port", client.Role)
 			}
 		}

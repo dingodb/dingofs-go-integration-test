@@ -78,7 +78,7 @@ def main():
         finally:
             controller_staged.unlink(missing_ok=True)
     print(f"controller binary: {target}", flush=True)
-    suite = ROOT / "configs/suites/attached/16-tikv.yaml"
+    suite = ROOT / "configs/suites/attached/filesystem.yaml"
     if args.environment.resolve() == (ROOT / "configs/environments/16-tikv.yaml").resolve():
         for selected in ("single-client", "cross-client"):
             print(f"checking {selected}", flush=True)

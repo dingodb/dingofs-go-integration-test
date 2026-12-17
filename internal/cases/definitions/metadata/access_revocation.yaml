@@ -1,0 +1,29 @@
+version: 2
+id: metadata.access_revocation
+name: 不同用户实际读取权限撤销与恢复
+description: 核实实际执行身份和文件属主，设置0644，另一端新开并读取。切换至0600，等待一致性窗口后读端重新打开，属主复读。恢复0644，读端再次新开，复核对象身份与内容。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: grant
+  operation: 核实两端身份并授权读取
+  description: 核实实际执行身份和文件属主，设置0644，另一端新开并读取。
+  checks:
+  - id: users
+    expect: 两端非特权，UID和GID不同，读者不在属主组。
+  - id: granted
+    expect: 读端读到完整内容。
+- id: deny
+  operation: 撤销其他用户读取权限
+  description: 切换至0600，等待一致性窗口后读端重新打开，属主复读。
+  checks:
+  - id: denied
+    expect: 读端实际打开返回EACCES。
+  - id: private
+    expect: 未返回任何数据且属主仍可读。
+- id: restore
+  operation: 恢复其他用户读取权限
+  description: 恢复0644，读端再次新开，复核对象身份与内容。
+  checks:
+  - id: restored
+    expect: 原文件重新可读且内容完整。

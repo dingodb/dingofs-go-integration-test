@@ -5,6 +5,7 @@ import (
 	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/cli"
 	"dingofs-test/internal/drivers/dingofs"
+	"dingofs-test/internal/envlock"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/portlease"
 	"dingofs-test/internal/regression"
@@ -17,6 +18,12 @@ import (
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	if len(os.Args) == 2 && os.Args[1] == envlock.CoordinatorFlag {
+		if err := envlock.ServeCoordinator(ctx, os.Stdin, os.Stdout); err != nil {
+			os.Exit(2)
+		}
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == regression.WorkerFlag {
 		if err := regression.Serve(ctx, os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)

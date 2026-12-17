@@ -19,7 +19,6 @@ python3 tools/render_ci_environment.py \
   --filesystem "$CI_FILESYSTEM" \
   --work-root "/home/dingofs/dingofs-test/ci-${CI_JOB_ID}" \
   --output /absolute/path/ci-environment.yaml
-export DINGOFS_ENV_LOCK_DIR=/home/dingofs/dingofs-test/environment-locks
 # BINARY_SHA256 从经审核的构建产物清单获取，不应在执行时临时信任任意程序。
 DINGOFS_ALLOW_PROCESS_FAULT=1 tools/run_client_cache_integration_ci.sh \
   /absolute/path/dingofs-test "$BINARY_SHA256" \

@@ -1,0 +1,23 @@
+version: 2
+id: fs.name_byte_boundary
+name: 文件名长度和多字节边界
+description: 通过 fstatfs 获取名称字节上限 N，创建 N−1 字节的 ASCII 名和 N 字节的含中文及空格名称。创建 N+1 字节的独立名称，复查目录与两个原文件。
+category: filesystem-function
+run_level: regression
+steps:
+- id: create
+  operation: 按挂载上限创建边界名称
+  description: 通过 fstatfs 获取名称字节上限 N，创建 N−1 字节的 ASCII 名和 N 字节的含中文及空格名称。
+  checks:
+  - id: limit
+    expect: 取得可验证的挂载字节上限。
+  - id: names
+    expect: 两个名称原样列出，身份独立且内容正确。
+- id: reject
+  operation: 拒绝超长名称并复核原文件
+  description: 创建 N+1 字节的独立名称，复查目录与两个原文件。
+  checks:
+  - id: errno
+    expect: 超限返回ENAMETOOLONG。
+  - id: unchanged
+    expect: 无新增、截断别名或内容变化。

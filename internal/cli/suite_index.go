@@ -17,7 +17,7 @@ import (
 
 const indexUsage = `       dingofs-test-runner suites list [--domain NAME] [--root DIR] [--format text|json]
        --domain accepts filesystem, client, distributed-cache, cluster-specific, attached or a suite filename without .yaml
-       dingofs-test-runner suites find --case ID [--root DIR] [--format text|json]
+       dingofs-test-runner suites find (--case ID | --module ID | --domain NAME | --all) [--root DIR] [--format text|json]
        dingofs-test-runner runs list [--root DIR] [--format text|json]
        dingofs-test-runner plan diff --before PLAN.json --after PLAN.json [--format text|json]
 `
@@ -51,6 +51,8 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 		}
 	}
 	var root, domain, id, before, after string
+	var business businessFlags
+	var all bool
 	format := f.String("format", "text", "text or json")
 	if command != "plan diff" {
 		f.StringVar(&root, "root", ".", "repository root")
@@ -60,6 +62,8 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 		f.StringVar(&domain, "domain", "", "functional domain or suite filename without .yaml")
 	case "suites find":
 		f.StringVar(&id, "case", "", "registered case ID")
+		business.bind(f)
+		f.BoolVar(&all, "all", false, "all formal case and profile combinations")
 	case "runs list":
 	case "plan diff":
 		f.StringVar(&before, "before", "", "original plan JSON")
@@ -76,13 +80,22 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 	}
 	empty := false
 	f.Visit(func(opt *flag.Flag) {
-		if strings.TrimSpace(opt.Value.String()) == "" {
+		if !(command == "suites find" && (opt.Name == "domain" || opt.Name == "module")) && strings.TrimSpace(opt.Value.String()) == "" {
 			empty = true
 		}
 	})
-	missing := command == "plan diff" && (before == "" || after == "") || command == "suites find" && id == ""
+	missing := command == "plan diff" && (before == "" || after == "")
+	if command == "suites find" {
+		n := 0
+		for _, active := range []bool{id != "", business.active(), all} {
+			if active {
+				n++
+			}
+		}
+		missing = n != 1
+	}
 	if empty || missing || f.NArg() != 0 || (*format != "text" && *format != "json") ||
-		duplicateOption(args, "root", "domain", "case", "format", "before", "after") {
+		duplicateOption(args, "root", "domain", "case", "all", "format", "before", "after") {
 		f.Usage()
 		return 2
 	}
@@ -91,6 +104,18 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 			fmt.Fprintf(log, "unknown case %q (closest: %s)\n", id, nearestCase(id))
 			return 2
 		}
+	}
+	ids, err := business.ids()
+	if err != nil {
+		fmt.Fprintln(log, err)
+		return 2
+	}
+	if all {
+		for _, d := range cases.Definitions() {
+			ids = append(ids, d.ID)
+		}
+	} else if id != "" {
+		ids = []string{id}
 	}
 	var result any
 	if command == "plan diff" {
@@ -110,7 +135,10 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 		case "runs list":
 			result = x.Runs
 		case "suites find":
-			matches := x.Find(id)
+			var matches []suiteindex.Match
+			for _, key := range ids {
+				matches = append(matches, x.Find(key)...)
+			}
 			if len(matches) == 0 {
 				fmt.Fprintf(log, "no formal suite selects %s\n", id)
 				return 2
@@ -130,7 +158,6 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 			result = rows
 		}
 	}
-	var err error
 	if *format == "json" {
 		err = json.NewEncoder(out).Encode(result)
 	} else {

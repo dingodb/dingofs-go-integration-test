@@ -1,0 +1,33 @@
+version: 2
+id: meta.swap_layered
+name: 分层缓存下热目录树同名替换
+description: 分层缓存下热目录树同名替换。观察新树收敛，最终对照新旧树并再次读取。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: warm
+  operation: 预热第一代目录树
+  description: 建立两代同名文件，记录原始身份。
+  checks:
+  - id: prepared
+    expect: 两棵树各有 48 个文件，旧树已完整预读。
+  - id: warm/first
+    expect: 旧树样本首次直读路径和内容正确。
+  - id: warm/repeat
+    expect: 样本复读本地命中。
+- id: swap
+  operation: 切换两棵目录树
+  description: 移走旧树并发布新树。
+  checks:
+  - id: published
+    expect: 两次改名均成功。
+- id: verify
+  operation: 核对替换可见性与稳定性
+  description: 观察新树收敛，最终对照新旧树并再次读取。
+  checks:
+  - id: early
+    expect: 240 秒内新树完整，无未知版本或回退。
+  - id: final
+    expect: 目录集合、两代身份和数据正确。
+  - id: repeat
+    expect: 复读仍为新版本。

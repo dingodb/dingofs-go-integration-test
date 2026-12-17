@@ -2,6 +2,7 @@ package executor
 
 import (
 	"context"
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/drivers/posix"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -19,6 +21,7 @@ type capture struct {
 	mu       sync.Mutex
 	b        []byte
 	overflow bool
+	total    int
 }
 
 // CommandExitError describes a confirmed process exit, not a timeout or capture failure.
@@ -37,6 +40,7 @@ func (w *capture) Write(b []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	n := len(b)
+	w.total += n
 	room := (1 << 20) - len(w.b)
 	if len(b) > room {
 		w.overflow = true
@@ -45,6 +49,7 @@ func (w *capture) Write(b []byte) (int, error) {
 	w.b = append(w.b, b...)
 	return n, nil
 }
+func (w *capture) count() int { w.mu.Lock(); defer w.mu.Unlock(); return w.total }
 func (w *capture) value() (string, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -53,9 +58,73 @@ func (w *capture) value() (string, bool) {
 
 // Command never waits indefinitely, including after SIGKILL is requested.
 func Command(ctx context.Context, binary string, args []string, input string) (string, error) {
+	return command(ctx, binary, args, input, nil)
+}
+
+// CommandProof keeps bounded diagnostic evidence for lifecycle commands.
+// Templates and general help can contain credentials, so retain sizes only.
+type CommandProof struct {
+	Binary                  string
+	Args                    []string
+	Started                 time.Time
+	Duration                time.Duration
+	Exit                    *int
+	Timeout                 bool
+	Signal, Stdout, Stderr  string
+	OutputBytes, ErrorBytes int
+	StdoutBody              string `json:"stdout_body,omitempty"`
+	StderrBody              string `json:"stderr_body,omitempty"`
+	StdoutFile              string `json:"stdout_file,omitempty"`
+	StderrFile              string `json:"stderr_file,omitempty"`
+}
+
+func (p *LaunchProof) ObserveExit(state *os.ProcessState) {
+	if p == nil || state == nil {
+		return
+	}
+	n := state.ExitCode()
+	if n >= 0 {
+		p.Exit = &n
+	} else if s, ok := state.Sys().(syscall.WaitStatus); ok && s.Signaled() {
+		p.Signal = s.Signal().String()
+	}
+}
+
+func ObservedCommand(ctx context.Context, binary string, args []string, p *CommandProof) (string, error) {
+	return command(ctx, binary, args, "", p)
+}
+func command(ctx context.Context, binary string, args []string, input string, p *CommandProof) (string, error) {
 	cmd := exec.Command(binary, args...)
 	cmd.Stdin = strings.NewReader(input)
 	stdout, stderr := &capture{}, &capture{}
+	if p != nil {
+		*p = CommandProof{Binary: binary, Args: args, Started: time.Now().UTC()}
+		defer func() {
+			p.Duration = time.Since(p.Started)
+			p.Timeout = errors.Is(ctx.Err(), context.DeadlineExceeded)
+			out, over := stdout.value()
+			diagnostic, errOver := stderr.value()
+			p.OutputBytes = stdout.count()
+			p.ErrorBytes = stderr.count()
+			if len(args) == 1 && (args[0] == "--tmpl" || args[0] == "--help") {
+				p.Stdout = "已省略模板或帮助正文"
+				if p.ErrorBytes != 0 {
+					p.Stderr = "已省略模板或帮助诊断"
+				}
+				return
+			}
+			if over {
+				p.Stdout = "输出超过 1 MiB，已省略"
+			} else {
+				p.Stdout, p.StdoutBody = configfile.RedactCommandOutput(out)
+			}
+			if errOver {
+				p.Stderr = "输出超过 1 MiB，已省略"
+			} else {
+				p.Stderr, p.StderrBody = configfile.RedactCommandOutput(diagnostic)
+			}
+		}()
+	}
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	cmd.WaitDelay = time.Second
@@ -70,6 +139,12 @@ func Command(ctx context.Context, binary string, args []string, input string) (s
 	var err error
 	select {
 	case err = <-done:
+		if p != nil {
+			var status LaunchProof
+			status.ObserveExit(cmd.ProcessState)
+			p.Exit = status.Exit
+			p.Signal = status.Signal
+		}
 	case <-ctx.Done():
 		err = ctx.Err()
 		_ = cmd.Process.Kill()

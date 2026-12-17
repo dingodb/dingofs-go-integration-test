@@ -106,6 +106,24 @@ func TestWriteDuringReadRequiresReopenChecks(t *testing.T) {
 
 func successfulCaseContext(t *testing.T, id string, ledger *check.Ledger) *CaseContext {
 	t.Helper()
+	switch id {
+	case "meta.publish_add", "meta.publish_delete", "meta.publish_edit", "meta.publish_positive", "meta.publish_negative", "meta.publish_first", "meta.swap_plain", "meta.swap_local", "meta.swap_layered", "data.hot_replace", "data.hot_replace_held", "data.overlap_serial":
+		return jointPublicationContext(t, ledger, id)
+	case "data.overlap_ranges", "data.overwrite_read_race", "data.shrink_read_race", "data.regrow_cycles", "data.seeded_boundary_patches", "data.writer_return", "data.replace_held_updates", "data.recreate_held_updates", "data.fsync_two_readers":
+		return transitionContext(t, ledger, id)
+	case "meta.warm_exclusive_create", "meta.mkdir_race", "meta.file_directory_race", "meta.parallel_create_unlink", "meta.parallel_rename", "meta.cross_parent_replace_read", "meta.cross_parent_reuse":
+		return parallelContext(t, ledger, id)
+	case "fs.name_byte_boundary", "fs.symlink_failure_lifecycle", "meta.replace_open_snapshot", "metadata.directory_access_cycle":
+		return boundaryContext(t, ledger)
+	case "meta.exclusive_create_race", "meta.rename_unlink_race", "meta.cross_parent_subtree", "metadata.denied_mutations", "fs.rename_nonempty_integrity", "fs.cross_parent_lifecycle", "meta.unlink_open_race", "metadata.access_revocation", "fs.directory_failure_integrity":
+		return metadataP0Context(t, ledger)
+	case "fs.failed_operations_preserve_state", "data.unlink_recreate_immediate", "metadata.rsync_directory_mtime",
+		"meta.directory_publish_cold", "meta.directory_publish_participant", "meta.warm_tree_replacement", "data.manifest_first_read":
+		return publicationContext(t, ledger)
+	}
+	if strings.HasPrefix(id, "cache.refresh_") {
+		return refreshContext(t, ledger, id)
+	}
 	if id == "cache.layered_read" {
 		return layeredSuccessContext(t, ledger)
 	}

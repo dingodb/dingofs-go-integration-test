@@ -1,0 +1,29 @@
+version: 2
+id: meta.unlink_open_race
+name: 跨端并发打开与删除的合法结果
+description: 写端创建八个不同文件，读端在一致性窗口后逐一预读。逐轮同时放行写端删除和读端新开，检查全部返回值和读到的每一字节。窗口结束后双端重新列目录、查询并打开全部旧路径。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: warm
+  operation: 双端准备并预读八个文件
+  description: 写端创建八个不同文件，读端在一致性窗口后逐一预读。
+  checks:
+  - id: warm
+    expect: 八份预读内容均正确。
+- id: race
+  operation: 跨端并发删除与打开
+  description: 逐轮同时放行写端删除和读端新开，检查全部返回值和读到的每一字节。
+  checks:
+  - id: overlap
+    expect: 至少一轮两端请求时间区间重叠。
+  - id: legal
+    expect: 每轮删除成功且读取仅允许完整原文或无数据的ENOENT。
+- id: final
+  operation: 核对双端删除终态
+  description: 窗口结束后双端重新列目录、查询并打开全部旧路径。
+  checks:
+  - id: writer
+    expect: 写端目录为空且所有路径均不存在。
+  - id: reader
+    expect: 读端目录为空且所有路径均不存在。

@@ -156,12 +156,16 @@ func (r *remoteNode) call(ctx context.Context, q nodeRequest) (NodeResource, err
 	}
 	resp.Resource.OverrideFlags = q.OverrideFlags
 	expectedNode := q.Resource.Node
+	// Neither the controller inventory alias nor its secret crosses the wire.
+	// Validate every transmitted field and the actual HostID independently.
+	expectedNode.HostName = ""
 	expectedNode.SSHPassword = ""
 	if resp.Resource.SessionID != q.Resource.SessionID || resp.Resource.Role != q.Resource.Role || resp.Resource.MemberID != q.Resource.MemberID || resp.Resource.HostID == "" || resp.Resource.Node != expectedNode || resp.Resource.Directory != q.Resource.Directory || resp.Resource.ConfigPath != q.Resource.ConfigPath || resp.Resource.Endpoint != q.Resource.Endpoint || resp.Resource.GroupName != q.Resource.GroupName || (q.Resource.HostID != "" && resp.Resource.HostID != q.Resource.HostID) {
 		r.failed = fmt.Errorf("cache node response identity mismatch")
 		r.abort()
 		return NodeResource{}, r.failed
 	}
+	resp.Resource.Node.HostName = q.Resource.Node.HostName
 	for _, snapshot := range []*configfile.Snapshot{resp.Resource.BaseConfig, resp.Resource.ConfigFile} {
 		if snapshot != nil {
 			snapshot.Flags = configfile.Redact(snapshot.Flags)

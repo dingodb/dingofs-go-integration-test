@@ -3,6 +3,7 @@ package report
 import (
 	"dingofs-test/internal/steptrace"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -94,7 +95,7 @@ func helperEvidence(events []steptrace.HelperEvent) []string {
 			next := events[i]
 			expect := e
 			expect.Seq++
-			if next != expect {
+			if !reflect.DeepEqual(next, expect) {
 				break
 			}
 			e = next

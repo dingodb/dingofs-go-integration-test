@@ -31,12 +31,15 @@ func (s S3) MarshalJSON() ([]byte, error) {
 }
 
 type Spec struct {
-	Mode        string `yaml:"mode" json:"mode"`
-	Name        string `yaml:"name" json:"name,omitempty"`
-	NamePrefix  string `yaml:"name_prefix" json:"name_prefix,omitempty"`
-	DingoBinary string `yaml:"-" json:"dingo_binary"`
-	Timeout     string `yaml:"timeout" json:"timeout,omitempty"`
-	S3          *S3    `yaml:"s3" json:"s3,omitempty"`
+	// Nil preserves the installed dingo CLI default. Existing volumes are never modified.
+	EnableUIDGIDMap *bool  `yaml:"enable_uid_gid_map" json:"enable_uid_gid_map,omitempty"`
+	WaitForMDS      bool   `yaml:"-" json:"-"`
+	Mode            string `yaml:"mode" json:"mode"`
+	Name            string `yaml:"name" json:"name,omitempty"`
+	NamePrefix      string `yaml:"name_prefix" json:"name_prefix,omitempty"`
+	DingoBinary     string `yaml:"-" json:"dingo_binary"`
+	Timeout         string `yaml:"timeout" json:"timeout,omitempty"`
+	S3              *S3    `yaml:"s3" json:"s3,omitempty"`
 }
 
 var safeName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$`)
@@ -69,7 +72,7 @@ func (s Spec) Validate(name string) error {
 		if name != s.Name || !safeName.MatchString(s.Name) {
 			return fmt.Errorf("existing filesystem requires filesystem.name")
 		}
-		if s.NamePrefix != "" || s.S3 != nil {
+		if s.NamePrefix != "" || s.S3 != nil || s.EnableUIDGIDMap != nil {
 			return fmt.Errorf("existing filesystem must not include name_prefix or creation settings")
 		}
 	}
@@ -77,13 +80,15 @@ func (s Spec) Validate(name string) error {
 }
 
 type Evidence struct {
-	Name      string `json:"name"`
-	MDS       string `json:"mds"`
-	Mode      string `json:"mode"`
-	SessionID string `json:"session_id"`
-	Owned     bool   `json:"owned"`
-	Status    string `json:"status"`
-	Error     string `json:"error,omitempty"`
+	RequestedUIDGIDMap *bool         `json:"requested_uid_gid_map,omitempty"`
+	Readiness          *MDSReadiness `json:"mds_readiness,omitempty"`
+	Name               string        `json:"name"`
+	MDS                string        `json:"mds"`
+	Mode               string        `json:"mode"`
+	SessionID          string        `json:"session_id"`
+	Owned              bool          `json:"owned"`
+	Status             string        `json:"status"`
+	Error              string        `json:"error,omitempty"`
 }
 type commandFunc func(context.Context, string, []string, string) (string, error)
 type Session struct {
@@ -215,6 +220,10 @@ func Plan(ctx context.Context, s Spec, name, mds string) error {
 	if s.Mode == "existing" && !exists {
 		return fmt.Errorf("filesystem %q not found on %s", name, mds)
 	}
+	if s.WaitForMDS {
+		_, err = session.onlineMDS(ctx)
+		return err
+	}
 	return nil
 }
 func Prepare(ctx context.Context, s Spec, name, mds, sessionID, output string) (*Session, error) {
@@ -237,7 +246,7 @@ func prepare(ctx context.Context, s Spec, name, mds, sessionID, output string, c
 	if !safeName.MatchString(name) {
 		return nil, fmt.Errorf("generated filesystem name too long")
 	}
-	fs := &Session{spec: s, command: command, journal: filepath.Join(output, "filesystem-"+sessionID+".json"), Evidence: Evidence{Name: name, MDS: mds, Mode: s.Mode, SessionID: sessionID, Status: "checking"}}
+	fs := &Session{spec: s, command: command, journal: filepath.Join(output, "filesystem-"+sessionID+".json"), Evidence: Evidence{RequestedUIDGIDMap: s.EnableUIDGIDMap, Name: name, MDS: mds, Mode: s.Mode, SessionID: sessionID, Status: "checking"}}
 	fail := func(err error) (*Session, error) {
 		fs.Evidence.Error = err.Error()
 		fs.Evidence.Status = "retained-uncertain"
@@ -264,7 +273,11 @@ func prepare(ctx context.Context, s Spec, name, mds, sessionID, output string, c
 	if err = fs.save(); err != nil {
 		return fs, err
 	}
-	created, createErr := fs.call(ctx, "create", name, "--storagetype", "s3", "--s3.ak", ak, "--s3.sk", sk, "--s3.endpoint", s.S3.Endpoint, "--s3.bucketname", s.S3.Bucket)
+	args := []string{name, "--storagetype", "s3", "--s3.ak", ak, "--s3.sk", sk, "--s3.endpoint", s.S3.Endpoint, "--s3.bucketname", s.S3.Bucket}
+	if s.EnableUIDGIDMap != nil {
+		args = append(args, fmt.Sprintf("--enable-uidgid-map=%t", *s.EnableUIDGIDMap))
+	}
+	created, createErr := fs.call(ctx, "create", args...)
 	if createErr != nil {
 		return fail(createErr)
 	}
@@ -289,6 +302,11 @@ func prepare(ctx context.Context, s Spec, name, mds, sessionID, output string, c
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
+	if s.WaitForMDS {
+		if err := fs.waitForMDS(wait); err != nil {
+			return fail(err)
+		}
+	}
 	fs.Evidence.Owned = true
 	fs.Evidence.Status = "created"
 	return fs, fs.save()
@@ -304,6 +322,12 @@ func (s *Session) Close(ctx context.Context, success bool) error {
 		return s.save()
 	}
 	exists, err := s.exists(ctx)
+	if err == nil && exists && s.Evidence.Readiness != nil {
+		id, checkErr := s.queryID(ctx, s.Evidence.MDS, 0)
+		if checkErr != nil || id != s.Evidence.Readiness.FSID {
+			err = fmt.Errorf("cannot confirm original filesystem ID before delete")
+		}
+	}
 	if err != nil {
 		s.Evidence.Status = "retained-uncertain"
 		s.Evidence.Error = err.Error()

@@ -1,0 +1,27 @@
+version: 2
+id: meta.rename_unlink_race
+name: 跨端改名与删除竞争
+description: 写入八个源文件，两个参与端核对源对象和目标缺失。八轮同时放行第一端改名和第二端删除同一源文件。满一致性窗口后三端分别检查新旧名、集合、身份和内容。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: prepare
+  operation: 确认竞争源与空目标
+  description: 写入八个源文件，两个参与端核对源对象和目标缺失。
+  checks:
+  - id: ready
+    expect: 两端源身份一致且目标均不存在。
+- id: race
+  operation: 并发改名与删除
+  description: 八轮同时放行第一端改名和第二端删除同一源文件。
+  checks:
+  - id: overlap
+    expect: 至少一轮请求区间重叠。
+  - id: atomic
+    expect: 每轮仅一个成功，另一操作返回ENOENT。
+- id: final
+  operation: 核验改名与删除终态
+  description: 满一致性窗口后三端分别检查新旧名、集合、身份和内容。
+  checks:
+  - id: final
+    expect: 所有源名消失，仅改名胜出的目标保留原文件。

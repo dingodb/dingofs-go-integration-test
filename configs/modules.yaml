@@ -1,0 +1,63 @@
+# 业务分类。每个设计组只归属一个模块。执行条件由 Suite 定义。
+version: 1
+domains:
+  filesystem:
+    name: 文件系统接口与元数据
+    modules:
+      mount:
+        name: 挂载与会话
+        design_groups: [F10, D22]
+      namespace:
+        name: 文件与目录操作
+        design_groups: [F23, F25, F22, F02, F03, F04, F07, F08, F21, D09, D10, M03, M05, M09, M10, M11, M12, M13, M15, M16, M17, M24, M25]
+      attr:
+        name: 属性、权限与扩展属性
+        design_groups: [F09, F26, F24, F20, M18, M19, M20, M21, M26]
+      meta-cache:
+        name: 元数据一致性与缓存可见性
+        design_groups: [M27, M28, M01, M02, M04, M06, M07, M08]
+  data:
+    name: 数据读写与一致性
+    modules:
+      io:
+        name: 基础与边界读写
+        design_groups: [F01, F05, F06, D03, D04, D19, D20, D21, D29]
+      consistency:
+        name: 多端数据一致性
+        design_groups: [D01, D02, D05, D06, D07, D08, D11, D12, D13, D14, D15, M14]
+      recovery:
+        name: 写回、持久化与客户端恢复
+        design_groups: [D17, D18, D23, D24, D25, D26, D30]
+  cache:
+    name: 缓存系统
+    modules:
+      client-cache:
+        name: 客户端本地缓存
+        design_groups: [F15]
+      distributed-cache:
+        name: 分布式与分层缓存
+        design_groups: [F16, F17, F18, F19, D16, D27]
+      cache-member:
+        name: 缓存节点与成员管理
+        design_groups: [D28, S01, S02]
+      cache-capacity:
+        name: 缓存容量与磁盘
+        design_groups: [S03, S04]
+  management:
+    name: 文件系统管理
+    modules:
+      quota-stat:
+        name: 配额与目录统计
+        design_groups: [F11, F12]
+      trash:
+        name: 回收站
+        design_groups: [F13]
+      warmup:
+        name: 预热
+        design_groups: [F14]
+  application:
+    name: 应用兼容
+    modules:
+      tools:
+        name: 备份与同步
+        design_groups: [M22, M23]

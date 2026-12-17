@@ -260,3 +260,6 @@ func (r *Root) RemoveXattr(name, key string) error {
 	defer file.Close()
 	return syscall.Removexattr(procFDPath(file, ""), key)
 }
+
+// UnlinkSymlink removes only the unchanged link created by this actor.
+func (r *Root) UnlinkSymlink(name string) error { return r.removeOwnedLink(name) }

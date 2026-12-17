@@ -1,162 +1,34 @@
 package report
 
-// Domains group cases by the behavior under test. Keep this display order and
-// assignment independent of execution categories, suites and profile aliases.
-// Unknown IDs from older reports stay unclassified.
+import "dingofs-test/internal/testscope"
+
+// Older reports may predate the per-case ownership snapshot. Use the same
+// registry as the CLI for navigation, leaving unregistered IDs unclassified.
 type portalDomain struct {
-	Name  string
-	Cases []string
+	Name    string
+	Cases   []string
+	Modules map[string]string
 }
 
 func portalDomains() []portalDomain {
-	return []portalDomain{
-		{Name: "文件操作与工具", Cases: []string{
-			"data.chunk_boundary_partial_overwrite",
-			"data.disjoint_pwrite",
-			"data.hardlink_inode_coherence",
-			"data.hardlink_open_fd_lifecycle",
-			"data.overwrite",
-			"data.rename_open_fd_persistence",
-			"data.sparse_seek_write",
-			"data.symlink_semantics",
-			"data.truncate_open_fd_visibility",
-			"data.unlink_open_fd",
-			"fs.smoke",
-			"io.block_size_integrity_matrix",
-			"io.random_sequential_pattern_matrix",
-			"meta.readdir_pagination_large_dir",
-			"metadata.rename_overwrite_identity",
-			"metadata.rsync_incremental",
-			"metadata.rsync_small_file_dataset",
-			"metadata.tar_backup_restore",
-			"metadata.unlink_recreate_identity",
-			"xattr.cross_directory_move_preservation",
-			"xattr.hardlink_inode_sharing",
-			"xattr.large_value_boundary",
-			"xattr.lifecycle_matrix",
-			"xattr.namespace_mutation_matrix",
-			"xattr.rename_preservation",
-			"xattr.truncate_preservation",
-			"xattr.unlink_recreate_isolation",
-		}},
-		{Name: "跨客户端一致性", Cases: []string{
-			"data.append_visibility",
-			"data.close_to_open_append_visibility",
-			"data.close_to_open_chunk_visibility",
-			"data.close_to_open_extend_visibility",
-			"data.close_to_open_overwrite_visibility",
-			"data.close_to_open_shrink_visibility",
-			"data.close_to_open_visibility",
-			"data.fsync_visibility",
-			"data.multi_reader_visibility",
-			"data.overwrite_reopen_visibility",
-			"data.overwrite_visibility",
-			"data.remote_cache_overwrite_visibility",
-			"data.remote_shared_cache_overwrite_visibility",
-			"data.serial_strict_matrix",
-			"data.size_transition_matrix",
-			"data.truncate_append_continuous_visibility",
-			"data.truncate_append_visibility",
-			"data.truncate_extend_zero_fill",
-			"data.truncate_visibility",
-			"data.two_writer_truncate_append",
-			"data.unlink_recreate_visibility",
-			"data.write_during_read_consistency",
-			"meta.batch_namespace_visibility",
-			"meta.deep_path_functionality",
-			"meta.directory_tree_rename_visibility",
-			"meta.negative_dentry_create_publish",
-			"meta.negative_dentry_rename_publish",
-			"meta.readdir_mutation",
-			"meta.remote_cache_rename_overwrite_atomicity",
-			"meta.remote_metadata_matrix",
-			"meta.rename_overwrite_atomicity",
-			"meta.rename_recreate_old_visibility",
-			"meta.rename_visibility",
-			"meta.single_dir_create_visibility",
-			"metadata.cross_client_manifest_10k",
-			"metadata.ctime_cross_client",
-			"metadata.directory_attr_roundtrip",
-			"metadata.mtime_cross_client",
-			"metadata.permission_change_visibility",
-			"metadata.readdir_stat_manifest_consistency",
-			"metadata.three_client_convergence",
-			"xattr.cross_client_visibility",
-		}},
-		{Name: "缓存读写", Cases: []string{
-			"cache.joint_remote_delete_recreate",
-			"cache.joint_remote_direct_read",
-			"cache.joint_remote_fill_write_read",
-			"cache.joint_remote_lazy_fill_read",
-			"cache.joint_remote_node_read",
-			"cache.joint_remote_overwrite_refresh",
-			"cache.joint_remote_rename_visibility",
-			"cache.joint_remote_repeated_hit",
-			"cache.joint_remote_truncate_refresh",
-			"cache.joint_remote_writeback_flush",
-			"cache.layered_read",
-			"cache.local_disk_read",
-			"cache.local_disk_writeback_read",
-			"cache.local_stage_remote_fill_false_cto_read",
-			"cache.local_stage_remote_fill_false_writeback_read",
-			"cache.local_stage_remote_fill_true_cto_read",
-			"cache.local_stage_remote_fill_true_writeback_read",
-			"cache.no_cache_read",
-			"cache.remote_read",
-			"cache.remote_read_fill_false",
-			"cache.remote_writeback_read",
-			"data.chunk_cache_matrix",
-			"data.generation_invalidation_matrix",
-			"data.writeback_recreate_inode",
-			"data.writeback_rename_held_fd",
-			"data.writeback_rename_publish",
-		}},
-		{Name: "持久性与恢复", Cases: []string{
-			"cache.joint_remote_remount_persistence",
-			"cache.joint_remote_writeback_flushed_restart",
-			"cache.joint_remote_writeback_pending_restart",
-			"cache.member_outage_overwrite_visibility",
-			"cache.member_outage_read",
-			"cache_node.sigkill_restart",
-			"cache_node.sigterm_restart",
-			"data.close_only_crash_diagnostic",
-			"data.fdatasync_open_crash_recovery",
-			"data.fsync_crash_recovery",
-			"data.open_unsynced_crash_diagnostic",
-			"data.remount_persistence",
-			"data.writeback_remote_persistence",
-			"data.writeback_restart_recovery",
-			"data.writeback_stale_stage_no_replay",
-		}},
-		{Name: "缓存节点管理", Cases: []string{
-			"cache_node.capacity_ratio_configuration",
-			"cache_node.free_space_threshold_10pct",
-			"cache_node.free_space_threshold_5pct",
-			"cache_node.member_delete",
-			"cache_node.member_leave",
-			"cache_node.member_list",
-			"cache_node.member_unlock",
-			"cache_node.member_weight",
-			"cache_node.multi_cache_dirs_initialization",
-			"cache_node.multi_dir_independent_status",
-			"cache_node.multi_dir_size_ratio_initialization",
-			"cache_node.start_conf",
-		}},
-		{Name: "文件系统管理", Cases: []string{
-			"dirstat.basic_delta_matrix",
-			"dirstat.recursive_reconcile",
-			"dirstat.rename_accounting",
-			"mount_subdir.bidirectional_visibility",
-			"mount_subdir.nested_mapping",
-			"mount_subdir.remount_persistence",
-			"mount_subdir.rename_boundary_visibility",
-			"quota.cross_directory_move_accounting",
-			"quota.fs_capacity_boundary",
-			"quota.fs_inode_boundary",
-			"quota.mutation_reclaim_matrix",
-			"quota.subdir_capacity_inode_matrix",
-			"trash.delete_restore_integrity",
-			"warmup.directory_filelist_matrix",
-		}},
+	catalog, err := testscope.Load()
+	if err != nil {
+		return nil
 	}
+	var domains []portalDomain
+	indices := make(map[string]int)
+	for _, m := range catalog.Modules {
+		i, ok := indices[m.Domain]
+		if !ok {
+			i = len(domains)
+			indices[m.Domain] = i
+			domains = append(domains, portalDomain{Name: m.Domain, Modules: map[string]string{}})
+		}
+		d := &domains[i]
+		d.Cases = append(d.Cases, m.Cases...)
+		for _, id := range m.Cases {
+			d.Modules[id] = m.ID
+		}
+	}
+	return domains
 }

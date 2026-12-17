@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -eu
+root="$(cd "$(dirname "$0")" && pwd)"
+runner="$root/bin/devtest-runner"
+if [ ! -x "$runner" ]; then
+    runner="$root/bin/dingofs-test-runner"
+fi
+if [ ! -x "$runner" ]; then
+    echo "请先在项目根目录构建 Runner，执行 go build -buildvcs=false -o bin/devtest-runner ./cmd/dingofs-test-runner" >&2
+    exit 2
+fi
+if [ "$PWD" != "$root" ]; then
+    echo "请在项目根目录 $root 执行 ./devtest" >&2
+    exit 2
+fi
+exec "$runner" devtest "$@"

@@ -15,7 +15,7 @@ import (
 
 func renderBatch(root, source string, selected []string) ([]byte, error) {
 	path := filepath.Join(root, filepath.FromSlash(source))
-	env := filepath.Join(root, config.FormalSuiteEnvironment(source))
+	env := filepath.Join(root, config.FormalSuiteEnvironment(path))
 	doc, err := readSuiteTree(path, env)
 	if err != nil {
 		return nil, err

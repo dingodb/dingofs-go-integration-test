@@ -85,16 +85,18 @@ func usesDiskFixture(cfg environment.Config) bool {
 }
 
 type PlanReport struct {
-	ResourcePreview   *ResourcePreview             `json:"resource_preview,omitempty"`
-	ScenarioIDs       map[string]map[string]string `json:"-"`
-	Seed              uint64                       `json:"-"`
-	UsesDiskFixture   bool                         `json:"uses_disk_fixture,omitempty"`
-	RequiresWorker    bool                         `json:"requires_node_local_worker,omitempty"`
-	EffectiveTimeout  time.Duration                `json:"-"`
-	SelectionDigest   string                       `json:"-"`
-	Sources           []report.ProfileSource       `json:"-"`
-	StrictCoverage    bool                         `json:"strict_coverage,omitempty"`
-	ProcessFaultCases []string                     `json:"process_fault_cases,omitempty"`
+	MountPair          *report.MountPair            `json:"mount_pair,omitempty"`
+	DevelopmentTargets []DevelopmentTarget          `json:"development_targets,omitempty"`
+	ResourcePreview    *ResourcePreview             `json:"resource_preview,omitempty"`
+	ScenarioIDs        map[string]map[string]string `json:"-"`
+	Seed               uint64                       `json:"-"`
+	UsesDiskFixture    bool                         `json:"uses_disk_fixture,omitempty"`
+	RequiresWorker     bool                         `json:"requires_node_local_worker,omitempty"`
+	EffectiveTimeout   time.Duration                `json:"-"`
+	SelectionDigest    string                       `json:"-"`
+	Sources            []report.ProfileSource       `json:"-"`
+	StrictCoverage     bool                         `json:"strict_coverage,omitempty"`
+	ProcessFaultCases  []string                     `json:"process_fault_cases,omitempty"`
 
 	SuiteFilters               *report.SuiteFilters               `json:"suite_filters,omitempty"`
 	DryRun                     *DryRunSummary                     `json:"dry_run,omitempty"`
@@ -176,7 +178,7 @@ func validateMountSet(identities map[string]executor.Identity, requireCrossHost 
 		}
 	}
 	if requireCrossHost && len(hosts) < 2 {
-		return fmt.Errorf("cross_host_permissions require distinct actual hosts")
+		return fmt.Errorf("cross-host tests require distinct actual hosts")
 	}
 	return nil
 }
@@ -215,13 +217,32 @@ func validatePreparedManagedPair(resources []environment.Resource, requireCrossH
 	return validateMountSet(identities, len(requireCrossHost) > 0 && requireCrossHost[0])
 }
 
-func probeAttachedGroup(ctx context.Context, helper string, g environment.GroupSpec, output string, timeout time.Duration) (map[string]executor.Identity, map[string]executor.ProcessIdentity, error) {
+// A borrowed mount can block in FUSE even on a tiny preflight operation.
+// Do not use a multi-hour integration suite budget for one access probe.
+func (o Options) mountProbeTimeout() time.Duration {
+	if o.DevTarget != nil && o.DevTarget.Attached() {
+		return min(o.Timeout, time.Minute)
+	}
+	return o.Timeout
+}
+
+func probeAttachedGroup(ctx context.Context, o Options, g environment.GroupSpec, output string) (map[string]executor.Identity, map[string]executor.ProcessIdentity, error) {
 	identities := make(map[string]executor.Identity, len(g.Clients))
 	processes := make(map[string]executor.ProcessIdentity, len(g.Clients))
+	devMounts := o.DevTarget != nil && o.DevTarget.Attached()
+	bothWrite := devMounts && len(g.Clients) > 1 && groupCrossHostAccessRequirement(g) == AccessWrite
 	for _, client := range g.Clients {
-		s, err := executor.StartOnEndpoint(ctx, helper, remoteEndpoint(g, client), executor.StartSpec{RunID: ID(), SessionID: ID(), InstanceID: "probe-" + client.Role, ActorID: client.Role, Mount: client.Mount, OutputDir: output, TestSubdir: g.TestSubdir, RequestTimeout: timeout, ProbeOnly: true})
+		host := client.Host
+		if host == "" {
+			host = "local"
+		}
+		s, err := executor.StartOnEndpoint(ctx, o.HelperPath, remoteEndpoint(g, client), executor.StartSpec{
+			RunID: ID(), SessionID: ID(), InstanceID: "probe-" + client.Role, ActorID: client.Role,
+			Mount: client.Mount, OutputDir: output, TestSubdir: g.TestSubdir, RequestTimeout: o.mountProbeTimeout(), ProbeOnly: true,
+			RequireWritable: devMounts && (client.Role == "client1" || bothWrite),
+		})
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s mount on %s: %w", client.Role, client.Host, err)
+			return nil, nil, fmt.Errorf("%s mount on %s: %w", client.Role, host, err)
 		}
 		identities[client.Role] = s.Identity()
 		processes[client.Role] = s.ProcessIdentity()
@@ -232,11 +253,13 @@ func probeAttachedGroup(ctx context.Context, helper string, g environment.GroupS
 			return nil, nil, &probeCleanupError{fmt.Errorf("%s probe cleanup: %w", client.Role, err)}
 		}
 		if err = g.ValidateAttachedMount(identities[client.Role]); err != nil {
-			return nil, nil, fmt.Errorf("%s mount on %s: %w", client.Role, client.Host, err)
+			return nil, nil, fmt.Errorf("%s mount on %s: %w", client.Role, host, err)
 		}
 	}
 	if len(g.Clients) >= 2 {
-		if err := validateMountSet(identities, g.CrossHostPermissionsExplicit); err != nil {
+		pair := o.DevTarget.MountPair()
+		requireCrossHost := g.CrossHostPermissionsExplicit || pair != nil && pair.Writer.Host != pair.Reader.Host
+		if err := validateMountSet(identities, requireCrossHost); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -256,6 +279,7 @@ func Plan(ctx context.Context, options Options) (PlanReport, error) {
 }
 
 func (engine Engine) Plan(ctx context.Context, options Options) (result PlanReport, planErr error) {
+	result.MountPair = options.DevTarget.MountPair()
 	result.StrictCoverage = options.StrictCoverage
 	result.FilesystemControlRequested = options.AllowFilesystemControl
 	o, err := defaults(options)
@@ -290,6 +314,9 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	activeCfg.Groups, skipped = runnableGroups(cfg.Groups)
 	for _, task := range makeGroupTasks(activeCfg) {
 		for _, candidate := range task.Candidates {
+			if o.Development != nil {
+				result.addDevelopmentTargets(candidate.Spec)
+			}
 			result.UsesDiskFixture = result.UsesDiskFixture || groupUsesDiskFixture(candidate.Spec)
 			profiles := make(map[string]string, len(candidate.Spec.Clients))
 			for _, client := range candidate.Spec.Clients {
@@ -314,6 +341,12 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	gaps := missingSuiteCoverage(cfg, o.StrictCoverage)
 	if o.DryRun || len(gaps) > 0 {
 		err := fillDryRun(ctx, cfg, o.Describe, &result)
+		if result.ResourcePreview != nil {
+			result.ResourcePreview.Access = "exclusive"
+			if sharedSelfTest(cfg, o) {
+				result.ResourcePreview.Access = "shared"
+			}
+		}
 		if len(gaps) > 0 {
 			result.DryRun.UnmetRequiredSelections += len(gaps)
 			result.Errors = append(result.Errors, gaps...)
@@ -359,6 +392,8 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 		result.Errors = append(result.Errors, err.Error())
 		return result, err
 	}
+	ctx, stopGuard := lease.Guard(ctx)
+	defer stopGuard()
 	result.EnvironmentLock = &lease.State
 	defer func() {
 		panicked := recover()
@@ -407,6 +442,13 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	var all []error
 	for _, problem := range result.Errors {
 		all = append(all, errors.New(problem))
+	}
+	// Only binary submissions need the managed worker and object storage probes.
+	if d := o.DevTarget; d != nil && !d.Attached() && len(cfg.Groups) > 0 {
+		g := cfg.Groups[0]
+		if err := dingofs.ProbeDevWorker(ctx, d.Endpoint, d.WorkRoot, g.MDS[0], g.FilesystemLifecycle.S3.Endpoint); err != nil {
+			return result, fmt.Errorf("devtest worker %s: %w", d.Worker, err)
+		}
 	}
 	for _, g := range planCandidates(cfg) {
 		var problem error
@@ -473,7 +515,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 			} else if len(g.Clients) > 0 {
 				output, _ := filepath.Abs(cfg.OutputDir)
 				result.ClientConfigs = append(result.ClientConfigs, collectAttachedClientConfigs(ctx, o.HelperPath, g)...)
-				identities, processes, probeErr := probeAttachedGroup(ctx, o.HelperPath, g, output, o.Timeout)
+				identities, processes, probeErr := probeAttachedGroup(ctx, o, g, output)
 				if probeErr == nil {
 					result.AttachedMounts = append(result.AttachedMounts, attachedMountEvidence(g, identities, processes)...)
 					metrics, metricsErr := probeAttachedCacheMetrics(ctx, g, identities)
@@ -488,7 +530,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 					for _, client := range g.Clients {
 						paths[client.Role] = client.Mount
 					}
-					access, accessErr := preflightCrossHostGroup(ctx, o.HelperPath, g, identities, paths, output, o.Timeout)
+					access, accessErr := preflightCrossHostGroup(ctx, o.HelperPath, g, identities, paths, output, o.mountProbeTimeout())
 					if access.Status != "" {
 						result.CrossHostAccess = append(result.CrossHostAccess, access)
 					}

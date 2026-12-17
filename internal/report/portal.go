@@ -60,7 +60,8 @@ type portalGroup struct {
 }
 
 type portalTask struct {
-	Observation                                                        bool `json:",omitempty"`
+	BusinessDomain, BusinessModule                                     string `json:",omitempty"`
+	Observation                                                        bool   `json:",omitempty"`
 	Started                                                            bool
 	ScenarioID                                                         string
 	Description                                                        string              `json:",omitempty"`
@@ -141,7 +142,7 @@ func portalSnapshot(r Report, s Summary, link string) *portalRun {
 				}
 			}
 		}
-		t := portalTask{Observation: c.Observation || c.Diagnostic != nil, Started: c.Executed(), ScenarioID: c.ScenarioID, ID: c.ID, Name: c.CaseName, Profile: c.EnvironmentProfile, Group: c.GroupID, Suite: c.Suite,
+		t := portalTask{BusinessDomain: c.BusinessDomain, BusinessModule: c.BusinessModule, Observation: c.Observation || c.Diagnostic != nil, Started: c.Executed(), ScenarioID: c.ScenarioID, ID: c.ID, Name: c.CaseName, Profile: c.EnvironmentProfile, Group: c.GroupID, Suite: c.Suite,
 			Mode: c.EnvironmentMode, Session: c.SessionID, Instance: c.InstanceID, Contract: c.ConsistencyContract,
 			Status: c.Status, Number: i + 1, Millis: millis(c.RunDuration), Previous: c.Previous, Sources: c.SelectionSources,
 			Checks: c.Checks, Files: journals(c, groups[c.GroupID]), Cache: cacheFacts(c)}

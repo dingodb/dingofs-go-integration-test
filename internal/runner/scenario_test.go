@@ -99,6 +99,9 @@ func TestScenarioCacheLayoutAndCandidateIdentity(t *testing.T) {
 	second := setupPlanItem(cfg, g, id, "READY")
 	c := report.CaseResult{GroupID: g.ID, ID: id}
 	setCaseSources(&c, cfg, g)
+	if c.BusinessDomain != "缓存系统" || c.BusinessModule != "cache-capacity" {
+		t.Fatal("missing ownership", c.BusinessModule)
+	}
 	if c.ScenarioID != first.ScenarioID || c.ScenarioID != second.ScenarioID {
 		t.Fatal("candidate or execution changed identity")
 	}

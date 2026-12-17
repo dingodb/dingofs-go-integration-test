@@ -42,7 +42,7 @@ func TestReleaseIsFrozenSubsetOfFull(t *testing.T) {
 	if !reflect.DeepEqual(p.Batches, required) || !slices.Equal(p.Release.Excluded, excluded) || p.Tasks+len(excluded) != full.Tasks {
 		t.Fatal("release batches and exclusions do not partition the full plan")
 	}
-	if p.Scenarios < 235 || p.Assertions != p.Scenarios || p.Observations != 0 || p.Tasks < 259 || p.Unique < 127 || p.Unsupported != 0 {
+	if p.Scenarios < 247 || p.Assertions != p.Scenarios || p.Observations != 0 || p.Tasks < 271 || p.Unique < 134 || p.Unsupported != 0 {
 		t.Fatal("unexpected release scope", p.Tasks, p.Unique, p.Scenarios)
 	}
 	if p.Release.Gaps != 7 || p.Release.Diagnostics != 8 || len(excluded) != 15 {

@@ -16,6 +16,7 @@ type InventorySummary struct {
 	Version    int                          `json:"version"`
 	ID         string                       `json:"id"`
 	LockSource string                       `json:"lock_source"`
+	MinIO      *MinIOSummary                `json:"minio,omitempty"`
 	Hosts      []string                     `json:"hosts,omitempty"`
 	Attached   map[string]string            `json:"attached,omitempty"`
 	Managed    []string                     `json:"managed_hosts,omitempty"`
@@ -24,6 +25,11 @@ type InventorySummary struct {
 	Pools      map[string]int               `json:"isolated_pool_sizes,omitempty"`
 	Nodes      map[string][]PoolNodeSummary `json:"isolated_pool_nodes,omitempty"`
 	Workers    []string                     `json:"workers,omitempty"`
+}
+
+type MinIOSummary struct {
+	Endpoint string `json:"s3_endpoint"`
+	Bucket   string `json:"s3_bucketname"`
 }
 
 type PoolNodeSummary struct {
@@ -46,8 +52,13 @@ func InspectInventorySelection(path string, selection InventoryInit) (InventoryS
 	}
 	e := file.Environment
 	info.ID, info.Version = e.ID, *file.Version
+	if file.minio != nil {
+		info.MinIO = &MinIOSummary{Endpoint: file.minio.S3.Endpoint, Bucket: file.minio.S3.Bucket}
+	}
 	info.LockSource = "DINGOFS_ENV_LOCK_DIR"
-	if e.Lock != nil && e.Lock.Directory != "" {
+	if e.Lock != nil && e.Lock.Remote != nil {
+		info.LockSource = "ssh:" + e.Lock.Remote.Name
+	} else if e.Lock != nil && e.Lock.Directory != "" {
 		info.LockSource = "environment.lock.directory"
 	}
 	info.Hosts = slices.Sorted(maps.Keys(e.Hosts))

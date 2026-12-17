@@ -27,7 +27,10 @@ func resourcePolicies(g environment.GroupSpec) []report.ResourcePolicy {
 				p.Target += fmt.Sprintf("（独立运行目录；端口范围 %d–%d，运行时分配）", c.PortRange[0], c.PortRange[1])
 			}
 		}
-		if c.Host != "" {
+		if g.Mode == "attached" && c.HostName != "" {
+			// Match the offline preview without exposing the SSH login.
+			p.Target = c.HostName + ":" + p.Target
+		} else if c.Host != "" {
 			p.Target = c.Host + ":" + p.Target
 		}
 		out = append(out, p)

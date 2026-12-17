@@ -147,7 +147,7 @@ func (r *route) bind(base inventory) error {
 		return fmt.Errorf("route %s points to a different environment, filesystem or MDS", r.Environment)
 	}
 	if r.Controller == "" {
-		if inv.Lock != nil && (base.Lock == nil || inv.Lock.Directory != base.Lock.Directory) || inv.Lock == nil && base.Lock != nil && base.Lock.Directory != "" {
+		if inv.Lock != nil && (base.Lock == nil || inv.Lock.Location() != base.Lock.Location()) || inv.Lock == nil && base.Lock != nil && base.Lock.Location() != "" {
 			return errors.New("route uses different lock directory")
 		}
 		if r.Root != "" {
@@ -382,9 +382,7 @@ func build(ctx context.Context, path, environment string, fullSource bool) (Plan
 		p.lock = *base.Lock
 	}
 	p.lock.ID = base.ID
-	if p.lock.Directory == "" {
-		p.lock.Directory = os.Getenv("DINGOFS_ENV_LOCK_DIR")
-	}
+	p.lock = config.ResolveID(p.lock)
 	if p.lock.WaitTimeout == "" {
 		p.lock.WaitTimeout = "10m"
 	}
@@ -442,7 +440,9 @@ func build(ctx context.Context, path, environment string, fullSource bool) (Plan
 				}
 				if b.ResourcePreview != nil && b.Controller != "" {
 					source := "DINGOFS_ENV_LOCK_DIR"
-					if base.Lock != nil && base.Lock.Directory != "" {
+					if p.lock.Remote != nil {
+						source = "ssh:" + p.lock.Remote.Name
+					} else if base.Lock != nil && base.Lock.Directory != "" {
 						source = "environment.lock.directory"
 					} else if p.lock.Directory == "" {
 						source += " (unset)"

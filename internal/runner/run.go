@@ -16,6 +16,7 @@ import (
 	"dingofs-test/internal/preparation"
 	"dingofs-test/internal/report"
 	"dingofs-test/internal/steptrace"
+	"dingofs-test/internal/testscope"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -29,7 +30,10 @@ import (
 )
 
 type Options struct {
+	Development *config.Development `json:"-"`
+	DevTarget   *config.DevTarget   `json:"-"`
 	// WorkerSnapshot is only for offline preflight on the controller.
+	WorkerGuardDir string `json:"-"`
 	WorkerSnapshot []byte `json:"-"`
 	AutoRecover    bool
 	// ResumeTasks narrows an already validated managed selection for the regression coordinator.
@@ -45,6 +49,7 @@ type Options struct {
 	CommandArgs                                                    []string
 	ReportContext                                                  *report.Context
 	RequireSuite                                                   bool
+	BusinessCases                                                  []string
 	Tag, EnvironmentProfile                                        string
 	ClientProfiles                                                 map[string]string
 	FailedFrom                                                     string
@@ -203,7 +208,15 @@ func configuration(o Options) (environment.Config, error) {
 		if o.WorkerSnapshot != nil && !o.DryRun {
 			return environment.Config{}, fmt.Errorf("worker snapshot requires offline planning")
 		}
-		cfg, err := config.LoadScopedEnvironment(o.ConfigPath, o.GroupName, o.SuiteName, o.EnvironmentPath, match, o.WorkerSnapshot)
+		var cfg environment.Config
+		var err error
+		if o.Development != nil {
+			cfg, err = o.Development.Load(o.ConfigPath, o.SuiteName, o.EnvironmentPath, match)
+		} else if o.DevTarget != nil {
+			cfg, err = o.DevTarget.Load(o.ConfigPath, o.SuiteName, o.EnvironmentPath, match)
+		} else {
+			cfg, err = config.LoadScopedEnvironment(o.ConfigPath, o.GroupName, o.SuiteName, o.EnvironmentPath, match, o.WorkerSnapshot)
+		}
 		if err == nil && o.RequireSuite && cfg.ConfigVersion != 4 {
 			return cfg, fmt.Errorf("suite file requires version 4 with environment profiles and suites")
 		}
@@ -245,6 +258,7 @@ func configuration(o Options) (environment.Config, error) {
 }
 
 func setCaseSources(c *report.CaseResult, cfg environment.Config, g environment.GroupSpec) {
+	c.BusinessDomain, c.BusinessModule = testscope.Ownership(c.ID)
 	c.ScenarioID = scenarioID(cfg, g, c.ID)
 	c.Observation = cases.CrashDiagnosticBoundary(c.ID) != ""
 	c.SelectionSources = cfg.CaseSources(c.GroupID, c.ID)
@@ -255,7 +269,13 @@ func setCaseSources(c *report.CaseResult, cfg environment.Config, g environment.
 
 func (engine Engine) Run(ctx context.Context, options Options) (r report.Report, runErr error) {
 	ctx = withStepHook(ctx, options.OnStep)
-	r = report.Report{Context: options.ReportContext, StartedAt: time.Now().UTC(), StrictCoverage: options.StrictCoverage, SchemaVersion: 3, RunID: ID(), Environment: map[string]string{}}
+	r = report.Report{MountPair: options.DevTarget.MountPair(), Context: options.ReportContext, StartedAt: time.Now().UTC(), StrictCoverage: options.StrictCoverage, SchemaVersion: 3, RunID: ID(), Environment: map[string]string{}}
+	if t := options.DevTarget; t != nil && t.Service != nil {
+		r.Environment["execution_environment"] = t.ID
+		r.Environment["mds_environment"] = t.Service.ID
+		r.Environment["mds"] = t.MDS
+		r.Environment["filesystem_mode"] = "create"
+	}
 	var previous *report.Report
 	var progress *runProgress
 	o := options
@@ -450,6 +470,8 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	if err != nil {
 		return fatal(err)
 	}
+	ctx, stopGuard := lease.Guard(ctx)
+	defer stopGuard()
 	r.EnvironmentLock = &lease.State
 	safeRelease := true
 	defer func() {
@@ -519,8 +541,12 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		return fatal(fmt.Errorf("initialize run progress: %w", err))
 	}
 	ctx = context.WithValue(ctx, progressKey{}, progress)
+	if o.DevTarget != nil && slices.ContainsFunc(r.Cases, func(c report.CaseResult) bool { return c.ID == "cache.local_disk_read" }) {
+		ctx = cases.WithLocalFillBackoff(ctx)
+		r.Environment["devtest.local_fill_poll_intervals_ms"] = "50,100,200,400,800"
+	}
 	if tracker != nil {
-		tracker.lease, tracker.cancel = lease, cancel
+		tracker.lease, tracker.cancel = lease.Lease, cancel
 		if err = lease.SetInventory(tracker.inventory); err != nil {
 			return fatal(err)
 		}

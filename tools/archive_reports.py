@@ -79,6 +79,15 @@ def locked(fd):
 
 
 def check_locks(root):
+    if root.resolve() == (REPO / "output").resolve():
+        for env in sorted((REPO / "configs/environments").glob("*.yaml")):
+            result = subprocess.run([str(REPO / "bin/dingofs-test-runner"), "environment",
+                                     "status", "--environment", str(env)], cwd=REPO,
+                                    capture_output=True, timeout=180)
+            require(result.returncode == 0, f"Cannot verify environment: {env.name}")
+            state = json.loads(result.stdout)
+            require(state.get("status") == "ready" and not state.get("held"),
+                    f"Environment busy or requires review: {env.name}")
     check_lock_dir(root / "environment-locks")
     if os.environ.get("DINGOFS_ENV_LOCK_DIR"):
         check_lock_dir(Path(os.environ["DINGOFS_ENV_LOCK_DIR"]))
@@ -92,7 +101,7 @@ def check_lock_dir(directory):
             locked(f)
     for path in directory.glob("*.json"):
         record = load(path)
-        require(record.get("status") == "ready" and not record.get("held"),
+        require(record.get("status") in ("ready", "migrated") and not record.get("held"),
                 f"Environment requires review: {path}")
 
 

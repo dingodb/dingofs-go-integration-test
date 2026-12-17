@@ -13,7 +13,7 @@
 
 ## 示例
 
-正式测试定义在 `configs/ci/client-cache-integration.yaml`，环境模板在 `examples/joint-cache/environment.yaml`。修改环境占位值并准备程序、专用端口和目录；所有使用同一环境的控制端统一配置锁目录。
+正式测试定义在 `configs/ci/client-cache-integration.yaml`，环境模板在 `examples/joint-cache/environment.yaml`。修改环境占位值并准备程序、专用端口和目录；此旧版模板使用未登记的环境 ID，所有控制端需指定同一共享锁目录。使用已登记的 cluster16 或 cluster40 时省略下方 export。
 
 ```bash
 export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks

@@ -23,6 +23,9 @@ func planSummary(p runner.PlanReport) string {
 	fmt.Fprintf(&out, "离线计划 · %s\n并发上限 · 同时 %d 个批次，每批 %d 个用例。资源冲突时等待。挂载估算不含用例中的重挂载。\n",
 		dryRunTotals(p.DryRun), p.GroupJobs, p.Jobs)
 
+	if p.MountPair != nil {
+		fmt.Fprintln(&out, p.MountPair.Summary())
+	}
 	out.WriteString(p.ResourcePreview.Summary())
 	items := make(map[string][]runner.PlanItem)
 	for _, item := range p.Items {

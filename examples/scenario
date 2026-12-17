@@ -13,7 +13,7 @@ RUNNER = "./bin/dingofs-test-runner"
 # 样例只演示两个现有入口，所有用例和拓扑均由 Runner 读取。
 CONFIGS = {
     "40-dingostore": "configs/suites/managed/client/consistency.yaml",
-    "16-tikv": "configs/suites/attached/16-tikv.yaml",
+    "16-tikv": "configs/suites/attached/filesystem.yaml",
 }
 
 

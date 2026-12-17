@@ -15,6 +15,7 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 	ledger, _ := check.New(testCase.Spec)
 	ctx, journal, journalErr := newStepJournal(ctx, writerSpec, testCase, ledger)
 	dispatched := false
+	var cachePhases []cachepath.JointPhaseEvidence
 	var pathEvidence cachepath.Evidence
 	var baselineEvidence cachepath.Evidence
 	var observations []report.VisibilityObservation
@@ -26,6 +27,7 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 		r.InstanceID = writerSpec.InstanceID
 		r.SessionID = writerSpec.SessionID
 		r.Observations = observations
+		r.JointPhases = cachePhases
 		if pathEvidence.Status != "" {
 			r.CachePath = &pathEvidence
 		}
@@ -62,6 +64,9 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 	}
 	var reader *executor.Supervisor
 	if err == nil {
+		if testCase.ID == "metadata.denied_mutations" {
+			readerSpec.MetadataCase = testCase.ID
+		}
 		reader, err = phases.startActor(ctx, helper, readerEndpoint, readerSpec)
 	}
 	var startupResidual error
@@ -78,7 +83,7 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 			WriterBoundary: writer, ReaderBoundary: reader, ReaderCTO: reader,
 			WriterAppend: writer, WriterSync: writer, WriterDirectory: writer, ReaderDirectory: reader, Cache: reader,
 			Checks: ledger, Seed: seed, ConsistencyWindow: window, ConsistencyContract: contract,
-			Observations: &observations, CacheEvidence: &pathEvidence, BaselineCacheEvidence: &baselineEvidence,
+			JointPhases: &cachePhases, Observations: &observations, CacheEvidence: &pathEvidence, BaselineCacheEvidence: &baselineEvidence,
 		}
 		if phases != nil {
 			c.RecordPhase, c.FsyncExecution, c.CleanupTimeout = phases.record, fsyncExecution, cleanupTimeout

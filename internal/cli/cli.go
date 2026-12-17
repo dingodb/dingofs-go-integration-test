@@ -18,18 +18,23 @@ import (
 	"time"
 )
 
-const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --mount PATH [--case ID | --suite smoke] [--output DIR] [--seed N] [--timeout 30s]\n       dingofs-test-runner run|plan --config FILE --suite NAME [--timeout 30s]\n       dingofs-test-runner plan --config FILE --suite NAME --dry-run [--describe | --summary]\n       dingofs-test-runner resume --run-id ID [--retry-failed] [--allow-disk-fixture] [--allow-process-fault] [--allow-filesystem-control]\n" + casesUsage + "       dingofs-test-runner audit --report PATH\n       dingofs-test-runner cache recover --journal ABSOLUTE_PATH\n       dingofs-test-runner environment init --id ID [--mode attached|managed|both|cache] [--config FILE --suite NAME | --run-file FILE] [--cache-host NAME --cache-ip IP --cache-ports LIST --cache-work-root DIR] --output FILE\n       dingofs-test-runner environment inspect --environment FILE [--summary] [--config FILE --suite NAME | --run-file FILE]\n       dingofs-test-runner environment diff --environment FILE --other FILE\n       dingofs-test-runner environment status|recover --id ID --lock-dir DIR [--expected-run ID --reason TEXT]\n       dingofs-test-runner validate --environment FILE (shared inventory v2/v3)\n       dingofs-test-runner validate --config FILE [--environment FILE]\n       dingofs-test-runner validate --run-file FILE [--environment FILE]\n       dingofs-test-runner suites list --config FILE\nOptions: --run-name LABEL, --run-type dev|smoke|integration|fault, --keep-report, --failed-from PATH|NAME|ID [--history-root DIR], --report-context FILE (build information and known issues), --strict-coverage (complete suite or run file), --allow-disk-fixture (run only, dedicated disk fixtures), --allow-process-fault (run only, owned processes), --task-id NAME, --lock-wait 10m, --auto-recover (run only, verify a matching interrupted managed run), --environment FILE, --upgrade (explicit unified upgrade), --allow-filesystem-control (explicit per-run filesystem management permission), --case ID (with --suite or --mount), --tag TAG, --environment-profile NAME, --client-profile ROLE=PRESET (Suite filters), --fsync-execution operations|stages (data.fsync_visibility)\n"
+const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --attached [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]\n       dingofs-test-runner run|plan --mount PATH [--case ID | --suite smoke] [--output DIR] [--seed N] [--timeout 30s]\n       dingofs-test-runner run|plan --config FILE --suite NAME [--timeout 30s]\n       dingofs-test-runner plan --config FILE --suite NAME --dry-run [--describe | --summary]\n       dingofs-test-runner resume --run-id ID [--retry-failed] [--allow-disk-fixture] [--allow-process-fault] [--allow-filesystem-control]\n" + casesUsage + "       dingofs-test-runner audit --report PATH\n       dingofs-test-runner cache recover --journal ABSOLUTE_PATH\n       dingofs-test-runner environment init --id ID [--mode attached|managed|both|cache] [--config FILE --suite NAME | --run-file FILE] [--cache-host NAME --cache-ip IP --cache-ports LIST --cache-work-root DIR] --output FILE\n       dingofs-test-runner environment inspect --environment FILE [--summary] [--config FILE --suite NAME | --run-file FILE]\n       dingofs-test-runner environment diff --environment FILE --other FILE\n       dingofs-test-runner environment migrate --environment FILE --lock-dir OLD_DIR\n       dingofs-test-runner environment status|recover (--environment FILE | --id ID [--lock-dir DIR]) [--summary] [--expected-run ID --reason TEXT]\n       dingofs-test-runner validate --environment FILE (shared inventory v2/v3)\n       dingofs-test-runner validate --config FILE [--environment FILE]\n       dingofs-test-runner validate --run-file FILE [--environment FILE]\n       dingofs-test-runner suites list --config FILE\nOptions: --run-name LABEL, --run-type dev|smoke|integration|fault, --keep-report, --failed-from PATH|NAME|ID [--history-root DIR], --report-context FILE (build information and known issues), --strict-coverage (complete suite or run file), --allow-disk-fixture (run only, dedicated disk fixtures), --allow-process-fault (run only, owned processes), --task-id NAME, --lock-wait 10m, --auto-recover (run only, verify a matching interrupted managed run), --environment FILE, --upgrade (explicit unified upgrade), --allow-filesystem-control (explicit per-run filesystem management permission), --case ID (with --suite or --mount), --tag TAG, --environment-profile NAME, --client-profile ROLE=PRESET (Suite filters), --fsync-execution operations|stages (data.fsync_visibility)\n"
 
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
 		fmt.Fprint(stdout, usage)
+		fmt.Fprint(stdout, moduleUsage)
 		fmt.Fprint(stdout, indexUsage)
+		fmt.Fprint(stdout, devUsage)
 		fmt.Fprintln(stdout, "Multi-suite: dingofs-test-runner run|plan|validate --run-file FILE [--environment FILE]")
 		return 0
 	}
 	if args[0] == "version" || args[0] == "--version" {
 		fmt.Fprintf(stdout, "dingofs-test-runner dev (protocol %d)\n", executor.Protocol)
 		return 0
+	}
+	if args[0] == "devtest" {
+		return devMain(ctx, args[1:], stdout, stderr)
 	}
 	if args[0] == "resume" {
 		return resume(ctx, args[1:], stdout, stderr)
@@ -39,6 +44,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	if args[0] == "audit" {
 		return auditReport(args[1:], stdout, stderr)
+	}
+	if args[0] == "modules" || args[0] == "specials" {
+		return modulesMain(args, stdout, stderr)
 	}
 	if args[0] == "cases" {
 		return casesMain(args[1:], stdout, stderr)
@@ -53,8 +61,29 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "unknown command")
 		return 2
 	}
+	return planOrRun(ctx, args, stdout, stderr, false)
+}
+
+func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, devtest bool) (code int) {
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	f.SetOutput(stderr)
+	var business businessFlags
+	business.bind(f)
+	var managed bool
+	if devtest {
+		f.BoolVar(&managed, "managed", false, "start controlled clients in a mixed environment")
+		f.BoolVar(&business.requireAll, "require-all", false, "block if any case in the selected module is outside ordinary routes")
+		business.standalone = true
+	}
+	var development developmentFlags
+	development.bind(f)
+	smoke := f.Bool("smoke", false, "include general smoke")
+	f.Func("special", "reserved special test", func(value string) error {
+		if oneOf(value, "fault", "performance", "stability") {
+			return fmt.Errorf("%s is planned, not executable", value)
+		}
+		return fmt.Errorf("unknown special %q", value)
+	})
 	o := runner.Options{RequireSuite: true, CommandArgs: args}
 	f.BoolVar(&o.KeepReport, "keep-report", false, "exclude this run from automatic report archiving")
 	reportContext := f.String("report-context", "", "YAML build information and known issues for reporting only")
@@ -114,7 +143,13 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	f.StringVar(&o.TaskID, "task-id", "", "task label shown to environment lock waiters")
 	f.DurationVar(&o.LockWait, "lock-wait", 0, "override environment lock wait (0s fails immediately)")
 	f.StringVar(&o.EnvironmentPath, "environment", "", "existing environment file (overrides config environment)")
-	f.StringVar(&o.CaseName, "case", "", "select a case from --suite, or a single attached case with --mount")
+	f.Func("case", "select a case ID (repeatable with business modules or domains, single with --suite or --mount)", func(value string) error {
+		if strings.TrimSpace(value) == "" {
+			return fmt.Errorf("--case requires a nonempty Case ID")
+		}
+		business.caseIDs = append(business.caseIDs, value)
+		return nil
+	})
 	f.BoolVar(&o.StrictCoverage, "strict-coverage", false, "require each applicable task and explicitly requested profile in the complete suite")
 	allowDisk := false
 	if args[0] == "run" {
@@ -124,14 +159,16 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	f.BoolVar(&o.AllowFilesystemControl, "allow-filesystem-control", false, "authorize selected filesystem management cases for this invocation")
 	f.BoolVar(&o.Upgrade, "upgrade", false, "explicitly upgrade inventoried environment before run; plan only previews")
-	f.StringVar(&o.Mount, "mount", "", "existing mount root")
+	var mounts devOptions
+	mounts.bindMounts(f)
+	f.BoolVar(&mounts.attached, "attached", false, "borrow the configured writer and reader mounts")
 	f.StringVar(&o.OutputDir, "output", config.DefaultOutputDir, "artifact parent directory")
 	f.Uint64Var(&o.Seed, "seed", 1, "payload seed")
 	f.DurationVar(&o.Timeout, "timeout", 0, "run timeout (overrides YAML; default 30s)")
 	f.StringVar(&o.ConfigPath, "config", "", "explicit YAML config")
 	f.StringVar(&o.SuiteName, "suite", "", "select a named suite, or smoke with --mount")
 	f.BoolVar(&o.Describe, "describe", false, "include case descriptions, parameters and expanded steps in plan output")
-	for _, name := range []string{"run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "mount", "config", "suite", "describe", "dry-run", "summary", "environment", "case", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution"} {
+	for _, name := range []string{"managed", "attached", "require-all", "work-root", "client-binary", "cache-binary", "smoke", "run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "target", "config", "suite", "describe", "dry-run", "summary", "environment", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution"} {
 		count := 0
 		for _, arg := range args[1:] {
 			if arg == "--"+name || strings.HasPrefix(arg, "--"+name+"=") || arg == "-"+name || strings.HasPrefix(arg, "-"+name+"=") {
@@ -156,18 +193,190 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		o.DryRun = true
 	}
+	if devtest {
+		invalidPath := ""
+		f.Visit(func(opt *flag.Flag) {
+			if oneOf(opt.Name, "target", "environment") && strings.TrimSpace(opt.Value.String()) == "" {
+				invalidPath = opt.Name
+			}
+		})
+		if invalidPath != "" {
+			fmt.Fprintln(stderr, "empty --"+invalidPath)
+			return 2
+		}
+		if (managed || business.requireAll) && (o.ConfigPath != "" || o.RunFile != "") {
+			fmt.Fprintln(stderr, "--managed and --require-all require a business selection")
+			return 2
+		}
+	}
+	if business.requireAll && (!business.active() || len(business.caseIDs) > 0) {
+		fmt.Fprintln(stderr, "--require-all requires a module or domain without --case")
+		return 2
+	}
+	scoped := devtest && len(business.caseIDs) > 0 || *smoke || business.active() || oneOf(o.Tag, "exception", "concurrency")
+	if managed && (mounts.attached || mounts.mount != "") {
+		fmt.Fprintln(stderr, "--managed conflicts with --attached or --mount")
+		return 2
+	}
+	var modeErr error
+	if devtest && !mounts.attached && mounts.mount == "" && mounts.worker == "" && o.ConfigPath == "" && o.RunFile == "" && (scoped || mounts.target != "" || managed) {
+		startup := managed
+		f.Visit(func(opt *flag.Flag) {
+			if developmentOption(opt.Name) {
+				startup = true
+			}
+		})
+		modeErr = resolveDevMode(&mounts, &o.EnvironmentPath, startup)
+		if modeErr != nil {
+			// Record site selection failures in the same report as preflight failures.
+			mounts.target = ""
+			scoped = true
+		} else if !mounts.attached && mounts.mount == "" && !scoped {
+			fmt.Fprintln(stderr, "managed mode requires --smoke, --module or --case")
+			return 2
+		}
+	}
+	// Preserve the standalone Runner's single-path POSIX self-test. The
+	// devtest wrapper and business scopes always require real DingoFS mounts.
+	if mounts.attached && (mounts.mount != "" || mounts.worker != "") {
+		fmt.Fprintln(stderr, "--attached cannot be combined with --mount or --worker")
+		return 2
+	}
+	borrowed := mounts.attached || mounts.mount != ""
+	attached := mounts.attached || mounts.mount != "" && (devtest || scoped || mounts.secondMount != "" || mounts.worker != "" || mounts.target != "" || o.EnvironmentPath != "")
+	if !attached {
+		if mounts.worker != "" || mounts.target != "" {
+			fmt.Fprintln(stderr, "--worker and --target require --mount")
+			return 2
+		}
+		o.Mount = mounts.mount
+	}
+	autoScope := attached || (o.ConfigPath == "" && o.RunFile == "" && o.Mount == "" && scoped)
+	var invalidDev string
+	f.Visit(func(x *flag.Flag) {
+		if developmentOption(x.Name) && (borrowed || !autoScope || x.Value.String() == "" && !strings.HasSuffix(x.Name, "-flag")) {
+			invalidDev = x.Name
+		}
+	})
+	if invalidDev != "" && borrowed {
+		fmt.Fprintf(stderr, "--attached or --mount cannot be combined with --%s; startup overrides require a managed business selection\n", invalidDev)
+		return 2
+	}
+	if invalidDev != "" {
+		fmt.Fprintf(stderr, "--%s requires a non-empty value and a business selection (--smoke or --module)\n", invalidDev)
+		return 2
+	}
+	// Business selections return before the generic flag processing below.
+	o.LockWaitSet = devtest
+	f.Visit(func(opt *flag.Flag) {
+		if opt.Name == "lock-wait" {
+			o.LockWaitSet = true
+		}
+	})
+	if o.LockWait < 0 {
+		fmt.Fprintln(stderr, "--lock-wait must not be negative")
+		return 2
+	}
+	if autoScope {
+		var conflict string
+		f.Visit(func(x *flag.Flag) {
+			if attached && oneOf(x.Name, "attached", "mount", "target", "worker", "suite", "environment") {
+				if (x.Name == "suite" || !devtest && oneOf(x.Name, "target", "environment")) && strings.TrimSpace(x.Value.String()) == "" {
+					conflict = x.Name
+				}
+				return
+			}
+			if devtest && oneOf(x.Name, "managed", "require-all", "target") {
+				return
+			}
+			if !developmentOption(x.Name) && !oneOf(x.Name, "domain", "module", "case", "smoke", "tag", "environment", "summary", "dry-run", "describe", "keep-report", "lock-wait", "task-id", "run-name", "run-type") {
+				conflict = x.Name
+			}
+		})
+		if conflict != "" || f.NArg() != 0 || o.Tag != "" && !oneOf(o.Tag, "concurrency", "exception") {
+			fmt.Fprintln(stderr, "invalid business selection option", conflict)
+			return 2
+		}
+		var err error
+		o.HelperPath, err = os.Executable()
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		if args[0] == "run" && !o.DryRun {
+			scope := append([]string{}, business.domains...)
+			scope = append(scope, business.modules...)
+			scope = append(scope, business.caseIDs...)
+			if *smoke {
+				scope = append(scope, "smoke")
+			}
+			x, e := newExecution(scope)
+			if e != nil {
+				fmt.Fprintln(stderr, e)
+				return 2
+			}
+			o.ExecutionID = x.ID
+			fmt.Fprintf(stderr, "选测检查点 %s/report.html\n", x.dir)
+			oldHook := o.OnStep
+			o.OnStep = func(step steptrace.Record) { oldHook(step); x.checkpoint(step) }
+			ctx = context.WithValue(ctx, executionKey{}, x)
+			defer func() {
+				if ctx.Err() != nil {
+					code = 130
+				}
+				if x.Finished.IsZero() {
+					if code == 0 {
+						code = 3
+					}
+					code = x.finish(code, stderr)
+				}
+			}()
+		}
+		if modeErr != nil {
+			currentExecution(ctx).problem(modeErr)
+			fmt.Fprintln(stderr, modeErr)
+			return 2
+		}
+		if attached {
+			return attachedCommand(ctx, args[0], mounts, business, *smoke, o, summary, stdout, stderr)
+		}
+		if devtest {
+			fmt.Fprintln(stderr, "mode=managed environment="+o.EnvironmentPath)
+		}
+		if err := development.resolve(&o); err != nil {
+			currentExecution(ctx).problem(err)
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		return businessCommand(ctx, args[0], business, *smoke, o, summary, stdout, stderr)
+	}
+	// Legacy suite and mount paths take only a single case. Business plans
+	// bind the full selection per batch and must leave CaseName empty.
+	if len(business.caseIDs) > 1 {
+		fmt.Fprintln(stderr, "duplicate target option: repeat --case only with --module or --domain outside --config")
+		return 2
+	}
+	if len(business.caseIDs) == 1 {
+		o.CaseName = business.caseIDs[0]
+	}
+	if *smoke || business.active() && (o.ConfigPath == "" || o.SuiteName == "" || o.RunFile != "" || o.Mount != "") {
+		fmt.Fprintln(stderr, "select business scope alone or within one --config and --suite")
+		return 2
+	}
+	if business.active() {
+		ids, err := business.ids()
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		o.BusinessCases = ids
+	}
 	if o.HistoryRoot != "" && o.FailedFrom == "" {
 		fmt.Fprintln(stderr, "--history-root requires --failed-from")
 		return 2
 	}
-	timeoutSpecified, suiteSpecified, describeSpecified, caseSpecified := false, false, false, false
+	timeoutSpecified, suiteSpecified, describeSpecified := false, false, false
 	f.Visit(func(flag *flag.Flag) {
-		if flag.Name == "lock-wait" {
-			o.LockWaitSet = true
-		}
-		if flag.Name == "case" {
-			caseSpecified = true
-		}
 		if flag.Name == "timeout" {
 			timeoutSpecified = true
 		}
@@ -188,10 +397,6 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "--failed-from requires a report path")
 		return 2
 	}
-	if caseSpecified && o.CaseName == "" {
-		fmt.Fprintln(stderr, "--case requires a nonempty Case ID")
-		return 2
-	}
 	if (o.Tag != "" || o.EnvironmentProfile != "" || len(o.ClientProfiles) > 0) && (o.ConfigPath == "" || o.SuiteName == "" || o.RunFile != "" || o.Mount != "") {
 		fmt.Fprintln(stderr, "--tag, --environment-profile and --client-profile require one --config and --suite")
 		return 2
@@ -200,7 +405,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "--run-file cannot be combined with mount/config/suite/case")
 		return 2
 	}
-	if o.Mount != "" && suiteSpecified && (o.SuiteName != "smoke" || caseSpecified) {
+	if o.Mount != "" && suiteSpecified && (o.SuiteName != "smoke" || o.CaseName != "") {
 		fmt.Fprintln(stderr, "--mount accepts --case ID or --suite smoke")
 		return 2
 	}

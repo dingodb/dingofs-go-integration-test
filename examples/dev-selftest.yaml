@@ -1,0 +1,30 @@
+# 旧版独立建卷测试夹具。公共环境使用 minio.s3.credentials_file，禁止提交真实凭据。
+# 沿用集群 ID，复用集群固定协调节点。二进制自测只接受 create，复用挂载时不建卷。
+version: 3
+environment:
+  id: dev-example
+  driver: dingofs
+  cleanup_timeout: 5m
+  hosts:
+    worker1: {address: tester@worker1.example.invalid}
+  mds: ["mds.example.invalid:6900"]
+  dingo_binary: /opt/dingofs/bin/dingo
+  filesystem:
+    mode: create
+    name_prefix: devtest
+    timeout: 60s
+    s3:
+      endpoint: http://minio.example.invalid:9198
+      bucket: dingofs
+      access_key: replace-with-access-key
+      secret_key: replace-with-secret-key
+  managed:
+    hosts: [worker1]
+    # 清单中的常规路径。devtest 在内存中替换为此次上传的版本。
+    binary: /opt/dingofs/bin/dingo-client
+    work_root: /var/tmp/dingofs-devtest
+    port_range: [22000, 22015]
+    lifecycle:
+      health_timeout: 90s
+      unmount_timeout: 30s
+      stop_timeout: 30s

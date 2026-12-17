@@ -61,6 +61,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#edf1f6;
 {{with .Result.Versions}}<table><tr><th>组件</th><th>角色或实例</th><th>版本</th><th>来源</th></tr>{{range .}}<tr><td>{{.Component}}</td><td>{{.Target}}</td><td>{{.Version}}</td><td>{{.Source}}</td></tr>{{end}}</table>{{else}}<p>未采集到组件版本。请核对启动证据、准备记录或 CI 声明。</p>{{end}}
 {{with .ClientConfigs}}<table><tr><th>批次</th><th>主机与角色</th><th>配置证据</th></tr>{{range .}}<tr><td>{{.GroupID}}</td><td>{{.Host}} {{.Role}}</td><td>{{.Status}} {{.Reason}}{{with .Snapshot}}<br>{{.Path}}<br>SHA256 {{.SHA256}}{{end}}</td></tr>{{end}}</table>{{end}}
 </div></details>
+{{with .MountPair}}<p>配置 · {{.Summary}}</p>{{end}}
 {{with .AttachedMounts}}<details><summary>实测挂载身份 · {{len .}} 条</summary><div class="body">{{range .}}<p><code>{{.GroupID}} / {{.Role}}</code>　{{.Host}} {{.Mount}}　{{.Identity.FSType}}　{{.Identity.Source}}　根目录 {{.Identity.Root}}</p>{{end}}</div></details>{{end}}
 {{with .EnvironmentSource}}<p class="note">环境文件　<code>{{.Path}}</code></p>{{end}}
 {{with .SuiteSource}}<p class="note">选择文件　<code>{{.Path}}</code></p>{{end}}
@@ -76,7 +77,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#edf1f6;
 {{range .Rows}}
 <details id="evidence-{{.Number}}" data-result="{{.Status}}" data-profile="{{.EnvironmentProfile}}">
 <summary class="task"><small class="num">#{{.Number}}</small><span class="badge {{.Status}}">{{.Status}}</span>
-<div><b class="code">{{.ID}}</b><small>{{.CaseName}}</small>{{range .Known}}<small>{{.Issue}} · {{if eq .Status "PASS"}}本次通过，待复核{{else}}已知问题匹配{{end}}</small>{{end}}{{with .Previous}}<small>复测前 {{.Status}}　{{.Step}} {{.Check}}</small>{{end}}</div>
+<div><b class="code">{{.ID}}</b><small>{{.CaseName}}</small>{{if .BusinessModule}}<small>{{.BusinessDomain}} / {{.BusinessModule}}</small>{{end}}{{range .Known}}<small>{{.Issue}} · {{if eq .Status "PASS"}}本次通过，待复核{{else}}已知问题匹配{{end}}</small>{{end}}{{with .Previous}}<small>复测前 {{.Status}}　{{.Step}} {{.Check}}</small>{{end}}</div>
 <div class="profile">{{if .EnvironmentProfile}}{{.EnvironmentProfile}}{{else}}{{.GroupID}}{{end}}<small>{{if ne .EnvironmentMode .GroupID}}{{.EnvironmentMode}}{{end}} {{.Suite}}</small></div>
 <small class="duration">{{elapsed .RunDuration}}</small>
 {{with .Focus}}<div class="problem">{{if .Step}}{{.Step}} {{.Actor}}　{{end}}{{if .Check}}{{.Check}}　{{end}}{{.Reason}}</div>{{end}}</summary>

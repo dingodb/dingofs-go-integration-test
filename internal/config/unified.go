@@ -21,6 +21,10 @@ func decodeDocument(r io.Reader, target any) ([]byte, error) {
 }
 
 func decodeDocumentAt(r io.Reader, target any, path string) ([]byte, error) {
+	return decodeWithDefaults(r, target, path, nil)
+}
+
+func decodeWithDefaults(r io.Reader, target any, path string, dev *Development) ([]byte, error) {
 	b, err := io.ReadAll(io.LimitReader(r, (1<<20)+1))
 	if err != nil {
 		return nil, err
@@ -95,8 +99,14 @@ func decodeDocumentAt(r io.Reader, target any, path string) ([]byte, error) {
 	if err = d.Decode(dst); err != nil {
 		return nil, err
 	}
+	if doc, ok := dst.(*document); ok && doc.ReferenceEnvironment != "" && !validReferenceEnvironment(doc.ReferenceEnvironment) {
+		return nil, fmt.Errorf("reference_environment must be a YAML filename in configs/environments")
+	}
 	if dst == &v3 {
-		if err := v3.normalize(file); err != nil {
+		if dev != nil {
+			dev.defaultsFor(v3.Environment)
+		}
+		if err := v3.normalize(file, path); err != nil {
 			return nil, err
 		}
 	}
@@ -151,9 +161,9 @@ func loadResolved(r io.Reader, path string) (environment.Config, document, error
 	return loadResolvedEnvironment(r, path, "")
 }
 func loadResolvedEnvironment(r io.Reader, path, external string) (environment.Config, document, error) {
-	return loadEnvironmentSelection(r, path, external, "", "", nil, nil)
+	return loadEnvironmentSelection(r, path, external, "", "", nil, nil, nil, false)
 }
-func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName string, match BatchFilter, projected []byte) (environment.Config, document, error) {
+func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName string, match BatchFilter, projected []byte, dev *Development, borrowed bool) (environment.Config, document, error) {
 	var doc document
 	var zero environment.Config
 	b, err := decodeDocumentAt(r, &doc, path)
@@ -183,7 +193,7 @@ func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName 
 		if projected != nil {
 			envFile, source, err = decodeEnvironment(bytes.NewReader(projected), external)
 		} else {
-			envFile, source, err = readEnvironment(external)
+			envFile, source, err = readWithDefaults(external, dev)
 		}
 		if err != nil {
 			return zero, doc, err
@@ -212,11 +222,12 @@ func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName 
 		if err != nil {
 			return zero, doc, err
 		}
-		env, src, err := decodeEnvironment(f, ref)
+		env, src, err := decodeEnvironment(f, target)
 		f.Close()
 		if err != nil {
 			return zero, doc, err
 		}
+		src.Path = ref
 		envFile, source = env, src
 		doc.Environment, doc.CacheGroups = env.Environment, env.CacheGroups
 		doc.CacheGroupBindings = env.CacheGroupBindings
@@ -228,6 +239,15 @@ func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName 
 	if doc.setupNames != nil && (suiteName != "" || groupName != "") {
 		if err := doc.selectEnvironmentScope(suiteName, groupName, match); err != nil {
 			return zero, doc, err
+		}
+	}
+	// A borrowed mount uses the public case order without the formal site's
+	// directory or permission grants. Never change native or regression scopes.
+	if borrowed {
+		for key, g := range doc.Groups {
+			g.TestSubdir = ""
+			g.CrossHostPermissions = nil
+			doc.Groups[key] = g
 		}
 	}
 	// Resolve shared cache sources before resolving each group's clients.
@@ -325,6 +345,10 @@ func LoadScopedSelection(path, groupName, suiteName, external string, match Batc
 
 // LoadScopedEnvironment also supports an in-memory snapshot for worker preflight.
 func LoadScopedEnvironment(path, groupName, suiteName, external string, match BatchFilter, projected []byte) (environment.Config, error) {
+	return loadScoped(path, groupName, suiteName, external, match, projected, nil, false)
+}
+
+func loadScoped(path, groupName, suiteName, external string, match BatchFilter, projected []byte, dev *Development, borrowed bool) (environment.Config, error) {
 	var zero environment.Config
 	if (groupName == "") == (suiteName == "") {
 		return zero, fmt.Errorf("exactly one group or suite selection is required")
@@ -338,7 +362,7 @@ func LoadScopedEnvironment(path, groupName, suiteName, external string, match Ba
 		return zero, err
 	}
 	defer f.Close()
-	cfg, doc, err := loadEnvironmentSelection(f, real, external, groupName, suiteName, match, projected)
+	cfg, doc, err := loadEnvironmentSelection(f, real, external, groupName, suiteName, match, projected, dev, borrowed)
 	if err != nil {
 		return zero, err
 	}

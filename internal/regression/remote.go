@@ -115,6 +115,8 @@ func (e *engine) remote(ctx context.Context, b Batch, a *Attempt, o runner.Optio
 		a.finish(report.Blocked, err.Error())
 		return nil
 	}
+	ctx, stopGuard := lease.Guard(ctx)
+	defer stopGuard()
 	safe := false
 	defer func() {
 		if lease.State.Held {
@@ -219,14 +221,12 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 	if err != nil || inv.ID != w.Cluster || len(inv.Hosts) > 0 || inv.Lock != nil {
 		return errors.New("worker requires a node-local inventory")
 	}
-	if err = os.Setenv("DINGOFS_ENV_LOCK_DIR", filepath.Join(w.Root, "environment-locks")); err != nil {
-		return err
-	}
+
 	wait, err := time.ParseDuration(w.LockWait)
 	if err != nil {
 		return err
 	}
-	o := runner.Options{
+	o := runner.Options{WorkerGuardDir: filepath.Join(w.Root, "environment-locks"),
 		ConfigPath: w.Config, EnvironmentPath: w.Environment, SuiteName: w.Suite, EnvironmentProfile: w.Profile,
 		ExecutionID: w.ID, Batch: w.Batch, Batches: w.Batches, AttemptKind: w.AttemptKind,
 		AllowDiskFixture: w.DiskFixture, AllowProcessFault: w.Fault, AllowFilesystemControl: w.Control, StrictCoverage: w.Strict,

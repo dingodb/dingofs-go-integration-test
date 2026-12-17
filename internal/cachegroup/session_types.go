@@ -3,6 +3,7 @@ package cachegroup
 import (
 	"context"
 	"dingofs-test/internal/configfile"
+	"dingofs-test/internal/executor"
 	"fmt"
 	"net"
 	"strconv"
@@ -11,6 +12,8 @@ import (
 
 // Node is an explicitly reserved test slot, never a discovered service.
 type Node struct {
+	RuntimeSHA256                                                                   string `json:"runtime_sha256,omitempty"`
+	BinarySHA256                                                                    string `json:"binary_sha256,omitempty"`
 	HostName                                                                        string `json:"-" yaml:"-"` // Inventory alias used for offline display only.
 	ID, Host, RemoteHelper, Binary, BaseConfig, WorkRoot, ListenIP, SSHPasswordFile string
 	SSHPassword                                                                     string `json:"-"`
@@ -90,12 +93,13 @@ type DiskController interface {
 	CacheLogContains(context.Context, string, string) (bool, error)
 }
 type NodeResource struct {
-	BinaryVersions                                         []string           `json:",omitempty"`
-	OverrideFlags                                          map[string]string  `json:"-"`
-	ObservedLogEntries                                     []string           `json:",omitempty"`
-	NodeRead                                               *NodeReadSnapshot  `json:",omitempty"`
-	Flush                                                  *FlushSnapshot     `json:",omitempty"`
-	DiskUsage                                              *DiskUsageSnapshot `json:",omitempty"`
+	Launches                                               []executor.LaunchProof `json:"launches,omitempty"`
+	BinaryVersions                                         []string               `json:",omitempty"`
+	OverrideFlags                                          map[string]string      `json:"-"`
+	ObservedLogEntries                                     []string               `json:",omitempty"`
+	NodeRead                                               *NodeReadSnapshot      `json:",omitempty"`
+	Flush                                                  *FlushSnapshot         `json:",omitempty"`
+	DiskUsage                                              *DiskUsageSnapshot     `json:",omitempty"`
 	Role, MemberID, Endpoint, HostID, SessionID, GroupName string
 	Node                                                   Node
 	ArtifactDir                                            string `json:",omitempty"`

@@ -1,0 +1,2502 @@
+{
+  "modules": [
+    {
+      "domain": "文件系统接口与元数据",
+      "name": "挂载与会话",
+      "id": "mount",
+      "cases": [
+        "data.remount_persistence",
+        "mount_subdir.bidirectional_visibility",
+        "mount_subdir.nested_mapping",
+        "mount_subdir.remount_persistence",
+        "mount_subdir.rename_boundary_visibility"
+      ]
+    },
+    {
+      "domain": "文件系统接口与元数据",
+      "name": "文件与目录操作",
+      "id": "namespace",
+      "cases": [
+        "data.hardlink_inode_coherence",
+        "data.hardlink_open_fd_lifecycle",
+        "data.rename_open_fd_persistence",
+        "data.symlink_semantics",
+        "data.truncate_open_fd_visibility",
+        "data.unlink_open_fd",
+        "fs.cross_parent_lifecycle",
+        "fs.directory_failure_integrity",
+        "fs.failed_operations_preserve_state",
+        "fs.name_byte_boundary",
+        "fs.rename_nonempty_integrity",
+        "fs.symlink_failure_lifecycle",
+        "meta.batch_namespace_visibility",
+        "meta.cross_parent_replace_read",
+        "meta.cross_parent_subtree",
+        "meta.deep_path_functionality",
+        "meta.directory_tree_rename_visibility",
+        "meta.file_directory_race",
+        "meta.mkdir_race",
+        "meta.parallel_create_unlink",
+        "meta.parallel_rename",
+        "meta.readdir_mutation",
+        "meta.readdir_pagination_large_dir",
+        "meta.remote_cache_rename_overwrite_atomicity",
+        "meta.rename_overwrite_atomicity",
+        "meta.rename_unlink_race",
+        "meta.replace_open_snapshot",
+        "meta.single_dir_create_visibility",
+        "meta.warm_exclusive_create",
+        "metadata.readdir_stat_manifest_consistency",
+        "metadata.rename_overwrite_identity",
+        "metadata.three_client_convergence",
+        "metadata.unlink_recreate_identity"
+      ]
+    },
+    {
+      "domain": "文件系统接口与元数据",
+      "name": "属性、权限与扩展属性",
+      "id": "attr",
+      "cases": [
+        "metadata.access_revocation",
+        "metadata.ctime_cross_client",
+        "metadata.denied_mutations",
+        "metadata.directory_access_cycle",
+        "metadata.directory_attr_roundtrip",
+        "metadata.mtime_cross_client",
+        "metadata.permission_change_visibility",
+        "xattr.cross_client_visibility",
+        "xattr.cross_directory_move_preservation",
+        "xattr.hardlink_inode_sharing",
+        "xattr.large_value_boundary",
+        "xattr.lifecycle_matrix",
+        "xattr.namespace_mutation_matrix",
+        "xattr.rename_preservation",
+        "xattr.truncate_preservation",
+        "xattr.unlink_recreate_isolation"
+      ]
+    },
+    {
+      "domain": "文件系统接口与元数据",
+      "name": "元数据一致性与缓存可见性",
+      "id": "meta-cache",
+      "cases": [
+        "meta.cross_parent_reuse",
+        "meta.directory_publish_cold",
+        "meta.directory_publish_participant",
+        "meta.exclusive_create_race",
+        "meta.negative_dentry_create_publish",
+        "meta.negative_dentry_rename_publish",
+        "meta.publish_add",
+        "meta.publish_delete",
+        "meta.publish_edit",
+        "meta.publish_first",
+        "meta.publish_negative",
+        "meta.publish_positive",
+        "meta.remote_metadata_matrix",
+        "meta.rename_recreate_old_visibility",
+        "meta.rename_visibility",
+        "meta.swap_layered",
+        "meta.swap_local",
+        "meta.swap_plain",
+        "meta.unlink_open_race",
+        "meta.warm_tree_replacement"
+      ]
+    },
+    {
+      "domain": "数据读写与一致性",
+      "name": "基础与边界读写",
+      "id": "io",
+      "cases": [
+        "data.chunk_boundary_partial_overwrite",
+        "data.disjoint_pwrite",
+        "data.manifest_first_read",
+        "data.overlap_ranges",
+        "data.overlap_serial",
+        "data.overwrite",
+        "data.seeded_boundary_patches",
+        "data.size_transition_matrix",
+        "data.sparse_seek_write",
+        "fs.smoke",
+        "io.block_size_integrity_matrix",
+        "io.random_sequential_pattern_matrix"
+      ]
+    },
+    {
+      "domain": "数据读写与一致性",
+      "name": "多端数据一致性",
+      "id": "consistency",
+      "cases": [
+        "data.append_visibility",
+        "data.chunk_cache_matrix",
+        "data.close_to_open_append_visibility",
+        "data.close_to_open_chunk_visibility",
+        "data.close_to_open_extend_visibility",
+        "data.close_to_open_overwrite_visibility",
+        "data.close_to_open_shrink_visibility",
+        "data.close_to_open_visibility",
+        "data.fsync_two_readers",
+        "data.fsync_visibility",
+        "data.generation_invalidation_matrix",
+        "data.multi_reader_visibility",
+        "data.overwrite_read_race",
+        "data.overwrite_reopen_visibility",
+        "data.overwrite_visibility",
+        "data.recreate_held_updates",
+        "data.regrow_cycles",
+        "data.remote_cache_overwrite_visibility",
+        "data.remote_shared_cache_overwrite_visibility",
+        "data.replace_held_updates",
+        "data.serial_strict_matrix",
+        "data.shrink_read_race",
+        "data.truncate_append_continuous_visibility",
+        "data.truncate_append_visibility",
+        "data.truncate_extend_zero_fill",
+        "data.truncate_visibility",
+        "data.two_writer_truncate_append",
+        "data.unlink_recreate_immediate",
+        "data.unlink_recreate_visibility",
+        "data.write_during_read_consistency",
+        "data.writer_return",
+        "metadata.cross_client_manifest_10k"
+      ]
+    },
+    {
+      "domain": "数据读写与一致性",
+      "name": "写回、持久化与客户端恢复",
+      "id": "recovery",
+      "cases": [
+        "data.close_only_crash_diagnostic",
+        "data.fdatasync_open_crash_recovery",
+        "data.fsync_crash_recovery",
+        "data.hot_replace",
+        "data.hot_replace_held",
+        "data.open_unsynced_crash_diagnostic",
+        "data.writeback_recreate_inode",
+        "data.writeback_remote_persistence",
+        "data.writeback_rename_held_fd",
+        "data.writeback_rename_publish",
+        "data.writeback_restart_recovery",
+        "data.writeback_stale_stage_no_replay"
+      ]
+    },
+    {
+      "domain": "缓存系统",
+      "name": "客户端本地缓存",
+      "id": "client-cache",
+      "cases": [
+        "cache.local_disk_read",
+        "cache.local_disk_writeback_read",
+        "cache.no_cache_read",
+        "cache.refresh_local_overwrite",
+        "cache.refresh_local_recreate",
+        "cache.refresh_writeback_replace",
+        "cache.refresh_writeback_shorten"
+      ]
+    },
+    {
+      "domain": "缓存系统",
+      "name": "分布式与分层缓存",
+      "id": "distributed-cache",
+      "cases": [
+        "cache.joint_remote_delete_recreate",
+        "cache.joint_remote_direct_read",
+        "cache.joint_remote_fill_write_read",
+        "cache.joint_remote_lazy_fill_read",
+        "cache.joint_remote_node_read",
+        "cache.joint_remote_overwrite_refresh",
+        "cache.joint_remote_remount_persistence",
+        "cache.joint_remote_rename_visibility",
+        "cache.joint_remote_repeated_hit",
+        "cache.joint_remote_truncate_refresh",
+        "cache.joint_remote_writeback_flush",
+        "cache.joint_remote_writeback_flushed_restart",
+        "cache.joint_remote_writeback_pending_restart",
+        "cache.layered_read",
+        "cache.local_stage_remote_fill_false_cto_read",
+        "cache.local_stage_remote_fill_false_writeback_read",
+        "cache.local_stage_remote_fill_true_cto_read",
+        "cache.local_stage_remote_fill_true_writeback_read",
+        "cache.refresh_layered_recreate",
+        "cache.refresh_layered_replace",
+        "cache.refresh_remote_replace",
+        "cache.refresh_remote_shorten",
+        "cache.remote_read",
+        "cache.remote_read_fill_false",
+        "cache.remote_writeback_read"
+      ]
+    },
+    {
+      "domain": "缓存系统",
+      "name": "缓存节点与成员管理",
+      "id": "cache-member",
+      "cases": [
+        "cache.member_outage_overwrite_visibility",
+        "cache.member_outage_read",
+        "cache_node.member_delete",
+        "cache_node.member_leave",
+        "cache_node.member_list",
+        "cache_node.member_unlock",
+        "cache_node.member_weight",
+        "cache_node.sigkill_restart",
+        "cache_node.sigterm_restart",
+        "cache_node.start_conf"
+      ]
+    },
+    {
+      "domain": "缓存系统",
+      "name": "缓存容量与磁盘",
+      "id": "cache-capacity",
+      "cases": [
+        "cache_node.capacity_ratio_configuration",
+        "cache_node.free_space_threshold_10pct",
+        "cache_node.free_space_threshold_5pct",
+        "cache_node.multi_cache_dirs_initialization",
+        "cache_node.multi_dir_independent_status",
+        "cache_node.multi_dir_size_ratio_initialization"
+      ]
+    },
+    {
+      "domain": "文件系统管理",
+      "name": "配额与目录统计",
+      "id": "quota-stat",
+      "cases": [
+        "dirstat.basic_delta_matrix",
+        "dirstat.recursive_reconcile",
+        "dirstat.rename_accounting",
+        "quota.cross_directory_move_accounting",
+        "quota.fs_capacity_boundary",
+        "quota.fs_inode_boundary",
+        "quota.mutation_reclaim_matrix",
+        "quota.subdir_capacity_inode_matrix"
+      ]
+    },
+    {
+      "domain": "文件系统管理",
+      "name": "回收站",
+      "id": "trash",
+      "cases": [
+        "trash.delete_restore_integrity"
+      ]
+    },
+    {
+      "domain": "文件系统管理",
+      "name": "预热",
+      "id": "warmup",
+      "cases": [
+        "warmup.directory_filelist_matrix"
+      ]
+    },
+    {
+      "domain": "应用兼容",
+      "name": "备份与同步",
+      "id": "tools",
+      "cases": [
+        "metadata.rsync_directory_mtime",
+        "metadata.rsync_incremental",
+        "metadata.rsync_small_file_dataset",
+        "metadata.tar_backup_restore"
+      ]
+    }
+  ],
+  "selections": [
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "smoke",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.rename_visibility",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "smoke",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.fsync_visibility",
+      "smoke": true,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.unlink_recreate_visibility",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.local-read.stage-off",
+      "case": "meta.rename_overwrite_atomicity",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.close_to_open_visibility",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.writer-no-cache.reader-shared-remote",
+      "case": "data.overwrite_visibility",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.writer-no-cache.reader-shared-remote",
+      "case": "data.remote_cache_overwrite_visibility",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.writer-no-cache.reader-shared-remote",
+      "case": "data.unlink_recreate_visibility",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.remote_shared_cache_overwrite_visibility",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.close_to_open_visibility",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "meta.remote_cache_rename_overwrite_atomicity",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "meta.rename_overwrite_atomicity",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.fsync_visibility",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-smoke",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.close_to_open_visibility",
+      "smoke": true,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "smoke",
+      "profile": "single.isolated-remote.fill-on-write",
+      "case": "cache.joint_remote_fill_write_read",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "smoke",
+      "profile": "single.isolated-remote.fill-on-write",
+      "case": "cache.joint_remote_repeated_hit",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "smoke",
+      "profile": "single.isolated-remote.fill-on-write",
+      "case": "cache.joint_remote_direct_read",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "smoke",
+      "profile": "single.isolated-remote.fill-on-read",
+      "case": "cache.joint_remote_lazy_fill_read",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.write_during_read_consistency",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.rename_open_fd_persistence",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.truncate_open_fd_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.hardlink_open_fd_lifecycle",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "io.block_size_integrity_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "io.random_sequential_pattern_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "xattr.rename_preservation",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "xattr.cross_directory_move_preservation",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "xattr.truncate_preservation",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "xattr.hardlink_inode_sharing",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "metadata.cross_client_manifest_10k",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.hardlink_inode_coherence",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.symlink_semantics",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "xattr.cross_client_visibility",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "triple.no-cache.stage-off",
+      "case": "metadata.ctime_cross_client",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "triple.no-cache.stage-off",
+      "case": "metadata.mtime_cross_client",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "triple.no-cache.stage-off",
+      "case": "metadata.directory_attr_roundtrip",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "triple.no-cache.stage-off",
+      "case": "metadata.rename_overwrite_identity",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "triple.no-cache.stage-off",
+      "case": "metadata.unlink_recreate_identity",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "triple.no-cache.stage-off",
+      "case": "metadata.readdir_stat_manifest_consistency",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "triple.no-cache.stage-off",
+      "case": "metadata.three_client_convergence",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "triple.no-cache.stage-off",
+      "case": "metadata.permission_change_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-off",
+      "case": "xattr.lifecycle_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-off",
+      "case": "xattr.namespace_mutation_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-off",
+      "case": "xattr.unlink_recreate_isolation",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-off",
+      "case": "xattr.large_value_boundary",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "tools",
+      "profile": "dual.no-cache.stage-off",
+      "case": "metadata.rsync_incremental",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "tools",
+      "profile": "dual.no-cache.stage-off",
+      "case": "metadata.rsync_small_file_dataset",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "tools",
+      "profile": "dual.no-cache.stage-off",
+      "case": "metadata.tar_backup_restore",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "continuous",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.truncate_append_continuous_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "metadata-p0",
+      "profile": "single.no-cache.stage-off",
+      "case": "fs.cross_parent_lifecycle",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "metadata-p0",
+      "profile": "single.no-cache.stage-off",
+      "case": "fs.directory_failure_integrity",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "metadata-p0",
+      "profile": "dual.no-cache.stage-off",
+      "case": "meta.unlink_open_race",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "metadata-p0",
+      "profile": "dual.no-cache.stage-off",
+      "case": "metadata.access_revocation",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.exclusive_create_race",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.rename_unlink_race",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-integrity",
+      "profile": "single.no-cache.stage-off",
+      "case": "fs.rename_nonempty_integrity",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-integrity",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.cross_parent_subtree",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-integrity",
+      "profile": "dual.no-cache.stage-off",
+      "case": "metadata.denied_mutations",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "metadata-boundaries",
+      "profile": "single.no-cache.stage-off",
+      "case": "fs.name_byte_boundary",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "metadata-boundaries",
+      "profile": "single.no-cache.stage-off",
+      "case": "fs.symlink_failure_lifecycle",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "metadata-boundaries",
+      "profile": "dual.no-cache.stage-off",
+      "case": "meta.replace_open_snapshot",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "metadata-boundaries",
+      "profile": "dual.no-cache.stage-off",
+      "case": "metadata.directory_access_cycle",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-parallel",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.warm_exclusive_create",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-parallel",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.mkdir_race",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-parallel",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.file_directory_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-parallel",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.parallel_create_unlink",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-parallel",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.parallel_rename",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-parallel",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.cross_parent_replace_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/basic-operations.yaml",
+      "suite": "namespace-parallel",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.cross_parent_reuse",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-on",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-on",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-on",
+      "case": "cache.no_cache_read",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-read.stage-on",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-read.stage-on",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-read.stage-on",
+      "case": "cache.local_disk_read",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-writeback.all-suffixes",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-writeback.all-suffixes",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-writeback.all-suffixes",
+      "case": "cache.local_disk_writeback_read",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.fill-on-read",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.fill-on-read",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.fill-on-read",
+      "case": "cache.local_stage_remote_fill_false_cto_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.writeback-fill-off",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.writeback-fill-off",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.writeback-fill-off",
+      "case": "cache.local_stage_remote_fill_false_writeback_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.fill-on-write",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.fill-on-write",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.fill-on-write",
+      "case": "cache.local_stage_remote_fill_true_cto_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.writeback-fill-on",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.writeback-fill-on",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.local-stage-shared-remote.writeback-fill-on",
+      "case": "cache.local_stage_remote_fill_true_writeback_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.fill-on-read",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.fill-on-read",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.fill-on-read",
+      "case": "cache.remote_read_fill_false",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.writeback-fill-off",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.writeback-fill-off",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.writeback-fill-off",
+      "case": "cache.remote_writeback_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.fill-on-write",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.fill-on-write",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.fill-on-write",
+      "case": "cache.remote_read",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.writeback-fill-on",
+      "case": "fs.smoke",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.writeback-fill-on",
+      "case": "data.overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "integration",
+      "profile": "single.shared-remote.writeback-fill-on",
+      "case": "cache.remote_writeback_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "local-remote-cache",
+      "profile": "single.layered-cache",
+      "case": "cache.layered_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "cache-refresh",
+      "profile": "dual.local-read.stage-on",
+      "case": "cache.refresh_local_overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "cache-refresh",
+      "profile": "dual.local-read.stage-on",
+      "case": "cache.refresh_local_recreate",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "cache-refresh",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "cache.refresh_writeback_shorten",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "cache-refresh",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "cache.refresh_writeback_replace",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "cache-refresh",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "cache.refresh_remote_shorten",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "cache-refresh",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "cache.refresh_remote_replace",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "cache-refresh",
+      "profile": "dual.layered-cache",
+      "case": "cache.refresh_layered_recreate",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/cache.yaml",
+      "suite": "cache-refresh",
+      "profile": "dual.layered-cache",
+      "case": "cache.refresh_layered_replace",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.negative_dentry_create_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.truncate_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.truncate_extend_zero_fill",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.close_to_open_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.single_dir_create_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.deep_path_functionality",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.unlink_recreate_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.rename_overwrite_atomicity",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.negative_dentry_rename_publish",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.rename_recreate_old_visibility",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.batch_namespace_visibility",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.directory_tree_rename_visibility",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.append_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.truncate_append_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.readdir_mutation",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.disjoint_pwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.sparse_seek_write",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "meta.readdir_pagination_large_dir",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.unlink_open_fd",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.chunk_boundary_partial_overwrite",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.remount_persistence",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.reader-vfs-dentry-off",
+      "case": "meta.negative_dentry_rename_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.reader-vfs-inode-attr-off",
+      "case": "meta.negative_dentry_rename_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.reader-fuse-metadata-off",
+      "case": "meta.negative_dentry_rename_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.overlap_ranges",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.overwrite_read_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.shrink_read_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.regrow_cycles",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.seeded_boundary_patches",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.writer_return",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.replace_held_updates",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.recreate_held_updates",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.fsync_two_readers",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "multi-reader",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.multi_reader_visibility",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.close_to_open_overwrite_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.close_to_open_shrink_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.close_to_open_extend_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.close_to_open_append_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.close_to_open_chunk_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.overwrite_reopen_visibility",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.close_to_open_overwrite_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.close_to_open_shrink_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.close_to_open_extend_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.close_to_open_append_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.close_to_open_chunk_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.overwrite_reopen_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.close_to_open_overwrite_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.close_to_open_shrink_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.close_to_open_extend_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.close_to_open_append_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.close_to_open_chunk_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.overwrite_reopen_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.close_to_open_overwrite_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.close_to_open_shrink_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.close_to_open_extend_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.close_to_open_append_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.close_to_open_chunk_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "close-to-open",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.overwrite_reopen_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.overwrite_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.serial_strict_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.sparse_seek_write",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.disjoint_pwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-read.stage-off",
+      "case": "meta.readdir_mutation",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.serial_strict_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "meta.directory_tree_rename_visibility",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.sparse_seek_write",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.disjoint_pwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "meta.readdir_mutation",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.size_transition_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.serial_strict_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.writeback_rename_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.sparse_seek_write",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "data.disjoint_pwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "meta.readdir_mutation",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.local-writeback.default-suffix",
+      "case": "data.chunk_cache_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.local-writeback.default-suffix",
+      "case": "data.generation_invalidation_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.local-writeback.default-suffix",
+      "case": "data.writeback_rename_held_fd",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.local-writeback.default-suffix",
+      "case": "data.writeback_recreate_inode",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.local-writeback.default-suffix",
+      "case": "data.two_writer_truncate_append",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.local-read.stage-off",
+      "case": "data.chunk_cache_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.layered-cache",
+      "case": "data.generation_invalidation_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "cache-consistency",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.size_transition_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "triple.local-writeback.client2-fuse-off",
+      "case": "data.two_writer_truncate_append",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "triple.local-writeback.client2-vfs-off",
+      "case": "data.two_writer_truncate_append",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "triple.local-writeback.client2-fuse-vfs-off",
+      "case": "data.two_writer_truncate_append",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "triple.local-writeback.client2-fuse-attr-off",
+      "case": "data.two_writer_truncate_append",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "triple.local-writeback.client2-fuse-entry-off",
+      "case": "data.two_writer_truncate_append",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "triple.local-writeback.client2-fuse-readdir-off",
+      "case": "data.two_writer_truncate_append",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "dual.shared-remote.reader-fuse-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "dual.shared-remote.reader-vfs-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "dual.shared-remote.reader-fuse-vfs-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "dual.shared-remote.reader-fuse-inode-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-cache",
+      "profile": "dual.shared-remote.reader-fuse-dentry-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "meta.negative_dentry_create_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.default-suffix",
+      "case": "meta.negative_dentry_rename_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-vfs-dentry-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-vfs-dentry-off",
+      "case": "meta.negative_dentry_create_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-vfs-dentry-off",
+      "case": "meta.negative_dentry_rename_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-vfs-inode-attr-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-vfs-inode-attr-off",
+      "case": "meta.negative_dentry_create_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-vfs-inode-attr-off",
+      "case": "meta.negative_dentry_rename_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-fuse-attr-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-fuse-attr-off",
+      "case": "meta.negative_dentry_create_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-fuse-attr-off",
+      "case": "meta.negative_dentry_rename_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-fuse-entry-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-fuse-entry-off",
+      "case": "meta.negative_dentry_create_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-fuse-entry-off",
+      "case": "meta.negative_dentry_rename_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-fuse-readdir-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-fuse-readdir-off",
+      "case": "meta.negative_dentry_create_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "metadata-single",
+      "profile": "dual.local-writeback.reader-fuse-readdir-off",
+      "case": "meta.negative_dentry_rename_publish",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/recovery.yaml",
+      "suite": "integration",
+      "profile": "triple.local-writeback.all-suffixes",
+      "case": "data.writeback_stale_stage_no_replay",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/recovery.yaml",
+      "suite": "integration",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "data.writeback_restart_recovery",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/recovery.yaml",
+      "suite": "integration",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "data.writeback_remote_persistence",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/client/recovery.yaml",
+      "suite": "writeback-limited",
+      "profile": "triple.local-writeback.writer-rate-limited",
+      "case": "data.writeback_stale_stage_no_replay",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/recovery.yaml",
+      "suite": "writeback-limited",
+      "profile": "dual.local-writeback.writer-backlog",
+      "case": "data.writeback_restart_recovery",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "integration",
+      "profile": "single.isolated-remote.fill-on-write",
+      "case": "cache.joint_remote_remount_persistence",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "integration",
+      "profile": "single.isolated-remote.fill-on-write",
+      "case": "cache.joint_remote_overwrite_refresh",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "integration",
+      "profile": "single.isolated-remote.fill-on-write",
+      "case": "cache.joint_remote_truncate_refresh",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "integration",
+      "profile": "single.isolated-remote.fill-on-write",
+      "case": "cache.joint_remote_rename_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "integration",
+      "profile": "single.isolated-remote.fill-on-write",
+      "case": "cache.joint_remote_delete_recreate",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "integration",
+      "profile": "single.isolated-remote.writeback",
+      "case": "cache.joint_remote_writeback_flush",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "node-read",
+      "profile": "single.isolated-remote.fill-on-read",
+      "case": "cache.joint_remote_node_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "remote-metadata",
+      "profile": "dual.isolated-remote.fill-on-write",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "isolated-clients",
+      "profile": "single.isolated-remote.fill-on-write",
+      "case": "cache.remote_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "isolated-clients",
+      "profile": "dual.isolated-remote.cto",
+      "case": "data.remote_cache_overwrite_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "isolated-clients",
+      "profile": "dual.isolated-remote.cto",
+      "case": "data.remote_shared_cache_overwrite_visibility",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "isolated-clients",
+      "profile": "dual.isolated-remote.cto",
+      "case": "meta.remote_cache_rename_overwrite_atomicity",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "isolated-clients",
+      "profile": "single.local-stage-isolated-remote.fill-on-read",
+      "case": "cache.local_stage_remote_fill_false_cto_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "isolated-clients",
+      "profile": "single.local-stage-isolated-remote.fill-on-write",
+      "case": "cache.local_stage_remote_fill_true_cto_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "isolated-clients",
+      "profile": "single.isolated-remote.fill-on-read",
+      "case": "cache.remote_read_fill_false",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/capacity.yaml",
+      "suite": "integration",
+      "profile": "directories",
+      "case": "cache_node.multi_cache_dirs_initialization",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/capacity.yaml",
+      "suite": "integration",
+      "profile": "directories",
+      "case": "cache_node.multi_dir_independent_status",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/capacity.yaml",
+      "suite": "integration",
+      "profile": "capacity",
+      "case": "cache_node.multi_dir_size_ratio_initialization",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/capacity.yaml",
+      "suite": "integration",
+      "profile": "capacity",
+      "case": "cache_node.capacity_ratio_configuration",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/management.yaml",
+      "suite": "integration",
+      "profile": "subdir-scope",
+      "case": "mount_subdir.bidirectional_visibility",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/management.yaml",
+      "suite": "integration",
+      "profile": "subdir-scope",
+      "case": "mount_subdir.remount_persistence",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/management.yaml",
+      "suite": "integration",
+      "profile": "subdir-nested",
+      "case": "mount_subdir.nested_mapping",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/management.yaml",
+      "suite": "integration",
+      "profile": "subdir-nested",
+      "case": "mount_subdir.rename_boundary_visibility",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-off",
+      "case": "fs.failed_operations_preserve_state",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-off",
+      "case": "metadata.rsync_directory_mtime",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "meta.directory_publish_participant",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.unlink_recreate_immediate",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "meta.warm_tree_replacement",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off-reader-fuse-metadata-off",
+      "case": "meta.directory_publish_participant",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "dual.local-read.stage-off",
+      "case": "data.unlink_recreate_immediate",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "data.unlink_recreate_immediate",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "dual.shared-remote.fill-on-write",
+      "case": "data.unlink_recreate_immediate",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "dual.layered-cache",
+      "case": "meta.warm_tree_replacement",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.directory_publish_cold",
+      "smoke": false,
+      "sample": true
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "integration",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.manifest_first_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.publish_add",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.publish_delete",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.publish_edit",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.publish_first",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.overlap_serial",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "dual.no-cache.stage-off",
+      "case": "meta.publish_positive",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "dual.no-cache.stage-off",
+      "case": "meta.publish_negative",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "dual.no-cache.stage-off",
+      "case": "meta.swap_plain",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "dual.local-read.stage-on",
+      "case": "meta.swap_local",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "dual.layered-cache",
+      "case": "meta.swap_layered",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "data.hot_replace",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/filesystem/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "data.hot_replace_held",
+      "smoke": false,
+      "sample": false
+    }
+  ],
+  "aliases": {
+    "filesystem": "文件系统接口与元数据",
+    "data": "数据读写与一致性",
+    "cache": "缓存系统",
+    "management": "文件系统管理",
+    "application": "应用兼容"
+  }
+}

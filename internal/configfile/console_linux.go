@@ -80,3 +80,29 @@ func RedactConsole(data []byte) (string, string) {
 	}
 	return strings.Join(lines, "\n"), "console.log 末尾，最多 8 KiB / 40 行"
 }
+
+// RedactCommandOutput filters complete lines before making a preview or an
+// attachment. Never publish partial data when the capture limit was exceeded.
+func RedactCommandOutput(raw string) (preview, body string) {
+	if strings.Contains(raw, "-----BEGIN") || strings.Contains(raw, "-----END") || strings.ContainsRune(raw, 0) {
+		return "含密钥边界或二进制内容，已省略", ""
+	}
+	lines := strings.Split(strings.ToValidUTF8(raw, "�"), "\n")
+	for i, line := range lines {
+		if privateLine.MatchString(line) {
+			lines[i] = "[已隐藏敏感行]"
+		}
+	}
+	clean := strings.Join(lines, "\n")
+	if len(clean) <= 1024 && len(lines) <= 20 {
+		return clean, ""
+	}
+	// Bound remote evidence independently of the command's capture buffer.
+	body = clean
+	note := "摘要，完整脱敏输出见附件"
+	if len(body) > 64<<10 {
+		body = strings.ToValidUTF8(body[:64<<10], "�")
+		note = "摘要，脱敏附件已截断至 64 KiB"
+	}
+	return strings.ToValidUTF8(body[:min(len(body), 512)], "�") + "… [" + note + "]", body
+}

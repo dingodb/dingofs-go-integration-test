@@ -13,7 +13,7 @@ import (
 
 // Scan the tree, including unused routes and example templates, without
 // putting a value from the file into test output.
-func TestSharedConfigsHaveNoInlineSSHPasswords(t *testing.T) {
+func TestSharedConfigsHaveNoInlineCredentials(t *testing.T) {
 	err := filepath.WalkDir("../../configs", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -31,8 +31,11 @@ func TestSharedConfigsHaveNoInlineSSHPasswords(t *testing.T) {
 		inspect = func(n *yaml.Node) {
 			if n.Kind == yaml.MappingNode {
 				for i := 0; i < len(n.Content); i += 2 {
-					if n.Content[i].Value == "ssh_password" && n.Content[i+1].Value != "" {
-						t.Errorf("%s:%d: inline SSH password in shared configuration", path, n.Content[i].Line)
+					switch n.Content[i].Value {
+					case "ssh_password", "s3_ak", "s3_sk", "access_key", "secret_key":
+						if n.Content[i+1].Value != "" {
+							t.Errorf("%s:%d: inline credentials in shared configuration", path, n.Content[i].Line)
+						}
 					}
 				}
 			}

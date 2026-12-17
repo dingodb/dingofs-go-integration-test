@@ -1,0 +1,39 @@
+# 目录发布、同名重建与清单首读。由 tools/check_dev_modules.py 生成。
+version: 1
+environment_profiles:
+  single.no-cache.stage-off:
+    clients:
+      client1: {profile: no-cache-stage-off}
+  dual.no-cache.stage-off:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: no-cache-stage-off}
+  dual.no-cache.stage-off-reader-fuse-metadata-off:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: fuse-metadata-off}
+  dual.local-read.stage-off:
+    clients:
+      client1: {profile: local-read-cache-stage-off}
+      client2: {profile: local-read-cache-stage-off}
+  dual.local-read.stage-on:
+    clients:
+      client1: {profile: local-read-cache}
+      client2: {profile: local-read-cache}
+  dual.local-writeback.all-suffixes:
+    clients:
+      client1: {profile: local-writeback}
+      client2: {profile: local-writeback}
+  dual.shared-remote.fill-on-write:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fill-on-write}
+  dual.layered-cache:
+    clients:
+      client1: {profile: local-and-remote-cache}
+      client2: {profile: local-and-remote-cache}
+  triple.no-cache.stage-off:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: no-cache-stage-off}
+      client3: {profile: no-cache-stage-off}

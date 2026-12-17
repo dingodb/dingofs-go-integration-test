@@ -1,0 +1,31 @@
+version: 2
+id: data.hot_replace_held
+name: 写回热小文件替换并区分同端新旧句柄
+description: 写回热小文件替换并区分同端新旧句柄。检查短时收敛和复读稳定性。
+category: data-consistency
+run_level: regression
+steps:
+- id: warm
+  operation: 预热单字节文件
+  description: 列目录并读旧版本至少十六轮，再持续预热一秒。
+  checks:
+  - id: prepared
+    expect: 名称、内容、初始身份均正确。
+- id: publish
+  operation: 同步并原子替换
+  description: 同步临时文件并关闭，覆盖目标并同步父目录。
+  checks:
+  - id: published
+    expect: 发布和目录同步成功。
+- id: verify
+  operation: 核对首次访问及后续版本
+  description: 检查短时收敛和复读稳定性。
+  checks:
+  - id: early
+    expect: 十秒内可见新版本，期间只允许旧版、缺失或新版。
+  - id: final
+    expect: 新开读到新内容、新身份，临时名消失。
+  - id: repeat
+    expect: 复读无回退。
+  - id: held
+    expect: 保留的旧句柄仍读到旧内容。

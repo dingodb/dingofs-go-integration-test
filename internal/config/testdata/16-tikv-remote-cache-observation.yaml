@@ -6,7 +6,7 @@ environment_profiles:
   remote-reader:
     mode: attached
     expected_mount:
-      source: DingoFS:dingofs-main-auto
+      source: DingoFS:dingofs-devtest16-minio
       root: /
     test_subdir: dingofs-test-qa
     clients:
@@ -17,7 +17,7 @@ environment_profiles:
   remote-writer-reader:
     mode: attached
     expected_mount:
-      source: DingoFS:dingofs-main-auto
+      source: DingoFS:dingofs-devtest16-minio
       root: /
     test_subdir: dingofs-test-qa
     consistency_contract: final-consistency

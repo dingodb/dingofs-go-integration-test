@@ -1,34 +1,67 @@
-# 环境级任务互斥
+# 环境使用状态与异常恢复
 
-Attached、Managed + existing、Managed + create 使用同一规则：一个环境同时允许一个任务。独立环境可并行；任务内部的 group_jobs、jobs 及资源互斥规则不变。创建独立文件系统并不意味着客户端端口、缓存服务和计数器也独立，因此 create 同样需要环境锁。
+## 开发自测和集成测试能否同时跑
 
-## 配置与迁移
+先看计划中的「共享使用」或「独占使用」。同一环境中，只有双方都符合共享条件才可同时运行。已有挂载自测的单端 smoke 和双端 quick 按最终用例选择判断。集成回归、受控客户端、缓存管理及未评审场景保持独占。不同环境仍需确认底层资源真正独立。
 
-在环境 YAML 的 environment 下设置稳定 ID：
-
-```yaml
-environment:
-  id: cluster40
-  mode: managed
-  driver: dingofs
-  # 其余客户端、文件系统配置沿用原配置
-  lock:
-    directory: /srv/dingofs-test-locks
-    wait_timeout: 10m
+```bash
+./devtest environment status
+./devtest environment status --target 16-tikv
+./devtest plan --attached --environment configs/environments/16-tikv.yaml --smoke --summary
+./bin/dingofs-test-runner environment status --environment configs/environments/16-tikv.yaml --summary
 ```
 
-directory 必须是所有控制端访问的同一共享存储目录，并支持跨主机 flock。仅在一台控制机执行全部任务时，可以使用该控制机的固定本地目录。多台 CI runner 各自创建同名本地目录不能实现互斥。目录及文件按同一服务 UID 使用，不能删除或替换永久 .lock 文件，不能按任务创建锁目录。共享存储失联或锁服务异常时应停止调度并核查资源，当前实现没有存储服务端 fencing 能力。
+| 状态 | 下一步 |
+|---|---|
+| 空闲 | 可以发起任务，实际准入以申请时为准 |
+| 共享使用中 | 兼容自测可以加入。等待中的独占任务取得入口后暂停接收新自测 |
+| 独占使用中 | 稍后重试或选其他独立环境 |
+| 待恢复 | 留存报告和运行 ID，核验残留后逐项恢复 |
+| 状态未知 | 协调目录缺失或不可访问，检查控制端配置 |
 
-字段缺省时分别读取 DINGOFS_ENVIRONMENT_ID、DINGOFS_ENV_LOCK_DIR。配置文件字段优先。run、在线 plan（含直接 --mount）缺少 ID 或目录会报错；静态 validate 不需要锁。旧配置仍能静态解析，但运行前必须补齐两项。
+开发自测默认遇忙立即返回，可用 `--lock-wait 30s` 指定每次申请的等待时间。常规集成入口默认等待 10 分钟，沿用 YAML 和命令行覆盖。离线预览不占用环境。在线预检和正式执行各自申请，预检通过不预留后续执行权。
 
-仓库中的 40 系列环境使用 `cluster40`，锁目录取自 `DINGOFS_ENV_LOCK_DIR`。16 的公共环境文件使用 `cluster16`，并在 YAML 中指定 `/mnt/disk3/sun-ai/go-auto/output/environment-locks`。不同 YAML、suite 或 attached/managed 模式只要共享实际资源，就必须使用同一 ID。不能通过改 ID 绕过占用。只有实际资源独立的环境才可以采用不同 ID；框架不能自动识别配置别名、共享后端或人工集群操作。
+## 共享范围与保护机制
+
+仅复用已有 DingoFS 挂载的开发入口可以共享。当前允许版本 2 的 fs.smoke、data.overwrite、data.overwrite_visibility、data.fsync_visibility、data.truncate_visibility、data.unlink_recreate_visibility、meta.rename_visibility、data.close_to_open_visibility。还要满足批次并发策略、无特殊管理授权和无准备或缓存管理操作。按实际执行批次判定，含未评审用例的批次整体独占。只使用各自 RunID 下的测试目录，禁止手工重挂或清空共享目录。
+
+共享任务持有原环境文件的共享 flock，独占任务继续使用同一文件的独占 flock。入口文件用于独占排队，名册更新单独串行化。每个共享任务持有独立槽位，进程意外退出后，名册中的未回收槽位会阻止新任务进入。状态查询的 readers 列出活动或待核验的记录。单次报告中的 ready 只证明该任务释放成功，整个环境的占用以 status 为准。
+
+活动共享名册使用状态版本 2，避免旧恢复工具仅核验一个任务就清空其他记录。恢复完成和独占状态沿用版本 1。所有控制端应使用更新后的 Runner 查询与恢复。多个共享任务中断时，等待存活任务结束，按 status 提示的运行 ID 逐个核验和恢复，每次重新查询。共享任务不使用 Managed 自动接管。
+
+## 跨环境开发自测
+
+`./devtest ./dingo-client --target 40-dingostore --mds-target 16-tikv` 借用 40 的主机，在 16 建临时卷。在线预检和执行分别按 ID 顺序取得两端独占权，同一 ID 只申请一次。第二端忙时释放第一端。执行期间任一协调连接丢失会取消任务，恢复前核对两个环境的占用状态、运行 ID、客户端和临时卷。
+
+## 固定节点协调
+
+正式集群不需要填写 `environment.lock` 或导出 `DINGOFS_ENV_LOCK_DIR`。控制机使用 SSH 连接固定账号，在该账号的 `~/.local/state/dingofs-test/locks/` 持有共享或独占锁。状态、检查点、恢复和共享任务名册都保存在协调节点。已有挂载、动态客户端、开发自测和回归路由使用同一个环境 ID。节点内执行仍持有独立的 Worker 资源锁。
+
+| 环境 | 协调节点 | SSH 账号与地址 |
+| --- | --- | --- |
+| cluster16 | node16 | sunjj@10.220.32.16 |
+| cluster40 | node40 | dingofs@10.220.32.40 |
+
+固定映射见 [coordinators.json](../internal/config/coordinators.json)，随 Runner 编译。旧清单中的锁目录及控制机环境变量无法覆盖这两个映射。协调节点优先使用同地址、同端口的清单认证信息。省略时使用[控制端凭据](../configs/environments/README.md#控制端凭据)或 SSH 密钥。需要预先核实 SSH 主机密钥。部署工具通过 SSH 按当前 Runner 摘要准备远端助手。
+
+没有站点映射的 v3 清单在角色筛选前按主机别名排序，使用首个节点。完整主机列表和服务账号必须保持一致。只有一个本机挂载且没有远端主机时使用本机用户状态目录。未登记的旧环境仍兼容显式目录或目录环境变量。多个别名可能指向不同主机集合时，先统一登记站点映射，禁止仅靠排序判断物理集群身份。
+
+运行中控制端每 10 秒发送心跳，连接断开会取消关联任务，远端在 EOF 或 60 秒无心跳后隔离尚未确认回收的任务。协调节点故障时禁止自动切换到其他节点或控制机本地目录。中断可能留下远端工作进程，恢复前仍需核验。该机制不能强制阻止未接入协调协议的外部进程。
+
+### 维护者迁移一次
+
+当前两套正式环境已经完成迁移，无需重复操作。已登记的迁移目标在远端状态缺失时拒绝执行。维护者应先停调，核查所有控制端此前确实共用同一目录，再从持有原状态的控制机运行下列命令。旧目录必须是本次实际使用的路径。
+
+```bash
+./bin/dingofs-test-runner environment migrate \
+  --environment configs/environments/16-tikv.yaml --lock-dir "$PWD/output/environment-locks"
+```
+
+迁移在旧环境独占保护下检查 ready 和远端连通性。原目录写入 migrated 标记并保留审计历史，随后在固定节点激活新状态。活动任务或待恢复记录会阻止迁移。激活响应中断时可使用相同参数重试，不覆盖已存在的远端状态。旧版本控制端全部退出使用前，禁止删除原状态目录。切换到不同协调节点须独立停调和迁移，不能只改映射。
 
 ## 使用
 
 ```bash
-# 该目录应事先由运维挂载并验证跨控制端 flock 互斥
-export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
-
 ./bin/dingofs-test-runner run \
   --config configs/suites/managed/client/consistency.yaml \
   --environment configs/environments/40-dingostore.yaml \
@@ -49,9 +82,9 @@ export DINGOFS_ENVIRONMENT_ID=cluster40
 
 进程正常安全结束后状态为 ready。异常退出后即使 flock 自动释放，running 状态仍保留；不安全清理标记 quarantined。新任务不会根据时间过期自动接管。
 
-`environment status` 和 `environment recover` 从 `--id`、`--lock-dir` 或对应环境变量取值。检查或恢复时请指定任务实际使用的目录。例如，查询仓库 16 环境使用 `environment status --id cluster16 --lock-dir /mnt/disk3/sun-ai/go-auto/output/environment-locks`。
+`environment status` 和 `environment recover` 通过 `--id` 查找固定节点。也可以直接传入 `--environment configs/environments/16-tikv.yaml` 读取与执行任务相同的配置。
 
-先查看状态，确认旧任务已结束，并核查客户端与辅助进程、挂载、缓存组、文件系统和共享配置。以下命令沿用上文设置的 40 环境锁目录。
+先查看状态，确认旧任务已结束，并核查客户端与辅助进程、挂载、缓存组、文件系统和共享配置。以下命令向 node40 查询和提交核验记录。
 
 ```bash
 ./bin/dingofs-test-runner environment recover --id cluster40 \
@@ -63,7 +96,7 @@ recover 不会自动清理集群；reason 是操作人员核验记录。命令�
 
 ## 受管客户端自动恢复
 
-`run --auto-recover` 默认关闭。首次运行和以后每次重跑都要显式启用。以下示例复用同一个可信 Runner、站点文件和锁目录。先按上文设置 `DINGOFS_ENV_LOCK_DIR`，再将 `runner` 和 `env40` 指向本次实际使用的文件。
+`run --auto-recover` 默认关闭。首次运行和以后每次重跑都要显式启用。以下示例复用同一个可信 Runner、站点文件和锁目录。将 `runner` 和 `env40` 指向本次实际使用的文件。
 
 ```bash
 "$runner" run --auto-recover --strict-coverage \
@@ -78,7 +111,7 @@ recover 不会自动清理集群；reason 是操作人员核验记录。命令�
 
 - 普通 Managed 套件或单环境运行清单，文件系统策略为 `existing`，每个客户端使用动态端口和完整挂载。允许观察借用的缓存组。自动恢复不会停止共享缓存、回收共享目录、删除文件系统或变更集群配置。
 - 不支持 Attached、临时创建的文件系统、子目录挂载、静态端口、隔离缓存、升级、故障注入、专用磁盘、文件系统控制、失败筛选复跑、多环境序列及 v3 回归协调任务。不要将该选项传给 `plan`、`resume` 或 `environment recover`。
-- 控制端需使用可信的共享锁目录。其写权限只能授予受信任的控制端。旧锁状态文件须为当前运行用户持有的私有普通文件。锁清单摘要用于检测损坏，无法防止具有同一写权限的进程伪造记录。远端助手需要支持客户端恢复和带文件身份的端口租约协议。
+- 协调节点的状态目录仅允许服务账号访问。旧锁状态文件须为当前运行用户持有的私有普通文件。锁清单摘要用于检测损坏，无法防止具有同一写权限的进程伪造记录。远端助手需要支持客户端恢复和带文件身份的端口租约协议。
 
 ### 恢复顺序
 

@@ -21,6 +21,7 @@ const managedOverrideVersion = 4
 const managedMaxFrame = 4 << 20
 
 type managedRequest struct {
+	DevProbe      *devProbe         `json:",omitempty"`
 	Recovery      *ClientRecovery   `json:",omitempty"`
 	OverrideFlags map[string]string `json:",omitempty"`
 	Version       int
@@ -221,7 +222,12 @@ func (d *Driver) stopRemote(ctx context.Context, r environment.Resource) error {
 	if e != nil {
 		return e
 	}
-	_, e = s.call(ctx, managedRequest{Op: "stop", Resource: r})
+	result, e := s.call(ctx, managedRequest{Op: "stop", Resource: r})
+	if p := result.Resource.Launch; r.Launch != nil && p != nil && p.Token == r.StartToken && p.PID == r.PID {
+		r.Launch.Commands = p.Commands
+		r.Launch.Exit = p.Exit
+		r.Launch.Signal = p.Signal
+	}
 	if e == nil {
 		s.close()
 	}
@@ -274,6 +280,8 @@ func ServeManaged(ctx context.Context, in io.Reader, out io.Writer) error {
 			callErr = reconcileLocal(bounded, *req.Recovery)
 		case "inspect-writer-stage":
 			res.Stage, callErr = inspectWriterStage(bounded, req.Resource)
+		case "dev-probe":
+			callErr = req.DevProbe.check(bounded)
 		case "probe":
 			res.Evidence, callErr = ProbeBinary(bounded, req.Binary)
 		case "start":
@@ -307,6 +315,7 @@ func ServeManaged(ctx context.Context, in io.Reader, out io.Writer) error {
 				break
 			}
 			callErr = d.Stop(bounded, req.Resource)
+			res.Resource.Launch = req.Resource.Launch
 			if callErr == nil {
 				owned = environment.Resource{}
 			}

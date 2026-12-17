@@ -44,6 +44,7 @@ func TestPolicyForCatalog(t *testing.T) {
 		"data.disjoint_pwrite":              parallelPolicy,
 		"meta.readdir_mutation":             parallelPolicy,
 		"meta.readdir_pagination_large_dir": metadataLoadPolicy,
+		"data.manifest_first_read":          metadataLoadPolicy,
 
 		"data.multi_reader_visibility": parallelPolicy,
 		"data.sparse_seek_write":       parallelPolicy,
@@ -68,6 +69,8 @@ func TestPolicyForCatalog(t *testing.T) {
 		"data.remote_cache_overwrite_visibility":        sharedObservationPolicy,
 		"data.remote_shared_cache_overwrite_visibility": sharedObservationPolicy,
 		"meta.remote_cache_rename_overwrite_atomicity":  sharedObservationPolicy,
+		"meta.swap_local":                               sharedObservationPolicy,
+		"meta.swap_layered":                             sharedObservationPolicy,
 		"data.append_visibility":                        parallelPolicy,
 		"data.fsync_visibility":                         parallelPolicy,
 		"data.close_to_open_visibility":                 parallelPolicy,

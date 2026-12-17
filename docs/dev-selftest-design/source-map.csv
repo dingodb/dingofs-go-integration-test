@@ -1,0 +1,39 @@
+路径,联动模块,需核对的构建,额外验证
+src/client/main.cc src/client/common/ src/client/fuse/ src/client/vfs/vfs.h src/client/vfs/common/ src/client/vfs/client_session.cc src/client/vfs/client_session.h src/client/vfs/vfs_impl.cc src/client/vfs/vfs_impl.h,mount namespace attr io consistency meta-cache,dingo-client,挂载和卸载、FUSE 回调、句柄返回值、缓存标志与目录操作
+src/client/vfs/access_log.cc src/client/vfs/access_log.h src/client/vfs/operation_tracker.cc src/client/vfs/operation_tracker.h,namespace io,dingo-client,校验操作追踪、异常返回、日志脱敏与业务结果
+src/client/fuse/upgrade/,mount recovery,dingo-client,升级过程中 FD 和会话交接需独立夹具，正常重挂仅作对照
+src/client/buffer/ src/client/vfs/data_buffer.h src/client/vfs/vfs_fh.h src/client/vfs/data/ src/client/vfs/handle/,io consistency,dingo-client,跨块覆盖、并发区间与首读，写路径另核同步和排空
+src/client/vfs/data/writer/ src/client/vfs/data/slice/ src/client/vfs/compaction/,io consistency recovery,dingo-client,已确认边界、脏块晚到、合并和旧映射回退
+src/client/vfs/metasystem/ src/client/vfs/vfs_meta.h,namespace attr meta-cache,dingo-client,客户端元数据实现，需联查远端 RPC 与本端缓存
+src/client/vfs/metasystem/mds/inode_cache.cc src/client/vfs/metasystem/mds/inode_cache.h src/client/vfs/metasystem/mds/file_session.cc src/client/vfs/metasystem/mds/file_session.h src/client/vfs/metasystem/mds/metasystem.cc src/client/vfs/metasystem/mds/metasystem.h src/client/vfs/metasystem/mds/modify_time_memo.cc src/client/vfs/metasystem/mds/modify_time_memo.h,meta-cache consistency io attr tools,dingo-client,打开路径、页缓存标志、句柄与时间版本
+src/client/vfs/metasystem/mds/mds_router.cc src/client/vfs/metasystem/mds/mds_router.h src/client/vfs/metasystem/mds/mds_discovery.cc src/client/vfs/metasystem/mds/mds_discovery.h,meta-cache consistency,dingo-client,命中指定 MDS 及路由切换需外部证据
+src/client/vfs/metasystem/local/ src/client/vfs/metasystem/memory/,mount namespace,dingo-client,人工确认实际选择的元数据实现，MDS 结果不替代
+src/client/vfs/components/ src/client/vfs/vfs_xattr.h,attr meta-cache,dingo-client,按实际改动追加 UID 映射、预取与 xattr，预热另有精确规则
+src/client/vfs/components/warmup_manager.cc src/client/vfs/components/warmup_manager.h src/client/vfs/metasystem/mds/warmup.cc src/client/vfs/metasystem/mds/warmup.h,warmup client-cache distributed-cache,dingo-client,须有预热完成和目标命中证据
+src/client/vfs/blockstore/ src/client/vfs/hub/ src/client/vfs/service/,io consistency client-cache,dingo-client,核对块访问初始化、后端选择与回退
+src/blockcache/api/ src/blockcache/tier/,client-cache distributed-cache,dingo-client,本地和远端策略、写穿回退与真实流量
+src/blockcache/remote/,client-cache distributed-cache consistency,dingo-client,远端访问是客户端实现，联合测试使用环境缓存节点即可
+src/blockcache/node/,distributed-cache cache-member,dingo-cache,核对节点服务、心跳和成员身份，成员中断需单独授权
+src/blockcache/node/service.cc src/blockcache/node/service.h,distributed-cache,dingo-cache,读服务变更应追加 node-read 验证节点冷读回源与热命中
+src/blockcache/block/ src/blockcache/store/ src/blockcache/core/ src/blockcache/net/ src/blockcache/infiniband/ src/blockcache/common/ src/blockcache/utils/ src/common/options/cache.h proto/dingofs/blockcache.proto proto/dingofs/infiniband.proto,client-cache distributed-cache cache-capacity,dingo-client dingo-cache,核对双端实际链接、通信模式和兼容性，涉及淘汰或容量还需隔离盘
+src/blockcache/object/ src/common/blockaccess/ src/common/block/ src/common/options/blockaccess.cc src/common/options/blockaccess.h,io client-cache distributed-cache,dingo-client dingo-cache,逐个后端确认构建与路由，独立节点读需要 node-read
+src/mds/filesystem/ src/mds/service/ src/mds/mds/,namespace attr meta-cache,dingo-mds,确认目标 MDS 与实际事务、分片、跨端失效
+src/mds/filesystem/renamer.cc src/mds/filesystem/renamer.h src/mds/filesystem/store_operation.cc src/mds/filesystem/store_operation.h src/mds/filesystem/filesystem.cc src/mds/filesystem/filesystem.h,namespace attr meta-cache quota-stat,dingo-mds,跨父改名、链接与扩展属性、目录统计和配额回滚
+src/mds/filesystem/chunk_cache.cc src/mds/filesystem/chunk_cache.h src/mds/filesystem/file_session.cc src/mds/filesystem/file_session.h,io consistency recovery,dingo-mds,检查客户端与服务端会话、块映射和重开版本
+src/mds/common/trash.cc src/mds/common/trash.h,trash,dingo-mds,回收条目定位和恢复需独立管理验收
+src/mds/filesystem/warmup.cc src/mds/filesystem/warmup.h,warmup,dingo-mds,核对预热任务完成及实际命中
+src/mds/quota/ src/mds/statistics/ src/mds/background/quota_sync.cc src/mds/background/quota_sync.h src/mds/background/dir_stats_sync.cc src/mds/background/dir_stats_sync.h,quota-stat,dingo-mds,配额与目录统计需要专卷及管理权限，按实际计量粒度验收
+src/mds/cachegroup/ src/mds/background/cache_member_sync.cc src/mds/background/cache_member_sync.h,cache-member distributed-cache,dingo-mds,核对节点注册、权重、成员变更和 MDS 实际版本
+src/mds/storage/ src/mds/coordinator/ src/mds/background/ src/mds/main.cc src/mds/server.cc src/mds/server.h src/mds/common/,namespace consistency meta-cache,dingo-mds,明确 TiKV 或 DingoStore、分区、选主及后台任务完成条件
+src/mds/background/gc.cc src/mds/background/gc.h,io consistency recovery,dingo-mds,专卷追踪活对象未误删、末次引用释放及过期块回收
+proto/dingofs/mds.proto proto/dingofs/vfs.proto,io consistency meta-cache namespace attr,dingo-client dingo-mds,核实接口实际调用方并执行新旧版本交叉兼容
+proto/dingofs/cachegroup.proto,cache-member distributed-cache,dingo-client dingo-cache dingo-mds,按子模块实际版本确认成员协议兼容与升级顺序
+src/common/options/client.cc src/common/options/client.h,mount namespace attr io consistency meta-cache client-cache,dingo-client,确认程序默认值、指定值、场景约束与启动快照
+src/common/logging.cc src/common/logging.h,mount distributed-cache,dingo-client dingo-cache dingo-mds,分角色核实日志目录、log_level 与 log_v 的相互作用，确认进程启动及敏感字段脱敏
+src/common/flag.cc src/common/flag.h,mount client-cache,dingo-client dingo-mds,验证启动参数解析、默认值、模板及重启生效值，缓存节点另外使用其自身参数解析入口
+src/common/options/mds.h,namespace meta-cache,dingo-mds,需要服务端构建和实际配置证据
+sdk/,,SDK,需独立编译验证语言绑定和 ABI，归档同步无法覆盖 SDK
+src/tools/ src/blockcache/tools/,,工具,按具体命令行接口专项验证，归档同步无法覆盖管理工具
+src/tools/mds-cli/,quota-stat trash warmup,dingo-mds-client,按实际管理接口验证，与环境配置的 dingo 区分
+src/cache/ proto/dingofs/cache.proto,,待核对,旧实现或协议须先核对构建依赖，不计入当前 blockcache 验收
+CMakeLists.txt src/CMakeLists.txt src/common/ src/utils/ proto/,,待核对,需要构建图或协议依赖分析，禁止将未识别变更算作通过

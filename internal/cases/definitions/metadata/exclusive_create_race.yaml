@@ -1,0 +1,21 @@
+version: 2
+id: meta.exclusive_create_race
+name: 跨端同名排他创建竞争
+description: 每轮两个挂载用不同载荷排他创建同一新文件，共八轮。窗口结束后三端逐一复核目录、inode、链接数、大小与胜者内容。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: create
+  operation: 双端排他创建同名文件
+  description: 每轮两个挂载用不同载荷排他创建同一新文件，共八轮。
+  checks:
+  - id: overlap
+    expect: 至少一轮请求区间重叠。
+  - id: exclusive
+    expect: 每轮仅一端完整写入，另一端零字节并返回EEXIST。
+- id: verify
+  operation: 三端核对唯一胜者
+  description: 窗口结束后三端逐一复核目录、inode、链接数、大小与胜者内容。
+  checks:
+  - id: winner
+    expect: 三端仅保留各轮唯一胜者。

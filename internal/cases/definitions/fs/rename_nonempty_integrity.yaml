@@ -1,0 +1,23 @@
+version: 2
+id: fs.rename_nonempty_integrity
+name: 改名覆盖非空目录失败后两侧完整性
+description: 准备两个非空目录，两侧叶文件同名且内容不同。执行真实rename并与源和目标快照分别对照。
+category: filesystem-function
+run_level: regression
+steps:
+- id: prepare
+  operation: 建立两个非空目录快照
+  description: 准备两个非空目录，两侧叶文件同名且内容不同。
+  checks:
+  - id: baseline
+    expect: 两侧各有独立对象和正确内容。
+- id: replace
+  operation: 尝试改名覆盖非空目录
+  description: 执行真实rename并与源和目标快照分别对照。
+  checks:
+  - id: errno
+    expect: 返回ENOTEMPTY或EEXIST。
+  - id: source
+    expect: 源树完整且身份不变。
+  - id: target
+    expect: 目标树完整且身份不变。

@@ -52,3 +52,7 @@ environment_profiles:
     clients:
       client1: {profile: local-writeback}
       client2: {profile: local-writeback}
+  dual.layered-cache:
+    clients:
+      client1: {profile: local-and-remote-cache}
+      client2: {profile: local-and-remote-cache}

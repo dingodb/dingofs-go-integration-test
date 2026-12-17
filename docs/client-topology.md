@@ -46,7 +46,7 @@ Attached 实例引用已有挂载。Managed 实例从 `managed` 继承程序、�
 
 默认由 clientN 使用 `managed.hosts` 的第 N 个主机。需要同机时，在套件顶层指定 `client_placement: same-host`，各角色都落在第一个节点。普通跨机、同机子目录和节点本地专项共用 [40 公共清单](../configs/environments/40-dingostore.yaml)。节点本地执行还需要 [Run 路由](full-regression.md)。
 
-16 TiKV Attached 的 `single-client` 环境组合在 node16 上运行，`cross-client` 使用 node16、node17 两台主机。`integration` 串行执行该配置的完整清单。[Suite 配置](../configs/suites/attached/16-tikv.yaml) · [环境实例](../configs/environments/16-tikv.yaml) · [Suite 成员与实例数](generated/suite-coverage.md)
+16 TiKV Attached 的 `single-client` 环境组合在 node16 上运行，`cross-client` 使用 node16、node17 两台主机。`integration` 串行执行该配置的完整清单。[Suite 配置](../configs/suites/attached/filesystem.yaml) · [环境实例](../configs/environments/16-tikv.yaml) · [Suite 成员与实例数](generated/suite-coverage.md)
 
 ## 执行校验
 

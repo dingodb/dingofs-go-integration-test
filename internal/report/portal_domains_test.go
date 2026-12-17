@@ -11,13 +11,15 @@ import (
 func TestPortalDomainsCoverCatalogOnce(t *testing.T) {
 	var history report.History
 	domains := history.Portal().Domains
-	examples := []struct{ name, id string }{
-		{"文件操作与工具", "fs.smoke"},
-		{"跨客户端一致性", "meta.directory_tree_rename_visibility"},
-		{"缓存读写", "data.chunk_cache_matrix"},
-		{"持久性与恢复", "cache.member_outage_read"},
-		{"缓存节点管理", "cache_node.member_list"},
-		{"文件系统管理", "mount_subdir.remount_persistence"},
+	examples := []struct {
+		name, id, module string
+		count            int
+	}{
+		{"文件系统接口与元数据", "meta.directory_tree_rename_visibility", "namespace", 74},
+		{"数据读写与一致性", "fs.smoke", "io", 56},
+		{"缓存系统", "cache.member_outage_read", "cache-member", 48},
+		{"文件系统管理", "quota.fs_capacity_boundary", "quota-stat", 10},
+		{"应用兼容", "metadata.tar_backup_restore", "tools", 4},
 	}
 	if len(domains) != len(examples) {
 		t.Fatalf("unexpected domain count: %d", len(domains))
@@ -25,7 +27,7 @@ func TestPortalDomainsCoverCatalogOnce(t *testing.T) {
 	assigned := map[string]string{}
 	for i, domain := range domains {
 		want := examples[i]
-		if domain.Name != want.name || !slices.Contains(domain.Cases, want.id) {
+		if domain.Name != want.name || len(domain.Cases) != want.count || domain.Modules[want.id] != want.module || !slices.Contains(domain.Cases, want.id) {
 			t.Errorf("expected domain %d to be %q with case %s", i, want.name, want.id)
 		}
 		for _, id := range domain.Cases {

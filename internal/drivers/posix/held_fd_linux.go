@@ -12,6 +12,7 @@ const maxHeldIO = 64 << 10
 // HeldFile is a session-scoped file description pinned to the inode opened by
 // OpenHeld. Namespace changes do not retarget it.
 type HeldFile struct {
+	flags    int
 	file     *os.File
 	identity os.FileInfo
 	writable bool
@@ -53,7 +54,7 @@ func (r *Root) OpenHeld(name string, writable bool) (*HeldFile, error) {
 		_ = f.Close()
 		return nil, fmt.Errorf("held target identity changed: %s: %v", name, err)
 	}
-	return &HeldFile{file: f, identity: after, writable: writable}, nil
+	return &HeldFile{flags: flags, file: f, identity: after, writable: writable}, nil
 }
 
 func (h *HeldFile) active() error {
@@ -116,4 +117,12 @@ func (h *HeldFile) Close() error {
 	err := h.file.Close()
 	h.file = nil
 	return err
+}
+
+// OpenEvidence returns the descriptor and flags used for this live handle.
+func (h *HeldFile) OpenEvidence() (int, int) {
+	if h.active() != nil {
+		return -1, -1
+	}
+	return int(h.file.Fd()), h.flags
 }

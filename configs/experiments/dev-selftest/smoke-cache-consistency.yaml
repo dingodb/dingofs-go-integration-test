@@ -1,0 +1,17 @@
+# 40 环境开发自测扩展示例，前 3 段复用基础组合，后 3 段覆盖节点冷热与双端一致性。
+# 未指定候选构建，实际运行将按站点配置启动独立成员。仅用于评审，未加入正式回归。
+version: 2
+environment: ../../environments/40-dingostore.yaml
+selections:
+  - config: ../../suites/managed/client/consistency.yaml
+    suite: smoke
+  - config: ../../suites/managed/client/consistency.yaml
+    suite: cache-smoke
+  - config: ../../suites/managed/distributed-cache/integration.yaml
+    suite: smoke
+  - config: ../../suites/managed/distributed-cache/integration.yaml
+    suite: node-read
+  - config: ../../suites/managed/distributed-cache/integration.yaml
+    suite: isolated-clients
+  - config: ../../suites/managed/distributed-cache/integration.yaml
+    suite: remote-metadata

@@ -1,4 +1,4 @@
-// Package envlock coordinates cooperating controllers through a shared lock directory.
+// Package envlock coordinates controllers on one pinned SSH host or a local filesystem.
 package envlock
 
 import (
@@ -20,16 +20,21 @@ var ErrRecovery = errors.New("environment requires recovery")
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 
 type Spec struct {
-	ID          string `json:"id" yaml:"-"`
-	Directory   string `json:"directory" yaml:"directory"`
-	WaitTimeout string `json:"wait_timeout,omitempty" yaml:"wait_timeout"`
+	Remote      *Coordinator `json:"-" yaml:"-"`
+	ID          string       `json:"id" yaml:"-"`
+	Directory   string       `json:"directory" yaml:"directory"`
+	WaitTimeout string       `json:"wait_timeout,omitempty" yaml:"wait_timeout"`
 }
 
 func (s Spec) Validate() error {
 	if !idPattern.MatchString(s.ID) {
 		return fmt.Errorf("environment.id is required (letters, digits, dot, underscore or hyphen; at most 128 characters)")
 	}
-	if !filepath.IsAbs(s.Directory) || filepath.Clean(s.Directory) != s.Directory || s.Directory == "/" {
+	if s.Remote != nil {
+		if s.Remote.Endpoint.Host == "" {
+			return errors.New("missing coordinator host")
+		}
+	} else if !filepath.IsAbs(s.Directory) || filepath.Clean(s.Directory) != s.Directory || s.Directory == "/" {
 		return fmt.Errorf("environment lock requires a clean absolute directory shared by all controllers")
 	}
 	if s.WaitTimeout != "" {
@@ -51,18 +56,22 @@ type Owner struct {
 	Output  string    `json:"output,omitempty"`
 }
 type State struct {
-	Version       int         `json:"version"`
-	EnvironmentID string      `json:"environment_id"`
-	Status        string      `json:"status"`
-	Owner         Owner       `json:"owner"`
-	Updated       time.Time   `json:"updated"`
-	Reason        string      `json:"reason,omitempty"`
-	Held          bool        `json:"held"`
-	Recovery      *Checkpoint `json:"recovery,omitempty"`
-	RecoveredRun  string      `json:"recovered_run,omitempty"`
+	Access        string        `json:"access,omitempty"`
+	Readers       []Participant `json:"readers,omitempty"`
+	Version       int           `json:"version"`
+	EnvironmentID string        `json:"environment_id"`
+	Status        string        `json:"status"`
+	Owner         Owner         `json:"owner"`
+	Updated       time.Time     `json:"updated"`
+	Reason        string        `json:"reason,omitempty"`
+	Held          bool          `json:"held"`
+	Recovery      *Checkpoint   `json:"recovery,omitempty"`
+	RecoveredRun  string        `json:"recovered_run,omitempty"`
 }
 type Lease struct {
+	remote *session
 	file   *os.File
+	token  *os.File
 	spec   Spec
 	path   string
 	State  State
@@ -103,12 +112,38 @@ func read(path, id string) (State, error) {
 	if e = json.Unmarshal(b, &s); e != nil {
 		return s, fmt.Errorf("invalid lock state: %w", e)
 	}
-	if s.Version != 1 || s.EnvironmentID != id || (s.Status != "ready" && s.Status != "running" && s.Status != "quarantined") {
+	if s.EnvironmentID != id || (s.Status != "ready" && s.Status != "running" && s.Status != "quarantined") {
 		return s, fmt.Errorf("invalid lock state identity/status")
+	}
+	// Roster states require v2 so a legacy Recover cannot clear all owners
+	// after verifying only one. Completed and exclusive states remain v1.
+	if len(s.Readers) == 0 {
+		if s.Version != 1 || s.Access == "shared" && s.Status != "ready" {
+			return s, fmt.Errorf("invalid environment state version or missing roster")
+		}
+		return s, nil
+	}
+	if s.Version != 2 || s.Access != "shared" || s.Status == "ready" || s.Recovery != nil {
+		return s, fmt.Errorf("invalid shared roster")
+	}
+	ids, slots := map[string]bool{}, map[int]bool{}
+	for _, p := range s.Readers {
+		if p.RunID == "" || p.Slot < 0 || ids[p.RunID] || slots[p.Slot] {
+			return s, fmt.Errorf("invalid shared owner or slot")
+		}
+		ids[p.RunID], slots[p.Slot] = true, true
+	}
+	if !ids[s.Owner.RunID] {
+		return s, fmt.Errorf("missing shared owner")
 	}
 	return s, nil
 }
 func write(path string, s State) error {
+	if len(s.Readers) > 0 {
+		s.Version = 2
+	} else {
+		s.Version = 1
+	}
 	s.Held = false
 	s.Updated = time.Now().UTC()
 	b, e := json.MarshalIndent(s, "", "  ")
@@ -142,8 +177,17 @@ func Acquire(ctx context.Context, s Spec, owner Owner, notify func(State)) (*Lea
 // AcquireWithRecovery keeps the same exclusive flock throughout inspection,
 // reclamation, audit and handover. There is no intervening ready window.
 func AcquireWithRecovery(ctx context.Context, s Spec, owner Owner, notify func(State), verify Verify) (*Lease, error) {
+	return acquire(ctx, s, owner, notify, verify, false)
+}
+func AcquireShared(ctx context.Context, s Spec, owner Owner, notify func(State)) (*Lease, error) {
+	return acquire(ctx, s, owner, notify, nil, true)
+}
+func acquire(ctx context.Context, s Spec, owner Owner, notify func(State), verify Verify, shared bool) (*Lease, error) {
 	if owner.RunID == "" {
 		return nil, fmt.Errorf("lock owner RunID required")
+	}
+	if s.Remote != nil {
+		return remoteAcquire(ctx, s, owner, notify, verify, shared)
 	}
 	f, path, e := open(s)
 	if e != nil {
@@ -155,6 +199,12 @@ func AcquireWithRecovery(ctx context.Context, s Spec, owner Owner, notify func(S
 			f.Close()
 		}
 	}()
+	var gate *os.File
+	defer func() {
+		if gate != nil {
+			gate.Close()
+		}
+	}()
 	wait, _ := time.ParseDuration(s.WaitTimeout)
 	deadline := time.Now().Add(wait)
 	announced := "\x00"
@@ -162,7 +212,27 @@ func AcquireWithRecovery(ctx context.Context, s Spec, owner Owner, notify func(S
 		if e = ctx.Err(); e != nil {
 			return nil, e
 		}
-		e = try(f)
+		if gate == nil {
+			mode := syscall.LOCK_EX
+			if shared {
+				mode = syscall.LOCK_SH
+			}
+			gate, e = sidecar(path+".admission", mode|syscall.LOCK_NB)
+		}
+		if gate != nil {
+			if shared {
+				e = syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB)
+				if errors.Is(e, syscall.EWOULDBLOCK) {
+					e = ErrBusy
+				}
+				if e != nil {
+					gate.Close()
+					gate = nil
+				}
+			} else {
+				e = try(f)
+			}
+		}
 		if e == nil {
 			break
 		}
@@ -190,13 +260,23 @@ func AcquireWithRecovery(ctx context.Context, s Spec, owner Owner, notify func(S
 		case <-timer.C:
 		}
 	}
+	if owner.Host == "" || owner.PID == 0 {
+		owner.Host, _ = os.Hostname()
+		owner.PID = os.Getpid()
+	}
+	owner.Started = time.Now().UTC()
+	if shared {
+		lease, err := join(ctx, f, path, s, owner)
+		keep = err == nil
+		return lease, err
+	}
 	old, e := read(path, s.ID)
 	if e != nil {
 		return nil, e
 	}
 	recovered := ""
 	if old.Status != "ready" {
-		if verify == nil {
+		if verify == nil || len(old.Readers) > 0 {
 			return nil, fmt.Errorf("%w: %s previous run=%s status=%s reason=%s", ErrRecovery, s.ID, old.Owner.RunID, old.Status, old.Reason)
 		}
 		if e := recoverUnderLock(ctx, path, old, owner, verify); e != nil {
@@ -207,10 +287,7 @@ func AcquireWithRecovery(ctx context.Context, s Spec, owner Owner, notify func(S
 	if e = ctx.Err(); e != nil {
 		return nil, e
 	}
-	owner.Host, _ = os.Hostname()
-	owner.PID = os.Getpid()
-	owner.Started = time.Now().UTC()
-	state := State{Version: 1, EnvironmentID: s.ID, Status: "running", Owner: owner, Updated: time.Now().UTC(), RecoveredRun: recovered}
+	state := State{Access: "exclusive", Version: 1, EnvironmentID: s.ID, Status: "running", Owner: owner, Updated: time.Now().UTC(), RecoveredRun: recovered}
 	if e = write(path, state); e != nil {
 		return nil, e
 	}
@@ -223,7 +300,13 @@ func (l *Lease) Close(safe bool, reason string) error {
 		return nil
 	}
 	l.closed = true
+	if l.remote != nil {
+		return l.remoteClose(safe, reason)
+	}
 	defer l.file.Close()
+	if l.token != nil {
+		return l.leave(safe, reason)
+	}
 	state, e := read(l.path, l.spec.ID)
 	if e != nil {
 		return e
@@ -247,7 +330,11 @@ func (l *Lease) Close(safe bool, reason string) error {
 	l.State = state
 	return nil
 }
-func Status(s Spec) (State, error) {
+func Status(s Spec) (State, error) { return StatusContext(context.Background(), s) }
+func StatusContext(ctx context.Context, s Spec) (State, error) {
+	if s.Remote != nil {
+		return s.request(ctx, message{Op: "status"})
+	}
 	f, path, e := open(s)
 	if e != nil {
 		return State{}, e
@@ -257,14 +344,29 @@ func Status(s Spec) (State, error) {
 	if e != nil && !errors.Is(e, ErrBusy) {
 		return State{}, e
 	}
+	guard, err := sidecar(path+".roster", syscall.LOCK_SH)
+	if err != nil {
+		return State{}, err
+	}
+	defer guard.Close()
 	state, re := read(path, s.ID)
 	state.Held = errors.Is(e, ErrBusy)
+	if re == nil && len(state.Readers) > 0 {
+		re = state.checkReaders(path)
+	}
 	return state, re
 }
 
 // Recover requires external resource verification by an operator. It cannot take
 // the lock from a live cooperating task and records the operator's justification.
 func Recover(s Spec, expectedRun, reason string) error {
+	return RecoverContext(context.Background(), s, expectedRun, reason)
+}
+func RecoverContext(ctx context.Context, s Spec, expectedRun, reason string) error {
+	if s.Remote != nil {
+		_, err := s.request(ctx, message{Op: "recover", Owner: Owner{RunID: expectedRun}, Reason: reason})
+		return err
+	}
 	if strings.TrimSpace(expectedRun) == "" || strings.TrimSpace(reason) == "" {
 		return fmt.Errorf("recovery requires expected RunID and verification reason")
 	}
@@ -280,11 +382,25 @@ func Recover(s Spec, expectedRun, reason string) error {
 	if e != nil {
 		return e
 	}
-	if state.Status == "ready" || state.Owner.RunID != expectedRun {
+	if len(state.Readers) > 0 {
+		if e = state.checkReaders(path); e != nil {
+			return e
+		}
+	}
+	if state.Status == "ready" || state.Owner.RunID != expectedRun || len(state.Readers) > 0 && state.Readers[0].RunID != expectedRun {
 		return fmt.Errorf("recovery owner/state mismatch")
 	}
 	if e = logRecovery(path, state, "manual", "", reason); e != nil {
 		return e
+	}
+	if len(state.Readers) > 0 {
+		state.Readers = state.Readers[1:]
+		if len(state.Readers) > 0 {
+			state.Owner = state.Readers[0].Owner
+			state.Status = "quarantined"
+			state.Reason = "additional shared task requires verification"
+			return write(path, state)
+		}
 	}
 	state.Status = "ready"
 	state.Recovery = nil

@@ -118,3 +118,32 @@ suites:
 		}
 	}
 }
+
+func TestCaseProfiles(t *testing.T) {
+	const prefix = "version: 4\nenvironment_profiles: {a: {}, b: {}}\nsuites:\n  integration:\n    case_profiles: "
+	var doc document
+	if _, err := decodeDocument(strings.NewReader(prefix+"{fs.smoke: [b, a], data.overwrite: [b]}"), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(doc.Suites["integration"].Groups, []string{"integration--b", "integration--a"}) ||
+		!slices.Equal(doc.Groups["integration--b"].Cases, []string{"fs.smoke", "data.overwrite"}) ||
+		!slices.Equal(doc.Groups["integration--a"].Cases, []string{"fs.smoke"}) {
+		t.Fatal("case or profile order changed")
+	}
+	for name, group := range doc.Groups {
+		for _, id := range group.Cases {
+			if !doc.setupNames[name].requires(id) {
+				t.Fatalf("%s/%s should be required", name, id)
+			}
+		}
+	}
+	for _, input := range []string{"{}", "[]", "{fs.smoke: all}", "{fs.smoke: []}", "{fs.smoke: [bad]}",
+		"{fs.smoke: [a, a]}", "{fs.smoke: [a], fs.smoke: [b]}", "{null: [a]}",
+		"{fs.smoke: [a]}\n    coverage_rules: [{profiles: [b], cases: [fs.smoke]}]",
+		"{fs.smoke: [a]}\n    cases: [data.overwrite]"} {
+		var invalid document
+		if _, err := decodeDocument(strings.NewReader(prefix+input), &invalid); err == nil {
+			t.Errorf("accepted %s", input)
+		}
+	}
+}

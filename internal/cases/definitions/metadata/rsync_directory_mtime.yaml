@@ -1,0 +1,23 @@
+version: 2
+id: metadata.rsync_directory_mtime
+name: rsync 返回后的首次目录时间
+description: 本地源含两个文件并回设目录时间。rsync -a 返回后立即 stat 目标目录，比较纳秒时间并单独读回文件。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: import
+  operation: 同步目录并立即查询时间
+  description: 固定源目录 mtime 后导入受管目录，首个目标目录查询即用于断言。
+  checks:
+  - id: mtime-first-stat
+    expect: 首次 mtime 等于源目录固定时间。
+- id: verify
+  operation: 校验同步后的两个子文件
+  description: 核对名称和每个文件的全部字节。
+  checks:
+  - id: exact-list
+    expect: 恰有 alpha 和 beta。
+  - id: content/alpha
+    expect: alpha 内容正确。
+  - id: content/beta
+    expect: beta 内容正确。

@@ -1,0 +1,25 @@
+version: 2
+id: fs.symlink_failure_lifecycle
+name: 断链和循环链接的完整性
+description: 建立相对链接并验证指向，删除目标后复核链接身份和目标文本。在用例根内创建互指链接，分别跟随，再删除全部链接并核对旁路文件。
+category: filesystem-function
+run_level: regression
+steps:
+- id: dangling
+  operation: 删除链接目标并核对断链
+  description: 建立相对链接并验证指向，删除目标后复核链接身份和目标文本。
+  checks:
+  - id: dangling
+    expect: 断链本身仍存在且指向不变。
+  - id: missing
+    expect: 跟随断链返回ENOENT。
+- id: cycle
+  operation: 检查双向循环及安全删除
+  description: 在用例根内创建互指链接，分别跟随，再删除全部链接并核对旁路文件。
+  checks:
+  - id: forward
+    expect: 跟随第一个链接返回ELOOP。
+  - id: backward
+    expect: 跟随第二个链接返回ELOOP。
+  - id: isolated
+    expect: 只剩独立对照文件且内容完整。

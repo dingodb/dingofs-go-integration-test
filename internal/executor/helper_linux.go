@@ -5,6 +5,7 @@ import (
 	"context"
 	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/payload"
+	"dingofs-test/internal/steptrace"
 	"errors"
 	"fmt"
 	"io"
@@ -20,6 +21,7 @@ import (
 func metadataFromFileInfo(info os.FileInfo) FileMetadata {
 	metadata := FileMetadata{Size: info.Size(), Mode: uint32(info.Mode().Perm()), IsDir: info.IsDir(), IsSymlink: info.Mode()&os.ModeSymlink != 0, ModTimeUnixNano: info.ModTime().UnixNano()}
 	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
+		metadata.UID, metadata.GID = stat.Uid, stat.Gid
 		metadata.Inode = stat.Ino
 		metadata.Nlink = uint64(stat.Nlink)
 		metadata.CTimeUnixNano = stat.Ctim.Sec*int64(time.Second) + stat.Ctim.Nsec
@@ -59,6 +61,7 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 	var file *os.File
 	var held *posix.HeldFile
 	var mode string
+	var streamOffset int64
 	defer func() {
 		if file != nil {
 			_ = file.Close()
@@ -102,8 +105,41 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 			return fmt.Errorf("identity mismatch")
 		}
 		r := frame{header: f.header}
+		record := func(api string, fd int, err error) *steptrace.FileCall {
+			c := steptrace.FileCall{API: api, FD: fd, Errno: posix.Errno(err)}
+			if err == io.EOF {
+				c.EOF = true
+			} else if err != nil {
+				c.Error = err.Error()
+			}
+			r.Calls = append(r.Calls, c)
+			return &r.Calls[len(r.Calls)-1]
+		}
 		helperStarted := time.Now()
 		current, e := probeInitialMount(ctx, spec, seq == 1, probe)
+		openStream := func(write bool) {
+			streamOffset = 0
+			flags := -1
+			api := "Root.OpenFile"
+			switch f.Op {
+			case "append":
+				api = "Root.AppendFile"
+				file, e = root.AppendFileWithFlags(f.Path, &flags)
+			case "read_direct":
+				api = "Root.OpenFileDirect"
+				file, e = root.OpenFileDirectWithFlags(f.Path, &flags)
+			default:
+				file, e = root.OpenFileWithFlags(f.Path, write, &flags)
+			}
+			fd := -1
+			if file != nil {
+				fd = int(file.Fd())
+			}
+			c := record(api, fd, e)
+			if flags >= 0 {
+				c.Flags = &flags
+			}
+		}
 		if e != nil {
 			r.Error = e.Error()
 		} else if seq == 1 && spec.ExpectedIdentity != nil && current != *spec.ExpectedIdentity {
@@ -172,27 +208,33 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					return fmt.Errorf("invalid write")
 				}
 				if file == nil {
-					if f.Op == "append" {
-						file, e = root.AppendFile(f.Path)
-					} else {
-						file, e = root.OpenFile(f.Path, true)
-					}
+					openStream(true)
 					mode = f.Op + ":" + f.Path
 				}
 				if e == nil && mode != f.Op+":"+f.Path {
 					return fmt.Errorf("interleaved file operation")
 				}
 				if e == nil {
+					n := len(f.Data)
+					r.Offset = streamOffset
 					r.Result.Bytes, e = posix.FullWrite(file, f.Data)
+					streamOffset += r.Result.Bytes
+					call := record("posix.FullWrite", int(file.Fd()), e)
+					call.Count = &n
+					call.Returned = &r.Result.Bytes
 				}
 				if e == nil && f.Op == "write_sync" && f.Final {
 					e = file.Sync()
+					record("File.Sync", int(file.Fd()), e)
 				}
 				if e == nil && f.Op == "write_datasync" && f.Final {
 					e = syscall.Fdatasync(int(file.Fd()))
+					record("syscall.Fdatasync", int(file.Fd()), e)
 				}
 				if file != nil && (e != nil || f.Final && f.Op != "write_sync" && f.Op != "write_datasync") {
+					fd := int(file.Fd())
 					closeErr := file.Close()
+					record("File.Close", fd, closeErr)
 					file = nil
 					if e == nil {
 						e = closeErr
@@ -203,12 +245,14 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					e = fmt.Errorf("invalid seeded write")
 					break
 				}
-				file, e = root.OpenFile(f.Path, true)
+				openStream(true)
 				if e == nil {
 					mode = f.Op
 					r.Result.Bytes, e = writeSeededAndSync(file, f.Path, f.Seed, f.Size)
+					record("writeSeededAndSync", int(file.Fd()), e).Returned = &r.Result.Bytes
 					if e != nil {
-						_ = file.Close()
+						fd := int(file.Fd())
+						record("File.Close", fd, file.Close())
 						file = nil
 					}
 				}
@@ -216,13 +260,15 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				if file == nil || !(mode == "write_seeded_sync_open" || strings.HasPrefix(mode, "write_sync:") || strings.HasPrefix(mode, "write_datasync:")) || f.Path != "" {
 					return fmt.Errorf("invalid release state")
 				}
+				fd := int(file.Fd())
 				e = file.Close()
+				record("File.Close", fd, e)
 				file = nil
 			case "open_read_held":
 				if root == nil || file != nil || !posix.SafeRelativePath(f.Path) {
 					return fmt.Errorf("invalid held read open state")
 				}
-				file, e = root.OpenFile(f.Path, false)
+				openStream(false)
 				if e == nil {
 					mode = "held_read:" + f.Path
 				}
@@ -232,7 +278,13 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				buf := make([]byte, chunkSize)
 				var n int
+				r.Offset = streamOffset
 				n, e = file.Read(buf)
+				streamOffset += int64(n)
+				count := len(buf)
+				call := record("File.Read", int(file.Fd()), e)
+				call.Count = &count
+				call.Returned = &r.Result.Bytes
 				r.Data = buf[:n]
 				r.Result.Bytes = int64(n)
 				if e == io.EOF {
@@ -240,7 +292,9 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					r.Final = true
 				}
 				if e != nil || r.Final {
+					fd := int(file.Fd())
 					closeErr := file.Close()
+					record("File.Close", fd, closeErr)
 					file = nil
 					if e == nil {
 						e = closeErr
@@ -251,7 +305,9 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					if !strings.HasPrefix(mode, "held_read:") {
 						return fmt.Errorf("invalid held read close state")
 					}
+					fd := int(file.Fd())
 					e = file.Close()
+					record("File.Close", fd, e)
 					file = nil
 				}
 			case "open_held":
@@ -259,11 +315,21 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					return fmt.Errorf("invalid held open state")
 				}
 				held, e = root.OpenHeld(f.Path, f.Keep)
+				fd, flags := held.OpenEvidence()
+				call := record("Root.OpenHeld", fd, e)
+				if flags >= 0 {
+					call.Flags = &flags
+				}
 			case "read_held_at":
 				if held == nil || f.Offset < 0 || f.Size < 0 || f.Size > chunkSize || len(f.Data) != 0 {
 					return fmt.Errorf("invalid held read state")
 				}
+				fd, _ := held.OpenEvidence()
 				r.Data, e = held.ReadAt(f.Offset, int(f.Size))
+				call := record("HeldFile.ReadAt", fd, e)
+				count := int(f.Size)
+				call.Count = &count
+				call.Returned = &r.Result.Bytes
 				r.Result.Bytes = int64(len(r.Data))
 				// An EOF probe is a successful short read. Keep the handle open.
 				if e == io.EOF {
@@ -274,33 +340,39 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					return fmt.Errorf("invalid held write state")
 				}
 				var n int
+				fd, _ := held.OpenEvidence()
 				n, e = held.WriteAt(f.Offset, f.Data)
+				call := record("HeldFile.WriteAt", fd, e)
+				count := len(f.Data)
+				call.Count = &count
+				call.Returned = &r.Result.Bytes
 				r.Result.Bytes = int64(n)
 			case "stat_held":
 				if held == nil || f.Path != "" || f.Offset != 0 || f.Size != 0 || len(f.Data) != 0 {
 					return fmt.Errorf("invalid held stat state")
 				}
 				var info os.FileInfo
+				fd, _ := held.OpenEvidence()
 				info, e = held.Stat()
+				statCall := record("HeldFile.Stat", fd, e)
 				if e == nil {
 					r.Metadata = metadataFromFileInfo(info)
+					statCall.Value = fmt.Sprintf("inode=%d size=%d mode=%04o uid=%d gid=%d nlink=%d", r.Metadata.Inode, r.Metadata.Size, r.Metadata.Mode, r.Metadata.UID, r.Metadata.GID, r.Metadata.Nlink)
 				}
 			case "close_held":
 				if held == nil || f.Path != "" {
 					return fmt.Errorf("invalid held close state")
 				}
+				fd, _ := held.OpenEvidence()
 				e = held.Close()
+				record("HeldFile.Close", fd, e)
 				held = nil
 			case "read", "read_direct":
 				if root == nil || !posix.SafeRelativePath(f.Path) {
 					return fmt.Errorf("invalid read")
 				}
 				if file == nil {
-					if f.Op == "read_direct" {
-						file, e = root.OpenFileDirect(f.Path)
-					} else {
-						file, e = root.OpenFile(f.Path, false)
-					}
+					openStream(false)
 					mode = f.Op + ":" + f.Path
 				}
 				if e == nil && mode != f.Op+":"+f.Path {
@@ -315,7 +387,14 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					}
 					var n int
 					if e == nil {
+						r.Offset = streamOffset
+						count := len(b)
 						n, e = file.Read(b)
+						streamOffset += int64(n)
+						returned := int64(n)
+						call := record("File.Read", int(file.Fd()), e)
+						call.Count = &count
+						call.Returned = &returned
 						r.Data = append([]byte(nil), b[:n]...)
 					}
 					if f.Op == "read_direct" && b != nil {
@@ -328,7 +407,9 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					}
 				}
 				if file != nil && (e != nil || r.Final) {
+					fd := int(file.Fd())
 					closeErr := file.Close()
+					record("File.Close", fd, closeErr)
 					file = nil
 					if e == nil {
 						e = closeErr
@@ -350,19 +431,23 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					return fmt.Errorf("invalid remove state")
 				}
 				e = root.Remove(f.Path)
+				record("Root.Remove", -1, e)
 			case "exists":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid exists state")
 				}
 				r.Exists, e = root.Exists(f.Path)
+				record("Root.Exists", -1, e).Value = fmt.Sprint(r.Exists)
 			case "stat":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid stat state")
 				}
 				var info os.FileInfo
 				info, e = root.Stat(f.Path)
+				statCall := record("Root.Stat", -1, e)
 				if e == nil {
 					r.Metadata = metadataFromFileInfo(info)
+					statCall.Value = fmt.Sprintf("inode=%d size=%d mode=%04o uid=%d gid=%d nlink=%d", r.Metadata.Inode, r.Metadata.Size, r.Metadata.Mode, r.Metadata.UID, r.Metadata.GID, r.Metadata.Nlink)
 				}
 			case "lstat":
 				if root == nil || file != nil {
@@ -370,8 +455,10 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				var info os.FileInfo
 				info, e = root.Lstat(f.Path)
+				statCall := record("Root.Lstat", -1, e)
 				if e == nil {
 					r.Metadata = metadataFromFileInfo(info)
+					statCall.Value = fmt.Sprintf("inode=%d size=%d mode=%04o uid=%d gid=%d nlink=%d", r.Metadata.Inode, r.Metadata.Size, r.Metadata.Mode, r.Metadata.UID, r.Metadata.GID, r.Metadata.Nlink)
 				}
 			case "stat_follow":
 				if root == nil || file != nil {
@@ -379,60 +466,89 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				var info os.FileInfo
 				info, e = root.StatFollow(f.Path)
+				statCall := record("Root.StatFollow", -1, e)
 				if e == nil {
 					r.Metadata = metadataFromFileInfo(info)
+					statCall.Value = fmt.Sprintf("inode=%d size=%d mode=%04o uid=%d gid=%d nlink=%d", r.Metadata.Inode, r.Metadata.Size, r.Metadata.Mode, r.Metadata.UID, r.Metadata.GID, r.Metadata.Nlink)
 				}
 			case "chmod":
 				if root == nil || file != nil || held != nil || f.Permissions > 0777 {
 					return fmt.Errorf("invalid chmod state")
 				}
 				e = root.Chmod(f.Path, os.FileMode(f.Permissions))
+				record("Root.Chmod", -1, e)
 			case "link":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid link state")
 				}
 				e = root.Link(f.Path, f.NewPath)
+				record("Root.Link", -1, e)
 			case "symlink":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid symlink state")
 				}
 				e = root.Symlink(f.Target, f.Path)
+				record("Root.Symlink", -1, e)
+			case "name_limit":
+				if root == nil || file != nil || held != nil {
+					return fmt.Errorf("invalid name limit state")
+				}
+				r.Size, e = root.NameLimit()
+				record("Root.NameLimit", -1, e).Value = fmt.Sprint(r.Size)
+			case "unlink_symlink":
+				if root == nil || file != nil || held != nil {
+					return fmt.Errorf("invalid unlink symlink state")
+				}
+				e = root.UnlinkSymlink(f.Path)
+				record("Root.UnlinkSymlink", -1, e)
 			case "readlink":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid readlink state")
 				}
 				r.Target, e = root.Readlink(f.Path)
+				record("Root.Readlink", -1, e).Value = r.Target
 			case "setxattr":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid setxattr state")
 				}
 				e = root.SetXattr(f.Path, f.XattrKey, f.Data, f.XattrFlags)
+				record("Root.SetXattr", -1, e).Key = f.XattrKey
 			case "getxattr":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid getxattr state")
 				}
 				r.Data, e = root.GetXattr(f.Path, f.XattrKey)
+				call := record("Root.GetXattr", -1, e)
+				call.Key = f.XattrKey
+				if e == nil {
+					n := int64(len(r.Data))
+					call.Returned = &n
+				}
 				r.Result.Bytes = int64(len(r.Data))
 			case "listxattr":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid listxattr state")
 				}
 				r.Names, e = root.ListXattr(f.Path)
+				record("Root.ListXattr", -1, e).Value = fmt.Sprintf("%d 项", len(r.Names))
 			case "removexattr":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid removexattr state")
 				}
 				e = root.RemoveXattr(f.Path, f.XattrKey)
+				record("Root.RemoveXattr", -1, e).Key = f.XattrKey
 			case "readdir":
 				if root == nil || file != nil || f.Path != "" {
 					return fmt.Errorf("invalid readdir state")
 				}
 				r.Names, e = root.ReadDir()
+				record("Root.ReadDir", -1, e).Value = fmt.Sprintf("%d 项", len(r.Names))
 			case "rsync_incremental":
 				if root == nil || file != nil || held != nil {
 					return fmt.Errorf("invalid rsync state")
 				}
 				e = root.RsyncIncremental(ctx, f.Pattern, f.Target)
+				record("Root.RsyncIncremental", -1, e)
 				var mismatch posix.RsyncMismatch
 				if errors.As(e, &mismatch) {
 					r.Data, e = []byte(mismatch), nil
@@ -443,6 +559,7 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				var summary posix.ManifestSummary
 				summary, e = root.BuildManifest(f.Path)
+				record("Root.BuildManifest", -1, e)
 				if e == nil {
 					r.Manifest = &summary
 					r.Result.Bytes = summary.Entries
@@ -452,40 +569,67 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					return fmt.Errorf("invalid rename state")
 				}
 				e = root.Rename(f.Path, f.NewPath)
+				record("Root.Rename", -1, e)
+			case "sync_instance_dir":
+				if root == nil || file != nil || held != nil || spec.JoinExisting || spec.OperationViewRoot || spec.Reclaim {
+					return fmt.Errorf("invalid parent sync state")
+				}
+				e = root.SyncInstanceDir()
+				record("Root.SyncInstanceDir", -1, e)
 			case "rename_replace":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid rename replacement state")
 				}
 				e = root.RenameReplace(f.Path, f.NewPath)
-			case "mkdir", "rmdir", "readdir_at", "readdir_pages_at":
+				record("Root.RenameReplace", -1, e)
+			case "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "rename_nonempty":
+				allowed := (spec.MetadataCase == "meta.rename_unlink_race" && ((spec.ActorID == "client1" && f.Op == "race_rename") || (spec.ActorID == "client2" && f.Op == "race_unlink"))) ||
+					(spec.MetadataCase == "metadata.denied_mutations" && spec.ActorID == "client2" && (f.Op == "deny_write" || f.Op == "deny_rename" || f.Op == "deny_unlink")) ||
+					(spec.MetadataCase == "fs.rename_nonempty_integrity" && spec.ActorID == "client1" && f.Op == "rename_nonempty")
+				if !allowed || root == nil || file != nil || held != nil || spec.OperationViewRoot || spec.Reclaim {
+					return fmt.Errorf("invalid metadata probe state")
+				}
+				e = root.MetadataProbe(f.Op, f.Path, f.NewPath, f.Metadata.Inode)
+				record("Root.MetadataProbe", -1, e)
+			case "probe_exclusive", "mkdir", "rmdir", "readdir_at", "readdir_pages_at":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid directory operation state")
 				}
 				switch f.Op {
+				case "probe_exclusive":
+					e = root.ProbeExclusive(f.Path)
+					record("Root.ProbeExclusive", -1, e)
 				case "mkdir":
 					e = root.Mkdir(f.Path)
+					record("Root.Mkdir", -1, e)
 				case "rmdir":
 					e = root.Rmdir(f.Path)
+					record("Root.Rmdir", -1, e)
 				case "readdir_at":
 					r.Names, e = root.ReadDirAt(f.Path)
+					record("Root.ReadDirAt", -1, e).Value = fmt.Sprintf("%d 项", len(r.Names))
 				case "readdir_pages_at":
 					r.Pages, e = root.ReadDirPagesAt(f.Path, int(f.Size))
+					record("Root.ReadDirPagesAt", -1, e)
 				}
 			case "publish_mutation":
 				if root == nil || file != nil || f.Mutation == nil {
 					return fmt.Errorf("invalid publication mutation state")
 				}
 				r.Result.Bytes, e = root.PublishMutation(f.Path, *f.Mutation)
+				record("Root.PublishMutation", -1, e).Returned = &r.Result.Bytes
 			case "truncate":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid truncate state")
 				}
 				e = root.Truncate(f.Path, f.Size)
+				record("Root.Truncate", -1, e)
 			case "pwrite_sync":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid pwrite state")
 				}
 				e = root.PwriteSync(f.Path, f.Offset, f.Data)
+				record("Root.PwriteSync", -1, e)
 				if e == nil {
 					r.Result.Bytes = int64(len(f.Data))
 				}
@@ -494,6 +638,7 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					return fmt.Errorf("invalid shared pwrite state")
 				}
 				e = root.PwriteSharedSync(f.Path, f.Offset, f.Data)
+				record("Root.PwriteSharedSync", -1, e)
 				if e == nil {
 					r.Result.Bytes = int64(len(f.Data))
 				}
@@ -502,12 +647,14 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					return fmt.Errorf("invalid truncate sync state")
 				}
 				e = root.TruncateSync(f.Path, f.Size)
+				record("Root.TruncateSync", -1, e)
 			case "prepare_writer_handoff", "activate_writer_handoff":
 				if root == nil || file != nil || held != nil || !spec.AllowWriterHandoff || !spec.JoinExisting || spec.ActorID != "client3" || spec.AllowSharedMutation || spec.Reclaim || spec.OperationViewRoot {
 					return fmt.Errorf("invalid writer handoff state")
 				}
 				if f.Op == "prepare_writer_handoff" {
 					e = root.PrepareWriterHandoff(f.Target, f.Digest, f.Size)
+					record("Root.PrepareWriterHandoff", -1, e)
 				} else {
 					dirMode, fileMode := os.FileMode(0700), os.FileMode(0600)
 					if spec.CrossHost {
@@ -517,35 +664,44 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 						}
 					}
 					e = root.ActivateWriterHandoff(f.Target, f.Digest, f.Size, dirMode, fileMode)
+					record("Root.ActivateWriterHandoff", -1, e)
 				}
 			case "digest_first_open":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid first-open digest state")
 				}
 				r.Digest, r.Result.Bytes, e = root.DigestFirstOpen(f.Path)
+				record("Root.DigestFirstOpen", -1, e).Returned = &r.Result.Bytes
 			case "digest_file":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid digest state")
 				}
 				r.Digest, r.Result.Bytes, e = root.DigestFile(f.Path)
+				record("Root.DigestFile", -1, e).Returned = &r.Result.Bytes
 			case "read_at":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid positioned read state")
 				}
 				r.Data, e = root.ReadAt(f.Path, f.Offset, int(f.Size))
+				record("Root.ReadAt", -1, e).Returned = &r.Result.Bytes
 				r.Result.Bytes = int64(len(r.Data))
 			case "io_pattern_write":
 				if root == nil || file != nil || held != nil || !posix.SafeRelativePath(f.Path) {
 					return fmt.Errorf("invalid io pattern state")
 				}
 				r.Digest, r.Result.Bytes, e = root.WriteIOPattern(f.Path, f.Size, uint64(f.Offset), f.Pattern)
+				record("Root.WriteIOPattern", -1, e).Returned = &r.Result.Bytes
 			case "close":
 				if file != nil {
+					fd := int(file.Fd())
 					e = file.Close()
+					record("File.Close", fd, e)
 					file = nil
 				}
 				if held != nil {
+					fd, _ := held.OpenEvidence()
 					ce := held.Close()
+					record("HeldFile.Close", fd, ce)
 					held = nil
 					if e == nil {
 						e = ce

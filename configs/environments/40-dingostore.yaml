@@ -1,6 +1,5 @@
 version: 3
 environment:
-  # 所有控制机通过 DINGOFS_ENV_LOCK_DIR 指向同一共享锁目录。
   id: cluster40
   driver: dingofs
   cleanup_timeout: 5m
@@ -16,7 +15,22 @@ environment:
   filesystem:
     mode: existing
     name: dingofs-main-auto
+  # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
+  minio:
+    s3:
+      s3_endpoint: 'http://172.30.14.126:9198'
+      s3_bucketname: 'dingofs'
+      credentials_file: /run/secrets/minio.yaml
   dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
+
+  # 只借用已核验的常驻挂载，测试结束保留客户端。
+  attached:
+    expected_mount:
+      source: "DingoFS:dingofs-main-auto"
+      root: /
+    clients:
+      client1: {host: node40, mount: /home/dingofs/mount_dingofs}
+      client2: {host: node41, mount: /home/dingofs/mount_dingofs}
 
   # 按套件需求创建并回收客户端。主机列表按角色顺序排列。
   managed:

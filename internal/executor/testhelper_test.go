@@ -19,6 +19,10 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == "--tmpl" && os.Getenv("TEST_DEV_TEMPLATE") == "1" {
+		fmt.Println("--log_v=0\n# --empty=\n--secret=abc")
+		os.Exit(1)
+	}
 	if len(os.Args) == 2 && os.Args[1] == "version" {
 		os.Exit(0)
 	}

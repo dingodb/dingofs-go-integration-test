@@ -1,17 +1,30 @@
 # 集群公共环境清单
 
-每套物理环境在本目录维护一份 `version: 3` YAML。主机、挂载、服务端入口、程序路径、端口预算、锁和可用缓存资源归环境管理。角色数量、缓存策略、同机要求由套件或 Profile 决定。需要在指定机器上启动 Runner 的任务由 Run 路由调度。
+[集成测试环境评审与执行方案](../../docs/integration-environment-review.md) · 按测试目标选入口，核对资源、执行条件与回收范围。
+
+每套物理环境在本目录维护一份 `version: 3` YAML。主机、挂载、服务端入口、程序路径、端口预算和可用缓存资源归环境管理。角色数量、缓存策略、同机要求由套件或 Profile 决定。需要在指定机器上启动 Runner 的任务由 Run 路由调度。
 
 | 集群清单 | 公共资源 | 入口 |
 | --- | --- | --- |
-| [40 DingoStore](40-dingostore.yaml) | node40、41、42 可启动客户端。node40 可运行节点任务。共享组和三个测试专用池 | [日常](../runs/regular.yaml) · [全量](../runs/full.yaml) · [发布](../runs/release.yaml) |
-| [16 TiKV](16-tikv.yaml) | node16、17 已有挂载。node16 可启动客户端和两个专用池中的缓存成员 | [已有挂载](../suites/attached/16-tikv.yaml) · [动态客户端](../suites/managed/cluster-specific/16-tikv.yaml) · [串行回归](../runs/16-tikv-regression.yaml) |
+| [40 DingoStore](40-dingostore.yaml) | node40、41 可复用常驻挂载，node40、41、42 可启动客户端。node40 可运行节点任务。共享组和三个测试专用池 | [日常](../runs/regular.yaml) · [全量](../runs/full.yaml) · [发布](../runs/release.yaml) |
+| [16 TiKV](16-tikv.yaml) | node16、17 共用 MinIO 测试卷 `dingofs-devtest16-minio`。两台都能启动客户端，node16 提供两个专用缓存池 | [已有挂载](../suites/attached/filesystem.yaml) · [动态客户端](../suites/managed/cluster-specific/16-tikv.yaml) · [串行回归](../runs/16-tikv-regression.yaml) |
+
+运行前可用 `./devtest environment status` 查看公共环境占用，或用 `./devtest environment status --target 16-tikv` 查询指定环境。共享资格由 Runner 判定，详见[环境使用状态与异常恢复](../../docs/environment-lock.md)。
+
+## 控制端凭据
+
+`--target NAME` 直接读取本目录的 `NAME.yaml`，旧个人别名不参与搜索。16 和 40 都支持两种模式，默认 Managed。已有挂载用 `./devtest plan --target 16-tikv --attached --smoke --summary`。16 没有常驻共享缓存组，包含该组的通用 Managed 冒烟会明确失败。16 专项集成使用 [16 串行回归](../runs/16-tikv-regression.yaml)。
+
+默认使用 SSH 密钥。需要密码时，在控制机的 `/run/secrets` 下提供按登录地址和端口命名的文件，如 `dingofs@10.220.32.40-22.password`，其他节点按实际账号分别设置。建卷使用同目录的 `minio.yaml`，仅包含 `s3_ak` 和 `s3_sk`。文件由运行账号持有，权限 0600。可将 `DINGOFS_CREDENTIALS_DIR` 指向仓库外的绝对目录，已有挂载和已有卷无需建卷凭据。不要提交密码或密钥。
+
+从旧控制机切换时，保留原有历史文件。在受控凭据目录中将原 `cluster40-node40.password` 对应到 `dingofs@10.220.32.40-22.password`，node41、node42 按相同规则处理。`minio.yaml` 保持原名。Runner 不会自动查找仓库内的旧密码文件。使用 `./devtest environments inspect 40-dingostore` 验证认证和挂载身份。
 
 ## 日常维护
 
 | 要修改的内容 | YAML 路径及作用 |
 | --- | --- |
-| 集群与锁 | `id`、`lock`、`mds`、`filesystem`。同一集群共用主控锁和 `cleanup_timeout` 清理预算 |
+| 集群 | `id`、`mds`、`filesystem`。同一集群共用主控锁和 `cleanup_timeout` 清理预算 |
+| 动态创建文件系统 | `minio.s3` 登记对象存储地址、桶和凭据来源。仅在 `filesystem.mode: create` 且省略 `filesystem.s3` 时使用。[MinIO 配置](../../docs/filesystem-lifecycle.md#在-v3-环境中使用-minio) |
 | 主机连接 | `hosts.<名称>` 提供 SSH 地址、端口、连接超时和可选凭据引用 |
 | 已有挂载 | `attached.clients.<角色>` 提供主机、路径、实际配置和指标端口。`attached.expected_mount` 统一声明预期来源及根目录 |
 | 动态客户端 | `managed` 提供程序、工作根、`port_range` 和启动、卸载、停止超时。`managed.hosts` 依次对应 client1、client2 等。缺少所需主机会报错 |
@@ -21,11 +34,10 @@
 
 Attached 组合明确写 `mode: attached`，使用已有挂载，不获取动态客户端或专用池的管理权。默认 Managed 组合按需创建客户端。套件的 `clients` 只写角色、Profile 和子目录关系。环境 v3 与 Suite v4、Run v1/v2/v3 的版本号独立。公共 v2 清单继续可读，升级时按[字段迁移表](../../docs/environment-yaml-final-design.md#三从-v2-迁移到-v3)整体切换。旧式 `clients.instances` 仍用于省略版本或版本 1 的个人环境、示例和独立 CI 模板。
 
-共享配置使用 SSH 密钥。密码认证请在受控私有副本的 `hosts.<名称>.ssh_password_file` 填写当前用户拥有、权限 0600 的普通文件绝对路径，安装 sshpass 并核实主机密钥。不要提交、分发密码或私有副本。历史上分发过的密码应由管理员轮换。
 
 ## 新建和查看环境
 
-先选择资源类型生成一份模板。模板中的主机、程序、目录和文件系统名是示例值，运行前改为现场值，并设置共享锁目录。新文件权限为 0600，生成命令拒绝覆盖现有文件。已有集群新增能力时直接在原清单增加分区。
+先选择资源类型生成一份模板。模板中的主机、程序、目录和文件系统名是示例值，运行前改为现场值，并核对协调节点的 SSH 登录权限。新文件权限为 0600，生成命令拒绝覆盖现有文件。已有集群新增能力时直接在原清单增加分区。
 
 ```bash
 runner=./bin/dingofs-test-runner
@@ -35,7 +47,7 @@ runner=./bin/dingofs-test-runner
 ```
 
 - `--mode attached|managed|both|cache` 只决定模板包含哪些资源。环境清单不写 `mode`，实际模式由套件选择。
-- `inspect` 显示已登记的角色、主机顺序、端口范围、缓存池规模、展开后的节点 ID、端点和目录、Worker 和锁来源，实际可用性由在线预检确认。
+- `inspect` 显示已登记的角色、主机顺序、端口范围、MinIO 端点和桶、缓存池规模、展开后的节点 ID、端点和目录、Worker 和锁来源，实际可用性由在线预检确认。
 - `diff` 对比两份已通过校验的原始清单，按字段列出新增 `+`、删除 `-` 和改动 `~`。保留列表顺序，忽略注释和映射顺序，不显示字段值。跨版本比较会列出改名的字段，计划等价性需另外核对。
 - `plan --summary` 显示选中资源的角色、挂载点、工作根、静态端口预算及回收范围。`plan --dry-run` 的 JSON 中对应 `resource_preview`，专用缓存的实际成员绑定见 `bindings[].cache_members`。两者都无需 SSH。
 
@@ -212,7 +224,7 @@ env16=configs/environments/16-tikv.yaml
 
 ## 锁、并发与现场准备
 
-40 集群统一使用 `cluster40` 和同一个共享 `DINGOFS_ENV_LOCK_DIR`，例如 `/home/dingofs/dingofs-test/environment-locks`。缓存节点启停、成员变更、容量与恢复仍使用测试专用池；借用组不会因合并配置变成可清理资源。Group 并发仍受已有资源冲突与独占规则保护。
+40 集群使用 `cluster40` 连接 node40 协调任务，16 集群使用 `cluster16` 连接 node16。缓存节点启停、成员变更、容量与恢复仍使用测试专用池；借用组不会因合并配置变成可清理资源。Group 并发仍受已有资源冲突与独占规则保护。
 
 本次统一使用普通环境的 work_root 和原联合测试的生命周期参数：health 60s、unmount 10s、stop 30s、cleanup 5m，避免缩短联合测试已有的退出预算。用例超时、断言与并发默认值不变。专用缓存池各自的物理地址、端口和目录保持原样；本次未重新进行现场负载验收。
 

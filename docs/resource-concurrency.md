@@ -49,7 +49,6 @@ python3 tools/run_resource_concurrency.py --dry-run \
 实测时在资源所在机器使用已配置的专用环境。原双客户端试点的残留检查已合入 `--check-resources`，执行前后通过 `ss` 和 `/proc` 核对本机专用端口、挂载点和可见进程，发现占用即阻断并保存检查结果。该选项检查环境文件声明的所有池，只适用于本次试验独占的资源。缓存进程故障用例需要显式授权。
 
 ```bash
-export DINGOFS_ENV_LOCK_DIR=/absolute/shared-lock-directory
 python3 tools/run_resource_concurrency.py \
   --binary /absolute/dingofs-test-runner \
   --config internal/runner/testdata/resource-concurrency/clients.yaml \
@@ -126,7 +125,7 @@ python3 tools/run_managed_concurrency.py --target regular --dry-run \
   --output output/managed-concurrency/regular-plan-$(date +%Y%m%d-%H%M%S)
 ```
 
-现场执行时使用该集群实际共享的 `DINGOFS_ENV_LOCK_DIR`。脚本通过 Runner 分别获取两次环境锁，遇到占用立即退出。不会升级集群、清空已有远端缓存或授权故障注入。
+现场执行前确认该集群的固定协调节点可访问。脚本通过 Runner 分别获取两次环境锁，遇到占用立即退出。不会升级集群、清空已有远端缓存或授权故障注入。
 
 ```bash
 python3 tools/run_managed_concurrency.py --target consistency \

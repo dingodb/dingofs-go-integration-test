@@ -3,7 +3,6 @@ package config
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/envlock"
@@ -14,6 +13,12 @@ import (
 // Only a standalone inventory uses this schema. Suite and run versions have
 // independent meanings. Decode strictly before converting into the shared model.
 type inventoryV3File struct {
+	DevTest *struct {
+		Attached struct {
+			Writer DevMount `yaml:"writer"`
+			Reader DevMount `yaml:"reader"`
+		} `yaml:"attached"`
+	} `yaml:"devtest"`
 	Version     int          `yaml:"version"`
 	Environment *inventoryV3 `yaml:"environment"`
 }
@@ -25,6 +30,7 @@ type inventoryV3 struct {
 	Hosts          map[string]hostDocument `yaml:"hosts"`
 	MDS            []string                `yaml:"mds"`
 	Filesystem     *filesystem.Spec        `yaml:"filesystem"`
+	MinIO          *minioV3                `yaml:"minio"`
 	DingoBinary    string                  `yaml:"dingo_binary"`
 	Attached       *struct {
 		ExpectedMount *mountExpectation        `yaml:"expected_mount"`
@@ -48,14 +54,39 @@ type inventoryV3 struct {
 	Workers     map[string]workerDocument `yaml:"workers"`
 }
 
-func (v *inventoryV3File) normalize(f *environmentFileDocument) error {
+func (v *inventoryV3File) normalize(f *environmentFileDocument, path string) error {
 	e := v.Environment
 	if e == nil {
 		return fmt.Errorf("environment file requires environment")
 	}
 	f.Version = &v.Version
 	out := &environmentDocument{ID: e.ID, Driver: e.Driver, Lock: e.Lock, Hosts: e.Hosts, MDS: e.MDS, Filesystem: e.Filesystem, DingoBinary: e.DingoBinary, Workers: e.Workers}
+	for name, h := range out.Hosts {
+		if path := hostCredential(endpoint(h)); path != "" {
+			h.SSHPasswordFile = path
+			out.Hosts[name] = h
+		}
+	}
+	bindCoordinator(out)
 	f.Environment = out
+	if v.DevTest != nil {
+		pair := v.DevTest.Attached
+		for _, role := range []struct {
+			name  string
+			mount DevMount
+		}{{"writer", pair.Writer}, {"reader", pair.Reader}} {
+			if e.Hosts[role.mount.Worker].Address == "" || !cleanConfigPath(role.mount.Path) {
+				return fmt.Errorf("devtest.attached.%s requires a registered host and a clean absolute mount path", role.name)
+			}
+		}
+		if pair.Writer == pair.Reader {
+			return fmt.Errorf("devtest.attached requires distinct mount roots")
+		}
+		f.devPair = []DevMount{pair.Writer, pair.Reader}
+	}
+	if err := f.registerMinIO(e.MinIO, path); err != nil {
+		return err
+	}
 	cache, err := e.RemoteCache.expand(f)
 	if err != nil {
 		return err
@@ -152,16 +183,8 @@ func ReadRoutingInventory(path string) (RoutingInventory, error) {
 	}
 	inv.Hosts = map[string]executor.RemoteEndpoint{}
 	for name, h := range e.Hosts {
-		ep := executor.RemoteEndpoint{Host: h.Address, Helper: h.RemoteHelper, Password: h.SSHPassword, PasswordFile: h.SSHPasswordFile, Port: 22, ConnectTimeout: 8 * time.Second}
-		if h.SSHPort != nil {
-			ep.Port = *h.SSHPort
-		}
-		if h.SSHConnectTimeout != "" {
-			ep.ConnectTimeout, err = time.ParseDuration(h.SSHConnectTimeout)
-			if err != nil {
-				return inv, file.problem("hosts."+name+".ssh_connect_timeout", "invalid SSH timeout")
-			}
-		}
+		ep := endpoint(h)
+		ep.Helper = h.RemoteHelper
 		inv.Hosts[name] = ep
 	}
 	return inv, nil

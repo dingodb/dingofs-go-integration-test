@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -31,6 +33,9 @@ func TestLifecycleCreateAndCleanup(t *testing.T) {
 		switch args[1] {
 		case "create":
 			joined := strings.Join(args, " ")
+			if strings.Contains(joined, "uidgid-map") {
+				t.Fatal("unexpected mapping override")
+			}
 			if !strings.Contains(joined, "--s3.ak secret-ak") || !strings.Contains(joined, "--s3.sk secret-sk") {
 				t.Fatalf("create command lost inline credentials: %v", args)
 			}
@@ -213,6 +218,32 @@ func TestDeleteResponseRejectsExitZeroErrors(t *testing.T) {
 	for _, raw := range []string{`{"error":{"code":660000},"result":{"error":{"errcode":10004}}}`, `{}`, `not JSON`} {
 		if err := deleteResponse(raw); err == nil {
 			t.Fatal("accepted unsuccessful delete")
+		}
+	}
+}
+
+func TestUIDMappingCreationFlag(t *testing.T) {
+	for _, value := range []bool{false, true} {
+		s := Spec{Mode: "existing", Name: "shared", EnableUIDGIDMap: &value, DingoBinary: "/dingo"}
+		if s.Validate("shared") == nil {
+			t.Fatal("accepted creation option for shared filesystem")
+		}
+		s.Mode, s.Name, s.NamePrefix = "create", "", "test"
+		s.S3 = &S3{Endpoint: "http://store", Bucket: "bucket", AccessKey: "ak", SecretKey: "sk"}
+		called := false
+		stop := errors.New("stop before creation")
+		_, err := prepare(t.Context(), s, "", "mds:1", "session", t.TempDir(), func(_ context.Context, _ string, args []string, _ string) (string, error) {
+			if args[1] == "list" {
+				return "[]", nil
+			}
+			called = true
+			if !slices.Contains(args, "--enable-uidgid-map="+strconv.FormatBool(value)) {
+				t.Fatal("missing explicit map flag")
+			}
+			return "", stop
+		})
+		if !called || err == nil {
+			t.Fatal("missing create attempt")
 		}
 	}
 }

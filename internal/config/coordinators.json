@@ -1,0 +1,4 @@
+{
+  "cluster16": {"name":"node16","host":"sunjj@10.220.32.16","port":22},
+  "cluster40": {"name":"node40","host":"dingofs@10.220.32.40","port":22}
+}

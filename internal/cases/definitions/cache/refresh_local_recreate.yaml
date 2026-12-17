@@ -1,0 +1,52 @@
+version: 2
+id: cache.refresh_local_recreate
+name: 本地读缓存删除同名重建后双端验证
+description: 第一端写入后等待一致性窗口，第二端直接读取两次。删除后立即在同一路径重建。再次等待并直接读取两次。两代均要求首次对象存储回源，复读本地磁盘命中。
+category: cache
+run_level: regression
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+- id: v1-publish
+  operation: 发布v1
+  description: 写入初始版本。等待最终一致性窗口。
+  checks:
+  - id: v1/written
+    expect: 写入长度等于计划载荷长度。
+- id: v1-first
+  operation: 直接读取v1/first
+  description: 第二端重新打开并直接读取，检查对象存储回源。
+  checks:
+  - id: v1/first/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v1/first/path
+    expect: 对象存储回源计数覆盖载荷，未混入其他读取路径。
+- id: v1-repeat
+  operation: 直接读取v1/repeat
+  description: 第二端重新打开并直接读取，检查本地磁盘命中。
+  checks:
+  - id: v1/repeat/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v1/repeat/path
+    expect: 本地磁盘命中计数覆盖载荷，未混入其他读取路径。
+- id: v2-publish
+  operation: 发布v2
+  description: 删除后立即在同一路径重建。等待最终一致性窗口。
+  checks:
+  - id: v2/written
+    expect: 写入长度等于计划载荷长度。
+- id: v2-first
+  operation: 直接读取v2/first
+  description: 第二端重新打开并直接读取，检查对象存储回源。
+  checks:
+  - id: v2/first/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v2/first/path
+    expect: 对象存储回源计数覆盖载荷，未混入其他读取路径。
+- id: v2-repeat
+  operation: 直接读取v2/repeat
+  description: 第二端重新打开并直接读取，检查本地磁盘命中。
+  checks:
+  - id: v2/repeat/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v2/repeat/path
+    expect: 本地磁盘命中计数覆盖载荷，未混入其他读取路径。

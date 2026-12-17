@@ -1,0 +1,43 @@
+# 功能错误码、同名重建、目录树发布和清单首读。仅操作各实例独立目录。
+# 双端分层场景借用 shared 缓存组。时间回设需要客户端节点安装 rsync 和 python3。
+version: 4
+profile_files:
+  - ../../../profiles/clients/local.yaml
+  - ../../../profiles/clients/remote-shared.yaml
+  - ../../../profiles/clients/metadata.yaml
+
+environment_profiles_file: ../../../profiles/topologies/publication.yaml
+
+suites:
+  joint-publication:
+    case_profiles:
+      meta.publish_add: [triple.no-cache.stage-off]
+      meta.publish_delete: [triple.no-cache.stage-off]
+      meta.publish_edit: [triple.no-cache.stage-off]
+      meta.publish_positive: [dual.no-cache.stage-off]
+      meta.publish_negative: [dual.no-cache.stage-off]
+      meta.publish_first: [triple.no-cache.stage-off]
+      meta.swap_plain: [dual.no-cache.stage-off]
+      meta.swap_local: [dual.local-read.stage-on]
+      meta.swap_layered: [dual.layered-cache]
+      data.hot_replace: [dual.local-writeback.all-suffixes]
+      data.hot_replace_held: [dual.local-writeback.all-suffixes]
+      data.overlap_serial: [triple.no-cache.stage-off]
+  integration:
+    case_profiles:
+      fs.failed_operations_preserve_state: [single.no-cache.stage-off]
+      metadata.rsync_directory_mtime: [single.no-cache.stage-off]
+      meta.directory_publish_participant: [dual.no-cache.stage-off, dual.no-cache.stage-off-reader-fuse-metadata-off]
+      data.unlink_recreate_immediate:
+        - dual.no-cache.stage-off
+        - dual.local-read.stage-off
+        - dual.local-writeback.all-suffixes
+        - dual.shared-remote.fill-on-write
+      meta.warm_tree_replacement: [dual.no-cache.stage-off, dual.layered-cache]
+      meta.directory_publish_cold: [triple.no-cache.stage-off]
+      data.manifest_first_read: [triple.no-cache.stage-off]
+run:
+  timeout: 60m
+  seed: 20261216
+  jobs: 1
+  group_jobs: 1

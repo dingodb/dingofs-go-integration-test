@@ -112,10 +112,25 @@ def run(writer_parent, reader_parent):
                 print(json.dumps({"phase": phase, "result": "PASS", "entries": len(expected)}))
 
 
+def directory_mtime(source):
+    # The destination is the pinned case directory selected by the Go helper.
+    for name in ("alpha", "beta"):
+        (source / name).write_bytes(name.encode())
+    fixed = 1704164645_000000000
+    os.utime(source, ns=(fixed, fixed))
+    expected = source.stat().st_mtime_ns
+    subprocess.run(["rsync", "-a", "--", str(source) + "/", "./"], check=True, timeout=60)
+    first = os.stat(".").st_mtime_ns
+    print(expected, first)
+
+
 def helper(action, phase):
     os.fchdir(3)
     with tempfile.TemporaryDirectory(prefix="rsync-source-") as local:
         source = Path(local)
+        if phase == "directory-mtime" and action == "write":
+            directory_mtime(source)
+            return
         if phase == "dataset":
             dataset_fixture(source)
         else:

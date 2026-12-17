@@ -184,24 +184,25 @@ type groupDefaultsDocument struct {
 }
 
 type document struct {
-	ClientPlacement    string `yaml:"client_placement"`
-	clientConfigSource environment.ProfileSource
-	referencedPresets  map[string]bool
-	setupNames         map[string]setupOrigin
-	GroupDefaults      *groupDefaultsDocument        `yaml:"group_defaults"`
-	CacheNodes         map[string]cacheNodeDocument  `yaml:"-"`
-	CachePools         map[string]cachePoolDocument  `yaml:"-"`
-	Version            int                           `yaml:"version"`
-	Environment        *environmentDocument          `yaml:"environment"`
-	EnvironmentFile    string                        `yaml:"environment_file"`
-	Profiles           map[string]profileDocument    `yaml:"profiles"`
-	ProfileFiles       []string                      `yaml:"profile_files"`
-	CacheGroups        map[string]cacheGroupDocument `yaml:"-"`
-	CacheGroupBindings map[string]string             `yaml:"-"`
-	Groups             map[string]groupDocument      `yaml:"groups"`
-	CaseSets           map[string][]string           `yaml:"case_sets"`
-	Suites             map[string]suiteDocument      `yaml:"suites"`
-	Run                struct {
+	ReferenceEnvironment string `yaml:"reference_environment,omitempty"`
+	ClientPlacement      string `yaml:"client_placement"`
+	clientConfigSource   environment.ProfileSource
+	referencedPresets    map[string]bool
+	setupNames           map[string]setupOrigin
+	GroupDefaults        *groupDefaultsDocument        `yaml:"group_defaults"`
+	CacheNodes           map[string]cacheNodeDocument  `yaml:"-"`
+	CachePools           map[string]cachePoolDocument  `yaml:"-"`
+	Version              int                           `yaml:"version"`
+	Environment          *environmentDocument          `yaml:"environment"`
+	EnvironmentFile      string                        `yaml:"environment_file"`
+	Profiles             map[string]profileDocument    `yaml:"profiles"`
+	ProfileFiles         []string                      `yaml:"profile_files"`
+	CacheGroups          map[string]cacheGroupDocument `yaml:"-"`
+	CacheGroupBindings   map[string]string             `yaml:"-"`
+	Groups               map[string]groupDocument      `yaml:"groups"`
+	CaseSets             map[string][]string           `yaml:"case_sets"`
+	Suites               map[string]suiteDocument      `yaml:"suites"`
+	Run                  struct {
 		Type       string  `yaml:"type"`
 		KeepReport bool    `yaml:"keep_report"`
 		Output     string  `yaml:"output"`

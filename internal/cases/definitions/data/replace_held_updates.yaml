@@ -1,0 +1,27 @@
+version: 2
+id: data.replace_held_updates
+name: 覆盖改名期间重开与旧句柄写入
+description: 覆盖改名与16次重开竞争，随后对原句柄执行四次局部写读。重开只见完整旧版或新版，旧句柄写入不改变新对象。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建1份8192字节基线，等待一致性窗口后由第二端逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: 覆盖改名与16次重开竞争，随后对原句柄执行四次局部写读。
+  checks:
+  - id: mutation
+    expect: 重开只见完整旧版或新版，旧句柄写入不改变新对象。至少一次请求区间重叠。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 等待一致性窗口后，第二端和第三端分别按名重新打开，读取到EOF并核对stat大小。
+  checks:
+  - id: participant
+    expect: 第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

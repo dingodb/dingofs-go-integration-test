@@ -1,0 +1,110 @@
+# 同机独立客户端，双端可见性、三端收敛、本地读缓存与重挂恢复。full 仅覆盖本文件。
+version: 4
+client_placement: same-host
+profile_files:
+  - ../../../profiles/clients/local.yaml
+environment_profiles:
+  dual.no-cache.stage-off:
+    clients:
+      client1:
+        profile: no-cache-stage-off
+      client2:
+        profile: no-cache-stage-off
+  single.local-read.stage-on:
+    clients:
+      client1:
+        profile: local-read-cache
+  single.no-cache.stage-off:
+    clients:
+      client1:
+        profile: no-cache-stage-off
+  triple.no-cache.stage-off:
+    clients:
+      client1:
+        profile: no-cache-stage-off
+      client2:
+        profile: no-cache-stage-off
+      client3:
+        profile: no-cache-stage-off
+suites:
+  full:
+    run: {timeout: 30m}
+    coverage_rules:
+      - profiles: [single.no-cache.stage-off]
+        cases:
+          - fs.smoke
+          - data.overwrite
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - data.overwrite_visibility
+          - data.fsync_visibility
+          - data.truncate_visibility
+          - data.unlink_recreate_visibility
+          - meta.rename_visibility
+          - data.close_to_open_visibility
+          - data.append_visibility
+          - data.hardlink_inode_coherence
+          - data.sparse_seek_write
+          - data.symlink_semantics
+          - data.remount_persistence
+          - xattr.cross_client_visibility
+          - meta.negative_dentry_create_publish
+          - meta.rename_overwrite_atomicity
+      - profiles: [triple.no-cache.stage-off]
+        cases:
+          - metadata.three_client_convergence
+          - metadata.rename_overwrite_identity
+      - profiles: [single.local-read.stage-on]
+        cases:
+          - cache.local_disk_read
+  quick:
+    coverage_rules:
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - data.overwrite_visibility
+          - data.fsync_visibility
+          - data.truncate_visibility
+          - data.unlink_recreate_visibility
+          - meta.rename_visibility
+          - data.close_to_open_visibility
+  recovery:
+    coverage_rules:
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - data.remount_persistence
+  smoke:
+    coverage_rules:
+      - profiles: [single.no-cache.stage-off]
+        cases:
+          - fs.smoke
+          - data.overwrite
+  standard:
+    run: {timeout: 20m}
+    coverage_rules:
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - data.overwrite_visibility
+          - data.fsync_visibility
+          - data.truncate_visibility
+          - data.unlink_recreate_visibility
+          - meta.rename_visibility
+          - data.close_to_open_visibility
+          - data.append_visibility
+          - data.hardlink_inode_coherence
+          - data.sparse_seek_write
+          - data.symlink_semantics
+          - xattr.cross_client_visibility
+          - meta.negative_dentry_create_publish
+          - meta.rename_overwrite_atomicity
+      - profiles: [triple.no-cache.stage-off]
+        cases:
+          - metadata.three_client_convergence
+          - metadata.rename_overwrite_identity
+      - profiles: [single.local-read.stage-on]
+        cases:
+          - cache.local_disk_read
+run:
+  group_jobs: 1
+  jobs: 1
+  seed: 1
+  timeout: 10m

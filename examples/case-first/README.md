@@ -90,7 +90,7 @@ selections:
 
 另外三种情况不能靠一张固定组合列表覆盖。
 
-- **不同站点**。16 环境还通过 [Attached 的 cross-client](../../configs/suites/attached/16-tikv.yaml) 选入同一用例。上面四项只是 40 Managed 样例。站点特有的挂载绑定留在环境或专项编排中，不能据此声称 16 的挂载等同于某个指定缓存模式。
+- **不同站点**。16 环境还通过 [Attached 的 cross-client](../../configs/suites/attached/filesystem.yaml) 选入同一用例。上面四项只是 40 Managed 样例。站点特有的挂载绑定留在环境或专项编排中，不能据此声称 16 的挂载等同于某个指定缓存模式。
 - **缓存矩阵**。[单端缓存](../../configs/suites/managed/client/cache.yaml#L16)中 `all` 允许静态排除不适用组合，`required_profiles` 另保必测下限。[显式列表](../../internal/config/coverage_rules.go#L114)在严格模式下要求列出的配置都适用。把当前 33 个入选项抄进用例会改变未来扩展规则，也会丢失 89 个排除项的解释。
 - **纯缓存成员**。[双目录预设](../../configs/profiles/topologies/cache-capacity.yaml#L6)已经封装了隔离池、成员、初始状态和磁盘布局。这里只需让用例引用 `directories`。有些联测还从 [Suite 的默认资源](../../configs/suites/managed/distributed-cache/integration.yaml#L9)继承隔离池，迁移时要一起解析。测试条件的含义比客户端拓扑更广。
 

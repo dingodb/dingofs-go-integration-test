@@ -239,6 +239,7 @@ func OpenMutableSharedCrossHostAtWithPermissions(mount, subdir, run, instance st
 		return nil, err
 	}
 	root.readOnly = false
+	root.dirMode, root.fileMode = dirMode, fileMode
 	return root, nil
 }
 
@@ -383,6 +384,11 @@ func (r *Root) ActivateWriterHandoff(token, digest string, size int64, dirMode, 
 }
 
 func (r *Root) OpenFile(name string, write bool) (*os.File, error) {
+	return r.OpenFileWithFlags(name, write, nil)
+}
+
+// OpenFileWithFlags records the actual flags only if the open was attempted.
+func (r *Root) OpenFileWithFlags(name string, write bool, used *int) (*os.File, error) {
 	parent, leaf, err := r.boundPath(name, write)
 	if err != nil {
 		return nil, err
@@ -399,6 +405,9 @@ func (r *Root) OpenFile(name string, write bool) (*os.File, error) {
 		} else {
 			flags = os.O_CREATE | os.O_EXCL | os.O_WRONLY | syscall.O_NOFOLLOW
 		}
+	}
+	if used != nil {
+		*used = flags
 	}
 	f, err := parent.OpenFile(leaf, flags, r.fileMode)
 	if err != nil {
@@ -438,6 +447,9 @@ func (r *Root) OpenFile(name string, write bool) (*os.File, error) {
 // AppendFile opens only an unchanged file created by this actor. The kernel
 // chooses the end offset for each write through O_APPEND.
 func (r *Root) AppendFile(name string) (*os.File, error) {
+	return r.AppendFileWithFlags(name, nil)
+}
+func (r *Root) AppendFileWithFlags(name string, used *int) (*os.File, error) {
 	parent, leaf, err := r.boundPath(name, true)
 	if err != nil {
 		return nil, err
@@ -451,7 +463,11 @@ func (r *Root) AppendFile(name string) (*os.File, error) {
 	if err != nil || !before.Mode().IsRegular() || !os.SameFile(old, before) {
 		return nil, fmt.Errorf("owned file replaced: %s: %v", name, err)
 	}
-	f, err := parent.OpenFile(leaf, os.O_WRONLY|os.O_APPEND|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	flags := os.O_WRONLY | os.O_APPEND | syscall.O_NOFOLLOW | syscall.O_NONBLOCK
+	if used != nil {
+		*used = flags
+	}
+	f, err := parent.OpenFile(leaf, flags, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -467,6 +483,9 @@ func (r *Root) AppendFile(name string) (*os.File, error) {
 // instance, a file created by the writer in that isolated namespace. The
 // caller uses page-aligned buffers and aligned request sizes for O_DIRECT.
 func (r *Root) OpenFileDirect(name string) (*os.File, error) {
+	return r.OpenFileDirectWithFlags(name, nil)
+}
+func (r *Root) OpenFileDirectWithFlags(name string, used *int) (*os.File, error) {
 	parent, leaf, err := r.boundPath(name, false)
 	if err != nil {
 		return nil, err
@@ -480,7 +499,11 @@ func (r *Root) OpenFileDirect(name string) (*os.File, error) {
 	if err != nil || !before.Mode().IsRegular() || ok && !os.SameFile(old, before) {
 		return nil, fmt.Errorf("direct read file is not a regular owned or joined file: %s", name)
 	}
-	f, err := parent.OpenFile(leaf, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_DIRECT, 0)
+	flags := os.O_RDONLY | syscall.O_NOFOLLOW | syscall.O_DIRECT
+	if used != nil {
+		*used = flags
+	}
+	f, err := parent.OpenFile(leaf, flags, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -777,4 +800,17 @@ func FullWrite(w io.Writer, b []byte) (int64, error) {
 }
 func Namespace(mount, run, instance string) string {
 	return filepath.Join(mount, ".dingofs-test", run, instance)
+}
+
+// SyncInstanceDir flushes the owned parent of top-level publication files.
+func (r *Root) SyncInstanceDir() error {
+	if r.readOnly || !r.ownInstance {
+		return fmt.Errorf("cannot sync unowned instance")
+	}
+	d, e := r.root.Open(".")
+	if e != nil {
+		return e
+	}
+	defer d.Close()
+	return d.Sync()
 }

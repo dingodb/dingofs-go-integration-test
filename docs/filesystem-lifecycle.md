@@ -17,6 +17,37 @@ environment:
 
 `existing` 在 plan 和 run 中查询文件系统，不存在或查询失败会阻断；不会自动创建、删除已有文件系统。统一使用 `environment.dingo_binary`，它在框架控制端执行并且必须能访问指定 MDS；`filesystem` 对象内不接受重复的 `dingo_binary`。远程客户端的网络和实际读写能力仍由挂载后的健康检查验证。
 
+## 在 v3 环境中使用 MinIO
+
+新建文件系统可选填 `filesystem.enable_uid_gid_map`。省略时保留 dingo 自身默认值，显式布尔值传给 `--enable-uidgid-map=true|false`，请求值写入本组建卷记录。已有卷拒绝该选项。[跨账号权限验证](scenario-design/metadata-p0.md)需核对读端看到的文件属主。
+
+[16 TiKV](../configs/environments/16-tikv.yaml) 和 [40 DingoStore](../configs/environments/40-dingostore.yaml) 在 `environment.minio.s3` 登记了同一个 MinIO 桶。16 默认借用 `dingofs-devtest16-minio`，40 默认借用 `dingofs-main-auto`。修改 `minio.s3` 只影响后续建卷，已有文件系统的存储地址由 MDS 中的卷信息决定。要动态创建，在私有环境副本中把整个 `filesystem` 段替换为下例中的配置，删除原来的 `name`。以下片段假设副本与凭据文件都在项目的 `.local/` 下。
+
+```yaml
+environment:
+  filesystem:
+    mode: create
+    name_prefix: go-auto-minio
+  minio:
+    s3:
+      s3_endpoint: 'http://172.30.14.126:9198'
+      s3_bucketname: 'dingofs'
+      credentials_file: minio.yaml
+```
+
+`credentials_file` 可用绝对路径，相对路径以环境清单所在目录为准。公共清单使用 `/run/secrets/minio.yaml`，可通过 `DINGOFS_CREDENTIALS_DIR` 指定凭据目录。文件应由运行 Runner 的用户持有，权限设为 `0600`。文件内容只有两个顶层字段。
+
+```yaml
+s3_ak: '<MinIO Access Key>'
+s3_sk: '<MinIO Secret Key>'
+```
+
+私有清单也可把 `s3_ak` 和 `s3_sk` 直接写在 `minio.s3` 下，此时省略 `credentials_file`。不要提交凭据或私有清单。`environment inspect --summary` 展示登记的端点和桶名，离线检查不验证 MinIO 连通性或读写权限。
+
+Managed 组使用 `create` 时读取上述凭据。若已提供 `filesystem.s3`，Runner 使用该段的完整配置，不从 MinIO 补齐缺少的字段。借用已有文件系统、已有挂载和单独运行缓存成员套件时均无需读取 MinIO 凭据文件。
+
+## 直接指定 S3 配置
+
 CI 动态创建示例见 [ci-managed-filesystem.yaml](../examples/ci-managed-filesystem.yaml)。默认 `smoke` 运行两个用例。要单独验证无缓存客户端的创建、读写和清理流程，可先离线查看计划。
 
 ```bash
@@ -38,7 +69,11 @@ CI 动态创建示例见 [ci-managed-filesystem.yaml](../examples/ci-managed-fil
   dingo_binary: /opt/dingofs/dingo
 ```
 
-`access_key` 和 `secret_key` 必须直接写在源 YAML 中。JSON plan、运行报告和 effective group 会把两者序列化为 `<redacted>`；CLI 的创建接口仍通过参数接受原始凭据，框架不记录原始命令输出或包含凭据的错误。源 YAML 本身包含明文秘密，必须限制读取权限且不得归档到报告或提交到版本库。
+`filesystem.s3` 使用 `access_key` 和 `secret_key`。这两个字段在源 YAML 中是明文，必须限制读取权限，不得将原文件归档到报告或提交到版本库。
+
+## 动态创建与回收
+
+两种配置都通过原生 CLI 参数传递凭据。Runner 对计划、报告和归档配置中的密钥脱敏，不记录创建命令的原始输出。
 
 - `plan` 检查查询能力及凭据是否存在，记录 `planned-create`，不会创建文件系统；这不代表已经验证创建权限、S3 可用性或客户端网络。
 - `run` 为每个实际执行的组根据 `filesystem.name_prefix` 生成 `<prefix>-<随机 session ID>`，组内客户端与用例共享该文件系统。create 模式使用 `name_prefix`，existing 模式使用 `name`，两者不能混用。

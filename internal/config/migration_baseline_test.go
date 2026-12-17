@@ -138,8 +138,8 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 					c.PortRange = []int{12000, 12100}
 				}
 			} else if path == "configs/suites/16-tikv.yaml" {
-				// User-selected attached filesystem replaces the historical stability filesystem.
-				want.ExpectedMountSource = "DingoFS:dingofs-main-auto"
+				// The node16/node17 pair now uses dedicated MinIO mounts.
+				want.ExpectedMountSource = "DingoFS:" + minio16FS
 				want.Lifecycle.CleanupTimeout = 5 * time.Minute
 				want.SlotID = ""
 				if name != "smoke--single-client" {
@@ -149,8 +149,9 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 				for i := range want.Clients {
 					c := &want.Clients[i]
 					c.RemoteHelper = ""
-					c.CacheMetricsPort = 10062
-					c.ConfigFile = "/mnt/disk7/jenkins/jenkins_workdir/dingofs-client-tikv/client1/client.conf"
+					c.CacheMetricsPort = minio16Port
+					c.ConfigFile = minio16Config
+					c.Mount = minio16Mount
 					// User-selected topology maps the attached pair to node16/client1 and node17/client2.
 					if c.Role == "client1" {
 						c.Host = "sunjj@10.220.32.16"

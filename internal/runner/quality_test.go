@@ -61,6 +61,15 @@ func TestReplayPlanOnlyUsesSelectionOptions(t *testing.T) {
 	if got := replayPlan(o, r); !slices.Equal(got, want) {
 		t.Fatalf("replay includes untrusted args or lost filters: %q", got)
 	}
+	o.BusinessCases, o.CaseName = []string{o.CaseName}, ""
+	if got := replayPlan(o, r); !slices.Equal(got, want) {
+		t.Fatalf("single business case lost: %q", got)
+	}
+	o.BusinessCases = append(o.BusinessCases, "fs.smoke")
+	if got := replayPlan(o, r); len(got) != 0 {
+		t.Fatalf("replay would broaden business selection: %q", got)
+	}
+	o.BusinessCases = nil
 	r.Cases[0].Status = report.Pass
 	if got := replayPlan(o, r); len(got) != 0 {
 		t.Fatal("unexpected replay", got)
@@ -86,7 +95,7 @@ func TestResolvedSuiteSubsets(t *testing.T) {
 		file, subset string
 		parents      []string
 	}{
-		{"attached/16-tikv", "smoke", []string{"integration"}},
+		{"attached/filesystem", "smoke", []string{"integration"}},
 		{"managed/cluster-specific/16-tikv", "smoke", []string{"integration"}},
 		{"managed/distributed-cache/integration", "smoke", []string{"integration"}},
 		{"managed/client/consistency", "smoke", []string{"integration"}},

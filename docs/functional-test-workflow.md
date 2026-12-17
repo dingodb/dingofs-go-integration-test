@@ -1,5 +1,7 @@
 # DingoFS 功能回归与定位指南
 
+[功能、模块、集成测试与开发自测的统一选测设计](testing-scope.md)
+
 ## 选择最小可验证范围
 
 在仓库根目录执行命令。[构建 Runner](../README.md#构建与查看用例) 后，先用 `plan --dry-run` 确认选择和授权，再在指定环境执行。离线计划只验证配置、静态适用条件和资源需求，实际挂载、权限、缓存路径和恢复结果取决于现场证据。
@@ -13,14 +15,31 @@
 | 日常集成 | [regular.yaml](../configs/runs/regular.yaml) | 40 参考环境选中 42 个用例、75 个场景、21 批次。包含单端缓存路径、跨端可见性、重挂和多读端检查 |
 | 受控故障 | [process-fault.yaml](../configs/runs/process-fault.yaml) | 使用独立资源和显式授权。检查持久化、成员中断与恢复。普通冒烟不需要故障授权 |
 
+### 单项功能与模块选测
+
+以 40 参考环境的跨客户端一致性为例。先查看用例的步骤和断言，再决定需要执行的范围。以下命令只查询和预览。
+
+```bash
+runner=./bin/dingofs-test-runner
+env_file=configs/environments/40-dingostore.yaml
+"$runner" cases show data.fsync_visibility
+"$runner" plan --environment "$env_file" --module consistency --case data.fsync_visibility --summary
+"$runner" plan --environment "$env_file" --module consistency --case data.fsync_visibility --case data.overwrite_visibility --summary
+"$runner" plan --environment "$env_file" --module consistency --summary
+```
+
+确认环境和场景后，将选中的命令里的 `plan` 改为 `run`，去掉 `--summary`，保留相同的选择条件。终端会打印选测报告路径。开发人员也可以通过 [./devtest](dev-selftest.md) 使用同一组选测能力。
+
+**模块选测默认执行日常样本。** 指定用例时，一个用例可能命中多个参数组合。需要完整验收时，先用 `"$runner" suites find --module consistency` 查询[正式套件](../configs/suites/README.md)，对照[用例与参数组合表](generated/case-profile-matrix.csv)确定必测范围，再逐套件或通过[回归清单](../configs/runs/README.md)执行。检查未选中、不适用和受阻的场景。严格覆盖检查针对所选计划，无法自动补入计划以外的测试。
+
 ### 开发单挂载
 
-`--mount` 需要已有的可写挂载根。输出目录放在被测文件系统之外。同一实际环境的不同执行者应使用相同的环境 ID 和[锁目录](environment-lock.md)。不写 `--suite` 时仍默认只运行 `fs.smoke`，也可以用 `--case ID` 指定一项。
+`--mount` 需要已有的可写挂载根。输出目录放在被测文件系统之外。同一实际环境应使用相同的环境 ID。16 和 40 自动选择[协调节点](environment-lock.md)，未登记的本机挂载默认仅在本机同一用户下互斥。不写 `--suite` 时仍默认只运行 `fs.smoke`，也可以用 `--case ID` 指定一项。
 
 ```bash
 runner=./bin/dingofs-test-runner
 "$runner" plan --dry-run --mount /mnt/dingofs --suite smoke --describe
-DINGOFS_ENVIRONMENT_ID=cluster40 DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks \
+DINGOFS_ENVIRONMENT_ID=cluster40 \
   "$runner" run --mount /mnt/dingofs --suite smoke
 ```
 
@@ -35,7 +54,6 @@ runner=./bin/dingofs-test-runner
 env_file=configs/environments/40-dingostore.yaml
 run_file=configs/runs/smoke.yaml
 "$runner" plan --dry-run --strict-coverage --run-file "$run_file" --environment "$env_file"
-DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks \
   "$runner" run --strict-coverage --run-file "$run_file" --environment "$env_file"
 ```
 

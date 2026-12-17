@@ -9,6 +9,22 @@ import (
 	"time"
 )
 
+type localFillScheduleKey struct{}
+
+// WithLocalFillBackoff spreads the same five metric probes over the time
+// needed by a cold object store. No file operation is retried.
+func WithLocalFillBackoff(ctx context.Context) context.Context {
+	return context.WithValue(ctx, localFillScheduleKey{}, true)
+}
+
+func localFillDelay(ctx context.Context, poll int) time.Duration {
+	delay := 50 * time.Millisecond
+	if enabled, _ := ctx.Value(localFillScheduleKey{}).(bool); enabled {
+		delay <<= poll
+	}
+	return delay
+}
+
 // LocalDiskCacheRead verifies that the first direct read populates disk cache
 // and the second direct read loads it without remote cache traffic.
 func LocalDiskCacheRead(ctx context.Context, c *CaseContext) error {
@@ -186,7 +202,7 @@ func localDiskReadWorkflow(c *CaseContext, writeback bool) workflowRun {
 					// A miss may return the block before asynchronous disk fill finishes.
 					// Keep the original baseline and never repeat the direct read.
 					for poll := 0; first && poll < 5 && evidence.Status == cachepath.Fail && a.Counters == qa.Counters; poll++ {
-						if err := jointPause(ctx, 50*time.Millisecond); err != nil {
+						if err := jointPause(ctx, localFillDelay(ctx, poll)); err != nil {
 							return err
 						}
 						a, e = snapshot()

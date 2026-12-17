@@ -11,14 +11,14 @@ import (
 )
 
 func (o Options) hasSuiteFilters() bool {
-	return o.Tag != "" || o.EnvironmentProfile != "" || len(o.ClientProfiles) != 0
+	return len(o.BusinessCases) > 0 || o.Tag != "" || o.EnvironmentProfile != "" || len(o.ClientProfiles) != 0
 }
 
 func (o Options) selectedSuiteFilters() *report.SuiteFilters {
 	if o.SuiteName == "" || (o.CaseName == "" && !o.hasSuiteFilters()) {
 		return nil
 	}
-	return &report.SuiteFilters{Case: o.CaseName, Tag: o.Tag, EnvironmentProfile: o.EnvironmentProfile, ClientProfiles: maps.Clone(o.ClientProfiles)}
+	return &report.SuiteFilters{BusinessCases: slices.Clone(o.BusinessCases), Case: o.CaseName, Tag: o.Tag, EnvironmentProfile: o.EnvironmentProfile, ClientProfiles: maps.Clone(o.ClientProfiles)}
 }
 
 func (o Options) matchesBatch(profile string, presets map[string]string, ids []string) bool {
@@ -38,6 +38,9 @@ func (o Options) matchesProfile(profile string, presets map[string]string) bool 
 }
 
 func (o Options) matchesCase(id string) bool {
+	if len(o.BusinessCases) > 0 && !slices.Contains(o.BusinessCases, id) {
+		return false
+	}
 	if o.CaseName != "" && o.CaseName != id {
 		return false
 	}

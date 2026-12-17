@@ -1,0 +1,29 @@
+version: 2
+id: meta.replace_open_snapshot
+name: 覆盖改名期间读取完整版本
+description: 准备八个目标和对应替换文件，第二端在基线窗口后预读所有旧版本。逐组同时发起覆盖改名和新开读取，对每次读取独立校验。终态窗口后两端检查目标集合、替换文件的inode和内容。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: warm
+  operation: 建立八组独立的新旧版本
+  description: 准备八个目标和对应替换文件，第二端在基线窗口后预读所有旧版本。
+  checks:
+  - id: warm
+    expect: 各目标预读均为完整旧版本。
+- id: publish
+  operation: 并发覆盖并逐次校验打开结果
+  description: 逐组同时发起覆盖改名和新开读取，对每次读取独立校验。
+  checks:
+  - id: overlap
+    expect: 至少一组请求区间重叠。
+  - id: atomic
+    expect: 每次读取均成功且为本组完整旧版或新版。
+- id: verify
+  operation: 核对替换后的目标集合和身份
+  description: 终态窗口后两端检查目标集合、替换文件的inode和内容。
+  checks:
+  - id: writer
+    expect: 写端目标均为完整新对象。
+  - id: reader
+    expect: 读端目标均为完整新对象。

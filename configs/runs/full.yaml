@@ -18,11 +18,11 @@ routes:
       isolated_pools: [capacity-tests]
 selections:
   - config: ../suites/managed/filesystem/basic-operations.yaml
-    suites: [integration, tools, continuous]
+    suites: [integration, tools, continuous, metadata-p0, namespace-races, namespace-integrity, metadata-boundaries, namespace-parallel]
   - config: ../suites/managed/client/cache.yaml
-    suites: [integration, local-remote-cache]
+    suites: [integration, local-remote-cache, cache-refresh]
   - config: ../suites/managed/client/consistency.yaml
-    suites: [integration, multi-reader, close-to-open, cache-consistency, metadata-cache, metadata-single, smoke, cache-smoke]
+    suites: [integration, data-transitions, multi-reader, close-to-open, cache-consistency, metadata-cache, metadata-single, smoke, cache-smoke]
   - config: ../suites/managed/client/recovery.yaml
     suites: [integration, writeback-limited]
   - config: ../suites/managed/distributed-cache/integration.yaml
@@ -47,3 +47,5 @@ selections:
   - config: ../suites/managed/distributed-cache/capacity.yaml
     suites: [privileged-integration]
     route: local-disk
+  - config: ../suites/managed/filesystem/publication.yaml
+    suites: [integration, joint-publication]

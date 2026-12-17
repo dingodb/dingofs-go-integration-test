@@ -4,7 +4,7 @@
 
 [新增普通用例只需两份 YAML](#新增用例的接入约定) · [跨端覆盖写六步与失败示例](../../examples/step-preview/README.md)
 
-**v2 用例按 `steps` 展开后的顺序执行。** `operation` 写业务动作，`actor` 指明执行的客户端。简写的每一步都要填写 `checks`，用固定中文短句列出通过条件。框架分配步骤 ID，并核对这些条件与实际动作的检查是否一致。仓库中的 136 个定义均已采用 v2。普通读写直接组合动作；需要跨步骤保存句柄、基线或故障回调的用例按 YAML 顺序驱动相应的 Go 阶段。每次运行独立保存状态。[用例迁移清单](../../docs/case-migration-inventory.md)。其中并发定位写是一个业务步骤，运行时展开为八个带客户端、块号和偏移的分支。[读写片段](fragments/write-read.yaml) · [并发用例](definitions/data/disjoint_pwrite.yaml)
+**v2 用例按 `steps` 展开后的顺序执行。** `operation` 写业务动作，`actor` 指明执行的客户端。简写的每一步都要填写 `checks`，用固定中文短句列出通过条件。框架分配步骤 ID，并核对这些条件与实际动作的检查是否一致。仓库中的 192 个定义均已采用 v2。普通读写直接组合动作；需要跨步骤保存句柄、基线或故障回调的用例按 YAML 顺序驱动相应的 Go 阶段。每次运行独立保存状态。[用例迁移清单](../../docs/case-migration-inventory.md)。其中并发定位写是一个业务步骤，运行时展开为八个带客户端、块号和偏移的分支。[读写片段](fragments/write-read.yaml) · [并发用例](definitions/data/disjoint_pwrite.yaml)
 
 两个动作失败后需要排查不同原因时，分别给它们一个步骤 ID。比如覆盖写后重新打开的用例把“打开路径”和“校验新版”分开。路径不存在时，报告在 `reopen-after-window` 记录打开失败，`verify-v2` 显示 `NOT_RUN`。打开成功但读到旧内容时，可以在 `verify-v2` 查看 `reopen-content` 的首个差异。不同 Suite 或 Profile 选取同一个 Case 时，报告沿用这些步骤 ID。[覆盖写后重新打开的用例 YAML](definitions/data/overwrite_reopen_visibility.yaml)
 

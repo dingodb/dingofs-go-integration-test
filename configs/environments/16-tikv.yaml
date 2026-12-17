@@ -2,8 +2,6 @@ version: 3
 environment:
   id: cluster16
   driver: dingofs
-  lock:
-    directory: /mnt/disk3/sun-ai/go-auto/output/environment-locks
   cleanup_timeout: 5m
 
   # 主机连接默认使用 SSH 密钥、端口 22 和连接超时 8s。
@@ -15,29 +13,35 @@ environment:
   mds: ["10.220.32.16:6910"]
   filesystem:
     mode: existing
-    name: dingofs-main-auto
+    name: dingofs-devtest16-minio
+  # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
+  minio:
+    s3:
+      s3_endpoint: 'http://172.30.14.126:9198'
+      s3_bucketname: 'dingofs'
+      credentials_file: /run/secrets/minio.yaml
   dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
 
-  # 借用已有挂载，保留原挂载和进程。
+  # 两台主机常驻的 MinIO 测试卷。独立于原 TiKV 挂载和 RDMA 客户端。
   attached:
     expected_mount:
-      source: "DingoFS:dingofs-main-auto"
+      source: "DingoFS:dingofs-devtest16-minio"
       root: /
     clients:
       client1:
         host: node16
-        mount: /home/sunjj/dingofs-tikv
-        cache_metrics_port: 10062
-        config_file: /mnt/disk7/jenkins/jenkins_workdir/dingofs-client-tikv/client1/client.conf
+        mount: /home/sunjj/dingofs-tikv-minio
+        cache_metrics_port: 10862
+        config_file: /home/sunjj/.local/share/dingofs-devtest/minio16/client.conf
       client2:
         host: node17
-        mount: /home/sunjj/dingofs-tikv
-        cache_metrics_port: 10062
-        config_file: /mnt/disk7/jenkins/jenkins_workdir/dingofs-client-tikv/client1/client.conf
+        mount: /home/sunjj/dingofs-tikv-minio
+        cache_metrics_port: 10862
+        config_file: /home/sunjj/.local/share/dingofs-devtest/minio16/client.conf
 
   # 按套件需求创建并回收客户端。主机列表按角色顺序排列。
   managed:
-    hosts: [node16]
+    hosts: [node16, node17]
     binary: /home/sunjj/.dingo/components/dingo-client/main/dingo-client
     work_root: /tmp/go-auto-tikv-remote-only-20261118/client-work
     port_range: [51400, 51428]

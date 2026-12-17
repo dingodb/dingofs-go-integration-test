@@ -932,3 +932,23 @@ func TestCleanupRetriesOwnedDirectoryUntilJoinedWriterDisappears(t *testing.T) {
 }
 
 func digestHex(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
+
+func TestSyncInstanceDirRequiresOwnership(t *testing.T) {
+	mount := t.TempDir()
+	owner, err := Open(mount, "publish", "instance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(false)
+	if err = owner.SyncInstanceDir(); err != nil {
+		t.Fatal(err)
+	}
+	peer, err := OpenShared(mount, "publish", "instance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close(false)
+	if err = peer.SyncInstanceDir(); err == nil {
+		t.Fatal("read-only participant synced the publication directory")
+	}
+}

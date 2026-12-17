@@ -1,12 +1,17 @@
-# 功能说明 · 复用 16 TiKV 上的已有挂载，检查单端 I/O、扩展属性和跨主机数据与元数据可见性。
-# client1 位于 node16，client2 位于 node17。执行前核验挂载源和根目录，结束时保留原挂载。
+# 使用已有挂载。正式跨机验收要求独立子目录和跨用户权限，借用挂载仅使用通用角色。
 version: 4
+reference_environment: 16-tikv.yaml
 
 environment_profiles:
   single-client:
     mode: attached
     clients:
       client1: {}
+  dual-client:
+    mode: attached
+    clients:
+      client1: {}
+      client2: {}
   cross-client:
     mode: attached
     test_subdir: dingofs-test-qa
@@ -25,6 +30,17 @@ suites:
         cases:
           - fs.smoke
           - data.overwrite
+  quick:
+    run: {timeout: 10m}
+    coverage_rules:
+      - profiles: [dual-client]
+        cases:
+          - data.overwrite_visibility
+          - data.fsync_visibility
+          - data.truncate_visibility
+          - data.unlink_recreate_visibility
+          - meta.rename_visibility
+          - data.close_to_open_visibility
   integration:
     coverage_rules:
       - profiles: [single-client]

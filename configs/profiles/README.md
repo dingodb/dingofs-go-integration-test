@@ -25,12 +25,15 @@
 | --- | --- | --- |
 | [topologies/single-client.yaml](topologies/single-client.yaml) | 11 种单端缓存配置 | [单端缓存路径](../suites/managed/client/cache.yaml) |
 | [topologies/no-cache-clients.yaml](topologies/no-cache-clients.yaml) | 关闭数据缓存和 stage 的单端、双端和三端 | [基础 I/O 与元数据](../suites/managed/filesystem/basic-operations.yaml)、[rsync 与 tar](../suites/managed/filesystem/basic-operations.yaml) |
-| [topologies/multi-client.yaml](topologies/multi-client.yaml) | 11 种双端和三端组合，覆盖无缓存、读缓存、共享组和写回，含非对称读写 | [关闭重开和缓存一致性](../suites/managed/client/consistency.yaml)、[恢复与故障](../suites/managed/client/recovery.yaml) |
+| [topologies/multi-client.yaml](topologies/multi-client.yaml) | 12 种双端和三端组合，覆盖无缓存、读缓存、共享组和写回，含非对称读写 | [关闭重开和缓存一致性](../suites/managed/client/consistency.yaml)、[恢复与故障](../suites/managed/client/recovery.yaml) |
 | [topologies/consistency-metadata.yaml](topologies/consistency-metadata.yaml) | 双端和三端元数据缓存的分层及单变量对照 | [metadata-cache 和 metadata-single](../suites/managed/client/consistency.yaml) |
+| [topologies/publication.yaml](topologies/publication.yaml) | 目录发布、同名重建和首读的 8 个固定组合 | [publication](../suites/managed/filesystem/publication.yaml) |
 | [topologies/distributed-cache.yaml](topologies/distributed-cache.yaml) | 客户端与临时缓存成员联合运行，按组创建和回收 | [客户端与缓存成员联测](../suites/managed/distributed-cache/integration.yaml) |
 | [topologies/cache-capacity.yaml](topologies/cache-capacity.yaml) | 无客户端，提供双目录、容量比例、10% 和 5% 剩余空间阈值四种布局 | [缓存容量测试](../suites/managed/distributed-cache/capacity.yaml) |
 
-专项可以直接在 Suite 内声明 `environment_profiles`。例如 [16 TiKV Attached](../suites/attached/16-tikv.yaml) 选择已有挂载，挂载身份来自公共清单。文件顶层引用外部矩阵时，不能同时内联组合和 `default_profile`。单个 Suite 可用自己的 `environment_profiles_file` 切换到另一份矩阵，组合和默认 Profile 都以所选矩阵为准。
+目录发布矩阵通过 `python3 tools/check_dev_modules.py --write` 生成。复用七个公共拓扑，保持套件原有的顺序及范围。参与端目录发布使用 `dual.no-cache.stage-off-reader-fuse-metadata-off`，写端关闭 stage。负目录项改名发布继续使用 `dual.no-cache.reader-fuse-metadata-off`，写端开启 stage。两者均在读端关闭 FUSE 元数据缓存。切勿直接将两个名称合并。
+
+专项可以直接在 Suite 内声明 `environment_profiles`。例如 [16 TiKV Attached](../suites/attached/filesystem.yaml) 选择已有挂载，挂载身份来自公共清单。文件顶层引用外部矩阵时，不能同时内联组合和 `default_profile`。单个 Suite 可用自己的 `environment_profiles_file` 切换到另一份矩阵，组合和默认 Profile 都以所选矩阵为准。
 
 **复用分布式缓存矩阵**时，`distributed-cache.yaml` 负责角色、参数和一致性约定。消费方须在 v4 Suite 文件顶层提供 [`group_defaults.resources.cache.subject`](../../docs/resource-usage.md#同一套件复用默认资源)，也可直接参考[缓存联测](../suites/managed/distributed-cache/integration.yaml)。仓库外直接引用此矩阵的配置也需同步补上资源声明。
 

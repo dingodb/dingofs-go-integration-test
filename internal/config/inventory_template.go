@@ -277,7 +277,7 @@ func (o InventoryInit) Template() ([]byte, error) {
 	if r.needsLocalWriter {
 		b.WriteString("# 此选择需要在 Worker 本地控制写端进程。请使用带本地客户端路由的 Run。\n")
 	}
-	fmt.Fprintf(&b, `# 替换示例主机、MDS、程序及工作目录，核对专用端口。运行前设置 DINGOFS_ENV_LOCK_DIR。
+	fmt.Fprintf(&b, `# 替换示例主机、MDS、程序及工作目录，核对专用端口。确保所有控制端使用相同的协调节点及 SSH 账号。
 version: 3
 environment:
   id: %q

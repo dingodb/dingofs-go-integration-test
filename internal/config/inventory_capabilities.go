@@ -118,7 +118,14 @@ func (i *InventorySummary) capabilities(file *environmentFileDocument, selection
 
 func (i InventorySummary) Summary() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "环境 %s · 离线资源清单，未连接主机\n已有挂载 %d 个 · 动态客户端主机 %d 台 · Worker %d 个\n远程缓存能力\n", i.ID, len(i.Attached), len(i.Managed), len(i.Workers))
+	fmt.Fprintf(&b, "环境 %s · 离线资源清单，未连接主机\n已有挂载 %d 个 · 动态客户端主机 %d 台 · Worker %d 个\n", i.ID, len(i.Attached), len(i.Managed), len(i.Workers))
+	if strings.HasPrefix(i.LockSource, "ssh:") {
+		fmt.Fprintf(&b, "协调节点 %s\n", strings.TrimPrefix(i.LockSource, "ssh:"))
+	}
+	if i.MinIO != nil {
+		fmt.Fprintf(&b, "动态创建文件系统 · MinIO %s · 桶 %s\n", i.MinIO.Endpoint, i.MinIO.Bucket)
+	}
+	b.WriteString("远程缓存能力\n")
 	showNodes := func(name string) {
 		for _, node := range i.Nodes[name] {
 			ep := "运行时确定"

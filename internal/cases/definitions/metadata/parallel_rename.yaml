@@ -1,0 +1,31 @@
+version: 2
+id: meta.parallel_rename
+name: 同目录双端并发改名
+description: 两端各自创建独立文件，并发改到各自的新名称。所有改名成功，源名消失，目标保留原身份。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: warm
+  operation: 建立并预热双端视图
+  description: 为八轮竞争建立独立路径，两个参与端检查基线，第三端暂不查询。
+  checks:
+  - id: baseline
+    expect: 目录集合、已有文件和缺失项符合初态。
+- id: race
+  operation: 并发变更并核对每轮结果
+  description: 两端各自创建独立文件，并发改到各自的新名称。
+  checks:
+  - id: results
+    expect: 所有改名成功，源名消失，目标保留原身份。
+  - id: overlap
+    expect: 控制端至少一轮请求区间重叠。
+- id: final
+  operation: 核对三端目录和对象身份
+  description: 等待一致性窗口后三端分别核对精确目录集合、对象类型、inode、文件长度和内容，复查应消失的路径。
+  checks:
+  - id: owner
+    expect: 第一端符合预期。
+  - id: peer
+    expect: 第二端符合预期。
+  - id: cold
+    expect: 第三端首轮查询符合预期。

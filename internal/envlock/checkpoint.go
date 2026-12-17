@@ -23,6 +23,9 @@ type Checkpoint struct {
 type Verify func(ctx context.Context, previous Owner, inventory json.RawMessage) error
 
 func (l *Lease) SetInventory(v any) error {
+	if l.token != nil {
+		return fmt.Errorf("shared tasks cannot checkpoint managed resources")
+	}
 	if l.closed {
 		return fmt.Errorf("environment lease closed")
 	}
@@ -32,6 +35,10 @@ func (l *Lease) SetInventory(v any) error {
 	}
 	if len(data) > 1<<20 {
 		return fmt.Errorf("environment inventory too large")
+	}
+	if l.remote != nil {
+		_, err = l.remote.rpc(message{Op: "checkpoint", Data: data})
+		return err
 	}
 	state, err := read(l.path, l.spec.ID)
 	if err != nil {

@@ -62,11 +62,11 @@ func Execute(ctx context.Context, q Request, out, log io.Writer) (int, error) {
 		if err != nil {
 			return 2, err
 		}
-		if s.Directory != plan.lock.Directory || plan.Fingerprint() != s.Fingerprint {
+		if s.Directory != plan.lock.Location() || plan.Fingerprint() != s.Fingerprint {
 			return 2, errors.New("plan, inputs or environment lock directory changed since regression started")
 		}
 	} else {
-		s = State{Version: 1, ID: filepath.Base(db.dir), Directory: plan.lock.Directory, Binary: binary, Fingerprint: plan.Fingerprint(), Started: time.Now().UTC()}
+		s = State{Version: 1, ID: filepath.Base(db.dir), Directory: plan.lock.Location(), Binary: binary, Fingerprint: plan.Fingerprint(), Started: time.Now().UTC()}
 	}
 	s.Plan = plan
 	if q.Options.LockWaitSet {
@@ -219,7 +219,7 @@ func (e *engine) runBatches(ctx context.Context) error {
 				}
 			}
 			if reason == "" {
-				lock, err := envlock.Status(s.Plan.lock)
+				lock, err := envlock.StatusContext(ctx, s.Plan.lock)
 				if err != nil {
 					return err
 				}

@@ -20,7 +20,7 @@ type ArchivedFile struct {
 	Source *ProfileSource `json:"source,omitempty"`
 }
 
-var confidential = regexp.MustCompile(`(?i)password|passwd|secret|credential|token|authorization|cookie|access[_-]?key|api[_-]?key|private[_-]?key|ssh[_-]?key|base_config_overrides|^adapter$|^env$|://|-----BEGIN`)
+var confidential = regexp.MustCompile(`(?i)password|passwd|secret|credential|token|authorization|cookie|access[_-]?key|s3[._-](ak|sk)\b|api[_-]?key|private[_-]?key|ssh[_-]?key|base_config_overrides|^adapter$|^env$|://|-----BEGIN`)
 
 // YAML is parsed a second time from the exact bytes that were validated,
 // never reopened via a path. Drop comments, aliases and arbitrary commands.

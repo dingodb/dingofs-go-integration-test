@@ -844,3 +844,24 @@ test('history finds problem checks, version and issue IDs and keeps unfinished a
   await page.locator('.list').waitFor();
   assert.equal(await page.locator('.list .task').count(), 0);
 });
+
+test('module filter joins new task ownership with the embedded catalog for older task rows', async (t) => {
+  const view = structuredClone(single());
+  view.Domains = [
+    { Name: '缓存系统', Cases: ['read'], Modules: { read: 'distributed-cache' } },
+    { Name: '文件系统管理', Cases: ['quota'], Modules: { quota: 'quota-stat' } },
+  ];
+  for (const task of view.Runs[0].Tasks.filter((r) => r.ID === 'read')) {
+    task.BusinessDomain = '缓存系统';
+    task.BusinessModule = 'client-cache';
+  }
+  const page = await render(t, view);
+  await page.locator('.nav').filter({ hasText: '测试场景' }).click();
+  const select = page.locator('select[aria-label="业务模块"]');
+  await select.selectOption('client-cache');
+  assert.equal(await page.locator('.list .task').count(), 2);
+  assert.deepEqual(await page.locator('.list .domain-name').allTextContents(), ['缓存系统']);
+  await select.selectOption('quota-stat');
+  assert.equal(await page.locator('.list .task').count(), 1);
+  assert.deepEqual(await page.locator('.list .domain-name').allTextContents(), ['文件系统管理']);
+});

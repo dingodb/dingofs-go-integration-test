@@ -5,8 +5,10 @@
 | 功能域 | 文件 | 选择依据 |
 | --- | --- | --- |
 | 文件系统 `filesystem` | [basic-operations.yaml](filesystem/basic-operations.yaml) | 验证基础 I/O、inode、目录、链接和扩展属性。`continuous` 测连续截断追加，`tools` 测 rsync 和 tar |
+| | [publication.yaml](filesystem/publication.yaml) | 检查错误操作、快速删建、清单首读、跨端目录发布、整树换代和 rsync 目录时间 |
 | | [management.yaml](filesystem/management.yaml) | 验证子目录挂载、配额、目录统计、预热和回收站。仅测目录统计用 `accounting` |
 | 客户端 `client` | [cache.yaml](client/cache.yaml) | 验证客户端缓存策略，`local-remote-cache` 单独核对本地和远程命中路径 |
+| | [core-matrix.yaml](client/core-matrix.yaml) | 五个双端通用 Case 在五种配置下对照，另含非对称覆盖写 |
 | | [consistency.yaml](client/consistency.yaml) | 验证写端发布后其他客户端看到的数据和元数据，含一写两读、关闭重开和缓存对照 |
 | | [recovery.yaml](client/recovery.yaml) | 验证正常重启、限速积压和客户端崩溃后的恢复。`fault` 测已同步数据，`diagnostics` 只观察未同步写 |
 | 分布式缓存 `distributed-cache` | [integration.yaml](distributed-cache/integration.yaml) | 验证客户端和临时缓存组的交互，包括节点命中、元数据、成员中断及写回恢复 |
@@ -19,6 +21,22 @@
 [日常回归](../../runs/regular.yaml) 还选入 `filesystem/basic-operations#regression` 和 `client/consistency#regression`，保留曾经失败的并发读写、tar 和目录树改名组合。变更时检查父入口和日常清单。
 
 **资源与权限**　实际中断进程需要 `--allow-process-fault`，文件系统控制需要 `--allow-filesystem-control`，磁盘夹具需要 `--allow-disk-fixture`。当前适配的 `dingo quota` 只接受整数 GiB，容量边界用例需要 4–8 KiB，`filesystem/management.yaml` 的 `integration` 在严格预演中仍会报不支持。
+
+## 发布与一致性测试
+
+在项目根目录使用配置好 SSH 凭据的 40 环境文件。预演核对 7 个用例、12 个执行项，实跑要有可用的共享缓存组，客户端节点要有 python3 和 rsync。
+
+```bash
+runner=./bin/dingofs-test-runner
+suite=configs/suites/managed/filesystem/publication.yaml
+env40=configs/environments/40-dingostore.yaml
+"$runner" plan --config "$suite" --suite integration --environment "$env40" --dry-run --strict-coverage --summary
+"$runner" run --config "$suite" --suite integration --environment "$env40" --strict-coverage
+```
+
+[设计进度](../../../docs/scenario-design/README.md#首批开发进度)列出正式判据和诊断样本。只测冷端目录发布时可加 `--case meta.directory_publish_cold`。两组修改端配置在多个参数上有差异，需按实际挂载参数分析。
+
+[跨端联合一致性](../../../docs/scenario-design/joint-publication.md)使用同一份配置，指定 `--suite joint-publication` 可运行目录发布、同名热树替换、小文件写回和三端重叠写。此套件包含 12 项，需为第二端提供跨挂载写权限。
 
 ## 怎么选一致性测试
 

@@ -580,3 +580,10 @@ func TestSharedMutationRequiresCrossHostJoin(t *testing.T) {
 		t.Fatalf("invalid shared mutation accepted: %v", err)
 	}
 }
+
+func TestPublicationSyncInstanceDir(t *testing.T) {
+	s, _ := startTestHelper(t)
+	if op, err := s.SyncInstanceDir(t.Context()); err != nil || op.Errno != 0 {
+		t.Fatalf("sync instance: %+v %v", op, err)
+	}
+}

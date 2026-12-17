@@ -168,10 +168,13 @@ func validateInventory(file *environmentFileDocument) error {
 	if !e.common {
 		return fmt.Errorf("standalone validation requires environment version 2 or 3; use --config with legacy files")
 	}
-	if (e.Clients == nil || len(e.Clients.ManagedHosts)+len(e.Clients.Attached) == 0) && len(file.CacheNodes)+len(file.CacheGroups) == 0 {
+	if (e.Clients == nil || len(e.Clients.ManagedHosts)+len(e.Clients.Attached) == 0) && len(file.devPair) == 0 && len(file.CacheNodes)+len(file.CacheGroups) == 0 {
 		return fmt.Errorf("inventory has no clients or cache resources")
 	}
 	if err := file.validateTimings(true); err != nil {
+		return err
+	}
+	if err := file.bindMinIO(); err != nil {
 		return err
 	}
 	if e.ClientRuntime != nil {
@@ -258,6 +261,9 @@ func bindInventory(doc *document, file *environmentFileDocument) error {
 		if !hasExplicitCacheResources(*doc) {
 			doc.CacheGroups, doc.CacheGroupBindings = nil, nil
 		}
+	}
+	if err := file.bindMinIO(); err != nil {
+		return err
 	}
 	return resolveHosts(&environmentFileDocument{Hosts: file.Hosts, Clients: file.attached})
 }

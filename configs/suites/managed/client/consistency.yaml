@@ -80,6 +80,20 @@ suites:
           - data.unlink_open_fd
           - data.chunk_boundary_partial_overwrite
           - data.remount_persistence
+  data-transitions:
+    run: {timeout: 30m, jobs: 1, group_jobs: 1}
+    coverage_rules:
+      - profiles: [triple.no-cache.stage-off]
+        cases:
+          - data.overlap_ranges
+          - data.overwrite_read_race
+          - data.shrink_read_race
+          - data.regrow_cycles
+          - data.seeded_boundary_patches
+          - data.writer_return
+          - data.replace_held_updates
+          - data.recreate_held_updates
+          - data.fsync_two_readers
   multi-reader:
     run: {timeout: 30m, group_jobs: 1}
     coverage_rules:
@@ -136,84 +150,65 @@ suites:
   cache-consistency:
     environment_profiles_file: ../../../profiles/topologies/multi-client.yaml
     run: {group_jobs: 2}
-    coverage_rules:
-      - profiles:
-          - dual.local-read.stage-off
-          - dual.writer-no-cache.reader-shared-remote
-        cases: [data.overwrite_visibility]
-      - profiles: [dual.writer-no-cache.reader-shared-remote]
-        cases: [data.remote_cache_overwrite_visibility]
-      - profiles:
-          - dual.local-read.stage-off
-          - dual.writer-no-cache.reader-shared-remote
-        cases: [data.unlink_recreate_visibility]
-      - profiles: [dual.shared-remote.fill-on-write]
-        cases: [data.remote_shared_cache_overwrite_visibility]
-      - profiles: [dual.local-read.stage-off, dual.local-writeback.default-suffix]
-        cases: [meta.rename_overwrite_atomicity]
-      - profiles: [dual.local-writeback.default-suffix]
-        cases: [data.fsync_visibility]
-      - profiles:
-          - dual.local-read.stage-off
-          - dual.shared-remote.fill-on-write
-          - dual.local-writeback.default-suffix
-        cases: [data.close_to_open_visibility]
-      - profiles: [dual.shared-remote.fill-on-write]
-        cases: [meta.remote_cache_rename_overwrite_atomicity]
-      - profiles: [triple.local-writeback.default-suffix, triple.local-read.stage-off]
-        cases: [data.chunk_cache_matrix]
-      - profiles: [triple.local-writeback.default-suffix, triple.layered-cache]
-        cases: [data.generation_invalidation_matrix]
-      - profiles: [triple.local-writeback.default-suffix]
-        cases:
-          - data.writeback_rename_held_fd
-          - data.writeback_recreate_inode
-          - data.two_writer_truncate_append
-      - profiles: [dual.local-writeback.default-suffix, dual.no-cache.stage-off]
-        cases: [data.size_transition_matrix]
-      - profiles:
-          - dual.local-read.stage-off
-          - dual.shared-remote.fill-on-write
-          - dual.local-writeback.default-suffix
-        cases: [data.serial_strict_matrix]
-      - profiles: [dual.shared-remote.fill-on-write]
-        cases:
-          - meta.directory_tree_rename_visibility
-          - meta.remote_metadata_matrix
-      - profiles: [dual.local-writeback.default-suffix]
-        cases: [data.writeback_rename_publish]
-      - profiles:
-          - dual.local-read.stage-off
-          - dual.shared-remote.fill-on-write
-          - dual.local-writeback.default-suffix
-        cases:
-          - data.sparse_seek_write
-          - data.disjoint_pwrite
-          - meta.readdir_mutation
+    case_profiles:
+      data.overwrite_visibility: [dual.local-read.stage-off, dual.writer-no-cache.reader-shared-remote]
+      data.remote_cache_overwrite_visibility: [dual.writer-no-cache.reader-shared-remote]
+      data.unlink_recreate_visibility: [dual.local-read.stage-off, dual.writer-no-cache.reader-shared-remote]
+      data.remote_shared_cache_overwrite_visibility: [dual.shared-remote.fill-on-write]
+      meta.rename_overwrite_atomicity: [dual.local-read.stage-off, dual.local-writeback.default-suffix]
+      data.fsync_visibility: [dual.local-writeback.default-suffix]
+      data.close_to_open_visibility:
+        - dual.local-read.stage-off
+        - dual.shared-remote.fill-on-write
+        - dual.local-writeback.default-suffix
+      meta.remote_cache_rename_overwrite_atomicity: [dual.shared-remote.fill-on-write]
+      data.chunk_cache_matrix: [triple.local-writeback.default-suffix, triple.local-read.stage-off]
+      data.generation_invalidation_matrix: [triple.local-writeback.default-suffix, triple.layered-cache]
+      data.writeback_rename_held_fd: [triple.local-writeback.default-suffix]
+      data.writeback_recreate_inode: [triple.local-writeback.default-suffix]
+      data.two_writer_truncate_append: [triple.local-writeback.default-suffix]
+      data.size_transition_matrix: [dual.local-writeback.default-suffix, dual.no-cache.stage-off]
+      data.serial_strict_matrix:
+        - dual.local-read.stage-off
+        - dual.shared-remote.fill-on-write
+        - dual.local-writeback.default-suffix
+      meta.directory_tree_rename_visibility: [dual.shared-remote.fill-on-write]
+      meta.remote_metadata_matrix: [dual.shared-remote.fill-on-write]
+      data.writeback_rename_publish: [dual.local-writeback.default-suffix]
+      data.sparse_seek_write:
+        - dual.local-read.stage-off
+        - dual.shared-remote.fill-on-write
+        - dual.local-writeback.default-suffix
+      data.disjoint_pwrite:
+        - dual.local-read.stage-off
+        - dual.shared-remote.fill-on-write
+        - dual.local-writeback.default-suffix
+      meta.readdir_mutation:
+        - dual.local-read.stage-off
+        - dual.shared-remote.fill-on-write
+        - dual.local-writeback.default-suffix
 
   # 元数据缓存诊断。按层关闭和逐项关闭分别运行。
   # 三端写回和双端远程对照共用验收入口，复测通过 --case 区分。
   metadata-cache:
     environment_profiles_file: ../../../profiles/topologies/consistency-metadata.yaml
     run: {timeout: 30m, jobs: 1, group_jobs: 2}
-    coverage_rules:
-      - profiles:
-          - triple.local-writeback.default-suffix
-          - triple.local-writeback.client2-fuse-off
-          - triple.local-writeback.client2-vfs-off
-          - triple.local-writeback.client2-fuse-vfs-off
-          - triple.local-writeback.client2-fuse-attr-off
-          - triple.local-writeback.client2-fuse-entry-off
-          - triple.local-writeback.client2-fuse-readdir-off
-        cases: [data.two_writer_truncate_append]
-      - profiles:
-          - dual.shared-remote.fill-on-write
-          - dual.shared-remote.reader-fuse-off
-          - dual.shared-remote.reader-vfs-off
-          - dual.shared-remote.reader-fuse-vfs-off
-          - dual.shared-remote.reader-fuse-inode-off
-          - dual.shared-remote.reader-fuse-dentry-off
-        cases: [meta.remote_metadata_matrix]
+    case_profiles:
+      data.two_writer_truncate_append:
+        - triple.local-writeback.default-suffix
+        - triple.local-writeback.client2-fuse-off
+        - triple.local-writeback.client2-vfs-off
+        - triple.local-writeback.client2-fuse-vfs-off
+        - triple.local-writeback.client2-fuse-attr-off
+        - triple.local-writeback.client2-fuse-entry-off
+        - triple.local-writeback.client2-fuse-readdir-off
+      meta.remote_metadata_matrix:
+        - dual.shared-remote.fill-on-write
+        - dual.shared-remote.reader-fuse-off
+        - dual.shared-remote.reader-vfs-off
+        - dual.shared-remote.reader-fuse-vfs-off
+        - dual.shared-remote.reader-fuse-inode-off
+        - dual.shared-remote.reader-fuse-dentry-off
   metadata-single:
     environment_profiles_file: ../../../profiles/topologies/consistency-metadata.yaml
     run: {timeout: 30m, jobs: 2, group_jobs: 2}

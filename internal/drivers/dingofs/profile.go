@@ -43,7 +43,8 @@ func Render(g environment.GroupSpec, c environment.ClientSpec, p RuntimePaths, v
 	if !ok {
 		return Rendered{}, fmt.Errorf("unsupported profile %q", c.Profile)
 	}
-	flags := map[string]string{"cache_store": profile.CacheStore, "enable_cache": fmt.Sprint(profile.EnableCache), "enable_stage": fmt.Sprint(profile.EnableStage), "cache_group": profile.CacheGroup, "vfs_data_writeback": fmt.Sprint(profile.Writeback), "cache_dir": p.CacheDir, "log_dir": p.LogDir, "daemonize": "false"}
+	flags := ProfileFlags(profile)
+	flags["cache_dir"], flags["log_dir"], flags["daemonize"] = p.CacheDir, p.LogDir, "false"
 	pendingPort := c.DummyServerPort == 0 && len(c.PortRange) == 2
 	if pendingPort {
 		flags["vfs_dummy_server_port"] = fmt.Sprint(c.PortRange[0])
@@ -51,6 +52,20 @@ func Render(g environment.GroupSpec, c environment.ClientSpec, p RuntimePaths, v
 	if c.DummyServerPort > 0 {
 		flags["vfs_dummy_server_port"] = fmt.Sprint(c.DummyServerPort)
 	}
+	args := []string{"--conf", p.ConfigPath, "--daemonize=false", "mds://" + g.MDS[0] + "/" + url.PathEscape(g.Filesystem), p.Mount}
+	if c.SubdirSourceRole != "" || c.Subdir != "" {
+		if !posix.SafeName(c.SubdirSourceRole) || !posix.SafeRelativePath(c.Subdir) {
+			return Rendered{}, fmt.Errorf("invalid subdirectory mount")
+		}
+		args = append(args, "--fuse_subdir=/"+c.Subdir)
+	}
+	return Rendered{PortAllocationPending: pendingPort, Binary: g.ClientBinary, Args: args, ConfigPath: p.ConfigPath, Flags: flags, Profile: c.Profile, Version: version}, nil
+}
+
+// ProfileFlags are owned by the selected scenario and cannot be overridden
+// by a one-off development flag.
+func ProfileFlags(profile environment.ProfileSpec) map[string]string {
+	flags := map[string]string{"cache_store": profile.CacheStore, "enable_cache": fmt.Sprint(profile.EnableCache), "enable_stage": fmt.Sprint(profile.EnableStage), "cache_group": profile.CacheGroup, "vfs_data_writeback": fmt.Sprint(profile.Writeback)}
 	if profile.FillGroupCache != nil {
 		// Cache group fill is independently configurable.
 		flags["fill_group_cache"] = fmt.Sprint(*profile.FillGroupCache)
@@ -82,15 +97,9 @@ func Render(g environment.GroupSpec, c environment.ClientSpec, p RuntimePaths, v
 	if profile.InodeAttrTTLS != nil {
 		flags["vfs_meta_inode_attr_ttl_s"] = fmt.Sprint(*profile.InodeAttrTTLS)
 	}
-	args := []string{"--conf", p.ConfigPath, "--daemonize=false", "mds://" + g.MDS[0] + "/" + url.PathEscape(g.Filesystem), p.Mount}
-	if c.SubdirSourceRole != "" || c.Subdir != "" {
-		if !posix.SafeName(c.SubdirSourceRole) || !posix.SafeRelativePath(c.Subdir) {
-			return Rendered{}, fmt.Errorf("invalid subdirectory mount")
-		}
-		args = append(args, "--fuse_subdir=/"+c.Subdir)
-	}
-	return Rendered{PortAllocationPending: pendingPort, Binary: g.ClientBinary, Args: args, ConfigPath: p.ConfigPath, Flags: flags, Profile: c.Profile, Version: version}, nil
+	return flags
 }
+
 func (r Rendered) FlagFile() (string, error) {
 	keys := make([]string, 0, len(r.Flags))
 	for k := range r.Flags {

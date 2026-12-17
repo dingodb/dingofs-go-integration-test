@@ -96,7 +96,7 @@ func SSHCommand(endpoint RemoteEndpoint, entrypoint string) (*exec.Cmd, error) {
 	if endpoint.Helper == "" {
 		endpoint.Helper = "/automatic-helper"
 	}
-	if entrypoint != "--internal-helper" && entrypoint != "--internal-managed" && entrypoint != "--internal-config-file" && entrypoint != "--internal-cache-node" && entrypoint != "--internal-port-lease" && entrypoint != "--internal-regression" {
+	if entrypoint != "--internal-helper" && entrypoint != "--internal-managed" && entrypoint != "--internal-config-file" && entrypoint != "--internal-cache-node" && entrypoint != "--internal-port-lease" && entrypoint != "--internal-environment" && entrypoint != "--internal-regression" {
 		return nil, fmt.Errorf("invalid internal entrypoint")
 	}
 	if !sshTargetPattern.MatchString(endpoint.Host) || !filepath.IsAbs(endpoint.Helper) || filepath.Clean(endpoint.Helper) != endpoint.Helper || !sshBinaryPattern.MatchString(endpoint.Helper) {
@@ -128,6 +128,9 @@ func SSHCommand(endpoint RemoteEndpoint, entrypoint string) (*exec.Cmd, error) {
 		}
 		args[2] = "BatchMode=no"
 		args = append(args, "-o", "PreferredAuthentications=password,keyboard-interactive", "-o", "PubkeyAuthentication=no", "-o", "NumberOfPasswordPrompts=1", "-o", "StrictHostKeyChecking=yes")
+	}
+	if entrypoint == "--internal-environment" {
+		args = append(args, "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3", "-o", "StrictHostKeyChecking=yes")
 	}
 	if entrypoint == "--internal-regression" {
 		args = append(args, "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "-o", "StrictHostKeyChecking=yes")
@@ -353,14 +356,24 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 				if event.Unknown {
 					err = fmt.Errorf("%w: %w", ErrMutationUnknown, err)
 				}
-			case "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir":
+			case "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "rename_nonempty":
 				event.Unknown = true
 			case "rsync_incremental":
 				event.Unknown = f.Pattern == "write"
 			}
 		}
 	}
-	steptrace.AttachEvent(ctx, steptrace.HelperEvent{Actor: s.spec.ActorID, Seq: event.Seq, Op: event.Op, Path: event.Path, NewPath: event.NewPath, Bytes: event.Result.Bytes, Errno: event.Result.Errno, Error: event.Error, Unknown: event.Unknown})
+	detail := steptrace.HelperEvent{Calls: r.Calls, Started: requestStarted.UTC(), Duration: requestCompleted.Sub(requestStarted), Offset: f.Offset, Size: f.Size, InputBytes: len(f.Data), OutputBytes: len(r.Data), Permissions: f.Permissions, XattrFlags: f.XattrFlags, ResponseKnown: knownResponse, Actor: s.spec.ActorID, Seq: event.Seq, Op: event.Op, Path: event.Path, NewPath: event.NewPath, Bytes: event.Result.Bytes, Errno: event.Result.Errno, Error: event.Error, Unknown: event.Unknown}
+	switch f.Op {
+	case "read", "read_direct", "read_held", "write", "write_sync", "write_datasync":
+		detail.Offset = r.Offset
+	}
+	if f.Mutation != nil {
+		detail.Offset = f.Mutation.Offset
+		detail.Size = f.Mutation.Size
+		detail.InputBytes = len(f.Mutation.Data)
+	}
+	steptrace.AttachEvent(ctx, detail)
 	s.events = append(s.events, event)
 	return r, err
 }
@@ -921,6 +934,13 @@ func (s *Supervisor) RenameReplace(ctx context.Context, oldName, newName string)
 	r, err := s.exchange(ctx, frame{header: header{Op: "rename_replace"}, Path: oldName, NewPath: newName})
 	return r.Result, err
 }
+func (s *Supervisor) ProbeExclusive(ctx context.Context, path string) (OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.exchange(ctx, frame{header: header{Op: "probe_exclusive"}, Path: path})
+	return r.Result, err
+}
+
 func (s *Supervisor) Mkdir(ctx context.Context, path string) (OpResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1072,4 +1092,37 @@ func (s *Supervisor) RsyncIncremental(ctx context.Context, action, phase string)
 	defer s.mu.Unlock()
 	r, err := s.exchange(ctx, frame{header: header{Op: "rsync_incremental"}, Pattern: action, Target: phase})
 	return string(r.Data), r.Result, err
+}
+
+func (s *Supervisor) MetadataProbe(ctx context.Context, op, path, target string, inode uint64) (OpResult, error) {
+	switch op {
+	case "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "rename_nonempty":
+	default:
+		return OpResult{}, fmt.Errorf("unknown metadata probe %q", op)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.exchange(ctx, frame{header: header{Op: op}, Path: path, NewPath: target, Metadata: FileMetadata{Inode: inode}})
+	return r.Result, err
+}
+
+func (s *Supervisor) NameLimit(ctx context.Context) (int64, OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.exchange(ctx, frame{header: header{Op: "name_limit"}})
+	return r.Size, r.Result, err
+}
+
+func (s *Supervisor) UnlinkSymlink(ctx context.Context, name string) (OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.exchange(ctx, frame{header: header{Op: "unlink_symlink"}, Path: name})
+	return r.Result, err
+}
+
+func (s *Supervisor) SyncInstanceDir(ctx context.Context) (OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, e := s.exchange(ctx, frame{header: header{Op: "sync_instance_dir"}})
+	return r.Result, e
 }

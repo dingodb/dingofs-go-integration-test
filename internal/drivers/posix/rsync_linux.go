@@ -22,7 +22,7 @@ const rsyncDirectory = "rsync-tree"
 
 // RsyncIncremental invokes only the embedded fixture against a case-owned directory.
 func (r *Root) RsyncIncremental(ctx context.Context, action, phase string) error {
-	if (action != "write" && action != "read") || (phase != "initial" && phase != "incremental" && phase != "dataset" && phase != "archive") {
+	if (action != "write" && action != "read") || (phase != "initial" && phase != "incremental" && phase != "dataset" && phase != "archive" && !(action == "write" && phase == "directory-mtime")) {
 		return fmt.Errorf("invalid rsync operation")
 	}
 	if action == "write" {
@@ -100,6 +100,25 @@ func runRsyncFixture(cmd *exec.Cmd, r *Root, action, phase string) error {
 		return nil
 	}
 	r.unsafeMutation = true
+	if phase == "directory-mtime" {
+		var expected, first int64
+		if _, err := fmt.Sscan(string(output), &expected, &first); err != nil || expected != 1704164645000000000 {
+			return fmt.Errorf("invalid directory time evidence: %q", output)
+		}
+		for _, leaf := range []string{"alpha", "beta"} {
+			name := path.Join(rsyncDirectory, leaf)
+			info, err := r.root.Lstat(name)
+			if err != nil || !info.Mode().IsRegular() {
+				return fmt.Errorf("invalid rsync output %s: %v", name, err)
+			}
+			r.owned[name] = info
+		}
+		r.unsafeMutation = false
+		if expected != first {
+			return RsyncMismatch(fmt.Sprintf("directory mtime in ns: expected %d, first stat %d", expected, first))
+		}
+		return nil
+	}
 	if phase == "dataset" {
 		if err := r.trackRsyncDataset(); err != nil {
 			return err

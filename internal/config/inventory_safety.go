@@ -2,7 +2,9 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"net"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,12 +29,19 @@ func (f *environmentFileDocument) checkIsolation() error {
 	if c == nil {
 		return nil
 	}
+	mounts := make(map[string]attachedMount)
 	for role, a := range c.Attached {
+		mounts["environment."+f.field("attached.clients."+role)] = a
+	}
+	for i, m := range f.devPair {
+		mounts["devtest.attached."+[]string{"writer", "reader"}[i]] = attachedMount{Host: m.Worker, Mount: m.Path}
+	}
+	for _, prefix := range slices.Sorted(maps.Keys(mounts)) {
+		a := mounts[prefix]
 		host := inventoryHost(e.Hosts[a.Host].Address)
-		prefix := "attached.clients." + role
 		check := func(h, root, field string) error {
 			if inventoryHost(e.Hosts[h].Address) == host && pathContains(a.Mount, root) {
-				return f.problem(field, "work root on %s must be outside environment.%s (borrowed mount)", h, f.field(prefix+".mount"))
+				return f.problem(field, "work root on %s must be outside %s.mount (borrowed mount)", h, prefix)
 			}
 			return nil
 		}
@@ -67,7 +76,7 @@ func (f *environmentFileDocument) checkIsolation() error {
 					}
 					if a.CacheMetricsPort > 0 && (inventoryHost(e.Hosts[n.Host].Address) == host || inventoryHost(inventoryCacheIP(n)) == host) {
 						if port := inventoryCachePort(n); port == a.CacheMetricsPort {
-							return f.problem(portKey, "port %d conflicts with environment.%s", port, f.field(prefix+".cache_metrics_port"))
+							return f.problem(portKey, "port %d conflicts with %s.cache_metrics_port", port, prefix)
 						}
 					}
 				}

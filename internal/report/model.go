@@ -60,6 +60,8 @@ type SelectionSource struct {
 }
 
 type CaseResult struct {
+	BusinessDomain                 string                         `json:"business_domain,omitempty"`
+	BusinessModule                 string                         `json:"business_module,omitempty"`
 	ScenarioID                     string                         `json:"scenario_id,omitempty"`
 	Observation                    bool                           `json:"observation,omitempty"`
 	Members                        []MemberState                  `json:"members_before_cleanup,omitempty"`
@@ -236,18 +238,19 @@ type CrossHostAccessEvidence struct {
 	Client2                        *executor.ProcessIdentity `json:"client2,omitempty"`
 }
 type ClientConfigEvidence struct {
-	Version         string               `json:"version,omitempty"`
-	GroupID         string               `json:"group_id"`
-	SessionID       string               `json:"session_id,omitempty"`
-	SlotID          string               `json:"slot_id,omitempty"`
-	Role            string               `json:"role"`
-	Host            string               `json:"host,omitempty"`
-	Status          string               `json:"status"`
-	Reason          string               `json:"reason,omitempty"`
-	BaseConfig      *configfile.Snapshot `json:"base_config,omitempty"`
-	Snapshot        *configfile.Snapshot `json:"snapshot,omitempty"`
-	ConfigOverrides []string             `json:"config_overrides,omitempty"`
-	Planned         json.RawMessage      `json:"planned,omitempty"`
+	Launch          *executor.LaunchProof `json:"launch,omitempty"`
+	Version         string                `json:"version,omitempty"`
+	GroupID         string                `json:"group_id"`
+	SessionID       string                `json:"session_id,omitempty"`
+	SlotID          string                `json:"slot_id,omitempty"`
+	Role            string                `json:"role"`
+	Host            string                `json:"host,omitempty"`
+	Status          string                `json:"status"`
+	Reason          string                `json:"reason,omitempty"`
+	BaseConfig      *configfile.Snapshot  `json:"base_config,omitempty"`
+	Snapshot        *configfile.Snapshot  `json:"snapshot,omitempty"`
+	ConfigOverrides []string              `json:"config_overrides,omitempty"`
+	Planned         json.RawMessage       `json:"planned,omitempty"`
 }
 type ProfileExclusion struct {
 	Required bool              `json:"required,omitempty"`
@@ -257,13 +260,38 @@ type ProfileExclusion struct {
 }
 
 type SuiteFilters struct {
+	BusinessCases      []string          `json:"business_cases,omitempty"`
 	Case               string            `json:"case,omitempty"`
 	Tag                string            `json:"tag,omitempty"`
 	EnvironmentProfile string            `json:"environment_profile,omitempty"`
 	ClientProfiles     map[string]string `json:"client_profiles,omitempty"`
 }
 
+type MountEndpoint struct {
+	Host  string `json:"host"`
+	Mount string `json:"mount"`
+}
+
+type MountPair struct {
+	Writer         MountEndpoint `json:"writer"`
+	Reader         MountEndpoint `json:"reader"`
+	ExpectedSource string        `json:"expected_source,omitempty"`
+}
+
+func (p MountPair) Summary() string {
+	topology := "跨机双客户端"
+	if p.Writer.Host == p.Reader.Host {
+		topology = "单机双客户端"
+	}
+	s := "已有挂载 · " + topology + " · 写端 " + p.Writer.Host + " " + p.Writer.Mount + " → 读端 " + p.Reader.Host + " " + p.Reader.Mount
+	if p.ExpectedSource != "" {
+		s += " · 预期挂载源 " + p.ExpectedSource
+	}
+	return s
+}
+
 type Report struct {
+	MountPair *MountPair `json:"mount_pair,omitempty"`
 	RunInfo
 	ReplayPlan        []string                      `json:"replay_plan_args,omitempty"`
 	ConfigFiles       []ArchivedFile                `json:"config_files,omitempty"`

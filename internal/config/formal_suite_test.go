@@ -19,7 +19,7 @@ func migratedSuitePath(path string) string {
 	if strings.Contains(path, "/suites/40-") {
 		return strings.Replace(path, "/suites/40-", "/suites/managed/", 1)
 	}
-	return strings.Replace(path, "/suites/16-tikv.yaml", "/suites/attached/16-tikv.yaml", 1)
+	return strings.Replace(path, "/suites/16-tikv.yaml", "/suites/attached/filesystem.yaml", 1)
 }
 func formalTestEnvironment(path string) string {
 	if !strings.Contains(filepath.ToSlash(path), "/configs/suites/") {
@@ -41,7 +41,7 @@ func relocatedCacheGroupPath(path, group string) string {
 }
 
 func loadHistoricalSelection(path, suite string, groups []string) (environment.Config, error) {
-	if !strings.HasSuffix(path, "/consistency.yaml") && !strings.HasSuffix(path, "/recovery.yaml") && !strings.HasSuffix(path, "/attached/16-tikv.yaml") {
+	if !strings.HasSuffix(path, "/consistency.yaml") && !strings.HasSuffix(path, "/recovery.yaml") && !strings.HasSuffix(path, "/attached/filesystem.yaml") {
 		return loadFormalSuite(path, suite)
 	}
 	var out environment.Config
@@ -70,7 +70,7 @@ func TestFormalSuitesRequireExplicitEnvironment(t *testing.T) {
 	}
 	// New files join the validation loop without replacing a reviewed suite.
 	for _, name := range []string{
-		"attached/16-tikv.yaml", "managed/cluster-specific/16-tikv.yaml",
+		"attached/filesystem.yaml", "managed/cluster-specific/16-tikv.yaml",
 		"managed/distributed-cache/capacity.yaml", "managed/distributed-cache/integration.yaml",
 		"managed/distributed-cache/member.yaml", "managed/client/cache.yaml",
 		"managed/client/consistency.yaml", "managed/filesystem/management.yaml",

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/drivers/posix"
+	"dingofs-test/internal/steptrace"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,6 +33,7 @@ type OpResult struct {
 	Errno int
 }
 type FileMetadata struct {
+	UID, GID        uint32
 	Size            int64
 	Inode           uint64
 	Nlink           uint64
@@ -48,7 +50,9 @@ type ProcessIdentity struct {
 	Groups []int  `json:"groups,omitempty"`
 }
 type StartSpec struct {
-	WaitForMountRoot                                                    bool `json:",omitempty"`
+	MetadataCase                                                        string `json:",omitempty"`
+	RequireWritable                                                     bool   `json:",omitempty"`
+	WaitForMountRoot                                                    bool   `json:",omitempty"`
 	ExpectedMountID                                                     uint64
 	ExpectedIdentity                                                    *Identity
 	RunID, SessionID, InstanceID, ActorID, Mount, OutputDir, TestSubdir string
@@ -70,6 +74,7 @@ type header struct {
 	Op                                           string
 }
 type frame struct {
+	Calls []steptrace.FileCall `json:"file_calls,omitempty"`
 	header
 	Mutation            *FileMutation    `json:"mutation,omitempty"`
 	Manifest            *ManifestSummary `json:"manifest,omitempty"`

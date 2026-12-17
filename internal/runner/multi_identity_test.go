@@ -14,6 +14,9 @@ func TestMultiMountSetChecksReaderAgainstReader(t *testing.T) {
 	reader := writer
 	reader.MountID = 2
 	reader.Device = "0:2"
+	if err := validateMountSet(map[string]executor.Identity{"client1": writer, "client2": reader}, true); err == nil {
+		t.Fatal("same host accepted for cross-host test")
+	}
 	other := writer
 	other.HostID = "b"
 	identities := map[string]executor.Identity{"client1": writer, "client2": reader, "client3": other}

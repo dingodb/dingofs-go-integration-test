@@ -61,6 +61,8 @@ func casesList(args []string, stdout, stderr io.Writer) int {
 	}
 	f := flag.NewFlagSet("cases list", flag.ContinueOnError)
 	f.SetOutput(stderr)
+	var business businessFlags
+	business.bind(f)
 	var tag, category, level, format string
 	f.StringVar(&tag, "tag", "", "filter by tag")
 	f.StringVar(&category, "category", "", "filter by category")
@@ -72,9 +74,17 @@ func casesList(args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
+	ids, err := business.ids()
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
 	definitions := cases.Definitions()
 	filtered := definitions[:0]
 	for _, definition := range definitions {
+		if len(ids) > 0 && !hasValue(ids, definition.ID) {
+			continue
+		}
 		if tag != "" && !hasValue(cases.QueryTags(definition), tag) || category != "" && definition.Category != category || level != "" && definition.RunLevel != level {
 			continue
 		}

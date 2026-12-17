@@ -61,13 +61,13 @@ func TestFullPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	counts := checkPlanSources(t, p)
-	if p.Unique != len(cases.Definitions()) || p.Unique < 136 || p.Tasks < 274 || p.Pairs < 250 || len(p.Batches) < 33 {
+	if p.Unique != len(cases.Definitions()) || p.Unique < 143 || p.Tasks < 286 || p.Pairs < 262 || len(p.Batches) < 34 {
 		t.Fatalf("full plan shrank: %d cases, %d tasks, %d pairs, %d batches", p.Unique, p.Tasks, p.Pairs, len(p.Batches))
 	}
-	if p.Scenarios < 250 || p.Assertions < 242 || p.Observations != 8 || p.Unsupported != 7 {
+	if p.Scenarios < 262 || p.Assertions < 254 || p.Observations != 8 || p.Unsupported != 7 {
 		t.Fatal("wrong full scenario counts", p.Scenarios, p.Assertions, p.Observations, p.Unsupported)
 	}
-	// Retain the reviewed coverage of 229 single, 18 double and 3 triple
+	// Retain the reviewed coverage of 241 single, 18 double and 3 triple
 	// sources. A new suite may add a source to an existing scenario.
 	var multi, triple int
 	for _, n := range counts {

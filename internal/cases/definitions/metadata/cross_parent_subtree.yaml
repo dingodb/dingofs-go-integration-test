@@ -1,0 +1,21 @@
+version: 2
+id: meta.cross_parent_subtree
+name: 跨父目录移动子树的冷热视图
+description: 创建双父目录和两层子树，第二端预读源树、空目标目录及目标负项。跨父目录移动子树，窗口结束后分别在热端、冷端核对双父目录和后代。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: warm
+  operation: 预热源树与负目录项
+  description: 创建双父目录和两层子树，第二端预读源树、空目标目录及目标负项。
+  checks:
+  - id: warm
+    expect: 原路径和内容正确且目标不存在。
+- id: publish
+  operation: 移动非空子树并核对冷热视图
+  description: 跨父目录移动子树，窗口结束后分别在热端、冷端核对双父目录和后代。
+  checks:
+  - id: hot
+    expect: 热端集合、身份、内容及旧路径失效正确。
+  - id: cold
+    expect: 冷端集合、身份、内容及旧路径失效正确。

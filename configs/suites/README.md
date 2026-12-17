@@ -7,6 +7,22 @@
 
 通用 Managed 场景按测试目标选取，可配对满足其资源要求的环境。按目标查[选择指南](../../docs/suite-selection.md)，按资源、权限和 Run 查[自动生成的入口索引](../../docs/generated/suite-index.md)。[历史配置与恢复方法](.archive/README.md)
 
+开发自测与集成入口共用[已有挂载](attached/filesystem.yaml)和[同机受控客户端](managed/client/same-host.yaml)。借用挂载按角色数筛选已有用例，保留自己的权限和目录。正式跨机验收继续使用 `cross-client` 的目录与权限约束。同机套件的 `full` 仅覆盖同机客户端，发布验收仍使用 [正式全量矩阵](../runs/full.yaml)。
+
+## 按业务模块找入口
+
+[模块导航](../../docs/generated/module-index.html)展示 40 环境 Full 场景及其判定类别。[完整索引](../../docs/generated/module-index.md)覆盖所有正式 Suite，包括已有挂载、16 环境、历史回归子集及未加入 Full 的配置。用例只有一个业务主归属，可以参与多个套件。
+
+```bash
+./bin/dingofs-test-runner suites find --module namespace
+./bin/dingofs-test-runner suites find --domain cache --format json
+./bin/dingofs-test-runner suites find --case cache.remote_read
+```
+
+`suites find --domain` 查询五个业务域，`suites list --domain` 沿用物理目录和历史文件名筛选。按模块运行取默认样本。完整入口包含额外的授权场景，查询不启动进程或授予权限。
+
+优先用 `coverage_rules` 维护共用配置的用例集合，用 `case_profiles` 维护每个用例不同的稀疏组合。通用组合放入 [topologies](../profiles/topologies/)，同名拓扑须具有相同的角色和配置。修改后按[生成流程](../../docs/dev-selftest-design/README.md#如何维护与复核)复核。
+
 ## 目录约定
 
 Managed 入口使用 `managed/<功能域>/<验证目标>.yaml`，文件内用 Suite 名选择范围。按[功能域和路径对照](managed/README.md)查找对应文件。`attached/` 继续直接存放已有挂载配置。正式清单只扫描模式目录及其下一级目录，隐藏文件和归档目录不参与统计。
@@ -19,6 +35,40 @@ Managed 入口使用 `managed/<功能域>/<验证目标>.yaml`，文件内用 Su
 - 修改步骤和通过条件时改 [Case](../../internal/cases/README.md)。新增 Case 优先加入同覆盖范围的规则。只改参数或角色组合时改[客户端预设和拓扑](../profiles/README.md)。机器、端口、路径归[环境](../environments/README.md)。
 - 常规基线用 `integration`。只有需要独立授权、生命周期、节点路由、诊断判定、超时预算或长期复用子集时才新增 Suite，并在入口旁说明理由。稳定的快速检查和历史失败子集分别用 `smoke`、`regression`。临时定位用筛选，跨领域选取和执行顺序归 [Run](../runs/README.md)。
 - 修改共享矩阵时复核所有 `profiles: all` 引用方。用 [`plan diff`](../../docs/scenario-analysis.md#对比两份离线计划) 对比受影响入口。提交前运行 `go run ./cmd/dingofs-test-runner-suite-doc` 更新两份清单，`python3 tools/check_regression_quality.py` 检查清单、子集和发布范围。
+
+## 按 Case 维护固定配对
+
+v4 Suite 可以用 `case_profiles` 按 Case ID 列出必测的环境 Profile。[发布与一致性](managed/filesystem/publication.yaml)和[缓存一致性](managed/client/consistency.yaml)已有实例。给已有用例增加组合时，在对应列表追加名称即可。Case 的步骤和检查保持原样。
+
+```yaml
+suites:
+  integration:
+    case_profiles:
+      data.overwrite_visibility:
+        - dual.no-cache.stage-on
+        - dual.local-read.stage-off
+        - dual.writer-no-cache.reader-shared-remote
+      data.truncate_visibility: [dual.no-cache.stage-on]
+```
+
+每个 ID 只写一次，值为非空、不重复的组合名列表。Runner 按首次出现的 Profile 排序，组内按 Case 声明顺序执行调度，保留 `profile_order`、独立会话及资源互斥规则。每对都计入严格覆盖检查。单个 Suite 只能选一种写法。多条用例共用同一组条件、按标签选择或自动扩展 `profiles: all` 时，用 `coverage_rules`。
+
+### 核对覆盖矩阵
+
+[core-matrix](managed/client/core-matrix.yaml) 用一条共享规则为覆盖写、截断、立即删建、改名和 fsync 各选 5 个双端组合，另加 1 个非对称覆盖写。需要两台受管客户端主机及已有 shared 组。该专项独立运行，未加入 full 或 release。只验证原用例的文件语义，缓存命中和重放有独立专项。
+
+```bash
+go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
+./bin/dingofs-test-runner plan --summary --strict-coverage \
+  --config configs/suites/managed/client/core-matrix.yaml --suite core-matrix \
+  --environment configs/environments/40-dingostore.yaml
+./bin/dingofs-test-runner suites find --case data.overwrite_visibility
+python3 tools/check_regression_quality.py
+```
+
+[Case × Profile 表](../../docs/generated/case-profile-matrix.csv)按 40 环境的离线计划生成。每行一个 Case，列名为环境 Profile。单元格记录 core-matrix 和 full 的选择来源，full 再标出必测、观察或能力缺口。空白只表示两份计划均未选择。按名称汇总的计划表不能证明运行通过或实际缓存命中。
+
+检查脚本拒绝核心配对缺失、重复和不适用。评审新增配对后用 `python3 tools/check_regression_quality.py --write-case-matrix` 刷新表格。正式 Suite 改动后先用 `go run -buildvcs=false ./cmd/dingofs-test-runner-suite-doc` 重建索引。迁移配置会改变输入摘要，历史失败复测及续跑请保留原配置和原 Runner。
 
 ## 按 Profile 生成任务
 
@@ -97,7 +147,7 @@ coverage_rules:
 
 | 模式 | Suite 文件 | 环境文件 | 在 `--suite integration` 中筛选 |
 | --- | --- | --- | --- |
-| Attached | [attached/16-tikv.yaml](attached/16-tikv.yaml) | [16-tikv.yaml](../environments/16-tikv.yaml) | `--environment-profile single-client` 选 6 项，`--environment-profile cross-client` 选 52 项 |
+| Attached | [attached/filesystem.yaml](attached/filesystem.yaml) | [16-tikv.yaml](../environments/16-tikv.yaml) | `--environment-profile single-client` 选 6 项，`--environment-profile cross-client` 选 52 项 |
 | Managed | [managed/cluster-specific/16-tikv.yaml](managed/cluster-specific/16-tikv.yaml) | [16-tikv.yaml](../environments/16-tikv.yaml) | `--environment-profile three-clients` 选三端验证，`--environment-profile cache-members` 选缓存成员操作 |
 
 两种模式都保留 `smoke` 和 `integration`。直接运行用 `--config` 和 `--environment` 指定同一行的两个文件。连跑两种模式时使用 [16 TiKV 回归清单](../runs/16-tikv-regression.yaml)。筛选后的计划只代表所选范围。
@@ -158,7 +208,7 @@ coverage_rules:
 ```bash
 ./bin/dingofs-test-runner validate --config configs/suites/managed/client/consistency.yaml --environment configs/environments/40-dingostore.yaml
 ./bin/dingofs-test-runner plan --config configs/suites/managed/client/consistency.yaml --environment configs/environments/40-dingostore.yaml --suite smoke
-./bin/dingofs-test-runner validate --config configs/suites/attached/16-tikv.yaml --environment configs/environments/16-tikv.yaml
+./bin/dingofs-test-runner validate --config configs/suites/attached/filesystem.yaml --environment configs/environments/16-tikv.yaml
 ```
 
 `--environment` 的相对路径基于命令执行目录；`profile_files` 的相对路径基于 Suite 文件所在目录。覆盖清单生成器使用仓库内代表环境离线展开配置，仅用于文档，不提供执行时的默认环境。历史验收记录和输入快照保留原路径。
