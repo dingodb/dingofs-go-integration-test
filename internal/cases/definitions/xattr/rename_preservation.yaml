@@ -1,5 +1,6 @@
 version: 2
 id: xattr.rename_preservation
+features: [xattr, rename]
 name: rename 保留 xattr
 description: 写端给文件设置 user 属性并在同一目录改名。改名完成满 10 秒后，读端通过新名称验证文件身份和属性值。
 category: metadata-consistency

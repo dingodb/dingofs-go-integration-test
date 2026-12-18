@@ -1,5 +1,6 @@
 version: 2
 id: cache.remote_writeback_read
+features: [writeback, remote-cache]
 name: 仅远程缓存 writeback 连续读取
 description: 写入远程 stage 且不使用本地 stage/cache，两次直接读取均经远程缓存组。
 category: cache

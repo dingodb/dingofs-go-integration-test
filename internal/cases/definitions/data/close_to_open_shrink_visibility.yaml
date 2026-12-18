@@ -1,5 +1,6 @@
 version: 2
 id: data.close_to_open_shrink_visibility
+features: [truncate, close-to-open]
 name: 缩小文件后重新打开的跨客户端可见性
 description: 在同一路径上先写入基线，再分别以关闭、fsync 后关闭的方式发布两次缩小文件操作的结果。读端在每次关闭成功后满 10 秒时重新打开文件，核对该版本。
 category: data-consistency

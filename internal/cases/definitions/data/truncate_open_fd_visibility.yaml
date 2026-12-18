@@ -1,5 +1,6 @@
 version: 2
 id: data.truncate_open_fd_visibility
+features: [open-fd, truncate]
 name: truncate 对打开句柄可见
 description: 写端截断文件后，允许读端在 10 秒内收敛。在 truncate 成功返回后的 10 秒边界，通过截断前已打开的句柄核验内容和文件大小。
 category: data-consistency

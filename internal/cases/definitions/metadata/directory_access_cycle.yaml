@@ -1,5 +1,6 @@
 version: 2
 id: metadata.directory_access_cycle
+features: [permission]
 name: 非属主目录访问撤销与恢复
 description: 在0755目录中放置0644文件，核对读端身份、目录及文件内容。目录改为0700，等待一致性窗口后重新列目录并打开原文件。目录改回0755，读端重新列目录并查询和读取原对象。
 category: metadata-consistency

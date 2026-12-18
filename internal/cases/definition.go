@@ -8,20 +8,22 @@ import (
 )
 
 type CaseDefinition struct {
-	FreshClientSession bool              `yaml:"fresh_client_session,omitempty" json:"fresh_client_session,omitempty"`
-	SourcePath         string            `yaml:"-" json:"-"`
-	Version            int               `yaml:"version" json:"version"`
-	ID                 string            `yaml:"id" json:"id"`
-	Name               string            `yaml:"name" json:"name"`
-	Description        string            `yaml:"description" json:"description"`
-	Category           string            `yaml:"category" json:"category"`
-	RunLevel           string            `yaml:"run_level" json:"run_level"`
-	CacheLayers        []string          `yaml:"cache_layers,omitempty" json:"cache_layers,omitempty"`
-	Tags               []string          `yaml:"tags,omitempty" json:"tags,omitempty"`
-	Design             map[string]string `yaml:"design,omitempty" json:"design,omitempty"`
-	Parameters         map[string]string `yaml:"parameters,omitempty" json:"parameters,omitempty"`
-	Steps              []StepDefinition  `yaml:"steps" json:"steps"`
-	Limitations        []string          `yaml:"limitations,omitempty" json:"limitations,omitempty"`
+	FreshClientSession     bool              `yaml:"fresh_client_session,omitempty" json:"fresh_client_session,omitempty"`
+	SourcePath             string            `yaml:"-" json:"-"`
+	Version                int               `yaml:"version" json:"version"`
+	ID                     string            `yaml:"id" json:"id"`
+	Name                   string            `yaml:"name" json:"name"`
+	Description            string            `yaml:"description" json:"description"`
+	Category               string            `yaml:"category" json:"category"`
+	RunLevel               string            `yaml:"run_level" json:"run_level"`
+	CacheLayers            []string          `yaml:"cache_layers,omitempty" json:"cache_layers,omitempty"`
+	Features               []string          `yaml:"features,omitempty" json:"features,omitempty"`
+	FeatureExceptionReason string            `yaml:"feature_exception_reason,omitempty" json:"feature_exception_reason,omitempty"`
+	Tags                   []string          `yaml:"tags,omitempty" json:"tags,omitempty"`
+	Design                 map[string]string `yaml:"design,omitempty" json:"design,omitempty"`
+	Parameters             map[string]string `yaml:"parameters,omitempty" json:"parameters,omitempty"`
+	Steps                  []StepDefinition  `yaml:"steps" json:"steps"`
+	Limitations            []string          `yaml:"limitations,omitempty" json:"limitations,omitempty"`
 }
 
 type StepDefinition struct {

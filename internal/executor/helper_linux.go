@@ -553,6 +553,12 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				if errors.As(e, &mismatch) {
 					r.Data, e = []byte(mismatch), nil
 				}
+			case "manifest_write":
+				if root == nil || file != nil || held != nil || spec.JoinExisting || spec.OperationViewRoot || !validManifestBatch(f.Path, f.Offset, f.Size) {
+					return fmt.Errorf("invalid manifest write")
+				}
+				r.Result.Bytes, e = writeManifestBatch(ctx, root, f)
+				record("writeManifestBatch", -1, e).Value = fmt.Sprintf("start=%d count=%d", f.Offset, f.Size)
 			case "build_manifest":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid manifest state")

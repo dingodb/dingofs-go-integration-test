@@ -30,20 +30,20 @@ func TestV3RejectsMixedOrUnsafeInventory(t *testing.T) {
 		{"mode", "attached", "mode"},
 		{"managed.lifecycle.cleanup_timeout", "5m", "cleanup_timeout"},
 		{"managed.port_range", []float64{1001.5, 3000}, "integer"},
-		{"managed.port_range", []int{2000, 1000}, "managed.port_range"},
+		{"managed.port_range", []int{2000, 1000}, "integration.client.port_range"},
 		{"managed.port_range", []int{minio16Port, minio16Port}, "available"},
 		{"cleanup_timeout", "5s!", "cleanup_timeout"},
 		{"attached.expected_mount", nil, "attached.expected_mount"},
 		{"attached.clients.client1.mount", "../borrowed", "attached.clients.client1.mount (line "},
 		{"attached.clients.client1.host", "missing", "attached.clients.client1.host"},
-		{"managed.hosts", []string{}, "managed.hosts"},
+		{"managed.hosts", []string{}, "integration.client.hosts"},
 		{"minio.s3.s3_endpoint", "http://user:unwanted@store", "minio.s3.s3_endpoint"},
 		{"minio.s3.s3_bucketname", "", "minio.s3.s3_bucketname"},
 		{"minio.s3.credentials_file", nil, "minio.s3"},
 		{"minio.s3.s3_ak", "unwanted", "conflicts"},
 		{"managed.work_root", minio16Mount + "/client", "attached.clients.client1.mount"},
 		{"hosts.node16.work_root", minio16Mount, "hosts.node16.work_root"},
-		{jointRoot, minio16Mount + "/cache", jointRoot},
+		{jointRoot, minio16Mount + "/cache", "integration.cache.isolated.existing.joint.nodes.remote-only-slot"},
 		{"remote_cache.isolated.ports.joint", []int{minio16Port}, "attached.clients.client1.cache_metrics_port"},
 	} {
 		t.Run(tt.key, func(t *testing.T) {
@@ -68,7 +68,7 @@ func TestV3SameHostAliasesAndPathBoundary(t *testing.T) {
 
 func TestV3SelectionNeverChangesMode(t *testing.T) {
 	for _, tt := range []struct{ remove, keep, missing, want string }{
-		{"managed", attached16Suite, managed16Suite, "managed.hosts"},
+		{"managed", attached16Suite, managed16Suite, "integration.client.hosts"},
 		{"attached", managed16Suite, attached16Suite, "attached.clients."},
 	} {
 		path := modifiedInventory(t, shared16, map[string]any{tt.remove: nil, "cleanup_timeout": "4m"})

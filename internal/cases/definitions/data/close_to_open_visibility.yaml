@@ -1,5 +1,6 @@
 version: 2
 id: data.close_to_open_visibility
+features: [close-to-open]
 name: fsync 并关闭文件后的跨客户端可见性
 description: 写端写入文件并执行 fsync，关闭成功后开始计时。独立读端在 10 秒边界核验完整内容、文件大小和 mtime。
 category: data-consistency

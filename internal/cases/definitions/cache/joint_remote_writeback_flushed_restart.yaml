@@ -1,5 +1,6 @@
 version: 2
 id: cache.joint_remote_writeback_flushed_restart
+features: [writeback, writeback-recovery]
 name: 远端写回上传后重启与持久性
 description: 确认上传完成后中断独占成员，验证重启后的上传状态与新挂载读取。
 category: cache

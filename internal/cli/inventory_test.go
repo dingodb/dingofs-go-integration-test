@@ -70,7 +70,7 @@ func TestInventoryDiffAndPlanExposeChangesWithoutCredentials(t *testing.T) {
 	}
 	env := doc["environment"].(map[string]any)
 	env["hosts"].(map[string]any)["node40"].(map[string]any)["ssh_password_file"] = secret
-	hosts := env["managed"].(map[string]any)["hosts"].([]any)
+	hosts := env["integration"].(map[string]any)["client"].(map[string]any)["hosts"].([]any)
 	hosts[0], hosts[1] = hosts[1], hosts[0]
 	b, err = yaml.Marshal(doc)
 	if err != nil {
@@ -88,7 +88,7 @@ func TestInventoryDiffAndPlanExposeChangesWithoutCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	diff := runInventoryCLI(t, true, "environment", "diff", "--environment", input, "--other", path)
-	if !strings.Contains(diff, "managed.hosts[0]") || !strings.Contains(diff, "ssh_password_file") {
+	if !strings.Contains(diff, "integration.client.hosts[0]") || !strings.Contains(diff, "ssh_password_file") {
 		t.Fatal(diff)
 	}
 	base := []string{"plan", "--config", "../../configs/suites/managed/client/consistency.yaml", "--suite", "smoke", "--environment", path}
@@ -168,7 +168,7 @@ func TestInventoryRunTemplates(t *testing.T) {
 		expected []string
 	}{
 		{"smoke", []string{"borrowed:", "members: [\"192.0.2.20:50020\"", "node2"}},
-		{"16-tikv-regression", []string{"attached:", "\n  managed:", "\n    isolated:", "members: [51381, 51382, 51383]", "joint: [51384]"}},
+		{"16-tikv-regression", []string{"attached:", "\n    client:", "\n      isolated:", "members: [51381, 51382, 51383]", "joint: [51384]"}},
 		{"cluster40-capacity", []string{"capacity: [51381]", "workers:", "node40"}},
 		{"full", []string{"members: [51381, 51382, 51383]", "joint: [51384]", "capacity: [51385]", "workers:", "borrowed:"}},
 		{"release", []string{"capacity: [51385]", "borrowed:", "workers:"}},
@@ -205,7 +205,7 @@ func TestInventoryRunMissingResources(t *testing.T) {
 	runInventoryCLI(t, true, "environment", "init", "--mode", "cache", "--id", "lab", "--output", out)
 	args := []string{"environment", "inspect", "--environment", out, "--run-file", runs + "full.yaml"}
 	summary := runInventoryCLI(t, true, append(args, "--summary")...)
-	for _, msg := range []string{"remote_cache.isolated.ports.capacity", "remote_cache.isolated.ports.joint", "workers.node40", "shared", "动态客户端需要 3 台主机"} {
+	for _, msg := range []string{"integration.cache.isolated.ports.capacity", "integration.cache.isolated.ports.joint", "workers.node40", "shared", "动态客户端需要 3 台主机"} {
 		if !strings.Contains(summary, msg) {
 			t.Error(msg, summary)
 		}

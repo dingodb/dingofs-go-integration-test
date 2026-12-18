@@ -1,5 +1,6 @@
 version: 2
 id: metadata.readdir_stat_manifest_consistency
+features: [readdir]
 name: readdir stat manifest 一致性
 description: 写端创建 alpha、beta、gamma 三个文件。10 秒边界，读端列出的名称须与预设集合一致，逐项 stat 返回的 inode 须非零且互不相同，随后分别按创建时的预期核验两端清单，再比较整份清单摘要。
 category: metadata-consistency

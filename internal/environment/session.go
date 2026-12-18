@@ -96,43 +96,7 @@ func (m *Manager) Prepare(ctx context.Context, g GroupSpec, d Driver) (*Session,
 	}
 	m.mu.Unlock()
 	s := &Session{manager: m, scopes: scopes, spec: g, driver: d, state: "Preparing"}
-	var failure error
-	for _, c := range g.Clients {
-		if c.SubdirSourceRole != "" {
-			if failure = s.record("deferred", Resource{Role: c.Role}); failure != nil {
-				break
-			}
-			continue
-		}
-		if failure = ctx.Err(); failure != nil {
-			break
-		}
-		if failure = s.record("launch-intent", Resource{Role: c.Role, Path: c.Mount}); failure != nil {
-			break
-		}
-		r, err := d.Start(ctx, g, c)
-		if r.ID != "" {
-			s.resources = append(s.resources, r)
-			err = errors.Join(err, s.record("started", r))
-		}
-		if err != nil {
-			failure = err
-			break
-		}
-		if r.ID == "" {
-			failure = fmt.Errorf("driver omitted resource identity")
-			break
-		}
-		ready, err := d.Ready(ctx, r)
-		if ready.ID != "" {
-			s.resources[len(s.resources)-1] = ready
-			err = errors.Join(err, s.recordError("ready", ready, err))
-		}
-		if err != nil {
-			failure = err
-			break
-		}
-	}
+	failure := s.prepareClients(ctx)
 	if failure != nil {
 		var residual *executor.ResidualError
 		if errors.As(failure, &residual) {
@@ -144,6 +108,87 @@ func (m *Manager) Prepare(ctx context.Context, g GroupSpec, d Driver) (*Session,
 	}
 	s.state = "Ready"
 	return s, nil
+}
+
+// Only drivers with independent, concurrency-safe remote controllers opt in.
+// Runtime ports are already leased and handed off before Prepare is called.
+func (s *Session) parallelClients() bool {
+	d, ok := s.driver.(interface{ ParallelRemoteStart() bool })
+	if !ok || !d.ParallelRemoteStart() || s.spec.Mode != "managed" || len(s.spec.Clients) < 2 {
+		return false
+	}
+	hosts := map[string]bool{}
+	for _, c := range s.spec.Clients {
+		_, host, _ := strings.Cut(c.Host, "@")
+		if host == "" {
+			host = c.Host
+		}
+		if host == "" || hosts[host] || len(c.PortRange) != 2 || c.DummyServerPort == 0 || c.SubdirSourceRole != "" || c.Subdir != "" {
+			return false
+		}
+		hosts[host] = true
+	}
+	return true
+}
+
+func (s *Session) prepareClients(ctx context.Context) error {
+	clients := s.spec.Clients
+	resources := make([]Resource, len(clients))
+	failures := make([]error, len(clients))
+	parallel := s.parallelClients()
+	var wg sync.WaitGroup
+	for i, c := range clients {
+		if parallel {
+			wg.Add(1)
+			go func() { defer wg.Done(); resources[i], failures[i] = s.prepareClient(ctx, c) }()
+		} else {
+			resources[i], failures[i] = s.prepareClient(ctx, c)
+			if failures[i] != nil {
+				break
+			}
+		}
+	}
+	// Drain even on failure. Cancelling an in-flight launch can lose its PID.
+	wg.Wait()
+	for _, r := range resources {
+		if r.ID != "" {
+			s.resources = append(s.resources, r)
+		}
+	}
+	return errors.Join(failures...)
+}
+
+func (s *Session) prepareClient(ctx context.Context, c ClientSpec) (Resource, error) {
+	record := func(action string, r Resource, err error) error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.recordError(action, r, err)
+	}
+	if c.SubdirSourceRole != "" {
+		return Resource{}, record("deferred", Resource{Role: c.Role}, nil)
+	}
+	if err := ctx.Err(); err != nil {
+		return Resource{}, err
+	}
+	if err := record("launch-intent", Resource{Role: c.Role, Path: c.Mount}, nil); err != nil {
+		return Resource{}, err
+	}
+	r, err := s.driver.Start(ctx, s.spec, c)
+	if r.ID != "" {
+		err = errors.Join(err, record("started", r, nil))
+	}
+	if err != nil {
+		return r, err
+	}
+	if r.ID == "" {
+		return r, fmt.Errorf("driver omitted resource identity")
+	}
+	ready, err := s.driver.Ready(ctx, r)
+	if ready.ID != "" {
+		r = ready
+		err = errors.Join(err, record("ready", ready, err))
+	}
+	return r, err
 }
 
 // StartDeferredRole starts one managed subdirectory client for the current

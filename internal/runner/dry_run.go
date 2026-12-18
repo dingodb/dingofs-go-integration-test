@@ -68,6 +68,7 @@ func (s *DryRunSummary) CountSelected(items []PlanItem) {
 }
 
 func fillDryRun(ctx context.Context, cfg environment.Config, describe bool, result *PlanReport) error {
+	parallel := parallelJointBatch(cfg)
 	totals := &DryRunSummary{InapplicableReasons: map[string]int{}}
 	result.DryRun = totals
 	result.ResourcePreview = newResourcePreview(cfg)
@@ -135,7 +136,7 @@ func fillDryRun(ctx context.Context, cfg environment.Config, describe bool, resu
 			problems = append(problems, problem)
 		}
 		if batch.SelectedTasks > 0 {
-			result.ResourcePreview.add(cfg, g)
+			result.ResourcePreview.add(cfg, g, parallel)
 			totals.Batches++
 			totals.EstimatedInitializations++
 			if g.Mode == "managed" {

@@ -1,5 +1,6 @@
 version: 2
 id: meta.warm_exclusive_create
+features: [dentry-cache]
 name: 负目录项预热后排他创建
 description: 双端预查同一缺失路径，随后使用不同载荷排他创建。只允许一端写满，另一端返回EEXIST且零字节。
 category: metadata-consistency

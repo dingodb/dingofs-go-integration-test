@@ -1,5 +1,6 @@
 version: 2
 id: meta.parallel_rename
+features: [rename]
 name: 同目录双端并发改名
 description: 两端各自创建独立文件，并发改到各自的新名称。所有改名成功，源名消失，目标保留原身份。
 category: metadata-consistency

@@ -1,5 +1,6 @@
 version: 2
 id: meta.replace_open_snapshot
+features: [rename, open-fd]
 name: 覆盖改名期间读取完整版本
 description: 准备八个目标和对应替换文件，第二端在基线窗口后预读所有旧版本。逐组同时发起覆盖改名和新开读取，对每次读取独立校验。终态窗口后两端检查目标集合、替换文件的inode和内容。
 category: metadata-consistency

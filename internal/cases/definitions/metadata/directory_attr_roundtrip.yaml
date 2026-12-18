@@ -1,5 +1,6 @@
 version: 2
 id: metadata.directory_attr_roundtrip
+features: [permission]
 name: 跨客户端目录权限与 inode
 description: client1 将目录权限改为 0750。10 秒后，client2 应看到原目录的 inode 和新权限。
 category: metadata-consistency

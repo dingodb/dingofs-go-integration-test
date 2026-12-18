@@ -1,5 +1,6 @@
 version: 2
 id: data.close_to_open_overwrite_visibility
+features: [overwrite, close-to-open]
 name: 预热后 close 与 fsync+close 覆盖写一致性
 description: 写端在同一路径依次发布 v1、v2 和 v3。每次关闭成功后分别计时，读端在各自的 10 秒边界先完整读取，再执行 stat。每个版本核验通过后才进入下一阶段。
 category: data-consistency

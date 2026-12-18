@@ -1,5 +1,6 @@
 version: 2
 id: cache.refresh_writeback_replace
+features: [writeback, cache-refresh]
 name: 本地写回改名覆盖后双端验证
 description: 第一端写入后等待一致性窗口，第二端直接读取两次。写入独立临时文件并原子覆盖目标。再次等待并直接读取两次。两代均要求首次对象存储回源，复读本地磁盘命中。
 category: cache

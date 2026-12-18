@@ -1,5 +1,6 @@
 version: 2
 id: cache.remote_read_fill_false
+features: [remote-cache, cache-fill]
 name: 关闭写入填充时的远程缓存连续读取
 description: 写入不填充远程缓存组，两次直接读取均应由远程缓存组返回数据。
 category: cache

@@ -1,5 +1,6 @@
 version: 2
 id: data.hot_replace
+features: [writeback]
 name: 写回热小文件替换后按名重开
 description: 写回热小文件替换后按名重开。检查短时收敛和复读稳定性。
 category: data-consistency

@@ -92,8 +92,11 @@ func devEnvironments(args []string, out, log io.Writer) int {
 				}
 				fmt.Fprintf(out, "  client%d %s %s\n", i+1, host, m.Path)
 			}
+			if info.DevMDS != "" {
+				fmt.Fprintf(out, "  dev mds=%s hosts=%v\n", info.DevMDS, info.DevHosts)
+			}
 			if len(info.Managed) > 0 {
-				fmt.Fprintln(out, "  managed", strings.Join(info.Managed, ", "))
+				fmt.Fprintf(out, "  integration mds=%v hosts=%v\n", info.IntegrationMDS, info.Managed)
 			}
 		}
 	}
@@ -104,8 +107,11 @@ func devModeLabel(m config.DevModes) string {
 	if len(m.Mounts) > 0 {
 		modes = append(modes, fmt.Sprintf("attached(%d)", len(m.Mounts)))
 	}
+	if m.DevMDS != "" {
+		modes = append(modes, "dev")
+	}
 	if len(m.Managed) > 0 {
-		modes = append(modes, "managed")
+		modes = append(modes, "integration")
 	}
 	if len(modes) == 0 {
 		return "需指定 --mount 或专项配置"

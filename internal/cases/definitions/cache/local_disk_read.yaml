@@ -1,5 +1,6 @@
 version: 2
 id: cache.local_disk_read
+features: [local-cache]
 name: 本地磁盘缓存连续直接读取
 description: 首次直接读建立本地磁盘缓存，第二次直接读从本地缓存加载，均不访问远程缓存组。
 category: cache

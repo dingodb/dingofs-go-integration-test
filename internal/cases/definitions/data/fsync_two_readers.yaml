@@ -1,5 +1,6 @@
 version: 2
 id: data.fsync_two_readers
+features: [fsync]
 name: 同步未关闭时两端反复重开
 description: 写端fsync成功后持续保持打开，两个独立客户端多次重新打开。写端关闭前两读端分别读取完整同步版本。
 category: data-consistency

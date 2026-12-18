@@ -1,5 +1,6 @@
 version: 2
 id: meta.rename_overwrite_atomicity
+features: [rename]
 name: 并发 rename 覆盖最终一致性
 description: writer 反复 rename 覆盖目标，reader 并发采样记录中间状态；最后一次发布后 10 秒边界验证完整最终版本。
 category: metadata-consistency

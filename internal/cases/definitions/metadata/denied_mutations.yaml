@@ -1,5 +1,6 @@
 version: 2
 id: metadata.denied_mutations
+features: [permission]
 name: 非属主写入、改名与删除拒绝
 description: 创建0644文件，确认读端可读、非属主且不属于文件所属组。非属主打开写入并核对文件。非属主在不可写目录尝试改名。非属主尝试删除，窗口结束后双端复核。
 category: metadata-consistency

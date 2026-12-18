@@ -1,5 +1,6 @@
 version: 2
 id: cache.local_stage_remote_fill_false_cto_read
+features: [remote-cache, cache-fill]
 name: 本地 stage 远程缓存 fill=false CTO 连续读取
 description: CTO 写入不使用本地 stage/cache 或远程组填充，两次直接读取均经过远程缓存组。
 category: cache

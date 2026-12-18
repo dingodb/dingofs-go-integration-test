@@ -26,8 +26,11 @@ type Module struct {
 }
 type Route struct {
 	Config, Suite, Profile, Case string
-	Smoke, Sample                bool
+	Smoke, Sample, Isolated      bool
+	Quick                        int
 }
+type ExcludedRoute struct{ Case, Profile, Source, Reason string }
+
 type Entry struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
@@ -39,6 +42,7 @@ type Catalog struct {
 	Aliases          map[string]string
 	Modules          []Module
 	Selections       []Route
+	Excluded         []ExcludedRoute
 	Pending, Special []Entry
 }
 

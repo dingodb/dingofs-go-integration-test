@@ -1,4 +1,4 @@
-version: 3
+version: 4
 environment:
   id: cluster16
   driver: dingofs
@@ -8,19 +8,6 @@ environment:
   hosts:
     node16: {address: sunjj@10.220.32.16}
     node17: {address: sunjj@10.220.32.17}
-
-  # 集群入口和控制机上的管理程序。
-  mds: ["10.220.32.16:6910"]
-  filesystem:
-    mode: existing
-    name: dingofs-devtest16-minio
-  # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
-  minio:
-    s3:
-      s3_endpoint: 'http://172.30.14.126:9198'
-      s3_bucketname: 'dingofs'
-      credentials_file: /run/secrets/minio.yaml
-  dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
 
   # 两台主机常驻的 MinIO 测试卷。独立于原 TiKV 挂载和 RDMA 客户端。
   attached:
@@ -39,32 +26,61 @@ environment:
         cache_metrics_port: 10862
         config_file: /home/sunjj/.local/share/dingofs-devtest/minio16/client.conf
 
-  # 按套件需求创建并回收客户端。主机列表按角色顺序排列。
-  managed:
-    hosts: [node16, node17]
-    binary: /home/sunjj/.dingo/components/dingo-client/main/dingo-client
-    work_root: /tmp/go-auto-tikv-remote-only-20261118/client-work
-    port_range: [51400, 51428]
-    lifecycle:
-      health_timeout: 60s
+  # 开发二进制在本环境执行，按 MDS 地址选择建卷资源，不借用已有缓存组。
+  dev:
+    mds: "10.220.32.16:6910"
+    filesystem:
+      mode: create
+    client:
+      hosts: [node16, node17]
+      work_root: /tmp/go-auto/dev/client
+      port_range: [52000, 52050]
 
-  # 临时缓存实例使用的主机和专用端口。
-  remote_cache:
-    cluster_id: cluster16
-    binary: /home/sunjj/.dingo/components/dingo-cache/main/dingo-cache
-    isolated:
+    # 仅显式提交开发缓存二进制时启用，临时组随 dev.mds 注册。
+    cache:
       host: node16
       listen_ip: 10.220.32.16
-      ports:
-        joint: [51381]  # 客户端与缓存联合测试
-        members: [51386, 51387, 51388]  # 缓存成员测试
-      # 沿用已有缓存的组名前缀、节点 ID 和工作根。新集群填写 work_root，省略 existing。
-      existing:
-        joint:
-          pool: remote-only-test
-          group_prefix: go-auto-tikv-remote-only
-          nodes: {remote-only-slot: /tmp/go-auto-tikv-remote-only-20261118/cache-work}
-        members:
-          group_prefix: go-auto-tikv-member-tests
-          work_root: /tmp/go-auto-tikv-member-tests-20261118
-          node_ids: [slot1, slot2, slot3]
+      port: 52051
+      work_root: /tmp/go-auto/dev/cache
+
+  # 集成测试只连接本集群。borrowed 属于下方 MDS，isolated 由任务临时创建。
+  integration:
+    mds: ["10.220.32.16:6910"]
+    filesystem:
+      mode: existing
+      name: dingofs-devtest16-minio
+    # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
+    minio:
+      s3:
+        s3_endpoint: 'http://172.30.14.126:9198'
+        s3_bucketname: 'dingofs'
+        credentials_file: /run/secrets/minio.yaml
+    dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
+
+    client:
+      hosts: [node16, node17]
+      binary: /home/sunjj/.dingo/components/dingo-client/main/dingo-client
+      work_root: /tmp/go-auto-tikv-remote-only-20261118/client-work
+      port_range: [51400, 51428]
+      lifecycle:
+        health_timeout: 60s
+
+    cache:
+      cluster_id: cluster16
+      binary: /home/sunjj/.dingo/components/dingo-cache/main/dingo-cache
+      isolated:
+        host: node16
+        listen_ip: 10.220.32.16
+        ports:
+          joint: [51381]  # 客户端与缓存联合测试
+          members: [51386, 51387, 51388]  # 缓存成员测试
+        # 沿用已有缓存的组名前缀、节点 ID 和工作根。新集群填写 work_root，省略 existing。
+        existing:
+          joint:
+            pool: remote-only-test
+            group_prefix: go-auto-tikv-remote-only
+            nodes: {remote-only-slot: /tmp/go-auto-tikv-remote-only-20261118/cache-work}
+          members:
+            group_prefix: go-auto-tikv-member-tests
+            work_root: /tmp/go-auto-tikv-member-tests-20261118
+            node_ids: [slot1, slot2, slot3]

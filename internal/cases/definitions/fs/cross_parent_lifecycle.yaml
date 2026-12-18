@@ -1,5 +1,6 @@
 version: 2
 id: fs.cross_parent_lifecycle
+features: [rename]
 name: 文件跨父目录改名与删除生命周期
 description: 新建左右父目录，写入确定性文件，核验原始目录项和对象。查询旧名、新名和两侧目录，重开目标文件。先删除目标，再删除两个目录并列出根目录。
 category: filesystem-function

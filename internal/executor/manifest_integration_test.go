@@ -1,7 +1,9 @@
 package executor
 
 import (
+	"bytes"
 	"context"
+	"dingofs-test/internal/payload"
 	"fmt"
 	"testing"
 )
@@ -34,5 +36,41 @@ func TestBuildManifestRejectsUnsafeRoot(t *testing.T) {
 	s, _ := startTestHelper(t)
 	if _, _, err := s.BuildManifest(context.Background(), "../escape"); err == nil {
 		t.Fatal("unsafe manifest path accepted")
+	}
+}
+
+func TestManifestBatchPayloadAndBounds(t *testing.T) {
+	s, _ := startTestHelper(t)
+	ctx := context.Background()
+	if op, err := s.Mkdir(ctx, "manifest"); err != nil || op.Errno != 0 {
+		t.Fatal(op, err)
+	}
+	for _, count := range []int{0, 10001} {
+		if _, err := s.CreateManifestFiles(ctx, "manifest", 1, count); err == nil {
+			t.Fatal("unsafe count", count)
+		}
+	}
+	if _, err := s.CreateManifestFiles(ctx, "../root", 1, 1); err == nil {
+		t.Fatal("unsafe path")
+	}
+	op, err := s.CreateManifestFiles(ctx, "manifest", 19, 69)
+	if err != nil || op.Errno != 0 || op.Bytes != 69*64 {
+		t.Fatal(op, err)
+	}
+	for _, i := range []int{0, 3, 63, 64, 68} {
+		name := fmt.Sprintf("manifest/f-%05d", i)
+		got, op, err := s.ReadFile(ctx, name)
+		var want [64]byte
+		payload.Fill(want[:], 19, name, uint64(i+1), 0)
+		if err != nil || op.Errno != 0 || !bytes.Equal(got, want[:]) {
+			t.Fatal(i, op, err)
+		}
+	}
+	summary, op, err := s.BuildManifest(ctx, "manifest")
+	if err != nil || op.Errno != 0 || summary.Files != 69 {
+		t.Fatal(summary, op, err)
+	}
+	if err := s.Close(ctx); err != nil {
+		t.Fatal(err)
 	}
 }

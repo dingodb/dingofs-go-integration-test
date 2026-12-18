@@ -2,12 +2,34 @@
 
 [集成测试环境评审与执行方案](../../docs/integration-environment-review.md) · 按测试目标选入口，核对资源、执行条件与回收范围。
 
-每套物理环境在本目录维护一份 `version: 3` YAML。主机、挂载、服务端入口、程序路径、端口预算和可用缓存资源归环境管理。角色数量、缓存策略、同机要求由套件或 Profile 决定。需要在指定机器上启动 Runner 的任务由 Run 路由调度。
+每套物理环境在本目录维护一份 `version: 4` YAML。主机、挂载、服务端入口、程序路径、端口预算和可用缓存资源归环境管理。角色数量、缓存策略、同机要求由套件或 Profile 决定。需要在指定机器上启动 Runner 的任务由 Run 路由调度。
 
 | 集群清单 | 公共资源 | 入口 |
 | --- | --- | --- |
 | [40 DingoStore](40-dingostore.yaml) | node40、41 可复用常驻挂载，node40、41、42 可启动客户端。node40 可运行节点任务。共享组和三个测试专用池 | [日常](../runs/regular.yaml) · [全量](../runs/full.yaml) · [发布](../runs/release.yaml) |
 | [16 TiKV](16-tikv.yaml) | node16、17 共用 MinIO 测试卷 `dingofs-devtest16-minio`。两台都能启动客户端，node16 提供两个专用缓存池 | [已有挂载](../suites/attached/filesystem.yaml) · [动态客户端](../suites/managed/cluster-specific/16-tikv.yaml) · [串行回归](../runs/16-tikv-regression.yaml) |
+
+## 三种入口如何选集群
+
+| 入口 | 客户端 | MDS 与文件系统 | 分布式缓存 |
+| --- | --- | --- | --- |
+| `attached` | 借用 `attached.clients` | 由现有挂载决定 | 沿用各挂载的实际配置，挂载身份核验不能证明已开启缓存 |
+| `dev` | 提交客户端二进制，使用 `dev.client` | `dev.mds` 直接填地址，每批新建并回收临时卷 | 默认关闭。提交缓存二进制后在 `dev.cache.host` 部署同机单成员临时组，注册到本次开发 MDS |
+| `integration` | `integration.client` 的程序或显式替换版本 | `integration.mds` 和 `integration.filesystem` | 由公共测试场景选择关闭、借用或临时部署。替换二进制只作用于临时服务 |
+
+```bash
+./devtest environments inspect 40-dingostore --offline
+./devtest attached --target 40-dingostore --dry-run --summary
+./devtest dev ./dingo-client --target 40-dingostore --dry-run
+./devtest dev ./dingo-client --target 40-dingostore --cache-binary ./dingo-cache --module distributed-cache --dry-run
+./devtest integration --target 40-dingostore --module distributed-cache --cache-binary ./dingo-cache --dry-run --summary
+```
+
+40 的 `dev.mds` 填 `"10.220.32.16:6910"`，`integration.mds` 填 `["10.220.32.42:26900"]`。16 的两种模式都指向 `10.220.32.16:6910`，开发自测仍然新建卷。开发入口按地址精确匹配同目录公共清单中的集群，从唯一匹配项取得管理程序、建卷存储和协调身份。找不到或有重复时停止。旧命令行 `--mds-target NAME` 仍可显式覆盖开发地址。
+
+开发工作根、端口为独立预算。16 使用 52000–52050 和缓存端口 52051，40 使用 13000–13050 和缓存端口 13051。首次上线前核实目录权限、端口和目标 MDS 的网络连通性。已有集群独占规则继续生效。
+
+从 v3 迁移时，将 `mds`、`filesystem`、`dingo_binary`、`minio` 移到 `integration` 下，`managed` 改为 `integration.client`，`remote_cache` 改为 `integration.cache`。已有挂载、主机和 workers 保持原位。需要开发自测时单独添加 `dev`。v3 文件仍可读取。
 
 运行前可用 `./devtest environment status` 查看公共环境占用，或用 `./devtest environment status --target 16-tikv` 查询指定环境。共享资格由 Runner 判定，详见[环境使用状态与异常恢复](../../docs/environment-lock.md)。
 
@@ -23,16 +45,16 @@
 
 | 要修改的内容 | YAML 路径及作用 |
 | --- | --- |
-| 集群 | `id`、`mds`、`filesystem`。同一集群共用主控锁和 `cleanup_timeout` 清理预算 |
-| 动态创建文件系统 | `minio.s3` 登记对象存储地址、桶和凭据来源。仅在 `filesystem.mode: create` 且省略 `filesystem.s3` 时使用。[MinIO 配置](../../docs/filesystem-lifecycle.md#在-v3-环境中使用-minio) |
+| 集群 | `id`、`integration.mds`、`integration.filesystem`。同一集群共用主控锁和 `cleanup_timeout` 清理预算 |
+| 动态创建文件系统 | `integration.minio.s3` 登记对象存储地址、桶和凭据来源。仅在 `filesystem.mode: create` 且省略 `filesystem.s3` 时使用。[MinIO 配置](../../docs/filesystem-lifecycle.md#在-v3-环境中使用-minio) |
 | 主机连接 | `hosts.<名称>` 提供 SSH 地址、端口、连接超时和可选凭据引用 |
 | 已有挂载 | `attached.clients.<角色>` 提供主机、路径、实际配置和指标端口。`attached.expected_mount` 统一声明预期来源及根目录 |
-| 动态客户端 | `managed` 提供程序、工作根、`port_range` 和启动、卸载、停止超时。`managed.hosts` 依次对应 client1、client2 等。缺少所需主机会报错 |
+| 动态客户端 | `integration.client` 提供程序、工作根、`port_range` 和启动、卸载、停止超时。`integration.client.hosts` 依次对应 client1、client2 等。缺少所需主机会报错 |
 | 同机双端或多端 | 在套件文件顶层设置 `client_placement: same-host`，动态角色都使用第一个可用节点，各自分配端口和目录 |
-| 缓存资源 | `remote_cache.borrowed` 借用现有服务，`remote_cache.isolated` 指定临时实例的主机、目录和端口。[生成与检查](#新环境如何配置专用缓存) |
+| 缓存资源 | `integration.cache.borrowed` 借用现有服务，`integration.cache.isolated` 指定临时实例的主机、目录和端口。[生成与检查](#新环境如何配置专用缓存) |
 | 节点本地执行 | `workers.<主机名>` 登记该节点的 Runner 工作根及管理程序。路由只能选取它拥有的资源 |
 
-Attached 组合明确写 `mode: attached`，使用已有挂载，不获取动态客户端或专用池的管理权。默认 Managed 组合按需创建客户端。套件的 `clients` 只写角色、Profile 和子目录关系。环境 v3 与 Suite v4、Run v1/v2/v3 的版本号独立。公共 v2 清单继续可读，升级时按[字段迁移表](../../docs/environment-yaml-final-design.md#三从-v2-迁移到-v3)整体切换。旧式 `clients.instances` 仍用于省略版本或版本 1 的个人环境、示例和独立 CI 模板。
+Attached 组合明确写 `mode: attached`，使用已有挂载，不获取动态客户端或专用池的管理权。默认 Managed 组合按需创建客户端。套件的 `clients` 只写角色、Profile 和子目录关系。环境 v4 与 Suite v4、Run v1/v2/v3 的版本号独立。公共 v2 清单继续可读，升级时按[字段迁移表](../../docs/environment-yaml-final-design.md#三从-v2-迁移到-v3)整体切换。旧式 `clients.instances` 仍用于省略版本或版本 1 的个人环境、示例和独立 CI 模板。
 
 
 ## 新建和查看环境
@@ -53,7 +75,7 @@ runner=./bin/dingofs-test-runner
 
 ## 新环境如何配置专用缓存
 
-先看测试是否需要远程缓存。没有这类测试时省略整个 `remote_cache`。只访问已经部署的缓存组时填 `borrowed`。由框架启动和回收临时实例时填 `isolated`。两项可同时配置，客户端是否使用已有挂载由 `environment.attached` 和 `environment.managed` 独立决定。
+先看测试是否需要远程缓存。没有这类测试时省略整个 `integration.cache`。只访问已经部署的缓存组时填 `borrowed`。由框架启动和回收临时实例时填 `isolated`。两项可同时配置，客户端是否使用已有挂载由 `environment.attached` 和 `environment.managed` 独立决定。
 
 ### 按回归清单生成模板
 
@@ -74,10 +96,10 @@ file=/tmp/lab50.yaml
 
 ### 只填写需要的资源
 
-以下是 v3 清单里 `environment` 下的片段。假设 `hosts.node50`、`mds` 和 `dingo_binary` 已配置。地址和路径为示例。
+以下是 v4 清单里 `environment.integration` 下的片段。假设 `hosts.node50`、`mds` 和 `dingo_binary` 已配置。地址和路径为示例。
 
 ```yaml
-remote_cache:
+cache:
   borrowed:
     group: demo-shared
     members: ["192.0.2.50:50020", "192.0.2.51:50020"]
@@ -123,7 +145,7 @@ file=/tmp/lab-cache.yaml
 
 ### 迁移和特殊部署
 
-旧版 v3 清单仍可使用 `remote_cache.managed`。迁移时只将 `remote_cache` 下的 `managed` 改名为 `isolated`，保留子字段及顶层客户端 `environment.managed`。两个缓存字段不能同时出现。新模板统一生成 `remote_cache.isolated`。
+旧版 v3 清单仍可使用 `remote_cache.managed`。迁移时只将 `remote_cache` 下的 `managed` 改名为 `isolated`，保留子字段及顶层客户端 `environment.managed`。两个缓存字段不能同时出现。新模板统一生成 `integration.cache.isolated`。
 
 新集群无需填写 `existing`。[16 TiKV](16-tikv.yaml) 和 [40 DingoStore](40-dingostore.yaml) 的 `isolated.existing` 保留原组名前缀、节点 ID 和实际目录。目录末级与 ID 一致时可使用父目录 `work_root` 和有序 `node_ids`。路径不规则时用 `nodes` 登记 ID 到完整路径的映射，原来按 ID 字典序绑定的端口顺序保持不变。迁移段中的节点数量必须与对应用途的端口数量一致。已有环境改变这些字段前先核对旧任务与资源恢复记录。
 
@@ -236,4 +258,4 @@ CI 的实际环境是每次运行生成并归档的产物，不是日常环境�
 
 原来的 cache、filesystem-admin 入口已合并至 `40-dingostore.yaml`；`16-tikv-attached.yaml` 改名为 `16-tikv.yaml`。迁移前配置保存在[快照](https://github.com/dingodb/dingofs-go-integration-test/tree/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/single-environment-20261112/previous-environments)。更早的十份配置仍保存在上一轮归档中。历史机器报告保持原样。
 
-环境中的 `remote_cache` 登记远程缓存服务；`bindings.shared` 将 Profile 的 `cache_group_ref: shared` 映射到实际组名。旧字段 `cache` 仍可读取，但不能与 `remote_cache` 同时使用。
+环境中的 `integration.cache` 登记远程缓存服务；`bindings.shared` 将 Profile 的 `cache_group_ref: shared` 映射到实际组名。旧字段 `cache` 仍可读取，但不能与 `remote_cache` 同时使用。

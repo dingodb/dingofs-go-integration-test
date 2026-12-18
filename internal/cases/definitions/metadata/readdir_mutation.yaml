@@ -1,5 +1,6 @@
 version: 2
 id: meta.readdir_mutation
+features: [readdir]
 name: 目录改名、删除和创建后的跨端分页遍历与最终收敛
 description: 写端对含 500 个文件的目录执行 200 轮改名、删除和创建，读端同时发起分页扫描。变更期间允许暂时读到重复名称。写端完成后，读端在 10 秒边界重新扫描，每个预期名称须恰好出现一次，无额外名称，且每个文件的大小和内容均须符合预期。
 category: metadata-consistency

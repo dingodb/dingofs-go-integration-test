@@ -1,5 +1,6 @@
 version: 2
 id: data.fsync_visibility
+features: [fsync]
 name: fsync 后跨客户端可见性
 description: 写端写入 version_size 字节并执行 fsync。独立读端在 fsync 成功返回后的 10 秒边界打开文件，核验全部写入数据是否已经可见，此时写端句柄仍然打开。
 category: data-consistency

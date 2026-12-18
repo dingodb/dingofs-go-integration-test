@@ -1,5 +1,6 @@
 version: 2
 id: data.regrow_cycles
+features: [truncate]
 name: 多次截断再扩展清零
 description: 依次截短至4097、4095、0字节，每轮扩回8192字节。每一轮预热端重开后保留前缀且扩展部分全零。
 category: data-consistency

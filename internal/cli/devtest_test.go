@@ -192,3 +192,24 @@ func TestDevPublicBinarySelections(t *testing.T) {
 		}
 	}
 }
+
+func TestScenarioEntrypointsOffline(t *testing.T) {
+	attachedWorkspace(t)
+	dir := t.TempDir()
+	t.Setenv("DINGOFS_CREDENTIALS_DIR", dir)
+	if err := os.WriteFile(filepath.Join(dir, "minio.yaml"), []byte("s3_ak: fixture\ns3_sk: fixture\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for args, want := range map[string]string{
+		"dev /bin/true": "mds_environment=cluster16",
+		"dev /bin/true --cache-binary /bin/true --module distributed-cache": "cache=isolated worker=node40 mds=10.220.32.16:6910",
+		"integration --summary": "integration_mds=[10.220.32.42:26900]",
+		"attached --summary":    "mode=attached",
+	} {
+		var out bytes.Buffer
+		code := Main(t.Context(), strings.Fields("devtest "+args+" --target 40-dingostore --dry-run"), &out, &out)
+		if code != 0 || !strings.Contains(out.String(), want) {
+			t.Errorf("%s code %d: %.600s", args, code, out.String())
+		}
+	}
+}

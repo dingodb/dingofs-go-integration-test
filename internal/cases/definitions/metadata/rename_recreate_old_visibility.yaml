@@ -1,5 +1,6 @@
 version: 2
 id: meta.rename_recreate_old_visibility
+features: [rename, dentry-cache]
 name: 改名后旧路径重建的双路径可见性
 description: 读端先读到旧路径的 v1。写端将它改名后，须等读端确认旧路径消失、新路径可读 v1，才在旧路径创建 v2。每个阶段分别在发布后的 10 秒边界核验，最终同一轮中旧路径须为 v2、新路径仍为 v1。
 category: metadata-consistency

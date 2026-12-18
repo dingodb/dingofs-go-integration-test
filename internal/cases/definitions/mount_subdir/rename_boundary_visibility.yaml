@@ -1,5 +1,6 @@
 version: 2
 id: mount_subdir.rename_boundary_visibility
+features: [subdir-mount, rename]
 name: 子目录 rename 边界可见性
 description: 全量挂载通过 rename 将文件移入或移出挂载子树，允许子目录视图在 10 秒内收敛。每次 rename 成功返回后分别计时，在各自的 10 秒边界核验路径和内容。本用例使用固定标记 boundary-content，version_size 为历史参数。
 category: data-consistency

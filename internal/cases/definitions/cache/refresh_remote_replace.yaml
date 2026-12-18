@@ -1,5 +1,6 @@
 version: 2
 id: cache.refresh_remote_replace
+features: [cache-refresh, remote-cache]
 name: 远端缓存改名覆盖后双端验证
 description: 第一端写入后等待一致性窗口，第二端直接读取两次。写入独立临时文件并原子覆盖目标。再次等待并直接读取两次。两代均要求首次远端缓存命中，复读远端缓存命中。
 category: cache

@@ -1,5 +1,6 @@
 version: 2
 id: data.unlink_recreate_immediate
+features: [unlink]
 name: 不等待旧名消失的同名重建
 description: 读端确认 V1 后写端连续删除和创建同名 V2，中间不查询读端。V2 关闭满 10 秒后，读端必须读到等长且完整的新版。
 category: data-consistency

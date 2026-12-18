@@ -1,5 +1,6 @@
 version: 2
 id: metadata.permission_change_visibility
+features: [permission]
 name: 两个读端观察同一文件的权限变更
 description: client1 将权限设置为 0640。10 秒后，client2 和 client3 应看到 0640，且 inode 均与写端基准相同。
 category: metadata-consistency

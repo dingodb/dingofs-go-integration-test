@@ -1,5 +1,6 @@
 version: 2
 id: xattr.unlink_recreate_isolation
+features: [xattr, unlink]
 name: 扩展属性同名重建隔离
 description: 删除带有 user.generation 属性的文件并同名重建，验证新文件没有继承旧值，并能独立设置新值。
 category: metadata-consistency

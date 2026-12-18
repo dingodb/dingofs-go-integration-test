@@ -1,5 +1,6 @@
 version: 2
 id: xattr.cross_client_visibility
+features: [xattr]
 name: 扩展属性跨客户端可见性
 description: 写端依次创建、更新和删除同一扩展属性。每次操作成功满 10 秒后，读端通过同一路径读取该键并核对本轮结果。
 category: metadata-consistency

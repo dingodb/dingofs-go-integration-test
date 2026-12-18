@@ -1,5 +1,6 @@
 version: 2
 id: meta.rename_unlink_race
+features: [rename, unlink]
 name: 跨端改名与删除竞争
 description: 写入八个源文件，两个参与端核对源对象和目标缺失。八轮同时放行第一端改名和第二端删除同一源文件。满一致性窗口后三端分别检查新旧名、集合、身份和内容。
 category: metadata-consistency

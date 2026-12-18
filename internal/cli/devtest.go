@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,7 +21,10 @@ import (
 	"dingofs-test/internal/steptrace"
 )
 
-const devUsage = `  ./devtest environment status [--target NAME | --environment FILE]
+const devUsage = `  ./devtest features [list|validate] [--format json]
+  ./devtest cases|plan|run --feature ID ... [--module ID] [--target NAME]
+  ./devtest plan|run --feature ID [--all-profiles | --environment-profile NAME] [--smoke]
+  ./devtest environment status [--target NAME | --environment FILE]
   ./devtest environments [list | show NAME | inspect NAME [--offline] [--format json]]
   ./devtest rerun ID|REPORT [--dry-run] [--client-binary PATH] [--cache-binary PATH] [--lock-wait DURATION]
   ./devtest modules [list | pending]
@@ -31,7 +33,8 @@ const devUsage = `  ./devtest environment status [--target NAME | --environment 
   ./devtest plan|run --attached [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]
   ./devtest plan|run --mount [HOST:]PATH [--mount [HOST:]PATH] [--worker HOST ...] [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]
   ./devtest plan|run [--smoke] [--module ID] [--case ID ...] [--environment FILE] [--client-binary PATH] [--cache-binary PATH] [--client-flag KEY=VALUE] [--cache-flag KEY=VALUE] [--work-root DIR]
-  ./devtest CLIENT [--target NAME] [--mds-target NAME] [--module ID] [--worker HOST] [--suite quick|smoke|standard|recovery|full] [--case ID] [--dry-run | --preflight] [--baseline CLIENT]
+  ./devtest attached|integration --target NAME [--smoke | --module ID]
+  ./devtest [dev] CLIENT [--cache-binary CACHE --module distributed-cache] [--target NAME] [--mds-target NAME] [--module ID] [--worker HOST] [--suite quick|smoke|standard|recovery|full] [--case ID] [--dry-run | --preflight] [--baseline CLIENT]
   ./devtest --mount PATH [--mount PATH] [--worker HOST [--worker HOST]] [--target NAME] [--suite smoke|quick|integration] [--case ID] [--dry-run | --preflight]
 `
 
@@ -41,7 +44,7 @@ const (
 )
 
 type devOptions struct {
-	mdsTarget, module                                 string
+	cacheBuild, mdsTarget, module                     string
 	wait                                              time.Duration
 	attached                                          bool
 	client, target, worker, suite, testCase, baseline string
@@ -77,7 +80,8 @@ func parseDev(args []string, stderr io.Writer) (devOptions, error) {
 	f := flag.NewFlagSet("devtest", flag.ContinueOnError)
 	f.SetOutput(stderr)
 	o.bindMounts(f)
-	f.StringVar(&o.mdsTarget, "mds-target", "", "public service inventory for temporary volumes (default 16-tikv)")
+	f.StringVar(&o.cacheBuild, "cache-binary", "", "local cache build for isolated distributed-cache tests")
+	f.StringVar(&o.mdsTarget, "mds-target", "", "override dev.mds with a named service inventory")
 	f.StringVar(&o.module, "module", "", "filter same-host cases by business module")
 	f.DurationVar(&o.wait, "lock-wait", 0, "wait for a busy environment (default fail fast)")
 	f.StringVar(&o.suite, "suite", "", "default smoke for one mount, quick for two mounts or a binary")
@@ -95,7 +99,7 @@ func parseDev(args []string, stderr io.Writer) (devOptions, error) {
 	if o.wait < 0 {
 		return o, fmt.Errorf("--lock-wait must not be negative")
 	}
-	if duplicateOption(args, "lock-wait", "mds-target", "module", "target", "suite", "case", "baseline", "dry-run", "preflight") {
+	if duplicateOption(args, "cache-binary", "lock-wait", "mds-target", "module", "target", "suite", "case", "baseline", "dry-run", "preflight") {
 		return o, fmt.Errorf("duplicate devtest option")
 	}
 	var missing string
@@ -117,6 +121,17 @@ func parseDev(args []string, stderr io.Writer) (devOptions, error) {
 	}
 	if o.secondWorker != "" && o.secondMount == "" {
 		return o, fmt.Errorf("two workers require two --mount paths")
+	}
+	if o.cacheBuild != "" {
+		if o.client == "" || o.module != "distributed-cache" {
+			return o, fmt.Errorf("--cache-binary requires CLIENT and --module distributed-cache")
+		}
+		if o.suite == "" {
+			o.suite = "smoke"
+		}
+		if !oneOf(o.suite, "smoke", "integration") {
+			return o, fmt.Errorf("dev.cache supports smoke or integration")
+		}
 	}
 	if o.mount != "" {
 		if o.mdsTarget != "" || o.module != "" {
@@ -158,6 +173,39 @@ func parseDev(args []string, stderr io.Writer) (devOptions, error) {
 func devMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "dev":
+			if len(args) < 2 || strings.HasPrefix(args[1], "-") {
+				fmt.Fprintln(stderr, "usage: ./devtest dev CLIENT [options]")
+				return 2
+			}
+			args = args[1:]
+		case "attached", "integration":
+			mode := "--managed"
+			if args[0] == "attached" {
+				mode = "--attached"
+			}
+			command := "run"
+			scope := false
+			for _, arg := range args[1:] {
+				key, value, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+				if !strings.HasPrefix(arg, "-") {
+					continue
+				}
+				if key == "dry-run" {
+					if value != "" && value != "true" {
+						fmt.Fprintln(stderr, "use --dry-run to preview")
+						return 2
+					}
+					command = "plan"
+				}
+				if oneOf(key, "smoke", "module", "case", "domain", "tag", "suite", "feature") {
+					scope = true
+				}
+			}
+			args = append([]string{command, mode}, args[1:]...)
+			if !scope {
+				args = append(args, "--smoke")
+			}
 		case "rerun":
 			return rerunDev(ctx, args[1:], stdout, stderr)
 		case "environments":
@@ -168,6 +216,8 @@ func devMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 				return devStatus(ctx, args[2:], stdout, stderr)
 			}
 			return devEnvironments(args[1:], stdout, stderr)
+		case "features":
+			return featuresMain(args[1:], stdout, stderr)
 		case "modules", "cases":
 			if args[0] == "cases" {
 				for _, arg := range args[1:] {
@@ -235,7 +285,7 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
-	var client *os.File
+	var client, cacheFile *os.File
 	var digest string
 	if d.client != "" {
 		info, err := os.Stat(d.client)
@@ -287,20 +337,43 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "client%d worker=%s mount=%s\n", i+1, worker, m.Path)
 		}
 	} else {
-		servicePath, err := publicEnvironment(d.mdsTarget)
+		var servicePath string
+		if d.mdsTarget != "" {
+			servicePath, err = publicEnvironment(d.mdsTarget)
+		} else if modes, e := config.ReadDevModes(envPath); e == nil && modes.DevMDS == "" {
+			servicePath, err = publicEnvironment("")
+		}
 		if err != nil {
 			return blocked("mds-target", err)
 		}
-		target, err = config.NewDevTargetWithMDS(envPath, servicePath, d.worker, digest)
+		cacheDigest := ""
+		if d.cacheBuild != "" {
+			cacheFile, err = os.Open(d.cacheBuild)
+			if err != nil {
+				return blocked("cache", err)
+			}
+			defer cacheFile.Close()
+			cacheDigest, err = executor.HashBuild(cacheFile)
+			if err != nil {
+				return blocked("cache", err)
+			}
+		}
+		target, err = config.NewDevBuildTarget(envPath, servicePath, d.worker, digest, cacheDigest)
 		if err != nil {
 			return blocked("environment", err)
 		}
 		fmt.Fprintf(stdout, "environment=%s worker=%s suite=%s client_sha256=%s\n", target.ID, target.Worker, d.suite, digest)
 		fmt.Fprintf(stdout, "mds_environment=%s mds=%s filesystem=create placement=same-host\n", target.Service.ID, target.MDS)
-		args = append(args, d.client, "--worker", target.Worker, "--mds-target", strings.TrimSuffix(filepath.Base(servicePath), ".yaml"))
+		args = append(args, d.client, "--worker", target.Worker, "--mds-target", target.ServiceName)
 		configPath = sameHostSuite
 		runName = "dev-" + d.suite + "-" + digest[:12]
 		reportContext.Components = map[string]string{"client": "sha256:" + digest}
+		if cacheFile != nil {
+			configPath = "configs/suites/managed/distributed-cache/integration.yaml"
+			reportContext.Components["cache"] = "sha256:" + cacheDigest
+			args = append(args, "--cache-binary", d.cacheBuild)
+			fmt.Fprintf(stdout, "cache=isolated worker=%s mds=%s cache_sha256=%s\n", target.Worker, target.MDS, cacheDigest)
+		}
 	}
 	args = append(args, "--suite", d.suite)
 	if d.target != "" {
@@ -368,6 +441,11 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 			return blocked("publish", err)
 		}
 		fmt.Fprintf(stdout, "client_path=%s reused=%t\n", target.Binary, reused)
+	}
+	if cacheFile != nil {
+		if _, err := executor.PublishBuild(ctx, target.Endpoint, cacheFile, target.CacheBinary, target.CacheSHA256, "cache"); err != nil {
+			return blocked("cache publish", err)
+		}
 	}
 	o.DryRun = false
 	o.ExpectedDigest = plan.SelectionDigest

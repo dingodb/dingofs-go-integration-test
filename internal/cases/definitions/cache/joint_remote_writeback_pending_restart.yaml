@@ -1,5 +1,6 @@
 version: 2
 id: cache.joint_remote_writeback_pending_restart
+features: [writeback, writeback-recovery]
 name: 远端写回待上传时重启与重放
 description: 观察到暂存但尚未成功上传后中断独占成员，验证重启后的上传状态与新挂载读取。
 category: cache

@@ -1,5 +1,6 @@
 version: 2
 id: cache_node.free_space_threshold_10pct
+features: [cache-capacity]
 name: 缓存磁盘 10% 空闲水位
 description: 在隔离的 500MiB 本地磁盘夹具上将空闲空间降至 10% 以下，验证缓存满状态和 90% 使用率日志。
 category: cache-node

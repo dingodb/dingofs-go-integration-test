@@ -1,5 +1,6 @@
 version: 2
 id: fs.symlink_failure_lifecycle
+features: [symlink]
 name: 断链和循环链接的完整性
 description: 建立相对链接并验证指向，删除目标后复核链接身份和目标文本。在用例根内创建互指链接，分别跟随，再删除全部链接并核对旁路文件。
 category: filesystem-function

@@ -1,5 +1,6 @@
 version: 2
 id: data.seeded_boundary_patches
+features: [overwrite, chunk-boundary]
 name: 随机跨边界局部覆盖
 description: 按种子执行24次非对齐同步写，穿过4KiB边界及4MiB位置。每次写入完整，按写入顺序更新独立字节模型。
 category: data-consistency

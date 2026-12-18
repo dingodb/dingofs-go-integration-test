@@ -1,5 +1,6 @@
 version: 2
 id: data.hot_replace_held
+features: [open-fd, writeback]
 name: 写回热小文件替换并区分同端新旧句柄
 description: 写回热小文件替换并区分同端新旧句柄。检查短时收敛和复读稳定性。
 category: data-consistency

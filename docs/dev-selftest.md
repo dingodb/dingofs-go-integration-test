@@ -2,6 +2,31 @@
 
 从项目根目录执行。按改动范围选测用 `./devtest plan` 和 `./devtest run`。单独检查已有挂载或在新卷上快速验证客户端，可继续使用[快速自测](#快速自测)。
 
+## 按功能选测
+
+执行 `./devtest features` 查看功能名称、用例数、40 全量场景数和常规路由。一个用例可以关联多个功能。功能统计不可相加。详见[逐项索引](generated/feature-index.md)。
+
+```bash
+./devtest features validate
+./devtest cases --feature rename
+./devtest cases --target 16-tikv --attached --feature rename
+./devtest plan --target 40-dingostore --managed --feature rename --summary
+./devtest plan --target 40-dingostore --managed --feature overwrite --module client-cache --all-profiles --summary
+./devtest plan --target 40-dingostore --managed --feature overwrite --environment-profile single.local-read.stage-on --summary
+./devtest plan --target 40-dingostore --managed --feature rename --tag concurrency --summary
+./devtest plan --target 40-dingostore --managed --feature cache-node-read --summary
+```
+
+检查环境和范围后，将 plan 改为 run 并去掉 --summary。新构建用 `run --client-binary ./build/dingo-client` 或 `run --cache-binary ./build/dingo-cache` 配合功能参数。指定 Cache 构建的功能快测只选启动独立成员的组合。已有挂载不会自动重挂。
+
+- 默认每个功能选一条通过离线检查的快测候选。带环境的 cases 按组合展示 READY、BLOCKED 和 quick，实际挂载、路径和构建仍需在线核验。没有匹配时 plan/run 返回 2。
+- 重复 --feature 取并集，同一场景仅调度一次。--module、--domain 选出的范围与功能取交集。--tag 可筛并发或异常。显式 --case 必须匹配，展开该用例的匹配常规组合。
+- --all-profiles 展开全部常规组合，也可改用 --environment-profile 精确选择。两者互斥。--smoke 额外并入通用冒烟，指定组合时要求同组合有冒烟。未抽样、仅专项和资源缺口见计划及报告。
+- 快捷入口不接受 --require-all、--config、--suite、--run-file 或故障授权。用 `./bin/dingofs-test-runner suites find --feature cache-member` 查看正式套件。专项操作沿用原有权限、资源和验收规则。
+- 回归验证以原正式清单为准。功能快测通过仅证明选中场景通过，不能推断全部功能已覆盖。
+
+维护者见[词典、打标约束和快测候选](dev-selftest-design/feature-rollout.md)。
+
 ## 查找环境和用例
 
 ```bash
@@ -320,7 +345,7 @@ Runner 负责分发构建、预检目标、在已有开发 MDS 上创建临时�
 | recovery | fsync 后重挂本次启动的两个客户端，再核对数据 | 1 | 1 | 2 |
 | full | 上述开发自测用例的并集 | 19 | 4 | 7 |
 
-初始挂载不包括用例内部的重挂。每批一个新文件系统，各角色使用同一份客户端构建和同一个命名空间，独立进程、挂载、工作目录和端口。批内串行复用挂载，每例数据目录独立。同机多端和 10 秒最终一致性检查不能证明跨主机权限、网络故障恢复或关闭后的立即可见性。发布验收、分布式缓存和进程故障注入继续走[正式回归入口](full-regression.md)。
+初始挂载不包括用例内部的重挂。每批一个新文件系统，各角色使用同一份客户端构建和同一个命名空间，独立进程、挂载、工作目录和端口。批内串行复用挂载，每例数据目录独立。同机多端和 10 秒最终一致性检查不能证明跨主机权限、网络故障恢复或关闭后的立即可见性。发布验收、完整分布式缓存回归和进程故障注入继续走[正式回归入口](full-regression.md)。
 
 ```bash
 # 离线查看选择范围。只在控制端读取文件，检查 ELF、计算摘要和解析配置。
@@ -337,6 +362,13 @@ Runner 负责分发构建、预检目标、在已有开发 MDS 上创建临时�
 ./devtest ./dingo-client --baseline /opt/known-good/dingo-client
 ```
 
+开发联合测试使用公共 `managed/distributed-cache/integration.yaml`，默认 `smoke`，可选 `--suite integration`。客户端与一个临时缓存成员在 `dev.cache.host` 上运行。指定其他 worker 会报错。普通开发自测不会自动启用该组。
+
+```bash
+./devtest dev ./dingo-client --target 40-dingostore \
+  --cache-binary ./dingo-cache --module distributed-cache --dry-run
+```
+
 ## 控制端一次配置
 
 构建与执行机架构一致的 Runner，核对 SSH 主机密钥、FUSE 设备、执行目录、端口和管理工具。认证方式见[公共环境与凭据](../configs/environments/README.md#控制端凭据)。
@@ -347,7 +379,7 @@ go build -buildvcs=false -o bin/devtest-runner ./cmd/dingofs-test-runner
 ./devtest environments inspect 40-dingostore --offline
 ```
 
-位置参数提交二进制时，默认在 node16 执行，使用 16 的 MDS。每批独立建卷，MDS 仍与 16 集成任务共用。`--target` 只切换执行环境，`--mds-target` 单独选择提供 MDS、管理工具和建卷存储的公共清单。跨站任务按环境 ID 排序申请两边的独占权，任一端不可用则退出。失败后检查两边的状态和本次卷的 FSID。
+新版清单按[三个入口](../configs/environments/README.md#三种入口如何选集群)分别设置资源。位置参数提交二进制与 `./devtest dev CLIENT` 等价，默认在 node16 执行。指定 `--target` 后读取该清单中的 `dev.mds` 地址，现有 16 和 40 均指向 16 的 MDS。可用 `--mds-target NAME` 临时覆盖。每批独立建卷。跨站任务按环境 ID 排序申请两边的独占权，任一端不可用则退出。失败后检查两边的状态和本次卷的 FSID。
 
 `./devtest run --target 40-dingostore --client-binary ./dingo-client --smoke` 使用 40 的 MDS 和已有文件系统，沿用正式场景的资源约束。该入口不接受 `--mds-target`。
 

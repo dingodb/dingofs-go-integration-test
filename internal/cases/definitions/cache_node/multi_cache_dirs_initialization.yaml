@@ -1,5 +1,6 @@
 version: 2
 id: cache_node.multi_cache_dirs_initialization
+features: [cache-capacity]
 name: 多缓存目录初始化
 description: 启动单个缓存成员，验证两个受管缓存目录按稳定索引完成初始化。
 category: cache-node

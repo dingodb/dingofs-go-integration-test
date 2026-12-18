@@ -1,5 +1,6 @@
 version: 2
 id: data.sparse_seek_write
+features: [sparse-file]
 name: 稀疏文件 seek 写与空洞一致性
 description: 写端在空文件的 hole_offset 偏移处（默认 64 MiB）写入尾部数据。读端核验整个文件的摘要，并检查空洞样本、尾部位置和 EOF。
 category: data-consistency

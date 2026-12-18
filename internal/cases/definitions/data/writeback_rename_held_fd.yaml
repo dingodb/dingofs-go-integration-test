@@ -1,5 +1,6 @@
 version: 2
 id: data.writeback_rename_held_fd
+features: [rename, open-fd, writeback]
 name: 预热小文件改名与旧句柄
 description: 改名替换后，热读端10 秒边界打开得到新版，保留的旧句柄仍读旧版。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency

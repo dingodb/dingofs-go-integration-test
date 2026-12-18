@@ -1,5 +1,6 @@
 version: 2
 id: cache.layered_read
+features: [local-cache, remote-cache, layered-cache]
 name: 分层缓存冷读、热读与清理后重读
 description: 使用自管客户端连接共享组，逐次核对直接读取路径，并验证覆盖后不会返回旧版本。
 category: cache

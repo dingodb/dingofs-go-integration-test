@@ -1,5 +1,6 @@
 version: 2
 id: data.recreate_held_updates
+features: [unlink, open-fd]
 name: 同名重建后继续读写旧句柄
 description: 持有旧句柄删除并重建同名文件，四次更新旧对象并逐次读取新路径。两个对象身份不同，旧句柄可读回更新，新对象不受影响。
 category: data-consistency

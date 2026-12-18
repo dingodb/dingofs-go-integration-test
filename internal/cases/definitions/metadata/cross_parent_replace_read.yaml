@@ -1,5 +1,6 @@
 version: 2
 id: meta.cross_parent_replace_read
+features: [rename]
 name: 跨目录改名覆盖与重开
 description: 将源文件跨目录覆盖已预热目标，第二端并发打开目标。每次读取均为完整新旧版本之一，目标不能缺失。
 category: metadata-consistency

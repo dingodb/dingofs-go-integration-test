@@ -31,7 +31,7 @@ def main():
         "-p", "test_check_dev*.py")
     go = shutil.which("go") or ROOT / ".tools/go1.24.13/bin/go"
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
-        "^Test(BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
+        "^Test(Feature.*|BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
         "DevDiagnosis.*|DevInspectAndCompatibleCases|RetryMultipleProfilesAndComponents|"
         "CheckedInProjections|CaseProfiles|SharedConfigsHaveNoInlineSSHPasswords|OneSharedInventoryPerCluster|SharedRoutePlans|"
         "WorkerProjectionIsLocalAndRestricted|SharedInventoryChecksUnselectedResources|"
@@ -49,7 +49,7 @@ def main():
         "ScenarioRollupDoesNotRelaxRelease|ScenarioVerdictsAndDenominator|RejectScenarioEvidenceDrift|"
         "DiagnosticOnlyRates|FullPlan|WorkerInputs|ScenarioStartsUseStepsAndAttemptKind|"
         "ReleaseRequiresExecutedPassAndConfirmedRelease|ChildCannotRewriteCheckListOrClaimAnotherLease)$",
-        "./internal/config", "./internal/cli", "./internal/suiteindex", "./internal/runner", "./internal/regression",
+        "./internal/cases", "./internal/config", "./internal/cli", "./internal/suiteindex", "./internal/runner", "./internal/regression",
         "./internal/report", "./internal/executor")
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
         "^Test(Recovery|RecoverAbandonedPort|AutoRecovery|ProgressSurvivesControllerKill|"

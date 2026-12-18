@@ -1,5 +1,6 @@
 version: 2
 id: data.two_writer_truncate_append
+features: [append, truncate]
 fresh_client_session: true
 name: 双写者串行收缩追加
 description: 两个写端依次修改同一文件。每次同步发布后分别等待 10 秒，独立读端核对整文件摘要、读取长度、文件大小及 EOF。每阶段通过后才执行下一步。

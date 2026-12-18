@@ -7,7 +7,7 @@ import os
 import stat
 import subprocess
 import tempfile
-from time import sleep
+from time import monotonic, sleep
 from pathlib import Path
 
 
@@ -88,13 +88,73 @@ def dataset_fixture(source):
             os.utime(part, (timestamp, timestamp))
 
 
-def sync(source, target, scoped=False):
+def received_files(target):
+    # Observe final names on the receiver. The sender can buffer all 1024
+    # payloads before the first remote close has completed.
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+    count = 0
+    for group in range(8):
+        try:
+            parent = os.open(target / f"group-{group:02d}", flags)
+            try:
+                samples = os.open("samples", flags, dir_fd=parent)
+            finally:
+                os.close(parent)
+        except FileNotFoundError:
+            continue
+        try:
+            count += sum(name.startswith("sample-") and name.endswith(".bin")
+                         for name in os.listdir(samples))
+        finally:
+            os.close(samples)
+    return count
+
+
+def transfer_dataset(command, target, idle=60, budget=240, interval=5):
+    started = last = monotonic()
+    files = 0
+    with subprocess.Popen(command) as proc:
+        try:
+            while True:
+                deadline = min(started + budget, last + idle)
+                try:
+                    status = proc.wait(timeout=min(interval, deadline - monotonic()))
+                except subprocess.TimeoutExpired:
+                    current = received_files(target)
+                    now = monotonic()
+                    if current > files:
+                        files, last = current, now
+                    if now >= started + budget or now >= last + idle:
+                        raise subprocess.TimeoutExpired(
+                            command, budget if now >= started + budget else idle
+                        ) from None
+                    continue
+                if status:
+                    raise subprocess.CalledProcessError(status, command)
+                files = received_files(target)
+                return
+        except BaseException:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            raise
+        finally:
+            elapsed = monotonic() - started
+            print(f"dataset files={files} elapsed={elapsed:.2f}s "
+                  f"files_per_s={files / max(elapsed, .001):.2f}", flush=True)
+
+
+def sync(source, target, scoped=False, dataset=False):
     filters = ["--filter=R /obsolete", "--filter=P /**"] if scoped else []
-    subprocess.run(
-        ["rsync", "-aXH", "--delete", *filters, "--", str(source) + "/", str(target) + "/"],
-        check=True,
-        timeout=60,
-    )
+    command = ["rsync", "-aXH", "--delete", *filters]
+    command.extend(["--", str(source) + "/", str(target) + "/"])
+    if dataset:
+        transfer_dataset(command, target)
+    else:
+        subprocess.run(command, check=True, timeout=60)
 
 
 def run(writer_parent, reader_parent):
@@ -151,7 +211,7 @@ def helper(action, phase):
                         timeout=30,
                     )
             else:
-                sync(source, target, scoped=True)
+                sync(source, target, scoped=True, dataset=phase == "dataset")
         else:
             try:
                 compare(phase, manifest(source), manifest(target))

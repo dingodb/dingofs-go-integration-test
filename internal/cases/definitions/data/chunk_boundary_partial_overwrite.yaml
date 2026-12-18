@@ -1,5 +1,6 @@
 version: 2
 id: data.chunk_boundary_partial_overwrite
+features: [overwrite, chunk-boundary]
 name: 64 MiB chunk 边界局部覆盖与截断
 description: 独立 Managed 双客户端在三个边界位置分别覆盖或截断六个文件，原挂载及双端受控重挂载后验证完整摘要、尺寸和定位 guard/EOF。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency

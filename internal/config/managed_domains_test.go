@@ -21,7 +21,8 @@ func TestManagedSuiteResourceScope(t *testing.T) {
 	if err = yaml.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
-	delete(doc.Environment, "remote_cache")
+	integration := doc.Environment["integration"].(map[string]any)
+	delete(integration, "cache")
 	minimal := func(name string) string {
 		b, err := yaml.Marshal(doc)
 		if err != nil {
@@ -39,7 +40,7 @@ func TestManagedSuiteResourceScope(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("fdatasync-only filter required unused cache: %v", err)
 	}
-	clients := doc.Environment["managed"].(map[string]any)
+	clients := integration["client"].(map[string]any)
 	clients["hosts"] = clients["hosts"].([]any)[:2]
 	env = minimal("two-clients.yaml")
 	for _, entry := range []struct {

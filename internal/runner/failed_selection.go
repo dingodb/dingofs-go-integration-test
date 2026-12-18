@@ -96,6 +96,9 @@ func resolveSelection(cfg *environment.Config, o Options) error {
 		if o.ExpectedDigest == "" || o.FailedFrom != "" || o.Upgrade {
 			return fmt.Errorf("invalid regression task selection")
 		}
+		if slices.ContainsFunc(o.ResumeTasks, func(t TaskRef) bool { return t.Slot != "" }) {
+			bindJointReplay(cfg)
+		}
 		return narrowManaged(cfg, o.ResumeTasks)
 	}
 	if o.FailedFrom == "" {
@@ -168,6 +171,7 @@ func resolveSelection(cfg *environment.Config, o Options) error {
 		}
 		slots[g.GroupID] = g
 	}
+	bindJointReplay(cfg)
 	var selected []environment.GroupSpec
 	for _, g := range cfg.Groups {
 		var ids []string

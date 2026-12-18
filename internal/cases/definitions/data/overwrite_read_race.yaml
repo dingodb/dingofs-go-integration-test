@@ -1,5 +1,6 @@
 version: 2
 id: data.overwrite_read_race
+features: [overwrite]
 name: 定位覆盖与读取竞争
 description: 八轮对4KiB文件同时同步覆盖和定位读取。每次读到完整旧版或新版，无短读和混代。
 category: data-consistency

@@ -23,7 +23,7 @@ func TestDevelopmentCombinedPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The private projection must work before ordinary work_root validation.
-	raw := bytes.Replace(source, []byte("    work_root: /home/dingofs/dingofs-test/work\n"), nil, 1)
+	raw := bytes.Replace(source, []byte("      work_root: /home/dingofs/dingofs-test/work\n"), nil, 1)
 	if bytes.Equal(raw, source) {
 		t.Fatal("missing fixture work root")
 	}

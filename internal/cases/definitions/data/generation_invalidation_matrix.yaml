@@ -1,5 +1,7 @@
 version: 2
 id: data.generation_invalidation_matrix
+features: [overwrite, truncate, rename, unlink]
+feature_exception_reason: 同一路径的复合矩阵逐代检查覆盖、截断、改名、删除重建后的版本，拆分会丢失连续状态。
 fresh_client_session: true
 name: 50 代版本缓存失效
 description: writer 对同一路径完成 50 代同步覆盖、收缩、扩展、删除重建和改名替换；热读端每代10 秒边界打开校验，冷读端和保留缓存重挂载的热读端验证最终版。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。

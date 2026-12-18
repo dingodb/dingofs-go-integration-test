@@ -1,5 +1,6 @@
 version: 2
 id: meta.rename_visibility
+features: [rename]
 name: 跨客户端改名与元数据可见性
 description: 验证 writer 改名后 reader 对新旧路径、目录项、属性和内容的观察一致。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: metadata-consistency

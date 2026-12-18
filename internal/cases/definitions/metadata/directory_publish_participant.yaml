@@ -1,5 +1,6 @@
 version: 2
 id: meta.directory_publish_participant
+features: [rename]
 name: 目录发布后由参与修改的第二端核验
 description: 第二端先读取并同步覆盖临时子树的文件。第一端发布整棵树，参与修改的第二端记录首轮路径状态，发布满 10 秒后核对旧名消失及新树内容。
 category: metadata-consistency

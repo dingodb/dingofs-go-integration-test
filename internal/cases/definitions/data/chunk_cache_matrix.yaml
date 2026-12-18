@@ -1,5 +1,6 @@
 version: 2
 id: data.chunk_cache_matrix
+features: [chunk-boundary, truncate]
 name: 64MiB 边界缓存失效矩阵
 description: writer 在 64MiB 边界附近两次同步定位写，再同步截断到边界前 1 字节；预热读端每代10 秒边界打开，冷读端最终10 秒边界打开验证完整摘要、大小、EOF 和 guard 字节。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency

@@ -1,5 +1,6 @@
 version: 2
 id: metadata.unlink_recreate_identity
+features: [unlink]
 name: unlink 重建 inode 身份
 description: 读端记录并持有旧文件，写端随后删除文件并在同一路径重建。读端持有旧句柄期间，新路径的 inode 须与旧文件不同，文件大小须为 9 字节。
 category: metadata-consistency

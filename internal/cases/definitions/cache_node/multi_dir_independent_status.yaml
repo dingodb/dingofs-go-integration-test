@@ -1,5 +1,6 @@
 version: 2
 id: cache_node.multi_dir_independent_status
+features: [cache-capacity]
 name: 多目录独立状态
 description: 启动单个缓存成员，通过两个独立变量分别读取索引 0 和索引 1 的缓存满状态并确认成员保持在线。
 category: cache-node

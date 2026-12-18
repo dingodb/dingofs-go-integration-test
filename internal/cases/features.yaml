@@ -1,0 +1,98 @@
+version: 1
+features:
+  subdir-mount:
+    name: 子目录挂载
+    description: 核对子目录映射、隔离或发布行为
+  remount:
+    name: 重挂后持久性
+    description: 核对重新挂载后的数据或目录状态
+  rename:
+    name: 改名及覆盖
+    description: 核对改名后的身份、可见性、完整性或错误语义
+  unlink:
+    name: 删除及重建
+    description: 验证删除后的可达性、重建隔离或旧句柄
+  readdir:
+    name: 目录读取
+    description: 核对目录遍历结果、分页或一致性
+  hardlink:
+    name: 硬链接
+    description: 核对硬链接共享身份和生命周期
+  symlink:
+    name: 符号链接
+    description: 验证符号链接解析、断链或循环
+  open-fd:
+    name: 打开句柄语义
+    description: 核对已打开句柄在路径或数据变化后的语义
+  permission:
+    name: 权限变更与拒绝
+    description: 检查访问授权、拒绝和权限变更
+  xattr:
+    name: 扩展属性
+    description: 核对扩展属性的读写、保持或隔离
+  dentry-cache:
+    name: 目录项缓存可见性
+    description: 核对已访问目录项在更新后的可见性
+  overwrite:
+    name: 覆盖写
+    description: 验证已有数据覆盖后的内容或可见性
+  append:
+    name: 追加写
+    description: 核对追加内容及偏移
+  truncate:
+    name: 截断与扩展
+    description: 核对收缩、扩展或截断重写后的数据
+  sparse-file:
+    name: 稀疏文件
+    description: 验证稀疏区间和空洞读取
+  chunk-boundary:
+    name: 跨块读写
+    description: 验证跨块操作的边界数据
+  close-to-open:
+    name: 关闭重开可见性
+    description: 核验写端关闭后读端重开的可见性
+  fsync:
+    name: 文件同步可见性
+    description: 核验 fsync 后的可见性或持久性，不含 fdatasync
+  writeback:
+    name: 写回
+    description: 核对写回路径、发布行为或持久性
+  writeback-recovery:
+    name: 写回恢复
+    description: 验证写回状态在重启或重挂后的恢复
+  local-cache:
+    name: 本地读缓存
+    description: 验证实际本地缓存加载
+  cache-refresh:
+    name: 缓存刷新
+    description: 建立旧版本缓存后核对变化后的数据和读取路径
+  remote-cache:
+    name: 远端访问
+    description: 核验远端缓存访问路径或远端读写计数
+  cache-fill:
+    name: 远端填充
+    description: 验证远端填充策略对读写路径的影响
+  layered-cache:
+    name: 分层缓存
+    description: 验证本地和远端多层缓存路径
+  cache-node-read:
+    name: 节点冷热读
+    description: 要求节点冷读未命中与回源、热读命中且无新增回源
+  cache-member:
+    name: 缓存成员管理
+    description: 验证成员身份、状态变更或中断恢复
+  cache-capacity:
+    name: 缓存容量与水位
+    description: 验证缓存容量、目录布局或磁盘水位
+  quota:
+    name: 配额限制
+    description: 验证配额边界、记账及回收
+  dirstat:
+    name: 目录统计
+    description: 验证目录统计增量或校准
+  trash:
+    name: 回收站
+    description: 验证回收站删除和恢复
+  warmup:
+    name: 预热
+    description: 验证预热任务及结果

@@ -1,5 +1,6 @@
 version: 2
 id: data.shrink_read_race
+features: [truncate]
 name: 缩短文件与读取竞争
 description: 八轮将4096字节文件同步截短到1057字节，同时读取原范围。每次得到完整原文或准确的截短前缀。
 category: data-consistency

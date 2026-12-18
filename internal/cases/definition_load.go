@@ -199,6 +199,9 @@ func ValidateDefinition(d CaseDefinition) error {
 	if !contains([]string{"smoke", "regression", "nightly"}, d.RunLevel) {
 		return fmt.Errorf("unsupported run_level %q", d.RunLevel)
 	}
+	if err := validateFeatures(d); err != nil {
+		return err
+	}
 	seenTags := map[string]bool{}
 	for _, tag := range d.Tags {
 		if !tokenID.MatchString(tag) || seenTags[tag] {

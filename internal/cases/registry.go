@@ -140,6 +140,9 @@ var embeddedCatalog = sync.OnceValue(mustLoadCatalog)
 
 func mustLoadCatalog() []Case {
 	catalog, err := LoadCatalog(definitionFiles, registrations)
+	if err == nil {
+		err = validateFeatureCoverage(catalog)
+	}
 	if err != nil {
 		panic("invalid embedded case catalog: " + err.Error())
 	}
@@ -296,6 +299,7 @@ func hashContract(contract any) (string, error) {
 
 func cloneDefinition(d CaseDefinition) CaseDefinition {
 	d.Tags = slices.Clone(d.Tags)
+	d.Features = slices.Clone(d.Features)
 	d.CacheLayers = slices.Clone(d.CacheLayers)
 	d.Parameters = cloneMap(d.Parameters)
 	d.Design = cloneMap(d.Design)

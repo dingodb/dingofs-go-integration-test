@@ -1,5 +1,6 @@
 version: 2
 id: data.hardlink_open_fd_lifecycle
+features: [hardlink, open-fd]
 name: hardlink 与打开句柄生命周期
 description: client2 通过硬链接打开文件。client1 删除两个目录项后满 10 秒，client2 仍应能通过原句柄读回原始数据。
 category: data-consistency

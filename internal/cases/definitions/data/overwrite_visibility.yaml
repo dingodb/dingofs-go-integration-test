@@ -1,4 +1,5 @@
 id: data.overwrite_visibility
+features: [overwrite]
 name: 跨客户端覆盖写可见性
 parameters: {filename: payload, version_size: 64KiB}
 steps:

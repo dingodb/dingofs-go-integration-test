@@ -39,6 +39,8 @@ type cacheLayoutDocument struct {
 	IsolatedPools  map[string]isolatedPoolDocument `yaml:"isolated_pools"`
 }
 type environmentFileDocument struct {
+	dev         *devInventory
+	scenarios   bool
 	devPair     []DevMount
 	origin      *yaml.Node
 	minio       *minioV3

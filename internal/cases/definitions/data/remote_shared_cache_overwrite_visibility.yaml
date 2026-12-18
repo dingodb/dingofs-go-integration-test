@@ -1,5 +1,6 @@
 version: 2
 id: data.remote_shared_cache_overwrite_visibility
+features: [overwrite, remote-cache]
 name: 共享远程缓存覆盖写可见性
 description: 验证 writer 与 reader 共用远程缓存组时，reader 已命中 v1 后仍能在覆盖写后看到并命中完整 v2。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency

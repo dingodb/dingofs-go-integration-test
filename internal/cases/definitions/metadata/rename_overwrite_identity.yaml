@@ -1,5 +1,6 @@
 version: 2
 id: metadata.rename_overwrite_identity
+features: [rename]
 name: rename 覆盖 inode 身份
 description: 写端创建两个文件并分别记录 inode，然后以源文件覆盖目标路径。rename 成功后的 10 秒边界，读端对目标路径执行 stat，所得 inode 须等于原源文件 inode 且不同于原目标 inode。
 category: metadata-consistency

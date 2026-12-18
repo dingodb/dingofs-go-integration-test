@@ -1,5 +1,6 @@
 version: 2
 id: data.writeback_recreate_inode
+features: [unlink, writeback]
 name: 删除重建新 inode
 description: 保留旧文件句柄后删除重建同路径；新路径 inode 不同且内容为新版，旧句柄仍读旧版。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency

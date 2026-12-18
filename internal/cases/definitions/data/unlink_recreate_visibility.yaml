@@ -1,5 +1,6 @@
 version: 2
 id: data.unlink_recreate_visibility
+features: [unlink]
 name: 删除后同路径重建可见性
 description: 读端先读到 v1，再确认原路径消失，写端随后才在同一路径创建等长但内容不同的 v2。每次写入或删除成功后，在各自的 10 秒边界核验。
 category: data-consistency

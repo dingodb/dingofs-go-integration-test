@@ -1,5 +1,6 @@
 version: 2
 id: cache.local_stage_remote_fill_true_writeback_read
+features: [writeback, remote-cache]
 name: 本地 stage 远程缓存 fill=true writeback 三次读取
 description: 写入进入本地 stage；清理前两次本地读取，清理后一次远程读取。
 category: cache

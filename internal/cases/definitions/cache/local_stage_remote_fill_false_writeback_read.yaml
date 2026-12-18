@@ -1,5 +1,6 @@
 version: 2
 id: cache.local_stage_remote_fill_false_writeback_read
+features: [writeback, remote-cache]
 name: 本地 stage 远程缓存 fill=false writeback 路径切换
 description: 写入先进入本地 stage，首读本地加载；清理专属客户端本地缓存后，次读经过远程缓存组。
 category: cache

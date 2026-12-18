@@ -1,5 +1,6 @@
 version: 2
 id: data.writer_return
+features: [overwrite]
 name: 双写端交替覆盖与回接
 description: 两端按A、B、A顺序同步覆盖同一文件中段，第三端逐代重开。每代内容与模型相符，首尾保持原值。
 category: data-consistency

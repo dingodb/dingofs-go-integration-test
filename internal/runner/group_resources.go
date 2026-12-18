@@ -17,10 +17,13 @@ import (
 // Reusing a managed port or work-root across machines therefore serializes.
 // Separate slots should use distinct ports and roots even on different hosts.
 func groupResources(g environment.GroupSpec) groupCandidate {
+	return resourceClaims(g, false)
+}
+func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate {
 	_, joint := jointCacheResource(g)
-	candidate := groupCandidate{Spec: g, Exclusive: joint}
+	candidate := groupCandidate{Spec: g, Exclusive: joint && !parallelJoint}
 	cacheEvidenceExclusive := groupNeedsExclusiveCacheEvidence(g)
-	if joint {
+	if joint && !parallelJoint {
 		candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "joint-cache")
 	}
 	keys := map[string]bool{}
@@ -140,14 +143,15 @@ func (c groupCandidate) scheduling(wait []string) report.SchedulingEvidence {
 }
 
 func makeGroupTasks(cfg environment.Config) []groupTask {
+	parallel := parallelJointBatch(cfg)
 	tasks := make([]groupTask, len(cfg.Groups))
 	for i, g := range cfg.Groups {
 		candidates := cfg.GroupCandidates[g.ID]
-		if len(candidates) == 0 {
-			candidates = []environment.GroupSpec{g}
+		if len(candidates) == 0 || parallel {
+			candidates = jointCandidates(g, parallel)
 		}
 		for _, candidate := range candidates {
-			claims := groupResources(candidate)
+			claims := resourceClaims(candidate, parallel)
 			// A plain workload may share a cache with another plain workload.
 			// Measurements need a quiet window even across aliases of one member.
 			keys := &claims.SharedKeys

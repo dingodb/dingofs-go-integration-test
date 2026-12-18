@@ -450,10 +450,13 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 			return result, fmt.Errorf("devtest worker %s: %w", d.Worker, err)
 		}
 	}
+	parallel := parallelJointBatch(cfg)
 	for _, g := range planCandidates(cfg) {
 		var problem error
 		if applicability.GroupRunnable(g) {
-			problem = errors.Join(problem, engine.planCacheResources(ctx, g, o.Timeout, &result))
+			for _, slot := range jointCandidates(g, parallel) {
+				problem = errors.Join(problem, engine.planCacheResources(ctx, slot, o.Timeout, &result))
+			}
 			for _, spec := range selectedCacheGroups(cfg, g) {
 				mds := g.MDS[0]
 				evidence := cachegroup.Observe(ctx, spec, mds)

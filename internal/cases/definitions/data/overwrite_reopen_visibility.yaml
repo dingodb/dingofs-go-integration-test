@@ -1,5 +1,6 @@
 version: 2
 id: data.overwrite_reopen_visibility
+features: [overwrite, close-to-open]
 name: 覆盖写后关闭旧句柄并重新打开可见性
 description: 打开并读取旧版本的少量数据，覆盖写后等待 10 秒，关闭旧句柄并重新打开，必须读到完整新版。
 category: data-consistency

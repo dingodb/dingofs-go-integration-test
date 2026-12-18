@@ -19,6 +19,7 @@ group_defaults:
 
 suites:
   smoke:
+    run: {group_jobs: 2}
     coverage_rules:
       - profiles: [single.isolated-remote.fill-on-write]
         cases:
@@ -28,6 +29,7 @@ suites:
       - profiles: [single.isolated-remote.fill-on-read]
         cases: [cache.joint_remote_lazy_fill_read]
   integration:
+    run: {group_jobs: 2}
     coverage_rules:
       - profiles: [single.isolated-remote.fill-on-write]
         cases:
@@ -45,7 +47,7 @@ suites:
         cases: [cache.joint_remote_writeback_flush]
   # 同一临时组下，比较仅远端缓存和带本地暂存的 CTO 客户端。
   isolated-clients:
-    run: {timeout: 150m, jobs: 1, group_jobs: 1}
+    run: {timeout: 150m, jobs: 1, group_jobs: 2}
     coverage_rules:
       - profiles: [single.isolated-remote.fill-on-write]
         cases: [cache.remote_read]

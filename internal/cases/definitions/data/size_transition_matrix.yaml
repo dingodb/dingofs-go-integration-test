@@ -1,5 +1,6 @@
 version: 2
 id: data.size_transition_matrix
+features: [truncate]
 name: 文件长度转换最终可见性矩阵
 description: 同一路径依次同步截断为空文件、4KiB、4MiB、64MiB；独立读端每阶段10 秒边界打开验证全量零填充摘要、大小和 EOF。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency

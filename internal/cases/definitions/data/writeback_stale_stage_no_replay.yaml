@@ -1,5 +1,6 @@
 version: 2
 id: data.writeback_stale_stage_no_replay
+features: [writeback, writeback-recovery]
 fresh_client_session: true
 name: writeback 旧 stage 不得回放旧版本
 description: 旧写端同步 v1 并由读端确认，再正常重写同版 v1 产生待清空 stage；新写端同步 v2 后卸载旧端，冷读端连续验证 v2。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。

@@ -346,3 +346,6 @@ func (s *remoteManaged) uncertain(r managedRequest, cause error) error {
 	}
 	return errors.Join(fmt.Errorf("remote managed ownership/stop unconfirmed host=%s: %w", s.host, cause), &executor.ResidualError{PID: s.cmd.Process.Pid, Host: s.host, Namespace: "managed:" + namespace})
 }
+
+// Each remote role owns its SSH channel. The controller map is mutex protected.
+func (*Driver) ParallelRemoteStart() bool { return true }

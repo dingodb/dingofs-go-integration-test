@@ -1,5 +1,6 @@
 version: 2
 id: cache_node.multi_dir_size_ratio_initialization
+features: [cache-capacity]
 name: 多目录容量初始化
 description: 启动单个缓存成员，验证两个缓存目录以 10240 和 20480 的配置容量按序初始化。
 category: cache-node

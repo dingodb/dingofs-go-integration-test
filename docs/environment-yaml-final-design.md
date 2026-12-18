@@ -1,10 +1,19 @@
 # DingoFS 集成测试环境 YAML 最终设计
 
-2026-12-16 · v3 已实现 · [现行使用说明](../configs/environments/README.md) · [易用性复核及实验](environment-yaml-usability-review.md)
+2026-12-17 · v4 已实现 · [现行使用说明及运行示例](../configs/environments/README.md#三种入口如何选集群)
 
-**一套物理环境维护一份公共 YAML，Attached 与 Managed 分区声明，Suite 选择使用方式，Run 选择执行顺序及节点。** 两种方式可以同时登记，也可以只登记其中一种。切换场景时无需修改环境文件。
+每个执行环境保留一份清单。已有挂载使用 `attached`，开发自测使用 `dev`，集成测试使用 `integration`。三者共用连接信息，开发和集成分别维护客户端与缓存资源。Suite 和 Run 的版本独立。
 
-正式入口继续使用 [16 TiKV](../configs/environments/16-tikv.yaml) 和 [40 DingoStore](../configs/environments/40-dingostore.yaml)。当前 Runner 原生支持 **v3**，兼容旧版输入。环境、Suite、Run 的版本相互独立。
+| 环境 | 开发 MDS | 集成 MDS | 集成已有缓存组 |
+| --- | --- | --- | --- |
+| [16 TiKV](../configs/environments/16-tikv.yaml) | 10.220.32.16:6910 | 10.220.32.16:6910 | 未登记 |
+| [40 DingoStore](../configs/environments/40-dingostore.yaml) | 10.220.32.16:6910 | 10.220.32.42:26900 | client-gn-auto |
+
+开发自测在 `dev.mds` 填写单个地址。按地址选择管理工具、建卷存储和协调身份，另建临时卷。开发缓存只有显式提交缓存二进制并选择联合测试时才启用，随开发 MDS 注册和回收。集成测试的 `integration.cache.borrowed` 和 `integration.cache.isolated` 使用 `integration.mds`。已有挂载的实际缓存状态需另行核实。
+
+---
+
+以下保留 v3 设计记录，供维护旧清单和从 v2 迁移时参考。
 
 ## 一、日常维护时改哪里
 

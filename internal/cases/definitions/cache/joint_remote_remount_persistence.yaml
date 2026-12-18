@@ -1,5 +1,6 @@
 version: 2
 id: cache.joint_remote_remount_persistence
+features: [remount, remote-cache]
 name: 远端正常重挂载读取
 description: 在自主管理的缓存组和客户端会话中验证远端正常重挂载读取，保留内容与分阶段缓存路径证据。
 category: cache

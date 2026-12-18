@@ -1,5 +1,6 @@
 version: 2
 id: cache_node.capacity_ratio_configuration
+features: [cache-capacity]
 name: 缓存容量比例配置
 description: 启动单个缓存成员，验证两个缓存目录的配置容量严格为一比二。
 category: cache-node

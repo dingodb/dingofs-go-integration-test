@@ -168,7 +168,7 @@ func DiffInventories(left, right string) ([]string, error) {
 			if len(old.Nodes) > 0 && a.CacheNodes[old.Nodes[0]].portField != "" {
 				field = a.CacheNodes[old.Nodes[0]].portField
 			}
-			changes = append(changes, "! environment."+field+"  请核对成员顺序、实例身份和目录绑定")
+			changes = append(changes, "! environment."+a.field(field)+"  请核对成员顺序、实例身份和目录绑定")
 		}
 	}
 	slices.Sort(changes)

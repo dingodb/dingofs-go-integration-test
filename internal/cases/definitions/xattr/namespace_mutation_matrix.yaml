@@ -1,5 +1,6 @@
 version: 2
 id: xattr.namespace_mutation_matrix
+features: [xattr]
 name: 扩展属性命名空间变更矩阵
 description: 在同一文件上设置三个 user 属性，验证替换一个属性和删除另一个属性时，其余键和值均保持正确。
 category: filesystem-function

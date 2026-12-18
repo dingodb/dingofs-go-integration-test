@@ -1,5 +1,6 @@
 version: 2
 id: xattr.lifecycle_matrix
+features: [xattr]
 name: 扩展属性生命周期矩阵
 description: 在普通文件上创建并替换 user.lifecycle，验证两次读回值、属性列表和删除后的读取结果。
 category: filesystem-function

@@ -1,5 +1,6 @@
 version: 2
 id: meta.negative_dentry_rename_publish
+features: [rename, dentry-cache]
 name: 负目录项预热后的跨客户端改名发布
 description: 读端先确认目标路径不存在。写端创建源文件并改名发布，读端在 rename 成功后的 10 秒边界核对旧路径已不可访问，并验证目标文件的目录项、属性和完整内容。
 category: metadata-consistency

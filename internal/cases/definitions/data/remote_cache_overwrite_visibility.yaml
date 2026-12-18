@@ -1,5 +1,6 @@
 version: 2
 id: data.remote_cache_overwrite_visibility
+features: [overwrite, remote-cache]
 name: 远程缓存读端覆盖写可见性
 description: 验证独立远程缓存 reader 在 writer 覆盖写后看到完整新版本，并获得远程缓存路径证据。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency

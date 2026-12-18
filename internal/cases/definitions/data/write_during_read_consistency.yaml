@@ -1,5 +1,6 @@
 version: 2
 id: data.write_during_read_consistency
+features: [overwrite]
 name: 覆盖写后重新打开可见性
 description: client2 打开旧文件后，client1 覆盖写入新版。旧句柄读出的版本仅供诊断；通过同一路径重新打开后，内容和长度必须与新版一致。
 category: data-consistency

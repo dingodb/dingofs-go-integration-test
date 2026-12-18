@@ -36,6 +36,23 @@ func attachedSequence(b businessFlags, smoke bool, tag, path, suite, env string,
 			suite = "integration"
 		}
 	}
+	routes, err := attachedRoutes(path, suite, fast, count, smoke)
+	if err != nil {
+		return nil, err
+	}
+	c, err := testscope.Load()
+	if err != nil {
+		return nil, err
+	}
+	if !filtered && !smoke {
+		for _, r := range routes {
+			b.caseIDs = append(b.caseIDs, r.Case)
+		}
+	}
+	return selectBusiness(c, routes, b, smoke, tag, env, count, log)
+}
+
+func attachedRoutes(path, suite, fast string, count int, smoke bool) ([]testscope.Route, error) {
 	if suite != fast && suite != "integration" {
 		return nil, fmt.Errorf("%d mount(s) support --suite %s or integration", count, fast)
 	}
@@ -55,10 +72,6 @@ func attachedSequence(b businessFlags, smoke bool, tag, path, suite, env string,
 	if len(groups) != 1 || len(short) != 1 || len(groups[0].Cases) == 0 || len(short[0].Cases) == 0 || groups[0].EnvironmentProfile != config.BorrowedProfile(count, suite) {
 		return nil, fmt.Errorf("expected one compatible attached profile in %s", path)
 	}
-	c, err := testscope.Load()
-	if err != nil {
-		return nil, err
-	}
 	var routes []testscope.Route
 	quick := map[string]bool{}
 	for _, id := range short[0].Cases {
@@ -66,15 +79,15 @@ func attachedSequence(b businessFlags, smoke bool, tag, path, suite, env string,
 	}
 	for _, id := range groups[0].Cases {
 		routes = append(routes, testscope.Route{Case: id, Config: path, Suite: suite, Profile: groups[0].EnvironmentProfile, Smoke: quick[id], Sample: true})
+		if quick[id] {
+			routes[len(routes)-1].Quick = 1
+		}
 		delete(quick, id)
 	}
 	if smoke && len(quick) > 0 {
 		return nil, fmt.Errorf("incomplete attached smoke in %s: %v", path, quick)
 	}
-	if !filtered && !smoke {
-		b.caseIDs = groups[0].Cases
-	}
-	return selectBusiness(c, routes, b, smoke, tag, env, count, log)
+	return routes, nil
 }
 
 func attachedCommand(ctx context.Context, command string, d devOptions, b businessFlags, smoke bool, o runner.Options, summary bool, out, log io.Writer) int {

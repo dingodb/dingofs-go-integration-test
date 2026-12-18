@@ -1,5 +1,6 @@
 version: 2
 id: mount_subdir.bidirectional_visibility
+features: [subdir-mount]
 name: 子目录挂载双向可见性
 description: 全量挂载与子目录挂载之间的变更允许在 10 秒内收敛。每次写入、覆盖或删除成功返回后分别计时，在各自的 10 秒边界从另一挂载核验结果。
 category: data-consistency

@@ -1,5 +1,6 @@
 version: 2
 id: data.writeback_restart_recovery
+features: [writeback, writeback-recovery]
 fresh_client_session: true
 name: 本地 writeback stage 重启恢复
 description: writer fsync 后停止两端客户端，重启 writer 时复用原本地缓存目录，等待 stage 重放，再由独立 reader 校验完整内容。

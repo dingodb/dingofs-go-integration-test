@@ -1,5 +1,6 @@
 version: 2
 id: meta.deep_path_functionality
+features: [rename]
 name: 深目录路径、改名与重建可见性
 description: writer 按 depth 创建目录和叶文件，改名顶层目录后继续读写，逐层清理并重建；独立 reader 验证最终深路径完整内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: metadata-consistency

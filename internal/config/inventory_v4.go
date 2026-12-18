@@ -1,0 +1,113 @@
+package config
+
+import (
+	"fmt"
+	"net"
+	"slices"
+
+	"dingofs-test/internal/filesystem"
+)
+
+// Only integration is visible to ordinary suites. A developer target projects
+// its own client budget and the volume-creation inputs of the selected MDS.
+type inventoryV4File struct {
+	Version     int `yaml:"version"`
+	Environment *struct {
+		ID             string                    `yaml:"id"`
+		Driver         string                    `yaml:"driver"`
+		CleanupTimeout string                    `yaml:"cleanup_timeout"`
+		Hosts          map[string]hostDocument   `yaml:"hosts"`
+		Workers        map[string]workerDocument `yaml:"workers"`
+		Attached       *attachedInventory        `yaml:"attached"`
+		Dev            *devInventory             `yaml:"dev"`
+		Integration    *struct {
+			MDS         []string          `yaml:"mds"`
+			Filesystem  *filesystem.Spec  `yaml:"filesystem"`
+			MinIO       *minioV3          `yaml:"minio"`
+			DingoBinary string            `yaml:"dingo_binary"`
+			Client      *managedInventory `yaml:"client"`
+			Cache       *cacheLayoutV3    `yaml:"cache"`
+		} `yaml:"integration"`
+	} `yaml:"environment"`
+}
+
+type devCache struct {
+	Host     string `yaml:"host"`
+	ListenIP string `yaml:"listen_ip"`
+	Port     int    `yaml:"port"`
+	WorkRoot string `yaml:"work_root"`
+}
+
+type devInventory struct {
+	Cache      *devCache `yaml:"cache"`
+	MDS        string    `yaml:"mds"`
+	Filesystem struct {
+		Mode string `yaml:"mode"`
+	} `yaml:"filesystem"`
+	Client struct {
+		Hosts     []string `yaml:"hosts"`
+		WorkRoot  string   `yaml:"work_root"`
+		PortRange []int    `yaml:"port_range"`
+	} `yaml:"client"`
+}
+
+func (v inventoryV4File) lower(f *environmentFileDocument, dst *inventoryV3File) error {
+	e := v.Environment
+	if e == nil {
+		return fmt.Errorf("environment file requires environment")
+	}
+	out := &inventoryV3{ID: e.ID, Driver: e.Driver, CleanupTimeout: e.CleanupTimeout, Hosts: e.Hosts, Workers: e.Workers, Attached: e.Attached}
+	if i := e.Integration; i != nil {
+		if err := validateCacheMDS(i.MDS); err != nil {
+			return fmt.Errorf("integration.mds: %w", err)
+		}
+		out.MDS, out.Filesystem, out.MinIO = i.MDS, i.Filesystem, i.MinIO
+		out.DingoBinary, out.Managed, out.RemoteCache = i.DingoBinary, i.Client, i.Cache
+	}
+	if d := e.Dev; d != nil {
+		if validateCacheMDS([]string{d.MDS}) != nil {
+			return fmt.Errorf("dev.mds requires a host:port address")
+		}
+		if d.Filesystem.Mode != "create" {
+			return fmt.Errorf("dev.filesystem.mode must be create")
+		}
+		c := d.Client
+		if len(c.Hosts) == 0 || !cleanConfigPath(c.WorkRoot) || c.WorkRoot == "/" {
+			return fmt.Errorf("dev.client requires hosts and an absolute work_root")
+		}
+		r := c.PortRange
+		if len(r) != 2 || r[0] < 1024 || r[0] > r[1] || r[1] > 65535 {
+			return fmt.Errorf("invalid dev.client.port_range")
+		}
+		if k := d.Cache; k != nil {
+			if !slices.Contains(c.Hosts, k.Host) || net.ParseIP(k.ListenIP) == nil || k.Port < 1024 || k.Port > 65535 || !cleanConfigPath(k.WorkRoot) {
+				return fmt.Errorf("dev.cache requires a dev client host, listen_ip, port and work_root")
+			}
+			if k.Port >= r[0] && k.Port <= r[1] || pathContains(k.WorkRoot, c.WorkRoot) || pathContains(c.WorkRoot, k.WorkRoot) {
+				return fmt.Errorf("dev.cache overlaps dev.client")
+			}
+			if e.Attached != nil {
+				for _, a := range e.Attached.Clients {
+					if inventoryHost(e.Hosts[a.Host].Address) == inventoryHost(e.Hosts[k.Host].Address) && (pathContains(a.Mount, k.WorkRoot) || k.Port == a.CacheMetricsPort) {
+						return fmt.Errorf("dev.cache overlaps attached mount or metrics")
+					}
+				}
+			}
+		}
+		for j, h := range c.Hosts {
+			if e.Hosts[h].Address == "" || slices.Contains(c.Hosts[:j], h) {
+				return fmt.Errorf("invalid or duplicate dev.client.hosts entry %q", h)
+			}
+			if e.Attached != nil {
+				for _, a := range e.Attached.Clients {
+					if inventoryHost(e.Hosts[a.Host].Address) == inventoryHost(e.Hosts[h].Address) && pathContains(a.Mount, c.WorkRoot) {
+						return fmt.Errorf("dev.client.work_root must be outside attached mounts")
+					}
+				}
+			}
+		}
+	}
+	f.dev = e.Dev
+	dst.Version, dst.Environment = v.Version, out
+	return nil
+}

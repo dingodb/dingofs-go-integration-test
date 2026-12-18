@@ -20,6 +20,10 @@ DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模�
 
 [按模块查用例和配置](docs/generated/module-index.html) · [所有正式 Suite 与 Profile 对照](docs/generated/module-index.md) · [维护模块分类](configs/modules.yaml)
 
+[按功能选测](docs/dev-selftest.md#按功能选测) · [功能、用例与挂载组合索引](docs/generated/feature-index.md)
+
+在已构建的工作区运行 `./devtest features` 查看横跨模块的功能。用 `./devtest cases --feature rename` 查找用例，或用 `./devtest plan --target 40-dingostore --managed --feature rename --summary` 预览快测。加 `--all-profiles` 展开常规组合，专项仍按套件独立执行。
+
 ## 构建与查看用例
 
 在 Linux 上安装 Go 1.24 或更高版本，在项目根目录的同一终端执行以下命令。
@@ -54,7 +58,7 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 | Attached | 在已有挂载上验证读写，或检查两个现有客户端能否看到同一份数据 | 使用者提供挂载。Runner 通过挂载执行用例，结束后保留原客户端及挂载。 |
 | Managed | 切换缓存 Profile，或验证重挂载、客户端重启和崩溃恢复 | Runner 按环境批次启动和挂载客户端。普通用例在独立目录中复用挂载，批次结束时卸载并回收。清理状态不确定时隔离并保留现场。 |
 
-正式环境按集群选择一份 [v3 公共清单](configs/environments/README.md)。`attached.clients` 登记已有挂载，`managed.hosts` 登记可启动客户端的机器。套件在 Profile 中选择 Attached 或默认的 Managed。同机受控客户端由套件顶层的 `client_placement: same-host` 指定。旧环境文件仍支持 `environment.mode` 和 `clients.instances`。[客户端拓扑](docs/client-topology.md) · [文件系统生命周期](docs/filesystem-lifecycle.md)
+正式环境按集群选择一份 [v4 公共清单](configs/environments/README.md)。`attached.clients` 登记已有挂载，`dev.client` 与 `integration.client` 分别登记开发和集成客户端资源。开发自测直接读取 `dev.mds` 地址，集成测试使用 `integration.mds`。套件在 Profile 中选择 Attached 或默认的 Managed。同机受控客户端由套件顶层的 `client_placement: same-host` 指定。旧环境文件仍支持 `environment.mode` 和 `clients.instances`。[客户端拓扑](docs/client-topology.md) · [文件系统生命周期](docs/filesystem-lifecycle.md)
 
 ## Case、Suite 和环境 Profile
 
@@ -107,7 +111,7 @@ export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingostore.yaml
 ./devtest --worker node16 --mount /mnt/dingofs
 ./devtest --mount /mnt/dingo1 --mount /mnt/dingo2
 ./devtest ./dingo-client
-./devtest ./dingo-client --target 40-dingostore --mds-target 16-tikv --module consistency --dry-run
+./devtest dev ./dingo-client --target 40-dingostore --module consistency --dry-run
 ```
 
 已有挂载由提供方管理，运行结束后保留原客户端和挂载。查看[开发自测](docs/dev-selftest.md)了解跨机测试、环境模板、单例复测和结果审计。

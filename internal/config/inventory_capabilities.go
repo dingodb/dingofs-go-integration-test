@@ -88,7 +88,7 @@ func (i *InventorySummary) capabilities(file *environmentFileDocument, selection
 			} else if purpose == "" {
 				missing("专用缓存池 %s 需要 %d 个成员，已配置 %d 个", pool, count, len(nodes))
 			} else {
-				missing("%s需要 %d 个端口，已配置 %d 个，请检查 %s.ports.%s", cachePurposeLabel(purpose), count, len(nodes), file.Environment.RemoteCache.isolatedPath(), purpose)
+				missing("%s需要 %d 个端口，已配置 %d 个，请检查 %s.ports.%s", cachePurposeLabel(purpose), count, len(nodes), file.field(file.Environment.RemoteCache.isolatedPath()), purpose)
 			}
 		}
 		for _, node := range nodes {
@@ -108,7 +108,7 @@ func (i *InventorySummary) capabilities(file *environmentFileDocument, selection
 			missing("缺少 Worker，请配置 workers.%s", name)
 		}
 		if clients && !slices.Contains(i.Managed, name) {
-			missing("Worker %s 需要登记到 managed.hosts", name)
+			missing("Worker %s 需要登记到 %s", name, file.field("managed.hosts"))
 		}
 	}
 	slices.Sort(i.Check.Missing)

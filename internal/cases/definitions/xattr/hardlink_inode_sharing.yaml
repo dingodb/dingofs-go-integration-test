@@ -1,5 +1,6 @@
 version: 2
 id: xattr.hardlink_inode_sharing
+features: [xattr, hardlink]
 name: hardlink 共享 inode xattr
 description: 写端为带有 user 属性的文件创建硬链接，读端核对两个名称的 inode 和属性值。写端再通过源名称替换属性，读端须能通过别名读到新值。
 category: metadata-consistency

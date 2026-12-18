@@ -1,5 +1,6 @@
 version: 2
 id: data.unlink_open_fd
+features: [unlink, open-fd]
 name: unlink 后打开 FD 保持可读
 description: 读端持有文件句柄期间，写端删除原路径。删除成功后的 10 秒边界，旧句柄须仍能读到完整原内容，同时重新打开原路径须返回 ENOENT。
 category: data-consistency

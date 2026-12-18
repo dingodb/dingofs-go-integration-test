@@ -1,5 +1,6 @@
 version: 2
 id: mount_subdir.nested_mapping
+features: [subdir-mount]
 name: 嵌套子目录映射
 description: client1 挂载完整文件系统，client2 挂载其中的嵌套子目录。两个客户端各写一次，另一端在写入完成满 10 秒后从对应路径核对内容。本用例使用固定标记，version_size 为历史参数。
 category: data-consistency

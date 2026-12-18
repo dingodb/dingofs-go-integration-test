@@ -1,5 +1,6 @@
 version: 2
 id: xattr.truncate_preservation
+features: [xattr, truncate]
 name: truncate 保留 xattr
 description: 写端将带有 user 属性的 8 字节文件截短至 3 字节。截断完成满 10 秒后，读端核对文件长度、身份和属性值。
 category: metadata-consistency

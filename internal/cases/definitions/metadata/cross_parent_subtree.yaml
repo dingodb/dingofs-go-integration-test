@@ -1,5 +1,6 @@
 version: 2
 id: meta.cross_parent_subtree
+features: [rename]
 name: 跨父目录移动子树的冷热视图
 description: 创建双父目录和两层子树，第二端预读源树、空目标目录及目标负项。跨父目录移动子树，窗口结束后分别在热端、冷端核对双父目录和后代。
 category: metadata-consistency

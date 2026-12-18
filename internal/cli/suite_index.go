@@ -17,7 +17,7 @@ import (
 
 const indexUsage = `       dingofs-test-runner suites list [--domain NAME] [--root DIR] [--format text|json]
        --domain accepts filesystem, client, distributed-cache, cluster-specific, attached or a suite filename without .yaml
-       dingofs-test-runner suites find (--case ID | --module ID | --domain NAME | --all) [--root DIR] [--format text|json]
+       dingofs-test-runner suites find (--case ID | --module ID | --domain NAME | --feature ID | --all) [--root DIR] [--format text|json]
        dingofs-test-runner runs list [--root DIR] [--format text|json]
        dingofs-test-runner plan diff --before PLAN.json --after PLAN.json [--format text|json]
 `

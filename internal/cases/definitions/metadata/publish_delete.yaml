@@ -1,5 +1,6 @@
 version: 2
 id: meta.publish_delete
+features: [unlink]
 name: 删除文件后整树发布
 description: 删除文件后整树发布。单独判定早期可见性，再核对终态与复读。
 category: metadata-consistency

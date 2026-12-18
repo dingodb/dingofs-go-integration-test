@@ -1,5 +1,6 @@
 version: 2
 id: cache.refresh_local_overwrite
+features: [overwrite, local-cache, cache-refresh]
 name: 本地读缓存等长覆盖后双端验证
 description: 第一端写入后等待一致性窗口，第二端直接读取两次。原路径等长覆盖。再次等待并直接读取两次。两代均要求首次对象存储回源，复读本地磁盘命中。
 category: cache

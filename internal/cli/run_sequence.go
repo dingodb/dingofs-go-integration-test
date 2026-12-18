@@ -10,6 +10,7 @@ import (
 	"io"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 func runBatches(ctx context.Context, command string, options runner.Options, stdout, stderr io.Writer, textSummary bool, execute func(context.Context, runner.Options) (report.Report, error)) int {
@@ -347,7 +348,23 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 	}
 	if textSummary {
 		if request != nil {
-			fmt.Fprintf(stdout, "请求范围 · %d 个场景，模块范围外或未抽样 %d 个用例\n", len(request.Required), len(request.Outside))
+			feature := false
+			for _, item := range request.Required {
+				for _, reason := range item.Reasons {
+					if strings.HasPrefix(reason, "feature:") {
+						feature = true
+						break
+					}
+				}
+			}
+			if feature {
+				fmt.Fprintf(stdout, "请求范围 · %d 个场景，未纳入 %d 项\n", len(request.Required), len(request.Outside))
+				for _, item := range request.Required {
+					fmt.Fprintf(stdout, "  %s · %s · %s\n", item.Case, item.Profile, strings.Join(item.Reasons, ", "))
+				}
+			} else {
+				fmt.Fprintf(stdout, "请求范围 · %d 个场景，模块范围外或未抽样 %d 个用例\n", len(request.Required), len(request.Outside))
+			}
 		}
 		for i, batch := range results {
 			if _, err := fmt.Fprintf(stdout, "环境 %d/%d · %s\n%s", i+1, len(selections), batch.Environment, planSummary(*batch.Plan)); err != nil {

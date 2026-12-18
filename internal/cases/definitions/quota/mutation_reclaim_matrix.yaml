@@ -1,5 +1,6 @@
 version: 2
 id: quota.mutation_reclaim_matrix
+features: [quota]
 name: 配额变更回收矩阵
 description: 验证变更后的配额记账与恢复。
 category: filesystem-function

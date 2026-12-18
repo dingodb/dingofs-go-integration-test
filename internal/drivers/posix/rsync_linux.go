@@ -49,7 +49,12 @@ func (r *Root) RsyncIncremental(ctx context.Context, action, phase string) error
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, 70*time.Second)
+	budget := 70 * time.Second
+	if phase == "dataset" {
+		// Allow the 1024-file transfer plus fixture construction / verification.
+		budget = 270 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "python3", "-", "--helper", action, phase)
 	cmd.ExtraFiles = []*os.File{directory}

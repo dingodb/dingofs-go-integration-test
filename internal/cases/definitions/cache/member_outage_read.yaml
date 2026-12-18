@@ -1,5 +1,6 @@
 version: 2
 id: cache.member_outage_read
+features: [cache-member]
 name: 缓存成员异常退出与恢复期间读取校验
 description: managed 客户端连接测试专用缓存组，写入确定性数据后停止 member1，验证成员离线及恢复后的完整读取内容。
 category: cache

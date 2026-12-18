@@ -1,4 +1,4 @@
-version: 3
+version: 4
 environment:
   id: cluster40
   driver: dingofs
@@ -10,19 +10,6 @@ environment:
     node41: {address: dingofs@10.220.32.41}
     node42: {address: dingofs@10.220.32.42}
 
-  # 集群入口和控制机上的管理程序。
-  mds: ["10.220.32.42:26900"]
-  filesystem:
-    mode: existing
-    name: dingofs-main-auto
-  # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
-  minio:
-    s3:
-      s3_endpoint: 'http://172.30.14.126:9198'
-      s3_bucketname: 'dingofs'
-      credentials_file: /run/secrets/minio.yaml
-  dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
-
   # 只借用已核验的常驻挂载，测试结束保留客户端。
   attached:
     expected_mount:
@@ -32,47 +19,78 @@ environment:
       client1: {host: node40, mount: /home/dingofs/mount_dingofs}
       client2: {host: node41, mount: /home/dingofs/mount_dingofs}
 
-  # 按套件需求创建并回收客户端。主机列表按角色顺序排列。
-  managed:
-    hosts: [node40, node41, node42]
-    binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
-    base_config: /home/dingofs/dingofs-test/config/client-base.conf
-    work_root: /home/dingofs/dingofs-test/work
-    port_range: [12000, 12100]
-    lifecycle:
-      health_timeout: 60s
-      unmount_timeout: 10s
-      stop_timeout: 30s
+  # 开发二进制在本环境执行，按 MDS 地址选择建卷资源，不借用已有缓存组。
+  dev:
+    mds: "10.220.32.16:6910"
+    filesystem:
+      mode: create
+    client:
+      hosts: [node40, node41, node42]
+      work_root: /tmp/go-auto/dev/client
+      port_range: [13000, 13050]
 
-  # 借用常驻缓存，临时实例仅使用下列测试专用端口。
-  remote_cache:
-    cluster_id: 40-dingofs
-    binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
-    borrowed:
-      group: client-gn-auto
-      members:
-        - "10.220.32.40:50020"
-        - "10.220.32.41:50020"
-        - "10.220.32.42:50022"
-    isolated:
+    # 仅显式提交开发缓存二进制时启用，临时组随 dev.mds 注册。
+    cache:
       host: node40
       listen_ip: 10.220.32.40
-      ports:
-        members: [51231, 51232, 51233]  # 缓存成员测试
-        joint: [51251]  # 客户端与缓存联合测试
-        capacity: [51241]  # 容量和多目录测试
-      # 沿用已有缓存的组名前缀、节点 ID 和工作根。新集群填写 work_root，省略 existing。
-      existing:
+      port: 13051
+      work_root: /tmp/go-auto/dev/cache
+
+  # 集成测试只连接本集群。borrowed 属于下方 MDS，isolated 由任务临时创建。
+  integration:
+    mds: ["10.220.32.42:26900"]
+    filesystem:
+      mode: existing
+      name: dingofs-main-auto
+    # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
+    minio:
+      s3:
+        s3_endpoint: 'http://172.30.14.126:9198'
+        s3_bucketname: 'dingofs'
+        credentials_file: /run/secrets/minio.yaml
+    dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
+
+    client:
+      hosts: [node40, node41, node42]
+      binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+      base_config: /home/dingofs/dingofs-test/config/client-base.conf
+      work_root: /home/dingofs/dingofs-test/work
+      port_range: [12000, 12100]
+      lifecycle:
+        health_timeout: 60s
+        unmount_timeout: 10s
+        stop_timeout: 30s
+
+    cache:
+      cluster_id: 40-dingofs
+      binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
+      borrowed:
+        group: client-gn-auto
         members:
-          group_prefix: go-auto-cache-node-20261109
-          work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work
-          node_ids: [slot1, slot2, slot3]
-        joint:
-          group_prefix: go-auto-joint-normal
-          nodes: {lifecycle-tests-slot1: /home/dingofs/dingofs-test/joint-normal/cache-slot1}
-        capacity:
-          group_prefix: go-auto-cache-capacity-20261111
-          nodes: {capacity-tests-slot1: /home/dingofs/dingofs-test/cache-capacity-20261111/slot1}
+          - "10.220.32.40:50020"
+          - "10.220.32.41:50020"
+          - "10.220.32.42:50022"
+      isolated:
+        host: node40
+        listen_ip: 10.220.32.40
+        ports:
+          members: [51231, 51232, 51233]  # 缓存成员测试
+          joint: [51251, 51252]  # 客户端与缓存联合测试
+          capacity: [51241]  # 容量和多目录测试
+        # 沿用已有缓存的组名前缀、节点 ID 和工作根。新集群填写 work_root，省略 existing。
+        existing:
+          members:
+            group_prefix: go-auto-cache-node-20261109
+            work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work
+            node_ids: [slot1, slot2, slot3]
+          joint:
+            group_prefix: go-auto-joint-normal
+            nodes:
+              lifecycle-tests-slot1: /home/dingofs/dingofs-test/joint-normal/cache-slot1
+              lifecycle-tests-slot2: /home/dingofs/dingofs-test/joint-normal/cache-slot2
+          capacity:
+            group_prefix: go-auto-cache-capacity-20261111
+            nodes: {capacity-tests-slot1: /home/dingofs/dingofs-test/cache-capacity-20261111/slot1}
 
   # 节点本地执行。程序路径按节点填写。
   workers:

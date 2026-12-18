@@ -1,5 +1,6 @@
 version: 2
 id: cache.local_disk_writeback_read
+features: [writeback, local-cache]
 name: 本地磁盘缓存 writeback 写入及连续读取
 description: 写入进入本地 stage，两次直接读取均由本地缓存返回数据，不访问远程缓存组。
 category: cache

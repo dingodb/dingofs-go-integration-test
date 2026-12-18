@@ -1,5 +1,6 @@
 version: 2
 id: data.fsync_crash_recovery
+features: [fsync]
 fresh_client_session: true
 name: fsync 已确认数据的 writer 崩溃恢复
 description: Managed 组在写端 fsync 并关闭文件后，对本组写端发送 SIGKILL，确认退出并重启两端。写端复用原缓存，新读端在恢复后的 10 秒边界核验已确认的数据。清理结果单独记录。

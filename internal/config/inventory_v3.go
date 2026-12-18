@@ -23,35 +23,19 @@ type inventoryV3File struct {
 	Environment *inventoryV3 `yaml:"environment"`
 }
 type inventoryV3 struct {
-	ID             string                  `yaml:"id"`
-	Driver         string                  `yaml:"driver"`
-	Lock           *envlock.Spec           `yaml:"lock"`
-	CleanupTimeout string                  `yaml:"cleanup_timeout"`
-	Hosts          map[string]hostDocument `yaml:"hosts"`
-	MDS            []string                `yaml:"mds"`
-	Filesystem     *filesystem.Spec        `yaml:"filesystem"`
-	MinIO          *minioV3                `yaml:"minio"`
-	DingoBinary    string                  `yaml:"dingo_binary"`
-	Attached       *struct {
-		ExpectedMount *mountExpectation        `yaml:"expected_mount"`
-		Clients       map[string]attachedMount `yaml:"clients"`
-	} `yaml:"attached"`
-	Managed *struct {
-		Hosts        []string             `yaml:"hosts"`
-		Binary       string               `yaml:"binary"`
-		BaseConfig   string               `yaml:"base_config"`
-		Overrides    configfile.Overrides `yaml:"base_config_overrides"`
-		WorkRoot     string               `yaml:"work_root"`
-		RemoteHelper string               `yaml:"remote_helper"`
-		PortRange    []int                `yaml:"port_range"`
-		Lifecycle    struct {
-			Health  string `yaml:"health_timeout"`
-			Unmount string `yaml:"unmount_timeout"`
-			Stop    string `yaml:"stop_timeout"`
-		} `yaml:"lifecycle"`
-	} `yaml:"managed"`
-	RemoteCache *cacheLayoutV3            `yaml:"remote_cache"`
-	Workers     map[string]workerDocument `yaml:"workers"`
+	ID             string                    `yaml:"id"`
+	Driver         string                    `yaml:"driver"`
+	Lock           *envlock.Spec             `yaml:"lock"`
+	CleanupTimeout string                    `yaml:"cleanup_timeout"`
+	Hosts          map[string]hostDocument   `yaml:"hosts"`
+	MDS            []string                  `yaml:"mds"`
+	Filesystem     *filesystem.Spec          `yaml:"filesystem"`
+	MinIO          *minioV3                  `yaml:"minio"`
+	DingoBinary    string                    `yaml:"dingo_binary"`
+	Attached       *attachedInventory        `yaml:"attached"`
+	Managed        *managedInventory         `yaml:"managed"`
+	RemoteCache    *cacheLayoutV3            `yaml:"remote_cache"`
+	Workers        map[string]workerDocument `yaml:"workers"`
 }
 
 func (v *inventoryV3File) normalize(f *environmentFileDocument, path string) error {
@@ -118,11 +102,24 @@ func (v *inventoryV3File) normalize(f *environmentFileDocument, path string) err
 	return nil
 }
 
-func (f *environmentFileDocument) v3() bool { return f.Version != nil && *f.Version == 3 }
+func (f *environmentFileDocument) v3() bool {
+	return f.Version != nil && (*f.Version == 3 || *f.Version == 4)
+}
 
 // Diagnostics point at the original file even after normalization. Never render
 // the YAML value here (in particular auth files, credentials and overrides).
 func (f *environmentFileDocument) field(key string) string {
+	if f.scenarios {
+		prefix, _, _ := strings.Cut(key, ".")
+		switch prefix {
+		case "managed":
+			return "integration.client" + strings.TrimPrefix(key, prefix)
+		case "remote_cache":
+			return "integration.cache" + strings.TrimPrefix(key, prefix)
+		case "mds", "filesystem", "dingo_binary", "minio":
+			return "integration." + key
+		}
+	}
 	if f.v3() {
 		return key
 	}
@@ -188,4 +185,24 @@ func ReadRoutingInventory(path string) (RoutingInventory, error) {
 		inv.Hosts[name] = ep
 	}
 	return inv, nil
+}
+
+type attachedInventory struct {
+	ExpectedMount *mountExpectation        `yaml:"expected_mount"`
+	Clients       map[string]attachedMount `yaml:"clients"`
+}
+
+type managedInventory struct {
+	Hosts        []string             `yaml:"hosts"`
+	Binary       string               `yaml:"binary"`
+	BaseConfig   string               `yaml:"base_config"`
+	Overrides    configfile.Overrides `yaml:"base_config_overrides"`
+	WorkRoot     string               `yaml:"work_root"`
+	RemoteHelper string               `yaml:"remote_helper"`
+	PortRange    []int                `yaml:"port_range"`
+	Lifecycle    struct {
+		Health  string `yaml:"health_timeout"`
+		Unmount string `yaml:"unmount_timeout"`
+		Stop    string `yaml:"stop_timeout"`
+	} `yaml:"lifecycle"`
 }

@@ -1,5 +1,6 @@
 version: 2
 id: quota.fs_capacity_boundary
+features: [quota]
 name: 文件系统容量配额边界
 description: 设置容量配额并验证用量可查询及基线恢复。
 category: filesystem-function

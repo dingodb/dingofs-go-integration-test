@@ -1,5 +1,6 @@
 version: 2
 id: data.truncate_extend_zero_fill
+features: [truncate]
 name: 跨客户端扩展零填充
 description: 写端扩展已有文件。读端在基线写入、扩展和删除各自成功后的 10 秒边界核验，扩展后须保留原前缀，新增区域的每个字节须为零。
 category: data-consistency

@@ -2,8 +2,10 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"dingofs-test/internal/environment"
@@ -16,9 +18,10 @@ import (
 // DevTarget pins a content-addressed build or borrowed mounts. Keep the
 // private inventory in memory, including during online preflight and execution.
 type DevTarget struct {
+	CacheBinary, CacheSHA256             string
 	access                               *envlock.Spec
 	Service                              *envlock.Spec `json:"-" yaml:"-"`
-	MDS                                  string
+	MDS, ServiceName                     string
 	ID, Worker, WorkRoot, Binary, SHA256 string
 	Endpoint                             executor.RemoteEndpoint `json:"-" yaml:"-"`
 	snapshot                             []byte
@@ -28,43 +31,82 @@ type DevTarget struct {
 }
 
 func NewDevTarget(path, worker, digest string) (*DevTarget, error) {
-	return NewDevTargetWithMDS(path, path, worker, digest)
+	return NewDevTargetWithMDS(path, "", worker, digest)
 }
 
 // NewDevTargetWithMDS combines only the execution host budget and the selected
 // service's volume-creation inputs. Neither site's existing volume is mounted.
 func NewDevTargetWithMDS(path, servicePath, worker, digest string) (*DevTarget, error) {
-	file, source, err := readEnvironment(path)
+	return NewDevBuildTarget(path, servicePath, worker, digest, "")
+}
+
+// NewDevBuildTarget adds a single isolated member only for an explicit cache build.
+// An empty service path selects the inventory registered for dev.mds.
+func NewDevBuildTarget(path, servicePath, worker, digest, cacheDigest string) (*DevTarget, error) {
+	file, _, err := readEnvironment(path)
 	if err != nil {
 		return nil, err
 	}
 	e := file.Environment
-	if !file.v3() || e.Clients == nil || len(e.Clients.ManagedHosts) == 0 || e.ClientRuntime == nil {
-		return nil, fmt.Errorf("devtest requires a v3 managed inventory with port_range")
+	if !file.v3() {
+		return nil, fmt.Errorf("devtest requires a v3 or v4 inventory")
 	}
 	if err := validateInventory(file); err != nil {
 		return nil, err
 	}
+	var hosts []string
+	var ports []int
+	root := e.WorkRoot
+	if file.scenarios {
+		if file.dev == nil {
+			return nil, fmt.Errorf("environment.dev is not configured")
+		}
+		c := file.dev.Client
+		hosts, ports, root = c.Hosts, c.PortRange, c.WorkRoot
+	} else {
+		if e.Clients == nil || len(e.Clients.ManagedHosts) == 0 || e.ClientRuntime == nil {
+			return nil, fmt.Errorf("devtest requires a v3 managed inventory with port_range")
+		}
+		hosts, ports = e.Clients.ManagedHosts, e.ClientRuntime.Ports.Range
+	}
+	var cache *devCache
+	if cacheDigest != "" {
+		if file.dev == nil || file.dev.Cache == nil {
+			return nil, fmt.Errorf("dev.cache is required for a cache build")
+		}
+		cache = file.dev.Cache
+		if worker == "" {
+			worker = cache.Host
+		}
+		if worker != cache.Host {
+			return nil, fmt.Errorf("dev.cache requires worker %s", cache.Host)
+		}
+	}
 	if worker == "" {
-		worker = e.Clients.ManagedHosts[0]
+		worker = hosts[0]
 	}
-	if !slices.Contains(e.Clients.ManagedHosts, worker) {
-		return nil, fmt.Errorf("worker %q is not in managed.hosts", worker)
+	if !slices.Contains(hosts, worker) {
+		return nil, fmt.Errorf("worker %q is not in managed.hosts or dev.client.hosts", worker)
 	}
-	inv, err := ReadRoutingInventory(path)
-	if err != nil {
-		return nil, err
-	}
-	if inv.Hash != source.SHA256 {
-		return nil, fmt.Errorf("environment changed during devtest selection")
-	}
-	root := e.Hosts[worker].WorkRoot
-	if root == "" {
-		root = e.WorkRoot
+	h := e.Hosts[worker]
+	ep := endpoint(h)
+	ep.Helper = h.RemoteHelper
+	if !file.scenarios && h.WorkRoot != "" {
+		root = h.WorkRoot
 	}
 	binary, err := executor.ClientBuildPath(root, digest)
 	if err != nil {
 		return nil, err
+	}
+	automatic := servicePath == ""
+	if automatic {
+		servicePath = path
+		if file.dev != nil {
+			servicePath, err = serviceForAddress(path, file.dev.MDS)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	service := file
 	if servicePath != path {
@@ -78,7 +120,10 @@ func NewDevTargetWithMDS(path, servicePath, worker, digest string) (*DevTarget, 
 	}
 	backend := service.Environment
 	if !service.v3() || len(backend.MDS) != 1 || backend.DingoBinary == "" || backend.Filesystem == nil {
-		return nil, fmt.Errorf("developer MDS target requires a v3 inventory with one MDS, dingo_binary and filesystem")
+		return nil, fmt.Errorf("developer MDS target requires an inventory with one MDS, dingo_binary and filesystem")
+	}
+	if automatic && file.dev != nil && backend.MDS[0] != file.dev.MDS {
+		return nil, fmt.Errorf("dev.mds changed during selection")
 	}
 	if e.ID == backend.ID && !slices.Equal(e.MDS, backend.MDS) {
 		return nil, fmt.Errorf("conflicting MDS for environment %s", e.ID)
@@ -105,7 +150,7 @@ func NewDevTargetWithMDS(path, servicePath, worker, digest string) (*DevTarget, 
 	}
 	// Strip host-specific base files and flags. Keep the original host's
 	// reserved ports out of the candidate port budget.
-	h := e.Hosts[worker]
+
 	host := map[string]any{"address": h.Address, "client_binary": binary}
 	for _, key := range []string{"ssh_port", "ssh_connect_timeout", "ssh_password_file", "ssh_password", "remote_helper"} {
 		if n := mappingValue(mappingValue(mappingValue(file.origin, "hosts"), worker), key); n != nil {
@@ -119,16 +164,40 @@ func NewDevTargetWithMDS(path, servicePath, worker, digest string) (*DevTarget, 
 	if fs.EnableUIDGIDMap != nil {
 		create["enable_uid_gid_map"] = *fs.EnableUIDGIDMap
 	}
-	ports := e.ClientRuntime.Ports.Range
-	reserved := reservedInventoryPorts(e, worker)
+	budget := *e
+	clients := environmentClientsDocument{}
+	if e.Clients != nil {
+		clients = *e.Clients
+	}
+	clients.Settings.Runtime = &clientRuntimeDocument{}
+	budget.Clients = &clients
+	budget.MDS = append(slices.Clone(e.MDS), backend.MDS...)
+	if cache != nil {
+		clients.Settings.Runtime.Ports.Range = []int{cache.Port, cache.Port}
+		if len(reservedInventoryPorts(&budget, worker)) > 0 {
+			return nil, fmt.Errorf("dev.cache.port is already reserved")
+		}
+	}
+	clients.Settings.Runtime.Ports.Range = ports
+
+	reserved := reservedInventoryPorts(&budget, worker)
 	managed := map[string]any{"hosts": []string{worker}, "binary": binary, "work_root": root, "port_range": ports}
 	for _, k := range []string{"remote_helper", "lifecycle"} {
-		if n := mappingValue(mappingValue(file.origin, "managed"), k); n != nil {
+		if n := mappingValue(mappingValue(file.origin, "managed"), k); !file.scenarios && n != nil {
 			managed[k] = n
 		}
 	}
 	projected := map[string]any{"id": e.ID, "driver": e.Driver, "hosts": map[string]any{worker: host}, "managed": managed,
 		"mds": backend.MDS, "filesystem": create, "dingo_binary": backend.DingoBinary}
+	var cacheBinary string
+	if cache != nil {
+		cacheBinary, err = executor.BuildPath(cache.WorkRoot, cacheDigest, "cache")
+		if err != nil {
+			return nil, err
+		}
+		projected["remote_cache"] = map[string]any{"binary": cacheBinary, "cluster_id": backend.ID,
+			"isolated": map[string]any{"host": worker, "listen_ip": cache.ListenIP, "work_root": cache.WorkRoot, "ports": map[string][]int{"joint": {cache.Port}}}}
+	}
 	if n := mappingValue(file.origin, "cleanup_timeout"); n != nil {
 		projected["cleanup_timeout"] = n
 	}
@@ -136,7 +205,7 @@ func NewDevTargetWithMDS(path, servicePath, worker, digest string) (*DevTarget, 
 	if err != nil {
 		return nil, fmt.Errorf("cannot project devtest inventory")
 	}
-	return &DevTarget{reserved: reserved, access: e.Lock, Service: &spec, MDS: backend.MDS[0], ID: e.ID, Worker: worker, WorkRoot: root, Binary: binary, SHA256: digest, Endpoint: inv.Hosts[worker], snapshot: data}, nil
+	return &DevTarget{CacheBinary: cacheBinary, CacheSHA256: cacheDigest, reserved: reserved, access: e.Lock, Service: &spec, MDS: backend.MDS[0], ID: e.ID, Worker: worker, WorkRoot: root, Binary: binary, SHA256: digest, Endpoint: ep, ServiceName: strings.TrimSuffix(filepath.Base(servicePath), ".yaml"), snapshot: data}, nil
 }
 
 // Load uses the same strict decoder and role binding as an ordinary suite.
@@ -171,13 +240,32 @@ func (d *DevTarget) Load(suite, name, path string, match BatchFilter) (environme
 	if err != nil {
 		return cfg, err
 	}
+	expectedCaches := 0
+	if d.CacheBinary != "" {
+		expectedCaches = 1
+		for _, pool := range cfg.CachePools {
+			for j := range pool.Nodes {
+				n := &pool.Nodes[j]
+				if n.Binary != d.CacheBinary || n.HostName != d.Worker {
+					return cfg, fmt.Errorf("dev.cache node binding mismatch")
+				}
+				n.BinarySHA256 = d.CacheSHA256
+			}
+		}
+	}
 	check := func(g *environment.GroupSpec) error {
 		if d.Attached() {
 			return d.checkMounts(g)
 		}
 		fs := g.FilesystemLifecycle
-		if g.Mode != "managed" || len(g.Clients) == 0 || len(g.MDS) != 1 || g.MDS[0] != d.MDS || fs == nil || fs.Mode != "create" || fs.S3 == nil || len(g.CacheResources) != 0 {
-			return fmt.Errorf("devtest requires managed clients with a new filesystem and no external cache")
+		if g.Mode != "managed" || len(g.Clients) == 0 || len(g.MDS) != 1 || g.MDS[0] != d.MDS || fs == nil || fs.Mode != "create" || fs.S3 == nil || len(g.CacheResources) != expectedCaches {
+			return fmt.Errorf("devtest requires managed clients with a new filesystem and the selected cache policy")
+		}
+		for _, r := range g.CacheResources {
+			if r.Borrowed != nil || r.Request.Mode != "isolated" || len(r.Pool.Nodes) != 1 {
+				return fmt.Errorf("dev.cache requires a single isolated member")
+			}
+			r.Pool.Nodes[0].BinarySHA256 = d.CacheSHA256
 		}
 		fs.WaitForMDS = true
 		for i, c := range g.Clients {
@@ -203,4 +291,36 @@ func (d *DevTarget) Load(suite, name, path string, match BatchFilter) (environme
 		}
 	}
 	return cfg, nil
+}
+
+// Resolve only registered public files, never an arbitrary address supplied to
+// the volume tool. Ambiguous ownership would also make lock selection unsafe.
+func serviceForAddress(path, address string) (string, error) {
+	dir := filepath.Dir(path)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	var found string
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".yaml") {
+			continue
+		}
+		candidate := filepath.Join(dir, entry.Name())
+		m, err := ReadDevModes(candidate)
+		if err != nil {
+			return "", fmt.Errorf("resolve dev.mds in %s: %w", entry.Name(), err)
+		}
+		if !slices.Contains(m.IntegrationMDS, address) {
+			continue
+		}
+		if found != "" {
+			return "", fmt.Errorf("ambiguous dev.mds %s in %s and %s", address, filepath.Base(found), entry.Name())
+		}
+		found = candidate
+	}
+	if found == "" {
+		return "", fmt.Errorf("dev.mds %s has no registered integration.mds", address)
+	}
+	return found, nil
 }

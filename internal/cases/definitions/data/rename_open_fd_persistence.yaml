@@ -1,5 +1,6 @@
 version: 2
 id: data.rename_open_fd_persistence
+features: [rename, open-fd]
 name: 改名前打开的句柄仍指向原文件
 description: client1 打开文件并记录 inode，随后为原路径改名。通过同一个句柄读回的内容和 inode 应与改名前一致。
 category: data-consistency

@@ -1,5 +1,6 @@
 version: 2
 id: cache.joint_remote_node_read
+features: [remote-cache, cache-node-read]
 name: 缓存节点冷读回源与热读命中
 description: 在单成员独立组禁用写时填充，同时采集客户端远端读数、节点命中数与节点对象 GET。
 category: cache

@@ -1,5 +1,6 @@
 version: 2
 id: data.overwrite
+features: [overwrite]
 name: 单客户端同路径覆盖写
 description: 验证单客户端对同一路径写入两个确定性版本后能够读取完整新版本。
 category: data-consistency

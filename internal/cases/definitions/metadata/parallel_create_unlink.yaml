@@ -1,5 +1,6 @@
 version: 2
 id: meta.parallel_create_unlink
+features: [unlink]
 name: 热点目录并发新增与删除
 description: 第一端删除已有文件，第二端同时以独立名称新增文件。每次删除和创建均成功，旧名消失且新文件完整。
 category: metadata-consistency

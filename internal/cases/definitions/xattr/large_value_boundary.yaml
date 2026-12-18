@@ -1,5 +1,6 @@
 version: 2
 id: xattr.large_value_boundary
+features: [xattr]
 name: 扩展属性大值边界
 description: 在普通文件上设置一个指定长度的 user.large 属性，验证整个值可以原样读回。默认长度为 65535 字节。
 category: filesystem-function

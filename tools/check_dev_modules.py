@@ -223,7 +223,7 @@ def collect(runner, modules):
     require(all(sid in routes for sid in picks), "开发抽样缺少可用的非故障路由")
     tags = {d["id"]: [t for t in d.get("tags", []) if t in ("concurrency", "exception")]
             for d in definitions}
-    return records, case_catalog(modules, definitions, coverage), selections, tags, definitions, coverage
+    return records, case_catalog(modules, definitions, coverage), selections, tags, definitions, coverage, full
 
 
 def compare_routes(label, expected, actual):
@@ -281,6 +281,75 @@ def check_runtime_routes(runner, registry, selections, coverage):
           f"{len(rows)-len(available)} 个受阻，{len(selections)} 条场景路由")
 
 
+def feature_routes(policies, cases, selections, full):
+    """Annotate only reviewed ordinary routes. Keep excluded scenarios for explanations."""
+    owner = {row["Case"]: row["模块标识"] for row in cases}
+    ordinary = {(r["case"], r["profile"]): r for r in selections}
+    for row in policies:
+        for item in row["快测候选"].split():
+            rank, ref = item.split(":", 1)
+            key = tuple(ref.split("@"))
+            require(key in ordinary and rank in ("1", "2", "3", "4")
+                    and owner[key[0]] == row["模块标识"] and "quick" not in ordinary[key],
+                    f"快测候选重复、归属错误或非常规路由 {item}")
+            ordinary[key]["quick"] = int(rank)
+    excluded = {}
+    for batch in full["batches"]:
+        bindings = group_bindings(batch)
+        for t in batch["tasks"]:
+            key = (t["case"], t["profile"])
+            if key in ordinary:
+                if bindings[t["group"]].get("isolated_pools"):
+                    ordinary[key]["isolated"] = True
+                continue
+            reasons = [t["disposition"]] if t["disposition"] != "required" else []
+            for field, flag in (("requires_process_fault", "--allow-process-fault"),
+                                ("privileged_disk_fixture", "--allow-disk-fixture"),
+                                ("requires_filesystem_control", "--allow-filesystem-control"),
+                                ("controller", "node-local")):
+                if batch.get(field):
+                    reasons.append(flag)
+            source = str(Path(batch["config"]).relative_to(ROOT)) + "#" + batch["suite"]
+            excluded.setdefault(key, dict(case=key[0], profile=key[1], source=source,
+                                          reason=" ".join(reasons) or "dedicated"))
+    require(len(ordinary) + len(excluded) == full["unique_scenarios"], "功能场景数量不符")
+    return list(excluded.values())
+
+
+def feature_index(cases, definitions, coverage, selections, excluded):
+    """Project reviewed Case metadata and all formal pairings, including blocked routes."""
+    dictionary = read_yaml(ROOT / "internal/cases/features.yaml")["features"]
+    owners = {r["Case"]: r["模块标识"] for r in cases}
+    tags = {d["id"]: d.get("features", []) for d in definitions}
+    ordinary = {(r["case"], r["profile"]): r for r in selections}
+    other = {(r["case"], r["profile"]): r for r in excluded}
+    require({f for fs in tags.values() for f in fs} == set(dictionary),
+            "功能词典与 Runner 不一致，检查引用并重新编译")
+    lines = ["# 功能、用例与挂载组合", "",
+             "由 `tools/check_dev_modules.py --write` 生成。统计 40 全量清单的去重场景。一个用例可以属于多个功能，各行不能相加。"
+             "快测候选需继续匹配环境，同一功能默认只选一个可用候选。详见[选测说明](../dev-selftest.md#按功能选测)。", "",
+             "| 功能 | 名称 | 用例 | 场景 | 常规 | 快测候选 |", "|---|---|---:|---:|---:|---:|"]
+    details = []
+    for key, spec in sorted(dictionary.items()):
+        ids = {cid for cid, features in tags.items() if key in features}
+        matched = [row for row in coverage if row["Case"] in ids]
+        normal = quick = 0
+        details.extend(["", f"## {key}", "", spec["name"] + "。 " + spec["description"] + "。", "",
+                        "| 主模块 | 用例 | 挂载组合 | 选测范围 |", "|---|---|---|---|"])
+        for row in sorted(matched, key=lambda r: (r["Case"], r["Profile"])):
+            cid, profile = pair = row["Case"], row["Profile"]
+            if pair in ordinary:
+                normal += 1
+                rank = ordinary[pair].get("quick")
+                quick += int(bool(rank))
+                scope = f"快测候选 {rank}" if rank else "常规"
+            else:
+                scope = "专项或受限 " + other[pair]["reason"]
+            details.append(f'| {owners[cid]} | [`{cid}`](../../{row["用例定义"]}) | `{profile}` | {scope} |')
+        lines.append(f'| [{key}](#{key}) | {spec["name"]} | {len(ids)} | {len(matched)} | {normal} | {quick} |')
+    return "\n".join(lines + details) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runner", type=Path, default=ROOT / "bin/dingofs-test-runner")
@@ -292,7 +361,7 @@ def main():
     if args.write:
         matrix.write_text(contents)
     require(matrix.read_text() == contents, "发布测试拓扑已变化，请复核后用 --write 生成")
-    items, cases, selections, tags, definitions, coverage = collect(args.runner.resolve(), modules)
+    items, cases, selections, tags, definitions, coverage, full = collect(args.runner.resolve(), modules)
     matches = json.loads(subprocess.check_output(
         [args.runner.resolve(), "suites", "find", "--all", "--format", "json"], cwd=ROOT))
     index = build_index(modules, cases, coverage, matches, selections)
@@ -324,7 +393,8 @@ def main():
                for f in sorted((ROOT / "configs/specials").glob("*/index.yaml"))]
     require({s["id"] for s in special} == {"fault", "performance", "stability"}
             and len(special) == 3 and all(s["status"] == "planned" for s in special), "专项入口异常")
-    registry_data = json.dumps(dict(modules=registry, selections=selections, aliases=aliases), ensure_ascii=False, indent=2) + "\n"
+    excluded = feature_routes(rows(DESIGN / "module-policy.csv"), cases, selections, full)
+    registry_data = json.dumps(dict(modules=registry, selections=selections, aliases=aliases, excluded=excluded), ensure_ascii=False, indent=2) + "\n"
     payload = json.dumps(dict(tags=tags, special=special, pending=pending, cases=cases, modules=modules, rules=rules, items=items), ensure_ascii=False,
                          separators=(",", ":")).replace("<", r"\u003c")
     path = DESIGN / "preview.html"
@@ -338,6 +408,7 @@ def main():
     generated = ROOT / "docs/generated"
     outputs = {
         registry_path: registry_data,
+        generated / "feature-index.md": feature_index(cases, definitions, coverage, selections, excluded),
         scope_dir / "special.json": json.dumps(special, ensure_ascii=False, indent=2) + "\n",
         catalog_path: "\ufeff" + csv_text(cases),
         DESIGN / "modules.csv": csv_text(modules),

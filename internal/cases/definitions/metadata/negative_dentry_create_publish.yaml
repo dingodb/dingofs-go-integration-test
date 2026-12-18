@@ -1,5 +1,6 @@
 version: 2
 id: meta.negative_dentry_create_publish
+features: [dentry-cache]
 name: 负目录项预热后的跨客户端直接创建
 description: 读端先对目标路径执行 stat 并确认 ENOENT。写端在该路径创建文件后，读端在关闭成功后的 10 秒边界同时核对目录项、属性和按名读回的内容。
 category: metadata-consistency

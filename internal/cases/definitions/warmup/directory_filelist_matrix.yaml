@@ -1,5 +1,6 @@
 version: 2
 id: warmup.directory_filelist_matrix
+features: [warmup]
 name: 目录与文件列表预热矩阵
 description: 验证目录预热返回请求 ID，文件清单预热覆盖两个目标文件，并核对目标文件和对照文件的内容。
 category: cache

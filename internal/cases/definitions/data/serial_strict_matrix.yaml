@@ -1,5 +1,7 @@
 version: 2
 id: data.serial_strict_matrix
+features: [overwrite, truncate, rename, unlink]
+feature_exception_reason: 同一路径的复合矩阵逐代检查覆盖、截断、改名、删除重建后的版本，拆分会丢失连续状态。
 name: 跨客户端串行操作最终可见性矩阵
 description: 在同一路径完成同步创建、同步覆盖、同步收缩、改名、删除重建五个版本边界；独立读端每阶段10 秒边界打开必须得到精确内容、大小和 EOF。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency

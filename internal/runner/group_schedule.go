@@ -31,6 +31,33 @@ type groupOutcome struct {
 	ExecutionStartOffset, ExecutionEndOffset time.Duration
 }
 
+// The 50-generation matrix includes 50 publication windows. Dispatch these
+// long groups first within each nonexclusive segment. Keep the plan, result
+// indices, serial runs, and all exclusive barriers in their original order.
+func dispatchOrder(tasks []groupTask, jobs int) []int {
+	order := make([]int, len(tasks))
+	for i := range tasks {
+		order[i] = i
+	}
+	if jobs < 2 {
+		return order
+	}
+	begin := 0
+	for i := 0; i <= len(tasks); i++ {
+		if i < len(tasks) && !slices.ContainsFunc(tasks[i].Candidates, func(c groupCandidate) bool { return c.Exclusive }) {
+			continue
+		}
+		segment := order[begin:i]
+		long := func(index int) bool {
+			candidates := tasks[index].Candidates
+			return len(candidates) > 0 && slices.Contains(candidates[0].Spec.Cases, "data.generation_invalidation_matrix")
+		}
+		sort.SliceStable(segment, func(a, b int) bool { return long(segment[a]) && !long(segment[b]) })
+		begin = i + 1
+	}
+	return order
+}
+
 // scheduleGroups owns all leases in one coordinator. A callback retains its lease
 // until it returns, including cleanup; reports never share writable state here.
 func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute func(context.Context, environment.GroupSpec) report.Report) ([]groupOutcome, int) {
@@ -42,6 +69,7 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 	for i := range pending {
 		pending[i] = true
 	}
+	order := dispatchOrder(tasks, jobs)
 	queuedAt := time.Now()
 	held := map[string]bool{}
 	shared := map[string]int{}
@@ -58,7 +86,7 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 		}
 	}
 	waitFrom := func(start int, reason string) {
-		for i := start; i < len(tasks); i++ {
+		for _, i := range order[start:] {
 			if pending[i] {
 				noteWait(i, reason)
 			}
@@ -133,7 +161,8 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 				}
 			}
 		} else {
-			for i, task := range tasks {
+			for pos, i := range order {
+				task := tasks[i]
 				if !pending[i] {
 					continue
 				}
@@ -185,9 +214,9 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 					continue
 				}
 				if active >= jobs {
-					waitFrom(i, "group_jobs")
+					waitFrom(pos, "group_jobs")
 					if exclusive {
-						waitFrom(i, "exclusive-group:"+exclusiveGroup)
+						waitFrom(pos, "exclusive-group:"+exclusiveGroup)
 					}
 					break
 				}
@@ -196,7 +225,7 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 						noteWait(i, reason)
 					}
 					if barrier {
-						waitFrom(i+1, "exclusive-barrier:"+task.Candidates[0].Spec.ID)
+						waitFrom(pos+1, "exclusive-barrier:"+task.Candidates[0].Spec.ID)
 						break
 					}
 					continue
@@ -225,7 +254,7 @@ func scheduleGroups(ctx context.Context, jobs int, tasks []groupTask, execute fu
 				}(i, candidate.Spec)
 				if exclusive {
 					exclusiveGroup = candidate.Spec.ID
-					waitFrom(i+1, "exclusive-group:"+exclusiveGroup)
+					waitFrom(pos+1, "exclusive-group:"+exclusiveGroup)
 					break
 				}
 			}

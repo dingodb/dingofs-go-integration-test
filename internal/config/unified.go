@@ -49,12 +49,18 @@ func decodeWithDefaults(r io.Reader, target any, path string, dev *Development) 
 	dst := target
 	file, inventory := target.(*environmentFileDocument)
 	var v3 inventoryV3File
+	var v4 inventoryV4File
 	if inventory {
 		file.origin = mappingValue(node.Content[0], "environment")
 		v := mappingValue(node.Content[0], "version")
 		var number int
-		if v != nil && v.ShortTag() == "!!int" && v.Decode(&number) == nil && number == 3 {
-			dst = &v3
+		if v != nil && v.ShortTag() == "!!int" && v.Decode(&number) == nil {
+			switch number {
+			case 3:
+				dst = &v3
+			case 4:
+				dst = &v4
+			}
 		}
 	}
 	switch dst.(type) {
@@ -91,7 +97,7 @@ func decodeWithDefaults(r io.Reader, target any, path string, dev *Development) 
 			}
 		}
 	}
-	if err = validateYAMLFields(node.Content[0], reflect.TypeOf(dst), "config", dst == &v3); err != nil {
+	if err = validateYAMLFields(node.Content[0], reflect.TypeOf(dst), "config", dst == &v3 || dst == &v4); err != nil {
 		return nil, err
 	}
 	d = yaml.NewDecoder(bytes.NewReader(input))
@@ -101,6 +107,14 @@ func decodeWithDefaults(r io.Reader, target any, path string, dev *Development) 
 	}
 	if doc, ok := dst.(*document); ok && doc.ReferenceEnvironment != "" && !validReferenceEnvironment(doc.ReferenceEnvironment) {
 		return nil, fmt.Errorf("reference_environment must be a YAML filename in configs/environments")
+	}
+	if dst == &v4 {
+		if err = v4.lower(file, &v3); err != nil {
+			return nil, err
+		}
+
+		file.scenarios = true
+		dst = &v3
 	}
 	if dst == &v3 {
 		if dev != nil {
@@ -499,7 +513,7 @@ func validateYAMLFields(node *yaml.Node, typ reflect.Type, path string, strict b
 					return err
 				}
 			} else if strict {
-				return fmt.Errorf("%s.%s (line %d): unknown field in environment v3", path, name, node.Content[i].Line)
+				return fmt.Errorf("%s.%s (line %d): unknown field in environment v3/v4", path, name, node.Content[i].Line)
 			}
 		}
 	case reflect.Map:

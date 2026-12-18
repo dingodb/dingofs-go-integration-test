@@ -1,5 +1,6 @@
 version: 2
 id: dirstat.basic_delta_matrix
+features: [dirstat]
 name: 目录统计基础增量矩阵
 description: 比较目录统计基线、同步值与递归真值。
 category: filesystem-function

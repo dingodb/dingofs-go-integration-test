@@ -43,15 +43,24 @@ func phasesMetadataCrossClientManifest(ctx context.Context, c *CaseContext, begi
 	if err = operation("create manifest root", result, err); err != nil {
 		return err
 	}
-	for i := 0; i < count; i++ {
-		name := fmt.Sprintf("%s/f-%05d", root, i)
-		payload, e := check.Payload(c.Seed, name, uint64(i+1), 0, 64)
-		if e != nil {
+	if batch, ok := c.Client.(interface {
+		CreateManifestFiles(context.Context, string, uint64, int) (executor.OpResult, error)
+	}); ok {
+		written, e := batch.CreateManifestFiles(ctx, root, c.Seed, count)
+		if e = operation("create manifest files", written, e); e != nil {
 			return e
 		}
-		written, e := c.Client.WriteFile(ctx, name, payload)
-		if e = operation("create manifest file", written, e); e != nil {
-			return fmt.Errorf("entry %d: %w", i, e)
+	} else {
+		for i := 0; i < count; i++ {
+			name := fmt.Sprintf("%s/f-%05d", root, i)
+			payload, e := check.Payload(c.Seed, name, uint64(i+1), 0, 64)
+			if e != nil {
+				return e
+			}
+			written, e := c.Client.WriteFile(ctx, name, payload)
+			if e = operation("create manifest file", written, e); e != nil {
+				return fmt.Errorf("entry %d: %w", i, e)
+			}
 		}
 	}
 	if barrierErr := finalConsistencyBarrier(ctx, c, "metadata_manifest"); barrierErr != nil {

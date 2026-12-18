@@ -1,5 +1,6 @@
 version: 2
 id: data.truncate_append_visibility
+features: [append, truncate]
 name: 截断重写后追加的跨客户端可见性
 description: 写端依次创建文件、截断至零、重写、追加和删除。每次操作成功返回后分别计时，独立读端静默等待 10 秒，到达边界时才对同一路径执行 stat 并读取文件。每个阶段核验通过后才进入下一阶段。
 category: data-consistency

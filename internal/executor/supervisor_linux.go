@@ -356,7 +356,7 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 				if event.Unknown {
 					err = fmt.Errorf("%w: %w", ErrMutationUnknown, err)
 				}
-			case "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "rename_nonempty":
+			case "manifest_write", "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "rename_nonempty":
 				event.Unknown = true
 			case "rsync_incremental":
 				event.Unknown = f.Pattern == "write"

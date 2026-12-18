@@ -1,5 +1,6 @@
 version: 2
 id: quota.cross_directory_move_accounting
+features: [quota]
 name: 跨目录移动配额记账
 description: 验证目标目录配额的移动记账和恢复。
 category: filesystem-function

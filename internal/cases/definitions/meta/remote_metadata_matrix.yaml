@@ -1,5 +1,6 @@
 version: 2
 id: meta.remote_metadata_matrix
+features: [overwrite, truncate, rename]
 name: 远端缓存元数据矩阵
 description: 独立读端在创建、覆盖、截断、改名后核对属性、目录项与内容。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency

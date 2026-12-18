@@ -1,5 +1,6 @@
 version: 2
 id: meta.publish_negative
+features: [dentry-cache]
 name: 参与端负目录项失效
 description: 参与端负目录项失效。单独判定早期可见性，再核对终态与复读。
 category: metadata-consistency

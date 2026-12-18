@@ -1,5 +1,6 @@
 version: 2
 id: meta.warm_tree_replacement
+features: [rename, dentry-cache]
 name: 已预热目录树的同名替换
 description: 读端预读 48 个文件。写端先移走旧树再改名发布新树，第二次改名满 10 秒后读端独立核对两棵树。
 category: metadata-consistency

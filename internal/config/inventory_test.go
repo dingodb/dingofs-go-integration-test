@@ -106,6 +106,18 @@ func editInventory(t *testing.T, path string, edits map[string]any) []byte {
 	}
 	for key, value := range edits {
 		keys := strings.Split("environment."+key, ".")
+		if doc["version"] == 4 {
+			switch keys[1] {
+			case "managed":
+				keys[1] = "client"
+			case "remote_cache":
+				keys[1] = "cache"
+			}
+			switch keys[1] {
+			case "client", "cache", "minio", "mds", "filesystem", "dingo_binary":
+				keys = append([]string{"environment", "integration"}, keys[1:]...)
+			}
+		}
 		parent := doc
 		for _, part := range keys[:len(keys)-1] {
 			child, ok := parent[part].(map[string]any)
@@ -160,8 +172,8 @@ func TestWorkerProjectionIsLocalAndRestricted(t *testing.T) {
 	}
 	raw := editInventory(t, shared40, map[string]any{
 		"hosts.node40.ssh_password_file": credential,
-		"lock":                           map[string]string{"directory": "/controller-locks"},
-		"managed.base_config":            "/home/dingofs/dingofs-test/config/changed.conf",
+
+		"managed.base_config": "/home/dingofs/dingofs-test/config/changed.conf",
 	})
 	path := writeEnvFile(t, t.TempDir(), "private.yaml", string(raw))
 	clients := WorkerResources{Clients: []string{"client1", "client2"}, Bindings: []string{"shared"}}

@@ -21,13 +21,14 @@ type ResourcePreview struct {
 	Bindings    []ResourceBinding `json:"bindings"`
 }
 type ResourceBinding struct {
-	label        string
-	Groups       []string             `json:"groups"`
-	Mode         string               `json:"mode"`
-	Clients      []ClientBinding      `json:"clients,omitempty"`
-	Borrowed     []string             `json:"borrowed_groups,omitempty"`
-	Pools        []string             `json:"isolated_pools,omitempty"`
-	CacheMembers []CacheMemberBinding `json:"cache_members,omitempty"`
+	label             string
+	Groups            []string             `json:"groups"`
+	Mode              string               `json:"mode"`
+	Clients           []ClientBinding      `json:"clients,omitempty"`
+	Borrowed          []string             `json:"borrowed_groups,omitempty"`
+	Pools             []string             `json:"isolated_pools,omitempty"`
+	CacheAlternatives []CacheMemberBinding `json:"cache_alternatives,omitempty"`
+	CacheMembers      []CacheMemberBinding `json:"cache_members,omitempty"`
 }
 type CacheMemberBinding struct {
 	Pool     string `json:"pool"`
@@ -61,7 +62,7 @@ func newResourcePreview(cfg environment.Config) *ResourcePreview {
 	return p
 }
 
-func (p *ResourcePreview) add(cfg environment.Config, g environment.GroupSpec) {
+func (p *ResourcePreview) add(cfg environment.Config, g environment.GroupSpec, parallelJoint bool) {
 	row := ResourceBinding{Mode: g.Mode, Groups: []string{g.ID}, label: cfg.GroupSources[g.ID].Group}
 	if len(g.Clients) == 0 {
 		row.Mode = "cache"
@@ -98,7 +99,11 @@ func (p *ResourcePreview) add(cfg environment.Config, g environment.GroupSpec) {
 			continue
 		}
 		row.Pools = append(row.Pools, fmt.Sprintf("%s × %d", r.Request.Pool, len(r.Request.Members)))
-		for i, member := range r.Request.Members {
+		members := r.Request.Members
+		if parallelJoint {
+			members = []string{members[0], members[0]}
+		}
+		for i, member := range members {
 			n := r.Pool.Nodes[i]
 			host := n.HostName
 			if host == "" {
@@ -108,7 +113,11 @@ func (p *ResourcePreview) add(cfg environment.Config, g environment.GroupSpec) {
 			if n.ListenIP != "" && n.ListenPort > 0 {
 				endpoint = net.JoinHostPort(n.ListenIP, strconv.Itoa(n.ListenPort))
 			}
-			row.CacheMembers = append(row.CacheMembers, CacheMemberBinding{Pool: r.Request.Pool, Member: member, NodeID: n.ID, Host: host, Endpoint: endpoint, WorkRoot: n.WorkRoot})
+			dest := &row.CacheMembers
+			if parallelJoint && i > 0 {
+				dest = &row.CacheAlternatives
+			}
+			*dest = append(*dest, CacheMemberBinding{Pool: r.Request.Pool, Member: member, NodeID: n.ID, Host: host, Endpoint: endpoint, WorkRoot: n.WorkRoot})
 		}
 	}
 	slices.Sort(row.Borrowed)
@@ -125,7 +134,7 @@ func inventoryHostLabel(address string) string {
 
 func (p *ResourcePreview) mergeBinding(row ResourceBinding) {
 	for i, b := range p.Bindings {
-		if b.Mode == row.Mode && slices.Equal(b.Clients, row.Clients) && slices.Equal(b.Borrowed, row.Borrowed) && slices.Equal(b.Pools, row.Pools) && slices.Equal(b.CacheMembers, row.CacheMembers) {
+		if b.Mode == row.Mode && slices.Equal(b.Clients, row.Clients) && slices.Equal(b.Borrowed, row.Borrowed) && slices.Equal(b.Pools, row.Pools) && slices.Equal(b.CacheMembers, row.CacheMembers) && slices.Equal(b.CacheAlternatives, row.CacheAlternatives) {
 			p.Bindings[i].Groups = append(b.Groups, row.Groups...)
 			return
 		}
@@ -216,7 +225,10 @@ func (p *ResourcePreview) summary(batches bool) string {
 		}
 		if len(r.Pools) > 0 {
 			fmt.Fprintf(&b, "    回收本次专用实例 %s\n", strings.Join(r.Pools, "，"))
-			for _, m := range r.CacheMembers {
+			if len(r.CacheAlternatives) > 0 {
+				fmt.Fprintln(&b, "      每组从以下独立槽位中选用一个")
+			}
+			for _, m := range slices.Concat(r.CacheMembers, r.CacheAlternatives) {
 				fmt.Fprintf(&b, "      %s → %s · %s · %s · 工作根 %s\n", m.Member, m.Host, m.Endpoint, m.NodeID, m.WorkRoot)
 			}
 		}

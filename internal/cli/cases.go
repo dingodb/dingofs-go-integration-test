@@ -11,6 +11,7 @@ import (
 
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/runner"
+	"dingofs-test/internal/testscope"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -89,6 +90,20 @@ func casesList(args []string, stdout, stderr io.Writer) int {
 			continue
 		}
 		filtered = append(filtered, definition)
+	}
+	if len(business.features) > 0 && format == "table" {
+		c, err := testscope.Load()
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		fmt.Fprintln(stdout, "ID  MODULE  常规/全量场景  FEATURES  NAME")
+		for _, d := range filtered {
+			_, module := testscope.Ownership(d.ID)
+			n := countsForCase(c, d.ID)
+			fmt.Fprintf(stdout, "%s  %s  %d/%d  %s  %s\n", d.ID, module, n.ordinary, n.total, strings.Join(d.Features, ","), d.Name)
+		}
+		return 0
 	}
 	return encodeDefinitions(stdout, format, filtered)
 }
@@ -214,6 +229,9 @@ func writeDefinitionText(w io.Writer, c cases.Case) {
 	d, execution := c.Definition, c.Execution
 	fmt.Fprintf(w, "%s — %s\n\n%s\n\n", d.ID, d.Name, strings.TrimSpace(d.Description))
 	fmt.Fprintf(w, "Category: %s\nRun level: %s\n", d.Category, d.RunLevel)
+	if len(d.Features) > 0 {
+		fmt.Fprintf(w, "Features: %s\n", strings.Join(d.Features, ", "))
+	}
 	if len(d.Tags) > 0 {
 		fmt.Fprintf(w, "Tags: %s\n", strings.Join(d.Tags, ", "))
 	}

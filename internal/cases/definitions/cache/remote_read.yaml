@@ -1,5 +1,6 @@
 version: 2
 id: cache.remote_read
+features: [remote-cache]
 name: 单客户端远程缓存读取路径
 description: 验证直接读取的数据正确，并在可归因测量窗口内观察到远程缓存命中路径。
 category: cache

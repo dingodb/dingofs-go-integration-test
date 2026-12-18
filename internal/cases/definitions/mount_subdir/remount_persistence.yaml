@@ -1,5 +1,6 @@
 version: 2
 id: mount_subdir.remount_persistence
+features: [subdir-mount, remount]
 name: 子目录挂载重挂载持久性
 description: 全量挂载发布文件，子目录挂载在发布后的观察边界读回数据。随后重启子目录挂载并再次核对完整内容。
 category: data-consistency

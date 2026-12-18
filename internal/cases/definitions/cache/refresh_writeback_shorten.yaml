@@ -1,5 +1,6 @@
 version: 2
 id: cache.refresh_writeback_shorten
+features: [truncate, writeback, cache-refresh]
 name: 本地写回缩短覆盖后双端验证
 description: 第一端写入后等待一致性窗口，第二端直接读取两次。在原路径用半长载荷覆盖，检查无旧尾部。再次等待并直接读取两次。两代均要求首次对象存储回源，复读本地磁盘命中。
 category: cache

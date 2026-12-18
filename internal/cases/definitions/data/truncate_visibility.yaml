@@ -1,5 +1,6 @@
 version: 2
 id: data.truncate_visibility
+features: [truncate]
 name: 跨客户端截断缩小可见性
 description: 读端在 10 秒内轮询确认初始文件。截断成功后，在 10 秒边界核验缩小后的文件，整文件读取须恰好结束于截断位置。
 category: data-consistency

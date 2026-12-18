@@ -1,5 +1,6 @@
 version: 2
 id: metadata.ctime_cross_client
+features: [permission]
 name: 跨客户端权限变更后的 ctime
 description: client1 修改权限后，client2 在 10 秒观察窗口结束时应看到原 inode、新权限和不早于基准的 ctime。
 category: metadata-consistency

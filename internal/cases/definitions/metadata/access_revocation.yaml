@@ -1,5 +1,6 @@
 version: 2
 id: metadata.access_revocation
+features: [permission]
 name: 不同用户实际读取权限撤销与恢复
 description: 核实实际执行身份和文件属主，设置0644，另一端新开并读取。切换至0600，等待一致性窗口后读端重新打开，属主复读。恢复0644，读端再次新开，复核对象身份与内容。
 category: metadata-consistency

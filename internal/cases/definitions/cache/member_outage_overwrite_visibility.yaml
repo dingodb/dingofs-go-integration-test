@@ -1,5 +1,6 @@
 version: 2
 id: cache.member_outage_overwrite_visibility
+features: [cache-member, overwrite]
 name: 缓存成员故障期间双客户端覆盖写可见性
 description: reader 预热 v1 后，缓存成员离线期间 writer 覆盖写并关闭 v2，reader 10 秒边界重开必须读到完整 v2，成员恢复后再次读取仍须为 v2。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: cache

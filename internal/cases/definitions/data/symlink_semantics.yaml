@@ -1,5 +1,6 @@
 version: 2
 id: data.symlink_semantics
+features: [symlink]
 name: 符号链接基础语义
 description: 验证 readlink、lstat、跟随 stat 和通过链接读取内容的语义。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: filesystem-function

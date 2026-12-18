@@ -1,5 +1,6 @@
 version: 2
 id: data.remount_persistence
+features: [remount, fsync]
 name: fsync 后重挂载持久性
 description: Managed 组验证原挂载上的数据，受控重启两端客户端后，通过新读端核验同一文件。原挂载和新挂载分别计时。
 category: data-consistency

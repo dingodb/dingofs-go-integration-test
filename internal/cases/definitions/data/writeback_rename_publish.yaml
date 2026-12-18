@@ -1,5 +1,6 @@
 version: 2
 id: data.writeback_rename_publish
+features: [rename, writeback]
 name: 写回缓存改名最终发布
 description: 同步临时文件改名替换已预热的目标；独立读端10 秒边界打开必须看到新版本。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: data-consistency

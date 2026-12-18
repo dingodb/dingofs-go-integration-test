@@ -1,5 +1,6 @@
 version: 2
 id: xattr.cross_directory_move_preservation
+features: [xattr, rename]
 name: 跨目录移动保留 xattr
 description: 将带有 user 属性的文件移动到同一文件系统的另一个目录。移动完成满 10 秒后，读端在目标目录验证文件身份和属性值。
 category: metadata-consistency

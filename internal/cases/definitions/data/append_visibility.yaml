@@ -1,5 +1,6 @@
 version: 2
 id: data.append_visibility
+features: [append]
 name: 跨客户端追加写入可见性
 description: 读端在初始文件关闭后 10 秒内轮询确认基线。写端随后追加数据并关闭文件，读端在关闭后的 10 秒边界核验文件大小和完整内容；写端删除文件后，读端在删除成功后的 10 秒边界确认原路径已消失。
 category: data-consistency

@@ -1,5 +1,6 @@
 version: 2
 id: meta.cross_parent_reuse
+features: [rename, dentry-cache]
 name: 跨目录发布后立即复用旧名
 description: 第二端预热目标负项并在跨目录改名时打开目标，第一端随后立即以新内容复用源名。竞争读取只允许ENOENT且零字节或完整源内容，复用名与目标身份独立。
 category: metadata-consistency

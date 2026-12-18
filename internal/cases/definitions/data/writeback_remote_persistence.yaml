@@ -1,5 +1,6 @@
 version: 2
 id: data.writeback_remote_persistence
+features: [writeback, writeback-recovery]
 fresh_client_session: true
 name: writeback 上传完成后全新缓存重挂载
 description: writer fsync 后等待本地 stage 块清零，再停止两端客户端；新 writer 使用全新缓存目录，独立 reader 校验完整内容。

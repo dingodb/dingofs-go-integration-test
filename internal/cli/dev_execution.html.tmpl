@@ -18,9 +18,9 @@
 {{range .PreviousBuilds}}<p>原运行 · {{.Host}} / {{.Component}} · SHA-256 <code>{{.SHA256}}</code></p>{{end}}
 {{range .Checks}}<p>本次运行 · {{.Host}} / {{.Component}} · SHA-256 <code>{{.Actual}}</code></p>{{end}}
 {{with .Request}}<table><tr><th>用例 / 配置</th><th>原结果</th><th>本次结果</th></tr>{{range .Required}}<tr><td>{{.Case}} / {{.Profile}}</td><td>FAIL</td><td>{{.Status}}</td></tr>{{end}}</table>{{end}}{{end}}
-{{with .Request}}<p>请求达成 {{.State}} · {{.Passed}} / {{len .Required}} 个必测场景通过 · 另有 {{len .Outside}} 个模块用例未选中</p>
+{{with .Request}}<p>请求达成 {{.State}} · {{.Passed}} / {{len .Required}} 个必测场景通过 · 另有 {{len .Outside}} 项未选中</p>
 <details><summary>请求范围与选择来源</summary><table><tr><th>批次</th><th>用例与配置</th><th>来源</th><th>结果</th></tr>{{range .Required}}<tr><td>{{.Batch}}</td><td>{{.Case}}<br>{{.Profile}}<br>{{.Scenario}}</td><td>{{.Reasons}}</td><td>{{.Status}}</td></tr>{{end}}</table></details>
-{{with .Outside}}<details><summary>未覆盖的模块用例</summary>{{range .}}<p>{{.Module}} · {{.Case}} · {{.Reason}}</p>{{end}}</details>{{end}}{{end}}
+{{with .Outside}}<details><summary>未选中的用例与场景</summary>{{range .}}<p>{{.Module}} · {{.Case}} · {{.Reason}}</p>{{end}}</details>{{end}}{{end}}
 {{range $i,$item := .Completed}}<p class="target" id="completed-{{$i}}">{{.Step.RunID}} · {{.Step.CaseID}} / {{.Step.ID}} · 尝试 {{if .Step.Attempt}}{{.Step.Attempt}}{{else}}1{{end}} · {{.Step.Status}} {{.Step.Detail}} {{with .File}}<a href="{{.}}">操作详情</a>{{end}}</p>{{end}}
 {{range $i,$item := .Pending}}<p class="bad target" id="pending-{{$i}}">{{.RunID}} · {{.CaseID}} / {{.ID}} {{.Description}} · 尝试 {{if .Attempt}}{{.Attempt}}{{else}}1{{end}} · {{.Status}}</p>{{end}}
 {{if .Checks}}<p>成功场景中已核实进程身份的数量　客户端 {{index .Verified "client"}}　独立缓存 {{index .Verified "cache"}} · 已核实联合读写路径 {{.VerifiedCachePaths}}</p>{{end}}

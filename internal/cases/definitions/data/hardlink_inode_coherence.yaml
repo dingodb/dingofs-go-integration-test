@@ -1,5 +1,6 @@
 version: 2
 id: data.hardlink_inode_coherence
+features: [hardlink]
 name: 硬链接 inode 一致性
 description: 写端创建硬链接再删除源名称。读端在每次操作完成满 10 秒后核对名称和链接计数，并通过别名读取原文件内容。
 category: data-consistency

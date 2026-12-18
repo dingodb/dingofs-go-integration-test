@@ -1,5 +1,6 @@
 version: 2
 id: meta.batch_namespace_visibility
+features: [readdir, rename]
 name: 批量创建改名删除后的目录集合一致性
 description: writer 按 file_count 和 file_size 创建不同内容的文件，改名前 rename_count 个并删除剩余文件；reader 验证精确目录集合、旧路径消失、剩余文件属性与完整内容一致。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
 category: metadata-consistency

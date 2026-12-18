@@ -1,5 +1,6 @@
 version: 2
 id: meta.readdir_pagination_large_dir
+features: [readdir]
 name: 大目录 readdir 分页正确性
 description: 写端创建 file_count 个单字节文件。两端分别通过各自的目录句柄分页遍历，名称须与创建清单精确匹配，全程无重复。默认创建 5000 项，每页最多 257 项。
 category: metadata-consistency

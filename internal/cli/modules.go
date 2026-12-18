@@ -16,7 +16,10 @@ import (
 	"dingofs-test/internal/testscope"
 )
 
-const moduleUsage = `       dingofs-test-runner modules list|pending [--format text|json]
+const moduleUsage = `       dingofs-test-runner features [list|validate] [--format json]
+       cases list|plan|run --feature ID ... [--module ID] [--tag TAG]
+       plan|run --feature ID [--all-profiles | --environment-profile NAME] [--smoke]
+       dingofs-test-runner modules list|pending [--format text|json]
        dingofs-test-runner specials list [--format text|json]
        dingofs-test-runner cases list [--domain NAME] [--module ID] [--tag TAG]
        dingofs-test-runner plan|run [--smoke] [--domain NAME] [--module ID] [--case ID ...] [--tag concurrency|exception] [--environment FILE]
@@ -74,11 +77,28 @@ func modulesMain(args []string, out, log io.Writer) int {
 }
 
 type businessFlags struct {
-	domains, modules, caseIDs []string
-	requireAll, standalone    bool
+	checkRoute                          func(testscope.Route) string
+	inspectAll                          bool
+	domains, modules, caseIDs, features []string
+	profile                             string
+	allProfiles, cacheBuild             bool
+	requireAll, standalone              bool
 }
 
 func (b *businessFlags) bind(f *flag.FlagSet) {
+	f.Func("feature", "select a product feature (repeatable)", func(id string) error {
+		dict, err := cases.Features()
+		if err != nil {
+			return err
+		}
+		if _, ok := dict[id]; !ok {
+			return fmt.Errorf("unknown feature %q", id)
+		}
+		if !slices.Contains(b.features, id) {
+			b.features = append(b.features, id)
+		}
+		return nil
+	})
 	for name, dst := range map[string]*[]string{"domain": &b.domains, "module": &b.modules} {
 		f.Func(name, "select business "+name+" (repeatable)", func(value string) error {
 			if strings.TrimSpace(value) == "" {
@@ -89,7 +109,7 @@ func (b *businessFlags) bind(f *flag.FlagSet) {
 		})
 	}
 }
-func (b businessFlags) active() bool { return len(b.domains)+len(b.modules) > 0 }
+func (b businessFlags) active() bool { return len(b.domains)+len(b.modules)+len(b.features) > 0 }
 func (b businessFlags) ids() ([]string, error) {
 	if !b.active() {
 		return nil, nil
@@ -104,7 +124,15 @@ func (b businessFlags) ids() ([]string, error) {
 	}
 	var ids []string
 	for _, m := range ms {
-		ids = append(ids, m.Cases...)
+		for _, id := range m.Cases {
+			if len(b.features) > 0 {
+				tc, _ := cases.Lookup(id)
+				if len(b.featureMatches(tc.Definition)) == 0 {
+					continue
+				}
+			}
+			ids = append(ids, id)
+		}
 	}
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("empty business scope")
@@ -153,6 +181,13 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 		}
 		requested[id] = false
 	}
+	var outside []scopeGap
+	if len(b.features) > 0 {
+		routes, outside, err = b.selectFeatures(c, routes, owner, tag, mountCount > 0, smoke, log)
+		if err != nil {
+			return nil, err
+		}
+	}
 	type key struct{ file, suite, profile string }
 	byKey := map[key]int{}
 	var steps []sequenceStep
@@ -160,7 +195,11 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 	for _, r := range routes {
 		mod := owner[r.Case]
 		match := mod != "" && b.active() && r.Sample
-		if len(requested) > 0 {
+		if len(b.features) > 0 {
+			if match && len(requested) > 0 {
+				requested[r.Case] = true
+			}
+		} else if len(requested) > 0 {
 			// One route per case/profile in the reviewed catalog. Repeated
 			// IDs and overlap with smoke select each route only once.
 			_, match = requested[r.Case]
@@ -192,6 +231,12 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 			reasons = append(reasons, "smoke")
 		}
 		if match {
+			if len(b.features) > 0 {
+				tc, _ := cases.Lookup(r.Case)
+				for _, id := range b.featureMatches(tc.Definition) {
+					reasons = append(reasons, "feature:"+id)
+				}
+			}
 			if len(requested) > 0 {
 				reasons = append(reasons, "case:"+r.Case)
 			}
@@ -204,6 +249,9 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 		}
 		steps[i].reasons[r.Case] = reasons
 	}
+	if len(steps) > 0 {
+		steps[0].outside = outside
+	}
 	if len(requested) > 0 {
 		for _, id := range b.caseIDs {
 			if !requested[id] {
@@ -215,8 +263,7 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 		}
 		return steps, nil
 	}
-	var outside []scopeGap
-	if b.active() {
+	if b.active() && len(b.features) == 0 {
 		for _, m := range ms {
 			for _, id := range m.Cases {
 				if tag != "" {
@@ -253,7 +300,7 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 			return nil, fmt.Errorf("%s 无匹配的常规样本", domain)
 		}
 		for _, m := range group {
-			if !hit[m.ID] {
+			if len(b.features) == 0 && !hit[m.ID] {
 				fmt.Fprintf(log, "未覆盖 %s · 无匹配常规样本\n", m.ID)
 			}
 		}
@@ -271,6 +318,9 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 func businessCommand(ctx context.Context, command string, b businessFlags, smoke bool, o runner.Options, summary bool, out, log io.Writer) int {
 	if o.EnvironmentPath == "" {
 		o.EnvironmentPath = os.Getenv("DINGOFS_TEST_ENVIRONMENT")
+	}
+	if len(b.features) > 0 && o.EnvironmentPath != "" {
+		b.checkRoute = offlineRouteCheck(ctx, o)
 	}
 	steps, err := businessSequence(b, smoke, o.Tag, o.EnvironmentPath, log)
 	if err != nil {

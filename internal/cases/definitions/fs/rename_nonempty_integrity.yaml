@@ -1,5 +1,6 @@
 version: 2
 id: fs.rename_nonempty_integrity
+features: [rename]
 name: 改名覆盖非空目录失败后两侧完整性
 description: 准备两个非空目录，两侧叶文件同名且内容不同。执行真实rename并与源和目标快照分别对照。
 category: filesystem-function

@@ -9,6 +9,9 @@ import (
 // does not replace target validation, mount probes or environment locking.
 type DevModes struct {
 	ID                            string
+	DevMDS, DevCacheHost          string
+	DevHosts                      []string
+	IntegrationMDS                []string
 	Mounts                        []DevMount
 	Managed                       []string
 	BorrowedGroups, IsolatedPools int
@@ -31,6 +34,14 @@ func ReadDevModes(path string) (DevModes, error) {
 		return DevModes{}, fmt.Errorf("missing environment")
 	}
 	m := DevModes{ID: f.Environment.ID, Mounts: f.devPair}
+	m.IntegrationMDS = f.Environment.MDS
+	if f.dev != nil {
+		m.DevMDS = f.dev.MDS
+		m.DevHosts = f.dev.Client.Hosts
+		if f.dev.Cache != nil {
+			m.DevCacheHost = f.dev.Cache.Host
+		}
+	}
 	if r := f.Environment.RemoteCache; r != nil {
 		m.BorrowedGroups = len(r.BorrowedGroups)
 		m.IsolatedPools = len(r.IsolatedPools)

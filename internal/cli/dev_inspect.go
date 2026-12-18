@@ -16,25 +16,30 @@ import (
 )
 
 type mountInspection struct {
-	Role    string `json:"role"`
-	Host    string `json:"host"`
-	Path    string `json:"path"`
-	Source  string `json:"source,omitempty"`
-	Root    string `json:"root,omitempty"`
-	FSType  string `json:"fs_type,omitempty"`
-	MountID uint64 `json:"mount_id,omitempty"`
+	RemoteCache string `json:"remote_cache"`
+	Role        string `json:"role"`
+	Host        string `json:"host"`
+	Path        string `json:"path"`
+	Source      string `json:"source,omitempty"`
+	Root        string `json:"root,omitempty"`
+	FSType      string `json:"fs_type,omitempty"`
+	MountID     uint64 `json:"mount_id,omitempty"`
 }
 
 type inspection struct {
-	Environment string            `json:"environment"`
-	Managed     []string          `json:"managed_hosts"`
-	Borrowed    int               `json:"borrowed_cache_groups"`
-	Pools       int               `json:"isolated_cache_pools"`
-	Mounts      []mountInspection `json:"mounts"`
-	Lock        string            `json:"lock"`
-	Status      string            `json:"mount_status"`
-	Topology    string            `json:"topology,omitempty"`
-	Reason      string            `json:"reason,omitempty"`
+	DevCacheHost   string            `json:"dev_cache_host,omitempty"`
+	DevMDS         string            `json:"dev_mds,omitempty"`
+	DevHosts       []string          `json:"dev_hosts,omitempty"`
+	IntegrationMDS []string          `json:"integration_mds,omitempty"`
+	Environment    string            `json:"environment"`
+	Managed        []string          `json:"managed_hosts"`
+	Borrowed       int               `json:"borrowed_cache_groups"`
+	Pools          int               `json:"isolated_cache_pools"`
+	Mounts         []mountInspection `json:"mounts"`
+	Lock           string            `json:"lock"`
+	Status         string            `json:"mount_status"`
+	Topology       string            `json:"topology,omitempty"`
+	Reason         string            `json:"reason,omitempty"`
 }
 
 func inspectDev(ctx context.Context, args []string, out, log io.Writer) int {
@@ -60,13 +65,13 @@ func inspectDev(ctx context.Context, args []string, out, log io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	r := inspection{Environment: m.ID, Managed: m.Managed, Borrowed: m.BorrowedGroups, Pools: m.IsolatedPools, Lock: "unchecked", Status: "declared"}
+	r := inspection{DevCacheHost: m.DevCacheHost, DevMDS: m.DevMDS, DevHosts: m.DevHosts, IntegrationMDS: m.IntegrationMDS, Environment: m.ID, Managed: m.Managed, Borrowed: m.BorrowedGroups, Pools: m.IsolatedPools, Lock: "unchecked", Status: "declared"}
 	for i, c := range m.Mounts {
 		h := c.Worker
 		if h == "" {
 			h = "local"
 		}
-		r.Mounts = append(r.Mounts, mountInspection{Role: fmt.Sprintf("client%d", i+1), Host: h, Path: c.Path})
+		r.Mounts = append(r.Mounts, mountInspection{RemoteCache: "unknown", Role: fmt.Sprintf("client%d", i+1), Host: h, Path: c.Path})
 	}
 	if len(r.Mounts) == 0 {
 		r.Status = "not-configured"
@@ -82,10 +87,19 @@ func inspectDev(ctx context.Context, args []string, out, log io.Writer) int {
 			return fail(e)
 		}
 	} else {
-		fmt.Fprintf(out, "environment=%s lock=%s managed_hosts=%v borrowed_cache_groups=%d isolated_cache_pools=%d\n", r.Environment, r.Lock, r.Managed, r.Borrowed, r.Pools)
+		fmt.Fprintf(out, "environment=%s lock=%s\n", r.Environment, r.Lock)
+		if r.DevMDS != "" {
+			fmt.Fprintf(out, "dev_hosts=%v dev_mds=%s filesystem=create\n", r.DevHosts, r.DevMDS)
+		}
+		if r.DevCacheHost != "" {
+			fmt.Fprintf(out, "dev_cache=isolated-on-demand host=%s\n", r.DevCacheHost)
+		}
+		if len(r.IntegrationMDS) > 0 {
+			fmt.Fprintf(out, "integration_mds=%v managed_hosts=%v borrowed_cache_groups=%d isolated_cache_pools=%d\n", r.IntegrationMDS, r.Managed, r.Borrowed, r.Pools)
+		}
 		fmt.Fprintf(out, "attached=%d status=%s topology=%s\n", len(r.Mounts), r.Status, r.Topology)
 		for _, c := range r.Mounts {
-			fmt.Fprintf(out, "%s %s:%s", c.Role, c.Host, c.Path)
+			fmt.Fprintf(out, "%s %s:%s remote_cache=%s", c.Role, c.Host, c.Path, c.RemoteCache)
 			if c.Source != "" {
 				fmt.Fprintf(out, " type=%s source=%s root=%s mount_id=%d", c.FSType, c.Source, c.Root, c.MountID)
 			}
@@ -157,10 +171,12 @@ func (r *inspection) probe(ctx context.Context, path string, mounts []config.Dev
 }
 
 type compatibility struct {
-	Module string `json:"module"`
-	Case   string `json:"case"`
-	Status string `json:"status"`
-	Reason string `json:"reason,omitempty"`
+	Profile  string `json:"profile,omitempty"`
+	Selected bool   `json:"selected,omitempty"`
+	Module   string `json:"module"`
+	Case     string `json:"case"`
+	Status   string `json:"status"`
+	Reason   string `json:"reason,omitempty"`
 }
 
 type compatibilityList struct {
@@ -183,6 +199,7 @@ func compatibleCases(ctx context.Context, args []string, out, log io.Writer) int
 	var d devOptions
 	o := runner.Options{DryRun: true, RequireSuite: true}
 	b.bind(f)
+	tag := f.String("tag", "", "feature test characteristic")
 	d.bindMounts(f)
 	f.StringVar(&o.EnvironmentPath, "environment", "", "inventory")
 	f.BoolVar(&d.attached, "attached", false, "configured pair")
@@ -233,20 +250,62 @@ func compatibleCases(ctx context.Context, args []string, out, log io.Writer) int
 	if err != nil {
 		return fail(err)
 	}
-	for _, m := range modules {
-		for _, id := range m.Cases {
+	if len(b.features) > 0 {
+		routes := c.Selections
+		if count > 0 {
+			fast := "smoke"
+			if count == 2 {
+				fast = "quick"
+			}
+			routes, err = attachedRoutes(path, "integration", fast, count, false)
+			if err != nil {
+				return fail(err)
+			}
+		}
+		owner := map[string]string{}
+		for _, m := range modules {
+			for _, id := range m.Cases {
+				owner[id] = m.ID
+			}
+		}
+		b.checkRoute = offlineRouteCheck(ctx, o)
+		b.inspectAll = true
+		choices, e := b.featureChoices(c, routes, owner, *tag, count > 0)
+		if e != nil {
+			return fail(e)
+		}
+		for _, x := range choices {
 			if ctx.Err() != nil {
 				return 130
 			}
-			row := compatibility{Module: m.ID, Case: id, Status: "READY"}
-			if e := checkCompatibility(ctx, o, id, path, count); e != nil {
+			row := compatibility{Module: owner[x.route.Case], Case: x.route.Case, Profile: x.route.Profile, Status: "READY", Selected: x.selected, Reason: x.reason}
+			if x.blocked != "" || x.route.Config == "" {
 				row.Status = "BLOCKED"
-				row.Reason, _ = configfile.RedactCommandOutput(e.Error())
 				r.Blocked++
 			} else {
 				r.Ready++
 			}
 			r.Cases = append(r.Cases, row)
+		}
+	} else {
+		if *tag != "" {
+			return fail(fmt.Errorf("--tag requires --feature for environment queries"))
+		}
+		for _, m := range modules {
+			for _, id := range m.Cases {
+				if ctx.Err() != nil {
+					return 130
+				}
+				row := compatibility{Module: m.ID, Case: id, Status: "READY"}
+				if e := checkCompatibility(ctx, o, id, path, count); e != nil {
+					row.Status = "BLOCKED"
+					row.Reason, _ = configfile.RedactCommandOutput(e.Error())
+					r.Blocked++
+				} else {
+					r.Ready++
+				}
+				r.Cases = append(r.Cases, row)
+			}
 		}
 	}
 	if *format == "json" {
@@ -256,6 +315,10 @@ func compatibleCases(ctx context.Context, args []string, out, log io.Writer) int
 	} else {
 		fmt.Fprintf(out, "environment=%s mode=%s offline=true READY=%d BLOCKED=%d\n", r.Environment, r.Mode, r.Ready, r.Blocked)
 		for _, row := range r.Cases {
+			if len(b.features) > 0 {
+				fmt.Fprintf(out, "%s\t%s\t%s\t%s\tquick=%t\t%s\n", row.Status, row.Module, row.Case, row.Profile, row.Selected, row.Reason)
+				continue
+			}
 			fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", row.Status, row.Module, row.Case, row.Reason)
 		}
 	}
@@ -290,4 +353,27 @@ func checkCompatibility(ctx context.Context, o runner.Options, id, path string, 
 		}
 	}
 	return nil
+}
+
+// Use the same dry-run checks as run admission. Never probe a host during selection.
+func offlineRouteCheck(ctx context.Context, o runner.Options) func(testscope.Route) string {
+	o.DryRun = true
+	o.Tag = ""
+	return func(r testscope.Route) string {
+		var s sequenceStep
+		s.Config, s.Suite, s.Environment = r.Config, r.Suite, o.EnvironmentPath
+		s.profile, s.ids = r.Profile, []string{r.Case}
+		plan, err := runner.Plan(ctx, s.options(o))
+		if err == nil {
+			err = s.verify(plan)
+		}
+		if err == nil {
+			err = sequenceRequirement(o, plan)
+		}
+		if err != nil {
+			reason, _ := configfile.RedactCommandOutput(err.Error())
+			return reason
+		}
+		return ""
+	}
 }

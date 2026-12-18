@@ -1,5 +1,6 @@
 version: 2
 id: data.replace_held_updates
+features: [rename, open-fd]
 name: 覆盖改名期间重开与旧句柄写入
 description: 覆盖改名与16次重开竞争，随后对原句柄执行四次局部写读。重开只见完整旧版或新版，旧句柄写入不改变新对象。
 category: data-consistency

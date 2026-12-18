@@ -1,5 +1,6 @@
 version: 2
 id: data.truncate_append_continuous_visibility
+features: [truncate]
 name: 活跃读端下截断重写的跨客户端可见性
 description: 读端确认文件已截断至零后，写端重写文件。只有重写阶段在关闭文件后的 10 秒窗口内持续采样，并在窗口结束时核验最终内容。基线、截断、追加和删除均在各自操作成功返回后的 10 秒边界开始核验。
 category: data-consistency

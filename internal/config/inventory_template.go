@@ -278,7 +278,7 @@ func (o InventoryInit) Template() ([]byte, error) {
 		b.WriteString("# 此选择需要在 Worker 本地控制写端进程。请使用带本地客户端路由的 Run。\n")
 	}
 	fmt.Fprintf(&b, `# 替换示例主机、MDS、程序及工作目录，核对专用端口。确保所有控制端使用相同的协调节点及 SSH 账号。
-version: 3
+version: 4
 environment:
   id: %q
   driver: dingofs
@@ -312,11 +312,6 @@ environment:
 	for i, name := range names {
 		fmt.Fprintf(&b, "    %q: {address: tester@192.0.2.%d}\n", name, 10+i)
 	}
-	if r.managed > 0 || len(r.pools)+len(r.borrowed) > 0 {
-		b.WriteString(`  mds: ["192.0.2.10:6910"]
-  dingo_binary: /opt/dingofs/bin/dingo
-`)
-	}
 	if r.attached > 0 {
 		b.WriteString(`  attached:
     expected_mount: {source: "DingoFS:demo-fs", root: /}
@@ -326,20 +321,30 @@ environment:
 			fmt.Fprintf(&b, "      client%d: {host: %q, mount: /mnt/demo-fs}\n", i+1, name)
 		}
 	}
+	if r.managed > 0 || len(r.pools)+len(r.borrowed) > 0 {
+		b.WriteString(`  integration:
+    mds: ["192.0.2.10:6910"]
+    dingo_binary: /opt/dingofs/bin/dingo
+`)
+	}
 	if r.managed > 0 {
 		managedHosts := make([]string, r.managed)
 		for i, name := range names[:r.managed] {
 			managedHosts[i] = strconv.Quote(name)
 		}
-		fmt.Fprintf(&b, `  filesystem: {mode: existing, name: demo-fs}
-  managed:
-    hosts: [%s]
-    binary: /opt/dingofs/bin/dingo-client
-    work_root: /var/tmp/dingofs-test/clients
-    port_range: [12000, 12030]
+		fmt.Fprintf(&b, `    filesystem: {mode: existing, name: demo-fs}
+    client:
+      hosts: [%s]
+      binary: /opt/dingofs/bin/dingo-client
+      work_root: /var/tmp/dingofs-test/clients
+      port_range: [12000, 12030]
 `, strings.Join(managedHosts, ", "))
 	}
-	r.writeCache(&b, ports, o.ID, host, ip, root)
+	var cache strings.Builder
+	r.writeCache(&cache, ports, o.ID, host, ip, root)
+	for line := range strings.Lines(cache.String()) {
+		b.WriteString("  " + line)
+	}
 	if len(r.workers) > 0 {
 		b.WriteString("  workers:\n")
 		for _, name := range slices.Sorted(maps.Keys(r.workers)) {
@@ -370,7 +375,7 @@ environment:
 
 func (r templateRequirements) writeCache(b *strings.Builder, ports map[string][]string, id, host, ip, root string) {
 	if len(ports)+len(r.borrowed) > 0 {
-		b.WriteString("  remote_cache:\n")
+		b.WriteString("  cache:\n")
 	}
 	if len(r.borrowed) == 1 && r.borrowed["shared"] {
 		// The reference release matrix includes the shared member count.
