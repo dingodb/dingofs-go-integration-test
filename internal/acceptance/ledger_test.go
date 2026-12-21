@@ -418,3 +418,21 @@ func TestModernLedgerDoesNotAcceptStatusAndDigestAlone(t *testing.T) {
 		t.Fatal(got, issues, err)
 	}
 }
+
+func TestSourceTreeHashTracksComponentTemplates(t *testing.T) {
+	root := t.TempDir()
+	before, err := sourceTreeHash(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "configs", "environments", "templates")
+	if err = os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(dir, "client.conf"), []byte("--log_v=1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := sourceTreeHash(root); err != nil || after == before {
+		t.Fatalf("component templates missing from hash: %v", err)
+	}
+}

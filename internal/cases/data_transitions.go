@@ -22,8 +22,11 @@ type transitionFile struct {
 }
 type transitionRun struct {
 	*CaseContext
-	a, b, c transitionClient
-	files   []transitionFile
+	a, b, c     transitionClient
+	files       []transitionFile
+	bindings    map[string]expectedBinding
+	absentPath  string
+	verifyAttrs func(context.Context, transitionClient) error
 }
 type transitionAction func(context.Context, *transitionRun) error
 
@@ -129,11 +132,22 @@ func (t *transitionRun) verify(ctx context.Context, peer transitionClient) error
 		if e = operation("stat "+f.name, op, e); e != nil {
 			return e
 		}
+		if t.bindings != nil {
+			expected, ok := t.bindings[f.name]
+			if !ok || m.Inode != expected.inode || m.Nlink != expected.links || m.IsDir || m.IsSymlink {
+				return fmt.Errorf("%s inode/links got %d/%d want %d/%d", f.name, m.Inode, m.Nlink, expected.inode, expected.links)
+			}
+		}
 		if m.Size != int64(len(f.want)) {
 			return fmt.Errorf("%s stat size %d expected %d", f.name, m.Size, len(f.want))
 		}
 	}
-	return nil
+	if t.verifyAttrs != nil {
+		if e := t.verifyAttrs(ctx, peer); e != nil {
+			return e
+		}
+	}
+	return t.verifyAbsent(ctx, peer)
 }
 
 func raceTransfer(ctx context.Context, t *transitionRun, mode string) error {

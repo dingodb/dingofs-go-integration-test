@@ -11,8 +11,8 @@ import (
 )
 
 type invalidationPlan struct {
-	profile  string
-	mutation string
+	profile   string
+	mutations []string
 }
 
 func (p invalidationPlan) registration(h Handler, _ ...string) Registration {
@@ -74,6 +74,15 @@ func (p invalidationPlan) measure(ctx context.Context, c *CaseContext, key strin
 	if e != nil {
 		return e
 	}
+	if mode == cachepath.JointFillCTO && phase == cachepath.JointWrite {
+		after, e = waitJointFill(ctx, c, before, after)
+		if e != nil {
+			return e
+		}
+		if after.Write.RemoteCacheBytes < before.Write.RemoteCacheBytes || after.Write.RemoteCacheBytes-before.Write.RemoteCacheBytes < uint64(len(data)) || after.Object.PutBytes < before.Object.PutBytes || after.Object.PutBytes-before.Object.PutBytes < uint64(len(data)) {
+			return fmt.Errorf("%s: incomplete object write or remote fill", key)
+		}
+	}
 	if e = jointRecord(ctx, c, key, mode, phase, before, after, uint64(len(data))); e != nil {
 		return e
 	}
@@ -85,16 +94,19 @@ func (p invalidationPlan) run(_ context.Context, c *CaseContext, begin workflowB
 		return errors.New("two mounts and cache path evidence required")
 	}
 	name := c.paramString("filename", "payload")
-	size := c.paramSize("version_size", 65536)
-	for generation := 1; generation <= 2; generation++ {
+	fullSize := c.paramSize("version_size", 65536)
+	for generation := 1; generation <= 1+len(p.mutations); generation++ {
 		prefix := fmt.Sprintf("v%d", generation)
 		ctx, e := begin("发布" + prefix)
 		if e != nil {
 			return e
 		}
 		dest := name
-		if generation == 2 {
-			switch p.mutation {
+		// A short generation does not change the size of later full rewrites.
+		size := fullSize
+		if generation > 1 {
+			mutation := p.mutations[generation-2]
+			switch mutation {
 			case "recreate":
 				op, e := c.Client.Remove(ctx, name)
 				if e = operation("unlink "+name, op, e); e != nil {
@@ -109,7 +121,7 @@ func (p invalidationPlan) run(_ context.Context, c *CaseContext, begin workflowB
 				size /= 2
 			case "overwrite":
 			default:
-				return fmt.Errorf("unknown mutation %s", p.mutation)
+				return fmt.Errorf("unknown mutation %s", mutation)
 			}
 		}
 		data, e := check.Payload(c.Seed, name, uint64(generation), 0, size)

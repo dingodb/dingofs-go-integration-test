@@ -1,0 +1,45 @@
+version: 2
+id: cache.remote_group_isolation
+features:
+- remote-cache
+- cache-fill
+name: 共享组主动填充与独占组冷读隔离
+description: A 主动填充共享组，B 在临时独占组读取同一文件，验证首次未命中回源、复读命中零回源。
+category: cache
+run_level: regression
+parameters:
+  filename: payload
+  version_size: 64KiB
+steps:
+- id: publish
+  operation: 验证共享组填充和预读
+  description: A 写入初版，等待共享组写填充和发布，再直接回读。
+  checks:
+  - id: written
+    expect: 写入长度等于计划载荷长度。
+  - id: write-path
+    expect: 对象写入与远端主动填充覆盖载荷，无本地暂存。
+  - id: a-content
+    expect: 共享组读取完整原文。
+  - id: a-path
+    expect: 共享组远端成功读取覆盖载荷，无本地读取或客户端直接回源。
+- id: cold
+  operation: 核验冷读未命中和节点回源
+  description: B 首次直接读取。
+  checks:
+  - id: cold-content
+    expect: 读取长度和完整字节正确。
+  - id: cold-path
+    expect: 客户端远端成功读取量覆盖载荷，无失败、本地读取或客户端直接回源。
+  - id: cold-node
+    expect: 成员未命中、无命中，后端 GET 覆盖载荷。
+- id: warm
+  operation: 核验热读命中和节点零回源
+  description: B 从同一独占组直接复读同一版本。
+  checks:
+  - id: warm-content
+    expect: 读取长度和完整字节正确。
+  - id: warm-path
+    expect: 客户端远端成功读取量覆盖载荷，无失败、本地读取或客户端直接回源。
+  - id: warm-node
+    expect: 同一成员命中，未命中和后端 GET 均不增加。

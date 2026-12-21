@@ -10,6 +10,8 @@ import sys
 import tempfile
 
 from case_matrix import case_matrix
+from functional_coverage import coverage_artifacts
+from resource_audit import resource_audit
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,14 +26,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="new directory for the reviewed plans")
     parser.add_argument("--write-case-matrix", action="store_true", help="更新 Case × Profile 计划表")
+    parser.add_argument("--write-resource-audit", action="store_true", help="更新资源隔离审计表")
+    parser.add_argument("--write-coverage-audit", action="store_true", help="更新逐用例审计和覆盖汇总")
     args = parser.parse_args()
+    run(sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_functional_coverage.py")
     run(sys.executable, "-m", "unittest", "discover", "-s", "tools",
         "-p", "test_analyze*.py")
     run(sys.executable, "-m", "unittest", "discover", "-s", "tools",
         "-p", "test_check_dev*.py")
     go = shutil.which("go") or ROOT / ".tools/go1.24.13/bin/go"
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
-        "^Test(Feature.*|BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
+        "^Test(PeerPublication.*|FunctionalCases|FunctionalCoverage.*|Feature.*|BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
         "DevDiagnosis.*|DevInspectAndCompatibleCases|RetryMultipleProfilesAndComponents|"
         "CheckedInProjections|CaseProfiles|SharedConfigsHaveNoInlineSSHPasswords|OneSharedInventoryPerCluster|SharedRoutePlans|"
         "WorkerProjectionIsLocalAndRestricted|SharedInventoryChecksUnselectedResources|"
@@ -50,7 +55,7 @@ def main():
         "DiagnosticOnlyRates|FullPlan|WorkerInputs|ScenarioStartsUseStepsAndAttemptKind|"
         "ReleaseRequiresExecutedPassAndConfirmedRelease|ChildCannotRewriteCheckListOrClaimAnotherLease)$",
         "./internal/cases", "./internal/config", "./internal/cli", "./internal/suiteindex", "./internal/runner", "./internal/regression",
-        "./internal/report", "./internal/executor")
+        "./internal/report", "./internal/executor", "./internal/drivers/posix")
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
         "^Test(Recovery|RecoverAbandonedPort|AutoRecovery|ProgressSurvivesControllerKill|"
         "ConcurrentProgressAndPersistenceFailure|FinalProgressFailure|TimeoutRetainsProof|PureCachePilot)",
@@ -60,6 +65,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="dingofs-quality-") as temp:
         binary = Path(temp) / "runner"
         run(go, "build", "-buildvcs=false", "-o", binary, "./cmd/dingofs-test-runner")
+        run(sys.executable, "tools/test_cluster40_fast.py", "--runner", binary)
         run(sys.executable, "tools/check_scenario_design.py", "--runner", binary)
         run(sys.executable, "tools/check_dev_modules.py", "--runner", binary)
         for inventory in ("16-tikv", "40-dingostore"):
@@ -93,12 +99,24 @@ def main():
             or faults["tasks"] != 7 or faults["unsupported"] or faults["startup_retries"]
             or not all(b.get("requires_process_fault") for b in faults["batches"])):
         raise SystemExit("process fault plan differs from the reviewed full regression batches")
+    audit = resource_audit(full)
+    audit_file = ROOT / "docs/generated/resource-audit.csv"
+    if args.write_resource_audit:
+        audit_file.write_bytes(audit)
+    elif not audit_file.exists() or audit_file.read_bytes() != audit:
+        raise SystemExit("资源隔离计划变化，请核对后用 --write-resource-audit 更新")
     matrix = case_matrix(full, reports["core-matrix"])
     target = ROOT / "docs/generated/case-profile-matrix.csv"
     if args.write_case_matrix:
         target.write_bytes(matrix)
     elif not target.exists() or target.read_bytes() != matrix:
         raise SystemExit("Case × Profile 计划变化，请核对后用 --write-case-matrix 更新")
+    for name, content in coverage_artifacts(reports["cases"], full).items():
+        target = ROOT / "docs/generated" / name
+        if args.write_coverage_audit:
+            target.write_bytes(content)
+        elif not target.exists() or target.read_bytes() != content:
+            raise SystemExit(f"{name} 变化，请核对后用 --write-coverage-audit 更新")
     if args.output:
         args.output.mkdir(mode=0o700, parents=True, exist_ok=False)
         for name, data in reports.items():

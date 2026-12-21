@@ -16,10 +16,12 @@ import (
 )
 
 type Request struct {
-	AllowDiskFixture bool
-	Resume           string
-	Options          runner.Options
-	RetryFailed      bool
+	OnControllerStart  func(id string, started time.Time)
+	OnControllerResult func(Summary, Plan, []Attempt, string)
+	AllowDiskFixture   bool
+	Resume             string
+	Options            runner.Options
+	RetryFailed        bool
 }
 type engine struct {
 	db      *store
@@ -75,6 +77,9 @@ func Execute(ctx context.Context, q Request, out, log io.Writer) (int, error) {
 	if err = s.Plan.lock.Validate(); err != nil {
 		return 2, err
 	}
+	if q.OnControllerStart != nil {
+		q.OnControllerStart(s.ID, s.Started)
+	}
 	fmt.Fprintf(log, "regression_id=%s output=%s\n", s.ID, db.dir)
 	e := engine{db: db, state: &s, request: q, log: log, run: runner.Run}
 	s.Cancelled = false
@@ -107,6 +112,9 @@ func Execute(ctx context.Context, q Request, out, log io.Writer) (int, error) {
 		return 2, errors.Join(err, problem)
 	}
 	summary := s.summary()
+	if q.OnControllerResult != nil {
+		q.OnControllerResult(summary, s.Plan, s.Attempts, db.dir)
+	}
 	if scope := plan.Release; scope != nil {
 		fmt.Fprintf(out, "发布必测 %d 项 · 通过 %d 项 · 单列 %d 项诊断、%d 项能力缺口（均未计通过）\n", plan.Tasks, summary.Statuses[report.Pass], scope.Diagnostics, scope.Gaps)
 	}
@@ -279,6 +287,7 @@ func (e *engine) dispatch(ctx context.Context, b Batch, a *Attempt) error {
 	o.LockWaitSet = grant.LockWaitSet
 	o.OnStep = grant.OnStep
 	o.LockNotify = grant.LockNotify
+	o.ClientNotify = grant.ClientNotify
 	o.OnRunDirectoryCreated = grant.OnRunDirectoryCreated
 	o.ReportContext = s.Plan.annotations
 	o.ExpectedDigest = b.Digest

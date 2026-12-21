@@ -81,6 +81,9 @@ func resolveSelection(cfg *environment.Config, o Options) error {
 	if err := resolveOverrides(cfg); err != nil {
 		return err
 	}
+	if err := validateSchedule(*cfg, o); err != nil {
+		return err
+	}
 	digest, err := selectionDigest(*cfg, o.FsyncExecution)
 	if err != nil {
 		return err

@@ -1,0 +1,31 @@
+version: 2
+id: data.mixed_seam_swap
+features:
+- rename
+- chunk-boundary
+- overwrite
+name: 大小文件交换路径后跨块覆盖
+description: A 创建 257 字节小文件，B 预读大小文件，A 交换两名后 B 核验，A 改写小文件末字节和大文件跨 4 MiB 的 513 字节。临时名消失，两对象链接数为 1，补丁及未改写区逐字节正确。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 1 份 4202496 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 创建 257 字节小文件，B 预读大小文件，A 交换两名后 B 核验，A 改写小文件末字节和大文件跨 4 MiB 的 513 字节。
+  checks:
+  - id: mutation
+    expect: 交换后两名指向正确 inode，内容和大小跟随对象，两次写入完整。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。临时名消失，两对象链接数为 1，补丁及未改写区逐字节正确。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

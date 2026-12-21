@@ -55,7 +55,10 @@ func prepareInventory(file *environmentFileDocument) error {
 		if h.SSHPassword != "" && h.SSHPasswordFile != "" {
 			return fmt.Errorf("hosts.%s: conflicting SSH authentication", name)
 		}
-		for _, path := range []string{h.ClientBinary, h.BaseConfig, h.WorkRoot, h.RemoteHelper} {
+		if h.BaseConfig != "" && !validBase("client", h.BaseConfig) {
+			return file.problem("hosts."+name+".base_config", "expected templates/client.conf or a clean absolute path")
+		}
+		for _, path := range []string{h.ClientBinary, h.WorkRoot, h.RemoteHelper} {
 			if path != "" && !cleanConfigPath(path) {
 				return fmt.Errorf("invalid program or configuration path on %s", name)
 			}
@@ -76,6 +79,12 @@ func prepareInventory(file *environmentFileDocument) error {
 	}
 	if c != nil {
 		for key, path := range map[string]string{"binary": c.Settings.Binary, "work_root": c.Settings.WorkRoot, "base_config": c.Settings.BaseConfig, "remote_helper": c.Settings.RemoteHelper} {
+			if key == "base_config" {
+				if path != "" && !validBase("client", path) {
+					return file.problem("managed.base_config", "expected templates/client.conf or a clean absolute path")
+				}
+				continue
+			}
 			if path != "" && !cleanConfigPath(path) {
 				return file.problem("managed."+key, "expected a clean absolute path")
 			}
@@ -239,7 +248,7 @@ func bindInventory(doc *document, file *environmentFileDocument) error {
 				return file.problem("managed.hosts", "group %s client %s: environment client instance requires %d hosts, %d available", name, role, idx, len(c.ManagedHosts))
 			}
 			host := c.ManagedHosts[idx-1]
-			file.Clients[role] = clientDocument{Host: host, Overrides: configfile.MergeOverrides(c.Settings.Overrides, e.Hosts[host].Overrides)}
+			file.Clients[role] = clientDocument{Host: host, Paths: e.Hosts[host].Paths, Overrides: configfile.MergeOverrides(c.Settings.Overrides, e.Hosts[host].Overrides)}
 		}
 	}
 	if err := file.validateTimings(managed); err != nil {

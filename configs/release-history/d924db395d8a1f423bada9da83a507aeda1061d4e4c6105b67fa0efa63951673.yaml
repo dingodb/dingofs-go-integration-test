@@ -1,0 +1,18 @@
+# 发布必测范围与全量审计共用一个来源，摘要包含解析后的场景身份。变更前先评审 full 的所有任务、配置组合和契约。
+# 仅当本清单的必测任务全部通过且环境回收已确认时，发布必测返回 0。
+# 排除项不计通过，也不代表产品层面的豁免或发布批准。
+version: 3
+release:
+  source: full.yaml
+  matrix_sha256: d924db395d8a1f423bada9da83a507aeda1061d4e4c6105b67fa0efa63951673
+  observations:
+    - data.close_only_crash_diagnostic
+    - data.open_unsynced_crash_diagnostic
+  unsupported:
+    - quota.fs_capacity_boundary
+    - quota.fs_inode_boundary
+    - quota.subdir_capacity_inode_matrix
+    - quota.mutation_reclaim_matrix
+    - quota.cross_directory_move_accounting
+    - warmup.directory_filelist_matrix
+    - trash.delete_restore_integrity

@@ -36,7 +36,7 @@ type configFileResponse struct {
 // from the live session. No report-supplied log path crosses the wire.
 func RemoteConsoleTail(ctx context.Context, endpoint RemoteEndpoint, s configfile.Snapshot) (string, string) {
 	const unavailable = "远端控制台不可用，仅记录日志目录"
-	if endpoint.Host == "" || s.Kind != "generated_config" || len(s.SHA256) != 64 || filepath.Base(s.Path) != "client.conf" || s.Flags["log_dir"] != filepath.Join(filepath.Dir(s.Path), "log") {
+	if endpoint.Host == "" || s.Kind != "generated_config" || len(s.SHA256) != 64 || filepath.Base(s.Path) != "client.conf" || !configfile.ValidLogPath(s.Path, s.Flags["log_dir"]) {
 		return "", unavailable
 	}
 	cmd, err := RemoteCommand(ctx, endpoint, "--internal-config-file")

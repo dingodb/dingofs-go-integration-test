@@ -4,9 +4,11 @@ environment:
   driver: dingofs
   cleanup_timeout: 5m
 
-  # 主机连接默认使用 SSH 密钥、端口 22 和连接超时 8s。
+  # 按登录地址和端口匹配私有密码文件，未配置密码时使用 SSH 密钥。
+  ssh_credentials_dir: credentials/cluster40
   hosts:
     node40: {address: dingofs@10.220.32.40}
+    node40-sunjj: {address: sunjj@10.220.32.40}  # 可选登录，独立匹配密码
     node41: {address: dingofs@10.220.32.41}
     node42: {address: dingofs@10.220.32.42}
 
@@ -16,8 +18,8 @@ environment:
       source: "DingoFS:dingofs-main-auto"
       root: /
     clients:
-      client1: {host: node40, mount: /home/dingofs/mount_dingofs}
-      client2: {host: node41, mount: /home/dingofs/mount_dingofs}
+      client1: {host: node40, mount: /home/dingofs/mount_dingofs, cache_metrics_port: 10800}
+      client2: {host: node41, mount: /home/dingofs/mount_dingofs, cache_metrics_port: 10800}
 
   # 开发二进制在本环境执行，按 MDS 地址选择建卷资源，不借用已有缓存组。
   dev:
@@ -30,7 +32,7 @@ environment:
       port_range: [13000, 13050]
 
     # 仅显式提交开发缓存二进制时启用，临时组随 dev.mds 注册。
-    cache:
+    remote_cache:
       host: node40
       listen_ip: 10.220.32.40
       port: 13051
@@ -38,30 +40,40 @@ environment:
 
   # 集成测试只连接本集群。borrowed 属于下方 MDS，isolated 由任务临时创建。
   integration:
+    # 仅管理已确认释放的新任务。失败缓存及未写回的 stage 数据保留。
+    retention:
+      success_days: 3
+      failure_days: 7
+      clear_success_cache: true
+      automatic: true
     mds: ["10.220.32.42:26900"]
     filesystem:
       mode: existing
       name: dingofs-main-auto
     # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
-    minio:
-      s3:
-        s3_endpoint: 'http://172.30.14.126:9198'
-        s3_bucketname: 'dingofs'
-        credentials_file: /run/secrets/minio.yaml
+    storage: minio
+    # dingo_query_host: node40-sunjj  # 取消注释后通过该账号执行只读查询
     dingo_binary: /home/sunjj/pkg/dingofs/tools-v2/sbin/dingo
 
     client:
       hosts: [node40, node41, node42]
       binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
-      base_config: /home/dingofs/dingofs-test/config/client-base.conf
-      work_root: /home/dingofs/dingofs-test/work
+      base_config: templates/client.conf
+      paths:
+        work_root: /home/dingofs/dingofs-test/work
+        # cache_root、mount_root、log_root 可独立指定，默认使用 work_root。
+      conf: {}  # 仅填写本环境需要调整的原生参数。
+      # overrides:
+      #   node41:
+      #     paths: {cache_root: /data/dingofs-test/client-cache}
+      #     conf: {cache_size_mb: 51200}
       port_range: [12000, 12100]
       lifecycle:
         health_timeout: 60s
         unmount_timeout: 10s
         stop_timeout: 30s
 
-    cache:
+    remote_cache:
       cluster_id: 40-dingofs
       binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
       borrowed:
@@ -71,13 +83,15 @@ environment:
           - "10.220.32.41:50020"
           - "10.220.32.42:50022"
       isolated:
+        conf: {}
+        base_config: templates/remote-cache.conf
         host: node40
         listen_ip: 10.220.32.40
         ports:
           members: [51231, 51232, 51233]  # 缓存成员测试
           joint: [51251, 51252]  # 客户端与缓存联合测试
           capacity: [51241]  # 容量和多目录测试
-        # 沿用已有缓存的组名前缀、节点 ID 和工作根。新集群填写 work_root，省略 existing。
+        # 沿用已有缓存的组名前缀、节点 ID 和工作根。新集群填写 paths.work_root，省略 existing。
         existing:
           members:
             group_prefix: go-auto-cache-node-20261109

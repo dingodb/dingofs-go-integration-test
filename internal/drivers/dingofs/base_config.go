@@ -7,7 +7,6 @@ import (
 	"dingofs-test/internal/executor"
 	"encoding/json"
 	"fmt"
-	"sort"
 )
 
 // MergeBaseConfig keeps disk defaults below explicit profile and owned runtime
@@ -30,20 +29,7 @@ func MergeBaseConfig(r Rendered, path string, data []byte, overrides ...map[stri
 		return r, err
 	}
 	r.BaseConfig = &snapshot
-	for _, layer := range overrides {
-		for key, value := range layer {
-			base[key] = value
-		}
-	}
-	r.Overrides = nil
-	for k, v := range r.Flags {
-		if _, ok := base[k]; ok {
-			r.Overrides = append(r.Overrides, k)
-		}
-		base[k] = v
-	}
-	sort.Strings(r.Overrides)
-	r.Flags = base
+	r.Flags, r.Overrides = configfile.MergeFlags(base, r.Flags, overrides...)
 	return r, nil
 }
 
@@ -55,8 +41,7 @@ func (r Rendered) MarshalJSON() ([]byte, error) {
 	return json.Marshal(copy)
 }
 
-// RenderWithBase reads on the client's node. A relative source is never resolved
-// against the controller or the suite file.
+// RenderWithBase resolves embedded defaults locally and absolute paths on the client.
 func RenderWithBase(ctx context.Context, helper string, endpoint executor.RemoteEndpoint, g environment.GroupSpec, c environment.ClientSpec, paths RuntimePaths, version string) (Rendered, error) {
 	r, err := Render(g, c, paths, version)
 	if err != nil {
@@ -67,14 +52,15 @@ func RenderWithBase(ctx context.Context, helper string, endpoint executor.Remote
 		path = c.BaseConfig
 	}
 	if path == "" {
-		for key, value := range c.OverrideFlags {
-			if _, owned := r.Flags[key]; !owned {
-				r.Flags[key] = value
-			}
-		}
+		r.Flags, _ = configfile.MergeFlags(nil, r.Flags, c.OverrideFlags)
 		return r, nil
 	}
-	data, err := executor.ReadConfigFile(ctx, helper, endpoint, path)
+	var data []byte
+	if configfile.Builtin(path) {
+		data, err = configfile.BuiltinBase("client", path)
+	} else {
+		data, err = executor.ReadConfigFile(ctx, helper, endpoint, path)
+	}
 	if err == nil {
 		r, err = MergeBaseConfig(r, path, data, c.OverrideFlags)
 	}

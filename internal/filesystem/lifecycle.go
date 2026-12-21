@@ -31,6 +31,7 @@ func (s S3) MarshalJSON() ([]byte, error) {
 }
 
 type Spec struct {
+	QueryEndpoint executor.RemoteEndpoint `json:"-" yaml:"-"`
 	// Nil preserves the installed dingo CLI default. Existing volumes are never modified.
 	EnableUIDGIDMap *bool  `yaml:"enable_uid_gid_map" json:"enable_uid_gid_map,omitempty"`
 	WaitForMDS      bool   `yaml:"-" json:"-"`
@@ -130,7 +131,13 @@ func (s *Session) call(ctx context.Context, action string, extra ...string) (str
 	defer cancel()
 	args := append([]string{"fs", action}, extra...)
 	args = append(args, "--mdsaddr", s.Evidence.MDS, "--format", "json")
-	raw, err := s.command(bounded, s.spec.DingoBinary, args, "")
+	var raw string
+	var err error
+	if action == "list" {
+		raw, err = s.query(bounded, args)
+	} else {
+		raw, err = s.command(bounded, s.spec.DingoBinary, args, "")
+	}
 	if err != nil {
 		if bounded.Err() != nil {
 			return "", fmt.Errorf("filesystem %s %s: %w", s.Evidence.Name, action, bounded.Err())
@@ -377,4 +384,11 @@ func deleteResponse(raw string) error {
 		return fmt.Errorf("filesystem delete rejected by server (code %d)", *response.Error.Code)
 	}
 	return nil
+}
+
+func (s *Session) query(ctx context.Context, args []string) (string, error) {
+	if s.spec.QueryEndpoint.Host != "" {
+		return executor.DingoQuery(ctx, s.spec.QueryEndpoint, s.spec.DingoBinary, args)
+	}
+	return s.command(ctx, s.spec.DingoBinary, args, "")
 }

@@ -1,0 +1,12 @@
+version: 1
+run:
+  schedule: ordinary
+  timeout: 15m
+  group_jobs: 2
+selections:
+  - config: ../../configs/suites/managed/filesystem/basic-operations.yaml
+    suite: metadata-p0
+    cases: [fs.cross_parent_lifecycle]
+  - config: ../../configs/suites/managed/filesystem/basic-operations.yaml
+    suite: namespace-integrity
+    cases: [fs.rename_nonempty_integrity, meta.cross_parent_subtree]

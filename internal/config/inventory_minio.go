@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -89,4 +90,25 @@ func (f *environmentFileDocument) bindMinIO() error {
 	}
 	fs.S3 = &filesystem.S3{Endpoint: s.Endpoint, Bucket: s.Bucket, AccessKey: s.AccessKey, SecretKey: s.SecretKey}
 	return nil
+}
+
+// StorageFilename is reserved for the shared S3 catalog next to v4 inventories.
+const StorageFilename = "storage.yaml"
+
+func readStorage(inventory, name string) (*minioV3, error) {
+	path := filepath.Join(filepath.Dir(inventory), StorageFilename)
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("integration.storage: %w", err)
+	}
+	defer file.Close()
+	var stores map[string]minioV3
+	if _, err := decodeDocumentAt(file, &stores, path); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	selected, ok := stores[name]
+	if !ok {
+		return nil, fmt.Errorf("integration.storage %q not found in %s", name, path)
+	}
+	return &selected, nil
 }

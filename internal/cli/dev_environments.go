@@ -52,7 +52,7 @@ func devEnvironments(args []string, out, log io.Writer) int {
 		}
 		for _, file := range entries {
 			name, ok := strings.CutSuffix(file.Name(), ".yaml")
-			if ok && file.Type().IsRegular() && targetName.MatchString(name) {
+			if file.Name() != config.StorageFilename && ok && file.Type().IsRegular() && targetName.MatchString(name) {
 				names[name] = true
 			}
 		}

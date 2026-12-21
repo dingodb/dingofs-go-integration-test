@@ -15,11 +15,25 @@ const MaxConsoleTail = 8 << 10
 
 var privateLine = regexp.MustCompile(`(?i)password|passwd|secret|token|credential|cookie|authorization|api[_-]?key|access[_-]?key|private[_-]?key|bearer|://|-----BEGIN|signature=|ssh[_-]?key`)
 
+func ValidLogPath(config, logDir string) bool {
+	return filepath.IsAbs(logDir) && filepath.Clean(logDir) == logDir && filepath.Base(logDir) == "log" && filepath.Base(filepath.Dir(logDir)) == filepath.Base(filepath.Dir(config))
+}
+
 func ConsoleTail(config, logDir string) (string, string) {
 	base := filepath.Dir(config)
-	if !filepath.IsAbs(base) || filepath.Base(config) != "client.conf" || logDir != filepath.Join(base, "log") {
+	if !filepath.IsAbs(base) || filepath.Base(config) != "client.conf" {
 		return "", "未确认本地日志目录"
 	}
+	if logDir != filepath.Join(base, "log") {
+		if !ValidLogPath(config, logDir) {
+			return "", "未确认本地日志目录"
+		}
+		s, err := Inspect(config)
+		if err != nil || s.Flags["log_dir"] != logDir {
+			return "", "未确认本地日志目录"
+		}
+	}
+
 	// Resolve each component relative to a pinned directory. os.Root can
 	// resolve an in-tree symlink even with O_NOFOLLOW on its OpenFile call.
 	const flags = syscall.O_RDONLY | syscall.O_NOFOLLOW | syscall.O_CLOEXEC | syscall.O_NONBLOCK

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 const normalStats = `dingo_version: fixture
@@ -77,7 +78,7 @@ func (c *normalUsageController) DiskUsage(context.Context, string) (cachegroup.D
 			n, _ = strconv.ParseUint(strings.TrimSpace(strings.SplitN(line, ":", 2)[1]), 10, 64)
 		}
 	}
-	return cachegroup.DiskUsageSnapshot{SessionID: "owned-session", MemberID: "member1", StartToken: "cache-process", Bytes: map[int]uint64{0: n}}, nil
+	return cachegroup.DiskUsageSnapshot{Endpoint: "127.0.0.1:51020", GroupName: "test", CapturedAt: time.Now(), SessionID: "owned-session", MemberID: "member1", StartToken: "cache-process", Bytes: map[int]uint64{0: n}}, nil
 }
 
 func TestJointNormalRemountWithRealHelper(t *testing.T) {

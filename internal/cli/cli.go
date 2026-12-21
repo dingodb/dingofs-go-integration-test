@@ -139,6 +139,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		fmt.Fprintln(stderr, message)
 	}
 	o.LockNotify = progress
+	o.ClientNotify = progress
 	o.OnRunDirectoryCreated = func(runID, outputDir string) {
 		progress(fmt.Sprintf("run_id=%s output=%s", runID, outputDir))
 	}
@@ -339,6 +340,10 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 				return 2
 			}
 			o.ExecutionID = x.ID
+			var finish func(*int)
+			ctx, finish = beginExecution(ctx, x.ID, "devtest", strings.Join(scope, " · "), envStem(o.EnvironmentPath), x.Started, stderr)
+			defer finish(&code)
+			defer func() { recording(ctx).dev(x, x.dir) }()
 			fmt.Fprintf(stderr, "选测检查点 %s/report.html\n", x.dir)
 			oldHook := o.OnStep
 			o.OnStep = func(step steptrace.Record) { oldHook(step); x.checkpoint(step) }
@@ -474,6 +479,16 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		return regressionCommand(ctx, args[0], f, o, summary, allowDisk, stdout, stderr)
 	}
 	o.AllowDiskFixture = allowDisk
+	if args[0] == "run" && o.RunFile != "" && o.EnvironmentPath == "" {
+		var finish func(*int)
+		label := o.RunName
+		if label == "" {
+			label = envStem(o.RunFile)
+		}
+		ctx, finish = beginExecution(ctx, "", "suite", label, envStem(o.EnvironmentPath), time.Now().UTC(), stderr)
+		defer finish(&code)
+		o.ExecutionID = recording(ctx).ID
+	}
 	if o.RunFile != "" && o.EnvironmentPath == "" {
 		if o.FailedFrom != "" {
 			fmt.Fprintln(stderr, "--failed-from requires one original selection, not a multi-environment sequence")
@@ -498,7 +513,23 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		}
 		return 0
 	}
+	// Single-run commands already have a unique execution ID. Preserve the
+	// existing run_id/run_name announcements consumed by lock waiters.
+	var finish func(*int)
+	announce := o.OnRunDirectoryCreated
+	o.OnRunDirectoryCreated = func(id, dir string) {
+		announce(id, dir)
+		ctx, finish = beginExecution(ctx, id, "suite", o.RunName, envStem(o.EnvironmentPath), time.Now().UTC(), stderr)
+	}
 	r, err := runner.Run(ctx, o)
+	if finish == nil {
+		ctx, finish = beginExecution(ctx, r.RunID, "suite", o.RunName, envStem(o.EnvironmentPath), r.StartedAt, stderr)
+	}
+	defer finish(&code)
+	entry := recording(ctx)
+	entry.Started = r.StartedAt
+	entry.Planned = 1
+	entry.capture(r, err)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 	}

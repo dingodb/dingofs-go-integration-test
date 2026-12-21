@@ -59,7 +59,7 @@ var registrations = map[string]Registration{
 	"metadata.rsync_small_file_dataset":          pairRegistration(RsyncSmallFileDataset),
 	"metadata.tar_backup_restore":                pairRegistration(TarBackupRestore),
 	"metadata.rsync_incremental":                 pairRegistration(RsyncIncremental),
-	"metadata.cross_client_manifest_10k":         withContracts(pairRegistration(MetadataCrossClientManifest), "final-consistency"),
+	"metadata.cross_client_manifest_10k":         withBehaviorRevision(withContracts(pairRegistration(MetadataCrossClientManifest), "final-consistency"), 2),
 	"data.hardlink_inode_coherence":              withContracts(pairRegistration(HardlinkInodeCoherence), "final-consistency"),
 	"data.symlink_semantics":                     withContracts(pairRegistration(SymlinkSemantics), "final-consistency"),
 	"xattr.lifecycle_matrix":                     singleRegistration(XattrLifecycleMatrix),

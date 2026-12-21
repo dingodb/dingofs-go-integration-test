@@ -1,0 +1,30 @@
+version: 2
+id: data.deep_tree_move
+features:
+- rename
+- permission
+name: 跨层移动文件和目录树后保留属性
+description: A 将文件移入两层子树，设置目录和文件权限，B 预读后 A 将整棵子树移至更深父目录。原树根消失，新树两层目录与文件保留 inode、类型及权限，文件内容不变。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 1 份 8192 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 将文件移入两层子树，设置目录和文件权限，B 预读后 A 将整棵子树移至更深父目录。
+  checks:
+  - id: mutation
+    expect: 原文件名消失，B 确认嵌套文件内容及属性，两次改名均成功。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。原树根消失，新树两层目录与文件保留 inode、类型及权限，文件内容不变。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

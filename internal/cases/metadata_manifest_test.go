@@ -48,9 +48,10 @@ func TestManifestScansOverlapAndJoin(t *testing.T) {
 			a, b := make(chan struct{}), make(chan struct{})
 			writer := &manifestProbe{newSemanticsClient(), a, b, test.writer}
 			reader := &manifestProbe{newSemanticsClient(), b, a, test.reader}
-			writer.manifest = executor.ManifestSummary{Entries: 1, Files: 1, SHA256: strings.Repeat("a", 64)}
+			writer.manifest, _ = plannedManifest(0, "manifest", 1)
+			writer.manifest.SHA256 = strings.Repeat("a", 64)
 			reader.manifest = writer.manifest
-			ledger := semanticsLedger(t, "writer-created", "writer-manifest", "reader-manifest")
+			ledger := semanticsLedger(t, "writer-created", "writer-manifest", "reader-manifest", "metadata-match")
 			err := MetadataCrossClientManifest(ctx, &CaseContext{
 				Client: writer, Reader: reader, Checks: ledger, parameters: map[string]string{"entry_count": "1"},
 			})
@@ -61,5 +62,24 @@ func TestManifestScansOverlapAndJoin(t *testing.T) {
 				t.Fatalf("manifest check failed: %v", err)
 			}
 		})
+	}
+}
+
+func TestManifestIndependentOracle(t *testing.T) {
+	m, err := plannedManifest(12, "manifest", 513)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.SHA256 = strings.Repeat("a", 64)
+	if len(m.ContentSegments) != 2 {
+		t.Fatal("missing trailing segment")
+	}
+	both := m
+	both.ContentSegments = append([]string(nil), m.ContentSegments...)
+	both.ContentSegments[1] = strings.Repeat("0", 64)
+	for _, role := range []string{"writer", "reader"} {
+		if err := checkPlannedManifest(role, both, m); err == nil || !strings.Contains(err.Error(), "f-00512") {
+			t.Fatalf("same corruption on both sides accepted: %v", err)
+		}
 	}
 }

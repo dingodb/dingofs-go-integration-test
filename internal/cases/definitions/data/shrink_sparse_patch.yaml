@@ -1,0 +1,30 @@
+version: 2
+id: data.shrink_sparse_patch
+features:
+- truncate
+- sparse-file
+name: 截短后跨页稀疏回写
+description: A 将 16384 字节文件截短至 4097 字节，再从偏移 12291 同步写入 257 字节。写入完整。保留原前缀，空洞全零，尾部为新内容，无旧数据复现。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建1份16384字节基线，等待一致性窗口后由第二端逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 将 16384 字节文件截短至 4097 字节，再从偏移 12291 同步写入 257 字节。
+  checks:
+  - id: mutation
+    expect: 写入完整。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 等待一致性窗口后，第二端和第三端分别按名重新打开，读取到EOF并核对stat大小。
+  checks:
+  - id: participant
+    expect: 第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

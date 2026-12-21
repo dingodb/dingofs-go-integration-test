@@ -20,17 +20,18 @@ import (
 const historyGenerator = "dingofs-test-runner-report/v1"
 
 type History struct {
-	reviews     []review
-	Generator   string        `json:"generator"`
-	GeneratedAt time.Time     `json:"generated_at"`
-	Runs        []HistoryRun  `json:"runs"`
-	Archive     Window        `json:"archive"`
-	Week        Window        `json:"last_7_days"`
-	Month       Window        `json:"last_30_days"`
-	ByDay       []Window      `json:"by_day"`
-	Failures    []FailureRate `json:"failures"`
-	Warnings    []string      `json:"warnings,omitempty"`
-	Archives    []string      `json:"archives,omitempty"`
+	ExecutionIndex bool `json:"-"`
+	reviews        []review
+	Generator      string        `json:"generator"`
+	GeneratedAt    time.Time     `json:"generated_at"`
+	Runs           []HistoryRun  `json:"runs"`
+	Archive        Window        `json:"archive"`
+	Week           Window        `json:"last_7_days"`
+	Month          Window        `json:"last_30_days"`
+	ByDay          []Window      `json:"by_day"`
+	Failures       []FailureRate `json:"failures"`
+	Warnings       []string      `json:"warnings,omitempty"`
+	Archives       []string      `json:"archives,omitempty"`
 }
 type Window struct {
 	Day    string `json:"day,omitempty"`
@@ -341,6 +342,14 @@ func ScanHistory(root string, now time.Time) (History, error) {
 			}
 			return nil
 		}
+		if d.Name() == "full-matrix.json" && d.Type().IsRegular() {
+			if v, e := loadFullMatrix(path); e != nil {
+				h.Warnings = append(h.Warnings, "无法载入全量汇总 · "+e.Error())
+			} else {
+				h.reviews = append(h.reviews, v)
+			}
+			return nil
+		}
 		if d.Name() == "tasks.csv" && d.Type().IsRegular() {
 			if info, err := os.Lstat(filepath.Join(filepath.Dir(path), "case-summary.csv")); err == nil && info.Mode().IsRegular() {
 				reviews = append(reviews, path)
@@ -393,6 +402,13 @@ func ScanHistory(root string, now time.Time) (History, error) {
 		row.loadLegacyName(filepath.Dir(path), hash, r)
 		row.reportPath = reportPath
 		row.portal = portalSnapshot(r, summary, row.URL)
+		if !worker {
+			for i, c := range r.Cases {
+				if x := raceCounts(filepath.Dir(path), c); x != nil {
+					row.portal.Tasks[i].Proof = &SemanticEvidence{Race: x}
+				}
+			}
+		}
 		if worker {
 			for i := range row.portal.Tasks {
 				row.portal.Tasks[i].Files = nil
@@ -415,6 +431,7 @@ func ScanHistory(root string, now time.Time) (History, error) {
 	h.Runs = valid
 	h.bindRegressions()
 	h.loadReviews(root, reviews)
+	h.loadFollowupBooks(root)
 	h.Archives = archiveLinks(root)
 	h.aggregate()
 	return h, nil
@@ -482,6 +499,9 @@ func (h History) Write(dir string) error {
 		}
 	}
 	var b bytes.Buffer
+	if st, e := os.Lstat(filepath.Join(dir, "executions", "index.html")); e == nil && st.Mode().IsRegular() {
+		h.ExecutionIndex = true
+	}
 	if err := historyTemplate.Execute(&b, &h); err != nil {
 		return err
 	}

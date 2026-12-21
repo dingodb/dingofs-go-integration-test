@@ -23,7 +23,7 @@ func init() {
 	}, metadataPhases(phasesBatchNamespaceVisibility))
 	registerWorkflow("metadata.cross_client_manifest_10k", []string{"multi-client", "metadata", "manifest"}, []workflowStep{
 		{Operation: "创建清单数据集", Checks: []string{"writer-created"}},
-		{Operation: "生成并比对两端清单", Checks: []string{"writer-manifest", "reader-manifest"}},
+		{Operation: "生成并比对两端清单", Checks: []string{"writer-manifest", "reader-manifest", "metadata-match"}},
 	}, metadataPhases(phasesMetadataCrossClientManifest))
 	registerWorkflow("metadata.ctime_cross_client", []string{"multi-client", "metadata", "normal-operation"}, []workflowStep{
 		{Operation: "记录权限修改前的文件属性", Checks: []string{"baseline"}},

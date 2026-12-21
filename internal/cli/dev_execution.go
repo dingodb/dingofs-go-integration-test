@@ -81,6 +81,7 @@ type devBatch struct {
 	Problems                                []string
 }
 type devCase struct {
+	Clients                                                []report.ClientView `json:",omitempty"`
 	Profile                                                string
 	CacheGroup                                             string                        `json:",omitempty"`
 	Bindings                                               []report.CacheBindingEvidence `json:",omitempty"`
@@ -413,6 +414,15 @@ func (x *devExecution) record(r report.Report, o runner.Options) error {
 			a.Detail, a.Expected, a.Actual = diagnosticText(a.Detail), diagnosticText(a.Expected), diagnosticText(a.Actual)
 		}
 		row.Profile = c.EnvironmentProfile
+		for _, e := range r.ClientConfigs {
+			if e.GroupID != c.GroupID {
+				continue
+			}
+			v := e.View()
+			if v.MatchesCase(c) {
+				row.Clients = append(row.Clients, v)
+			}
+		}
 		row.Bindings = c.CacheBindings
 		row.Paths = cachePaths(c)
 		if c.LocalCachePath != nil {
@@ -459,7 +469,7 @@ func (x *devExecution) record(r report.Report, o runner.Options) error {
 		}
 		if o.Development != nil {
 			for _, cc := range r.ClientConfigs {
-				if cc.GroupID != c.GroupID || cc.SessionID != c.SessionID {
+				if !cc.View().MatchesCase(c) {
 					continue
 				}
 				if cc.Launch != nil {

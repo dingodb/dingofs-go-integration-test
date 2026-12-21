@@ -2,6 +2,7 @@ package config
 
 import (
 	"dingofs-test/internal/cachegroup"
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/executor"
 	"fmt"
 	"path/filepath"
@@ -22,11 +23,21 @@ type configFileDocument struct {
 func cleanConfigPath(path string) bool {
 	return filepath.IsAbs(path) && filepath.Clean(path) == path && path != "/" && !strings.ContainsAny(path, "\r\n\x00")
 }
+func validBase(component, path string) bool {
+	if configfile.Builtin(path) {
+		_, err := configfile.BuiltinBase(component, path)
+		return err == nil
+	}
+	return cleanConfigPath(path)
+}
 func validateClientConfigPaths(env *environmentDocument, c clientDocument) error {
-	for _, path := range []string{env.ClientBaseConfig, c.BaseConfig, c.ConfigFile} {
-		if path != "" && !cleanConfigPath(path) {
-			return fmt.Errorf("configuration file requires clean absolute node-local path")
+	for _, path := range []string{env.ClientBaseConfig, c.BaseConfig} {
+		if path != "" && !validBase("client", path) {
+			return fmt.Errorf("base_config requires templates/client.conf or a clean absolute node-local path")
 		}
+	}
+	if c.ConfigFile != "" && !cleanConfigPath(c.ConfigFile) {
+		return fmt.Errorf("config_file requires a clean absolute path")
 	}
 	if env.Mode == "attached" && (env.ClientBaseConfig != "" || c.BaseConfig != "" || len(c.Overrides) > 0) {
 		return fmt.Errorf("Attached cannot apply base_config or base_config_overrides")

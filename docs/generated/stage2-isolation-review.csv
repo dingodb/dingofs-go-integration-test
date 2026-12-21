@@ -1,0 +1,86 @@
+﻿batch,suite,case,profile,scenario_id,group_access,group_jobs,buffer_pool_mb,依据
+1,integration,data.write_during_read_consistency,dual.no-cache.stage-off,v1-50fd3ce70fe1c147446127b6e642224b91542d3ef39006db76da029cb653e7fb,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,data.rename_open_fd_persistence,dual.no-cache.stage-off,v1-ed877ed0810113e82b7b3c0abf10dd8d2a0eb30aae4af95723040c992805e1bd,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,data.truncate_open_fd_visibility,dual.no-cache.stage-off,v1-d3e4dbb26d4a6ad60724ba470b48c7de9dc5960baeda9100f6495db2244e059b,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,data.hardlink_open_fd_lifecycle,dual.no-cache.stage-off,v1-5bf1b1df2ab4564b7d2e5e2ddef7f77eb03443bda7138917feeec207dc3cbc07,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,io.block_size_integrity_matrix,dual.no-cache.stage-off,v1-9d68422a80e9b81eff968dd5804fdefdef370f5a4e69afdf96526c8e36c7dcec,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,io.random_sequential_pattern_matrix,dual.no-cache.stage-off,v1-fd83037bb0b167120b9ba7ffcd42a242d1ae0534e5fe49b4b5806f07bf3ccc68,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,xattr.rename_preservation,dual.no-cache.stage-off,v1-66923ad3afaa6e7a578e6e7d01c7e28e711908cc5d0e8396866ec2631863b7b1,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,xattr.cross_directory_move_preservation,dual.no-cache.stage-off,v1-7d92f8b169e479a0af02fb020816f9f174dc86132823a54af24baf14b24c86ee,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,xattr.truncate_preservation,dual.no-cache.stage-off,v1-451a8bfd7e26d4ffb9cf6f0567c3fb49ef4aafb57c0ea1724521e5a4a7eb692e,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,xattr.hardlink_inode_sharing,dual.no-cache.stage-off,v1-249f73b8e8d97473e9f05c3bf714f3a9437ff6d3c576bdf0937d8c4a18e15711,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,metadata.cross_client_manifest_10k,dual.no-cache.stage-off,v1-9b6b84410156f3703dce324195fdf975b579ac1e58e416592fc166c1a91b5528,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,data.hardlink_inode_coherence,dual.no-cache.stage-off,v1-40d63101bd857ea9abce4fb4cc3d729fafb349c82f481a43ec95276a1ac490e4,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,data.symlink_semantics,dual.no-cache.stage-off,v1-3e21352204d729c1f79252c7eef5160068d515d72743e3d4444a71d57e209399,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,xattr.cross_client_visibility,dual.no-cache.stage-off,v1-8b409562307a626b53e56db4ecc8f0ae01c926ebf9ac35711ab12f0fcbab7dd1,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,metadata.ctime_cross_client,triple.no-cache.stage-off,v1-b9cd88433fa15a31546153d64f49edfaf9d8e07afb4f1fdb189f9418fca3cbbe,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,metadata.mtime_cross_client,triple.no-cache.stage-off,v1-2305aff3be3e62de48687148f89738f8939c188d09c0d0243cec8e3f535ead09,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,metadata.directory_attr_roundtrip,triple.no-cache.stage-off,v1-45d99b1c0244d0171cf0a047a746001499e23034ad4da82de8837f1801593249,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,metadata.rename_overwrite_identity,triple.no-cache.stage-off,v1-dd59c2632f61c83ef9de90d8301266e41fc719a6900c4f7e3fe8eda99220ef23,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,metadata.unlink_recreate_identity,triple.no-cache.stage-off,v1-d32c5b4b5d7941e41fa4dd7c86e42b89e434767a905e8547a50a2058986c2a64,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,metadata.readdir_stat_manifest_consistency,triple.no-cache.stage-off,v1-ce7251b78af7acb5da4e572af4ce94289264606deb2dfa76b5f6fda59d8ca481,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,metadata.three_client_convergence,triple.no-cache.stage-off,v1-037e3a51c2b87048f7c9212a3c42b8be90b170da9ef86b1532bce5ee7334a9dd,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,metadata.permission_change_visibility,triple.no-cache.stage-off,v1-5dc0be60af7506c6ecef834e759ac46977421082412bf179995de4ddf1daea43,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,xattr.lifecycle_matrix,single.no-cache.stage-off,v1-40dd1246a1ff40cf40740fb38c922ba61c4b5f5112bca05a57ec1abf3fb17eac,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,xattr.namespace_mutation_matrix,single.no-cache.stage-off,v1-09e260470bd7219e9ac3d82e348a04dc8d8c108d4ad19d144412eae282c1ec57,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,xattr.unlink_recreate_isolation,single.no-cache.stage-off,v1-449b51c3fc9588a71cdd93a99f66baa392ce7c2d3f294733447e3c36cca47a1e,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+1,integration,xattr.large_value_boundary,single.no-cache.stage-off,v1-d82a6c644cb6e39b18c5070a751111aa140a9e452ab8d88783a5bc2802c03f48,resource,2,default,私有文件、句柄、属性或清单，仅独立挂载组并行，万文件负载保留标准池
+2,tools,metadata.rsync_incremental,dual.no-cache.stage-off,v1-ce5a236dba9208884321735ede0237c6861d15893244ac7a4cfe63b5ae1c4d3a,exclusive,1,default,外部工具、进度看门狗及归档时间戳，保留独占
+2,tools,metadata.rsync_small_file_dataset,dual.no-cache.stage-off,v1-a8bd1121fd8074ca361e4e5da585e1cec18fa5a0e89f0a59388dc356e1d94e38,exclusive,1,default,外部工具、进度看门狗及归档时间戳，保留独占
+2,tools,metadata.tar_backup_restore,dual.no-cache.stage-off,v1-4b4a6e11e199599e048fc78f097ca3134b26d6d1db75196d43b74d42de86bc07,exclusive,1,default,外部工具、进度看门狗及归档时间戳，保留独占
+3,continuous,data.truncate_append_continuous_visibility,dual.no-cache.stage-off,v1-b12d1767182844635157c1e515abba2ecaa104550888db9a97d1c98ba645dd84,exclusive,1,default,持续可见性采样对负载敏感
+4,metadata-p0,fs.cross_parent_lifecycle,single.no-cache.stage-off,v1-f73108e9fe76233af7ad97f8f3b3d1dc6e65fa970157461631921ad5c1f3ad49,resource,2,64,目录操作、权限及打开竞争均作用于用例路径，角色在组内独占
+4,metadata-p0,fs.directory_failure_integrity,single.no-cache.stage-off,v1-0e2c2096a9dd34ead210fec70f43aa49b409a4c0aa503b612762c5fa53cadda9,resource,2,64,目录操作、权限及打开竞争均作用于用例路径，角色在组内独占
+4,metadata-p0,meta.unlink_open_race,dual.no-cache.stage-off,v1-f229f98717f42e7e05fe3be60a26d9e21a77f98ba0dbfd2eb9958d89ff0335f3,resource,2,64,目录操作、权限及打开竞争均作用于用例路径，角色在组内独占
+4,metadata-p0,metadata.access_revocation,dual.no-cache.stage-off,v1-06a0ef6cffe02a2ec1f944da1e1d11ef4964622e2a24aa3cf6fe74c41b31afd7,resource,2,64,目录操作、权限及打开竞争均作用于用例路径，角色在组内独占
+5,namespace-races,meta.exclusive_create_race,triple.no-cache.stage-off,v1-8a6a3313f0da6dbd7b1039ec912e2399b26e1b34b673eb76247358a19993d651,resource,1,64,多个写端竞争同一私有名称，写端不跨组共享
+5,namespace-races,meta.rename_unlink_race,triple.no-cache.stage-off,v1-7b251e6911c3bfd114c065d5e50a8c25321c9c9d80d7ee598727f8cbfde4adf8,resource,1,64,多个写端竞争同一私有名称，写端不跨组共享
+6,namespace-integrity,metadata.denied_mutations,dual.no-cache.stage-off,v1-37d155024f7e423671b089d67c7be47c2d83c114bfc7e35d4c37ac4a5e24a766,resource,2,64,拒绝修改仅断言私有目录及进程身份
+7,metadata-boundaries,fs.name_byte_boundary,single.no-cache.stage-off,v1-9ba7a30e64096dbf07a7fa0567f33232519c388d3c78a1f7a2b1a34ba0d376b7,resource,2,64,名称、符号链接、快照和权限仅影响私有路径，保留组内顺序
+7,metadata-boundaries,fs.symlink_failure_lifecycle,single.no-cache.stage-off,v1-0c1729231e57a8faa38e8af7afa3852340da01b9460150905280f216e01dff09,resource,2,64,名称、符号链接、快照和权限仅影响私有路径，保留组内顺序
+7,metadata-boundaries,meta.replace_open_snapshot,dual.no-cache.stage-off,v1-cbb7d3afb3f626f67a6d3537b7ee0b8091131c465a81fb9db2d836264709ceb6,resource,2,64,名称、符号链接、快照和权限仅影响私有路径，保留组内顺序
+7,metadata-boundaries,metadata.directory_access_cycle,dual.no-cache.stage-off,v1-b7d181bed3a332d95eb74b3877c21c2143d70f6c895cc2190870163c7ed37bb2,resource,2,64,名称、符号链接、快照和权限仅影响私有路径，保留组内顺序
+8,namespace-parallel,meta.warm_exclusive_create,triple.no-cache.stage-off,v1-179b8d2252127acc78a9f27a5dfb7398c085f1eee87507fed0a9f3c50336dda1,resource,1,default,并行创建及改名只操作私有树，组内完整保留竞态窗口
+8,namespace-parallel,meta.mkdir_race,triple.no-cache.stage-off,v1-62eef8b659e9e4520fe95de7f7f7e437083b0c05ca6dcf9e8ac810406ecfde07,resource,1,default,并行创建及改名只操作私有树，组内完整保留竞态窗口
+8,namespace-parallel,meta.file_directory_race,triple.no-cache.stage-off,v1-502d5a8fcb540ef534821584232ab2930a30a118ff684c21e8fe4ce25060a089,resource,1,default,并行创建及改名只操作私有树，组内完整保留竞态窗口
+8,namespace-parallel,meta.parallel_create_unlink,triple.no-cache.stage-off,v1-15ad06ed2ff354ab549cad9a7bec5dc541e52a1fab33df9900c6060874a28d1e,resource,1,default,并行创建及改名只操作私有树，组内完整保留竞态窗口
+8,namespace-parallel,meta.parallel_rename,triple.no-cache.stage-off,v1-3bc4b3b95c62f2f2fa2f685e31554383653e9d638e70349cc5e33b38682a3601,resource,1,default,并行创建及改名只操作私有树，组内完整保留竞态窗口
+8,namespace-parallel,meta.cross_parent_replace_read,triple.no-cache.stage-off,v1-2070a3d69db7b1c99d4387fdf8636255c882d2b7c97c4f406d714498982b8c3b,resource,1,default,并行创建及改名只操作私有树，组内完整保留竞态窗口
+8,namespace-parallel,meta.cross_parent_reuse,triple.no-cache.stage-off,v1-3ba676c49c77cd574c7e2a8fda692345500196a111af804ef171e4435a24d64d,resource,1,default,并行创建及改名只操作私有树，组内完整保留竞态窗口
+13,data-transitions,data.overlap_ranges,triple.no-cache.stage-off,v1-154a62e41b5b13bfde258538630d685ad25c2887b35665398e0780aaa58e9c6e,resource,1,default,同一私有文件范围内并发读写，句柄及读者仅在组内共享
+13,data-transitions,data.overwrite_read_race,triple.no-cache.stage-off,v1-db72e7f00f3541b21f32fd0d8ac725228dd2032e078f3dbc6218eec5844b66c4,resource,1,default,同一私有文件范围内并发读写，句柄及读者仅在组内共享
+13,data-transitions,data.shrink_read_race,triple.no-cache.stage-off,v1-ca348fa7d053487245d63c160fffaf537776b24e04fe318b7033abdd5be661f5,resource,1,default,同一私有文件范围内并发读写，句柄及读者仅在组内共享
+13,data-transitions,data.regrow_cycles,triple.no-cache.stage-off,v1-320533045af69099fac47b4ae4ceca1e4a17c99538424f9014531a8f2831612c,resource,1,default,同一私有文件范围内并发读写，句柄及读者仅在组内共享
+13,data-transitions,data.seeded_boundary_patches,triple.no-cache.stage-off,v1-90c3c2466663bb0a0a157608c3ee667febb58792f077d68b5518162854e9ce78,resource,1,default,同一私有文件范围内并发读写，句柄及读者仅在组内共享
+13,data-transitions,data.writer_return,triple.no-cache.stage-off,v1-c757020114e2e26c2d2f88a54c69b08da159d324d30c64e4d429d47756a7e773,resource,1,default,同一私有文件范围内并发读写，句柄及读者仅在组内共享
+13,data-transitions,data.replace_held_updates,triple.no-cache.stage-off,v1-81c0b3120901be6f91372a926c0df71ba6a32b9245955ff2eadadd62fb871416,resource,1,default,同一私有文件范围内并发读写，句柄及读者仅在组内共享
+13,data-transitions,data.recreate_held_updates,triple.no-cache.stage-off,v1-044a2a08baa37ac11b58cd00d90dda67d98befb9c87fc73dbd0710cfdabf9226,resource,1,default,同一私有文件范围内并发读写，句柄及读者仅在组内共享
+13,data-transitions,data.fsync_two_readers,triple.no-cache.stage-off,v1-9e6873ddb06354d48f0fca0be72ee7670116cb02e33c84136c6ffc6800fce813,resource,1,default,同一私有文件范围内并发读写，句柄及读者仅在组内共享
+25,remote-metadata,meta.remote_metadata_matrix,dual.isolated-remote.fill-on-write,v1-3c8eef1fb9c9fbd5b967f7df06fe6b0236d5fa46c0190e3db7836ce5a9b4affa,exclusive,1,default,独立缓存组生命周期，未进入联合双槽白名单
+29,integration,mount_subdir.bidirectional_visibility,subdir-scope,v1-45f0c3c16750b2c4b2be193ecbc88e1a724dd8e01b5479ab02f109a2015f096b,exclusive,1,default,子目录挂载依赖来源角色及路径
+30,integration,mount_subdir.nested_mapping,subdir-nested,v1-f050323f28e9b7cafda345a409b7ebf3e24a9bc632bc3651e2cceed8c21edaa5,exclusive,1,default,子目录映射、改名边界涉及关联挂载
+30,integration,mount_subdir.rename_boundary_visibility,subdir-nested,v1-b7ad18b2fcb68ed41f64f96df28015b5466e4ba1432743986f98165d4fbe49d4,exclusive,1,default,子目录映射、改名边界涉及关联挂载
+34,accounting,dirstat.basic_delta_matrix,dirstat-control,v1-dad51be4c74ff0df9019e4e7b7707811d57cdbde0b6e1eab7ba5cd4e63f6fede,exclusive,1,default,目录统计或递归对账涉及异步统计窗口
+34,accounting,dirstat.rename_accounting,dirstat-control,v1-e12d864935745afad51c3c8438a14860e5b669a1ef5644b2497c90612181af32,exclusive,1,default,目录统计或递归对账涉及异步统计窗口
+34,accounting,dirstat.recursive_reconcile,dirstat-control,v1-d768e59ec817a9fa5998cd9c524d012d961b204b4084455fe6a3459744c42323,exclusive,1,default,目录统计或递归对账涉及异步统计窗口
+41,integration,fs.failed_operations_preserve_state,single.no-cache.stage-off,v1-fe42e5d74da62b4091d43348d3e9bc5bcd624aa94c5f0a315489ea65065c2f8b,exclusive,2,default,同组使用外部 rsync 及时间回设
+41,integration,metadata.rsync_directory_mtime,single.no-cache.stage-off,v1-81b2de9ea5487957932f2982b60a90e0b3105e76031b29ee5071125e045984a7,exclusive,2,default,同组使用外部 rsync 及时间回设
+41,integration,meta.directory_publish_participant,dual.no-cache.stage-off,v1-63317756f92272fe3409b699a37a5991caff64befac08874b824a1b32484e1ef,resource,2,default,独立冷热读者，仅关闭 stage 的无缓存拓扑；清单按原负载策略
+41,integration,data.unlink_recreate_immediate,dual.no-cache.stage-off,v1-c477c290d905c534c0bd4758835723b2aedae52f255bc203172dcc0f74cbc858,resource,2,default,独立冷热读者，仅关闭 stage 的无缓存拓扑；清单按原负载策略
+41,integration,meta.warm_tree_replacement,dual.no-cache.stage-off,v1-d5740a3b28a61766fceb8afb31270a6d7c9c594d634ac0d45040a0f129f69970,resource,2,default,独立冷热读者，仅关闭 stage 的无缓存拓扑；清单按原负载策略
+41,integration,meta.directory_publish_participant,dual.no-cache.stage-off-reader-fuse-metadata-off,v1-f6e2ad2ed7d249511ce4479ae5cbc7c2424998ba549b51be465eb65d15bf953d,resource,2,default,独立冷热读者，仅关闭 stage 的无缓存拓扑；清单按原负载策略
+41,integration,data.unlink_recreate_immediate,dual.local-read.stage-off,v1-750aa15da289f1544f653ee6084218b61b2dd814e8dbdb6e1bbee5430ed7bf94,exclusive,2,default,本地缓存、共享缓存或写回路径不适用无缓存审查
+41,integration,data.unlink_recreate_immediate,dual.local-writeback.all-suffixes,v1-cf65de0323d3e6cf38b06562b2baa8a2c98388564f0e89a008128cb1e98f34f8,exclusive,2,default,本地缓存、共享缓存或写回路径不适用无缓存审查
+41,integration,data.unlink_recreate_immediate,dual.shared-remote.fill-on-write,v1-071ea08c338fc704d1d90d9657cecbf296b751c2719fbe01712d233f94ddcade,exclusive,2,default,本地缓存、共享缓存或写回路径不适用无缓存审查
+41,integration,meta.warm_tree_replacement,dual.layered-cache,v1-a37d7cf977ff8146a1007a6207d294b161638f3f33b14b8b433812e643361a1b,exclusive,2,default,本地缓存、共享缓存或写回路径不适用无缓存审查
+41,integration,meta.directory_publish_cold,triple.no-cache.stage-off,v1-30d3fbd6e1d3824604950d7a694e1ef812d7908d9ee545ce5f83c7cf405a8264,resource,2,default,独立冷热读者，仅关闭 stage 的无缓存拓扑；清单按原负载策略
+42,joint-publication,meta.publish_add,triple.no-cache.stage-off,v1-57a38326a8efb7c4425737736bcfe1e47a7b3c978091e4c149c4d21eafa9efd0,resource,2,default,私有发布树、局部句柄和可见性窗口，plain 路径无缓存指标
+42,joint-publication,meta.publish_delete,triple.no-cache.stage-off,v1-f938efb6ee960f427833f240d007da1655a2c60cab6efa2d07d91da89c5983e5,resource,2,default,私有发布树、局部句柄和可见性窗口，plain 路径无缓存指标
+42,joint-publication,meta.publish_edit,triple.no-cache.stage-off,v1-df2b1a9051602e7e5ca8a6a9994ddb8689f4eafec412230bfa067c9f1623495b,resource,2,default,私有发布树、局部句柄和可见性窗口，plain 路径无缓存指标
+42,joint-publication,meta.publish_first,triple.no-cache.stage-off,v1-ba34f8b3ac3e0a66f222f845463093fa46b3b0fb4c28506c90bce6d3b7d5cc49,resource,2,default,私有发布树、局部句柄和可见性窗口，plain 路径无缓存指标
+42,joint-publication,data.overlap_serial,triple.no-cache.stage-off,v1-a14c61813f1d4194a72fc2dba5fb6d79874aa6ae05d75bb721fcbbfaa5715906,resource,2,default,私有发布树、局部句柄和可见性窗口，plain 路径无缓存指标
+42,joint-publication,meta.publish_positive,dual.no-cache.stage-off,v1-f47835d2901367e3d0f4fab9c358fee95539937d1505c24bacf807c6fc7dc545,resource,2,default,私有发布树、局部句柄和可见性窗口，plain 路径无缓存指标
+42,joint-publication,meta.publish_negative,dual.no-cache.stage-off,v1-cc2c9817746b217b774563daa8ee9c37c38c2c24928b988f0e31afea3edca49e,resource,2,default,私有发布树、局部句柄和可见性窗口，plain 路径无缓存指标
+42,joint-publication,meta.swap_plain,dual.no-cache.stage-off,v1-917232119cf0187edeaa1a1d952dd73d66700b53cb9a020f486a71166a00d48d,resource,2,default,私有发布树、局部句柄和可见性窗口，plain 路径无缓存指标
+42,joint-publication,data.hot_replace,dual.local-writeback.all-suffixes,v1-1c220bb407a5070f304c04a1f49864848f2543c31a789739fe681d6683fbed32,exclusive,2,default,写回及热替换句柄需要独立审查
+42,joint-publication,data.hot_replace_held,dual.local-writeback.all-suffixes,v1-1db4d954e589b4a3d513f7d282f8b3d78b1aa633be50808063e67e85c8771b06,exclusive,2,default,写回及热替换句柄需要独立审查

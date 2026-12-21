@@ -23,14 +23,23 @@ type releaseView struct {
 
 // A review selects results across saved runs without changing trend denominators.
 type review struct {
-	Matrix      string   `json:",omitempty"`
-	PlanName    string   `json:",omitempty"`
-	SourceRuns  []string `json:",omitempty"` // All matched runs of a complete legacy attempt log.
-	MissingExit bool     `json:",omitempty"`
-	Scenarios   ScenarioSummary
-	Release     *releaseView `json:",omitempty"`
-	Executed    int
-	Start       time.Time
+	ReviewedAt    string      `json:",omitempty"`
+	Gate          *MatrixGate `json:",omitempty"`
+	Resources     string      `json:",omitempty"`
+	RecoveredAt   *time.Time  `json:",omitempty"`
+	UnknownStarts int         `json:",omitempty"`
+	MatrixRuns    []MatrixRun `json:",omitempty"`
+	TestVerdict   string      `json:",omitempty"`
+	MatrixVerdict string      `json:",omitempty"`
+	Full          bool        `json:",omitempty"`
+	Matrix        string      `json:",omitempty"`
+	PlanName      string      `json:",omitempty"`
+	SourceRuns    []string    `json:",omitempty"` // All matched runs of a complete legacy attempt log.
+	MissingExit   bool        `json:",omitempty"`
+	Scenarios     ScenarioSummary
+	Release       *releaseView `json:",omitempty"`
+	Executed      int
+	Start         time.Time
 
 	Name                 string
 	Native               bool
@@ -41,6 +50,13 @@ type review struct {
 }
 
 type reviewTask struct {
+	Tracking                                          *FollowupRecord  `json:",omitempty"`
+	Definition                                        string           `json:",omitempty"`
+	Contract                                          string           `json:",omitempty"`
+	Phase                                             string           `json:",omitempty"`
+	Disposition                                       string           `json:",omitempty"`
+	Execution                                         string           `json:",omitempty"`
+	Followups                                         []MatrixFollowup `json:",omitempty"`
 	ScenarioID                                        string
 	Suite, Group, Known, Last                         string
 	Batch                                             int

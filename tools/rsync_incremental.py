@@ -7,13 +7,23 @@ import os
 import stat
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep
 from pathlib import Path
 
 
-def manifest(root):
+def digest_file(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(65536), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def manifest(root, pool=None):
     entries = {}
     hardlinks = {}
+    pending = []
     for path in sorted(root.rglob("*")):
         name = path.relative_to(root).as_posix()
         info = path.lstat()
@@ -28,15 +38,16 @@ def manifest(root):
             },
         }
         if stat.S_ISREG(info.st_mode):
-            with path.open("rb") as stream:
-                digest = hashlib.sha256()
-                for block in iter(lambda: stream.read(65536), b""):
-                    digest.update(block)
-                entry["sha256"] = digest.hexdigest()
+            if pool is None:
+                entry["sha256"] = digest_file(path)
+            else:
+                pending.append((entry, pool.submit(digest_file, path)))
             entry["hardlink"] = hardlinks.setdefault((info.st_dev, info.st_ino), name)
         if stat.S_ISLNK(info.st_mode):
             entry["target"] = os.readlink(path)
         entries[name] = entry
+    for entry, future in pending:
+        entry["sha256"] = future.result()
     return entries
 
 
@@ -88,12 +99,12 @@ def dataset_fixture(source):
             os.utime(part, (timestamp, timestamp))
 
 
-def received_files(target):
+def received_files(target, groups=range(8)):
     # Observe final names on the receiver. The sender can buffer all 1024
     # payloads before the first remote close has completed.
     flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
     count = 0
-    for group in range(8):
+    for group in groups:
         try:
             parent = os.open(target / f"group-{group:02d}", flags)
             try:
@@ -110,7 +121,7 @@ def received_files(target):
     return count
 
 
-def transfer_dataset(command, target, idle=60, budget=240, interval=5):
+def transfer_dataset(command, target, idle=60, budget=240, interval=5, groups=range(8)):
     started = last = monotonic()
     files = 0
     with subprocess.Popen(command) as proc:
@@ -120,7 +131,7 @@ def transfer_dataset(command, target, idle=60, budget=240, interval=5):
                 try:
                     status = proc.wait(timeout=min(interval, deadline - monotonic()))
                 except subprocess.TimeoutExpired:
-                    current = received_files(target)
+                    current = received_files(target, groups)
                     now = monotonic()
                     if current > files:
                         files, last = current, now
@@ -131,7 +142,7 @@ def transfer_dataset(command, target, idle=60, budget=240, interval=5):
                     continue
                 if status:
                     raise subprocess.CalledProcessError(status, command)
-                files = received_files(target)
+                files = received_files(target, groups)
                 return
         except BaseException:
             proc.terminate()
@@ -143,7 +154,7 @@ def transfer_dataset(command, target, idle=60, budget=240, interval=5):
             raise
         finally:
             elapsed = monotonic() - started
-            print(f"dataset files={files} elapsed={elapsed:.2f}s "
+            print(f"dataset groups={list(groups)} files={files} elapsed={elapsed:.2f}s "
                   f"files_per_s={files / max(elapsed, .001):.2f}", flush=True)
 
 
@@ -151,10 +162,20 @@ def sync(source, target, scoped=False, dataset=False):
     filters = ["--filter=R /obsolete", "--filter=P /**"] if scoped else []
     command = ["rsync", "-aXH", "--delete", *filters]
     command.extend(["--", str(source) + "/", str(target) + "/"])
-    if dataset:
-        transfer_dataset(command, target)
-    else:
+    if not dataset:
         subprocess.run(command, check=True, timeout=60)
+        return
+
+    # Dataset import owns a fresh destination. Each rsync copies a distinct
+    # directory (no trailing slash) with its own metadata. Never run a delete
+    # pass against the shared parent. The incremental fixture stays serial.
+    def import_group(group):
+        directory = source / f"group-{group:02d}"
+        transfer_dataset(["rsync", "-aXH", "--", str(directory), str(target) + "/"],
+                         target, groups=(group,))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(import_group, range(8)))
 
 
 def run(writer_parent, reader_parent):
@@ -214,7 +235,13 @@ def helper(action, phase):
                 sync(source, target, scoped=True, dataset=phase == "dataset")
         else:
             try:
-                compare(phase, manifest(source), manifest(target))
+                expected = manifest(source)
+                if phase == "dataset":
+                    with ThreadPoolExecutor(max_workers=8) as pool:
+                        actual = manifest(target, pool)
+                else:
+                    actual = manifest(target)
+                compare(phase, expected, actual)
             except AssertionError as error:
                 print(error)
                 raise SystemExit(3) from None

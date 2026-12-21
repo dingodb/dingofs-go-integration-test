@@ -95,7 +95,7 @@ func TestCacheVariantsUseParameterizedPayloads(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			changed := strings.Replace(string(raw), "filename: payload, version_size: 64KiB", "filename: custom.bin, version_size: 8KiB", 1)
+			changed := strings.NewReplacer("filename: payload", "filename: custom.bin", "version_size: 64KiB", "version_size: 8KiB").Replace(string(raw))
 			catalog, err := LoadCatalog(fstest.MapFS{original.Definition.SourcePath: &fstest.MapFile{Data: []byte(changed)}}, map[string]Registration{original.ID: registrations[original.ID]})
 			if err != nil {
 				t.Fatal(err)
@@ -117,6 +117,16 @@ func TestCacheVariantsUseParameterizedPayloads(t *testing.T) {
 				expected = 8192
 			case "cache.member_outage_overwrite_visibility", "cache.member_outage_read", "data.remote_cache_overwrite_visibility", "cache.local_stage_remote_fill_true_writeback_read":
 				expected = 24576
+			case "cache.layered_peer_handoff":
+				expected = 6 * 8192
+			case "cache.remote_group_isolation", "cache.remote_peer_handoff":
+				expected = 3 * 8192
+			case "cache.remote_path_isolation", "cache.layered_path_isolation":
+				expected = 5 * 8192
+			case "cache.refresh_remote_cycles", "cache.refresh_layered_cycles":
+				expected = 2 * (4*8192 + 4096)
+			case "cache.refresh_local_cycles":
+				expected = 5 * 2 * 8192
 			case "cache.refresh_local_overwrite", "cache.refresh_local_recreate", "cache.refresh_writeback_shorten", "cache.refresh_writeback_replace", "cache.refresh_remote_shorten", "cache.refresh_remote_replace", "cache.refresh_layered_recreate", "cache.refresh_layered_replace":
 				expected = 32768
 				if strings.HasSuffix(original.ID, "_shorten") {

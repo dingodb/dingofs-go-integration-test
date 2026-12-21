@@ -36,7 +36,17 @@ func Query(ctx context.Context, spec Spec, mds string, global bool) (Snapshot, e
 	return query(ctx, spec, mds, global, executor.Command)
 }
 func query(ctx context.Context, spec Spec, mds string, global bool, command commandFunc) (Snapshot, error) {
-	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
+	return queryWithBudget(ctx, spec, mds, global, command, 5*time.Second)
+}
+
+// A healthy list on cluster40 took 10.17s while the other slot was busy.
+// Give lifecycle reads room for a slow response without extending the parent
+// wait or cleanup deadline. Borrowed probes retain their shorter budget.
+func queryOwned(ctx context.Context, spec Spec, mds string, global bool) (Snapshot, error) {
+	return queryWithBudget(ctx, spec, mds, global, executor.Command, 20*time.Second)
+}
+func queryWithBudget(ctx context.Context, spec Spec, mds string, global bool, command commandFunc, budget time.Duration) (Snapshot, error) {
+	bounded, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	args := []string{"cache", "member", "list", "--mdsaddr", mds}
 	if !global {
@@ -46,7 +56,7 @@ func query(ctx context.Context, spec Spec, mds string, global bool, command comm
 		args = append(args, "--group", spec.Name)
 	}
 	args = append(args, "--format", "json")
-	raw, err := command(bounded, spec.DingoBinary, args, "")
+	raw, err := spec.readMembers(bounded, args, command)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("cache member query failed: %w", err)
 	}

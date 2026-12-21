@@ -2,8 +2,11 @@ package filesystem
 
 import (
 	"context"
+	"dingofs-test/internal/executor"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -104,5 +107,24 @@ func TestDevMDSInvalidResponses(t *testing.T) {
 		if _, err := s.queryID(context.Background(), "b:2", 42); err == nil {
 			t.Error("invalid filesystem identity accepted")
 		}
+	}
+}
+
+func TestRemoteDingoReadiness(t *testing.T) {
+	dir := t.TempDir()
+	script := `#!/bin/sh
+case "$*" in
+ *"sunjj@10.220.32.40 /opt/dingo mds status --mdsaddr entry:6900 --format json --rpctimeout 2s --rpcretrytimes 1") printf '%s' "$RESULT" ;;
+ *) exit 1;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv("RESULT", twoMDS)
+	got, err := QueryOnlineMDS(t.Context(), executor.RemoteEndpoint{Host: "sunjj@10.220.32.40"}, "/opt/dingo", "entry:6900")
+	if err != nil || len(got) != 2 {
+		t.Fatalf("remote MDS status: %v %v", got, err)
 	}
 }

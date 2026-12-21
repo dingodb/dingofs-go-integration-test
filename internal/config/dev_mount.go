@@ -103,7 +103,10 @@ func projectDevMounts(e *environmentDocument, mounts []DevMount) (*DevTarget, er
 		if !cleanConfigPath(m.Path) {
 			return nil, fmt.Errorf("mount %d must be a clean absolute mount path other than /", i+1)
 		}
-		if i > 0 && mounts[0] == m {
+		if i > 0 {
+			d.sameHost = inventoryHost(e.Hosts[mounts[0].Worker].Address) == inventoryHost(e.Hosts[m.Worker].Address)
+		}
+		if d.sameHost && mounts[0].Path == m.Path {
 			return nil, fmt.Errorf("two clients require distinct mount roots")
 		}
 		entry := map[string]string{"mount": m.Path}
@@ -183,7 +186,7 @@ func (d *DevTarget) MountPair() *report.MountPair {
 		}
 		return report.MountEndpoint{Host: host, Mount: m.Path}
 	}
-	p := &report.MountPair{Writer: endpoint(d.mounts[0]), Reader: endpoint(d.mounts[1])}
+	p := &report.MountPair{SameHost: d.sameHost, Writer: endpoint(d.mounts[0]), Reader: endpoint(d.mounts[1])}
 	if d.expected != nil {
 		p.ExpectedSource = d.expected.Source
 	}

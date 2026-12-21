@@ -1,0 +1,30 @@
+version: 2
+id: data.alias_patch_refresh
+features:
+- hardlink
+- overwrite
+name: 硬链接双路径交替局部覆盖
+description: A 建立别名，B 预读双路径。A 先经别名在偏移 3840 写 512 字节，再经原名在偏移 3968 写 512 字节。两名均指向原 inode 且链接数为 2，保留首次写入的前 128 字节、第二次完整写入和外围基线。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 1 份 8192 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 建立别名，B 预读双路径。A 先经别名在偏移 3840 写 512 字节，再经原名在偏移 3968 写 512 字节。
+  checks:
+  - id: mutation
+    expect: B 在两次写入前均核对两名内容、inode 和链接数，两次写入完整。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。两名均指向原 inode 且链接数为 2，保留首次写入的前 128 字节、第二次完整写入和外围基线。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -27,13 +28,14 @@ type Driver struct {
 	remotes   map[string]*remoteManaged
 }
 type process struct {
-	cmd      *exec.Cmd
-	done     chan struct{}
-	err      error
-	resource environment.Resource
-	group    environment.GroupSpec
-	rendered Rendered
-	logPath  string
+	mountRoot string
+	cmd       *exec.Cmd
+	done      chan struct{}
+	err       error
+	resource  environment.Resource
+	group     environment.GroupSpec
+	rendered  Rendered
+	logPath   string
 }
 
 func sameProcess(expected, observed environment.Resource) bool {
@@ -200,10 +202,18 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 		if c.Host != "" || !posix.SafeRelativePath(c.Subdir) {
 			return environment.Resource{}, fmt.Errorf("unsupported subdirectory mount endpoint")
 		}
+		// The source stays on the first launch while the deferred reader rotates.
+		sourceGroup := g
+		if c.Workspace.Session != "" {
+			if _, err := c.Workspace.Instance(g.SessionID+"-"+c.Role, c.Role); err != nil {
+				return environment.Resource{}, err
+			}
+			sourceGroup.SessionID = c.Workspace.Session
+		}
 		d.mu.Lock()
 		var source environment.Resource
 		for _, process := range d.processes {
-			if process.group.SessionID == g.SessionID && process.resource.Role == c.SubdirSourceRole {
+			if process.group.SessionID == sourceGroup.SessionID && process.resource.Role == c.SubdirSourceRole {
 				source = process.resource
 				break
 			}
@@ -215,7 +225,7 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 		if source.ID == "" || source.Identity.MountID == 0 {
 			return environment.Resource{}, fmt.Errorf("subdirectory source role is not ready")
 		}
-		if e := validateSubdirSource(g, c, source); e != nil {
+		if e := validateSubdirSource(sourceGroup, c, source); e != nil {
 			return environment.Resource{}, e
 		}
 		var e error
@@ -234,13 +244,13 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 		return environment.Resource{}, err
 	}
 	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
-	paths, err := executor.PrepareLocal(bounded, d.Helper, executor.LocalPreparation{WorkRoot: g.WorkRoot, SessionID: g.SessionID, Role: c.Role})
+	paths, err := executor.PrepareLocal(bounded, d.Helper, executor.LocalPreparation{Workspace: c.Workspace, Paths: c.Paths, WorkRoot: g.WorkRoot, SessionID: g.SessionID, Role: c.Role})
 	cancel()
 	if err != nil {
 		return environment.Resource{}, fmt.Errorf("prepare client workspace %q: %w", g.WorkRoot, err)
 	}
 	if oldCacheDir := g.RestartCacheDirs[c.Role]; oldCacheDir != "" {
-		if filepath.Base(oldCacheDir) != "cache" || filepath.Dir(filepath.Dir(oldCacheDir)) != g.WorkRoot || !filepath.IsAbs(oldCacheDir) || filepath.Clean(oldCacheDir) != oldCacheDir {
+		if filepath.Base(oldCacheDir) != "cache" || filepath.Dir(filepath.Dir(oldCacheDir)) != c.Paths.Root(g.WorkRoot, "cache") || !filepath.IsAbs(oldCacheDir) || filepath.Clean(oldCacheDir) != oldCacheDir {
 			return environment.Resource{}, fmt.Errorf("reused cache directory is outside managed work root")
 		}
 		bounded, cancel = context.WithTimeout(ctx, 5*time.Second)
@@ -262,6 +272,11 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 	if err = ValidateTemplate(evidence.Template, rendered); err != nil {
 		return environment.Resource{}, err
 	}
+	if c.Paths.CacheRoot != "" || c.OverrideFlags["cache_size_mb"] != "" {
+		if err := configfile.CheckCapacity(paths.CacheDir, rendered.Flags); err != nil {
+			return environment.Resource{}, err
+		}
+	}
 	conf, err := rendered.FlagFile()
 	if err != nil {
 		return environment.Resource{}, err
@@ -273,6 +288,7 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 			return environment.Resource{}, e
 		}
 		snapshot.Kind = "generated_config"
+		snapshot.Sources = configfile.Sources(rendered.Flags, c.OverrideFlags, ProfileFlags(g.Profiles[c.Profile]), "cache_dir", "log_dir", "daemonize", "vfs_dummy_server_port", "fuse_subdir")
 		finalConfig = &snapshot
 	}
 	// These files are in the exclusively created local workspace, never under mount.
@@ -324,7 +340,7 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 		r.Launch = &proof
 		identityErr = err
 	}
-	p := &process{cmd: cmd, done: make(chan struct{}), resource: r, group: g, rendered: rendered, logPath: logPath}
+	p := &process{mountRoot: c.Paths.MountRoot, cmd: cmd, done: make(chan struct{}), resource: r, group: g, rendered: rendered, logPath: logPath}
 	d.mu.Lock()
 	if d.processes == nil {
 		d.processes = map[string]*process{}
@@ -507,7 +523,7 @@ func (d *Driver) observe(p *process, r environment.Resource) error {
 		}
 	}
 	for k, v := range p.rendered.Flags {
-		if got, ok := observed[k]; !ok || got != v {
+		if got, ok := observed[k]; !ok || !sameStartupFlag(k, v, got) {
 			return fmt.Errorf("startup configuration evidence missing or mismatched: %s", k)
 		}
 	}
@@ -626,4 +642,18 @@ func healthStartSpec(g environment.GroupSpec, r environment.Resource) executor.S
 		spec.ExpectedMountID = r.Identity.MountID
 	}
 	return spec
+}
+
+// The client prints the round-trip double representation (e.g. 0.10000000000000001).
+// Compare exactly, with no tolerance. Other flags still require literal equality.
+func sameStartupFlag(key, want, got string) bool {
+	if want == got {
+		return true
+	}
+	if key != "free_space_ratio" {
+		return false
+	}
+	a, e := strconv.ParseFloat(want, 64)
+	b, f := strconv.ParseFloat(got, 64)
+	return e == nil && f == nil && a >= 0 && a <= 1 && a == b
 }

@@ -77,6 +77,7 @@ func TestInventoryDiffAndPlanExposeChangesWithoutCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "private.yaml")
+	copyStorageCatalog(t, input, path)
 	if err := os.WriteFile(path, b, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +206,7 @@ func TestInventoryRunMissingResources(t *testing.T) {
 	runInventoryCLI(t, true, "environment", "init", "--mode", "cache", "--id", "lab", "--output", out)
 	args := []string{"environment", "inspect", "--environment", out, "--run-file", runs + "full.yaml"}
 	summary := runInventoryCLI(t, true, append(args, "--summary")...)
-	for _, msg := range []string{"integration.cache.isolated.ports.capacity", "integration.cache.isolated.ports.joint", "workers.node40", "shared", "动态客户端需要 3 台主机"} {
+	for _, msg := range []string{"integration.remote_cache.isolated.ports.capacity", "integration.remote_cache.isolated.ports.joint", "workers.node40", "shared", "动态客户端需要 3 台主机"} {
 		if !strings.Contains(summary, msg) {
 			t.Error(msg, summary)
 		}
@@ -235,4 +236,15 @@ func TestInventoryRunRejectsConflicts(t *testing.T) {
 		}
 	}
 	runInventoryCLI(t, false, "environment", "inspect", "--environment", "../../configs/environments/40-dingostore.yaml", "--config", "missing-suite")
+}
+
+func copyStorageCatalog(t *testing.T, src, dst string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(src), "storage.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(dst), "storage.yaml"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
 }

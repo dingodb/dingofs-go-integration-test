@@ -3,6 +3,8 @@
   'use strict';
   const data = JSON.parse(document.getElementById('portal-data').textContent);
   const historyData = data.History;
+  const temporary = /^\/view\/[A-Z2-7]{26}\//.test(location.pathname);
+  const team = location.protocol !== 'file:' && location.pathname.startsWith('/view/') && !temporary;
   const domains = new Map((data.Domains || []).flatMap((d) => d.Cases.map((id) => [id, d.Name])));
   const modules = new Map((data.Domains || []).flatMap((d) => Object.entries(d.Modules || {})));
   const moduleOf = (t) => t.BusinessModule || modules.get(t.ID) || '';
@@ -11,11 +13,12 @@
   const runs = data.Runs || [],
     reviews = data.Reviews || [];
   const isActive = (v) => v.Native && (!v.End || v.End.startsWith('0001-'));
+  const datedReview = (v) => Boolean(v.Native || v.Full);
   reviews.sort(
     (a, b) =>
-      Number(a.Native) - Number(b.Native) ||
+      Number(datedReview(a)) - Number(datedReview(b)) ||
       Number(isActive(a)) - Number(isActive(b)) ||
-      (a.Native && (a.End || '').localeCompare(b.End || '')) ||
+      (datedReview(a) && (Date.parse(a.End) - Date.parse(b.End))) ||
       a.Name.localeCompare(b.Name),
   );
   const runMap = new Map(runs.map((r) => [r.S.run_id, r]));
@@ -171,7 +174,7 @@
   const scopeKey = (r) => 'run:' + r.S.run_id;
   const reviewKey = (v) => (v.Native ? 'regression:' : 'review:') + v.Name;
   const reviewLabel = (v) =>
-    v.Native
+    v.Full ? '全量回归 · ' + v.PlanName + ' · ' + date(v.Start) : v.Native
       ? [
           v.Release ? '发布必测' : '回归计划',
           v.PlanName,
@@ -189,7 +192,7 @@
       .map((v) => [reviewKey(v), reviewLabel(v)]),
     ...runs.map((r) => [scopeKey(r), (r.S.verdict === 'UNFINISHED' ? '未定稿 · ' : '') + label(r)]),
   ];
-  let state, selected, review, run, activeRuns, tasks, suites, groups, quality, scenarios;
+  let state, selected, review, roundDiff, run, activeRuns, tasks, suites, groups, quality, scenarios;
   function readRoute() {
     const [parts, query] = location.hash.slice(1).split('?');
     const params = Object.fromEntries(new URLSearchParams(query));
@@ -204,7 +207,16 @@
   }
   function url(page, params = {}) {
     const options = new URLSearchParams();
-    const values = { scope: selected, ...params };
+    // Explorer filters and comparison filters have independent lifetimes.
+    const same = !params.scope || params.scope === selected;
+    const context = {};
+    if (same && ['suites','cases','failures'].includes(page) && state.fromRound) {
+      Object.assign(context, {fromRound:state.fromRound, base:state.base, diff:state.diff, query:state.query});
+    } else if (same && state.base && state.base !== review?.Name &&
+        !['executions','history','trends','baseline'].includes(page)) context.base = state.base;
+    if (same && state.track && page==='suites')
+      Object.assign(context,{track:state.track,trackFilter:state.trackFilter,trackQuery:state.trackQuery});
+    const values = { scope: selected, ...context, ...params };
     for (const [k, v] of Object.entries(values)) {
       if (k !== 'suite' && v && (k !== 'scope' || historyData)) options.set(k, v);
     }
@@ -223,6 +235,8 @@
   }
   const pages = {
     overview: '测试总览',
+    compare: '历史结果对比',
+    followups: '异常闭环',
     suites: '执行来源',
     cases: '按功能浏览',
     coverage: '覆盖矩阵',
@@ -232,16 +246,21 @@
     lifecycle: '客户端生命周期',
     timeline: '执行时间轴',
     faults: '故障与恢复',
+    executions: '执行记录',
     history: '执行记录',
-    trends: '趋势与版本',
+    trends: team ? '执行趋势' : '趋势与版本',
+    baseline: '整套运行与版本',
     raw: historyData ? '历史明细' : '完整证据',
   };
   const navGroups = [
     ['overview', '测试总览', ['overview']],
+    ...(team ? [['executions', '执行记录', ['executions']]] : []),
     ['cases', '测试场景', ['cases', 'suites', 'coverage']],
     ['failures', '异常分析', ['failures']],
     ['environment', '环境与诊断', ['environment', 'cache', 'lifecycle', 'faults', 'timeline']],
-    historyData ? ['history', '执行历史', ['history', 'trends', 'raw']] : ['raw', '完整证据', ['raw']],
+    ...(team ? [['trends', '历史趋势', historyData ? ['trends', 'baseline', 'raw'] : ['trends']]] :
+      historyData ? [['history', '执行历史', ['history', 'trends', 'raw']]] : []),
+    ...(!historyData && !data.ExecutionDetail ? [['raw', '完整证据', ['raw']]] : []),
   ];
   const historyIndex = new Map((historyData?.runs || []).map((row) => [row.run_id, row]));
   const groupName = (v) =>
@@ -259,6 +278,23 @@
     recovered: '本轮恢复',
     known: '已知问题复现',
     unknown: '未匹配已知问题',
+    unchecked: '缺少已知问题核对记录',
+    priority0: 'P0 优先排查',
+    priority1: 'P1 常规排查',
+    requiredIssues: '必测未达标',
+    followed: '同构建专项',
+    candidate: '同场景选测候选',
+    reproduced: '专项再次失败',
+    laterPass: '专项转通过',
+    atomic: '改名与删除原子性',
+    consistency: '数据与目录可见性',
+    ioError: '读写 I/O 错误',
+    permission: '身份与权限前提',
+    attributes: '备份与属性核验',
+    capacity: '缓存水位',
+    gaps: '证据不足',
+    capability: '能力缺口',
+    unclassified: '其他异常',
     diagnostic: '仅观察场景',
     assertion: '功能验证场景',
     unresolved: '断言未判定',
@@ -283,6 +319,22 @@
     if (before === 'PASS' && t.Status === 'FAIL') return 'new';
     return '';
   };
+  // Group observed symptoms. A later check is a separate observation, never a replacement verdict.
+  function symptom(t) {
+    if (t.Status === 'INCONCLUSIVE') return 'gaps';
+    if (t.Status === 'BLOCKED' && t.Disposition === 'unsupported') return 'capability';
+    if (t.Status !== 'FAIL') return 'unclassified';
+    if (/errno=5\b|input\/output error|\bEIO\b/i.test([t.Issue?.reason, t.Detail].join(' '))) return 'ioError';
+    if (/rename_unlink_race/.test(t.ID)) return 'atomic';
+    if (/visibility|consistency|cross_parent_subtree/.test(t.ID)) return 'consistency';
+    if (/access_revocation|denied_mutations|directory_access_cycle/.test(t.ID)) return 'permission';
+    if (/tar_backup_restore/.test(t.ID)) return 'attributes';
+    if (/free_space_threshold/.test(t.ID)) return 'capacity';
+    return 'unclassified';
+  }
+  const ruleStatus = (t) => t.Known?.length ? 'known' :
+    t.r?.RulesChecked === false || (review?.Full && !t.r) ? 'unchecked' : 'unknown';
+  const mandatoryGap = (t) => t.Disposition === 'required' && (t.Status !== 'PASS' || t.Execution !== 'started');
   function matchFilter(t, key) {
     if (!key) return true;
     switch (key) {
@@ -300,7 +352,21 @@
         return t.entries?.length > 1;
       case 'known':
       case 'unknown':
-        return !t.scene?.observation && t.Status === 'FAIL' && Boolean(t.Known?.length) === (key === 'known');
+      case 'unchecked':
+        return !t.scene?.observation && t.Status === 'FAIL' && ruleStatus(t) === key;
+      case 'priority0':
+      case 'priority1':
+        return review?.Full && t.Status === 'FAIL' && investigationPriority(t) === (key === 'priority0' ? 'P0' : 'P1');
+      case 'requiredIssues':
+        return review?.Gate?.Verified && mandatoryGap(t);
+      case 'candidate':
+        return trajectoryFor(t)?.extra.some(a => a.candidate);
+      case 'followed':
+        return !!t.Followups?.length;
+      case 'reproduced':
+        return t.Status === 'FAIL' && t.Followups?.at(-1)?.Status === 'FAIL';
+      case 'laterPass':
+        return t.Status === 'FAIL' && t.Followups?.at(-1)?.Status === 'PASS';
       case 'other':
         return problem(t.Status) && t.Status !== 'FAIL';
       case 'improved':
@@ -312,11 +378,12 @@
       case 'issues':
         return problem(t.Status);
       default:
+        if (review?.Full && problem(t.Status) && symptom(t) === key) return true;
         return t.change === key || t.entries?.some((entry) => entry.change === key);
     }
   }
   const family = (t) =>
-    JSON.stringify(
+    review?.Full ? symptom(t) : JSON.stringify(
       t.Status === 'FAIL' && t.Known?.length
         ? ['known', ...t.Known]
         : [t.Status, t.ID, t.Issue?.step, t.Issue?.check],
@@ -325,6 +392,14 @@
     (x) => x.finished_at && !x.parent_run && !x.regression_child && ['suite', 'run-file'].includes(x.scope),
   );
   function defaultScope() {
+    if (team && ['overview','executions','trends','history','followups'].includes(state.page)) {
+      const full = latestFull();
+      if (full) return reviewKey(full);
+    }
+    if (state.page === 'compare') {
+      const latest = reviews.findLast(v => v.Full && completeRound(v)) || reviews.findLast(completeRound);
+      if (latest) return reviewKey(latest);
+    }
     // Preserve #suites/<name> links even if the latest selection has a different suite.
     if (state.page === 'suites' && state.suite) {
       const match = (t) => t.Suite === state.suite || t.Sources?.some((x) => x.suite === state.suite);
@@ -339,19 +414,25 @@
       const single = runs.find((r) => r.Tasks?.some(match));
       if (single) return scopeKey(single);
     }
-    const finalized = reviews.findLast((v) => v.Native && !isActive(v));
+    const finalized = reviews.findLast((v) => datedReview(v) && !isActive(v));
     if (finalized && (!lastRun || Date.parse(finalized.End) >= Date.parse(lastRun.finished_at)))
       return reviewKey(finalized);
     if (lastRun) return 'run:' + lastRun.run_id;
     return choices[0]?.[0] || '';
   }
-  const blockedBeforeStart = (t) => t.Status === 'BLOCKED' && t.scene?.executed === false;
+  const blockedBeforeStart = (t) => t.Status === 'BLOCKED' && t.scene?.executed === false && t.Execution !== 'unknown';
+  const reviewTaskKey = t => JSON.stringify([t.Batch, t.Source, t.Group, t.ID, t.Profile]);
   function scope() {
     review = reviews.find((v) => reviewKey(v) === selected);
     run = historyData ? runs.find((r) => scopeKey(r) === selected) : runs[0];
     const current = review ? review.Tasks : run?.Tasks || [];
-    tasks = current.map((record, i) => {
-      const r = review ? runMap.get(record.Run) : run;
+    const candidates = review && datedReview(review) ? priorRounds(review) : [];
+    const baseline = state.base
+      ? candidates.find(b => b.Name === state.base) : candidates[0];
+    roundDiff = baseline ? compareRounds(review, baseline) : null;
+    const sources = review?.Full ? new Map((review.MatrixRuns || []).map(b => [b.ID, b.Snapshot])) : runMap;
+    tasks = current.map((record) => {
+      const r = review ? sources.get(record.Run) : run;
       const raw = review ? r?.Tasks?.[record.Number - 1] : record;
       const t = {
         ...raw,
@@ -362,10 +443,10 @@
         Group: raw?.Group || record.Group,
         Known: review ? unique([record.Known, ...(raw?.Known || [])]) : raw?.Known || [],
       };
-      t.key = review ? JSON.stringify([t.Batch, t.Source, t.Group, t.ID, t.Profile]) : r.S.run_id + '/' + t.Number;
+      t.key = review ? reviewTaskKey(record) : r.S.run_id + '/' + t.Number;
       t.profiles = unique([t.Profile, ...(t.Sources || []).map((x) => x.environment_profile)]);
       t.suites = unique([t.Suite, ...(t.Sources || []).map((x) => x.suite)]);
-      t.change = review ? '' : changeFor(t, historyIndex.get(r.S.run_id));
+      t.change = review ? roundDiff?.marks.get(record) || '' : changeFor(t, historyIndex.get(r.S.run_id));
       t.matches = (r?.S.issue_matches || []).filter(
         (x) =>
           x.case === t.ID &&
@@ -398,7 +479,7 @@
         .toLowerCase();
       return t;
     });
-    activeRuns = run ? [run] : unique(tasks.map((t) => t.r));
+    activeRuns = review?.Full ? [...sources.values()].filter(Boolean) : run ? [run] : unique(tasks.map((t) => t.r));
     suites = new Map();
     for (const t of tasks)
       for (const s of t.suites) {
@@ -474,19 +555,39 @@
     });
     return b;
   }
+  // Read the current hash at click time. Search and filter changes may have
+  // replaced the URL without another render.
+  function fixedURL() {
+    if (!historyData || !selected || ['executions','trends','history'].includes(state.page)) return location.href;
+    const {page, ...params} = readRoute();
+    params.scope = selected;
+    if (roundDiff && !params.base && ['overview','compare','failures','cases','suites'].includes(page))
+      params.base = roundDiff.baseline.Name;
+    return new URL(url(page, params), location.href).href;
+  }
   function frame() {
-    const sidebar = el('aside', 'rail', link(url('overview'), 'brand', icon('brand'), 'DingoFS'));
-    const issues = (quality?.items ? scenarios : tasks).filter((t) => problem(t.Status)).length;
-    const active = navGroups.find((g) => g[2].includes(state.page));
-    for (const nav of navGroups) {
+    const sidebar = el('aside', 'rail', link(team ? '/view/' : url('overview'), 'brand', icon('brand'), 'DingoFS'));
+    if (team && !historyData && !data.ExecutionDetail)
+      sidebar.append(link('/view/', 'nav', icon('brand'), '返回报告中心'));
+    const executions = document.getElementById('execution-list');
+    if (historyData && executions) {
+      executions.hidden = true;
+      executions.style.display = 'none';
+      sidebar.append(link('executions/index.html', 'nav', icon('history'), '按执行查看'));
+    }
+    const issues = (quality?.items && !review?.Full ? scenarios : tasks).filter((t) => problem(t.Status) || (review?.Full && mandatoryGap(t))).length;
+    const sections = review && datedReview(review) ? [['overview','测试总览',['overview','compare',...(review.Full ? ['followups'] : [])]], ...navGroups.slice(1)] : navGroups;
+    const active = sections.find((g) => g[2].includes(state.page));
+    for (const nav of sections) {
       const [k, name] = nav;
       const a = link(
-        url(k),
+        team && (data.ExecutionDetail || (!historyData && ['executions', 'trends'].includes(k))) ? '/view/#' + k : url(k),
         'nav' + (nav === active ? ' active' : ''),
-        icon(k),
+        icon(k === 'executions' ? 'history' : k),
         name,
         k === 'failures' && issues ? span('count', issues) : null,
       );
+      a.dataset.page = k;
       if (nav === active) a.setAttribute('aria-current', 'page');
       sidebar.append(a);
     }
@@ -494,21 +595,26 @@
       div(
         'railfoot',
         icon('brand'),
-        span('', 'DingoFS Test Runner', el('small', '', historyData ? '历史报告中心' : '单次运行报告')),
+        span('', 'DingoFS Test Runner', el('small', '', data.ExecutionDetail ? '执行详情' : historyData ? '历史报告中心' : '单次运行报告')),
       ),
     );
-    const temporary = location.pathname.startsWith('/view/');
-    const copy = copyButton(temporary ? '复制临时链接' : '复制链接', () => location.href);
+    if (data.ExecutionDetail) {
+      root.replaceChildren(style.cloneNode(true), sidebar);
+      return;
+    }
+    const fixed = team && historyData && !['executions','trends'].includes(state.page);
+    const copy = copyButton(temporary ? '复制临时链接' : fixed ? '复制固定链接' : '复制链接', fixedURL);
     if (temporary) copy.title = '含预览凭证，仅限本人使用。提交缺陷请复制问题摘要。';
     const top = div(
       'top',
       div('crumb', muted('报告中心'), span('sep', '/'), active?.[1] || '页面不存在'),
-      historyData && choices.length
+      historyData && choices.length && !['executions', 'trends'].includes(state.page)
         ? select('切换复核清单或执行记录', choices, selected, (v) => navigate('overview', { scope: v }))
         : null,
       copy,
     );
     const main = el('main', 'content');
+    if (team && historyData && state.page === 'overview') main.append(reportShortcuts());
     if (active?.[2].length > 1)
       main.append(
         div(
@@ -574,7 +680,15 @@
   function title(text, caption, extra) {
     return div('heading', div('', el('h1', '', text), caption ? note(caption) : null), extra);
   }
+  function matrixURL(id, number, owner = review) {
+    if (!team || !/^[a-f0-9]{32}$/.test(id) || !/^[a-f0-9]{32}$/.test(owner.Name)) return '';
+    return '/view/evidence/' + owner.Name + '/' + id + '/report.html' + (number ? '#raw?task=' + number : '');
+  }
   function evidence(t) {
+    if (review?.Full && t.Run) {
+      const target = matrixURL(t.Run, t.Number);
+      return target ? link(target, 'more', '原始报告', icon('arrow')) : mono(short(t.Run));
+    }
     if (!t.r) return muted(t.Status === 'BLOCKED' ? '预检受阻' : '无子报告');
     if (!historyData) return link(url('raw', { task: t.Number }), 'more', '完整证据', icon('arrow'));
     return link(
@@ -588,12 +702,15 @@
     return unique([r?.S.revision, ...(r?.S.versions || []).map((v) => v.component + ' ' + (v.version || '未采集'))]).join(' · ');
   }
   const outcomeTitle = () =>
-    review ? (review.Release ? '发布必测' : review.Native ? '回归计划' : '全量回归测试') : kindName(run.S.run_type);
+    review ? (review.Release ? '发布必测' : review.Native ? '回归计划' : '全量回归测试') : [
+      run.S.parent_run ? '失败复测' : run.S.selection_scope && !['suite','run-file'].includes(run.S.selection_scope) ? '选测' : '',
+      kindName(run.S.run_type)].filter(Boolean).join(' · ');
 
   // Version and timing evidence can include earlier attempts that do not
   // supply the retained verdict. Leave the diagnostic scope unchanged.
   function reportSources() {
     if (!review) return [run];
+    if (review.Full) return activeRuns;
     if (review.SourceRuns?.length) return review.SourceRuns.map((id) => runMap.get(id)).filter(Boolean);
     const attempts = tasks.flatMap((t) => (t.Starts || []).map((a) => runMap.get(a.Run)));
     return unique([...activeRuns, ...attempts]);
@@ -605,7 +722,7 @@
       ['cluster', '统一发布'], ['mds', 'MDS'], ['client', '客户端'], ['cache', '缓存'],
     ].map(([key, name]) => ({ key, name, values: new Set(), count: 0 }));
     const [release, mds, client, cache] = parts;
-    let incomplete = Boolean(review && !review.Native && !review.SourceRuns?.length);
+    let incomplete = Boolean(review && !datedReview(review) && !review.SourceRuns?.length);
     for (const r of sources) {
       const observed = new Set();
       for (const v of r.S.versions || []) {
@@ -673,6 +790,7 @@
   }
   function historyNotice() {
     if (!review) return null;
+    if (review.Full) return muted(review.PlanName);
     if (review.Native) {
       return quality?.manual_retests
         ? explanation('history-notice', '含补测', '该计划包含手动复测。首次失败与后续结果可在场景详情中核对。')
@@ -703,9 +821,40 @@
     const elapsed = latest - Date.parse(start);
     return elapsed > 0 ? '至少 ' + elapsedTime(elapsed) : '待确认';
   }
+  function latestFull() {
+    return reviews.findLast(v => v.Full && completeRound(v));
+  }
+  const aliases = new Map();
+  const environmentLabel = id => aliases.has(id) && aliases.get(id) !== id ? id + '（' + aliases.get(id) + '）' : id;
+  function environmentNode(id) {
+    const node = span('',environmentLabel(id));
+    node.dataset.environment = id;
+    return node;
+  }
+  function reportShortcuts() {
+    const full = latestFull(), gate = full?.Gate;
+    const fullInfo = full ? muted(full.PlanName + ' · ' + date(full.Start) + ' · ', environmentNode(full.Environment),
+      ' · ' + (gate?.Verified ? '必测通过 ' + gate.Passed + ' / ' + gate.Required : '计划 ' + full.Tasks.length + ' 项') +
+      ' · ' + full.MatrixVerdict) : null;
+    const latest = link('/view/latest', 'report-shortcut', el('b','','最近执行'), muted('查看最近完成的执行'), icon('arrow'));
+    fetch('/view/latest.json', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(e => {
+      if (!e || !latest.isConnected) return;
+      for (const [id,name] of Object.entries(e.Aliases || {})) aliases.set(id,name);
+      for (const node of root.querySelectorAll('[data-environment]')) node.textContent = environmentLabel(node.dataset.environment);
+      const kind = {'full-matrix':'全量回归',devtest:'开发选测',regression:'回归计划'}[e.Kind] || e.Kind;
+      latest.href = '/view/executions/' + e.ID;
+      latest.replaceChildren(el('b','','最近执行'), muted([kind, e.Started, (e.TargetIDs || e.Targets)?.map(environmentLabel).join(' / '),
+        '通过 ' + e.Passed + ' / ' + e.Total, e.Verdict].filter(Boolean).join(' · ')), icon('arrow'));
+      latest.title = e.Name;
+    }).catch(() => {}); // Keep the server redirect available if the summary is offline.
+    return div('report-shortcuts', full
+      ? link('/view/', 'report-shortcut', el('b','','最近全量'),fullInfo,icon('arrow'))
+      : link(url('executions',{q:'全量回归'}), 'report-shortcut', el('b','','最近全量'), muted('暂无已完成的全量回归')),
+      latest);
+  }
   function overviewHeader(result, incomplete) {
     const sources = reportSources();
-    const legacy = review && !review.Native;
+    const legacy = review && !datedReview(review);
     const [start, end] = reportTimes();
     const field = (label, value, help) => {
       const item = div('meta-field', el('dt', '', label), el('dd', '', value || '—'));
@@ -720,7 +869,7 @@
       'overview-header',
       div('heading', div('report-title', el('h1', '', outcomeTitle()), historyNotice()), result),
       el('dl', 'report-meta',
-        field('测试环境', environment),
+        field('测试环境', team && historyData && environment ? environmentNode(environment) : environment),
         field('集群版本', versionField(clusterVersion(sources))),
         field(legacy ? '首次执行时间' : '开始时间', date(start), '北京时间（UTC+8）'),
         field(legacy ? '执行跨度' : incomplete ? '已运行' : '执行耗时',
@@ -737,10 +886,377 @@
   function indication(t) {
     if (t.Status === 'FAIL' && t.Known.length) return '已知问题复现 · ' + t.Known.join(' / ');
     if (t.Status === 'PASS' && t.Known.length) return '本轮未复现 · ' + t.Known.join(' / ');
-    return t.Status === 'FAIL' ? changes.unknown : '';
+    return t.Status === 'FAIL' ? changes[ruleStatus(t)] : '';
   }
   function taskLabel(t, href = taskURL(t)) {
     return div('tasklabel', link(href, 'more', t.Name || t.ID), t.Name ? mono(t.ID) : null);
+  }
+  // Compare retained outcomes, never the last retry, a follow-up or the order of batches.
+  const roundKinds = {
+    new: '新增失败', recovered: '本轮恢复', persistent: '持续失败',
+    uncertain: '无法判定', added: '本轮新增范围', removed: '本轮移出范围', stable: '持续通过',
+  };
+  const roundKeys = ['new', 'recovered', 'persistent'];
+  function completeRound(v) {
+    return v.Environment && Date.parse(v.Start) > 0 && Date.parse(v.End) > Date.parse(v.Start) &&
+      (v.Full || (v.Native && v.PlanName && !v.MissingExit && !v.Problem && !v.Tasks.some(t => pending(t.Status))));
+  }
+  function priorRounds(v) {
+    if (!completeRound(v)) return [];
+    return reviews.filter(b => b.Name !== v.Name && b.Environment === v.Environment && completeRound(b) &&
+      Date.parse(b.End) <= Date.parse(v.Start) && (v.Full ? b.Full :
+        b.Native && b.PlanName === v.PlanName && !!b.Release === !!v.Release)).reverse();
+  }
+  const roundIdentity = t => t.Source && t.Suite && t.ID && t.Profile && t.ScenarioID
+    ? JSON.stringify([t.Source, t.Suite, t.ID, t.Profile, t.ScenarioID]) : null;
+  const roundTasks = v => v.Tasks.filter(t => !['unsupported', 'observation'].includes(t.Disposition) && t.Status !== 'OBSERVED');
+  const confirmed = t => ['PASS', 'FAIL'].includes(t.Status) &&
+    (t.Execution ? t.Execution === 'started' : t.Starts?.some(a => a.Status === t.Status));
+  const changedDefinition = (a,b) => ['Definition','Contract'].some(k => a[k] && b[k] && a[k] !== b[k]);
+  const timelines = new WeakMap();
+  function fullHistory(v) {
+    if (timelines.has(v)) return timelines.get(v);
+    const rounds = [...priorRounds(v).reverse(),v].map(round => ({
+      round, items:group(roundTasks(round), roundIdentity),
+    }));
+    const later = new Map(), history = new Map();
+    const reserved = new Set(reviews.flatMap(r => [
+      ...(r.MatrixRuns || []).map(b => b.ID), ...(r.SourceRuns || []),
+      ...(r.Tasks || []).flatMap(t => [t.Run, ...(t.Followups || []).map(a => a.Run)]),
+    ]));
+    for (const r of runs) {
+      const s = r.S;
+      if (!s.run_id || reserved.has(s.run_id) || historyIndex.get(s.run_id)?.regression_child ||
+          (r.Environment || s.environment_id) !== v.Environment || s.verdict === 'UNFINISHED' ||
+          !(Date.parse(s.started_at) >= Date.parse(v.End) && Date.parse(s.finished_at) > Date.parse(s.started_at)) ||
+          !(s.parent_run || ['suite-filter','suite-case'].includes(s.selection_scope))) continue;
+      const Source = r.File?.split('/').at(-1);
+      const items = group(r.Tasks || [], t => roundIdentity({...t, Source}));
+      for (const [id, matches] of items) {
+        const t = matches[0];
+        if (!id || matches.length !== 1 || !t.Started || !t.Number || !['PASS','FAIL','INCONCLUSIVE'].includes(t.Status)) continue;
+        if (!later.has(id)) later.set(id, []);
+        later.get(id).push({At:s.started_at, Run:s.run_id, Number:t.Number, Status:t.Status,
+          owner:s.execution_id, candidate:true, url:r.URL, Proof:t.Proof});
+      }
+    }
+    for (const [id, items] of rounds.at(-1).items) {
+      if (!id || items.length !== 1) continue;
+      const current = items[0];
+      const points = rounds.map(({round,items}) => {
+        const matches = items.get(id), t = matches?.length === 1 ? matches[0] : null;
+        const reason = !matches ? '未纳入' : !t ? '标识重复' : changedDefinition(current,t) ? '定义或契约不同' :
+          !confirmed(t) ? '无明确判定' : '';
+        return {round, t, reason, result:reason ? '' : t.Status};
+      });
+      const failures = points.filter(p => p.result === 'FAIL');
+      const valid = points.filter(p => p.result);
+      let streak = 0;
+      for (const p of points) streak = p.result === 'FAIL' ? streak + 1 : 0;
+      const extra = [...(current.Followups || []), ...(later.get(id) || [])]
+        .sort((a,b) => Date.parse(a.At) - Date.parse(b.At));
+      const result = points.at(-1).result;
+      const subsequentFailure = result === 'PASS' && extra.some(a => a.Status === 'FAIL' && Date.parse(a.At) >= Date.parse(v.End));
+      const returned = result === 'FAIL' && valid.slice(valid.indexOf(failures[0]) + 1).some(p => p.result === 'PASS');
+      const label = subsequentFailure ? '本轮通过后同场景再失败' : returned && streak === 1 ? '历史通过后再失败' :
+        streak > 1 ? '连续失败 ' + streak + ' 轮' : result === 'PASS' && failures.length ? '历史失败，待核实关闭' : '';
+      history.set(id, {points, failures, valid, extra, label, subsequentFailure});
+    }
+    timelines.set(v,history);
+    return history;
+  }
+  function trajectoryFor(t) {
+    return t && review?.Full && completeRound(review) && t.Disposition === 'required'
+      ? fullHistory(review).get(roundIdentity(t)) : null;
+  }
+  const followStates = {failed:'后续失败',passed:'复测通过待核实',uncertain:'后续无结论',
+    pending:'尚未复测',missing:'未找到匹配记录',closed:'已确认关闭'};
+  function laterURL(a) {
+    if (!a) return '';
+    if (!a.candidate) return matrixURL(a.Run,a.Number);
+    return team ? matrixURL(a.Run,a.Number,{Name:a.owner}) : a.url && a.url + '#raw?task=' + a.Number;
+  }
+  function followState(t) {
+    const h = trajectoryFor(t);
+    if (!h) return null;
+    const a = t.Tracking, events = h.extra;
+    const main = a?.Retest && events.find(e => e.Run === a.Retest && e.Number === a.Task && e.Status === a.Result);
+    const missing = !!a?.Retest && !main;
+    // An explicit non-run only applies to the reviewed period. A later
+    // independent result must remain visible, even after a signed resolution.
+    const noTest = a?.Result === '未复测' && !events.some(e => date(e.At).slice(0,10) >= review.ReviewedAt);
+    const last = noTest ? null : events.at(-1);
+    const r = a?.Resolution;
+    const reviewed = !missing && last?.Status === 'PASS' && r && r.Run === last.Run && r.Task === last.Number &&
+      [r.Reviewer,r.Fix,r.Coverage].every(v => v?.trim()) && /^\d{4}-\d{2}-\d{2}$/.test(r.Date || '') &&
+      Number.isFinite(Date.parse(r.Date)) && r.Date >= date(last.At).slice(0,10) && r.Date <= date(new Date()).slice(0,10);
+    const result = noTest ? 'pending' : !last ? 'missing' :
+      last.Status==='FAIL' ? 'failed' : last.Status==='PASS' ? 'passed' : 'uncertain';
+    const races = events.filter(e => e.candidate && e.Proof?.Race);
+    const wins = races.length ? races.reduce((v,e) => {
+      for (const k of Object.keys(v)) v[k] += e.Proof.Race[k];
+      return v;
+    }, {Rename:0,Unlink:0,Both:0,Other:0}) : null;
+    const stop = last?.Proof?.Stages?.find(s => s.Phase==='old-writer-stopped');
+    const published = last?.Proof?.Stages?.find(s => s.Phase==='after-v2-publish');
+    const gap = wins && (!wins.Rename || !wins.Unlink) ? '未覆盖两种竞争胜者' :
+      t.ID==='data.writeback_restart_recovery' && stop && !stop.Unknown && stop.Pending===0 ? '停机时无待上传块，接管条件未命中' :
+      t.ID==='data.writeback_stale_stage_no_replay' && published && !published.Unknown && published.Pending===0 ? 'V2 发布后无待上传块，旧块回放条件未命中' :
+      result==='uncertain' && /未命中|待上传|接管|发布后/.test(a?.Acceptance || '') ? '目标验证条件待核实' : '';
+    const closed = reviewed && !gap;
+    return {h, a, last, state:closed ? 'closed' : result, gap, wins, missing, closed, main};
+  }
+  function followRows() {
+    return review.Tasks.flatMap(t => {
+      const f = followState(t);
+      if (!f || !(f.a || mandatoryGap(t) || f.h.failures.length ||
+          f.h.points.some(p => p.t && !p.result && p.reason==='无明确判定') ||
+          f.h.extra.some(a => a.Status !== 'PASS'))) return [];
+      return [{...f,t}];
+    }).sort((a,b) => (a.a?.Ticket || '~').localeCompare(b.a?.Ticket || '~'));
+  }
+  function followFacts(f) {
+    if (!f) return [];
+    return [f.missing ? '台账主复测未匹配，结论待复核' : '',
+      f.wins ? '后续选测 '+raceText(f.wins) : '',
+      stageText(f.last?.Proof),f.gap,
+      f.a?.Resolution && !f.closed ? '原关闭记录与最新证据不一致，需复核' : '',
+      f.closed ? ['关闭复核',f.a.Resolution.Date,f.a.Resolution.Reviewer,f.a.Resolution.Fix,f.a.Resolution.Coverage].join(' · ') : ''
+    ].filter(Boolean);
+  }
+  function followSummary() {
+    const rows = followRows();
+    if (!rows.length) return null;
+    const tracked = rows.filter(x => x.a);
+    const list = tracked.length ? tracked : rows;
+    const source = tracked.length ? 'ledger' : 'all';
+    const counts = group(list,r=>r.state);
+    return div('comparison follow-summary',
+      link(url('followups',{source}), 'more', (tracked.length ? '专项台账' : '异常跟踪')+' · '+list.length+' 项',icon('arrow')),
+      Object.entries(followStates).map(([key,label]) => counts.has(key) ?
+        link(url('followups',{source,filter:key}),'comparelink '+key,label+' '+counts.get(key).length) : null),
+      muted('后续结果单列，不改变全量原判'));
+  }
+  function followups() {
+    const all = followRows(), ledger = all.filter(r=>r.a);
+    const source = state.source==='all' || !ledger.length ? 'all' : 'ledger';
+    const list = source==='ledger' ? ledger : all;
+    const filters = {all:'全部',...followStates,gap:'条件待核实',candidate:'有选测候选'};
+    const filter = Object.hasOwn(filters,state.filter) ? state.filter : 'all';
+    const matches = (x,k) => k==='all' || x.state===k || (k==='gap' && x.gap) ||
+      (k==='candidate' && x.h.extra.some(a => a.candidate));
+    const linkFor = (key,label) => {
+      const a = link(url('followups',{filter:key,source,q:state.q}),'btn',label+' '+list.filter(x=>matches(x,key)).length);
+      if (key===filter) a.setAttribute('aria-current','page');
+      a.dataset.filter=key;
+      return a;
+    };
+    const tabs = div('chips round-tabs',Object.entries(filters).map(([k,v])=>linkFor(k,v)));
+    const body = div('follow-table'), amount = muted();
+    function draw(q) {
+      const ticket = x => x.a?.Ticket?.toLowerCase() === q;
+      const exact = q && list.some(ticket);
+      const rows = list.filter(x => matches(x,filter) && (exact ? ticket(x) :
+        [x.a?.Ticket,x.a?.Owner,x.a?.Note,x.a?.Acceptance,x.t.ID,x.t.Profile,x.t.ScenarioID,x.last?.Run,x.gap]
+        .join(' ').toLowerCase().includes(q)));
+      amount.textContent=rows.length+' 项';
+      body.replaceChildren(table(['执行项和全量原判','后续跟进','协作方与关闭条件'], rows.map(f=>{
+        const {a,t,last,state:key}=f;
+        const href=url('suites',{task:reviewTaskKey(t),track:source,trackFilter:filter,trackQuery:state.q});
+        const evidence=laterURL(last);
+        return [
+          div('follow-case',link(href,'more',a?.Ticket ? a.Ticket+' · '+t.ID : t.ID),div('',t.Profile),
+            div('line',muted('全量原判'),badge(t.Status)),historyTrail(t)),
+          div('follow-status',el('b',key,followStates[key]),
+            last ? div('',date(last.At),muted(last.candidate?' · 同场景选测候选':' · 同构建专项')) : null,
+            evidence ? link(evidence,'more','步骤证据 · '+short(last.Run),icon('arrow')) : null,
+            followFacts(f).map(text=>div('follow-fact',text))),
+          div('follow-notes',el('b','',a?.Owner || '待分派'),
+            a?.Note ? note('台账记录 · '+a.Note) : null,
+            a?.Acceptance || investigation[symptom(t)] || '核实原失败分支及相同配置的复测证据。',
+            copyButton('复制跟进摘要',()=>trackingText(t)))];
+      }), '当前条件没有跟进项。'));
+    }
+    const field = search('搜索编号、用例、配置、协作方或批次',q=>{
+      state.q=field.querySelector('input').value;
+      window.history.replaceState(null,'',url('followups',{source,filter,q:state.q}));
+      for (const a of tabs.querySelectorAll('a'))
+        a.href=url('followups',{source,filter:a.dataset.filter,q:state.q});
+      draw(q);
+    });
+    field.querySelector('input').value=state.q || '';
+    draw((state.q || '').trim().toLowerCase());
+    return [title('异常闭环',reviewLabel(review)+' · '+review.Environment,
+      ledger.length ? select('跟进范围',[['ledger','专项台账 · '+ledger.length],['all','全部跟进项 · '+all.length]],source,
+        source=>navigate('followups',{source})) : null),
+      div('panel round-context',note((ledger.length ? '台账日期 '+review.ReviewedAt+'。' : '')+
+        '按计划执行项统计，保留全量原判。默认展示最近匹配结果，同场景选测候选的构建、契约和根因仍需核实。'),
+        note('未复测以台账为准。缺少匹配记录时保留未知。仅有通过不能关闭，需复核人确认修复、验证条件及通过证据。条件与候选筛选可重叠。')),
+      tabs,panel('跟进清单',body,div('line',amount,field),'follow-panel')];
+  }
+  function trackingText(t) {
+    const f = followState(t);
+    if (!f) return '';
+    const {a,h}=f;
+    return [[a?.Ticket,t.ID,t.Profile,'全量原判 '+t.Status,followStates[f.state]].filter(Boolean).join(' · '),
+      ...h.extra.map(e=>[date(e.At),e.candidate?'同场景选测候选（构建及契约待核实）':'同构建专项',e.Status,e.Run,'第 '+e.Number+' 项'].join(' · ')),
+      ...followFacts(f),a?.Owner,a?.Acceptance].filter(Boolean).join('\n').replace(/(password|passwd|secret|token|access_key|authorization)\s*[:=]\s*\S+/gi, '$1=[隐藏]');
+  }
+  function historyTrail(t) {
+    const h = trajectoryFor(t);
+    if (!h || (h.points.length < 2 && !h.extra.length)) return null;
+    const first = h.failures[0]?.round;
+    const linkTo = (target, text) => target ? link(target,'more',text,icon('arrow')) : null;
+    return div('item-history',
+      h.label ? div('history-label' + (h.subsequentFailure ? ' attention' : ''), h.label) : null,
+      el('details', 'history-trail',
+        el('summary','', '全量轨迹 · ' + (h.valid.length ? '失败 ' + h.failures.length + ' / ' + h.valid.length +
+          ' 个有效轮次' : h.points.every(p=>p.reason==='无明确判定') ? '连续 '+h.points.length+' 轮无结论' : '暂无有效判定') +
+          (h.extra.length ? ' · 后续 ' + h.extra.length + ' 条' : '')),
+        first ? muted('已收录轮次中首次失败 ' + date(first.Start) + ' · ' + first.PlanName) : null,
+        h.points.map(({round,t,reason}) => {
+          const target = t && (matrixURL(t.Run,t.Number,round) ||
+            url('suites',{scope:reviewKey(round),task:reviewTaskKey(t),base:'',fromRound:'',diff:'',query:''}));
+          return div('line',span('',date(round.Start) + ' · ' + round.PlanName),reason ? muted(reason + (t ? ' · '+statusText(t.Status) : '')) : badge(t.Status),linkTo(target,'原判'));
+        }),
+        h.extra.map(a => {
+          const target = laterURL(a);
+          return div('line later-result',span('',date(a.At) + ' · ' + (a.candidate ? '同场景选测候选' : '已关联专项')),
+            badge(a.Status),mono(short(a.Run)),linkTo(target,'步骤证据'),
+            a.Proof?.Race ? muted(raceText(a.Proof.Race)) : null,
+            stageText(a.Proof) ? muted(stageText(a.Proof)) : null);
+        }),
+        note('按同环境、同来源和场景匹配，缺失或未判定的轮次打断连续失败。历史摘要可能不完整。' +
+          (h.extra.some(a => a.candidate) ? '选测候选未核实构建或契约一致性。' : '') +
+          '同场景失败可能有不同原因，后续通过不自动关闭问题。')));
+  }
+  function compareRounds(current, baseline) {
+    const after = roundTasks(current), before = roundTasks(baseline);
+    const prior = group(before, roundIdentity), now = group(after, roundIdentity);
+    const rows = [], marks = new Map();
+    for (const t of after) {
+      const id = roundIdentity(t), past = prior.get(id);
+      const ambiguous = !id || now.get(id).length > 1 || past?.length > 1;
+      const prev = ambiguous ? null : past?.[0];
+      let kind = 'uncertain', reason = '';
+      if (ambiguous) reason = id ? '匹配到重复执行项' : '缺少场景或来源标识';
+      else if (!prev) kind = 'added';
+      else if (changedDefinition(t,prev))
+        reason = '用例定义或验收契约已改变';
+      else if (!confirmed(t) || !confirmed(prev)) reason = '两轮未同时取得已执行的通过或失败判定';
+      else if (prev.Status === 'PASS') kind = t.Status === 'FAIL' ? 'new' : 'stable';
+      else kind = t.Status === 'PASS' ? 'recovered' : 'persistent';
+      rows.push({ kind, prev, t, reason });
+      if (roundKeys.includes(kind)) marks.set(t, kind);
+    }
+    for (const prev of before) {
+      const id = roundIdentity(prev);
+      if (id && now.has(id)) continue;
+      const ambiguous = !id || prior.get(id).length > 1;
+      rows.push({kind: ambiguous ? 'uncertain' : 'removed', prev, reason: ambiguous ? '基线标识缺失或重复' : ''});
+    }
+    const counts = Object.fromEntries(Object.keys(roundKinds).map(k => [k, 0]));
+    for (const row of rows) counts[row.kind]++;
+    const matched = counts.new + counts.persistent + counts.recovered + counts.stable;
+    return {baseline, rows, marks, counts, matched, total: after.length, excluded: current.Tasks.length - after.length};
+  }
+  function roundSummary() {
+    if (!roundDiff && state.base) return invalidBaseline();
+    if (!roundDiff) return div('comparison round-summary', el('b', '', '历史结果对比'),
+      muted(!completeRound(review) ? '本轮未定稿或缺少完整执行信息，暂不比较。' :
+        '没有同环境、同类型的更早完整轮次，暂不判定新增、恢复或持续失败。'));
+    const {baseline, counts, matched, total} = roundDiff;
+    const later = review.Full ? roundDiff.rows.filter(({t}) => trajectoryFor(t)?.subsequentFailure).length : 0;
+    return div('comparison round-summary',
+      link(url('compare'), 'more', '历史结果对比', icon('arrow')),
+      muted('基线 ' + (baseline.PlanName || '') + ' · ' + short(baseline.Name) + '　' + matched + ' / ' + total + ' 项可比'),
+      roundKeys.map(key => link(url('compare', {change:key}), 'comparelink ' + key, roundKinds[key] + ' ' + counts[key])),
+      later ? link(url('compare', {change:'later'}), 'comparelink new', '本轮通过后同场景再失败 ' + later) : null,
+      matched < total || counts.removed ? link(url('compare', {change:'other'}), 'more', '未判定或范围变化 ' +
+        (counts.uncertain + counts.added + counts.removed)) : null);
+  }
+  function invalidBaseline() {
+    return callout('该基线不可用或与本轮不匹配。', link(url('compare', {base:''}), 'more', '使用默认基线'));
+  }
+  function comparisonOrigin() {
+    const current = reviews.find(v => reviewKey(v) === state.fromRound);
+    const base = current && priorRounds(current).find(v => v.Name === state.base);
+    if (!base || (review !== current && review !== base)) return invalidBaseline();
+    return div('comparison round-origin',
+      el('b','',review === base ? '基线侧原判' : '本轮侧原判'),
+      muted('基线 ' + base.PlanName + ' · ' + short(base.Name) + ' → 本轮 ' + current.PlanName + ' · ' + short(current.Name)),
+      link(url('compare', {scope:state.fromRound, base:base.Name, change:state.diff, q:state.query}), 'more', '返回历史对比'));
+  }
+  function roundComparison() {
+    const options = priorRounds(review);
+    const pick = select('选择对比基线', options.map(v => [v.Name, v.PlanName + ' · ' + date(v.Start) + ' · ' + short(v.Name)]),
+      roundDiff?.baseline.Name, base => navigate('compare', {base, change:state.change, q:state.q}));
+    const header = title('历史结果对比', reviewLabel(review) + ' · ' + review.Environment,
+      options.length ? div('baseline-pick', muted('对比基线'), pick) : null);
+    if (!roundDiff) return [header, state.base ? invalidBaseline() : roundSummary()];
+    const {baseline, rows, counts, matched, total, excluded} = roundDiff;
+    const params = {base: baseline.Name};
+    const kinds = Object.keys(roundKinds);
+    const tabs = {issues:'三类变化', ...roundKinds, other:'未判定与范围变化'};
+    const laterFailures = review.Full ? rows.filter(({t}) => trajectoryFor(t)?.subsequentFailure) : [];
+    if (laterFailures.length || state.change === 'later' && review.Full) tabs.later = '本轮通过后同场景再失败';
+    const mode = Object.hasOwn(tabs, state.change) ? state.change : 'issues';
+    const categories = mode === 'issues' ? roundKeys : mode === 'other' ? ['uncertain','added','removed'] : [mode];
+    const list = mode === 'later' ? laterFailures : rows.filter(x => categories.includes(x.kind)).sort((a,b) => kinds.indexOf(a.kind)-kinds.indexOf(b.kind));
+    const explanation = div('panel round-context',
+      div('line', link(url('overview', {scope:reviewKey(baseline)}), 'more', '基线报告 · ' + date(baseline.Start), icon('arrow')),
+        span('', '→'), more('overview','本轮报告'), muted(matched + ' / ' + total + ' 个本轮验证项可比，另排除观察与能力缺口 ' + excluded + ' 项')),
+      note('默认选择本轮开始前最近完成的同环境同类回归。按来源、套件、用例、配置与场景 ID 匹配，只比较已执行的通过和失败。' +
+        '持续失败指同一执行项两轮均失败，原因可能不同。后续专项不覆盖原判。'),
+      baseline.Matrix !== review.Matrix ? note('两轮计划矩阵不同，仅比较能唯一匹配的执行项。') : null,
+      laterFailures.length ? note('后续失败单独筛选，与两轮分类可重叠。选测候选仅表示相同场景，构建及根因待核实。') : null,
+      rows.some(({prev,t}) => prev && t && !(prev.Definition && prev.Contract && t.Definition && t.Contract))
+        ? note('部分历史记录缺少用例定义或契约摘要，按场景和来源匹配，未核实定义是否相同。') : null);
+    const filters = div('chips round-tabs', Object.entries(tabs).filter(([k]) => k !== 'other' || mode === k)
+      .map(([key,name]) => {
+        const n = key === 'later' ? laterFailures.length : key === 'issues' ? counts.new + counts.persistent + counts.recovered :
+          key === 'other' ? counts.uncertain + counts.added + counts.removed : counts[key];
+        const a = link(url('compare', {...params, change:key, q:state.q}), 'btn ' + key, name + ' ' + n);
+        a.dataset.mode = key;
+        if (mode === key) a.setAttribute('aria-current','page');
+        return a;
+      }));
+    const body = div('round-results'), amount = muted();
+    function side(v, task) {
+      if (!task) return muted('—');
+      const href = url('suites', {scope:reviewKey(v), task:reviewTaskKey(task),
+        ...params, fromRound:reviewKey(review), diff:mode, query:state.q});
+      const source = v.Full && matrixURL(task.Run, task.Number, v);
+      return div('round-side', div('line', badge(task.Status), link(href, 'more', '详情'),
+        source ? link(source, 'more', '原始证据', icon('arrow')) : null),
+        !confirmed(task) && ['PASS','FAIL'].includes(task.Status) ? muted('启动证据缺失') : null,
+        task.Detail ? el('details','', el('summary','', '判定原因'), task.Detail) : null);
+    }
+    function draw(q) {
+      const visible = list.filter(({prev,t}) => {
+        const item = t || prev;
+        return [item.ID,item.Source,item.Suite,item.Profile,item.ScenarioID,prev?.Detail,t?.Detail].join(' ').toLowerCase().includes(q);
+      });
+      amount.textContent = visible.length + ' 项';
+      body.replaceChildren(table(['变化','用例与挂载配置','基线结果','本轮结果'],visible.map(({prev,t,kind,reason}) => {
+        const item = t || prev;
+        return [div('',span('delta ' + kind, roundKinds[kind]), reason ? div('muted',reason) : null),
+          div('round-task', el('strong','',item.ID), div('', item.Profile), muted(item.Source + ' / ' + item.Suite),
+            item.ScenarioID ? el('details','',el('summary','','场景 ID'),mono(item.ScenarioID)) : null, historyTrail(t)),
+          side(baseline, prev), side(review, t)];
+      }), q ? '没有匹配的执行项。' : '两轮之间没有这类变化。'));
+    }
+    const field = search('搜索用例、配置、场景或原因', q => {
+      state.q = field.querySelector('input').value;
+      window.history.replaceState(null, '', url('compare', {...params, change:mode, q:state.q}));
+      for (const a of filters.querySelectorAll('a'))
+        a.href = url('compare', {...params, change:a.dataset.mode, q:state.q});
+      draw(q);
+    });
+    field.querySelector('input').value = state.q || '';
+    draw((state.q || '').trim().toLowerCase());
+    return [header, explanation, filters, panel(tabs[mode], body,
+      div('line',amount, field), 'round-table')];
   }
   function comparePanel(row) {
     if (!row?.compared_to || !row.compared_tasks) return null;
@@ -825,8 +1341,8 @@
         ? note(
             sources.length + ' 份来源报告',
             review.Matrix ? ' · 矩阵 ' + review.Matrix : '',
-            sources.length !== activeRuns.length ? ' · 最终判定引用 ' + activeRuns.length + ' 份。' : '',
-            !review.Native && !review.SourceRuns?.length ? ' · 部分执行记录无法核实，未推算时间跨度。' : '',
+            !review.Full && sources.length !== activeRuns.length ? ' · 最终判定引用 ' + activeRuns.length + ' 份。' : '',
+            !datedReview(review) && !review.SourceRuns?.length ? ' · 部分执行记录无法核实，未推算时间跨度。' : '',
           )
         : null,
       quality?.extra_items
@@ -883,6 +1399,14 @@
       ],
     ]);
     metrics.classList.add('scenario-metrics');
+    const gate = review?.Gate;
+    if (review?.Full && gate?.Verified) {
+      const n = gate.Required - gate.Passed;
+      metrics.classList.add('matrix-metrics');
+      metrics.append(div('metric', link(url('failures', {change:'requiredIssues'}), 'more', '必测未达标', icon('arrow')),
+        el('strong', n ? 'hold' : '', n), el('small', '', '失败 ' + gate.Failed + ' · 证据不足 ' + gate.Inconclusive +
+          (gate.Other ? ' · 其他 ' + gate.Other : ''))));
+    }
     // The status strip partitions all scenarios. Only assertions enter the pass rate.
     const primary = ['PASS', 'FAIL', 'BLOCKED', 'INCONCLUSIVE'];
     const order = (status) => primary.includes(status) ? primary.indexOf(status) : primary.length + rank(status);
@@ -933,7 +1457,7 @@
         [...rows].sort(byPriority).slice(0, 8).map((t) => {
           const cause = headline(t);
           const name = t.Name || t.ID;
-          const context = t.scene?.observation ? '诊断异常' : t.Known.join(' / ') || (failures ? changes.unknown : '');
+          const context = t.scene?.observation ? '诊断异常' : t.Known.join(' / ') || (failures ? changes[ruleStatus(t)] : '');
           return link(
             taskURL(t, 'cases'),
             'finding',
@@ -945,6 +1469,125 @@
         }),
       ),
       link(url('failures', filter), 'more', '查看全部' + label, icon('arrow')),
+    );
+  }
+  // Use the recorded profile family, never infer the effective runtime flags.
+  function cacheMode(t) {
+    const p = (t.Profile || '').split('.')[1];
+    if (p === 'no-cache') return '无缓存';
+    if (p === 'local-read') return '本地读缓存';
+    if (p === 'local-writeback') return '本地写回';
+    if (p === 'layered-cache') return '多级缓存';
+    if (p === 'writer-no-cache') return '读写端异构';
+    if (p?.includes('remote')) {
+      if (t.Profile.includes('.writeback')) return '远端写回';
+      return p.startsWith('local-stage-') ? '本地暂存＋远端' : '远端缓存';
+    }
+    return '其他配置';
+  }
+
+  function qualityTable(title, key, field) {
+    const rows = [...group(scenarios, key)].map(([name, entries]) => {
+      const checks = entries.filter(t => !t.scene.observation);
+      const count = status => checks.filter(t => t.Status === status).length;
+      const passed = count('PASS'), failed = count('FAIL');
+      const cell = (status, n) => n ? link(url('cases', {[field]:name, status, change:'assertion'}),
+        'quality-count ' + status, n) : muted('0');
+      return [
+        link(url('cases', {[field]:name}), 'more', name),
+        checks.length, cell('PASS', passed), cell('FAIL', failed), cell('BLOCKED', count('BLOCKED')),
+        cell('INCONCLUSIVE', count('INCONCLUSIVE')), entries.length - checks.length,
+        checks.length ? pct(passed, checks.length) : '—',
+      ];
+    });
+    return panel(title, table(['分组','验证','通过','失败','受阻','待定','观察','通过率'], rows),
+      field === 'module' ? button('跳到配置矩阵', () => root.querySelector('.config-matrix')?.scrollIntoView(), 'btn') : null, 'quality-table');
+  }
+
+  function configMatrix() {
+    const modes = unique(scenarios.map(cacheMode));
+    const body = div('');
+    const searchBox = search('搜索用例或配置', value => draw(value));
+    function draw(value) {
+      const rows = [];
+      for (const entries of byCase(scenarios).values()) {
+        if (!entries.some(t => t.search.includes(value.toLowerCase()))) continue;
+        const buckets = group(entries, cacheMode);
+        rows.push([taskLabel(entries[0]), ...modes.map(name => {
+          const variants = buckets.get(name);
+          if (!variants) return muted('—');
+          const cells = variants.map(t => link(taskURL(t), 'matrix-variant', dot(t.Status),
+            statusText(t.Status), ' · ', t.Profile || '未标记'));
+          if (cells.length === 1) return cells[0];
+          return el('details', '', el('summary', '', counts(variants).map(([status,n]) =>
+            span('matrix-sum', dot(status), statusText(status), ' ', n))), cells);
+        })]);
+      }
+      body.replaceChildren(table(['用例', ...modes], rows));
+    }
+    draw('');
+    return panel('用例 × 缓存配置', div('', note('按计划环境组合归类。横线表示未列入本轮计划，无法据此区分不适用和漏测。展开多场景单元格可查看具体配置。'), body), searchBox, 'config-matrix');
+  }
+
+  const investigation = {
+    atomic: '对齐各端操作区间、返回码与 inode，核对并发操作允许的终态。',
+    consistency: '从发布边界开始核对各端读取版本、目录内容和契约允许的可见窗口。',
+    ioError: '核对读写端 errno、写回队列与后端日志，在相同配置下重复验证。',
+    permission: '先核对客户端 UID、GID、挂载权限和目录属主，再验证权限变更。',
+    attributes: '对比归档前后硬链接关系、时间精度与属性清单。',
+    capacity: '核对实际可用容量、阈值配置与淘汰触发时间。',
+    gaps: '核实触发前提，补齐观测记录后重新验证。',
+    capability: '核实环境能力与执行前提，记录未覆盖范围。',
+    unclassified: '核对失败步骤和原始日志，确认触发条件。',
+  };
+  function investigationPriority(t) {
+    return matchFilter(t, 'reproduced') || ['atomic','consistency','ioError'].includes(symptom(t)) ? 'P0' : 'P1';
+  }
+  function riskPanel() {
+    const issues = tasks.filter(t => t.Status === 'FAIL');
+    if (!issues.length) return null;
+    const grouped = [...group(issues, symptom)].sort(([,a],[,b]) =>
+      Number(b.some(t => matchFilter(t, 'reproduced'))) - Number(a.some(t => matchFilter(t, 'reproduced'))) ||
+      investigationPriority(a[0]).localeCompare(investigationPriority(b[0])) || b.length - a.length);
+    return panel('排查建议 · ' + issues.length + ' 个失败项', div('risk-list',
+      grouped.map(([key, rows]) => {
+        const level = rows.some(t => investigationPriority(t) === 'P0') ? 'P0' : 'P1';
+        const again = rows.filter(t => matchFilter(t,'reproduced')).length;
+        const passed = rows.filter(t => matchFilter(t,'laterPass')).length;
+        const linked = rows.filter(t => t.Followups?.length).length;
+        const candidates = rows.filter(t => matchFilter(t,'candidate')).length;
+        return link(url('failures', {change:key,status:'FAIL'}), 'risk-item',
+          span('risk-level ' + level, level), el('b','',changes[key] + ' · ' + rows.length),
+          muted(investigation[key]), span('risk-result', [
+            again && '专项再次失败 ' + again, passed && '专项转通过 ' + passed,
+            linked > again + passed && '其他专项 ' + (linked - again - passed),
+            candidates && '选测候选 ' + candidates,
+            !candidates && linked < rows.length && '未关联同构建专项 ' + (rows.length - linked),
+          ].filter(Boolean).join(' · ')), icon('arrow'));
+      })), more('failures', '全部异常'), 'risk-panel');
+  }
+
+  function releaseCheck() {
+    const g = review.Gate;
+    const verified = g?.Verified;
+    const open = verified ? g.Required - g.Passed : 0;
+    const risks = tasks.some(t => t.Status === 'FAIL');
+    const held = !verified || open || risks || review.UnknownStarts || review.MatrixVerdict !== 'PASS';
+    const resources = review.Resources === 'QUARANTINED'
+      ? review.RecoveredAt ? '曾隔离，' + date(review.RecoveredAt) + ' 核验锁已恢复' : '曾隔离，缺少恢复凭证'
+      : review.Resources === 'RELEASED' ? '已释放' : review.Resources || '未记录';
+    return div('panel release-check',
+      div('line release-title',
+        el('strong', held ? 'hold' : '', held ? '建议暂缓发布' : '待正式验收'),
+        el('b', '', verified ? '发布必测项通过 ' + g.Passed + ' / ' + g.Required : '发布必测范围无法核对'),
+        open ? link(url('failures', {change:'requiredIssues'}), 'more', open + ' 项未达标', icon('arrow')) : null),
+      verified ? div('line',
+        span('', '失败 ' + g.Failed + ' · 无结论 ' + g.Inconclusive + (g.Other ? ' · 其他未核实 ' + g.Other : '')),
+        muted('范围外　仅观察 ' + g.Observations + ' · 能力缺口 ' + g.Unsupported),
+        muted((g.Archived ? '历史冻结清单 ' : '冻结清单 ') + short(review.Matrix) + ' · 本轮未执行正式发布验收。'))
+        : muted('缺少匹配的冻结清单，无法据此确认发布通过。'),
+      div('line', span('', '执行判定 ' + review.MatrixVerdict), span('', '测试判定 ' + (review.TestVerdict || '未记录')),
+        link(url('lifecycle'),'more','资源记录 · ' + resources,icon('arrow')), review.UnknownStarts ? muted('启动证据缺失 ' + review.UnknownStarts + ' 项') : null),
     );
   }
   function overview() {
@@ -972,7 +1615,7 @@
     const verdict = review
       ? incomplete
         ? 'UNFINISHED'
-        : review.Native
+        : review.Full ? review.MatrixVerdict : review.Native
           ? validated
             ? 'PASS'
             : 'INCOMPLETE'
@@ -981,7 +1624,7 @@
             : 'REVIEW'
       : s.verdict;
     const result = badge(verdict);
-    if (verdict === 'FAIL') result.textContent = '未通过';
+    if (verdict === 'FAIL' || (review?.Full && verdict === 'ERROR')) result.textContent = '未通过';
     else if (verdict === 'REVIEW') result.textContent = '历史汇总';
     else if (review?.Native && verdict === 'INCOMPLETE') {
       result.textContent = review.MissingExit ? '结论未核实' : '未通过';
@@ -999,6 +1642,18 @@
     if (s?.environment_lock_status === 'quarantined' || run?.Groups?.some((g) => g.State === 'Quarantined'))
       alerts.unshift('环境已隔离，资源清理尚未核实。');
     const items = [header];
+    let executionDetails;
+    if (review?.Full) {
+      items.push(releaseCheck());
+      const counts = group(tasks, t => t.Status);
+      executionDetails = el('details', 'panel distribution execution-fold',
+        el('summary', '', '执行明细与统计口径', muted('计划执行项 ' + total + ' · 已执行 ' + review.Executed)),
+        div('legend', muted(group(tasks, t => t.Batch).size + ' 个计划批次 · ' + activeRuns.length + ' 份运行记录'),
+          ['PASS','FAIL','INCONCLUSIVE','OBSERVED','BLOCKED'].filter(k => counts.has(k)).map(k =>
+            span('legendrow', dot(k), statusText(k), el('b', '', counts.get(k).length))),
+          team ? link('/view/executions/' + review.Name, 'more', '执行摘要与批次证据', icon('arrow')) : null),
+        note('同一用例可有多个配置场景，同一场景可被多个计划项引用。发布必测按执行项核对，场景通过率按去重后的验证场景计算，包含受阻和无结论，排除仅观察。'));
+    }
     if (incomplete || pendingTasks.length)
       items.push(
         div(
@@ -1030,7 +1685,18 @@
           more('failures', '查看异常'),
         ),
       );
-    items.push(...scenarioPanel(incomplete));
+    const [metrics, distribution] = scenarioPanel(incomplete);
+    items.push(metrics);
+    if (review && datedReview(review)) items.push(roundSummary());
+    else if (row?.compared_to) items.push(comparePanel(row));
+    if (review?.Full) {
+      if (distribution) executionDetails.append(distribution);
+      items.push(followSummary(), riskPanel(), executionDetails);
+      if (scenarios.length) items.push(
+        div('line quality-heading', heading('场景质量 · 去重统计'), more('coverage','查看配置矩阵')),
+        note('通过率 = 通过 / 验证场景。待定表示证据不足，观察场景单列。配置按计划名称归类。'),
+        div('quality-grid', qualityTable('功能域', domainOf, 'domain'), qualityTable('缓存配置', cacheMode, 'cacheMode')));
+    } else items.push(distribution);
     if (s?.verdict === 'UNFINISHED') return items;
     if (s?.selection_scope && !['suite', 'run-file'].includes(s.selection_scope))
       items.push(note('只反映本次选择范围，不作为整套验收结论。'));
@@ -1132,7 +1798,7 @@
     return d;
   }
   function historyFor(t) {
-    if (!historyData || !t.r) return null;
+    if (!historyData || !t.r || review?.Full) return null;
     const records = [];
     for (const r of runs) {
       if (r.Environment !== t.r.Environment) continue;
@@ -1246,16 +1912,101 @@
     if (o.Errno) facts.push('errno ' + o.Errno);
     return facts.join(' · ') || '无差异字段';
   }
+  const seconds = ms => (ms / 1000).toFixed(3) + ' 秒';
+  const diagnosisPhase = d => d?.phase?.replace(/ · 第 0 轮/g,'').replace(/ · 0s(?= · |$)/g,'');
+  function timing(o) {
+    if (!(o.StartMillis > 0 && o.Millis >= o.StartMillis)) return '';
+    return '开始检查 ' + seconds(o.StartMillis) + ' · 记录结果 ' + seconds(o.Millis) +
+      ' · 检查耗时 ' + seconds(o.Millis - o.StartMillis);
+  }
+  function raceText(r) {
+    return '共 ' + (r.Rename+r.Unlink+r.Both+r.Other) + ' 轮 · 改名获胜 ' + r.Rename + ' · 删除获胜 ' +
+      r.Unlink + ' · 双成功 ' + r.Both + (r.Other ? ' · 其他 ' + r.Other : '');
+  }
+  function stageText(proof) {
+    const stages = proof?.Stages || [];
+    const stop = stages.find(a => a.Phase === 'old-writer-stopped');
+    return stop ? '旧写端停止时待上传 ' + (stop.Unknown ? '未知' : stop.Pending + ' 块') : '';
+  }
+  function semanticFacts(t) {
+    const obs = t.Observations || [], proof = t.Proof || {};
+    const facts = [], rows = [];
+    const reason = [t.Finding,t.Detail,t.Issue?.reason].filter(Boolean).join('\n');
+    let title = '', columns;
+    if (t.ID === 'data.write_during_read_consistency' || t.ID === 'data.overwrite_reopen_visibility') {
+      title = '覆盖写版本核验';
+      const wait = obs.find(o => o.Phase === 'held-rewrite/final-boundary');
+      if (wait?.Millis > 0) facts.push('覆盖写发布边界 ' + seconds(wait.Millis));
+      for (const o of obs.filter(o => ['held-fd-diagnostic','reopened-fd-diagnostic'].includes(o.Phase))) {
+        const outcome = o.Mismatches?.find(m => m.startsWith('outcome='))?.slice(8) || '版本未知';
+        const reopened = o.Phase === 'reopened-fd-diagnostic';
+        const label = reopened ? '重开句柄' : '旧句柄';
+        facts.push(label + (reopened ? '期望 V2，实读 ' : '诊断读取 ') + outcome + (o.Length ? ' · '+o.Length+' B' : ''));
+        if (o.Digest) rows.push([label,mono(o.Digest)]);
+      }
+      columns = ['读取阶段','内容 SHA-256'];
+    } else if (t.ID === 'meta.rename_unlink_race') {
+      title = '改名与删除竞争';
+      if (proof.Race) facts.push(raceText(proof.Race));
+      const conflict = reason.match(/(src-\d+) inode=(\d+) rename errno=(\d+) unlink errno=(\d+)/);
+      if (conflict) {
+        facts.push(conflict[1] + ' · inode ' + conflict[2] + ' · rename errno=' + conflict[3] + ' · unlink errno=' + conflict[4]);
+        columns = ['客户端','路径','列出','stat errno','inode','read errno','长度','内容相符'];
+        const view = /^(client\d+) ((?:src|dst)-\d+) listed=(true|false) stat_errno=(\d+) inode=(\d+) read_errno=(\d+) bytes=(\d+) matches_source=(true|false)/gm;
+        for (const m of new Set(reason.match(view) || [])) {
+          const [,role,path,listed,stat,inode,read,size,match] = [...m.matchAll(view)][0];
+          rows.push([role,path,listed==='true'?'是':'否',stat,stat==='0'?mono(inode):'—',read,read==='0'?size:'—',read==='0'?match:'—']);
+        }
+      }
+      if (proof.Race && (!proof.Race.Rename || !proof.Race.Unlink)) facts.push('记录未覆盖两种获胜次序，需补充反向竞争。');
+    } else if (t.ID?.startsWith('data.writeback_')) {
+      title = '写回与独立读回';
+      const sample = obs.findLast(o => o.Errno) || obs.at(-1);
+      if (sample && timing(sample)) {
+        facts.push(sample.Phase + ' · ' + timing(sample));
+        facts.push('时间相对本阶段起点，检查耗时包含等待及重试，不能据此确认后端耗时。');
+      }
+      if (stageText(proof)) facts.push(stageText(proof));
+      for (const b of proof.Blocks || []) facts.push('同会话块 ' + b.ID + ' · PUT 吞吐错误 ' + b.Put +
+        ' 条 · GET NoSuchKey ' + b.Missing + ' 条日志');
+      columns = ['采样阶段','待上传块','已上传块'];
+      for (const s of proof.Stages || []) rows.push([s.Phase,s.Unknown?'未知':s.Pending,s.Unknown?'未知':s.Uploaded]);
+    } else if (symptom(t)==='permission' && ['users','identity','other'].includes(t.Issue?.check) &&
+        ['grant','identity'].includes(t.Issue?.step)) {
+      title = '身份前提未通过';
+      facts.push('失败停在 ' + t.Issue.step + ' / ' + t.Issue.check +
+        '，后续非属主权限断言未获验证。请先核实两端文件系统身份映射。');
+      const identity = reason.match(/writer=\{[^}]*UID:(\d+) GID:(\d+)[^}]*\} reader=\{[^}]*UID:(\d+) GID:(\d+)[^}]*\} file on writer=(\d+:\d+) on reader=(\d+:\d+)/);
+      if (identity) facts.push('写端 UID:GID ' + identity[1]+':'+identity[2]+' · 读端 '+identity[3]+':'+identity[4]+
+        ' · 两端所见属主 '+identity[5]+' / '+identity[6]);
+      else facts.push('进程实际 UID:GID 未记录，不能用文件属主推断。');
+      for (const v of proof.Owners || []) facts.push('同一 inode ' + v.Inode +
+        ' · stat 属主 UID:GID · client1 ' + v.Client1 + ' · client2 ' + v.Client2);
+    }
+    return {title,facts,rows,columns};
+  }
+  function semanticPanel(t) {
+    const {title,facts,rows,columns} = semanticFacts(t);
+    if (!facts.length && !rows.length) return null;
+    return div('semantic-proof',el('b','',title),facts.map(line => div('',line)),
+      rows.length ? el('details','',el('summary','',columns.join(' · ')), table(columns,rows)) : null);
+  }
   function observations(t) {
     if (!t.Observations?.length) return null;
     return el(
       'details',
       '',
       el('summary', '', '一致性观测 · ' + t.Observations.length),
+      ...t.Observations.filter(o => o.Namespace?.length).map(o =>
+        el('details', '', el('summary', '', o.Phase + ' · 命名空间操作 ' + o.Namespace.length),
+          note('控制端相对用例起点的时间，单位为毫秒。各次调用依次发生。'),
+          table(['角色', '操作', '路径', '开始', '结束', 'errno', 'inode', 'nlink'],
+            o.Namespace.map(v => [v.role, v.op, mono([v.path, v.target].filter(Boolean).join(' → ') || '.'),
+              (v.start_ns / 1e6).toFixed(3), (v.end_ns / 1e6).toFixed(3), String(v.errno), v.inode || '—', v.nlink ?? '—'])))),
       note('用时相对各自阶段起点。最终边界样本无法证明首次可见的精确时刻。'),
       table(
-        ['阶段', '轮次', '观测用时', '关键观测'],
-        t.Observations.map((o) => [mono(o.Phase), o.Attempt || '—', duration(o.Millis), observed(o)]),
+        ['阶段', '轮次', '阶段计时', '关键观测'],
+        t.Observations.map((o) => [mono(o.Phase), o.Attempt || '—', timing(o) || (o.Millis > 0 ? duration(o.Millis) : '未记录'), observed(o)]),
       ),
     );
   }
@@ -1268,7 +2019,7 @@
       ? obs.findLast((o) => o.Phase === key)
       : obs.findLast((o) => o.Total && o.Phase.startsWith(i.step || 'verify'));
     const where = [i.actor, i.step, i.check].filter(Boolean).join(' / ');
-    const reason = t.Finding || t.Detail || i.reason || '缺少失败详情，请核对来源运行';
+    const reason = t.Finding || i.reason || t.Detail || '缺少失败详情，请核对来源运行';
     const step = t.Steps?.find((s) => s.ID === i.step);
     return {
       where,
@@ -1281,6 +2032,27 @@
   function problemCard(t) {
     if (!problem(t.Status)) return null;
     const p = primary(t);
+    const diagnosis = t.Observations?.at(-1)?.Diagnosis;
+    if (review?.Full) {
+      const k = symptom(t);
+      const step = t.Steps?.find(s => s.ID === t.Issue?.step);
+      const brief = value => {
+        if (!value) return '未记录';
+        return value.length > 120 ? el('details','',el('summary','',value.slice(0,90) + '…'),div('where',value)) : value;
+      };
+      return callout(
+        el('strong','', (t.Status === 'FAIL' ? investigationPriority(t) + ' 排查 · ' : '') + changes[k]),
+        div('where', investigation[k]),
+        pairs([
+          ['角色', t.Issue?.actor || step?.Actor], ['失败步骤', t.Issue?.step], ['检查项', t.Issue?.check],
+          ['一致性契约', t.Contract], ['预期', brief(diagnosis?.expected || p.expect)],
+          ['实际', brief(diagnosis?.actual || t.Issue?.actual || p.actual)],
+          ['观测阶段', diagnosisPhase(diagnosis) || p.boundary?.Phase], ['证据缺口', diagnosis?.gap],
+        ]),
+        el('details','raw-reason',el('summary','','原始错误与观测记录'),
+          unique([headline(t), p.reason, step?.Detail, p.boundary && p.actual, diagnosis?.directory, ...(diagnosis?.paths || [])])
+            .map(v => div('where',v))));
+    }
     const goodChecks = t.Checks?.length && t.Checks.every((c) => c.Passed ?? c.passed);
     return callout(
       el('strong', '', headline(t)),
@@ -1290,9 +2062,14 @@
         : null,
       p.reason !== headline(t) ? div('where', p.reason) : null,
       pairs([
-        ['预期', p.expect],
-        ['实际', t.Issue?.actual],
+        ['预期', diagnosis?.expected || p.expect || (review?.Full ? '原始记录未提供' : '')],
+        ['实际', diagnosis?.actual || t.Issue?.actual || (review?.Full && !p.boundary ? p.actual : '')],
+        ['最近观测', diagnosisPhase(diagnosis)],
+        ['目录核验', diagnosis?.directory],
+        ['证据缺口', diagnosis?.gap],
       ]),
+      diagnosis?.paths?.length ? el('details', '', el('summary', '', '差异明细 · ' + diagnosis.paths.length),
+        ...diagnosis.paths.map(path => div('where', path))) : null,
       goodChecks
         ? div(
             'explain',
@@ -1327,7 +2104,10 @@
         ]
           .filter(Boolean)
           .join(' · '),
+      ...(review?.Full ? ['【全量执行】' + [review.Name, t.Phase, moduleOf(t), t.Source, t.Run, t.Number && '第 ' + t.Number + ' 项'].filter(Boolean).join(' · '),
+        '【后续跟进】' + (trackingText(t) || '未找到可核实的匹配记录')] : []),
       '【影响范围】' + t.ID + ' · ' + statusText(t.Status) + ' · ' + (indication(t) || '影响范围待确认'),
+      ...semanticFacts(t).facts.map(line => '【判定证据】'+line),
       '【复现过程】' + (steps || '未记录操作，需核对预检或调度结果'),
       '【预期结果】' + (p.expect || '待确认'),
       '【实际结果】' + [p.where, p.actual, p.reason === p.actual ? '' : p.reason].filter(Boolean).join(' · '),
@@ -1402,7 +2182,7 @@
       table(
         ['执行', '结果', '来源', '证据'],
         attempts.rows.map((a, i) => {
-          const target = review
+          const target = review?.Full ? matrixURL(a.Run, a.Number) : review
             ? a.Run && a.Number && runMap.has(a.Run) && url('cases', { scope: 'run:' + a.Run, task: a.Run + '/' + a.Number })
             : urlFor(a.task);
           return [
@@ -1454,7 +2234,7 @@
           badge(t.Status),
           t.scene.observation ? muted('诊断场景') : null,
           !t.scene.observation && t.Status === 'FAIL'
-            ? muted(t.Known.length ? '已知问题' : changes.unknown)
+            ? muted(t.Known.length ? '已知问题' : changes[ruleStatus(t)])
             : null,
         ),
         t.First !== t.Status || t.Last !== t.Status
@@ -1466,6 +2246,60 @@
       ),
       source ? detail(source, t.attempts) : empty('该场景没有可关联的执行记录。'),
     );
+  }
+  function clientInstances(t) {
+    const clients = (t.ClientIndexes || []).map((i) => t.r?.Instances?.[i]).filter(Boolean);
+    if (!clients.length) return null;
+    const sources = { profile: 'Profile', base_config: '基础配置', override: '覆盖参数', runtime: '运行时' };
+    return div('client-instances', el('h3', '', '客户端运行环境'),
+      t.SessionOnly ? note('会话记录，缺少完整的用例或实例时间。') : null,
+      clients.map((c) => {
+        const paths = [['配置文件', c.Config], ['挂载点', c.Mount], ['本地缓存', c.Cache],
+          ['日志目录', c.Log], ['控制台', c.Console]].filter(([, path]) => path);
+        const title = [c.Role, c.Host || '本机', c.Generation ? '第 ' + c.Generation + ' 次启动' : '',
+          c.PID ? 'PID ' + c.PID : '', c.Port ? '端口 ' + c.Port : '', c.ReusedCache ? '复用缓存' : ''];
+        return el('details', '', el('summary', '', title.filter(Boolean).join(' · ')),
+          c.Reason ? note(c.Reason) : null,
+          note([c.Profile, c.Base, c.Started && '启动 ' + date(c.Started), c.Stopped && '停止 ' + date(c.Stopped)]
+            .filter(Boolean).join(' · ')),
+          paths.map(([label, path]) => div('client-path', span('', label), mono(path), copyButton('复制', () => path))),
+          c.Config ? el('details', '', el('summary', '', '查看配置快照（已脱敏）'),
+            note('SHA-256 ' + c.SHA256),
+            table(['参数', '实际值', '来源'], Object.entries(c.Flags || {}).sort(([a],[b]) => a.localeCompare(b))
+              .map(([k,v]) => [mono(k), v === '' ? '（空值）' : mono(v), sources[c.Sources?.[k]] || '—']))) : null);
+      }));
+  }
+  function followupLabel(t) {
+    const last = t.Followups?.at(-1);
+    if (!last) return '';
+    if (matchFilter(t, 'reproduced')) return changes.reproduced;
+    if (matchFilter(t, 'laterPass')) return changes.laterPass;
+    return '专项' + statusText(last.Status);
+  }
+  function matrixContext(t) {
+    const started = t.Execution === 'started';
+    const evidenceState = started
+      ? t.r?.DetailURL ? '步骤详情加载失败' : '已关联原始步骤'
+      : t.Execution === 'not-started' ? '清单确认未启动' : '缺少启动证据';
+    const scope = {required: '发布必测', observation: '仅观察', unsupported: '能力缺口'};
+    const f = followState(t);
+    return div('matrix-context',
+      div('line', [review.Gate?.Verified ? scope[t.Disposition] : null,
+        moduleOf(t) || domainOf(t), '计划批次 ' + t.Batch,
+        t.Phase ? '阶段 ' + t.Phase + (t.Phase === 'tail' && review.RecoveredAt ? ' · 恢复后续跑' : '') : null,
+        evidenceState].filter(Boolean).map(value => span('', value))),
+      historyTrail(t),
+      f && (f.a || f.h.extra.length) ? div('follow-basis',
+        link(url('followups',{source:f.a?'ledger':'all',q:f.a?.Ticket || t.ID}),'more',
+          [f.a?.Ticket,followStates[f.state],f.last?.candidate?'同场景选测候选':''].filter(Boolean).join(' · '),icon('arrow')),
+        followFacts(f).map(line=>div('',line)),
+        f.a?.Acceptance ? el('details','',el('summary','','验收条件 · '+f.a.Owner),f.a.Acceptance) : null) : null,
+      t.Followups?.length ? div('followups',
+        div('line', el('b', '', followupLabel(t)), '全量原判', badge(t.Status),
+          muted('同环境、同场景、同 Runner 构建的后续专项，未计入本轮。')),
+        t.Followups.map(a => div('line', date(a.At), badge(a.Status), mono(short(a.Run)),
+          matrixURL(a.Run, a.Number) ? link(matrixURL(a.Run, a.Number), 'more', '专项证据', icon('arrow')) : null)))
+        : t.Status === 'FAIL' && !f?.h.extra.length ? muted('未关联同构建专项') : null);
   }
   function detail(t, attempts) {
     if (!t) return empty('没有匹配的记录');
@@ -1479,12 +2313,15 @@
       div(
         'line task-actions',
         badge(t.Status, true),
+        review && t.change ? span('delta ' + t.change, changes[t.change]) : null,
         problem(t.Status) ? copyButton('复制问题摘要', () => summaryText(t)) : null,
         t.r?.Replay?.length && problem(t.Status) ? copyButton('复制复测计划', () => planCommand(t)) : null,
         evidence(t),
       ),
       el('h2', '', t.Name || t.ID),
       t.Name ? mono(t.ID) : null,
+      semanticPanel(t),
+      review?.Full ? matrixContext(t) : null,
       problemCard(t),
       matched ? div('tagline', matched) : null,
       t.Description ? div('purpose', t.Description) : null,
@@ -1507,7 +2344,9 @@
           t.Profile,
           t.Contract,
           g?.Window > 0 ? '观测窗口 ' + duration(g.Window) : '',
-          t.r ? duration(t.Millis) : '未执行',
+          review?.Full ? t.Execution === 'started' ? '已执行 · ' + duration(t.Millis)
+            : t.Execution === 'not-started' ? '未执行' : '执行状态待核实'
+            : t.r ? duration(t.Millis) : '未执行',
         ]
           .filter(Boolean)
           .map((v) => span('', v)),
@@ -1534,6 +2373,7 @@
             ]),
           )
         : null,
+      clientInstances(t),
       t.Mount ? el('details', '', el('summary', '', '重挂前后对照'), mountRows(t)) : null,
       useCache ? el('details', '', el('summary', '', '缓存与对象路径证据'), cacheTable(t)) : null,
       observations(t),
@@ -1569,7 +2409,7 @@
               ...Object.entries(g?.Hosts || {}),
               ...(t.Sources || []).map((x) => [x.suite || '来源', x.source?.path]),
             ]),
-            (t.Files || []).map((f) =>
+            (review?.Full ? [] : t.Files || []).map((f) =>
               link((t.r.URL ? t.r.URL.slice(0, t.r.URL.lastIndexOf('/') + 1) : './') + f, 'file', f),
             ),
           )
@@ -1712,20 +2552,26 @@
     const files = failures ? [] : suiteFiles();
     const branch = files.find((f) => f.origin === origin)?.suites.get(suite);
     const rowProfiles = (t) => (branch ? unique(branch.get(t)) : profilesFor(t, suite));
-    const byScene = !tree && !!quality?.items;
+    // The release checklist counts each planned item, including repeated scenes.
+    const matrixIssues = failures && review?.Full;
+    const byScene = !tree && !!quality?.items && !matrixIssues;
     const dataRows = byScene ? scenarios : tasks;
     const source = failures
-      ? dataRows.filter((t) => problem(t.Status))
+      ? dataRows.filter((t) => problem(t.Status) || (matrixIssues && mandatoryGap(t)))
       : suite
         ? suites.get(suite) || []
         : dataRows;
-    const rows = (origin ? [...(branch?.keys() || [])] : [...source]).sort(byPriority);
-    const moduleNames = functional ? unique(rows.map(moduleOf).filter(Boolean)) : [];
+    const rows = (origin ? [...(branch?.keys() || [])] : [...source]).sort((a,b) =>
+      (matrixIssues && Number(matchFilter(b, 'reproduced')) - Number(matchFilter(a, 'reproduced'))) ||
+      (matrixIssues && a.Status === 'FAIL' && b.Status === 'FAIL' && investigationPriority(a).localeCompare(investigationPriority(b))) || byPriority(a,b));
+    const moduleKey = t => moduleOf(t) || '未标记';
+    const moduleNames = functional || matrixIssues ? unique(rows.map(moduleKey)) : [];
     const domainNames = functional ? unique(rows.map(domainOf)) : [];
     const totalCases = functional ? byCase(rows).size : 0;
     const profiles = unique(rows.flatMap(rowProfiles)).sort();
-    let module = functional ? state.module || '' : '',
+    let module = functional || matrixIssues ? state.module || '' : '',
       domain = functional ? state.domain || '' : '',
+      mode = functional && review?.Full ? state.cacheMode || '' : '',
       filter = state.q || '',
       profile = state.profile || '',
       status = state.status || '',
@@ -1752,13 +2598,14 @@
       );
       layout.prepend(div('treepane', div('minihead', '配置文件 / 套件'), item('', tasks.length), branches));
     }
-    const options = () => ({ suite, origin, domain, module, profile, status, q: filter, change, family: cluster });
+    const options = () => ({ suite, origin, domain, module, cacheMode:mode, profile, status, q: filter, change, family: cluster });
     const urlFor = (t) => url(state.page, { ...options(), task: t?.key });
     function paint(initial = false) {
       const filtered = rows.filter(
         (t) =>
           (!domain || domainOf(t) === domain) &&
-          (!module || moduleOf(t) === module) &&
+          (!mode || cacheMode(t) === mode) &&
+          (!module || moduleKey(t) === module) &&
           (!profile || rowProfiles(t).includes(profile)) &&
           (!status || t.Status === status) &&
           (!cluster || family(t) === cluster) &&
@@ -1823,14 +2670,14 @@
           list.append(
             div(
               'family',
-              first.Known?.length
+              review?.Full ? (first.Status === 'FAIL' ? investigationPriority(first) + ' · ' : '') + changes[symptom(first)] : first.Known?.length
                 ? first.Known.join(' / ')
                 : first.scene?.observation
                   ? '诊断异常'
                   : first.Status === 'FAIL'
-                    ? changes.unknown
+                    ? changes[ruleStatus(first)]
                     : statusText(first.Status),
-              muted(items.length + (quality ? ' 个场景' : ' 项')),
+              muted(items.length + (byScene ? ' 个场景' : ' 项')),
             ),
           );
         for (const t of items) {
@@ -1841,14 +2688,14 @@
               'line',
               badge(t.Status),
               t.change ? span('delta ' + t.change, changes[t.change]) : null,
-              t.scene
+              matrixIssues ? muted(followupLabel(t) || (t.Status === 'FAIL' ? changes[ruleStatus(t)] : '')) : t.scene
                 ? muted(
                     t.scene.observation
                       ? '诊断'
                       : t.Status === 'FAIL'
                         ? t.Known.length
                           ? '已知问题'
-                          : changes.unknown
+                          : changes[ruleStatus(t)]
                         : '',
                   )
                 : muted(duration(t.Millis)),
@@ -1875,6 +2722,8 @@
     const filters = div(
       'filters',
       q,
+      functional && review?.Full ? select('缓存配置', [['','全部缓存配置'], ...unique(rows.map(cacheMode)).map(k => [k,k])],
+        mode, v => { mode = v; paint(); }) : null,
       domainNames.length > 1 || domain
         ? select('功能域', [['', '全部功能'], ...domainNames.map((d) => [d, d])], domain, (v) => {
             domain = v;
@@ -1883,7 +2732,7 @@
           })
         : null,
       moduleNames.length > 1 || module
-        ? select('业务模块', [['', '全部模块'], ...moduleNames.filter((m) => !domain || rows.some((t) => domainOf(t) === domain && moduleOf(t) === m)).map((m) => [m, m])], module, (v) => {
+        ? select('业务模块', [['', '全部模块'], ...moduleNames.filter((m) => !domain || rows.some((t) => domainOf(t) === domain && moduleKey(t) === m)).map((m) => [m, m])], module, (v) => {
             module = v;
             paint();
           })
@@ -1934,7 +2783,8 @@
       title(
         pages[state.page],
         failures
-          ? '按观测现象分组。未匹配规则与新增失败分别统计，归类不代表已确认根因。'
+          ? matrixIssues ? '按计划执行项和观测现象分组。P0 / P1 为排查建议，根因和缺陷等级待确认。后续专项单独展示，保留全量原判。'
+          : '按观测现象分组。未匹配规则与新增失败分别统计，归类不代表已确认根因。'
           : tree
             ? '按配置文件和套件查看计划执行项。同一执行项有多个来源时，全部执行项只计一次。'
             : byScene
@@ -1956,7 +2806,7 @@
             counts(rows).map(([s, n]) =>
               link(url('failures', { status: s }), 'btn', dot(s), statusText(s) + ' ' + n),
             ),
-            ['new', 'persistent', 'unknown']
+            (matrixIssues ? ['new', 'persistent', 'requiredIssues', 'reproduced', 'laterPass'] : ['new', 'persistent', 'unknown'])
               .filter((k) => rows.some((t) => matchFilter(t, k)))
               .map((k) =>
                 link(
@@ -1967,7 +2817,7 @@
               ),
             dataRows.some((t) => t.change === 'recovered')
               ? link(
-                  url('cases', { change: 'recovered' }),
+                  review && datedReview(review) ? url('compare', {change:'recovered'}) : url('cases', { change: 'recovered' }),
                   'btn',
                   '本轮恢复 ' + dataRows.filter((t) => t.change === 'recovered').length,
                 )
@@ -2095,6 +2945,10 @@
             ),
           )
         : null,
+      review?.Full && scenarios.length ? [
+        qualityTable('业务模块 · 验证场景通过率', t => moduleOf(t) || '未标记', 'module'),
+        configMatrix(),
+      ] : null,
       scenarioCoverage(),
       el(
         'details',
@@ -2137,8 +2991,8 @@
             ['批次', '角色绑定'],
             (r.Groups || []).map((g) => [mono(groupName(g.ID)), topology(g) || muted('未记录角色绑定')]),
           ),
-          link(
-            historyData ? url('overview', { scope: scopeKey(r) }) : url('raw'),
+          review?.Full && !team ? null : link(
+            review?.Full ? matrixURL(s.run_id) : historyData ? url('overview', { scope: scopeKey(r) }) : url('raw'),
             'more',
             '运行详情',
             icon('arrow'),
@@ -2355,6 +3209,32 @@
     const measured = groups.filter((g) => g.Lifecycle);
     const sum = (key) => (measured.length ? measured.reduce((n, g) => n + g.Lifecycle[key], 0) : '—');
     const remount = tasks.filter((t) => t.Remount);
+    const gaps = groups.filter(g => g.State === 'Quarantined' || g.Errors?.length ||
+      (g.Lifecycle && g.Lifecycle.ready_mounts !== g.Lifecycle.released_mounts));
+    const status = g => g.Lifecycle ? g.Lifecycle.ready_mounts + ' / ' + g.Lifecycle.released_mounts : '—';
+    const batches = table(
+      ['运行', '批次 / 会话', '状态', '就绪 / 回收', '准备', '关闭'],
+      groups.map(g => [
+        review?.Full && !team ? mono(short(g.r.S.run_id)) : link(review?.Full ? matrixURL(g.r.S.run_id) :
+          url('overview', {scope:scopeKey(g.r)}), 'caseid', short(g.r.S.run_id)),
+        div('', mono(groupName(g.ID)), note(short(g.Session))),
+        [g.State, (g.Errors || []).map(error => note(error))],
+        status(g), duration(g.Prepare), duration(g.Close),
+      ]));
+    function locate(g) {
+      const row = batches.querySelectorAll('tbody tr')[groups.indexOf(g)];
+      row.tabIndex = -1;
+      row.focus({preventScroll:true});
+      row.scrollIntoView({block:'center'});
+    }
+    const alert = gaps.length ? div('panel lifecycle-gaps',
+      heading('需核查的批次 ' + gaps.length + ' · 就绪与回收差额 ' +
+        (measured.length ? sum('ready_mounts') - sum('released_mounts') : '未知')),
+      gaps.map(g => div('line', badge(g.State === 'Quarantined' ? 'ERROR' : 'REVIEW'),
+        mono(short(g.r.S.run_id)),span('',groupName(g.ID)),el('b','',status(g)),button('定位批次',()=>locate(g)))),
+      gaps.some(g => g.State === 'Quarantined') ? note('原始批次曾隔离。' +
+        (review?.RecoveredAt ? date(review.RecoveredAt) + ' 核验环境锁已恢复。' : '本报告未记录锁恢复时间。') +
+        '进程退出状态需独立核验，历史差额不能说明当前仍有残留。') : null) : null;
     return [
       title(
         '客户端生命周期',
@@ -2366,6 +3246,7 @@
         ['重启周期', groups.reduce((n, g) => n + g.Restarts, 0), '按批次记录', 'lifecycle'],
         ['重挂证据', remount.length, '有挂载前后记录的执行项', 'cases'],
       ]),
+      alert,
       remount.length
         ? panel(
             '重挂对照',
@@ -2378,20 +3259,7 @@
             ),
           )
         : null,
-      panel(
-        '批次记录',
-        table(
-          ['运行', '批次 / 会话', '状态', '就绪 / 回收', '准备', '关闭'],
-          groups.map((g) => [
-            link(url('overview', { scope: scopeKey(g.r) }), 'caseid', short(g.r.S.run_id)),
-            div('', mono(groupName(g.ID)), note(short(g.Session))),
-            [g.State, (g.Errors || []).map(note)],
-            g.Lifecycle ? g.Lifecycle.ready_mounts + ' / ' + g.Lifecycle.released_mounts : '—',
-            duration(g.Prepare),
-            duration(g.Close),
-          ]),
-        ),
-      ),
+      panel('批次记录',batches),
     ];
   }
   function timeline() {
@@ -2444,6 +3312,172 @@
     ];
   }
 
+  // Execution summaries own the verdict. A raw batch can fill a gap in the
+  // index, but can never turn an unfinished regression into a pass.
+  function mergeCatalog(entries) {
+    const index = new Map(entries.map(e => [e.ID, e]));
+    const known = new Map();
+    for (const e of entries) {
+      e.Targets ||= [];
+      e.Batches ||= [];
+      for (const b of e.Batches) known.set(b.ID, b);
+    }
+    for (const r of historyData.runs || []) {
+      const source = runMap.get(r.run_id);
+      const keywords = [r.run_name, r.environment, r.revision, r.branch, r.problem_tasks, versions(source),
+        (source?.S.issue_matches || []).map(x => x.issue)].join(' ');
+      const seen = known.get(r.run_id);
+      if (seen) {
+        seen.URL ||= r.url;
+        seen.keywords = keywords;
+        continue;
+      }
+      const id = r.execution_id || r.run_id;
+      if (!index.has(id)) index.set(id, {
+        ID: id, Name: r.run_label || r.suite || r.run_name, Kind: '历史批次',
+        Started: date(r.started_at), Millis: Date.parse(r.finished_at) - Date.parse(r.started_at),
+        Verdict: r.batch_count > 1 ? 'UNFINISHED' : r.verdict,
+        Duration: duration(Date.parse(r.finished_at) - Date.parse(r.started_at)),
+        Passed: 0, Total: 0, Targets: [], Batches: [], legacy: true,
+      });
+      const e = index.get(id);
+      if (e.legacy) {
+        e.Targets = unique([...e.Targets, r.environment]);
+        e.Passed += r.passed;
+        e.Total += r.tasks;
+        if (e.Batches.length) {
+          e.Verdict = 'UNFINISHED';
+          e.Duration = '—';
+          e.Millis = 0;
+          if (date(r.started_at) < e.Started) e.Started = date(r.started_at);
+        }
+      }
+      e.Batches.push({ID: r.run_id, Suite: r.suite, Environment: r.environment,
+        Attempt: r.attempt_kind, Verdict: r.verdict, URL: r.url, keywords});
+    }
+    return [...index.values()].sort((a, b) => b.Started.localeCompare(a.Started));
+  }
+
+  function executionLine(e) {
+    const details = '/view/executions/' + e.ID;
+    const full = reviews.find(v => v.Full && v.Name === e.ID);
+    const single = e.Batches.length === 1 && e.Batches[0].URL;
+    const label = e.Name || e.Kind || short(e.ID);
+    const task = div('catalog-task', single || !e.legacy ? link(full ? url('overview', {scope: reviewKey(full)}) : single || details, 'more', label) : label,
+      div('line', mono(short(e.ID)), muted(full ? '全量回归' : e.Kind), (full || single) && !e.legacy ? link(details, 'more', '执行摘要') : null));
+    if (full) {
+      const baseline = priorRounds(full)[0];
+      if (baseline) {
+        const {counts} = compareRounds(full, baseline);
+        task.append(link(url('compare', {scope: reviewKey(full)}), 'more round-link',
+          '新增失败 ' + counts.new + ' · 恢复 ' + counts.recovered + ' · 持续失败 ' + counts.persistent, icon('arrow')));
+      } else task.append(muted('暂无历史对比基线'));
+    }
+    if (e.Batches.length > 1 || (e.Batches.length && !single)) {
+      const children = e.Batches.map(b => div('catalog-child', badge(b.Verdict, true),
+        b.URL ? link(b.URL, 'caseid', short(b.ID)) : mono(short(b.ID)),
+        muted([b.Environment, b.Suite, b.Attempt, !b.URL && (b.Unavailable || '无在线证据')].filter(Boolean).join(' · '))));
+      task.append(el('details', '', el('summary', '', full ? group(full.Tasks, t => t.Batch).size + ' 个计划批次 · ' + e.Batches.length + ' 份运行记录' : e.Batches.length + ' 个批次'), children));
+    }
+    return [e.Started, task, e.Targets.map(environmentLabel).join(' / ') || '—', badge(e.Verdict, true),
+      full?.Gate?.Verified ? div('', '必测 ' + full.Gate.Passed + ' / ' + full.Gate.Required,
+        div('muted','计划 ' + full.Tasks.length + ' 项')) : e.Passed + ' / ' + e.Total, e.Duration];
+  }
+
+  function executionTrend(rows, params) {
+    const days = group(rows, e => e.Started.slice(0, 10));
+    const totals = items => items.filter(e => e.Verdict === 'PASS').length;
+    const max = Math.max(1, ...Array.from(days.values(), v => v.length));
+    const daily = Array.from(days, ([day, items]) => {
+      const pass = totals(items), fail = items.filter(e => e.Verdict === 'FAIL').length;
+      const bar = div('catalog-bar');
+      for (const [count, status] of [[pass,'PASS'],[fail,'FAIL'],[items.length-pass-fail,'BLOCKED']]) {
+        const part = span('');
+        part.style.width = 100 * count / max + '%';
+        part.style.background = color(status);
+        bar.append(part);
+      }
+      const elapsed = items.map(e => e.Millis).filter(ms => ms > 0);
+      const mean = elapsed.length ? duration(elapsed.reduce((a,b) => a+b,0) / elapsed.length) : '—';
+      return [day.length === 10 ? link(url('executions', {...params, from:day, to:day}), 'more', day) : day,
+        bar, items.length, pass, fail, items.length-pass-fail, pct(pass,items.length), mean];
+    });
+    return panel('每日执行 · ' + rows.length + ' 次 · 整次执行成功率 ' + (rows.length ? pct(totals(rows),rows.length) : '—'),
+      table(['开始日期','执行分布','执行数','通过','失败','其他','执行成功率','平均耗时'],daily));
+  }
+
+  function catalog(main, entries, trend) {
+    const all = mergeCatalog(entries);
+    // Older rows may use the display name. Normalize both URL and row values.
+    const ids = new Map();
+    for (const e of entries) e.TargetIDs?.forEach((id,i) => {
+      const name = e.Targets[i];
+      if (name && name !== id) { aliases.set(id,name); ids.set(name,id); }
+    });
+    const canonical = name => aliases.has(name) ? name : ids.get(name) || name;
+    for (const e of all) e.Targets = unique((e.TargetIDs || e.Targets).map(canonical));
+    let page = Math.max(1, Number.parseInt(state.p,10) || 1);
+    const result = div('');
+    const reset = () => { page = 1; update(); };
+    const query = search('任务、环境、执行或批次编号', reset);
+    const input = query.querySelector('input');
+    input.value = state.q || '';
+    const choice = (name, items, value) => select(name, [['',name], ...unique(items).sort().map(v => [v,v])],value,reset);
+    const envOptions = unique([...all.flatMap(e => e.Targets),canonical(state.env)]).sort();
+    const env = select('全部环境', [['','全部环境'],...envOptions.map(id => [id,environmentLabel(id)])],
+      canonical(state.env) || '',reset);
+    // A verdict filter would condition the denominator on the result itself.
+    const verdict = trend ? null : choice('全部结果', all.map(e => e.Verdict), state.verdict);
+    function calendar(label, value) {
+      const field = el('input','btn');
+      field.type = 'date';
+      field.setAttribute('aria-label', label);
+      field.value = value || '';
+      field.onchange = reset;
+      return field;
+    }
+    const from = calendar('起始日期',state.from), to = calendar('结束日期',state.to);
+    const jump = link('', 'btn', trend ? '查看执行记录' : '查看历史趋势');
+    main.append(title(trend ? '历史趋势' : '执行记录',
+      trend ? '按北京时间开始日期统计，每个执行编号计一次。通过率为通过次数占全部执行的比例，错误、取消和未完成计入其他。点击日期查看明细。' :
+      '按开始时间倒序排列（北京时间）。展开批次查看原始报告，执行摘要保留资源回收和启动失败信息。', jump),
+      div('filters', query, env, verdict, from, muted('至'), to, button('重置', () => {
+        input.value = env.value = from.value = to.value = '';
+        if (verdict) verdict.value = '';
+        reset();
+      })), result);
+    function update() {
+      const q = input.value.trim().toLowerCase();
+      const rows = all.filter(e => {
+        const day = e.Started.slice(0,10);
+        return (!env.value || e.Targets.includes(env.value)) && (!verdict?.value || e.Verdict === verdict.value)
+          && (!from.value || day >= from.value) && (!to.value || day <= to.value)
+          && (!q || [e.ID,e.Name,e.Kind,...e.Targets.map(environmentLabel),...e.Batches.flatMap(b => [b.ID,b.Environment,b.Suite,b.keywords])]
+            .join(' ').toLowerCase().includes(q));
+      });
+      const params = {q,env:env.value,verdict:verdict?.value,from:from.value,to:to.value};
+      const other = trend ? 'executions' : 'trends';
+      jump.href = url(other, {...params, verdict:''});
+      root.querySelector('.nav[data-page="' + other + '"]').href = jump.href;
+      const last = Math.max(1, Math.ceil(rows.length / 50));
+      page = Math.min(page,last);
+      window.history.replaceState(null,'',url(state.page,{...params,p:page>1?page:''}));
+      if (trend) {
+        result.replaceChildren(executionTrend(rows,params));
+        return;
+      }
+      const back = button('上一页', () => {page--;update();});
+      const next = button('下一页', () => {page++;update();});
+      back.disabled = page === 1;
+      next.disabled = page === last;
+      result.replaceChildren(panel(rows.length + ' 条执行',
+        table(['开始时间','任务 / 执行编号','环境','结果','通过 / 总项','耗时'],
+          rows.slice((page-1)*50,page*50).map(executionLine)),
+        div('line',back,muted(page+' / '+last),next)));
+    }
+    update();
+  }
+
   function trends() {
     const h = historyData;
     const max = Math.max(1, ...h.by_day.map((d) => d.runs));
@@ -2470,7 +3504,7 @@
     });
     const failed = h.failures || [];
     return [
-      title('历史趋势', '按 UTC 自然日统计完整选择的原始运行。局部调试、失败复测和复核汇总不计入。'),
+      title(team ? '整套运行与版本' : '历史趋势', (team ? '仅统计 output 目录中的批次。' : '') + '按 UTC 自然日统计完整选择的原始运行。局部调试、失败复测和复核汇总不计入。'),
       cards([
         ['近 7 天整套通过', h.last_7_days.passed + ' 次', h.last_7_days.runs + ' 次运行', 'check'],
         ['近 30 天整套通过', h.last_30_days.passed + ' 次', h.last_30_days.runs + ' 次运行', 'trends'],
@@ -2680,12 +3714,32 @@
     const request = ++generation;
     document.body.classList.add('interactive');
     state = readRoute();
+    if (team && historyData && state.page === 'history') {
+      state.page = 'executions';
+      window.history.replaceState(null, '', '#executions' + location.hash.slice(8));
+    }
     selected = state.scope || defaultScope();
     scope();
     const main = frame();
     original.hidden = true;
     window.scrollTo(0, 0);
     if (historyData?.warnings?.length) main.append(callout(historyData.warnings.map((v) => div('', v))));
+    if (team && historyData && ['executions', 'trends'].includes(state.page)) {
+      const loading = div('info', '正在加载执行记录…');
+      main.append(loading);
+      try {
+        const response = await fetch('/view/catalog.json', {cache: 'no-store'});
+        if (!response.ok) throw Error('catalog');
+        const entries = await response.json();
+        if (request !== generation) return;
+        loading.remove();
+        catalog(main, entries, state.page === 'trends');
+      } catch (err) {
+        console.error(err);
+        loading.replaceChildren('执行索引加载失败。', button('重新加载', render));
+      }
+      return;
+    }
     if (state.page === 'raw') {
       main.parentNode.classList.add('raw');
       main.append(link(url('overview'), 'btn', '返回总览'));
@@ -2699,15 +3753,22 @@
     }
     const active = root.querySelector('.nav.active');
     if (active && window.innerWidth <= 1000) active.parentNode.scrollLeft = Math.max(0, active.offsetLeft - 100);
-    if (!run && !review && !['history', 'trends'].includes(state.page)) {
+    if (!run && !review && !['history', 'trends', 'baseline'].includes(state.page)) {
       main.append(
         empty(selected ? '该执行不在当前索引中，可能已归档。' : '尚未生成执行报告。'),
         link(url(historyData ? 'history' : 'overview'), 'btn', '返回报告中心'),
       );
       return;
     }
+    if (state.track && review?.Full && state.page==='suites')
+      main.append(link(url('followups',{source:state.track,filter:state.trackFilter,q:state.trackQuery}),'btn','返回异常闭环'));
+    else if (state.fromRound && ['suites','cases','failures'].includes(state.page)) main.append(comparisonOrigin());
+    else if (review && state.base && !['overview','compare','followups'].includes(state.page))
+      main.append(roundSummary());
     const views = {
       overview,
+      ...(review && datedReview(review) ? {compare: roundComparison} : {}),
+      ...(review?.Full ? {followups} : {}),
       suites: explorer,
       cases: explorer,
       failures: () => explorer(true),
@@ -2717,7 +3778,7 @@
       lifecycle,
       timeline,
       faults,
-      ...(historyData ? { history: records, trends } : {}),
+      ...(historyData ? { history: records, trends, baseline: trends } : {}),
     };
     const scopeRuns = state.page === 'environment' ? reportSources() : activeRuns;
     if (review && !scopeRuns.length && ['environment', 'lifecycle'].includes(state.page)) {
@@ -2728,13 +3789,18 @@
       main.append(empty('找不到此页面'));
       return;
     }
-    if (!['overview', 'history', 'trends'].includes(state.page)) {
+    if (!['overview', 'compare', 'followups', 'history', 'trends', 'baseline'].includes(state.page)) {
       const needed = scopeRuns.filter((r) => r.DetailURL);
       if (needed.length) {
         const message = div('info', '正在加载所选运行的证据…');
         main.append(message);
         try {
-          await Promise.all(needed.map(hydrate));
+          if (review?.Full) {
+            const results = await Promise.allSettled(needed.map(hydrate));
+            const unavailable = results.filter(x => x.status === 'rejected').length;
+            if (request === generation && unavailable)
+              main.append(callout(unavailable + ' 份批次证据加载失败，保留汇总判定。', button('重新加载', render)));
+          } else await Promise.all(needed.map(hydrate));
         } catch {
           if (request === generation)
             message.replaceChildren(
@@ -2759,6 +3825,12 @@
       root.replaceChildren();
       console.error('无法加载交互报告', e);
     }
+  }
+  if (data.ExecutionDetail) {
+    state = {page: 'executions'};
+    tasks = [];
+    frame();
+    return;
   }
   window.addEventListener('hashchange', render);
   render();

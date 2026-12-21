@@ -20,7 +20,10 @@ type groupCandidate struct {
 	Exclusive        bool
 	ExclusiveReasons []string
 }
-type groupTask struct{ Candidates []groupCandidate }
+type groupTask struct {
+	Candidates []groupCandidate
+	Suite      string
+}
 type groupOutcome struct {
 	Started                                  bool
 	Candidate                                groupCandidate
@@ -52,7 +55,24 @@ func dispatchOrder(tasks []groupTask, jobs int) []int {
 			candidates := tasks[index].Candidates
 			return len(candidates) > 0 && slices.Contains(candidates[0].Spec.Cases, "data.generation_invalidation_matrix")
 		}
-		sort.SliceStable(segment, func(a, b int) bool { return long(segment[a]) && !long(segment[b]) })
+		// Interleave independent suites, preserving source order within
+		// a suite. Never move work past an exclusive group.
+		seen := map[string]int{}
+		rank := map[int]int{}
+		for _, index := range segment {
+			suite := tasks[index].Suite
+			if suite != "" {
+				rank[index] = seen[suite]
+				seen[suite]++
+			}
+		}
+		sort.SliceStable(segment, func(a, b int) bool {
+			x, y := segment[a], segment[b]
+			if long(x) != long(y) {
+				return long(x)
+			}
+			return rank[x] < rank[y]
+		})
 		begin = i + 1
 	}
 	return order

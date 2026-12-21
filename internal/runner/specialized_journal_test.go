@@ -28,7 +28,7 @@ func TestSpecializedRunnerSetupFailureRecordsUndispatchedSteps(t *testing.T) {
 			case "mount_subdir.bidirectional_visibility":
 				result, _, _ = runSubdirCase(ctx, "/missing/helper", group, nil, environment.ClientSpec{}, environment.ClientSpec{}, environment.Resource{}, spec.OutputDir, spec.RunID, spec.InstanceID, time.Second, tc, 1)
 			case "data.remount_persistence":
-				result, _, _ = runRemountCase(ctx, "/missing/helper", executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, tc, 1, time.Second, "", nil, false)
+				result, _, _ = runRemountCase(ctx, "/missing/helper", executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, tc, 1, time.Second, "", nil, false, time.Second)
 			}
 			if result.Status != report.Error {
 				t.Fatalf("setup failure status %s", result.Status)

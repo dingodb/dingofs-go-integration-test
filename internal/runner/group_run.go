@@ -213,8 +213,15 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 	}
 	clientSafe := true
 	if joint {
-		controller, cacheErr := engine.prepareJointCache(ctx, g, o, output, runID)
-		defer func() { finishJointCache(controller, g, o, clientSafe, &group, &r) }()
+		lease, _ := ctx.Value(dedicatedLeaseKey{}).(*dedicatedLease)
+		controller, cacheErr := lease.prepare(ctx, engine, g, o, output, runID)
+		defer func() {
+			if lease != nil {
+				lease.releaseClient(clientSafe, group, r)
+				return
+			}
+			finishJointCache(controller, g, o, clientSafe, &group, &r)
+		}()
 		if cacheErr != nil {
 			group.State = "Blocked"
 			group.Errors = append(group.Errors, cacheErr.Error())
@@ -403,8 +410,14 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 					return caseOutcome{Result: c}
 				}
 			}
+			if o.ClientNotify != nil && g.Mode == "managed" && len(g.Clients) > 0 {
+				o.ClientNotify(fmt.Sprintf("用例 %s  session=%s  instance=%s", task.Case.ID, g.SessionID, task.InstanceID))
+			}
+			windowStart := time.Now().UTC()
 			outcome := executeGroupCase(caseCtx, task, cfg, g, byRole, o, output, r.RunID, cfg.Seed, session)
 			afterLifecycleCase(task, &outcome, byRole, session)
+			outcome.Result.ClientWindowStart = windowStart
+			outcome.Result.ClientWindowEnd = time.Now().UTC()
 			if tracker != nil && (outcome.SafetyErr != nil || outcome.CleanupErr != nil) {
 				tracker.unsafe(g.ID)
 			} else if changing {

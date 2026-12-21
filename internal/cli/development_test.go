@@ -23,11 +23,12 @@ func TestDevelopmentCombinedPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The private projection must work before ordinary work_root validation.
-	raw := bytes.Replace(source, []byte("      work_root: /home/dingofs/dingofs-test/work\n"), nil, 1)
+	raw := bytes.Replace(source, []byte("      paths:\n        work_root: /home/dingofs/dingofs-test/work\n"), nil, 1)
 	if bytes.Equal(raw, source) {
 		t.Fatal("missing fixture work root")
 	}
 	path := filepath.Join(t.TempDir(), "inventory.yaml")
+	copyStorageCatalog(t, devInventory, path)
 	if err := os.WriteFile(path, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -168,6 +169,8 @@ func TestDevelopmentRunCarriesOverrides(t *testing.T) {
 // Exercise the complete business preflight and SSH upload protocol locally.
 // The execution callback never starts a filesystem or a real DingoFS process.
 func TestDevelopmentPublishesOnlySelectedBuildsAfterPreflight(t *testing.T) {
+	// The fake ssh command expects key authentication. Never use controller credentials.
+	t.Setenv("DINGOFS_CREDENTIALS_DIR", t.TempDir())
 	t.Chdir("../..")
 	dir := t.TempDir()
 	ssh := filepath.Join(dir, "ssh")

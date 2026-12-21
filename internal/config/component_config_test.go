@@ -14,10 +14,10 @@ func TestCluster40ManagedBaseConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := doc.Environment.ClientBaseConfig; got != "/home/dingofs/dingofs-test/config/client-base.conf" {
+	if got := doc.Environment.ClientBaseConfig; got != "templates/client.conf" {
 		t.Errorf("base_config = %q", got)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "40-dingostore", "client-base.conf"))
+	data, err := os.ReadFile(filepath.Join(dir, "templates", "client.conf"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,5 +228,146 @@ func TestCacheEndpointOverridesValidation(t *testing.T) {
 	nodes["slot"] = slot
 	if _, err = validateCachePools(nodes, pools); err == nil {
 		t.Fatal("accepted group identity override")
+	}
+}
+
+func TestBuiltinInventoryLayers(t *testing.T) {
+	data, err := os.ReadFile("../../configs/environments/40-dingostore.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := strings.Replace(string(data), "        conf: {}\n", "        base_config_overrides: {log_v: 2}\n", 1)
+	doc, _, err := decodeEnvironment(strings.NewReader(raw), shared40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.CacheNodes) == 0 {
+		t.Fatal("missing nodes")
+	}
+	for id, n := range doc.CacheNodes {
+		if n.BaseConfig != "templates/remote-cache.conf" || n.Overrides["log_v"].Literal != "2" {
+			t.Fatalf("missing settings for %s", id)
+		}
+	}
+	for _, bad := range []string{"builtin:missing", "builtin:../main", "builtin:"} {
+		if validBase("client", bad) || validBase("cache", bad) {
+			t.Fatal(bad)
+		}
+	}
+}
+
+func TestTemplateReferences(t *testing.T) {
+	for _, component := range []string{"client", "cache"} {
+		path := "templates/" + component + ".conf"
+		if component == "cache" {
+			path = "templates/remote-cache.conf"
+		}
+		current, err := configfile.BuiltinBase(component, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if component == "cache" {
+			old, err := configfile.BuiltinBase(component, "templates/cache.conf")
+			if err != nil || string(old) != string(current) {
+				t.Fatal("legacy cache.conf mismatch", err)
+			}
+		}
+		legacy, err := configfile.BuiltinBase(component, "builtin:main")
+		if err != nil || string(current) != string(legacy) {
+			t.Fatalf("%s legacy template mismatch: %v", component, err)
+		}
+		for _, bad := range []string{"templates/../client.conf", "templates/" + component + "-missing.conf", "templates/templates.go", "./" + path} {
+			if validBase(component, bad) {
+				t.Fatalf("accepted %s", bad)
+			}
+		}
+	}
+	if validBase("client", "templates/remote-cache.conf") || validBase("cache", "templates/client.conf") {
+		t.Fatal("accepted wrong component template")
+	}
+}
+
+func TestComponentPathsAndOverrides(t *testing.T) {
+	path := modifiedInventory(t, shared40, map[string]any{
+		"managed.conf":                map[string]any{"cache_size_mb": 1024, "free_space_ratio": 0.2},
+		"managed.paths.log_root":      "/logs/client",
+		"managed.overrides":           map[string]any{"node40": map[string]any{"paths": map[string]string{"cache_root": "/data/client"}, "conf": map[string]int{"cache_size_mb": 512}}},
+		"remote_cache.isolated.paths": map[string]string{"cache_root": "/data/remote"},
+		"remote_cache.isolated.conf":  map[string]int{"log_v": 3},
+	})
+	for _, tc := range []struct{ host, value string }{{"node40", "512"}, {"node41", "1024"}} {
+		p, err := PreviewConfig(path, PreviewOptions{Component: "client", Host: tc.host})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p["cache_size_mb"].Value != tc.value || p["free_space_ratio"].Value != "0.2" || !strings.HasPrefix(p["log_dir"].Value, "/logs/client/") || strings.HasPrefix(p["cache_dir"].Value, "/data/client/") != (tc.host == "node40") {
+			t.Fatal(p)
+		}
+	}
+	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/filesystem/management.yaml", "", "integration", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := cfg.Groups[0].Clients[0]; c.Paths.CacheRoot != "/data/client" || c.Overrides["cache_size_mb"].Literal != "512" {
+		t.Fatal("lost managed overrides")
+	}
+	data, _, _, err := ProjectWorker(path, "node40", WorkerResources{Clients: []string{"client1"}, Pools: []string{"capacity-tests"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _, err := decodeEnvironment(strings.NewReader(string(data)), "worker.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := f.Clients["client1"]
+	n := f.CacheNodes["capacity-tests-slot1"]
+	if c.Paths.CacheRoot != "/data/client" || c.Overrides["cache_size_mb"].Literal != "512" || n.Paths.CacheRoot != "/data/remote" || n.Overrides["log_v"].Literal != "3" {
+		t.Fatal("worker paths or flags lost")
+	}
+}
+func TestComponentRejectsUnsafeSettings(t *testing.T) {
+	for k, v := range map[string]any{
+		"managed.base_config_overrides": map[string]int{"log_v": 3},
+		"managed.conf":                  map[string]string{"cache_dir": "/tmp"},
+		"managed.overrides":             map[string]any{"node40-sunjj": map[string]any{}},
+		"managed.paths.mount_root":      "/home/dingofs/mount_dingofs/test",
+		"managed.paths.cache_root":      "/home/dingofs/dingofs-test/work/data",
+		"managed.paths.log_root":        "../logs",
+		"remote_cache.isolated.paths":   map[string]string{"mount_root": "/tmp/mnt"},
+		"remote_cache.isolated.conf":    map[string]int{"listen_port": 1234},
+	} {
+		if err := ValidateInventory(modifiedInventory(t, shared40, map[string]any{k: v})); err == nil {
+			t.Errorf("accepted %s", k)
+		}
+	}
+}
+func TestComponentPreviewRedaction(t *testing.T) {
+	path := modifiedInventory(t, shared40, map[string]any{"managed.conf": map[string]any{"api_token": "fake-private", "log_v": map[string]string{"from_env": "NO_VALUE_NEEDED"}}})
+	p, err := PreviewConfig(path, PreviewOptions{Component: "client"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p["api_token"].Value != "[REDACTED]" || p["log_v"].Value != "[REDACTED]" {
+		t.Fatal("unredacted")
+	}
+	if _, _, _, err := ProjectWorker(path, "node40", WorkerResources{Clients: []string{"client1"}}); err == nil {
+		t.Fatal("forwarded confidential flags")
+	}
+}
+
+func TestComponentProfilePreview(t *testing.T) {
+	p, err := PreviewConfig(shared40, PreviewOptions{Component: "client", Profile: "no-cache"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p["cache_store"].Value != "none" || p["cache_store"].Source != "profile.no-cache" || p["cache_size_mb"].Value != "102400" || p["cache_size_mb"].Source != "templates/client.conf" {
+		t.Fatal(p)
+	}
+	data, err := os.ReadFile(shared40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = decodeEnvironment(strings.NewReader(strings.Replace(string(data), "version: 4", "version: 5", 1)), shared40); err != nil {
+		t.Fatal(err)
 	}
 }

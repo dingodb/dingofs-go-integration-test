@@ -11,7 +11,7 @@ import (
 func collectAttachedClientConfigs(ctx context.Context, helper string, g environment.GroupSpec) []report.ClientConfigEvidence {
 	result := make([]report.ClientConfigEvidence, 0, len(g.Clients))
 	for _, client := range g.Clients {
-		evidence := report.ClientConfigEvidence{GroupID: g.ID, SlotID: g.SlotID, Role: client.Role, Host: client.Host, Status: "unknown"}
+		evidence := report.ClientConfigEvidence{Mount: client.Mount, SessionID: g.SessionID, GroupID: g.ID, SlotID: g.SlotID, Role: client.Role, Host: client.Host, Status: "unknown"}
 		if client.ConfigFile == "" {
 			evidence.Reason = "config_file is not declared"
 			result = append(result, evidence)

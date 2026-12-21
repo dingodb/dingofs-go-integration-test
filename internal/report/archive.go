@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"dingofs-test/internal/configfile"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -22,12 +23,32 @@ type ArchivedFile struct {
 
 var confidential = regexp.MustCompile(`(?i)password|passwd|secret|credential|token|authorization|cookie|access[_-]?key|s3[._-](ak|sk)\b|api[_-]?key|private[_-]?key|ssh[_-]?key|base_config_overrides|^adapter$|^env$|://|-----BEGIN`)
 
+// Only explicitly public numeric and logging values can cross a worker boundary.
+func publicTuningMap(value any) bool {
+	flags, ok := value.(map[string]any)
+	if !ok {
+		return false
+	}
+	for key, v := range flags {
+		if !configfile.PublicTuning(key, fmt.Sprint(v)) {
+			return false
+		}
+	}
+	return true
+}
+
 // YAML is parsed a second time from the exact bytes that were validated,
 // never reopened via a path. Drop comments, aliases and arbitrary commands.
 func scrub(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
 		for k, child := range x {
+			if k == "conf" || k == "base_config_overrides" {
+				if !publicTuningMap(child) {
+					x[k] = "[REDACTED]"
+				}
+				continue
+			}
 			if confidential.MatchString(k) {
 				x[k] = "[REDACTED]"
 			} else {
@@ -37,7 +58,7 @@ func scrub(v any) any {
 	case map[any]any:
 		// Numeric map keys are permitted in some topology declarations.
 		for k, child := range x {
-			if confidential.MatchString(fmt.Sprint(k)) {
+			if k == "conf" || confidential.MatchString(fmt.Sprint(k)) {
 				x[k] = "[REDACTED]"
 			} else {
 				x[k] = scrub(child)

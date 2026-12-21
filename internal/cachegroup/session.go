@@ -134,7 +134,7 @@ func sessionResources(o SessionOptions, id string) []NodeResource {
 		layout := o.DiskLayout
 		layout.Directories = append([]DiskDirectory(nil), o.DiskLayout.Directories...)
 		for j := range layout.Directories {
-			layout.Directories[j].Path = filepath.Join(dir, "data-"+strconv.Itoa(j))
+			layout.Directories[j].Path = filepath.Join(node.Paths.Root(node.WorkRoot, "cache"), id, role, "data-"+strconv.Itoa(j))
 		}
 		out = append(out, NodeResource{OverrideFlags: o.Pool.OverrideFlags[node.ID], Role: role, MemberID: memberUUID(id, role), SessionID: id, GroupName: o.Pool.GroupPrefix + "-" + id, Node: node, Directory: dir, ConfigPath: filepath.Join(dir, "cache.conf"), Endpoint: net.JoinHostPort(node.ListenIP, strconv.Itoa(node.ListenPort)), DiskLayout: layout})
 	}
@@ -165,7 +165,7 @@ func PlanSession(ctx context.Context, o SessionOptions) error {
 		seen[root] = true
 	}
 	// MDS access is required even when the test begins with an empty group.
-	_, e := Query(ctx, Spec{Name: o.Pool.GroupPrefix + "-PLAN-ONLY", DingoBinary: o.Pool.DingoBinary}, strings.Join(o.MDS, ","), true)
+	_, e := queryOwned(ctx, Spec{Name: o.Pool.GroupPrefix + "-PLAN-ONLY", DingoBinary: o.Pool.DingoBinary, QueryEndpoint: o.Pool.QueryEndpoint}, strings.Join(o.MDS, ","), true)
 	return e
 }
 func NewSession(ctx context.Context, o SessionOptions) (*Session, error) {
@@ -185,7 +185,7 @@ func NewSession(ctx context.Context, o SessionOptions) (*Session, error) {
 	if e != nil {
 		return nil, e
 	}
-	s := &Session{options: o, nodes: map[string]nodeConnection{}, query: Query, command: cacheCLI}
+	s := &Session{options: o, nodes: map[string]nodeConnection{}, query: queryOwned, command: cacheCLI}
 	s.evidence = SessionEvidence{SessionID: id, GroupName: o.Pool.GroupPrefix + "-" + id, Resources: sessionResources(o, id)}
 	directory := filepath.Join(o.OutputDir, "cache-sessions")
 	if e = privateDir(directory); e != nil {
@@ -331,7 +331,14 @@ func (s *Session) diskObservation(ctx context.Context, role, op, observation str
 		return NodeResource{}, ctx.Err()
 	}
 	got, callErr := c.call(ctx, nodeRequest{Version: cacheNodeVersion, Op: op, Resource: r, Timeout: timeout, Observation: observation})
-	if got.SessionID == r.SessionID {
+	if op == "disk_usage" && callErr == nil {
+		if got.SessionID != r.SessionID || got.GroupName != r.GroupName || got.MemberID != r.MemberID || got.StartToken != r.StartToken || got.Endpoint != r.Endpoint || got.DiskUsage == nil {
+			callErr = fmt.Errorf("missing or mismatched disk usage resource")
+		} else {
+			callErr = validateUsageOwner(r, *got.DiskUsage)
+		}
+	}
+	if got.SessionID == r.SessionID && (op != "disk_usage" || callErr == nil) {
 		s.evidence.Resources[i] = got
 	}
 	return got, errors.Join(callErr, s.record(role, op, "result", nil, callErr))
@@ -377,7 +384,7 @@ func (s *Session) processAction(ctx context.Context, role, op string) error {
 	return s.node(ctx, role, op)
 }
 func (s *Session) observe(ctx context.Context, global bool) (Snapshot, error) {
-	snap, e := s.query(ctx, Spec{Name: s.evidence.GroupName, DingoBinary: s.options.Pool.DingoBinary}, strings.Join(s.options.MDS, ","), global)
+	snap, e := s.query(ctx, Spec{Name: s.evidence.GroupName, DingoBinary: s.options.Pool.DingoBinary, QueryEndpoint: s.options.Pool.QueryEndpoint}, strings.Join(s.options.MDS, ","), global)
 	if e == nil {
 		for _, r := range s.evidence.Resources {
 			for _, m := range snap.Members {
@@ -413,10 +420,25 @@ func (s *Session) wait(ctx context.Context, want Expectation) (Snapshot, error) 
 	defer tick.Stop()
 	var last Snapshot
 	var lastErr error
+	retries := 0
 	for {
 		last, lastErr = s.observe(ctx, true)
 		if lastErr != nil {
-			return last, lastErr
+			// The read-only CLI has its own deadline. Never replay a mutation,
+			// retry malformed evidence, or reset the caller's state deadline.
+			if retries >= 2 || ctx.Err() != nil || !onlyDeadline(lastErr) {
+				return last, lastErr
+			}
+			if err := s.record("", "list", "retry", nil, lastErr); err != nil {
+				return last, errors.Join(lastErr, err)
+			}
+			retries++
+			select {
+			case <-ctx.Done():
+				return last, ctx.Err()
+			case <-time.After(time.Duration(retries) * 100 * time.Millisecond):
+			}
+			continue
 		}
 		if lastErr = CheckSnapshot(last, want); lastErr == nil {
 			return last, s.record("", "wait", "matched", &last, nil)
@@ -457,6 +479,13 @@ func (s *Session) member(ctx context.Context, r NodeResource) (*Member, error) {
 	return nil, nil
 }
 
+func onlyDeadline(err error) bool {
+	for errors.Unwrap(err) != nil {
+		err = errors.Unwrap(err)
+	}
+	return err == context.DeadlineExceeded
+}
+
 // The global list has a shorter deadline than teardown. Retry only this
 // read, never an unlock, leave or delete. A joined error can also report
 // a residual process or truncated evidence and must stop cleanup.
@@ -469,11 +498,7 @@ func (s *Session) cleanupMember(ctx context.Context, r NodeResource) (*Member, e
 		if err == nil || ctx.Err() != nil || attempt >= 4 {
 			return m, err
 		}
-		cause := err
-		for errors.Unwrap(cause) != nil {
-			cause = errors.Unwrap(cause)
-		}
-		if cause != context.DeadlineExceeded {
+		if !onlyDeadline(err) {
 			return nil, err
 		}
 		if saveErr := s.record(r.Role, "list", "retry", nil, err); saveErr != nil {
@@ -752,7 +777,7 @@ func RecoverSession(ctx context.Context, journalPath string) error {
 			return fmt.Errorf("cache recovery resource identity mismatch")
 		}
 	}
-	s := &Session{options: j.Options, evidence: j.Evidence, journal: journalPath, nodes: map[string]nodeConnection{}, query: Query, command: cacheCLI}
+	s := &Session{options: j.Options, evidence: j.Evidence, journal: journalPath, nodes: map[string]nodeConnection{}, query: queryOwned, command: cacheCLI}
 	var problem error
 	for i, r := range s.evidence.Resources {
 		c, e := openNode(ctx, r.Node)
@@ -796,4 +821,12 @@ func (s *Session) RetainForRecovery(reason string) error {
 	}
 	s.nodes = map[string]nodeConnection{}
 	return errors.Join(problem, s.save())
+}
+
+func (r NodeResource) runtimeBase(kind string) string {
+	root := r.Node.Paths.Root("", kind)
+	if root == "" {
+		return r.Directory
+	}
+	return filepath.Join(root, r.SessionID, r.Role)
 }

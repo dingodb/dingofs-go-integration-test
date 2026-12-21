@@ -81,6 +81,8 @@ def locked(fd):
 def check_locks(root):
     if root.resolve() == (REPO / "output").resolve():
         for env in sorted((REPO / "configs/environments").glob("*.yaml")):
+            if env.name == "storage.yaml":
+                continue
             result = subprocess.run([str(REPO / "bin/dingofs-test-runner"), "environment",
                                      "status", "--environment", str(env)], cwd=REPO,
                                     capture_output=True, timeout=180)

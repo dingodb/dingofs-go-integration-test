@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"strconv"
@@ -95,8 +96,36 @@ func (s *Session) DiskUsage(ctx context.Context, role string) (DiskUsageSnapshot
 	if err != nil {
 		return DiskUsageSnapshot{}, err
 	}
-	if r.DiskUsage == nil {
-		return DiskUsageSnapshot{}, fmt.Errorf("disk usage observation missing")
-	}
 	return *r.DiskUsage, nil
+}
+
+func validateUsageOwner(r NodeResource, u DiskUsageSnapshot) error {
+	host := r.Node.ListenIP
+	if host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	if u.SessionID == "" || u.SessionID != r.SessionID || u.MemberID == "" || u.MemberID != r.MemberID ||
+		u.StartToken == "" || u.StartToken != r.StartToken || u.GroupName == "" || u.GroupName != r.GroupName ||
+		u.Endpoint != net.JoinHostPort(host, strconv.Itoa(r.Node.ListenPort)) || u.CapturedAt.IsZero() ||
+		len(u.Bytes) != max(1, len(r.DiskLayout.Directories)) {
+		return fmt.Errorf("disk usage does not match leased member")
+	}
+	for i := 0; i < len(u.Bytes); i++ {
+		if _, ok := u.Bytes[i]; !ok {
+			return fmt.Errorf("missing usage index %d", i)
+		}
+	}
+	return nil
+}
+
+// Follows rejects stale, missing or foreign samples before comparing values.
+func (b DiskUsageSnapshot) Follows(a DiskUsageSnapshot) bool {
+	return a.SessionID != "" && a.MemberID != "" && a.StartToken != "" && a.GroupName != "" && a.Endpoint != "" &&
+		a.SessionID == b.SessionID && a.MemberID == b.MemberID && a.StartToken == b.StartToken &&
+		a.GroupName == b.GroupName && a.Endpoint == b.Endpoint && len(a.Bytes) > 0 && len(a.Bytes) == len(b.Bytes) &&
+		!a.CapturedAt.IsZero() && b.CapturedAt.After(a.CapturedAt)
+}
+
+func (b DiskUsageSnapshot) QuietSince(a DiskUsageSnapshot) bool {
+	return b.Follows(a) && maps.Equal(a.Bytes, b.Bytes)
 }

@@ -128,6 +128,28 @@ async function render(t, data, width = 1366) {
   return page;
 }
 
+test('history stays hidden while streaming and remains usable if the portal fails', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  // Pause before the embedded report data and portal script arrive.
+  const prefix = read('../history.html.tmpl').split('<header>')[0]
+    .replace('{{if .ExecutionIndex}}', '').replace('{{end}}', '');
+  await page.evaluate((html) => {
+    document.open();
+    document.write(html + '回归历史</main>');
+  }, prefix);
+  assert.equal(await page.title(), 'DingoFS · 报告中心');
+  assert.ok(await page.locator('#portal-status').isVisible());
+  for (const selector of ['#original', '#execution-list']) {
+    assert.equal(await page.locator(selector).count(), 1);
+    assert.equal(await page.locator(selector).isVisible(), false);
+  }
+  await page.evaluate(() => document.close());
+  await page.locator('#original').waitFor({ state: 'visible' });
+  assert.ok(await page.locator('#execution-list').isVisible());
+  assert.equal(await page.locator('#portal-status').isVisible(), false);
+});
+
 test('the four overview fields label a client-only build explicitly and use Beijing time', async (t) => {
   const view = structuredClone(single());
   const run = view.Runs[0];
@@ -864,4 +886,467 @@ test('module filter joins new task ownership with the embedded catalog for older
   await select.selectOption('quota-stat');
   assert.equal(await page.locator('.list .task').count(), 1);
   assert.deepEqual(await page.locator('.list .domain-name').allTextContents(), ['文件系统管理']);
+});
+
+test('case shows its client generations, actual cache and redacted snapshot', async (t) => {
+  const view = structuredClone(single());
+  const run = view.Runs[0];
+  run.Instances = [
+    { Role: 'unrelated', Host: 'other' },
+    { Role: 'client2', Host: 'test@node41', PID: 306051, Generation: 2, ReusedCache: true,
+      Config: '/new/client.conf', Cache: '/old/cache', Log: '/new/log', Console: '/new/log/console.log',
+      Mount: '/new/mount', Flags: { cache_dir: '/old/cache', private_option: '[REDACTED]' },
+      Sources: { cache_dir: 'runtime' } },
+  ];
+  for (const task of run.Tasks) task.ClientIndexes = [1];
+  const page = await render(t, view);
+  await page.locator('.nav[href^="#cases"]').click();
+  const section = page.locator('.client-instances').first();
+  await section.locator('summary').first().click();
+  assert.match(await section.innerText(), /复用缓存/);
+  assert.doesNotMatch(await section.innerText(), /unrelated/);
+  assert.equal(await section.locator('.client-path button').count(), 5);
+  assert.match(await section.innerText(), /\/old\/cache/);
+  await section.locator('summary').last().click();
+  assert.match(await section.locator('table').innerText(), /运行时/);
+  assert.match(await section.locator('table').innerText(), /\[REDACTED\]/);
+});
+
+test('completed queue matrix opens before older runs with separate item and scenario totals', async (t) => {
+  const page = await render(t, {
+    History: {runs: [{scope:'suite',run_id:'r',finished_at:'2026-12-18T20:00:00Z'}]},
+    Runs: single().Runs,
+    Reviews: [{Full:true, Native:false, Name:'matrix', PlanName:'integrated', Environment:'cluster40',
+      Start:'2026-12-19T00:11:07Z',End:'2026-12-19T02:35:42Z', MatrixVerdict:'ERROR', Executed:4,
+      Tasks:tasks, Scenarios:quality}],
+  });
+  assert.match(await page.locator('.overview-header').innerText(), /integrated.*未通过/s);
+  assert.match(await page.locator('.distribution').first().innerText(), /计划执行项 5 · 已执行 4/);
+  assert.match(await page.locator('.scenario-metrics').innerText(), /测试场景\s*4/);
+});
+
+function fullRound() {
+  const r = structuredClone(single().Runs[0]);
+  r.RulesChecked = false;
+  r.Tasks[1].Steps = [{ID: 'check', Description: '校验内容', Status: 'FAIL', Millis: 30}];
+  r.Tasks[1].Issue = {step: 'check', expected: 'current', actual: 'old'};
+  const items = tasks.map((v, i) => ({
+    ...v, Batch: i + 1, Run: i === 3 ? '' : 'r', Execution: i === 3 ? 'not-started' : 'started',
+    Disposition: i === 3 ? 'unsupported' : i === 4 ? 'observation' : 'required',
+  }));
+  items[1].Followups = [{Run: 'followup', Number: 1, Status: 'PASS', At: '2026-12-19T03:00:00Z'}];
+  return {History: {runs: []}, Reviews: [{
+    Full: true, Name: 'matrix', Matrix: '12345678', PlanName: 'full',
+    Start: '2026-12-19T00:11:07Z', End: '2026-12-19T02:35:42Z',
+    RecoveredAt: '2026-12-19T02:02:38Z', Resources: 'QUARANTINED',
+    MatrixVerdict: 'ERROR', TestVerdict: 'FAIL', Executed: 4,
+    Gate: {Verified: true, Archived: true, Required: 3, Passed: 2, Failed: 1, Inconclusive: 0, Other: 0, Observations: 1, Unsupported: 1},
+    MatrixRuns: [{ID:'r', Snapshot:r}], Tasks:items, Scenarios:quality,
+  }]};
+}
+
+test('historical matrix links required gaps to original steps and keeps later results separate', async (t) => {
+  const page = await render(t, fullRound());
+  const summary = await page.locator('.release-check').innerText();
+  assert.match(summary, /发布必测项通过 2 \/ 3/);
+  assert.match(summary, /历史冻结清单.*未执行正式发布验收/);
+  assert.match(summary, /曾隔离.*10:02:38/);
+  await page.getByText('1 项未达标').click();
+  await page.locator('.detail .steps').waitFor();
+  assert.equal(await page.locator('.list .task').count(), 1);
+  const detail = await page.locator('.detail').innerText();
+  assert.match(detail, /专项转通过.*全量原判.*失败/s);
+  assert.match(detail, /已执行/);
+  assert.match(detail, /校验内容/);
+  assert.match(detail, /缺少已知问题核对记录/);
+  assert.doesNotMatch(detail, /未匹配已知问题/);
+});
+
+test('matrix keeps summary and launch evidence if a detail packet is unavailable', async (t) => {
+  const data = fullRound();
+  const r = data.Reviews[0].MatrixRuns[0].Snapshot;
+  r.DetailURL = 'portal/' + 'a'.repeat(64) + '.json';
+  delete r.Tasks[1].Steps;
+  const page = await render(t, data);
+  await page.evaluate(() => { window.fetch = async () => ({ok:false}); });
+  await page.getByText('1 项未达标').click();
+  await page.getByText('步骤详情加载失败').waitFor();
+  assert.match(await page.locator('.detail').innerText(), /已执行/);
+  assert.equal(await page.locator('.list .task').count(), 1);
+});
+
+test('matrix quality uses unique scenes and drills into the matching configuration', async (t) => {
+  const data = fullRound();
+  const page = await render(t, data, 390);
+  const tables = page.locator('.quality-table');
+  assert.equal(await tables.count(), 2);
+  assert.match(await tables.last().innerText(), /33.33%/);
+  assert.equal(await page.locator('.matrix-metrics .metric').count(), 4);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await tables.last().locator('.FAIL').click();
+  await page.locator('.functional').waitFor();
+  const params = new URLSearchParams(page.url().split('?')[1]);
+  assert.equal(params.get('cacheMode'), '其他配置');
+  assert.equal(params.get('status'), 'FAIL');
+  await page.evaluate(() => { location.hash = 'coverage'; });
+  await page.locator('.config-matrix').waitFor();
+  assert.equal(await page.locator('.config-matrix tbody tr').count(), 3);
+  assert.equal(await page.locator('.matrix-variant').count(), 4);
+});
+
+test('priority and structured evidence keep the long original reason available', async (t) => {
+  const data = fullRound();
+  const issue = data.Reviews[0].MatrixRuns[0].Snapshot.Tasks[1].Issue;
+  issue.reason = 'input/output error (errno=5) ' + 'example '.repeat(60);
+  const page = await render(t, data);
+  assert.match(await page.locator('.risk-item').innerText(), /P0.*I\/O/s);
+  await page.locator('.risk-item').click();
+  const raw = page.locator('.raw-reason');
+  await raw.waitFor();
+  assert.equal(await raw.evaluate(e => e.open), false);
+  assert.match(await page.locator('.detail .callout').innerText(), /current.*old/s);
+  await raw.locator('summary').click();
+  assert.match(await raw.innerText(), /errno=5/);
+});
+
+test('team trends ignore stale verdict filters and retain time and environment filters', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  page.setDefaultTimeout(4500);
+  const entries = ['FAIL','PASS','PASS','ERROR'].map((Verdict,i) => ({
+    ID:String(i), Started:i === 3 ? '2026-12-17' : '2026-12-19', Targets:[i === 2 ? 'B' : 'A'], Verdict,
+  }));
+  await page.route('http://report.test/view/**', route => {
+    if (route.request().url().endsWith('catalog.json')) return route.fulfill({json:entries});
+    return route.fulfill({contentType:'text/html', body:
+      '<meta charset="utf-8"><div id="portal"></div><div id="original"></div><template id="portal-style"></template>' +
+      '<script id="portal-data" type="application/json">{"History":{"runs":[]}}</script>'});
+  });
+  await page.goto('http://report.test/view/#trends?verdict=PASS&env=A&from=2026-12-19');
+  await page.addScriptTag({content:read('app.js')});
+  await page.locator('.panelhead').first().waitFor();
+  assert.match(await page.locator('.panelhead').first().innerText(), /2 次.*50.00%/);
+  assert.doesNotMatch(page.url(), /verdict/);
+});
+
+function datedMatrix(name, day, results) {
+  const v = fullRound().Reviews[0];
+  v.Name = v.PlanName = name;
+  v.Environment = 'cluster40';
+  v.Start = new Date(Date.UTC(2026, 11, day)).toISOString();
+  v.End = new Date(Date.UTC(2026, 11, day, 1)).toISOString();
+  v.Tasks = results.map(([ID, Status, extra], i) => ({
+    Batch: i + 1, Source: 'client.yaml', Suite: 'io', Profile: 'disk', Group: 'g' + i,
+    ScenarioID: ID + '-scenario', ID, Status, Execution: 'started', Disposition: 'required',
+    Detail: Status === 'FAIL' ? name + ' check failed' : '', ...extra,
+  }));
+  v.MatrixRuns = [];
+  delete v.Scenarios;
+  return v;
+}
+
+test('round comparison chooses the latest completed peer and links both retained results', async (t) => {
+  const old = datedMatrix('old', 14, [['write','FAIL']]);
+  const prev = datedMatrix('prev', 15, [['write','PASS'],['read','FAIL'],['link','FAIL']]);
+  const current = datedMatrix('current', 18, [
+    ['link','FAIL',{Followups:[{Status:'PASS'}]}],['write','FAIL'],['read','PASS'],
+  ]);
+  const foreign = {...datedMatrix('other',17,[['write','FAIL']]), Environment:'cluster41'};
+  const overlap = {...datedMatrix('overlap',16,[['write','FAIL']]), End:'2026-12-18T00:30:00Z'};
+  const page = await render(t, {History:{runs:[]}, Reviews:[current,old,foreign,prev,overlap]});
+  const strip = page.locator('.round-summary');
+  assert.match(await strip.innerText(),/prev.*3 \/ 3 项可比/s);
+  for (const text of ['新增失败 1','本轮恢复 1','持续失败 1']) assert.ok((await strip.innerText()).includes(text));
+  await strip.getByText('新增失败 1').click();
+  await page.locator('.round-table').waitFor();
+  assert.equal(await page.locator('.round-task strong').innerText(),'write');
+  assert.equal(await page.getByLabel('选择对比基线').locator('option').count(),2);
+  await page.locator('.round-tabs .persistent').click();
+  await page.locator('.round-task strong').getByText('link',{exact:true}).waitFor();
+  const cells = page.locator('.round-side');
+  assert.match(await cells.first().textContent(), /prev check failed/);
+  assert.match(await cells.last().textContent(), /current check failed/);
+  await page.getByLabel('选择对比基线').selectOption('old');
+  await page.locator('.round-tabs .persistent').getByText('持续失败 1').waitFor();
+  await page.locator('.round-task strong').getByText('write',{exact:true}).waitFor();
+  await page.locator('.round-side').first().getByText('详情').click();
+  await page.locator('.task.chosen').waitFor();
+  assert.equal(await page.locator('.top select').inputValue(),'review:old');
+  assert.match(await page.locator('.task.chosen').innerText(), /write/);
+  await page.locator('.nav[data-page=overview]').click();
+  assert.match(await page.locator('.round-summary').innerText(),/没有同环境/);
+});
+
+test('round comparison keeps evidence gaps and selection changes out of recovery counts', async (t) => {
+  const prev = datedMatrix('prev',15,[
+    ['x','FAIL'],['y','FAIL'],['z','FAIL'],['a','FAIL'],['b','INCONCLUSIVE'],['cfg','FAIL'],['dup','FAIL'],
+    ['same','PASS'],['same','FAIL',{Profile:'remote'}],
+  ]);
+  const current = datedMatrix('current',16,[
+    ['x','INCONCLUSIVE'],['y','BLOCKED',{Execution:'not-started'}],['z','PASS',{Execution:'unknown'}],
+    ['b','PASS'],['cfg','PASS',{ScenarioID:'different'}],['dup','PASS'],['dup','FAIL'],
+    ['same','FAIL',{Profile:'remote'}],['same','FAIL'],['obs','OBSERVED',{Disposition:'observation'}],
+    ['skip','BLOCKED',{Disposition:'unsupported'}],
+  ]);
+  current.Matrix = 'changed';
+  const page = await render(t, {History:{runs:[]}, Reviews:[prev,current]},390);
+  const strip = page.locator('.round-summary');
+  assert.match(await strip.innerText(),/2 \/ 9 项可比/);
+  await strip.getByText('历史结果对比').click();
+  const tabs = page.locator('.round-tabs');
+  for (const text of ['新增失败 1','本轮恢复 0','持续失败 1','无法判定 6','本轮新增范围 1','本轮移出范围 2'])
+    await tabs.getByText(text,{exact:true}).waitFor();
+  assert.match(await page.locator('.round-context').innerText(),/矩阵不同/);
+  assert.ok((await page.locator('.round-context').boundingBox()).height < 320);
+  assert.ok(await page.locator('.round-results .scroll').evaluate(e => e.scrollWidth <= e.clientWidth));
+  await tabs.locator('.uncertain').click();
+  await tabs.locator('.uncertain[aria-current=page]').waitFor();
+  const search = page.getByPlaceholder('搜索用例、配置、场景或原因');
+  await search.fill('dup');
+  assert.equal(await page.locator('.round-task').count(),2);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+});
+
+test('native comparisons require the same plan and positive start evidence', async (t) => {
+  const native = (name,day,status) => {
+    const v = datedMatrix(name,day,[['read',status,{Execution:'',Starts:[{Status:status}]}],
+      ['no-start',status,{Execution:'',Starts:[]}]]);
+    return {...v, Full:false, Native:true, PlanName:'io.yaml', Code:1};
+  };
+  const data = {History:{runs:[]},Reviews:[native('prev',15,'FAIL'),
+    {...native('subset',16,'PASS'),PlanName:'other.yaml'}, native('current',17,'PASS')]};
+  const page = await render(t,data);
+  assert.match(await page.locator('.round-summary').innerText(), /prev.*1 \/ 2 项可比.*本轮恢复 1/s);
+});
+
+test('a changed contract is not a recovery and compare defaults to the latest full round', async (t) => {
+  const prev = datedMatrix('prev', 12, [['read','FAIL',{Contract:'a'}]]);
+  const curr = datedMatrix('latest', 13, [['read','PASS',{Contract:'b'}]]);
+  const page = await render(t,{History:{runs:[]}, Reviews:[prev,curr]});
+  await page.evaluate(() => {location.hash = '#compare';});
+  await page.locator('.round-tabs .recovered').getByText('本轮恢复 0').waitFor();
+  await page.locator('.round-tabs .uncertain').click();
+  await page.locator('.round-tabs .uncertain[aria-current=page]').waitFor();
+  await page.getByText('用例定义或验收契约已改变').waitFor();
+  assert.equal(await page.locator('.top select').inputValue(),'review:latest');
+});
+
+test('manual comparison retains both sides, category and search across details and reload', async (t) => {
+  const reviews = ['old','prev','current'].map((name,i) => datedMatrix(name,14+i,[
+    ['write',i === 1 ? 'PASS' : 'FAIL'],['read','FAIL'],
+  ]));
+  const newer = {...single().Runs[0], Environment:'test'};
+  const history = {runs:[{run_id:'r', finished_at:'2026-12-21T20:00:00Z', verdict:'FAIL'}]};
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  page.setDefaultTimeout(4300);
+  t.after(() => page.close());
+  await page.route('http://report.test/view/**', route => {
+    if (route.request().url().endsWith('latest.json'))
+      return route.fulfill({json:{Kind:'devtest', ID:'abc', Targets:['test'], Verdict:'PASS', Passed:2, Total:2}});
+    return route.fulfill({contentType:'text/html', body:
+      '<meta charset="utf-8"><div id="portal"></div><div id="original"></div><template id="portal-style"><style>' +
+      read('style.css') + '</style></template><script id="portal-data" type="application/json">' +
+      JSON.stringify({History:history,Reviews:reviews,Runs:[newer]}).replaceAll('<','\\u003c') +
+      '</script><script>' + read('app.js') + '</script>'});
+  });
+  await page.goto('http://report.test/view/');
+  assert.equal(await page.locator('.top select').inputValue(),'review:current');
+  await page.locator('.report-shortcuts a[href="/view/executions/abc"]').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
+  await page.locator('.round-summary .persistent').click();
+  await page.getByLabel('选择对比基线').selectOption('old');
+  await page.locator('.round-tabs .persistent').getByText('持续失败 2').waitFor();
+  await page.locator('.round-table input').fill('Write');
+  const check = async () => {
+    await page.locator('.round-tabs .persistent[aria-current=page]').waitFor();
+    assert.equal(await page.locator('.round-task strong').innerText(),'write');
+    assert.equal(await page.locator('.round-table input').inputValue(),'Write');
+    assert.equal(await page.getByLabel('选择对比基线').inputValue(),'old');
+  };
+  await check();
+  for (const side of [1,0]) {
+    await page.locator('.round-side').nth(side).getByText('详情').click();
+    await page.locator('.detail .task-actions').waitFor();
+    await page.reload();
+    assert.match(await page.locator('.round-origin').innerText(), /old.*current/);
+    assert.equal(await page.locator('.detail .task-actions .delta').count(), side);
+    if (side) assert.equal(await page.locator('.detail .task-actions .delta').innerText(),'持续失败');
+    if (side) await page.goBack();
+    else await page.getByText('返回历史对比').click();
+    await check();
+  }
+  await page.getByLabel('选择对比基线').selectOption('prev');
+  await page.locator('.round-tabs .new').click();
+  assert.equal(await page.locator('.round-task strong').innerText(),'write');
+  await page.goto('http://report.test/view/#compare?scope=review%3Acurrent&base=bad');
+  await page.getByText('使用默认基线').click();
+  await page.locator('.round-table').waitFor();
+  assert.equal(await page.getByLabel('选择对比基线').inputValue(),'prev');
+});
+
+test('full history separates retained verdicts and later evidence, and breaks streaks on gaps', async (t) => {
+  const reviews = ['first','second','third','last'].map((name,i) => datedMatrix(name,14+i,[
+    ['rename',i === 3 ? 'PASS' : 'FAIL'],
+    ['watermark',[1,2].includes(i) ? 'PASS' : 'FAIL'],
+    ['write','FAIL',{Execution:i === 1 ? 'unknown' : 'started'}],
+    ['flush','FAIL',{Contract:i === 2 ? 'obsolete' : 'current'}],
+  ]));
+  const sample = {S:{run_id:'later', started_at:'2026-12-21T00:00:00Z', finished_at:'2026-12-21T00:05:00Z',
+      verdict:'FAIL', selection_scope:'suite-filter'}, Environment:'cluster40', File:'configs/client.yaml',
+    Tasks:[{...reviews[0].Tasks[0], Started:true, Number:1}], URL:'./later/report.html'};
+  const invalid = [
+    {Environment:'cluster41'}, {File:'other.yaml'}, {Tasks:[{...sample.Tasks[0],Started:false}]},
+    {Tasks:[{...sample.Tasks[0],Profile:'cache'}]}, {Tasks:[...sample.Tasks,...sample.Tasks]},
+    {S:{...sample.S,started_at:'2026-12-17T00:04:00Z'}}, {S:{...sample.S,selection_scope:'suite'}},
+    {S:{...sample.S,verdict:'UNFINISHED'}},
+  ].map((extra,i) => ({...sample,...extra,S:{...sample.S,...extra.S,run_id:'other'+i}}));
+  const page = await render(t,{History:{runs:[]}, Reviews:reviews, Runs:[sample,...invalid]});
+  await page.locator('.round-summary .more').first().click();
+  await page.locator('.round-tabs .later').waitFor();
+  const row = name => page.locator('.round-task').filter({hasText:name});
+  assert.match(await row('watermark').innerText(),/历史通过后再失败/);
+  assert.match(await row('write').innerText(),/连续失败 2 轮.*失败 3 \/ 3/s);
+  await page.locator('.round-tabs .uncertain').click();
+  await page.locator('.round-tabs .uncertain[aria-current=page]').waitFor();
+  assert.match(await row('flush').textContent(),/定义或契约不同/);
+  assert.doesNotMatch(await row('flush').textContent(),/连续失败 [2-9]/);
+  await page.locator('.round-tabs .later').click();
+  await page.locator('.round-tabs .later[aria-current=page]').waitFor();
+  assert.equal(await page.locator('.round-task strong').innerText(),'rename');
+  assert.match(await page.locator('.round-results .delta').innerText(),/本轮恢复/);
+  await page.locator('.history-trail summary').click();
+  assert.match(await page.locator('.history-trail').innerText(),/失败 3 \/ 4.*首次失败.*first.*选测候选.*未核实/s);
+  assert.equal(await page.locator('.later-result').count(),1);
+  assert.equal(await page.locator('.later-result a').getAttribute('href'),'./later/report.html#raw?task=1');
+  await page.locator('.round-side').last().getByText('详情').click();
+  await page.locator('.detail .history-label').waitFor();
+  assert.match(await page.locator('.detail .history-label').innerText(),/同场景再失败/);
+  assert.match(await page.locator('.detail .task-actions').innerText(),/本轮恢复/);
+});
+
+test('team navigation fixes the round and baseline, aliases share a single environment ID', async t => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  page.setDefaultTimeout(4500);
+  const reviews = [datedMatrix('older',14,[['write','FAIL']]),datedMatrix('latest',15,[['write','PASS']])];
+  const data = {Reviews:reviews, Runs:single().Runs, History:{runs:[{run_id:'r',scope:'suite',finished_at:'2026-12-21T00:00:00Z'}]}};
+  await page.route('http://report.test/view/**', route => {
+    const path = route.request().url();
+    const entry = {ID:'latest',Targets:['stor'],TargetIDs:['cluster40'],Name:'全量回归',Kind:'full-matrix',Verdict:'FAIL',Started:'2026-12-19'};
+    if (path.endsWith('catalog.json')) return route.fulfill({json:[entry]});
+    if (path.endsWith('latest.json')) return route.fulfill({json:{...entry,Aliases:{cluster40:'stor'}}});
+    return route.fulfill({contentType:'text/html',body:'<meta charset="utf-8"><div id="portal"></div><div id="original"></div><template id="portal-style"></template>' +
+      '<script id="portal-data" type="application/json">'+JSON.stringify(data)+'</script><script>'+read('app.js')+'</script>'});
+  });
+  for (const name of ['stor','cluster40']) {
+    await page.goto('http://report.test/view/#executions?q=全量回归&env='+name);
+    await page.locator('.catalog-task').waitFor();
+    assert.equal(await page.getByLabel('全部环境').inputValue(),'cluster40');
+    assert.match(await page.locator('.content tbody').innerText(),/cluster40（stor）/);
+    await page.getByText('查看历史趋势').click();
+    await page.locator('.panelhead').filter({hasText:'每日执行 · 1 次'}).waitFor();
+    await page.locator('.nav[data-page=overview]').click();
+    assert.equal(await page.locator('.top select').inputValue(),'review:latest');
+  }
+  for (const hash of ['','#compare']) {
+    await page.goto('http://report.test/view/'+hash);
+    await page.locator(hash ? '.round-table' : '.report-shortcuts').waitFor();
+    await page.getByText('复制固定链接').click();
+    const link = await page.locator('dialog textarea').inputValue();
+    assert.match(link,/scope=review%3Alatest/);
+    assert.match(link,/base=older/);
+    await page.locator('dialog button').click();
+  }
+  await page.goto('http://report.test/view/#executions?scope=run%3Ar');
+  await page.locator('.catalog-task').first().waitFor();
+  await page.locator('.nav[data-page=overview]').click();
+  assert.equal(await page.locator('.top select').inputValue(),'run:r');
+});
+
+test('lifecycle isolates the mismatched group and displays each original error once', async t => {
+  const data = fullRound();
+  data.Reviews[0].MatrixRuns[0].Snapshot.Groups = [
+    {ID:'ok', State:'Closed', Lifecycle:{ready_mounts:3,released_mounts:3}},
+    {ID:'retry', State:'Quarantined', Lifecycle:{ready_mounts:2,released_mounts:1},Errors:['unmount pid=52202','verify failed']},
+  ];
+  const page = await render(t,data);
+  await page.locator('.release-check a[href^="#lifecycle"]').click();
+  const panel = page.locator('.lifecycle-gaps');
+  assert.match(await panel.innerText(),/需核查的批次 1.*差额 1.*锁已恢复.*独立核验/s);
+  await panel.getByText('定位批次').click();
+  assert.deepEqual(await page.locator('tr:focus td:nth-child(3) .note').allTextContents(),['unmount pid=52202','verify failed']);
+});
+
+test('review ledger links only matching evidence, requires closure and reopens on a later failure', async t => {
+  const state = (Ticket,Result,Retest,Resolution) => ({Tracking:{Ticket,Result,Retest,Task:Retest?1:0,Owner:'Client',Acceptance:'核实原分支',Resolution}});
+  const signed = {Run:'pass',Task:1,Reviewer:'reviewer',Date:'2024-12-20',Fix:'issue-17',Coverage:'读回一致'};
+  const v = datedMatrix('report',12,[
+    ['closed','FAIL',state('A01','PASS','pass',signed)],
+    ['fail','PASS',state('A02','PASS','first',{...signed,Run:'first'})],
+    ['insufficient','PASS',state('A03','INCONCLUSIVE','gap')],
+    ['race','FAIL',state('A04','PASS','race')],
+    ['pending','FAIL',state('A05','未复测')],
+    ['missing','FAIL',state('A06','FAIL','wrong')],
+  ]);
+  v.Start='2024-12-12T01:00:00Z';v.End='2024-12-12T01:01:00Z';v.ReviewedAt='2024-12-20';
+  v.Tasks[4].Tracking.Acceptance='核对 A01 的历史结果';
+  const later = (run_id,status,i,day=14,Proof) => ({
+    S:{run_id,verdict:status,selection_scope:'suite-case',started_at:'2024-12-'+day+'T01:00:00Z',finished_at:'2024-12-'+day+'T01:01:00Z'},
+    Environment:'cluster40',File:'client.yaml',Tasks:[{...v.Tasks[i],Number:1,Started:true,Status:status,Proof}],
+    URL:'./runs/'+run_id+'/report.html',
+  });
+  const data={History:{runs:[]},Reviews:[v],Runs:[
+    later('pass','PASS',0),later('first','PASS',1),later('later','FAIL',1,21),later('gap','INCONCLUSIVE',2),
+    later('race','PASS',3,14,{Race:{Rename:0,Unlink:8,Both:0,Other:0}}),
+  ]};
+  const page=await render(t,data,390);
+  const strip=page.locator('.follow-summary');
+  assert.match(await strip.innerText(),/专项台账 · 6 项/);
+  await strip.getByText('专项台账 · 6 项').click();
+  await page.locator('.follow-table tr').first().waitFor();
+  for (const text of ['后续失败 1','复测通过待核实 1','后续无结论 1','尚未复测 1','已确认关闭 1','未找到匹配记录 1'])
+    assert.ok((await page.locator('.round-tabs').innerText()).includes(text),text);
+  assert.match(await page.locator('tbody tr').filter({hasText:'A02'}).innerText(),/原关闭记录.*需复核/);
+  await page.locator('.follow-panel input').fill('a01');
+  assert.equal(await page.locator('.follow-case').count(),1);
+  assert.match(await page.locator('.follow-case').innerText(),/A01/);
+  await page.locator('.follow-panel input').fill('');
+  await page.locator('[data-filter=gap]').click();
+  await page.locator('[data-filter=gap][aria-current=page]').waitFor();
+  assert.match(await page.locator('.follow-status').innerText(),/删除获胜 8.*未覆盖/s);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390));
+  await page.locator('.follow-panel input').fill('A04');
+  await page.locator('.follow-case a').first().click();
+  await page.getByText('返回异常闭环').click();
+  assert.equal(await page.locator('.follow-panel input').inputValue(),'A04');
+});
+
+test('semantic evidence separates timing, object errors and exact inode strings', async t=>{
+  const data = fullRound(), raw = data.Reviews[0].MatrixRuns[0].Snapshot.Tasks[1];
+  data.Reviews[0].Tasks[1].ID=raw.ID='data.writeback_restart_recovery';
+  raw.Observations=[{Phase:'watch',StartMillis:10000,Millis:64360,Errno:5,Diagnosis:{phase:'watch · 第 0 轮 · 64s'}}];
+  raw.Proof={Blocks:[{ID:'11_1_32',Put:2,Missing:4}],Stages:[{Phase:'old-writer-stopped',Pending:4,Uploaded:5}]};
+  const page=await render(t,data);
+  await page.getByText('1 项未达标').click();
+  const facts=await page.locator('.semantic-proof').innerText();
+  assert.match(facts,/10.000 秒.*64.360 秒.*54.360 秒/);
+  assert.match(facts,/待上传 4 块.*11_1_32.*NoSuchKey 4/s);
+  assert.doesNotMatch(await page.locator('.detail').innerText(),/第 0 轮/);
+  data.Reviews[0].Tasks[1].ID=raw.ID='meta.rename_unlink_race';
+  raw.Proof={Race:{Rename:0,Unlink:7,Both:1,Other:0}};
+  raw.Finding='src-7 inode=1134567890123456789 rename errno=0 unlink errno=0\nclient1 dst-7 listed=true stat_errno=0 inode=1134567890123456789 read_errno=0 bytes=4096 matches_source=true';
+  const race=await render(t,data);
+  await race.getByText('1 项未达标').click();
+  await race.locator('.semantic-proof summary').click();
+  assert.match(await race.locator('.semantic-proof').innerText(),/双成功 1.*dst-7.*1134567890123456789/s);
+});
+
+test('permission failures distinguish caller identities from inode ownership', async t=>{
+  const data=fullRound(), raw=data.Reviews[0].MatrixRuns[0].Snapshot.Tasks[1];
+  data.Reviews[0].Tasks[1].ID=raw.ID='metadata.denied_mutations';
+  raw.Issue={step:'identity',check:'identity'};
+  raw.Proof={Owners:[{Inode:'1128996151587189952',Client1:'1003:1003',Client2:'1004:1004'}]};
+  const page=await render(t,data);
+  await page.getByText('1 项未达标').click();
+  assert.match(await page.locator('.semantic-proof').innerText(),/进程实际 UID:GID 未记录.*1128996151587189952.*1003:1003.*1004:1004/s);
 });

@@ -176,7 +176,7 @@ func validateDataParameters(d CaseDefinition) (bool, error) {
 		return true, nil
 	}
 	switch d.ID {
-	case "data.overlap_ranges", "data.overwrite_read_race", "data.shrink_read_race", "data.regrow_cycles", "data.seeded_boundary_patches", "data.writer_return", "data.replace_held_updates", "data.recreate_held_updates", "data.fsync_two_readers":
+	case "data.overlap_ranges", "data.overwrite_read_race", "data.shrink_read_race", "data.regrow_cycles", "data.seeded_boundary_patches", "data.shrink_sparse_patch", "data.seam_handoff", "data.empty_peer_rewrite", "data.linked_name_reuse", "data.replace_linked_pair", "data.rotate_then_patch", "data.same_page_writes", "data.truncate_patch_cycles", "data.alias_patch_refresh", "data.shrink_prefix_race", "data.replace_alias_race", "data.recreate_dual_write", "data.sliding_handoff", "data.deep_tree_move", "data.mixed_seam_swap", "data.mixed_tail_handoff", "data.sync_rename_close", "data.sparse_double_seam", "data.negative_alias_publish", "data.held_alias_rename", "data.writer_return", "data.replace_held_updates", "data.recreate_held_updates", "data.fsync_two_readers":
 		return true, validateParameterKeys(d)
 	case "data.disjoint_pwrite":
 		if e := validateParameterKeys(d, "filename"); e != nil {

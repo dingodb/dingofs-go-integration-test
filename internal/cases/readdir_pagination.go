@@ -49,9 +49,24 @@ func phasesReaddirPagination(ctx context.Context, c *CaseContext, count, pageSiz
 		return e
 	}
 	expected := make(map[string]bool, count)
+	batch, canBatch := c.Client.(interface {
+		CreatePaginationFiles(context.Context, string, int) (executor.OpResult, error)
+	})
+	if canBatch {
+		r, e = batch.CreatePaginationFiles(ctx, dir, count)
+		if e = operation("writer create pagination dataset", r, e); e != nil {
+			return e
+		}
+		if r.Bytes != int64(count) {
+			return c.Checks.Length("writer-count", int64(count), r.Bytes)
+		}
+	}
 	for i := 0; i < count; i++ {
 		name := fmt.Sprintf("f%05d", i)
 		expected[name] = true
+		if canBatch {
+			continue
+		}
 		r, e = c.Client.WriteFile(ctx, dir+"/"+name, []byte{byte(i)})
 		if e = operation("writer create", r, e); e != nil {
 			return e

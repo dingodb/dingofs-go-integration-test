@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"dingofs-test/internal/applicability"
+	"dingofs-test/internal/config"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
@@ -47,13 +48,18 @@ func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate 
 			if root == "" {
 				root = g.WorkRoot
 			}
-			rootKey := "work-root:" + filepath.Clean(root)
-			if len(c.PortRange) == 0 {
-				keys[rootKey] = true
-			} else {
-				// Dynamic leases use separate port and session directories during
-				// normal execution. A new lease cannot clear an unsafe parent.
-				candidate.QuarantineKeys = append(candidate.QuarantineKeys, rootKey)
+			for _, dir := range []string{root, c.Paths.MountRoot, c.Paths.CacheRoot, c.Paths.LogRoot} {
+				if dir == "" {
+					continue
+				}
+				rootKey := "work-root:" + filepath.Clean(dir)
+				if len(c.PortRange) == 0 {
+					keys[rootKey] = true
+				} else {
+					// Dynamic leases use separate port and session directories during
+					// normal execution. A new lease cannot clear an unsafe parent.
+					candidate.QuarantineKeys = append(candidate.QuarantineKeys, rootKey)
+				}
 			}
 			port := c.DummyServerPort
 			if port == 0 && len(c.PortRange) == 0 {
@@ -66,7 +72,7 @@ func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate 
 		} else {
 			keys["mount-path:"+filepath.Clean(c.Mount)] = true
 		}
-		if name := g.Profiles[c.Profile].CacheGroup; name != "" && !joint {
+		if name := g.Profiles[c.Profile].CacheGroup; name != "" && (!joint || g.BorrowedPeer(c.Role)) {
 			cacheKey(name)
 		}
 	}
@@ -80,7 +86,11 @@ func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate 
 		for _, node := range resource.Pool.Nodes {
 			keys["cache-slot:"+resource.Pool.ClusterID+":"+node.ID] = true
 			keys[fmt.Sprintf("port:%d", node.ListenPort)] = true
-			keys["work-root:"+filepath.Clean(node.WorkRoot)] = true
+			for _, dir := range []string{node.WorkRoot, node.Paths.CacheRoot, node.Paths.LogRoot} {
+				if dir != "" {
+					keys["work-root:"+filepath.Clean(dir)] = true
+				}
+			}
 			keys["cache-member:"+net.JoinHostPort(node.ListenIP, fmt.Sprint(node.ListenPort))] = true
 		}
 	}
@@ -88,6 +98,10 @@ func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate 
 		// Client faults need the entire scenario window. Pure cache lifecycle
 		// tests may still overlap when their isolated pool claims are disjoint.
 		c, ok := findCase(id)
+		if ok && (caseNeedsFilesystemControl(c) || g.MutableTestFilesystem || groupUsesDiskFixture(g)) {
+			candidate.Exclusive = true
+			candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "global-state:"+id)
+		}
 		if ok && c.Execution.ProcessFault() && len(g.Clients) > 0 {
 			candidate.Exclusive = true
 			candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "process-fault:"+id)
@@ -98,7 +112,7 @@ func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate 
 			candidate.Exclusive = true
 			candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "borrowed-metadata-load:"+id)
 		}
-		if !ok || (!groupCaseIsolated(c) && !reviewedManagedGroup(g, c)) {
+		if !ok || (!groupCaseIsolated(c) && !reviewedManagedGroup(g, c) && !config.OrdinaryWorkflow(g, c)) {
 			candidate.Exclusive = true
 			candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "unreviewed-case:"+id)
 		}
@@ -120,13 +134,7 @@ func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate 
 func groupNeedsExclusiveCacheEvidence(g environment.GroupSpec) bool {
 	for _, id := range g.Cases {
 		c, ok := findCase(id)
-		if !ok {
-			continue
-		}
-		switch policyFor(c).Reason {
-		// A pagination workload can also produce traffic on a borrowed cache.
-		// Serialize it with observations of the same cache and its members.
-		case sharedObservationReason, cacheLifecycleReason, metadataLoadReason:
+		if !ok || exclusiveCache(c) || (!groupCaseIsolated(c) && !reviewedManagedGroup(g, c) && !config.OrdinaryWorkflow(g, c)) {
 			return true
 		}
 	}
@@ -146,6 +154,10 @@ func makeGroupTasks(cfg environment.Config) []groupTask {
 	parallel := parallelJointBatch(cfg)
 	tasks := make([]groupTask, len(cfg.Groups))
 	for i, g := range cfg.Groups {
+		if cfg.Schedule == "global" {
+			source := cfg.GroupSources[g.ID]
+			tasks[i].Suite = source.Source.Path + "#" + source.Suite
+		}
 		candidates := cfg.GroupCandidates[g.ID]
 		if len(candidates) == 0 || parallel {
 			candidates = jointCandidates(g, parallel)

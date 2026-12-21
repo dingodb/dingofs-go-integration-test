@@ -12,9 +12,10 @@ import (
 
 // Node is an explicitly reserved test slot, never a discovered service.
 type Node struct {
-	RuntimeSHA256                                                                   string `json:"runtime_sha256,omitempty"`
-	BinarySHA256                                                                    string `json:"binary_sha256,omitempty"`
-	HostName                                                                        string `json:"-" yaml:"-"` // Inventory alias used for offline display only.
+	Paths                                                                           configfile.Paths `json:",omitzero" yaml:"-"`
+	RuntimeSHA256                                                                   string           `json:"runtime_sha256,omitempty"`
+	BinarySHA256                                                                    string           `json:"binary_sha256,omitempty"`
+	HostName                                                                        string           `json:"-" yaml:"-"` // Inventory alias used for offline display only.
 	ID, Host, RemoteHelper, Binary, BaseConfig, WorkRoot, ListenIP, SSHPasswordFile string
 	SSHPassword                                                                     string `json:"-"`
 	ListenPort, SSHPort                                                             int
@@ -41,6 +42,7 @@ func (n *Node) ApplyEndpointOverride(key, value string) error {
 }
 
 type Pool struct {
+	QueryEndpoint                             executor.RemoteEndpoint         `json:"-" yaml:"-"`
 	Overrides                                 map[string]configfile.Overrides `json:"-"`
 	OverrideFlags                             map[string]map[string]string    `json:"-"`
 	Name, ClusterID, DingoBinary, GroupPrefix string

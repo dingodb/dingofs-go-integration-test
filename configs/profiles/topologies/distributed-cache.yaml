@@ -12,6 +12,18 @@ environment_profiles:
   single.isolated-remote.writeback:
     clients:
       client1: {profile: remote-writeback}
+  dual.split-remote.cto:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: remote-fill-on-read}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+  dual.isolated-remote.fill-on-read:
+    clients:
+      client1: {profile: remote-fill-on-read}
+      client2: {profile: remote-fill-on-read}
+    consistency_contract: final-consistency
+    consistency_window: 10s
   dual.isolated-remote.fill-on-write:
     clients:
       client1: {profile: remote-fill-on-write}

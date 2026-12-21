@@ -1,0 +1,31 @@
+version: 2
+id: data.recreate_dual_write
+features:
+- unlink
+- open-fd
+- overwrite
+name: 同名重建后旧 FD 与新路径同偏移并发写
+description: A 持有原 FD 并删除同名重建，B 确认新 inode 后，双方分别经旧 FD 和新路径并发写不同内容。旧 FD 关闭后，新路径仍为新 inode，链接数为 1，仅有 B 的四处修改。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 1 份 8192 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 持有原 FD 并删除同名重建，B 确认新 inode 后，双方分别经旧 FD 和新路径并发写不同内容。
+  checks:
+  - id: mutation
+    expect: 新旧 inode 不同，四轮同偏移各写 513 字节，至少一轮控制端请求重叠，每轮两个对象逐字节独立正确。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。旧 FD 关闭后，新路径仍为新 inode，链接数为 1，仅有 B 的四处修改。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

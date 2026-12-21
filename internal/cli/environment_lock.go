@@ -167,6 +167,9 @@ func devStatus(ctx context.Context, args []string, out, log io.Writer) int {
 	}
 	code := 0
 	for _, p := range paths {
+		if filepath.Base(p) == config.StorageFilename {
+			continue
+		}
 		s, err := config.EnvironmentAccess(p)
 		if err != nil {
 			fmt.Fprintln(log, p, err)

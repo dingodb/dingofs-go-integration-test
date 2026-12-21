@@ -14,7 +14,7 @@
 | 入口 | 客户端 | MDS 与文件系统 | 分布式缓存 |
 | --- | --- | --- | --- |
 | `attached` | 借用 `attached.clients` | 由现有挂载决定 | 沿用各挂载的实际配置，挂载身份核验不能证明已开启缓存 |
-| `dev` | 提交客户端二进制，使用 `dev.client` | `dev.mds` 直接填地址，每批新建并回收临时卷 | 默认关闭。提交缓存二进制后在 `dev.cache.host` 部署同机单成员临时组，注册到本次开发 MDS |
+| `dev` | 提交客户端二进制，使用 `dev.client` | `dev.mds` 直接填地址，每批新建并回收临时卷 | 默认关闭。提交缓存二进制后在 `dev.remote_cache.host` 部署同机单成员临时组，注册到本次开发 MDS |
 | `integration` | `integration.client` 的程序或显式替换版本 | `integration.mds` 和 `integration.filesystem` | 由公共测试场景选择关闭、借用或临时部署。替换二进制只作用于临时服务 |
 
 ```bash
@@ -29,29 +29,82 @@
 
 开发工作根、端口为独立预算。16 使用 52000–52050 和缓存端口 52051，40 使用 13000–13050 和缓存端口 13051。首次上线前核实目录权限、端口和目标 MDS 的网络连通性。已有集群独占规则继续生效。
 
-从 v3 迁移时，将 `mds`、`filesystem`、`dingo_binary`、`minio` 移到 `integration` 下，`managed` 改为 `integration.client`，`remote_cache` 改为 `integration.cache`。已有挂载、主机和 workers 保持原位。需要开发自测时单独添加 `dev`。v3 文件仍可读取。
+两个环境都通过 `environment.integration.storage: minio` 选择同目录 [storage.yaml](storage.yaml) 中的 `minio`。新增 S3 存储时，在该文件中增加一个顶层名称及其 `s3` 配置，再在目标环境选择该名称。复制环境到其他目录时请同时复制 `storage.yaml`。此文件在运行时读取，修改后无需重新编译。密钥继续保存在凭据文件中。
+
+从 v3 迁移时，将 `mds`、`filesystem`、`dingo_binary`、`minio` 移到 `integration` 下，`managed` 改为 `integration.client`，`remote_cache` 改为 `integration.remote_cache`。已有挂载、主机和 workers 保持原位。需要开发自测时单独添加 `dev`。v3 文件仍可读取。
 
 运行前可用 `./devtest environment status` 查看公共环境占用，或用 `./devtest environment status --target 16-tikv` 查询指定环境。共享资格由 Runner 判定，详见[环境使用状态与异常恢复](../../docs/environment-lock.md)。
+
+## 查看已有挂载的分布式缓存
+
+```bash
+./devtest environments inspect 16-tikv
+./devtest environments inspect 40-dingostore --format json
+```
+
+在每个 `attached.clients` 角色上登记客户端实际监听的 `cache_metrics_port`。16、17 使用 10862，40、41 使用 10800。控制端需要能访问该主机端口。在线检查核对挂载身份后，通过 `/ClientStatService` 核对挂载点和文件系统名，再从 `/flags` 读取生效的 `cache_group` 和 `mds_addrs`。不会修改客户端参数或启停服务。
+
+| 输出 | 判读方式 |
+| --- | --- |
+| `remote_cache=enabled` | 客户端绑定了指定组。是否命中需另看指标或用例证据 |
+| `remote_cache=disabled` | 客户端的缓存组为空，本地缓存可以独立启用 |
+| `remote_cache=unknown` | 离线、端口未登记、服务不可达、身份不符或参数缺失。在线时查看 `note` |
+| 客户端行的 `mds` | 当前连接的 MDS 节点，可能与集群管理入口不同 |
+| 缓存组行的 `mds` 和 `clients` | 查询成员的清单入口和确认绑定该集群、该组的客户端。无法匹配 MDS 时不关联同名组 |
+| `READY` / `DEGRADED` / `UNKNOWN` | 成员在线且权重为正、存在成员异常或与清单不符、无法查询。成员行展示端点、原始状态码和权重 |
+
+`--offline` 仅显示登记的组和预期成员，标记为 `declared`。JSON 的 `mounts` 记录各客户端状态，`cache_groups` 按组汇总在线成员和缺失成员。挂载身份检查和缓存诊断分别判断，缓存未知或降级不会单独改变退出码。自动化需要检查对应字段。
 
 ## 控制端凭据
 
 `--target NAME` 直接读取本目录的 `NAME.yaml`，旧个人别名不参与搜索。16 和 40 都支持两种模式，默认 Managed。已有挂载用 `./devtest plan --target 16-tikv --attached --smoke --summary`。16 没有常驻共享缓存组，包含该组的通用 Managed 冒烟会明确失败。16 专项集成使用 [16 串行回归](../runs/16-tikv-regression.yaml)。
 
-默认使用 SSH 密钥。需要密码时，在控制机的 `/run/secrets` 下提供按登录地址和端口命名的文件，如 `dingofs@10.220.32.40-22.password`，其他节点按实际账号分别设置。建卷使用同目录的 `minio.yaml`，仅包含 `s3_ak` 和 `s3_sk`。文件由运行账号持有，权限 0600。可将 `DINGOFS_CREDENTIALS_DIR` 指向仓库外的绝对目录，已有挂载和已有卷无需建卷凭据。不要提交密码或密钥。
+### 集群 SSH 认证
 
-从旧控制机切换时，保留原有历史文件。在受控凭据目录中将原 `cluster40-node40.password` 对应到 `dingofs@10.220.32.40-22.password`，node41、node42 按相同规则处理。`minio.yaml` 保持原名。Runner 不会自动查找仓库内的旧密码文件。使用 `./devtest environments inspect 40-dingostore` 验证认证和挂载身份。
+v4 清单通过 `environment.ssh_credentials_dir` 指定相对于清单所在目录的私有目录。40 使用 `credentials/cluster40`，16 使用 `credentials/cluster16`。密码文件按 SSH 登录地址和端口命名，例如 `credentials/cluster40/dingofs@10.220.32.40-22.password`。文件只保存该节点的密码，由运行账号持有，目录权限 0700，文件权限 0600。密码登录需要控制机安装 `sshpass` 并已核验目标主机密钥。
+
+节点显式配置的认证优先。设置 `DINGOFS_CREDENTIALS_DIR` 时使用指定的绝对目录，跳过集群目录。否则先查找集群目录，再查找 `/run/secrets`。没有匹配文件时使用 SSH 密钥。只按集群 ID 执行且未加载清单的操作仍使用外部凭据目录或密钥。
+
+`credentials/` 已加入 Git 忽略规则。新控制机需单独配置凭据，复制、归档或分发环境目录时请排除该目录。不得把密码写入共享 YAML。可用 `./devtest environments inspect 40-dingostore --offline` 检查配置，离线检查不会验证实际登录。
+
+MinIO 建卷仍使用 `/run/secrets/minio.yaml` 或 `DINGOFS_CREDENTIALS_DIR` 下的 `minio.yaml`，仅包含 `s3_ak` 和 `s3_sk`。已有卷无需建卷凭据。
+
+### 同一台机器使用不同 SSH 账号
+
+40 环境的 `node40` 和 `node40-sunjj` 指向同一地址。登录账号由各角色引用的主机别名决定，与集群服务的部署账号独立。端口和挂载点仍按同一台机器检查。
+
+| 主机别名 | SSH 登录 | 密码文件（相对于 `credentials/cluster40/`） |
+| --- | --- | --- |
+| `node40` | `dingofs@10.220.32.40` | `dingofs@10.220.32.40-22.password` |
+| `node40-sunjj` | `sunjj@10.220.32.40` | `sunjj@10.220.32.40-22.password` |
+
+只为需要密码登录的账号创建文件。一个账号缺少密码时不会借用另一个账号的密码。即使服务由 root 部署，也可以用有查询权限的普通用户访问。Runner 不会切换用户或执行 sudo。
+
+单次查询可用 `--query-host`，只接受清单中已登记的别名。第一条命令离线核对角色，第二条在线查询 MDS 状态并检查挂载和缓存成员。第三条用 sunjj 访问已有挂载，请将示例路径换成该用户的实际挂载点。
+
+```bash
+./devtest environments inspect 40-dingostore --query-host node40-sunjj --offline
+./devtest environments inspect 40-dingostore --query-host node40-sunjj
+./devtest plan --target 40-dingostore --mount node40-sunjj:/home/sunjj/mnt --smoke --summary
+```
+
+长期使用时，按需修改以下 v4 字段。
+
+- 在 `environment.integration` 设置 `dingo_query_host: node40-sunjj`，控制端发起的 `mds status`、`fs list`、`fs query` 和 `cache member list` 将通过该账号执行。查询机需要能执行 `integration.dingo_binary` 指定的绝对路径，并能访问 MDS。不设置时保留本地查询。查询失败不会改用其他账号。
+- 在 `environment.attached.clients.client1` 将 `host` 设为 `node40-sunjj` 并填写实际 `mount`，即可更改该已有挂载的默认登录。独立的客户端启动账号由 `integration.client.hosts` 选择，也要确保该账号可访问对应的程序和工作目录。
+- 查询账号不改变锁协调节点、已有挂载登录或管理写操作。建卷、删卷和修改缓存成员仍走原来的执行路径。独立 worker 使用本地配置，不分发控制端私有凭据。
 
 ## 日常维护
 
 | 要修改的内容 | YAML 路径及作用 |
 | --- | --- |
 | 集群 | `id`、`integration.mds`、`integration.filesystem`。同一集群共用主控锁和 `cleanup_timeout` 清理预算 |
-| 动态创建文件系统 | `integration.minio.s3` 登记对象存储地址、桶和凭据来源。仅在 `filesystem.mode: create` 且省略 `filesystem.s3` 时使用。[MinIO 配置](../../docs/filesystem-lifecycle.md#在-v3-环境中使用-minio) |
+| 动态创建文件系统 | `integration.storage: minio` 引用 [storage.yaml](storage.yaml) 的同名条目。仅在 `filesystem.mode: create` 且省略 `filesystem.s3` 时使用。[MinIO 配置](../../docs/filesystem-lifecycle.md#在-v3-环境中使用-minio) |
 | 主机连接 | `hosts.<名称>` 提供 SSH 地址、端口、连接超时和可选凭据引用 |
 | 已有挂载 | `attached.clients.<角色>` 提供主机、路径、实际配置和指标端口。`attached.expected_mount` 统一声明预期来源及根目录 |
 | 动态客户端 | `integration.client` 提供程序、工作根、`port_range` 和启动、卸载、停止超时。`integration.client.hosts` 依次对应 client1、client2 等。缺少所需主机会报错 |
 | 同机双端或多端 | 在套件文件顶层设置 `client_placement: same-host`，动态角色都使用第一个可用节点，各自分配端口和目录 |
-| 缓存资源 | `integration.cache.borrowed` 借用现有服务，`integration.cache.isolated` 指定临时实例的主机、目录和端口。[生成与检查](#新环境如何配置专用缓存) |
+| 缓存资源 | `integration.remote_cache.borrowed` 借用现有服务，`integration.remote_cache.isolated` 指定临时实例的主机、目录和端口。[生成与检查](#新环境如何配置专用缓存) |
 | 节点本地执行 | `workers.<主机名>` 登记该节点的 Runner 工作根及管理程序。路由只能选取它拥有的资源 |
 
 Attached 组合明确写 `mode: attached`，使用已有挂载，不获取动态客户端或专用池的管理权。默认 Managed 组合按需创建客户端。套件的 `clients` 只写角色、Profile 和子目录关系。环境 v4 与 Suite v4、Run v1/v2/v3 的版本号独立。公共 v2 清单继续可读，升级时按[字段迁移表](../../docs/environment-yaml-final-design.md#三从-v2-迁移到-v3)整体切换。旧式 `clients.instances` 仍用于省略版本或版本 1 的个人环境、示例和独立 CI 模板。
@@ -75,7 +128,7 @@ runner=./bin/dingofs-test-runner
 
 ## 新环境如何配置专用缓存
 
-先看测试是否需要远程缓存。没有这类测试时省略整个 `integration.cache`。只访问已经部署的缓存组时填 `borrowed`。由框架启动和回收临时实例时填 `isolated`。两项可同时配置，客户端是否使用已有挂载由 `environment.attached` 和 `environment.managed` 独立决定。
+先看测试是否需要远程缓存。没有这类测试时省略整个 `integration.remote_cache`。只访问已经部署的缓存组时填 `borrowed`。由框架启动和回收临时实例时填 `isolated`。两项可同时配置，客户端是否使用已有挂载由 `environment.attached` 和 `environment.managed` 独立决定。
 
 ### 按回归清单生成模板
 
@@ -99,7 +152,7 @@ file=/tmp/lab50.yaml
 以下是 v4 清单里 `environment.integration` 下的片段。假设 `hosts.node50`、`mds` 和 `dingo_binary` 已配置。地址和路径为示例。
 
 ```yaml
-cache:
+remote_cache:
   borrowed:
     group: demo-shared
     members: ["192.0.2.50:50020", "192.0.2.51:50020"]
@@ -108,7 +161,9 @@ cache:
   isolated:
     host: node50
     listen_ip: 192.0.2.50
-    work_root: /data/test-cache
+    paths:
+      work_root: /data/test-cache
+    conf: {}
     ports:
       members: [52001, 52002, 52003]  # 缓存成员测试
       joint: [52004]                  # 客户端与缓存联合测试
@@ -145,7 +200,7 @@ file=/tmp/lab-cache.yaml
 
 ### 迁移和特殊部署
 
-旧版 v3 清单仍可使用 `remote_cache.managed`。迁移时只将 `remote_cache` 下的 `managed` 改名为 `isolated`，保留子字段及顶层客户端 `environment.managed`。两个缓存字段不能同时出现。新模板统一生成 `integration.cache.isolated`。
+旧版 v3 清单仍可使用 `remote_cache.managed`。迁移时只将 `remote_cache` 下的 `managed` 改名为 `isolated`，保留子字段及顶层客户端 `environment.managed`。两个缓存字段不能同时出现。新模板统一生成 `integration.remote_cache.isolated`。
 
 新集群无需填写 `existing`。[16 TiKV](16-tikv.yaml) 和 [40 DingoStore](40-dingostore.yaml) 的 `isolated.existing` 保留原组名前缀、节点 ID 和实际目录。目录末级与 ID 一致时可使用父目录 `work_root` 和有序 `node_ids`。路径不规则时用 `nodes` 登记 ID 到完整路径的映射，原来按 ID 字典序绑定的端口顺序保持不变。迁移段中的节点数量必须与对应用途的端口数量一致。已有环境改变这些字段前先核对旧任务与资源恢复记录。
 
@@ -192,41 +247,89 @@ env16=configs/environments/16-tikv.yaml
 | 本地客户端崩溃诊断 | [诊断清单](../runs/cluster40-diagnostics.yaml)，执行时需 `--allow-process-fault` |
 | 磁盘水位夹具 | [容量清单](../runs/cluster40-capacity.yaml)，执行时需 `--allow-disk-fixture` |
 
-本地路由按 `resources` 白名单生成运行时快照，只发送选定客户端、借用绑定或隔离池。主机清单、SSH 凭据、控制端锁目录留在控制端。节点使用 `workers.<主机名>.work_root` 下的独立锁。带有 `base_config_overrides` 的客户端或缓存节点以及含 `member_configs` 的借用组无法直接发送给节点，预检会明确拒绝。普通远程套件仍支持这些字段。
+本地路由按 `resources` 白名单生成运行时快照，只发送选定客户端、借用绑定或隔离池。主机清单、SSH 凭据、控制端锁目录留在控制端。节点使用 `workers.<主机名>.work_root` 下的独立锁。只转发白名单内的调优数值和日志级别。含 `from_env`、其他私有覆盖值或借用组 `member_configs` 的输入在投递前会被拒绝。普通远程套件仍支持这些字段。
 
-迁移旧命令时，40 三个专项环境路径统一换为 `40-dingostore.yaml`，本地执行专项改用上表的 `--run-file`。16 两种模式统一选择 `16-tikv.yaml`。运行中的旧任务应保留原程序与输入快照，新计划的输入摘要已变化。历史配置见[整理前版本](.archive/README.md)。
+迁移旧命令时，40 三个专项环境路径统一换为 `40-dingostore.yaml`，本地执行专项改用上表的 `--run-file`。16 两种模式统一选择 `16-tikv.yaml`。运行中的旧任务应保留原程序与输入快照，新计划的输入摘要已变化。
 
-## 40 客户端基础配置
+## 客户端与隔离缓存配置
 
-普通拓扑的 client1、client2、client3 分别在 node40、node41、node42 读取 `/home/dingofs/dingofs-test/config/client-base.conf`。同机拓扑的两个角色都读取 node40 上的同一份文件。公共清单只在 `environment.managed.base_config` 声明一次，节点本地客户端也使用这份配置。
+[40 环境](40-dingostore.yaml) 引用 [client.conf](templates/client.conf) 和 [remote-cache.conf](templates/remote-cache.conf)。[16 环境](16-tikv.yaml) 沿用二进制默认值。两个环境都保留原工作目录。以下是 `environment.integration` 的局部示例，磁盘路径和容量仅供说明。
 
-仓库基础文件以 node40 原挂载客户端 `/home/dingofs/pkg/v52/client1/client.conf` 为完整起点。Runner 依次应用环境 YAML 的 `base_config_overrides`、Group 选择的 Profile，以及本次分配的日志目录、缓存目录和端口。[查看基础文件](40-dingostore/client-base.conf)
-
-首次使用或更新基础文件后，从仓库根目录执行以下 Bash 命令。每台节点先校验收到的文件与仓库文件的 SHA-256，再替换目标文件。
-
-```bash
-(
-  set -e
-  base=configs/environments/40-dingostore/client-base.conf
-  expected=$(sha256sum "$base" | cut -d' ' -f1)
-  for node in 10.220.32.{40,41,42}; do
-    ssh "dingofs@$node" "expected=$expected;" '
-      set -e
-      dir=/home/dingofs/dingofs-test/config
-      mkdir -p "$dir"
-      cd "$dir"
-      tmp=$(mktemp .client-base.XXXXXX)
-      trap "rm -f -- $tmp" EXIT
-      cat > "$tmp"
-      echo "$expected  $tmp" | sha256sum -c - >/dev/null
-      mv -T -- "$tmp" client-base.conf
-      sha256sum client-base.conf
-    ' < "$base"
-  done
-)
+```yaml
+client:
+  hosts: [node40, node41]
+  binary: /opt/dingofs/bin/dingo-client
+  base_config: templates/client.conf
+  paths:
+    work_root: /var/tmp/dingofs-test/client
+    mount_root: /mnt/dingofs-test
+    cache_root: /data/dingofs-test/client
+    log_root: /var/log/dingofs-test/client
+  conf:
+    cache_size_mb: 51200
+    free_space_ratio: 0.1
+  overrides:
+    node41:
+      paths: {cache_root: /ssd/dingofs-test/client}
+      conf: {cache_size_mb: 20480}
+  port_range: [12000, 12100]
+remote_cache:
+  binary: /opt/dingofs/bin/dingo-cache
+  isolated:
+    host: node40
+    listen_ip: 10.220.32.40
+    base_config: templates/remote-cache.conf
+    paths:
+      work_root: /var/tmp/dingofs-test/remote-cache
+      cache_root: /data/dingofs-test/remote-cache
+      log_root: /var/log/dingofs-test/remote-cache
+    conf: {log_v: 1}
+    ports: {members: [51231, 51232, 51233]}
 ```
 
-`validate` 可在安装前执行。在线 `plan` 和 `run` 会在对应客户端节点读取基础文件并用客户端的 `--tmpl` 核对参数名。运行后可在 `report.md` 的“客户端配置证据”按角色查看基础配置与本次生成的 `client.conf`。[报告字段与查询示例](../../docs/environment-yaml-configuration.md#组件配置文件)
+- **目录**。只填 `paths.work_root` 即可。其他根目录按需填写，必须是互不重叠的本地绝对路径，不能位于已有挂载内。框架在根目录下创建任务专属子目录。客户端配置文件留在工作目录。隔离缓存支持独立数据盘和日志盘，结束时保留外置日志。使用环回设备的磁盘夹具要求数据位于工作目录下，请省略隔离缓存的 `cache_root`。
+- **参数**。在 `conf` 写原生参数名，省略前导 `--`。合并顺序为模板、环境、节点、测试 Profile、运行时。示例中 node41 使用 20480 MiB 并继承 0.1 的预留比例。显式指定缓存容量或独立缓存盘时，启动前会在执行节点检查容量与预留空间。目录、端口、MDS、文件系统和会话身份由框架管理。
+- **主机**。`overrides` 的键必须在 `client.hosts` 中。相同 IP 的不同 SSH 账号使用不同别名。挂载冲突检查按机器地址执行。配置只用于受管实例，常驻挂载和借用组不变。
+- **兼容**。环境 v4 和 v5 都支持上述字段。旧的同层 `work_root` 与 `base_config_overrides` 仍可读取，同一组件不能同时填写新旧两种写法。已登记的 `isolated.existing` 路径保持原格式。模板编译进 Runner，修改后需重新构建并同步执行节点。
+
+### 离线查看和对比
+
+```bash
+./devtest config show --target 40-dingostore --host node40 --profile no-cache
+./devtest config show --target 40-dingostore --component remote-cache --pool members --node slot1
+./devtest config diff --left 16-tikv --right 40-dingostore --component client
+```
+
+省略主机时选第一个受管主机，隔离缓存按池名排序后选择首个匹配节点。省略 Profile 时仅预览环境层和运行时占位符。预览不连接集群，不读取节点绝对路径模板，也不解析环境变量。动态端口、任务目录、组名在运行时分配，多目录布局由测试用例决定。对比只显示可见值或来源的差异，无法判断两个脱敏值是否相同。
+
+本地 Worker 仅接收 `cache_size_mb`、`free_space_ratio`、`cache_expire_s`、`log_v`、`shards`、`upload_stage_max_inflights`、`io_bandwidth_write_mb` 的数值和允许的 `log_level`。实际生成配置的 JSON 快照包含 SHA-256、脱敏参数和 `sources` 来源分类。
+
+## 从用例定位客户端
+
+受管客户端就绪时，终端会输出主机、PID、Profile、端口、配置、挂载点、缓存、日志目录和控制台路径。每个用例开始时会输出会话和用例实例 ID。用执行编号可以查询所有批次。只看一个批次时加 `--run` 和子任务编号。
+
+```bash
+# 按执行和用例查询，编号换成本次执行的唯一前缀
+./devtest clients 17eecc81 --case cache.remote_read --conf
+
+# 每个会话、每个角色的最后一次启动
+./devtest clients --last
+
+# 查看指定用例期间的所有启动实例和脱敏配置
+./devtest clients --run 541f54fc --case data.writeback_stale_stage_no_replay --conf
+
+# 只看 client2 历次启动的日志位置
+./devtest clients --run 541f54fc --role client2 --history --logs
+
+# 自定义输出目录，供自动化处理
+./devtest clients --output output/runs --last --history --format json
+```
+
+- 默认和 `--last` 都按当前系统账号最近结束的执行查询，可用 `--target 16-tikv` 限定环境。用 `--run` 查询运行中的批次，或用 `--output` 指向含有 `report.json` 的批次目录。显式指定运行父目录或没有可用索引时，旧查询按进度或报告的文件修改时间排序。重名前缀会报错。
+- `--case` 接受用例 ID 和用例实例 ID。同一个用例跨多个环境组合时，使用实例 ID 精确定位。用例开始前已启动并持续运行的客户端和用例期间新启动的客户端都会列出。共享会话中的记录表示该实例在该时间段内存在，不能据此判断每次 I/O 经过哪个进程。
+- `--conf` 展示生成时的配置快照。对常驻挂载仅展示已登记且可读取的配置。未记录的参数来源留空。日志路径在对应 SSH 主机上，`--logs` 不连接主机读取日志内容。重启可能沿用旧缓存，始终以记录的 `cache_dir` 为准。
+- 运行中可读取 `progress.json` 和同目录下的 `<SessionID>-resources.json`。结束后在子报告「测试场景 → 用例 → 客户端运行环境」展开角色，复制路径或查看参数。在开发选测统一报告中也可展开对应的用例。旧报告缺少时间时只能关联到整个会话。
+- 历史 PID 和路径用于定位现场。查询不会验证进程当前是否存活，也不会检查远端目录是否仍保留。
 
 ## 文件系统管理操作
 
@@ -258,4 +361,53 @@ CI 的实际环境是每次运行生成并归档的产物，不是日常环境�
 
 原来的 cache、filesystem-admin 入口已合并至 `40-dingostore.yaml`；`16-tikv-attached.yaml` 改名为 `16-tikv.yaml`。迁移前配置保存在[快照](https://github.com/dingodb/dingofs-go-integration-test/tree/9710c58926f587b73f38e98fcff19849c7efcf1b/docs/single-environment-20261112/previous-environments)。更早的十份配置仍保存在上一轮归档中。历史机器报告保持原样。
 
-环境中的 `integration.cache` 登记远程缓存服务；`bindings.shared` 将 Profile 的 `cache_group_ref: shared` 映射到实际组名。旧字段 `cache` 仍可读取，但不能与 `remote_cache` 同时使用。
+环境中的 `integration.remote_cache` 登记远程缓存服务；`bindings.shared` 将 Profile 的 `cache_group_ref: shared` 映射到实际组名。v4 清单仍接受 `dev.cache`、`integration.cache` 和 `templates/cache.conf`。同一分区不能同时声明 `cache` 和 `remote_cache`。测试套件中的 `resources.cache` 和每次运行生成的 `cache.conf` 保持原名。
+
+## 动态客户端目录和保留策略
+
+40 环境的动态客户端在各自的 SSH 主机上使用以下目录。时间为本次运行开始时间（UTC+8），场景名取自测试组。完整的运行 ID 和会话 ID 用于区分同秒启动的并发任务。
+
+```text
+/home/dingofs/dingofs-test/work/
+  runs/<YYYYMMDD-HHMMSS>-<run_id>/
+    sessions/<场景>-<session_id>/
+      client1/
+        start-01/
+          client.conf
+          mount/
+          cache/
+          log/console.log
+        start-02/
+      client2/
+        start-01/
+```
+
+共享会话中的用例共用客户端。重启和重复启动子目录客户端会分配新目录，启动序号由会话统一分配，单个角色的编号可能跳号。指定独立的 `cache_root`、`mount_root` 或 `log_root` 后，对应目录在指定磁盘下使用相同的相对路径。复用缓存时，以启动配置中的 `cache_dir` 为准。
+
+带客户端记录的子报告会生成 `client-diagnostics.json.gz`。其中 `cases[].client_indexes` 是 `clients` 数组的下标，从 0 开始。文件包含脱敏配置、路径和已采集的失败控制台片段（最多 8 KiB、40 行）。完整日志只保留在执行节点上。可离线查询单个用例实例。
+
+```bash
+gzip -dc client-diagnostics.json.gz | jq --arg id '<实例ID>' '. as $r | .cases[] | select(.instance_id == $id) | .client_indexes[] as $i | $r.clients[$i]'
+```
+
+40 和 16 环境在 `environment.integration` 下启用了以下策略。其他环境省略 `retention` 即不参与自动清理。
+
+```yaml
+retention:
+  success_days: 3
+  failure_days: 7
+  clear_success_cache: true
+  automatic: true
+```
+
+- 任务确认释放资源后，在对应根目录的 `.go-auto-retention` 登记受管资源。保留时间从登记时算起。每次有新登记时检查同一根目录的到期项，没有后台定时任务。设置 `automatic: false` 后只登记，手动执行清理。
+- 成功时客户端配置、空挂载目录、客户端日志和隔离缓存节点日志保留 3 天。成功任务的客户端缓存立即尝试清理，关闭 `clear_success_cache` 后按成功保留期清理。缓存中存在待写回的 stage 文件或符号链接时跳过。
+- 本次运行有失败时，配置和日志保留 7 天，客户端缓存留给人工排查。未确认释放、隔离待查、旧版未登记目录、借用资源和开发工作区不纳入清理。节点文件过期后，报告中的历史路径仍可查。
+- 节点上的清理结果记录在 `report.json` 的 `Environment` 下以 `retention.` 开头的条目。清理异常会提示，排查时先核对主机、目录和提示原因。
+
+以下命令会连接指定主机。默认预览，仅加 `--apply` 时清理已登记且到期的资源。省略 `--host` 会检查该环境全部受管主机。手动检查使用当前环境配置的保留天数。
+
+```bash
+./devtest cleanup --target 40-dingostore --host node40
+./devtest cleanup --target 40-dingostore --host node40 --apply
+```

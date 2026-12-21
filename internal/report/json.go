@@ -59,7 +59,7 @@ func WriteArtifacts(dir string, r Report) error {
 	if resourceErr == nil {
 		resourceErr = AtomicWrite(dir, "resources.json", resources)
 	}
-	return errors.Join(resourceErr, diagnosticErr, AtomicWrite(dir, "summary.json", summary), WriteMarkdown(dir, r), WriteHTML(dir, r))
+	return errors.Join(resourceErr, diagnosticErr, r.writeClientArchive(dir), AtomicWrite(dir, "summary.json", summary), WriteMarkdown(dir, r), WriteHTML(dir, r))
 }
 
 // WriteFinal publishes results only after resource release. If an artifact

@@ -24,6 +24,8 @@ var htmlReport = template.Must(template.New("run").Funcs(portalAssets()).Funcs(t
 }).Parse(page))
 
 type taskView struct {
+	Clients     []ClientView
+	SessionOnly bool
 	CaseResult
 	Number int
 	Batch  GroupResult
@@ -63,6 +65,11 @@ func RenderHTML(r Report) ([]byte, error) {
 	for n, c := range r.Cases {
 		g := groups[c.GroupID]
 		row := taskView{CaseResult: c, Number: n + 1, Batch: g, Files: journals(c, g), Known: r.Matches(c)}
+		task := view.Portal.Runs[0].Tasks[n]
+		row.SessionOnly = task.SessionOnly
+		for _, i := range task.ClientIndexes {
+			row.Clients = append(row.Clients, view.Portal.Runs[0].Instances[i])
+		}
 		if c.Status != Pass && !r.unfinished() {
 			issue := c.Issue()
 			row.Focus = &issue

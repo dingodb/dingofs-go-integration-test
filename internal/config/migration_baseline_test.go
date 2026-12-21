@@ -114,7 +114,7 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 			sort.Slice(want.Clients, func(i, j int) bool { return want.Clients[i].Role < want.Clients[j].Role })
 			// Account for approved inventory changes without editing the historical snapshot.
 			if strings.HasPrefix(key, "configs/suites/40-") {
-				want.ClientBaseConfig = "/home/dingofs/dingofs-test/config/client-base.conf"
+				want.ClientBaseConfig = "templates/client.conf"
 				// Environment consolidation uses the existing joint lifecycle budgets; keep case timeout and other assertions.
 				want.Lifecycle.CleanupTimeout = 5 * time.Minute
 				want.Lifecycle.UnmountTimeout = 10 * time.Second

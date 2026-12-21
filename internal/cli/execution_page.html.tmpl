@@ -1,0 +1,44 @@
+{{define "header"}}<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>DingoFS · {{.}}</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f6fa;color:#162f49;font:15px/1.65 system-ui,sans-serif;margin:0}main{margin:auto;max-width:1160px;padding:32px 4% 64px}a{color:#145da0;text-underline-offset:4px}nav,.bar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}nav{margin-bottom:24px}nav b{letter-spacing:2px;color:#106969}h1{font-size:26px;margin:8px 0}h2{font-size:19px;margin:26px 0 10px}small,.sub{color:#52677d;font-size:13px}section,details,.stats>div{border:1px solid #dce5ed;border-radius:12px;background:#fff;padding:16px;margin:10px 0;overflow-wrap:anywhere}details{padding:12px 16px}details details{background:#f7f9fc}summary{cursor:pointer}summary:hover{color:#036a70}section.hero{background:#123249;color:white;padding:24px}section.hero a,.hero small{color:#bbe6e8}.hero h1{font-weight:600}code,pre{font:13px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}pre{background:#eff4f9;padding:12px;border-radius:6px}.badge{font-size:12px;display:inline-block;min-width:68px;text-align:center;background:#ffebdb;color:#963f18;padding:3px 9px;border-radius:6px;font-weight:700;margin-right:8px}.PASS,.RELEASED{background:#d9f6eb;color:#04624f}.FAIL,.ERROR,.QUARANTINED{color:#982534;background:#ffe2e4}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}.stats b{display:block;font-size:18px}.warn{color:#97372a;border-left:4px solid #e79b82;padding-left:12px}input,select,button{background:white;color:inherit;padding:10px;border:1px solid #bcccd9;border-radius:8px;font:inherit}input{min-width:200px;flex:1}button{cursor:pointer}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:11px 8px;border-bottom:1px solid #e3eaf1}th{color:#52677d;font-size:13px}td{font-variant-numeric:tabular-nums}tr:hover{background:#f5f9fc}section.scroll{overflow:auto}td:first-child{min-width:156px}td:nth-child(2){min-width:200px}td:nth-child(3){min-width:100px}.path{display:grid;grid-template-columns:80px minmax(0,1fr);gap:6px;margin-top:12px}
+</style><main>{{end}}
+{{define "shortcut"}}{{template "header" "最近完成"}}<section><h1>{{.Name}}</h1><p>{{.Time}} · {{.Verdict}}</p><a id="next" href="{{link "output/latest" .Page}}">打开执行报告</a></section><script>location.replace(document.getElementById("next").href)</script></main></html>{{end}}
+{{define "list"}}{{template "header" "执行记录"}}
+<nav><b>DINGOFS　/　执行记录</b><span>时间采用 UTC+8 · 按结束时间排序</span></nav>
+<h1>测试执行 <small>{{len .}} 条</small></h1>
+<div class="bar"><input type="search" id="q" placeholder="搜索集群、任务、日期或执行编号"><select id="v"><option value="">所有结果</option><option>PASS</option><option>FAIL</option><option>ERROR</option><option>INCOMPLETE</option><option>CANCELLED</option><option>UNFINISHED</option></select><span id="num"></span></div>
+<section class="scroll"><table><thead><tr><th>开始时间</th><th>任务 / 执行编号</th><th>环境</th><th>结果</th><th>通过 / 总项</th><th>耗时</th></tr></thead><tbody>
+{{range .}}<tr data-verdict="{{.Verdict}}" data-id="{{.ID}}"><td>{{.Time}}</td><td><a href="{{link "output/executions" .Page}}">{{.Name}}</a><br><small>{{.Short}} · {{.Kind}}{{if .Imported}} · 历史{{end}}</small></td><td>{{join .Targets " / "}}</td><td><span class="badge {{.Verdict}}">{{.Verdict}}</span></td><td>{{.Passed}} / {{.Total}}</td><td>{{.Duration}}</td></tr>{{end}}
+</tbody></table></section>
+<script>const q=document.querySelector('#q'),v=document.querySelector('#v'),rows=[...document.querySelectorAll('tbody tr')];function filter(){let n=0;for(const r of rows){r.hidden=!!(v.value&&r.dataset.verdict!==v.value)||!(r.textContent+r.dataset.id).toLowerCase().includes(q.value.toLowerCase().trim());if(!r.hidden)n++}document.querySelector('#num').textContent=n+' 条'}q.oninput=v.onchange=filter;filter()</script></main></html>{{end}}
+{{define "issue"}}<p class="warn"><b>{{.Status}} · {{.ID}}</b> {{.Profile}} {{.Actor}} {{.Step}} {{.Check}}<br>{{.Reason}}{{if or .Expected .Actual}}<br>预期 {{.Expected}}　实际 {{.Actual}}{{end}}</p>{{end}}
+{{define "report"}}{{template "header" .Name}}
+<nav><b>DINGOFS　/　执行报告</b><a href="../../index.html">全部执行</a></nav>
+<section class="hero"><div class="bar"><small>{{.Time}}　·　{{join .Targets " / "}}　·　{{.Kind}}</small><span class="badge {{.Verdict}}">{{.Verdict}}</span></div>
+<h1>{{.Name}}</h1><code>{{.ID}}</code>{{if and online (eq .Kind "full-matrix")}}　<a href="/view/#compare?scope=review%3A{{.ID}}">历史结果对比</a>{{end}}{{with link .Dir .Source}}　<a href="{{.}}">查看原始总报告</a>{{end}}
+{{if .RetryOf}}<p>复测来源 {{.RetryOf}}，原始结果仍保留。</p>{{end}}</section>
+<div class="stats"><div>执行状态<b>{{.State}}</b></div><div>用例判定<b>{{.Test}}</b></div><div>通过 / 执行项<b>{{.Passed}} / {{.Total}}</b></div><div>{{if .RecoveredAt}}历史资源状态<b>曾隔离 · 已恢复</b>{{else}}资源回收<b>{{.Resources}}</b>{{end}}</div><div>耗时<b>{{.Duration}}</b></div></div>
+<div class="bar"><span>{{range $k,$v:=.Counts}}<span class="badge {{$k}}">{{$k}} {{$v}}</span>{{end}}</span><small>计划批次 {{.Planned}} · 运行记录 {{len .Batches}} · {{if eq .Kind "full-matrix"}}分阶段合并{{else}}退出码 {{.Code}}{{end}}</small></div>
+{{with .Gate}}<section><h2>发布必测范围核对{{if .Archived}} · 历史冻结清单{{end}}</h2>{{if .Verified}}通过 {{.Passed}} / {{.Required}} · 未达标 {{.Outstanding}} 项（失败 {{.Failed}} · 无结论 {{.Inconclusive}} · 其他 {{.Other}}）<br>范围外仅观察 {{.Observations}} 项、能力缺口 {{.Unsupported}} 项。本轮未执行正式发布验收。{{else}}缺少匹配的冻结清单，无法核对发布必测范围。{{end}}</section>{{end}}
+{{if ne .Verdict "PASS"}}<section><h2>异常与未完成项</h2>{{range .Problems}}<p class="warn">{{.}}</p>{{end}}
+{{range .Final}}{{if bad .Status}}{{template "issue" .}}{{end}}{{else}}{{range .Batches}}{{range .Cases}}{{if bad .Status}}{{template "issue" .}}{{end}}{{end}}{{end}}{{end}}
+{{if not .Batches}}尚未取得批次证据，请检查启动阶段和原始报告。{{end}}</section>{{end}}
+<h2>用例与测试现场</h2>
+<p class="sub">按批次查看实际尝试。共享会话按时间关联，路径反映采集时的状态，未实时探测文件是否仍在。资源回收指运行资源的释放，日志与配置可按策略保留。</p>
+<div class="bar"><input type="search" id="q" placeholder="筛选用例、场景、主机、角色或实例编号"><button id="only" aria-pressed="false">仅看异常</button></div>
+{{range .Batches}}{{$b:=.}}<article><div class="bar"><h2>{{.Environment}}　{{.Suite}} <small>{{.Attempt}}　{{.Verdict}} · {{.Resources}}</small></h2>{{with link $.Dir .Source}}<a href="{{.}}">步骤与完整证据 ↗</a>{{else}}{{if online}}<small>{{unavailable $.ID .}}</small>{{end}}{{end}}</div>
+<small>RunID　{{.ID}}</small>{{range .Retention}}<div class="sub">{{.}}</div>{{end}}
+{{range .Cases}}<details class="case" data-bad="{{bad .Status}}"><summary><span class="badge {{.Status}}">{{.Status}}</span><strong>{{.ID}}</strong>　{{.Profile}} <small> · 客户端 {{len .Clients}}</small></summary>
+{{if .Previous}}前次结果 {{.Previous}}{{end}}
+{{if ne .Status "PASS"}}{{template "issue" .}}{{end}}
+<div class="sub">组 {{.Group}}<br>实例 {{.Instance}}<br>会话 {{.Session}}</div>
+{{range .Cache}}<p>远程缓存　<code>{{.}}</code></p>{{end}}
+{{if .SessionOnly}}缺少时间证据，仅按会话关联。{{end}}
+{{range .Clients}}{{with index $b.Clients .}}<details><summary>{{.Role}} · {{if .Host}}{{.Host}}{{else}}本机{{end}} · {{.Profile}} · 第 {{.Generation}} 次启动 · PID {{.PID}}</summary>
+<small>{{.Status}}　{{if .Stopped.IsZero}}未记录停止时间{{else}}已记录停止{{end}}　{{if .ReusedCache}}复用缓存{{end}}　{{.Reason}}</small>
+<div class="path"><span>配置</span><code>{{.Config}}</code><span>挂载</span><code>{{.Mount}}</code><span>缓存</span><code>{{.Cache}}</code><span>日志</span><code>{{.Log}}</code><span>控制台</span><code>{{.Console}}</code><span>端口</span><code>{{.Port}}</code><span>SHA-256</span><code>{{.SHA256}}</code></div>
+{{if .Flags}}<details><summary>脱敏配置快照</summary><pre>{{range $k,$v:=.Flags}}--{{$k}}={{$v}}
+{{end}}</pre></details>{{end}}</details>{{end}}{{else}}<small>没有采集到关联的客户端记录。</small>{{end}}</details>{{end}}</article>{{end}}
+<script>const q=document.querySelector('#q'),btn=document.querySelector('#only');let only=false;function filter(){for(const a of document.querySelectorAll('article')){let n=0;for(const row of a.querySelectorAll('.case')){row.hidden=(only&&row.dataset.bad!=='true')||!row.textContent.toLowerCase().includes(q.value.trim().toLowerCase());if(!row.hidden)n++}a.hidden=!n}}q.oninput=filter;btn.onclick=()=>{only=!only;btn.setAttribute('aria-pressed',String(only));btn.textContent=only?'显示全部':'仅看异常';filter()}</script></main></html>{{end}}

@@ -1,0 +1,119 @@
+version: 2
+id: cache.refresh_remote_cycles
+features: [truncate, cache-refresh, remote-cache]
+name: 共享远端缓存五代覆盖缩短与同名重建
+description: A 写入初版、等长覆盖、缩短为半长、删除同名重建为原长、再次等长覆盖。B 每代首读要求远端缓存命中，复读要求远端缓存命中，同时校验长度与完整内容。
+category: cache
+run_level: regression
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+- id: v1-publish
+  operation: 发布v1
+  description: 写入初始版本。等待最终一致性窗口。
+  checks:
+  - id: v1/written
+    expect: 写入长度等于计划载荷长度。
+- id: v1-first
+  operation: 直接读取v1/first
+  description: 第二端重新打开并直接读取，检查远端缓存命中。
+  checks:
+  - id: v1/first/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v1/first/path
+    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+- id: v1-repeat
+  operation: 直接读取v1/repeat
+  description: 第二端重新打开并直接读取，检查远端缓存命中。
+  checks:
+  - id: v1/repeat/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v1/repeat/path
+    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+- id: v2-publish
+  operation: 发布v2
+  description: 等长覆盖初版。等待最终一致性窗口。
+  checks:
+  - id: v2/written
+    expect: 写入长度等于计划载荷长度。
+- id: v2-first
+  operation: 直接读取v2/first
+  description: 第二端重新打开并直接读取，检查远端缓存命中。
+  checks:
+  - id: v2/first/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v2/first/path
+    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+- id: v2-repeat
+  operation: 直接读取v2/repeat
+  description: 第二端重新打开并直接读取，检查远端缓存命中。
+  checks:
+  - id: v2/repeat/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v2/repeat/path
+    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+- id: v3-publish
+  operation: 发布v3
+  description: 半长覆盖并检查旧尾消失。等待最终一致性窗口。
+  checks:
+  - id: v3/written
+    expect: 写入长度等于计划载荷长度。
+- id: v3-first
+  operation: 直接读取v3/first
+  description: 第二端重新打开并直接读取，检查远端缓存命中。
+  checks:
+  - id: v3/first/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v3/first/path
+    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+- id: v3-repeat
+  operation: 直接读取v3/repeat
+  description: 第二端重新打开并直接读取，检查远端缓存命中。
+  checks:
+  - id: v3/repeat/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v3/repeat/path
+    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+- id: v4-publish
+  operation: 发布v4
+  description: 删除后立即同名重建为初版长度。等待最终一致性窗口。
+  checks:
+  - id: v4/written
+    expect: 写入长度等于计划载荷长度。
+- id: v4-first
+  operation: 直接读取v4/first
+  description: 第二端重新打开并直接读取，检查远端缓存命中。
+  checks:
+  - id: v4/first/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v4/first/path
+    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+- id: v4-repeat
+  operation: 直接读取v4/repeat
+  description: 第二端重新打开并直接读取，检查远端缓存命中。
+  checks:
+  - id: v4/repeat/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v4/repeat/path
+    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+- id: v5-publish
+  operation: 发布v5
+  description: 等长覆盖重建后的文件。等待最终一致性窗口。
+  checks:
+  - id: v5/written
+    expect: 写入长度等于计划载荷长度。
+- id: v5-first
+  operation: 直接读取v5/first
+  description: 第二端重新打开并直接读取，检查远端缓存命中。
+  checks:
+  - id: v5/first/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v5/first/path
+    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+- id: v5-repeat
+  operation: 直接读取v5/repeat
+  description: 第二端重新打开并直接读取，检查远端缓存命中。
+  checks:
+  - id: v5/repeat/content
+    expect: 返回字节数与完整内容均符合该版本。
+  - id: v5/repeat/path
+    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。

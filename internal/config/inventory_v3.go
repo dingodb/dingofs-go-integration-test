@@ -23,6 +23,7 @@ type inventoryV3File struct {
 	Environment *inventoryV3 `yaml:"environment"`
 }
 type inventoryV3 struct {
+	Retention      *configfile.Retention     `yaml:"-"`
 	ID             string                    `yaml:"id"`
 	Driver         string                    `yaml:"driver"`
 	Lock           *envlock.Spec             `yaml:"lock"`
@@ -44,12 +45,15 @@ func (v *inventoryV3File) normalize(f *environmentFileDocument, path string) err
 		return fmt.Errorf("environment file requires environment")
 	}
 	f.Version = &v.Version
-	out := &environmentDocument{ID: e.ID, Driver: e.Driver, Lock: e.Lock, Hosts: e.Hosts, MDS: e.MDS, Filesystem: e.Filesystem, DingoBinary: e.DingoBinary, Workers: e.Workers}
+	out := &environmentDocument{Retention: e.Retention, ID: e.ID, Driver: e.Driver, Lock: e.Lock, Hosts: e.Hosts, MDS: e.MDS, Filesystem: e.Filesystem, DingoBinary: e.DingoBinary, Workers: e.Workers}
 	for name, h := range out.Hosts {
 		if path := hostCredential(endpoint(h)); path != "" {
 			h.SSHPasswordFile = path
 			out.Hosts[name] = h
 		}
+	}
+	if f.queryHost != "" {
+		out.QueryEndpoint = endpoint(out.Hosts[f.queryHost])
 	}
 	bindCoordinator(out)
 	f.Environment = out
@@ -87,6 +91,9 @@ func (v *inventoryV3File) normalize(f *environmentFileDocument, path string) err
 		if len(m.Hosts) == 0 {
 			return f.problem("managed.hosts", "declare at least one managed host")
 		}
+		if err := m.normalizeHosts(out.Hosts); err != nil {
+			return f.problem("managed", "%v", err)
+		}
 		c.ManagedHosts = m.Hosts
 		c.Settings = environmentClientSettingsDocument{Binary: m.Binary, BaseConfig: m.BaseConfig, Overrides: m.Overrides, WorkRoot: m.WorkRoot, RemoteHelper: m.RemoteHelper,
 			Lifecycle: lifecycleDocument{HealthTimeout: m.Lifecycle.Health, UnmountTimeout: m.Lifecycle.Unmount, StopTimeout: m.Lifecycle.Stop}}
@@ -103,7 +110,7 @@ func (v *inventoryV3File) normalize(f *environmentFileDocument, path string) err
 }
 
 func (f *environmentFileDocument) v3() bool {
-	return f.Version != nil && (*f.Version == 3 || *f.Version == 4)
+	return f.Version != nil && (*f.Version == 3 || *f.Version == 4 || *f.Version == 5)
 }
 
 // Diagnostics point at the original file even after normalization. Never render
@@ -115,7 +122,7 @@ func (f *environmentFileDocument) field(key string) string {
 		case "managed":
 			return "integration.client" + strings.TrimPrefix(key, prefix)
 		case "remote_cache":
-			return "integration.cache" + strings.TrimPrefix(key, prefix)
+			return "integration.remote_cache" + strings.TrimPrefix(key, prefix)
 		case "mds", "filesystem", "dingo_binary", "minio":
 			return "integration." + key
 		}
@@ -193,14 +200,17 @@ type attachedInventory struct {
 }
 
 type managedInventory struct {
-	Hosts        []string             `yaml:"hosts"`
-	Binary       string               `yaml:"binary"`
-	BaseConfig   string               `yaml:"base_config"`
-	Overrides    configfile.Overrides `yaml:"base_config_overrides"`
-	WorkRoot     string               `yaml:"work_root"`
-	RemoteHelper string               `yaml:"remote_helper"`
-	PortRange    []int                `yaml:"port_range"`
-	Lifecycle    struct {
+	Paths         configfile.Paths        `yaml:"paths"`
+	Conf          configfile.Overrides    `yaml:"conf"`
+	NodeOverrides map[string]nodeOverride `yaml:"overrides"`
+	Hosts         []string                `yaml:"hosts"`
+	Binary        string                  `yaml:"binary"`
+	BaseConfig    string                  `yaml:"base_config"`
+	Overrides     configfile.Overrides    `yaml:"base_config_overrides"`
+	WorkRoot      string                  `yaml:"work_root"`
+	RemoteHelper  string                  `yaml:"remote_helper"`
+	PortRange     []int                   `yaml:"port_range"`
+	Lifecycle     struct {
 		Health  string `yaml:"health_timeout"`
 		Unmount string `yaml:"unmount_timeout"`
 		Stop    string `yaml:"stop_timeout"`

@@ -3,6 +3,7 @@
 # 按写时填充、读时填充、写回和双端访问分别指定环境组合。
 version: 4
 profile_files:
+- ../../../profiles/clients/remote-shared.yaml
 - ../../../profiles/clients/remote-isolated.yaml
 environment_profiles_file: ../../../profiles/topologies/distributed-cache.yaml
 
@@ -62,6 +63,16 @@ suites:
         cases: [cache.local_stage_remote_fill_true_cto_read]
       - profiles: [single.isolated-remote.fill-on-read]
         cases: [cache.remote_read_fill_false]
+  # 双端缓存指标逐次归属到读端，每个场景独占临时组。
+  peer-cache:
+    run: {timeout: 30m, jobs: 1, group_jobs: 1}
+    coverage_rules:
+      - profiles: [dual.isolated-remote.fill-on-read]
+        cases: [cache.remote_node_reuse]
+      - profiles: [dual.split-remote.cto]
+        cases: [cache.remote_group_isolation]
+      - profiles: [dual.isolated-remote.fill-on-write]
+        cases: [cache.remote_peer_handoff, cache.remote_path_isolation]
   # 对照节点命中、未命中及对象读取，需缓存节点导出相应指标。
   node-read:
     coverage_rules:

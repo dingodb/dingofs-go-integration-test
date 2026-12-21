@@ -1,15 +1,25 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>DingoFS · 回归历史</title>
+<title>DingoFS · 报告中心</title>
+<script>
+// Keep the static report available if the portal script fails to initialize.
+document.documentElement.classList.add('portal-loading');
+document.addEventListener('DOMContentLoaded', () => document.documentElement.classList.remove('portal-loading'));
+</script>
 <style>
+#execution-list{display:block;text-align:center;padding:10px}
+#portal-status{padding:28px 4%;color:#536b83}
+html:not(.portal-loading) #portal-status,.portal-loading #original,.portal-loading #execution-list{display:none}
 #original[hidden]{display:none} @media(min-width:1001px){body.interactive #original{max-width:1500px;padding-left:238px}}
 *{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#1c334c;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1240px;margin:auto;padding:28px 4% 60px}header,.bar{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap}a{color:#205da2;text-underline-offset:4px}h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:18px;margin:24px 0 10px}header{margin-bottom:22px}small,.note{font-size:13px;color:#536b83}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{background:#162f49;color:#fff;padding:18px 24px;border-radius:14px}.card b{display:block;font-size:32px;font-variant-numeric:tabular-nums}.card p{color:#cfdeec;font-size:14px}
 .panel,details,.run{background:white;border:1px solid #dbe3eb;padding:15px 18px;border-radius:10px;margin:9px 0;overflow-wrap:anywhere}.days{display:flex;gap:5px;align-items:end;height:94px}.day{flex:1;background:#edf2f7;height:86px;display:flex;align-items:end;border-radius:4px;overflow:hidden}.day i{display:block;width:100%;background:#12836d}.day.active{background:#f7c49e}summary{cursor:pointer}code{font:13px/1.6 ui-monospace,Consolas,monospace}input,select,button{max-width:100%;background:white;color:inherit;font:inherit;border:1px solid #c7d2de;border-radius:8px;padding:8px 10px}input{flex:1;min-width:200px}button{cursor:pointer}.tag{background:#ffe6df;color:#952d21;border-radius:6px;display:inline-block;font-weight:700;padding:2px 9px;font-size:13px}.PASS{background:#d5f5e9;color:#10624e}.INCOMPLETE,.UNFINISHED{background:#fff0ce;color:#7f4e00}.meta{margin:6px 0}.warn{color:#9a4323}.ok{color:#11765d}.row{padding:8px 0;border-bottom:1px solid #e5eaf0}.last{color:#186b98}.run .bar{justify-content:start}.run a{margin-left:auto}
 .card:first-child{background:#175c63}.note{margin-top:10px}.run details{padding:6px 12px}.run .note{margin-top:4px}@media(max-width:780px){main{padding:14px 3%}.grid{grid-template-columns:1fr}.card{padding:12px 16px}.days{gap:2px}.bar{gap:9px}.run a{margin:0}}
 .run .name{font:600 16px/1.5 ui-monospace,Consolas,monospace;color:#183d62;overflow-wrap:anywhere}.run .scope{display:flex;gap:10px;flex-wrap:wrap;padding-top:5px;color:#536b83;font-size:13px}.run .chain{display:flex;flex-wrap:wrap;gap:12px;font-size:13px}.run .chain a{margin:0}.batch{padding:0;border:0;color:#205da2;text-decoration:underline;overflow-wrap:anywhere}.run .scope span{min-width:0}.filter{margin:10px 0}.filter input[type=date]{min-width:130px;flex:0 1 auto}
 </style></head>
-<body><div id="portal"></div><main id="original">
+<body>
+<div id="portal-status" role="status">正在加载报告中心…</div>
+{{if .ExecutionIndex}}<a id="execution-list" href="executions/index.html">按执行查看 · 最近任务和测试现场</a>{{end}}<div id="portal"></div><main id="original">
 <header><div><small>DingoFS　/　测试质量</small><h1>回归历史</h1></div>
 <div class="bar"><small>{{when .GeneratedAt}} UTC</small><a href="daily/daily.md">当日日报</a><a href="history.json">统计数据</a></div></header>
 {{if .Archives}}<details><summary>历史归档 · {{len .Archives}} 批，未计入当前统计</summary>

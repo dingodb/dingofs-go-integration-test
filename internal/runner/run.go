@@ -61,6 +61,7 @@ type Options struct {
 	TaskID                                                         string
 	LockWait                                                       time.Duration
 	LockWaitSet                                                    bool
+	ClientNotify                                                   func(string)
 	LockNotify                                                     func(string)
 	EnvironmentPath, CaseName                                      string
 	Upgrade                                                        bool
@@ -157,6 +158,13 @@ type Engine struct {
 }
 
 func Run(ctx context.Context, o Options) (report.Report, error) { return (Engine{}).Run(ctx, o) }
+func resolvedSelectionScope(o Options, cfg environment.Config) (string, string) {
+	if cfg.Schedule == "ordinary" || cfg.Schedule == "dedicated" {
+		return "run-file-filter", ""
+	}
+	return selectionScope(o)
+}
+
 func selectionScope(o Options) (string, string) {
 	if o.ResumeTasks != nil {
 		return "regression-tasks", ""
@@ -349,7 +357,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	r.ProfileExclusions = cfg.ProfileExclusions
 	r.Seed = cfg.Seed
 	r.SuiteName = cfg.SuiteName
-	r.SelectionScope, r.SelectedGroup = selectionScope(o)
+	r.SelectionScope, r.SelectedGroup = resolvedSelectionScope(o, cfg)
 	r.SuiteFilters = o.selectedSuiteFilters()
 	if cfg.EnvironmentSource.Path != "" {
 		r.EnvironmentSource = &report.ProfileSource{Path: cfg.EnvironmentSource.Path, SHA256: cfg.EnvironmentSource.SHA256}
@@ -526,6 +534,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	}
 
 	manager := environment.NewManager()
+	manager.ClientNotify = o.ClientNotify
 	tasks := makeGroupTasks(cfg)
 	if err = probeGroupClaims(ctx, tasks, o, output); err != nil {
 		return fatal(err)
@@ -554,12 +563,22 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	}
 	safeRelease = false
 	beforeScheduling = false
+	var dedicated *dedicatedLease
+	if cfg.Schedule == "dedicated" {
+		dedicated = &dedicatedLease{safe: true}
+		ctx = context.WithValue(ctx, dedicatedLeaseKey{}, dedicated)
+	}
+	if cfg.Schedule != "" {
+		r.Environment["schedule"] = cfg.Schedule
+	}
 	outcomes, peak := scheduleGroups(ctx, cfg.GroupJobs, tasks, func(groupCtx context.Context, g environment.GroupSpec) report.Report {
+		g.RunStarted = r.StartedAt
 		start := offsets[g.ID]
 		partial := engine.executeGroup(groupCtx, cfg, g, o, output, r.RunID, r.Cases[start:start+len(g.Cases)], manager, probed[g.ID+"/"+g.SlotID])
 		tracker.finish(g, partial)
 		return partial
 	})
+	dedicated.finish(o, outcomes)
 	if tracker != nil && tracker.err != nil {
 		r.Errors = append(r.Errors, tracker.err.Error())
 	}
@@ -629,6 +648,9 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	}
 	safeRelease = environmentReusable(r)
 	r.Cancelled = errors.Is(ctx.Err(), context.Canceled)
+	if safeRelease && cfg.Retention != nil && o.DevTarget == nil && o.Development == nil && engine.DriverFactory == nil && engine.CacheFactory == nil {
+		retainRun(ctx, &r, outcomes, *cfg.Retention, o.ClientNotify)
+	}
 	r.Diagnostics = r.SummarizeDiagnostics()
 	return r, nil
 }

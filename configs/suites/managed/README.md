@@ -24,7 +24,7 @@
 
 ## 发布与一致性测试
 
-在项目根目录使用配置好 SSH 凭据的 40 环境文件。预演核对 7 个用例、12 个执行项，实跑要有可用的共享缓存组，客户端节点要有 python3 和 rsync。
+在项目根目录使用配置好 SSH 凭据的 40 环境文件。预演核对 11 个用例、20 个执行项，实跑要有可用的共享缓存组，客户端节点要有 python3 和 rsync。
 
 ```bash
 runner=./bin/dingofs-test-runner
@@ -36,7 +36,7 @@ env40=configs/environments/40-dingostore.yaml
 
 [设计进度](../../../docs/scenario-design/README.md#首批开发进度)列出正式判据和诊断样本。只测冷端目录发布时可加 `--case meta.directory_publish_cold`。两组修改端配置在多个参数上有差异，需按实际挂载参数分析。
 
-[跨端联合一致性](../../../docs/scenario-design/joint-publication.md)使用同一份配置，指定 `--suite joint-publication` 可运行目录发布、同名热树替换、小文件写回和三端重叠写。此套件包含 12 项，需为第二端提供跨挂载写权限。
+[跨端联合一致性](../../../docs/scenario-design/joint-publication.md)使用同一份配置，指定 `--suite joint-publication` 可运行目录发布、同名热树替换、小文件写回和三端重叠写。此套件包含 13 项，需为第二端提供跨挂载写权限。新增 [F06、D10、D06 和 M06](../../../docs/scenario-design/normal-functions.md) 可以按 Case 单独预演。
 
 ## 怎么选一致性测试
 

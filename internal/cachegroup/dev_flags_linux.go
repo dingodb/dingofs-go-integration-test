@@ -18,7 +18,7 @@ import (
 // A previous incarnation of the member may have left logs here.
 func (l *localNode) observeDevFlags(ctx context.Context) (map[string]string, error) {
 	r := l.resource
-	root, err := os.OpenRoot(filepath.Join(r.Directory, "log"))
+	root, err := os.OpenRoot(filepath.Join(r.runtimeBase("log"), "log"))
 	if err != nil {
 		return nil, err
 	}

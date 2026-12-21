@@ -2,6 +2,8 @@
 
 [模块索引](../generated/module-index.html) · [Suite](../../configs/suites/managed/client/consistency.yaml) · [覆盖清单](coverage.csv)
 
+以下统计保留第四批实测时的配置。[后续 D14 补测](normal-functions.md)为 data.writer_return 增加了三端本地写回配置。
+
 用例按业务风险归入 `io` 和 `consistency`。本批复用一个双端用例，新增九个三端用例。新增用例统一通过 `data-transitions` 选择。写端 A 创建文件，B 在一致性窗口后预读。变更完成后，B、C 分别重新打开，核对实际读取字节数、每个字节、文件末尾和 stat 大小。C 在双写交接和 fsync 用例中还会检查中间状态。
 
 | 目标 | 用例与定义 | 关键判据 |

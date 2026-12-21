@@ -8,6 +8,7 @@ import (
 	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/envlock"
+	"dingofs-test/internal/executor"
 	"dingofs-test/internal/filesystem"
 	"dingofs-test/internal/preparation"
 	"dingofs-test/internal/report"
@@ -60,6 +61,7 @@ type lifecycleDocument struct {
 }
 
 type environmentClientSettingsDocument struct {
+	Paths        configfile.Paths       `json:",omitzero" yaml:"paths,omitempty"`
 	Overrides    configfile.Overrides   `yaml:"base_config_overrides"`
 	Binary       string                 `yaml:"binary"`
 	BaseConfig   string                 `yaml:"base_config"`
@@ -88,6 +90,8 @@ type environmentClientsDocument struct {
 }
 
 type environmentDocument struct {
+	Retention             *configfile.Retention     `yaml:"retention,omitempty"`
+	QueryEndpoint         executor.RemoteEndpoint   `json:"-" yaml:"-"`
 	Workers               map[string]workerDocument `yaml:"workers"`
 	common                bool
 	Clients               *environmentClientsDocument `yaml:"clients"`
@@ -124,10 +128,12 @@ func (e environmentDocument) filesystemPolicy() *filesystem.Spec {
 	}
 	policy := *e.Filesystem
 	policy.DingoBinary = e.DingoBinary
+	policy.QueryEndpoint = e.QueryEndpoint
 	return &policy
 }
 
 type clientDocument struct {
+	Paths            configfile.Paths     `json:",omitzero" yaml:"-"`
 	Overrides        configfile.Overrides `yaml:"base_config_overrides"`
 	BaseConfig       string               `yaml:"base_config"`
 	ConfigFile       string               `yaml:"config_file"`
@@ -326,6 +332,12 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 	var err error
 	out.ConfigVersion = 3
 	e := cfg.Environment
+	if e.Retention != nil {
+		if err := e.Retention.Validate(); err != nil {
+			return out, err
+		}
+		out.Retention = e.Retention
+	}
 	out.EnvironmentLock.ID = e.ID
 	if e.Lock != nil {
 		out.EnvironmentLock = *e.Lock
@@ -440,6 +452,10 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 	if err != nil {
 		return out, err
 	}
+	for name, pool := range out.CachePools {
+		pool.QueryEndpoint = e.QueryEndpoint
+		out.CachePools[name] = pool
+	}
 	out.CacheGroups = make(map[string]cachegroup.Spec, len(cfg.CacheGroups))
 	for name, group := range cfg.CacheGroups {
 		if !cacheGroupPattern.MatchString(name) || group.Ownership != "borrowed" || !filepath.IsAbs(group.DingoBinary) || filepath.Clean(group.DingoBinary) != group.DingoBinary || !remotePathPattern.MatchString(group.DingoBinary) || len(group.ExpectedMembers) == 0 {
@@ -468,7 +484,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 		if err != nil {
 			return out, fmt.Errorf("cache group %s: %w", name, err)
 		}
-		out.CacheGroups[name] = cachegroup.Spec{Name: name, Ownership: group.Ownership, DingoBinary: group.DingoBinary, ExpectedMembers: members, MemberConfigs: sources}
+		out.CacheGroups[name] = cachegroup.Spec{QueryEndpoint: e.QueryEndpoint, Name: name, Ownership: group.Ownership, DingoBinary: group.DingoBinary, ExpectedMembers: members, MemberConfigs: sources}
 	}
 	if err := validateCacheGroupBindings(cfg); err != nil {
 		return out, err
@@ -502,7 +518,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 		if !usedProfiles[name] {
 			continue
 		}
-		profiles[name] = environment.ProfileSpec{CacheShards: p.CacheShards, UploadStageInflights: p.UploadStageInflights, WriteBandwidthMB: p.WriteBandwidthMB, CacheStore: p.CacheStore, EnableCache: *p.EnableCache, EnableStage: *p.EnableStage, CacheGroup: cacheGroup, Writeback: *p.VFSDataWriteback, FillGroupCache: p.FillGroupCache, WritebackSuffix: p.WritebackSuffix, AttrCacheTimeoutS: p.AttrCacheTimeoutS, EntryCacheTimeoutS: p.EntryCacheTimeoutS, ReaddirCache: p.ReaddirCache, DentryCacheTTLS: p.DentryCacheTTLS, InodeAttrTTLS: p.InodeAttrTTLS}
+		profiles[name] = p.spec(cacheGroup)
 	}
 	out.Timeout = 30 * time.Second
 	if cfg.Run.Timeout != "" {
@@ -565,7 +581,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 		if multiClient {
 			_, first := g.Clients["client1"]
 			_, second := g.Clients["client2"]
-			if !first || !second || e.Mode == "attached" && g.Clients["client1"].Mount == g.Clients["client2"].Mount && g.Clients["client1"].Host == g.Clients["client2"].Host {
+			if !first || !second || e.Mode == "attached" && g.Clients["client1"].Mount == g.Clients["client2"].Mount && inventoryHost(g.Clients["client1"].Host) == inventoryHost(g.Clients["client2"].Host) {
 				return out, fmt.Errorf("two-client group requires distinct client1 and client2 mounts")
 			}
 		} else if len(g.Clients) != 1 && !(len(g.Clients) == 0 && len(g.Resources.Cache) > 0) {
@@ -629,7 +645,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 				usedClients[c.ID] = true
 			}
 			if e.Mode == "attached" {
-				key := c.Host + ":" + c.Mount
+				key := inventoryHost(c.Host) + ":" + c.Mount
 				if usedMounts[key] {
 					return out, fmt.Errorf("roles must use independent mounts")
 				}
@@ -681,6 +697,9 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 				if c.WorkRoot != "" {
 					root = c.WorkRoot
 				}
+				if err := c.Paths.Validate(root, false); err != nil {
+					return out, err
+				}
 				if !filepath.IsAbs(binary) || filepath.Clean(binary) != binary || binary == "/" || !filepath.IsAbs(root) || filepath.Clean(root) != root || root == "/" {
 					return out, fmt.Errorf("managed client requires absolute binary/work_root")
 				}
@@ -693,7 +712,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 			dummyPort := 0
 			if c.DummyServerPort != nil {
 				dummyPort = *c.DummyServerPort
-				portKey := fmt.Sprintf("%s:%d:%d", c.Host, port, dummyPort)
+				portKey := fmt.Sprintf("%s:%d", inventoryHost(c.Host), dummyPort)
 				if e.Mode != "managed" || dummyPort < 1024 || dummyPort > 65535 || usedDummyPorts[portKey] {
 					return out, fmt.Errorf("dummy_server_port requires a unique managed port within [1024, 65535]")
 				}
@@ -718,7 +737,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 			if len(portRange) > 0 && e.common {
 				reserved = reservedInventoryPorts(e, c.HostName)
 			}
-			group.Clients = append(group.Clients, environment.ClientSpec{Overrides: c.Overrides, ReservedPorts: reserved, PortRange: portRange, BaseConfig: c.BaseConfig, ConfigFile: c.ConfigFile, ID: c.ID, HostName: c.HostName, ClientBinary: c.ClientBinary, WorkRoot: c.WorkRoot, Role: role, ComponentID: c.ComponentID, Profile: c.Profile, Mount: c.Mount, Host: c.Host, RemoteHelper: remoteHelper, SSHPort: port, SSHConnectTimeout: connectTimeout, SSHPasswordFile: c.SSHPasswordFile, SSHPassword: c.SSHPassword, DummyServerPort: dummyPort, CacheMetricsPort: c.CacheMetricsPort, SubdirSourceRole: c.SubdirSourceRole, Subdir: c.Subdir})
+			group.Clients = append(group.Clients, environment.ClientSpec{Paths: c.Paths, Overrides: c.Overrides, ReservedPorts: reserved, PortRange: portRange, BaseConfig: c.BaseConfig, ConfigFile: c.ConfigFile, ID: c.ID, HostName: c.HostName, ClientBinary: c.ClientBinary, WorkRoot: c.WorkRoot, Role: role, ComponentID: c.ComponentID, Profile: c.Profile, Mount: c.Mount, Host: c.Host, RemoteHelper: remoteHelper, SSHPort: port, SSHConnectTimeout: connectTimeout, SSHPasswordFile: c.SSHPasswordFile, SSHPassword: c.SSHPassword, DummyServerPort: dummyPort, CacheMetricsPort: c.CacheMetricsPort, SubdirSourceRole: c.SubdirSourceRole, Subdir: c.Subdir})
 		}
 		if _, err := group.SubdirTopology(); err != nil {
 			return out, fmt.Errorf("group %s: %w", name, err)
@@ -793,9 +812,9 @@ func hasDifferentHosts(clients map[string]clientDocument) bool {
 	set := false
 	for _, c := range clients {
 		if !set {
-			first = c.Host
+			first = inventoryHost(c.Host)
 			set = true
-		} else if c.Host != first {
+		} else if inventoryHost(c.Host) != first {
 			return true
 		}
 	}
@@ -888,4 +907,8 @@ func (cfg document) validateSelectionReferences() error {
 		}
 	}
 	return nil
+}
+
+func (p profileDocument) spec(cacheGroup string) environment.ProfileSpec {
+	return environment.ProfileSpec{CacheShards: p.CacheShards, UploadStageInflights: p.UploadStageInflights, WriteBandwidthMB: p.WriteBandwidthMB, CacheStore: p.CacheStore, EnableCache: *p.EnableCache, EnableStage: *p.EnableStage, CacheGroup: cacheGroup, Writeback: *p.VFSDataWriteback, FillGroupCache: p.FillGroupCache, WritebackSuffix: p.WritebackSuffix, AttrCacheTimeoutS: p.AttrCacheTimeoutS, EntryCacheTimeoutS: p.EntryCacheTimeoutS, ReaddirCache: p.ReaddirCache, DentryCacheTTLS: p.DentryCacheTTLS, InodeAttrTTLS: p.InodeAttrTTLS}
 }

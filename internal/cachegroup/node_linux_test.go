@@ -222,3 +222,46 @@ func TestCacheLogMarkerReadsOwnedLogDirectory(t *testing.T) {
 		t.Fatalf("wrong threshold matched: %v %v", found, err)
 	}
 }
+
+func TestBuiltinCacheLayers(t *testing.T) {
+	r := NodeResource{Directory: t.TempDir(), Node: Node{BaseConfig: "templates/remote-cache.conf", ListenIP: "127.0.0.1", ListenPort: 51020}, MemberID: "member", GroupName: "group", OverrideFlags: map[string]string{"log_v": "2", "id": "wrong"}}
+	flags, base, err := nodeFlags(r, []string{"127.0.0.1:6700"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if base == nil || base.Path != "templates/remote-cache.conf" || len(base.SHA256) != 64 || flags["id"] != "member" || flags["log_v"] != "2" {
+		t.Fatal("unexpected cache merge")
+	}
+}
+
+func TestSplitCacheLifecycle(t *testing.T) {
+	base := t.TempDir()
+	n := Node{ID: "slot", Binary: "/bin/true", ListenIP: "127.0.0.1", ListenPort: 52032, WorkRoot: filepath.Join(base, "work")}
+	n.Paths.CacheRoot = filepath.Join(base, "cache")
+	n.Paths.LogRoot = filepath.Join(base, "logs")
+	o := SessionOptions{Pool: Pool{Nodes: []Node{n}, GroupPrefix: "split"}, Members: []string{"member1"}}
+	r := sessionResources(o, "split-session")[0]
+	node := &localNode{}
+	defer node.close()
+	got, err := node.call(t.Context(), nodeRequest{Version: cacheNodeVersion, Op: "init", Resource: r})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Join(n.Paths.CacheRoot, r.SessionID, r.Role, "data")
+	logs := filepath.Join(n.Paths.LogRoot, r.SessionID, r.Role, "log")
+	if got.ConfigFile.Flags["cache_dir"] != data || got.ConfigFile.Flags["log_dir"] != logs {
+		t.Fatal("unexpected generated directories")
+	}
+	if _, err = os.Stat(data); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = node.call(t.Context(), nodeRequest{Version: cacheNodeVersion, Op: "release", Resource: got}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(data); !os.IsNotExist(err) {
+		t.Fatal("cache data retained")
+	}
+	if _, err = os.Stat(logs); err != nil {
+		t.Fatal("logs lost")
+	}
+}

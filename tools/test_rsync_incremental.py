@@ -61,3 +61,23 @@ for i in range(6):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DatasetImportTest(unittest.TestCase):
+    def test_disjoint_groups_and_parallel_digests(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from rsync_incremental import dataset_fixture, sync
+
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            source, target = Path(src), Path(dst)
+            dataset_fixture(source)
+            sync(source, target, scoped=True, dataset=True)
+            self.assertEqual(received_files(target), 1024)
+            self.assertEqual(received_files(target, (3,)), 128)
+            expected = manifest(source)
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                compare("dataset", expected, manifest(target, pool))
+                leaf = target / "group-03/samples/sample-016.bin"
+                leaf.write_bytes(b"wrong")
+                with self.assertRaisesRegex(AssertionError, "group-03/samples/sample-016.bin"):
+                    compare("dataset", expected, manifest(target, pool))

@@ -2,6 +2,10 @@
 
 DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模块测试、跨组件集成测试和发布回归。开发人员可以用 `./devtest` 快速验证代码改动。两个入口共用用例、套件、参数预设和执行引擎。
 
+## 跑完测试看哪里
+
+运行 `./devtest report` 查看当前系统账号最近结束的任务。打开终端打印的「执行报告」，或在本机打开 `output/executions/index.html` 按执行编号、环境和日期筛选。先看整体结论和资源回收，再展开用例查看客户端配置、缓存和日志路径。详细用法见[按执行查看测试结果](docs/reporting.md#按执行查看测试结果)。
+
 ## 按测试目标选择入口
 
 | 任务 | 从哪里开始 | 如何确认覆盖 |
@@ -14,7 +18,7 @@ DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模�
 
 已有挂载和受控启动两种模式都适用于测试人员和开发人员。需要验证新二进制或启动参数时，选择受控启动。只需在已有客户端上复现读写问题时，可复用挂载。
 
-[功能与一致性测试场景总体设计](docs/scenario-design/README.md) · [三端数据一致性用例](docs/scenario-design/data-transitions.md) · [元数据并发用例](docs/scenario-design/namespace-parallel.md) · [缓存失效用例](docs/scenario-design/cache-refresh.md) · [联合一致性用例](docs/scenario-design/joint-publication.md) · [执行结果审计与发布必测](docs/regression-quality.md) · [40 集群全量回归与断点续跑](docs/full-regression.md) · [日常回归清单](configs/runs/README.md)
+[正常功能增量与选测命令](docs/scenario-design/normal-functions.md) · [功能覆盖审计与补测决策](docs/functional-coverage-audit.md) · [40 集群快速全量入口](docs/cluster40-weekend.md#复现与交接) · [功能与一致性测试场景总体设计](docs/scenario-design/README.md) · [三端数据一致性用例](docs/scenario-design/data-transitions.md) · [元数据并发用例](docs/scenario-design/namespace-parallel.md) · [缓存失效用例](docs/scenario-design/cache-refresh.md) · [联合一致性用例](docs/scenario-design/joint-publication.md) · [执行结果审计与发布必测](docs/regression-quality.md) · [40 集群全量回归与断点续跑](docs/full-regression.md) · [日常回归清单](configs/runs/README.md)
 
 [开发自测与模块划分方案](docs/dev-selftest-design/README.md) · [按五个功能域浏览用例和预览选测范围](docs/dev-selftest-design/preview.html) · [框架分工与验收清单](docs/dev-selftest-design/acceptance.md)
 
@@ -82,13 +86,16 @@ Suite 的 `coverage_rules` 把环境组合（`profiles`）与用例（`cases`）
 
 [元数据 P0 的运行方法、身份要求和验收边界](docs/scenario-design/metadata-p0.md)
 
-40 环境的全量计划包含 192 个测试用例、311 个测试场景。发布必测单独统计 183 个用例、296 个场景。[单跑发布与一致性测试](configs/suites/managed/README.md#发布与一致性测试) · [如何读场景统计](docs/reporting.md#测试用例与测试场景) · [分析重复来源和多轮变化](docs/scenario-analysis.md)
+40 环境的全量计划包含 226 个测试用例、366 个测试场景。发布必测单独统计 217 个用例、351 个场景。[单跑发布与一致性测试](configs/suites/managed/README.md#发布与一致性测试) · [如何读场景统计](docs/reporting.md#测试用例与测试场景) · [分析重复来源和多轮变化](docs/scenario-analysis.md)
 
 正式 Suite 采用 v4。新增用例时，在 `case_profiles` 中列出配对，或在覆盖范围相同的规则中追加 ID。`profiles: [single.isolated-remote.fill-on-read]` 只选择读时填充组合，`profiles: all` 遍历当前矩阵。`profile_files` 引用[客户端参数库](configs/profiles/README.md)，`environment_profiles_file` 引用公共组合，也可用 `environment_profiles` 内联专项角色和资源。物理主机、二进制、端口及缓存池由 `--environment` 指定。[Suite 配置与旧版迁移](configs/suites/README.md#按-profile-生成任务) · [选择指南](docs/suite-selection.md)
 
 ### 开发自测、回归与故障授权
 
-在已配置的控制机上，开发自测统一使用 `./devtest`。修复代码后可用 [`./devtest rerun ID` 只重跑失败场景](docs/dev-selftest.md#只重跑失败场景)。运行结束后打开 [统一报告](docs/dev-selftest.md#核验程序版本参数和结果) `results/devtest/<execution_id>/report.html`，可按场景核对程序和启动参数。使用 `--attached` 复用环境中的写端和读端，或用 `--mount` 临时指定已有挂载。用 `./devtest environments` 查看[环境和模式](configs/environments/README.md)。混合环境默认 Managed，已有挂载显式加 `--attached`。[如何选择两种模式](docs/dev-selftest.md#选择已有挂载或受控客户端)。重复传入 `--case` 可[按模块指定一个或多个用例](docs/dev-selftest.md#按模块指定用例)。[开发自测参数及路径规则](docs/dev-selftest.md#冒烟与模块组合)
+用 `./devtest clients --last` 查看最近一次运行的客户端。用 `./devtest clients --run <RunID前缀> --case <用例ID> --conf` 查找实际启动配置、挂载点、缓存与日志路径。详见[从用例定位客户端](configs/environments/README.md#从用例定位客户端)。
+运行目录按时间、场景、角色和启动序号组织。使用 `./devtest cleanup --target 40-dingostore --host node40` 预览到期资源。详见[动态客户端目录和保留策略](configs/environments/README.md#动态客户端目录和保留策略)。
+
+在已配置的控制机上，开发自测统一使用 `./devtest`。修复代码后可用 [`./devtest rerun ID` 只重跑失败场景](docs/dev-selftest.md#只重跑失败场景)。执行报告中的「查看原始总报告」链接保留[开发选测详情](docs/dev-selftest.md#核验程序版本参数和结果) `results/devtest/<execution_id>/report.html`，可按场景核对程序和启动参数。使用 `--attached` 复用环境中的写端和读端，或用 `--mount` 临时指定已有挂载。用 `./devtest environments` 查看[环境和模式](configs/environments/README.md)。混合环境默认 Managed，已有挂载显式加 `--attached`。[如何选择两种模式](docs/dev-selftest.md#选择已有挂载或受控客户端)。重复传入 `--case` 可[按模块指定一个或多个用例](docs/dev-selftest.md#按模块指定用例)。[开发自测参数及路径规则](docs/dev-selftest.md#冒烟与模块组合)
 
 ```bash
 export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingostore.yaml

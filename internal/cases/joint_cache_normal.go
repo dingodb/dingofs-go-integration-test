@@ -169,6 +169,15 @@ func jointUsage(ctx context.Context, c *CaseContext) (cachegroup.DiskUsageSnapsh
 	*c.CacheUsage = append(*c.CacheUsage, s)
 	return s, nil
 }
+
+// Counter silence at the client cannot rule out work from an earlier
+// writer on the member. Bracket the same quiet window with member samples.
+func stableUsage(a, b cachegroup.DiskUsageSnapshot) error {
+	if !b.QuietSince(a) {
+		return &InconclusiveError{Reason: "cache usage changed during quiet window"}
+	}
+	return nil
+}
 func waitJointUsage(ctx context.Context, c *CaseContext, before cachegroup.DiskUsageSnapshot) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -177,7 +186,7 @@ func waitJointUsage(ctx context.Context, c *CaseContext, before cachegroup.DiskU
 		if err != nil {
 			return err
 		}
-		if before.SessionID == "" || before.MemberID == "" || before.StartToken == "" || before.SessionID != after.SessionID || before.MemberID != after.MemberID || before.StartToken != after.StartToken || len(before.Bytes) == 0 || len(before.Bytes) != len(after.Bytes) {
+		if !after.Follows(before) {
 			return &InconclusiveError{Reason: "cache usage identity changed or missing"}
 		}
 		grew := false
@@ -234,6 +243,13 @@ func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mod
 	if err != nil {
 		return err
 	}
+	var initial cachegroup.DiskUsageSnapshot
+	if mode == cachepath.JointFillCTO {
+		initial, err = jointUsage(ctx, c)
+		if err != nil {
+			return err
+		}
+	}
 	before, err := jointQuiet(ctx, c)
 	if err != nil {
 		return err
@@ -241,6 +257,9 @@ func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mod
 	var usage cachegroup.DiskUsageSnapshot
 	if mode == cachepath.JointFillCTO {
 		usage, err = jointUsage(ctx, c)
+		if err == nil {
+			err = stableUsage(initial, usage)
+		}
 		if err != nil {
 			return err
 		}

@@ -1,0 +1,34 @@
+version: 2
+id: fs.open_offsets_eof
+features:
+- open-fd
+- truncate
+name: 打开模式、独立偏移及 EOF
+description: 同一进程分别只读和读写打开文件，检查拒绝写入、定位读取、顺序读取与截断后的对象身份。
+category: filesystem-function
+run_level: regression
+steps:
+- id: prepare
+  operation: 建立双句柄测试文件
+  description: 写入八个已知字节。
+  checks:
+  - id: created
+    expect: 文件创建成功且写入长度为 8。
+- id: probe
+  operation: 核验打开模式和偏移
+  description: 只读 FD 试写，读写 FD 定位至偏移 2，执行零长操作、pread 和顺序读，最后带 O_TRUNC 重新打开。
+  checks:
+  - id: readonly
+    expect: 只读 FD 写入返回 EBADF。
+  - id: zero
+    expect: 错误写返回 -1，零长读写均返回 0，偏移仍为 2。
+  - id: pread
+    expect: 偏移 4 定位读得到 ef，顺序偏移仍为 2。
+  - id: sequence
+    expect: 顺序读取完整 cdefgh。
+  - id: eof
+    expect: 再次读取返回 0 字节。
+  - id: independent
+    expect: 只读 FD 的偏移仍为 0，内容完整且未被修改。
+  - id: truncated
+    expect: 截断后新旧句柄指向同一 inode，文件大小均为 0。

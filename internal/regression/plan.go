@@ -116,11 +116,12 @@ type Batch struct {
 	sources           []report.ProfileSource
 }
 type Task struct {
-	ScenarioID        string `json:"scenario_id"`
-	RequiresIsolation bool   `json:"requires_isolation"`
-	Contract          string `json:"contract_sha256"`
-	Definition        string `json:"definition_sha256"`
-	Disposition       string `json:"disposition"`
+	Isolation         runner.Isolation `json:"isolation"`
+	ScenarioID        string           `json:"scenario_id"`
+	RequiresIsolation bool             `json:"requires_isolation"`
+	Contract          string           `json:"contract_sha256"`
+	Definition        string           `json:"definition_sha256"`
+	Disposition       string           `json:"disposition"`
 	runner.TaskRef
 	Profile     string `json:"profile"`
 	Unsupported string `json:"unsupported,omitempty"`
@@ -249,6 +250,7 @@ func (b *Batch) compile(ctx context.Context) error {
 				}
 				b.Control = true
 				t := plannedTask(c, g.Session, g.EnvironmentProfile, reason)
+				t.Isolation = runner.BlockedControlIsolation()
 				t.ScenarioID, t.RequiresIsolation = preview.ScenarioIDs[g.Session][id], true
 				if t.ScenarioID == "" {
 					return err
@@ -306,6 +308,7 @@ func (b *Batch) compile(ctx context.Context) error {
 			}
 		}
 		t := plannedTask(c, i.GroupID, i.EnvironmentProfile, "")
+		t.Isolation = i.Isolation
 		t.ScenarioID, t.RequiresIsolation = i.ScenarioID, i.RequiresIsolation
 		if t.ScenarioID == "" {
 			return fmt.Errorf("missing scenario ID for %s/%s", t.Group, t.Case)

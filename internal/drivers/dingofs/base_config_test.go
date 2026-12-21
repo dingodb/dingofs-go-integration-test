@@ -122,3 +122,29 @@ func TestMissingClientBaseConfigNamesRoleAndPath(t *testing.T) {
 		t.Fatalf("missing base_config error should identify the file and client: %v", err)
 	}
 }
+
+func TestBuiltinClientLayers(t *testing.T) {
+	g := environment.GroupSpec{ClientBaseConfig: "templates/client.conf", Filesystem: "fs", ClientBinary: "/opt/client", MDS: []string{"127.0.0.1:6700"}, Profiles: map[string]environment.ProfileSpec{"p": {CacheStore: "none"}}}
+	c := environment.ClientSpec{Profile: "p", OverrideFlags: map[string]string{"cache_size_mb": "51200", "enable_cache": "true"}}
+	r, err := RenderWithBase(context.Background(), "", executor.RemoteEndpoint{}, g, c, RuntimePaths{Mount: "/tmp/m", CacheDir: "/tmp/c", LogDir: "/tmp/l", ConfigPath: "/tmp/conf"}, "v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.BaseConfig == nil || r.BaseConfig.Path != "templates/client.conf" || len(r.BaseConfig.SHA256) != 64 || r.Flags["cache_size_mb"] != "51200" || r.Flags["fill_group_cache"] != "true" || r.Flags["enable_cache"] != "false" || r.Flags["cache_dir"] != "/tmp/c" || r.Flags["log_v"] != "1" {
+		t.Fatal("unexpected builtin merge")
+	}
+}
+
+func TestStartupRatioExactDouble(t *testing.T) {
+	if !sameStartupFlag("free_space_ratio", "0.1", "0.10000000000000001") {
+		t.Fatal("equivalent round-trip value rejected")
+	}
+	for _, v := range []string{"0.10000000000000002", "0.2", "", "invalid", "NaN"} {
+		if sameStartupFlag("free_space_ratio", "0.1", v) {
+			t.Fatal("different ratio accepted", v)
+		}
+	}
+	if sameStartupFlag("another_flag", "0.1", "0.10000000000000001") {
+		t.Fatal("unrelated flag relaxed")
+	}
+}

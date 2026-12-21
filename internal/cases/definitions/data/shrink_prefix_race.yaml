@@ -1,0 +1,30 @@
+version: 2
+id: data.shrink_prefix_race
+features:
+- truncate
+- overwrite
+name: 截短与保留区并发定位写
+description: A 截至 4097 字节，B 同时在偏移 3583 写 513 字节，保留新 EOF 前一个字节。长度为 4097，写入区间完整，前缀及偏移 4096 的原始字节保留。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 8 份 8192 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 截至 4097 字节，B 同时在偏移 3583 写 513 字节，保留新 EOF 前一个字节。
+  checks:
+  - id: mutation
+    expect: 8 轮截短和写入均成功，至少一轮控制端请求重叠。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。长度为 4097，写入区间完整，前缀及偏移 4096 的原始字节保留。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

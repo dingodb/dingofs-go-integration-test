@@ -58,7 +58,7 @@ func decodeWithDefaults(r io.Reader, target any, path string, dev *Development) 
 			switch number {
 			case 3:
 				dst = &v3
-			case 4:
+			case 4, 5:
 				dst = &v4
 			}
 		}
@@ -109,7 +109,7 @@ func decodeWithDefaults(r io.Reader, target any, path string, dev *Development) 
 		return nil, fmt.Errorf("reference_environment must be a YAML filename in configs/environments")
 	}
 	if dst == &v4 {
-		if err = v4.lower(file, &v3); err != nil {
+		if err = v4.lower(file, &v3, path); err != nil {
 			return nil, err
 		}
 
@@ -440,6 +440,12 @@ func loadScoped(path, groupName, suiteName, external string, match BatchFilter, 
 		}
 		cfg.Groups = append(cfg.Groups, g)
 		cfg.GroupCandidates[name] = allCandidates[name]
+		if doc.setupNames[name].limits.LightweightClients {
+			cfg.Groups[len(cfg.Groups)-1].LightweightClients = true
+			for i := range cfg.GroupCandidates[name] {
+				cfg.GroupCandidates[name][i].LightweightClients = true
+			}
+		}
 		cfg.Required[name] = append([]string(nil), g.Cases...)
 	}
 	return cfg, nil
@@ -513,7 +519,7 @@ func validateYAMLFields(node *yaml.Node, typ reflect.Type, path string, strict b
 					return err
 				}
 			} else if strict {
-				return fmt.Errorf("%s.%s (line %d): unknown field in environment v3/v4", path, name, node.Content[i].Line)
+				return fmt.Errorf("%s.%s (line %d): unknown field in environment v3/v4/v5", path, name, node.Content[i].Line)
 			}
 		}
 	case reflect.Map:

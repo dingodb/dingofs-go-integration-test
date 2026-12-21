@@ -43,3 +43,31 @@ func TestOwnedDirectoryProtectsMountsAndRejectsSymlinks(t *testing.T) {
 		t.Fatal("accepted symlink ancestor")
 	}
 }
+
+func TestPrepareLocalSplitRoots(t *testing.T) {
+	root := t.TempDir()
+	r := LocalPreparation{WorkRoot: filepath.Join(root, "work"), SessionID: "s", Role: "client1"}
+	r.Paths.MountRoot = filepath.Join(root, "mounts")
+	r.Paths.LogRoot = filepath.Join(root, "logs")
+	r.Paths.CacheRoot = filepath.Join(root, "data")
+	p, err := prepareLocal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, expected := range map[string]string{p.Mount: "mounts/s-client1/mount", p.LogDir: "logs/s-client1/log", p.CacheDir: "data/s-client1/cache"} {
+		if path != filepath.Join(root, expected) {
+			t.Fatal(path)
+		}
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.SessionID = "next"
+	r.Paths.CacheRoot = filepath.Join(root, "link")
+	if err = os.Symlink(root, r.Paths.CacheRoot); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = prepareLocal(r); err == nil {
+		t.Fatal("accepted symlink")
+	}
+}

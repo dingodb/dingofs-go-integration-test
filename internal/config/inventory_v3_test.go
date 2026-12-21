@@ -43,7 +43,7 @@ func TestV3RejectsMixedOrUnsafeInventory(t *testing.T) {
 		{"minio.s3.s3_ak", "unwanted", "conflicts"},
 		{"managed.work_root", minio16Mount + "/client", "attached.clients.client1.mount"},
 		{"hosts.node16.work_root", minio16Mount, "hosts.node16.work_root"},
-		{jointRoot, minio16Mount + "/cache", "integration.cache.isolated.existing.joint.nodes.remote-only-slot"},
+		{jointRoot, minio16Mount + "/cache", "integration.remote_cache.isolated.existing.joint.nodes.remote-only-slot"},
 		{"remote_cache.isolated.ports.joint", []int{minio16Port}, "attached.clients.client1.cache_metrics_port"},
 	} {
 		t.Run(tt.key, func(t *testing.T) {

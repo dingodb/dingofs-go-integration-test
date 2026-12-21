@@ -21,6 +21,7 @@ import (
 const MaxSize = 1 << 20
 
 type Snapshot struct {
+	Sources      map[string]string `json:"sources,omitempty"`
 	Path         string            `json:"path"`
 	SHA256       string            `json:"sha256"`
 	Size         int64             `json:"size"`
@@ -135,7 +136,7 @@ func SnapshotBytes(path string, data []byte) (Snapshot, error) {
 	hash := sha256.Sum256(data)
 	s := Snapshot{Path: path, SHA256: hex.EncodeToString(hash[:]), Size: int64(len(data)), CapturedAt: time.Now().UTC(), Kind: "file_snapshot", Flags: Redact(flags)}
 	for key := range flags {
-		if !publicKeys[key] {
+		if !publicKeys[key] && !PublicTuning(key, flags[key]) {
 			s.RedactedKeys = append(s.RedactedKeys, key)
 		}
 	}
@@ -147,10 +148,45 @@ func SnapshotBytes(path string, data []byte) (Snapshot, error) {
 func Redact(flags map[string]string) map[string]string {
 	result := make(map[string]string, len(flags))
 	for key, value := range flags {
-		if !publicKeys[key] {
+		if !publicKeys[key] && !PublicTuning(key, flags[key]) {
 			value = "[REDACTED]"
 		}
 		result[key] = value
+	}
+	return result
+}
+
+var decimal = regexp.MustCompile(`^[0-9]{1,12}([.][0-9]{1,12})?$`)
+
+func PublicTuning(key, value string) bool {
+	switch key {
+	case "fuse_enable_keep_cache":
+		return value == "true" || value == "false"
+	case "cache_size_mb", "cache_expire_s", "free_space_ratio", "log_v", "shards", "upload_stage_max_inflights", "io_bandwidth_write_mb":
+		return decimal.MatchString(value)
+	case "log_level":
+		return value == "INFO" || value == "WARNING" || value == "ERROR" || value == "FATAL"
+	}
+	return false
+}
+
+// Sources records keys only. Values stay subject to SnapshotBytes redaction.
+func Sources(flags, overrides, profile map[string]string, runtime ...string) map[string]string {
+	result := make(map[string]string, len(flags))
+	for key := range flags {
+		source := "base_config"
+		if _, ok := overrides[key]; ok {
+			source = "override"
+		}
+		if _, ok := profile[key]; ok {
+			source = "profile"
+		}
+		result[key] = source
+	}
+	for _, key := range runtime {
+		if _, ok := flags[key]; ok {
+			result[key] = "runtime"
+		}
 	}
 	return result
 }

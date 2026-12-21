@@ -636,3 +636,40 @@ func TestRetainForRecoveryKeepsSessionUnrecoverableByOrdinaryClose(t *testing.T)
 		t.Fatal("ordinary close bypassed recovery")
 	}
 }
+
+func TestCacheWaitRetriesOnlyReadDeadline(t *testing.T) {
+	deadline := fmt.Errorf("list: %w", context.DeadlineExceeded)
+	for _, tc := range []struct {
+		name            string
+		failure         error
+		failures, calls int
+		wantErr         bool
+	}{
+		{"recovered", deadline, 1, 2, false},
+		{"bounded", deadline, 4, 3, true},
+		{"joined", errors.Join(deadline, errors.New("residual process")), 1, 1, true},
+		{"identity", errors.New("bad identity"), 1, 1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := Session{options: SessionOptions{Timeout: time.Second}, evidence: SessionEvidence{GroupName: "owned"}}
+			n := 0
+			s.query = func(ctx context.Context, spec Spec, mds string, global bool) (Snapshot, error) {
+				n++
+				if n <= tc.failures {
+					return Snapshot{}, tc.failure
+				}
+				return Snapshot{Global: true, GroupName: spec.Name}, nil
+			}
+			zero := 0
+			_, err := s.Wait(context.Background(), Expectation{Count: &zero})
+			if n != tc.calls || (err != nil) != tc.wantErr {
+				t.Fatalf("calls=%d err=%v", n, err)
+			}
+			for _, a := range s.evidence.Actions[:n-1] {
+				if a.Action != "list" || a.Phase != "retry" {
+					t.Fatal(a)
+				}
+			}
+		})
+	}
+}

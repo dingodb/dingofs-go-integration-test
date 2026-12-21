@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/check"
@@ -16,6 +17,7 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 	ctx, journal, journalErr := newStepJournal(ctx, writerSpec, testCase, ledger)
 	dispatched := false
 	var cachePhases []cachepath.JointPhaseEvidence
+	var nodeReads []cachegroup.NodeReadEvidence
 	var pathEvidence cachepath.Evidence
 	var baselineEvidence cachepath.Evidence
 	var observations []report.VisibilityObservation
@@ -28,6 +30,7 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 		r.SessionID = writerSpec.SessionID
 		r.Observations = observations
 		r.JointPhases = cachePhases
+		r.NodeReads = nodeReads
 		if pathEvidence.Status != "" {
 			r.CachePath = &pathEvidence
 		}
@@ -54,6 +57,9 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 			return finish(err), nil, nil
 		}
 	}
+	if testCase.ID == "metadata.creation_mask" || testCase.ID == "metadata.group_mask" || testCase.ID == "metadata.setgid_directory" {
+		writerSpec.MetadataCase = testCase.ID
+	}
 	writer, err := phases.startActor(ctx, helper, writerEndpoint, writerSpec)
 	if writer == nil {
 		var residual *executor.ResidualError
@@ -64,7 +70,7 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 	}
 	var reader *executor.Supervisor
 	if err == nil {
-		if testCase.ID == "metadata.denied_mutations" {
+		if testCase.ID == "metadata.denied_mutations" || testCase.ID == "metadata.alias_permission" || testCase.ID == "metadata.replace_permission" {
 			readerSpec.MetadataCase = testCase.ID
 		}
 		reader, err = phases.startActor(ctx, helper, readerEndpoint, readerSpec)
@@ -83,7 +89,7 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 			WriterBoundary: writer, ReaderBoundary: reader, ReaderCTO: reader,
 			WriterAppend: writer, WriterSync: writer, WriterDirectory: writer, ReaderDirectory: reader, Cache: reader,
 			Checks: ledger, Seed: seed, ConsistencyWindow: window, ConsistencyContract: contract,
-			JointPhases: &cachePhases, Observations: &observations, CacheEvidence: &pathEvidence, BaselineCacheEvidence: &baselineEvidence,
+			NodeReads: &nodeReads, JointPhases: &cachePhases, Observations: &observations, CacheEvidence: &pathEvidence, BaselineCacheEvidence: &baselineEvidence,
 		}
 		if phases != nil {
 			c.RecordPhase, c.FsyncExecution, c.CleanupTimeout = phases.record, fsyncExecution, cleanupTimeout

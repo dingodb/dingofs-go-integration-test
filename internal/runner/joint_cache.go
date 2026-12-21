@@ -28,6 +28,9 @@ type jointCacheContextKey struct{}
 func bindJointCache(g environment.GroupSpec, name string) environment.GroupSpec {
 	g.Profiles = maps.Clone(g.Profiles)
 	for _, c := range g.Clients {
+		if g.BorrowedPeer(c.Role) {
+			continue
+		}
 		p := g.Profiles[c.Profile]
 		p.CacheGroup = name
 		g.Profiles[c.Profile] = p

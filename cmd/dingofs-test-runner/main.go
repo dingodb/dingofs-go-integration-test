@@ -46,6 +46,13 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) == 2 && os.Args[1] == executor.RetentionFlag {
+		if err := executor.ServeRetention(ctx, os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--internal-config-file" {
 		if err := executor.ServeConfigFile(os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)

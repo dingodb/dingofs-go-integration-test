@@ -56,6 +56,9 @@ var managedNamespaceContracts = map[string]string{
 }
 
 func reviewedManagedGroup(g environment.GroupSpec, c cases.Case) bool {
+	if reviewedPrivateWorkflow(g, c) {
+		return true
+	}
 	digest, ok := managedNamespaceContracts[c.ID]
 	if !ok || c.Definition.Version != 2 || c.ContractDigest != digest || c.Definition.FreshClientSession ||
 		g.Mode != "managed" || g.ConsistencyContract != "final-consistency" || len(g.Clients) < 2 ||

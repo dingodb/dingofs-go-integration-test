@@ -39,7 +39,7 @@ func transitionContext(t *testing.T, l *check.Ledger, id string) *CaseContext {
 }
 
 func (f *transitionFixture) WriteAtSync(ctx context.Context, p string, o int64, b []byte) (executor.OpResult, error) {
-	if f.id == "data.overlap_ranges" || f.id == "data.overwrite_read_race" {
+	if f.id == "data.shrink_prefix_race" || f.id == "data.recreate_dual_write" || f.id == "data.replace_alias_race" || f.id == "data.same_page_writes" || f.id == "data.overlap_ranges" || f.id == "data.overwrite_read_race" {
 		if e := f.syncPeer.syncRace(ctx); e != nil {
 			return executor.OpResult{}, e
 		}
@@ -59,7 +59,7 @@ func (f *transitionFixture) WriteSharedAtSync(ctx context.Context, p string, o i
 }
 
 func (f *transitionFixture) TruncateSync(ctx context.Context, p string, n int64) (executor.OpResult, error) {
-	if f.id == "data.shrink_read_race" {
+	if f.id == "data.shrink_prefix_race" || f.id == "data.shrink_read_race" {
 		if e := f.syncPeer.syncRace(ctx); e != nil {
 			return executor.OpResult{}, e
 		}
@@ -71,7 +71,7 @@ func (f *transitionFixture) TruncateSync(ctx context.Context, p string, n int64)
 }
 
 func (f *transitionFixture) ReadAt(ctx context.Context, p string, o int64, n int) ([]byte, executor.OpResult, error) {
-	if f.id != "data.overlap_ranges" {
+	if f.id != "data.sparse_double_seam" && f.id != "data.overlap_ranges" {
 		if e := f.syncPeer.syncRace(ctx); e != nil {
 			return nil, executor.OpResult{}, e
 		}
@@ -89,8 +89,10 @@ func (f *transitionFixture) ReadAt(ctx context.Context, p string, o int64, n int
 }
 
 func (f *transitionFixture) RenameReplace(ctx context.Context, a, b string) (executor.OpResult, error) {
-	if e := f.syncPeer.syncRace(ctx); e != nil {
-		return executor.OpResult{}, e
+	if f.id != "data.replace_linked_pair" {
+		if e := f.syncPeer.syncRace(ctx); e != nil {
+			return executor.OpResult{}, e
+		}
 	}
 	return f.heldLocal.RenameReplace(ctx, a, b)
 }
@@ -103,12 +105,49 @@ func (f *transitionFixture) ReadFile(ctx context.Context, p string) ([]byte, exe
 		}
 	}
 	b, r, e := f.heldLocal.ReadFile(ctx, p)
+	if f.fault == "guard" && len(b) > 1664 {
+		b[1664] ^= 1
+	}
+	if f.fault == "dirty-hole" && len(b) > 4097 {
+		b[4097] = 0xff
+	}
 	if f.fault == "tail" && len(b) > 0 {
 		b[len(b)-1] ^= 1
 	}
 	return b, r, e
 }
 
+func (f *transitionFixture) Stat(ctx context.Context, p string) (executor.FileMetadata, executor.OpResult, error) {
+	m, op, e := f.heldLocal.Stat(ctx, p)
+	if f.fault == "mode" && p == "archive/yyyy/mm/tree/sub" {
+		m.Mode ^= 1
+	}
+	if f.fault == "stale-mode" && p == "published" {
+		m.Mode = 0600
+	}
+	if f.fault == "links" && p == "target-link" {
+		m.Nlink++
+	}
+	if f.fault == "copy" && p == "object-0" {
+		m.Inode++
+	}
+	if f.fault == "leaked" && p == "swap-temp" {
+		op.Errno = 0
+	}
+	return m, op, e
+}
+
+func (f *transitionFixture) WriteHeldAt(ctx context.Context, off int64, data []byte) (executor.OpResult, error) {
+	if f.id == "data.recreate_dual_write" {
+		if e := f.syncPeer.syncRace(ctx); e != nil {
+			return executor.OpResult{}, e
+		}
+		if f.fault == "drop" {
+			return executor.OpResult{Bytes: int64(len(data))}, nil
+		}
+	}
+	return f.heldLocal.WriteHeldAt(ctx, off, data)
+}
 func TestTransitionFalsePass(t *testing.T) {
 	for _, s := range []struct{ id, role, fault, key, detail string }{
 		{"overlap_ranges", "client1", "torn", "mutation", "unknown byte"},
@@ -118,6 +157,40 @@ func TestTransitionFalsePass(t *testing.T) {
 		{"shrink_read_race", "client2", "short", "mutation", "illegal race read"},
 		{"regrow_cycles", "client1", "skip", "mutation", "offset"},
 		{"seeded_boundary_patches", "client3", "tail", "observer", "offset"},
+		{"shrink_sparse_patch", "client1", "skip", "participant", "expected length 12548"},
+		{"shrink_sparse_patch", "client3", "dirty-hole", "observer", "offset 4097"},
+		{"seam_handoff", "client2", "drop", "participant", "offset"},
+		{"empty_peer_rewrite", "client2", "short", "mutation", "expected 513 bytes"},
+		{"linked_name_reuse", "client3", "tail", "mutation", "offset"},
+		{"same_page_writes", "client2", "drop", "participant", "offset"},
+		{"same_page_writes", "client3", "guard", "observer", "offset 1664"},
+		{"replace_linked_pair", "client3", "links", "observer", "inode/links"},
+		{"rotate_then_patch", "client3", "copy", "observer", "inode/links"},
+		{"rotate_then_patch", "client3", "leaked", "observer", "expected ENOENT"},
+		{"truncate_patch_cycles", "client1", "skip", "mutation", "offset"},
+		{"truncate_patch_cycles", "client3", "tail", "observer", "offset"},
+		{"alias_patch_refresh", "client1", "drop", "mutation", "offset"},
+		{"alias_patch_refresh", "client3", "copy", "observer", "inode/links"},
+		{"shrink_prefix_race", "client1", "skip", "participant", "expected length 4097"},
+		{"shrink_prefix_race", "client2", "drop", "participant", "offset"},
+		{"shrink_prefix_race", "client3", "tail", "observer", "offset 4096"},
+		{"replace_alias_race", "client2", "drop", "participant", "offset"},
+		{"replace_alias_race", "client3", "tail", "observer", "offset"},
+		{"recreate_dual_write", "client1", "drop", "mutation", "old fd offset"},
+		{"recreate_dual_write", "client2", "drop", "mutation", "new path round"},
+		{"recreate_dual_write", "client3", "copy", "observer", "inode/links"},
+		{"sliding_handoff", "client2", "drop", "mutation", "handoff 2"},
+		{"sliding_handoff", "client3", "tail", "mutation", "handoff 1"},
+		{"deep_tree_move", "client3", "mode", "observer", "expected inode"},
+		{"mixed_seam_swap", "client1", "drop", "participant", "offset"},
+		{"mixed_seam_swap", "client3", "copy", "observer", "inode/links"},
+		{"mixed_tail_handoff", "client2", "drop", "mutation", "peer extension"},
+		{"mixed_tail_handoff", "client1", "drop", "participant", "offset"},
+		{"sync_rename_close", "client3", "tail", "observer", "offset"},
+		{"sparse_double_seam", "client1", "drop", "participant", "sparse digest"},
+		{"sparse_double_seam", "client3", "short", "observer", "guard"},
+		{"negative_alias_publish", "client3", "stale-mode", "observer", "mode"},
+		{"held_alias_rename", "client3", "tail", "observer", "offset"},
 		{"writer_return", "client2", "drop", "mutation", "generation 2"},
 		{"replace_held_updates", "client1", "tail", "mutation", "new path"},
 		{"recreate_held_updates", "client1", "tail", "mutation", "new path"},

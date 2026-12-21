@@ -105,6 +105,9 @@ func planSummary(p runner.PlanReport) string {
 			}
 		}
 		for _, item := range items[id] {
+			if a := item.Isolation; a.Client != "" && (len(items[id]) == 1 || a.Cache != "none") {
+				fmt.Fprintf(&out, "    %s · 客户端 %s · 缓存 %s/%s · 前提 %s · 观测 %s · 影响 %s\n", item.CaseID, a.Client, a.Cache, a.Access, a.Preconditions, a.Observations, a.Effects)
+			}
 			if policy := item.CaseConcurrency; policy != nil && policy.Mode == "RunAlone" {
 				fmt.Fprintf(&out, "    %s · %s\n", item.CaseID, isolationLabel(string(policy.Reason)))
 			}

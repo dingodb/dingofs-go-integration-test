@@ -65,6 +65,8 @@ func TestPolicyForCatalog(t *testing.T) {
 		"data.chunk_boundary_partial_overwrite":         clientLifecyclePolicy,
 		"data.writeback_stale_stage_no_replay":          clientLifecyclePolicy,
 		"data.generation_invalidation_matrix":           clientLifecyclePolicy,
+		"data.reopen_sample":                            clientLifecyclePolicy,
+		"data.reopen_quiet":                             clientLifecyclePolicy,
 		"data.two_writer_truncate_append":               clientLifecyclePolicy,
 		"data.remote_cache_overwrite_visibility":        sharedObservationPolicy,
 		"data.remote_shared_cache_overwrite_visibility": sharedObservationPolicy,

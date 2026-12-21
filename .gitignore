@@ -1,6 +1,7 @@
 /bin/
 /output/
 /internal/runner/output/
+/internal/cli/output/
 /results/
 /.tools/
 /.codex/
@@ -16,3 +17,7 @@ __pycache__/
 /docs/.archive/
 # Keep retired private inventories out of version control.
 /configs/environments/devtest/*.yaml
+
+# Private per-cluster SSH password files
+/configs/environments/credentials/
+/.runtime/

@@ -575,7 +575,8 @@ func sourceTreeHash(root string) (string, error) {
 		rel, _ := filepath.Rel(root, path)
 		slash := filepath.ToSlash(rel)
 		embeddedReport := strings.HasPrefix(slash, "internal/report/") && strings.HasSuffix(slash, ".tmpl")
-		if embeddedReport || strings.HasSuffix(slash, ".go") || slash == "go.mod" || slash == "go.sum" || strings.HasPrefix(slash, "internal/cases/definitions/") || strings.HasPrefix(slash, "configs/suites/") || strings.HasPrefix(slash, "configs/profiles/") {
+		embeddedTemplates := strings.HasPrefix(slash, "configs/environments/templates/") && strings.HasSuffix(slash, ".conf")
+		if embeddedReport || embeddedTemplates || strings.HasSuffix(slash, ".go") || slash == "go.mod" || slash == "go.sum" || strings.HasPrefix(slash, "internal/cases/definitions/") || strings.HasPrefix(slash, "configs/suites/") || strings.HasPrefix(slash, "configs/profiles/") {
 			paths = append(paths, path)
 		}
 		return nil

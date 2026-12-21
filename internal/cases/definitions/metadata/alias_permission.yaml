@@ -1,0 +1,32 @@
+version: 2
+id: metadata.alias_permission
+features:
+- permission
+- hardlink
+name: 硬链接跨名称撤销和恢复访问
+description: 创建硬链接，读端从两个名称分别读取。从原名设置 0400，等待发布窗口。从目标名设置 0644，等待发布窗口后读端重开，映射属主同时核对无截断写打开。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: prepare
+  operation: 建立跨端权限基线
+  description: 创建硬链接，读端从两个名称分别读取。
+  checks:
+  - id: users
+    expect: 两端均非特权，按登录名和主组名识别映射属主或独立非属主。
+  - id: baseline
+    expect: 两个名称均可读，同 inode 且链接数为 2。
+- id: restrict
+  operation: 收紧目标权限并核验访问
+  description: 从原名设置 0400，等待发布窗口。
+  checks:
+  - id: restricted
+    expect: 两名权限均为 0400，inode 和链接数保持，同属主可读但写打开被拒，独立非属主读打开被拒。
+  - id: owner
+    expect: 属主可读完整内容，身份、权限和链接数正确。
+- id: restore
+  operation: 重新授权并核对读回
+  description: 从目标名设置 0644，等待发布窗口后读端重开，映射属主同时核对无截断写打开。
+  checks:
+  - id: restored
+    expect: 两个名称均恢复读取，链接数、身份和内容不变。

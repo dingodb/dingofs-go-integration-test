@@ -181,6 +181,10 @@ func publishJoint(mode string) func(context.Context, *CaseContext, workflowBegin
 			return e
 		}
 		switch mode {
+		case "peer":
+			if e = peerChanges(ctx, c, a, b, &x, data[:123]); e != nil {
+				return e
+			}
 		case "add":
 			const name = "item-0003.bin"
 			if e = writeTestFile(ctx, a, dir+name, data[:123]); e != nil {
@@ -230,7 +234,7 @@ func publishJoint(mode string) func(context.Context, *CaseContext, workflowBegin
 		if op.Errno != int(syscall.ENOENT) {
 			e = fmt.Errorf("old root errno %d", op.Errno)
 		}
-		if mode == "delete" {
+		if mode == "delete" || mode == "peer" {
 			e = errors.Join(e, missingName(ctx, r, "current/files/item-0002.bin"))
 		}
 		final := errors.Join(e, missingName(ctx, r, dir+x.names[0]), verifyNamespaceNames(ctx, r, "", "current"), x.check(ctx, r, "current"))

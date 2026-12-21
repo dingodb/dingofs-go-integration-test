@@ -11,6 +11,23 @@ import (
 	"testing"
 )
 
+func TestKeepCacheDiagnosticOnlyExposesBoolean(t *testing.T) {
+	const key = "fuse_enable_keep_cache"
+	for _, v := range []string{"true", "false", "", "true-extra", "arbitrary", "TRUE"} {
+		s, err := SnapshotBytes("client.conf", []byte("--"+key+"="+v+"\n--other_keep_cache=true\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "[REDACTED]"
+		if v == "true" || v == "false" {
+			want = v
+		}
+		if s.Flags[key] != want || s.Flags["other_keep_cache"] != "[REDACTED]" || Redact(s.Flags)[key] != want {
+			t.Fatalf("unexpected redaction for %q: %v", v, s.Flags)
+		}
+	}
+}
+
 func TestParse(t *testing.T) {
 	got, err := Parse([]byte("# comment\n\n--cache_store=disk\n-enable_cache=true\n--secret=top=secret\n"))
 	if err != nil || got["cache_store"] != "disk" || got["secret"] != "top=secret" {

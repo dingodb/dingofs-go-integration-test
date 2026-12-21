@@ -88,7 +88,7 @@ func bindCoordinator(e *environmentDocument) {
 
 // Resolve optional credentials by exact SSH login and port. Never use an
 // inventory alias alone to choose which server receives a password.
-func hostCredential(ep executor.RemoteEndpoint) string {
+func credentialName(ep executor.RemoteEndpoint) string {
 	if ep.Host == "" || ep.Password != "" || ep.PasswordFile != "" {
 		return ""
 	}
@@ -96,7 +96,54 @@ func hostCredential(ep executor.RemoteEndpoint) string {
 	if port == 0 {
 		port = 22
 	}
-	path, err := credentialPath(fmt.Sprintf("%s-%d.password", ep.Host, port))
+	name := fmt.Sprintf("%s-%d.password", ep.Host, port)
+	if filepath.Base(name) != name {
+		return ""
+	}
+	return name
+}
+
+// Resolve each login separately. An explicit controller directory replaces
+// cluster defaults, and per-host credentials always take priority.
+func bindClusterCredentials(hosts map[string]hostDocument, inventory, dir string) error {
+	if dir == "" {
+		return nil
+	}
+	if !filepath.IsLocal(dir) || filepath.Clean(dir) != dir || dir == "." {
+		return fmt.Errorf("ssh_credentials_dir must be a clean relative directory under the environment directory")
+	}
+	if os.Getenv("DINGOFS_CREDENTIALS_DIR") != "" {
+		return nil
+	}
+	root, err := filepath.Abs(filepath.Join(filepath.Dir(inventory), dir))
+	if err != nil {
+		return err
+	}
+	for id, h := range hosts {
+		name := credentialName(endpoint(h))
+		if name == "" {
+			continue
+		}
+		path := filepath.Join(root, name)
+		st, err := os.Lstat(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || st.Size() == 0 {
+			return fmt.Errorf("hosts.%s: expected a nonempty private SSH password file (0600)", id)
+		}
+		h.SSHPasswordFile = path
+		hosts[id] = h
+	}
+	return nil
+}
+
+func hostCredential(ep executor.RemoteEndpoint) string {
+	name := credentialName(ep)
+	if name == "" {
+		return ""
+	}
+	path, err := credentialPath(name)
 	if err != nil {
 		return ""
 	}

@@ -1,0 +1,31 @@
+version: 2
+id: data.sync_rename_close
+features:
+- fsync
+- rename
+- close-to-open
+name: 写回文件同步后保持打开、关闭改名与重开
+description: A 新建 4097 字节文件，fsync 保持打开，B 完整读取并记录 inode，A 关闭后改名。关闭后三端重开仍为同一 inode 和完整内容，临时名消失，基线文件不变。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 1 份 8192 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 新建 4097 字节文件，fsync 保持打开，B 完整读取并记录 inode，A 关闭后改名。
+  checks:
+  - id: mutation
+    expect: 关闭前 B 读到已同步数据，close 和改名均成功。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。关闭后三端重开仍为同一 inode 和完整内容，临时名消失，基线文件不变。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

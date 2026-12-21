@@ -7,18 +7,21 @@ environment_profiles_file: ../../../profiles/topologies/no-cache-clients.yaml
 
 suites:
   metadata-p0:
+    run: {group_jobs: 2, lightweight_clients: true}
     coverage_rules:
       - profiles: [single.no-cache.stage-off]
         cases: [fs.cross_parent_lifecycle, fs.directory_failure_integrity]
       - profiles: [dual.no-cache.stage-off]
-        cases: [meta.unlink_open_race, metadata.access_revocation]
+        cases: [meta.unlink_open_race, metadata.access_revocation, metadata.group_mask, metadata.setgid_directory, metadata.creation_mask, metadata.alias_permission, metadata.replace_permission]
 
   # 双写要求两个参与者都可写。独立权限组要求非属主。
   namespace-races:
+    run: {lightweight_clients: true}
     coverage_rules:
       - profiles: [triple.no-cache.stage-off]
         cases: [meta.exclusive_create_race, meta.rename_unlink_race]
   namespace-integrity:
+    run: {group_jobs: 2, lightweight_clients: true}
     coverage_rules:
       - profiles: [single.no-cache.stage-off]
         cases: [fs.rename_nonempty_integrity]
@@ -41,6 +44,7 @@ suites:
           - meta.cross_parent_reuse
 
   metadata-boundaries:
+    run: {group_jobs: 2, lightweight_clients: true}
     coverage_rules:
       - profiles: [single.no-cache.stage-off]
         cases: [fs.name_byte_boundary, fs.symlink_failure_lifecycle]
@@ -48,6 +52,7 @@ suites:
         cases: [meta.replace_open_snapshot, metadata.directory_access_cycle]
 
   integration:
+    run: {group_jobs: 2}
     coverage_rules:
       - profiles: [dual.no-cache.stage-off]
         cases:

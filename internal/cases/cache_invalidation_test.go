@@ -3,6 +3,7 @@ package cases
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,16 +35,20 @@ func (f *refreshFixture) WriteFile(ctx context.Context, p string, b []byte) (exe
 func (f *refreshFixture) ReadFileDirect(ctx context.Context, p string) ([]byte, executor.OpResult, error) {
 	b, op, e := f.localClient.ReadFile(ctx, p)
 	f.reads++
+	if f.reads == 5 && f.fault == "old-tail" {
+		b = append(b, f.old[len(b):]...)
+		op.Bytes = int64(len(b))
+	}
 	if f.reads == 1 {
 		f.old = b
 	}
-	if f.reads == 3 && f.fault == "stale" {
+	if (f.reads == 3 && f.fault == "stale") || (f.reads == 7 && f.fault == "resurrect") {
 		b = f.old
 		op.Bytes = int64(len(b))
 	}
 	n := uint64(len(b))
 	switch {
-	case f.fault == "bypass" && f.reads == 4:
+	case f.fault == "bypass" && f.reads == 4, f.fault == "late-bypass" && f.reads == 10:
 		f.get += n
 	case f.layer == "remote" || f.layer == "layered" && f.reads%2 == 1:
 		f.remote += n
@@ -75,11 +80,18 @@ func TestCacheRefreshEvidence(t *testing.T) {
 			continue
 		}
 		trials := map[string]string{"stale": "v2/first/content", "bypass": "v2/repeat/path", "missing": ""}
+		if strings.HasSuffix(tc.ID, "_cycles") {
+			trials["resurrect"] = "v4/first/content"
+			trials["late-bypass"] = "v5/repeat/path"
+		}
 		if strings.Contains(tc.ID, "writeback") {
 			trials["unstaged"] = "v1/stage"
 		}
 		if strings.Contains(tc.ID, "remote") || strings.Contains(tc.ID, "layered") {
 			trials["miss"] = "v1/first/path"
+			if strings.HasSuffix(tc.ID, "_cycles") {
+				trials["old-tail"] = "v3/first/content"
+			}
 		}
 		for fault, key := range trials {
 			t.Run(tc.ID+"/"+fault, func(t *testing.T) {
@@ -189,6 +201,52 @@ func TestOutageRejectsOldGeneration(t *testing.T) {
 			e := tc.Run(t.Context(), c)
 			if e == nil || !strings.Contains(e.Error(), "reader-content/"+phase) || l.Finish().Status != report.Fail || node.members["member1"].State != 1 || b.opens != b.replayAt {
 				t.Fatalf("expected stale %s rejection and member recovery, opens=%d err=%v", phase, b.opens, e)
+			}
+		})
+	}
+}
+
+// Content and counters alone would also pass for five writes without unlink.
+type cycleWriter struct {
+	*refreshFixture
+	sizes    []int
+	removals []int
+}
+
+func (w *cycleWriter) WriteFile(ctx context.Context, p string, b []byte) (executor.OpResult, error) {
+	w.sizes = append(w.sizes, len(b))
+	return w.refreshFixture.WriteFile(ctx, p, b)
+}
+
+func (w *cycleWriter) Remove(ctx context.Context, p string) (executor.OpResult, error) {
+	w.removals = append(w.removals, len(w.sizes))
+	return w.refreshFixture.Remove(ctx, p)
+}
+
+func TestRefreshCycleSequence(t *testing.T) {
+	const full = 64 << 10
+	for _, layer := range []string{"local", "remote", "layered"} {
+		t.Run(layer, func(t *testing.T) {
+			tc, ok := Lookup("cache.refresh_" + layer + "_cycles")
+			if !ok {
+				t.Fatal("missing refresh cycles")
+			}
+			ledger, err := check.New(tc.Spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := refreshContext(t, ledger, tc.ID)
+			writer := &cycleWriter{refreshFixture: c.Client.(*refreshFixture)}
+			c.Client = writer
+			if err := tc.Run(t.Context(), c); err != nil {
+				t.Fatal(err)
+			}
+			want := []int{full, full, full, full, full}
+			if layer != "local" {
+				want[2] = full / 2
+			}
+			if !slices.Equal(writer.sizes, want) || !slices.Equal(writer.removals, []int{3}) {
+				t.Fatalf("write sizes=%v, unlinks after writes %v", writer.sizes, writer.removals)
 			}
 		})
 	}

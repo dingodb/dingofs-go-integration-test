@@ -42,6 +42,7 @@ func (c CaseResult) NeedsDiagnosis() bool {
 // copying whole environments, credentials, raw events or arbitrary attachments.
 func (r Report) DiagnosticsJSON() ([]byte, error) {
 	type evidence struct {
+		Diagnosis    *Diagnosis                     `json:"diagnosis,omitempty"`
 		Category     string                         `json:"category"`
 		Contract     string                         `json:"contract_sha256,omitempty"`
 		Definition   string                         `json:"definition_sha256,omitempty"`
@@ -84,7 +85,7 @@ func (r Report) DiagnosticsJSON() ([]byte, error) {
 		if !c.NeedsDiagnosis() {
 			continue
 		}
-		row := evidence{
+		row := evidence{Diagnosis: c.Diagnosis(),
 			Category: failureCategory(c.Status), Timeline: timeline(c), Contract: c.CaseContractSHA256, Definition: c.CaseDefinitionSHA256,
 			Failure: c.Issue(), Files: journals(c, groups[c.GroupID]),
 			Observations: c.Observations[max(0, len(c.Observations)-8):],

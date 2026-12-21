@@ -19,9 +19,11 @@ type runFileDocument struct {
 	Selections []struct {
 		Config string `yaml:"config"`
 
-		Suite string `yaml:"suite"`
+		Suite string   `yaml:"suite"`
+		Cases []string `yaml:"cases"`
 	} `yaml:"selections"`
 	Run struct {
+		Schedule   string `yaml:"schedule"`
 		Type       string `yaml:"type"`
 		KeepReport bool   `yaml:"keep_report"`
 		Output     string `yaml:"output"`
@@ -96,6 +98,21 @@ func LoadRunFile(path, env string) (environment.Config, error) {
 		if cfg.ConfigVersion != 4 {
 			return out, fmt.Errorf("selection %d requires a version 4 suite", i+1)
 		}
+		if d.Run.Schedule == "global" {
+			if selection.Cases != nil || len(d.Selections) < 2 {
+				return out, fmt.Errorf("global schedule needs multiple complete suites")
+			}
+			for _, g := range cfg.Groups {
+				if !managedWorkflow(g) && !(cfg.Jobs == 1 && isolatedLifecycleGroup(g)) {
+					return out, fmt.Errorf("global schedule requires managed clients on an existing filesystem or isolated client-free cache groups without fixtures")
+				}
+			}
+			cfg.Schedule = d.Run.Schedule
+		} else if d.Run.Schedule != "" || selection.Cases != nil {
+			if err := selectReviewed(&cfg, d.Run.Schedule, selection.Cases); err != nil {
+				return out, fmt.Errorf("selection %d: %w", i+1, err)
+			}
+		}
 		if i == 0 {
 			out = cfg
 			out.Groups = nil
@@ -118,6 +135,17 @@ func LoadRunFile(path, env string) (environment.Config, error) {
 		out.ReservedClientPorts = append(out.ReservedClientPorts, cfg.ReservedClientPorts...)
 		out.SuiteSources = append(out.SuiteSources, cfg.SuiteSource)
 		out.ProfileSources = append(out.ProfileSources, cfg.ProfileSources...)
+		if out.Schedule == "ordinary" || out.Schedule == "dedicated" {
+			for _, g := range cfg.Groups {
+				for _, id := range g.Cases {
+					for _, prior := range out.Groups {
+						if slices.Contains(prior.Cases, id) {
+							return out, fmt.Errorf("duplicate scheduled case %s", id)
+						}
+					}
+				}
+			}
+		}
 		mergeSuiteBatches(&out, cfg, selection.Suite, reuse)
 	}
 	if err := validatePortBudget(out); err != nil {
@@ -135,6 +163,11 @@ func mergeSuiteBatches(out *environment.Config, cfg environment.Config, suite st
 	// Preserve explicit session boundaries within a selection. Each pre-existing
 	// batch may accept at most one source session from this selection.
 	available := make([]bool, len(out.Groups))
+	// A global queue preserves *each* source session, including smoke
+	// repetitions, even when its resolved cases match another suite.
+	if out.Schedule == "global" {
+		available = nil
+	}
 	for j := range available {
 		available[j] = true
 	}

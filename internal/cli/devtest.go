@@ -21,9 +21,18 @@ import (
 	"dingofs-test/internal/steptrace"
 )
 
-const devUsage = `  ./devtest features [list|validate] [--format json]
+const devUsage = `  ./devtest report start|stop|restart|status
+  ./devtest report [ID | --execution ID | --run ID | --last] [--target NAME] [--case ID] [--failed]
+  ./devtest history [--target NAME] [--limit N] [--format json] [--reindex | --import-full results/DIR]
+  ./devtest status [--target NAME]
+  ./devtest clients [ID | --execution ID] [--case ID] [--conf | --logs]
+  ./devtest features [list|validate] [--format json]
   ./devtest cases|plan|run --feature ID ... [--module ID] [--target NAME]
   ./devtest plan|run --feature ID [--all-profiles | --environment-profile NAME] [--smoke]
+  ./devtest cleanup --target NAME [--host HOST] [--apply]
+  ./devtest clients [--last | --run ID] [--case ID] [--role ROLE] [--history] [--conf | --logs] [--output DIR] [--format json]
+  ./devtest config show --target NAME [--component client|remote-cache] [--host HOST] [--profile PROFILE]
+  ./devtest config diff --left NAME --right NAME [--component client|remote-cache]
   ./devtest environment status [--target NAME | --environment FILE]
   ./devtest environments [list | show NAME | inspect NAME [--offline] [--format json]]
   ./devtest rerun ID|REPORT [--dry-run] [--client-binary PATH] [--cache-binary PATH] [--lock-wait DURATION]
@@ -130,7 +139,7 @@ func parseDev(args []string, stderr io.Writer) (devOptions, error) {
 			o.suite = "smoke"
 		}
 		if !oneOf(o.suite, "smoke", "integration") {
-			return o, fmt.Errorf("dev.cache supports smoke or integration")
+			return o, fmt.Errorf("dev.remote_cache supports smoke or integration")
 		}
 	}
 	if o.mount != "" {
@@ -170,9 +179,24 @@ func parseDev(args []string, stderr io.Writer) (devOptions, error) {
 	return o, nil
 }
 
-func devMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func devMain(ctx context.Context, args []string, stdout, stderr io.Writer) (code int) {
 	if len(args) > 0 {
 		switch args[0] {
+		case "report", "history", "status":
+			if args[0] == "report" && len(args) == 2 && slices.Contains([]string{"start", "stop", "status", "restart", "_serve"}, args[1]) {
+				if err := manageReports(args[1], stdout); err != nil {
+					fmt.Fprintln(stderr, err)
+					return 1
+				}
+				return 0
+			}
+			return executionCommand(args[0], args[1:], stdout, stderr)
+		case "cleanup":
+			return cleanupCommand(ctx, args[1:], stdout, stderr)
+		case "clients":
+			return clientsCommand(args[1:], stdout, stderr)
+		case "config":
+			return configPreview(args[1:], stdout, stderr)
 		case "dev":
 			if len(args) < 2 || strings.HasPrefix(args[1], "-") {
 				fmt.Fprintln(stderr, "usage: ./devtest dev CLIENT [options]")
@@ -247,6 +271,11 @@ func devMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
+	if !o.dry && !o.preflight {
+		var finish func(*int)
+		ctx, finish = beginExecution(ctx, "", "dev", o.suite, o.target, time.Now().UTC(), stderr)
+		defer finish(&code)
+	}
 	return o.compare(ctx, stderr, func(options devOptions) int {
 		return options.execute(ctx, stdout, stderr)
 	})
@@ -279,6 +308,9 @@ func (d devOptions) mountInputs() ([]config.DevMount, string) {
 
 func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 	blocked := func(stage string, err error) int {
+		if x := recording(ctx); x != nil {
+			x.problem(stage + " " + err.Error())
+		}
 		fmt.Fprintf(stderr, "devtest BLOCKED [%s] %v\n", stage, err)
 		if ctx.Err() != nil {
 			return 130
@@ -458,6 +490,11 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 	}
 	// Announce a task once, even if the case has parallel actors or nested steps.
 	var progress sync.Mutex
+	o.ClientNotify = func(message string) {
+		progress.Lock()
+		defer progress.Unlock()
+		fmt.Fprintln(stderr, message)
+	}
 	started := make(map[string]bool)
 	o.OnStep = func(step steptrace.Record) {
 		if step.Status != "START" {
@@ -470,7 +507,11 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "[%d/%d] %s %s\n", len(started), plan.DryRun.SelectedTasks, step.CaseID, step.GroupID)
 		}
 	}
+	if x := recording(ctx); x != nil {
+		o.ExecutionID = x.ID
+	}
 	r, err := runner.Run(ctx, o)
+	recording(ctx).capture(r, err)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 	}

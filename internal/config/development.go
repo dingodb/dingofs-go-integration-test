@@ -38,7 +38,7 @@ func (d *Development) defaultsFor(v *inventoryV3) {
 		c.Binary = d.Cache.Binary
 	}
 	for _, m := range []*isolatedCacheV3{c.Isolated, c.LegacyManaged} {
-		if m != nil && m.WorkRoot == "" {
+		if m != nil && m.WorkRoot == "" && m.Paths.WorkRoot == "" {
 			m.WorkRoot = filepath.Join(d.Root, "cache")
 		}
 	}
@@ -57,6 +57,7 @@ func (d *Development) apply(doc *environmentFileDocument) error {
 		return fmt.Errorf("development selection requires a shared v2/v3 inventory")
 	}
 	e := doc.Environment
+	e.Retention = nil
 	if c := e.Clients; c != nil && len(c.ManagedHosts) > 0 {
 		c.Settings.WorkRoot = filepath.Join(d.Root, "clients")
 		if d.Client.Binary != "" {
@@ -68,6 +69,7 @@ func (d *Development) apply(doc *environmentFileDocument) error {
 			if !ok {
 				continue
 			}
+			h.Paths = configfile.Paths{}
 			h.WorkRoot = ""
 			if d.Client.Binary != "" {
 				h.ClientBinary = ""
@@ -79,6 +81,7 @@ func (d *Development) apply(doc *environmentFileDocument) error {
 	if cache := e.RemoteCache; cache != nil {
 		for pool, p := range cache.IsolatedPools {
 			for id, n := range p.Nodes {
+				n.Paths = configfile.Paths{}
 				n.WorkRoot = filepath.Join(d.Root, "cache", pool, id)
 				if d.Cache.Binary != "" {
 					n.Binary = d.Cache.Binary

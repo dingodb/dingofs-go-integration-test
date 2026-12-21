@@ -36,11 +36,13 @@ type portalData struct {
 }
 
 type portalRun struct {
-	DetailURL                          string   `json:",omitempty"`
-	UsesRemoteCache                    bool     `json:",omitempty"`
-	VersionGap                         bool     `json:",omitempty"`
-	Replay                             []string `json:",omitempty"`
-	Runner                             string   `json:",omitempty"`
+	RulesChecked                       bool
+	Instances                          []ClientView `json:",omitempty"`
+	DetailURL                          string       `json:",omitempty"`
+	UsesRemoteCache                    bool         `json:",omitempty"`
+	VersionGap                         bool         `json:",omitempty"`
+	Replay                             []string     `json:",omitempty"`
+	Runner                             string       `json:",omitempty"`
 	S                                  Summary
 	URL, Environment, File, Mode, Seed string
 	Groups                             []portalGroup `json:",omitempty"`
@@ -60,8 +62,11 @@ type portalGroup struct {
 }
 
 type portalTask struct {
-	BusinessDomain, BusinessModule                                     string `json:",omitempty"`
-	Observation                                                        bool   `json:",omitempty"`
+	Proof                                                              *SemanticEvidence `json:",omitempty"`
+	ClientIndexes                                                      []int             `json:",omitempty"`
+	SessionOnly                                                        bool              `json:",omitempty"`
+	BusinessDomain, BusinessModule                                     string            `json:",omitempty"`
+	Observation                                                        bool              `json:",omitempty"`
 	Started                                                            bool
 	ScenarioID                                                         string
 	Description                                                        string              `json:",omitempty"`
@@ -102,10 +107,13 @@ func (h *History) Portal() portalData {
 func millis(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
 
 func portalSnapshot(r Report, s Summary, link string) *portalRun {
-	out := &portalRun{S: s, URL: link, Environment: s.EnvironmentID, Mode: r.Environment["kind"], Seed: fmt.Sprint(r.Seed), Excluded: r.ProfileExclusions}
+	out := &portalRun{RulesChecked: r.Context != nil && len(r.Context.KnownIssues) > 0 && !r.unfinished(), S: s, URL: link, Environment: s.EnvironmentID, Mode: r.Environment["kind"], Seed: fmt.Sprint(r.Seed), Excluded: r.ProfileExclusions}
 	out.Replay, out.Runner = previewArgs(r.ReplayPlan), r.RunnerSHA256
 	out.S.Issues = nil // Individual issues are carried by the corresponding tasks.
 	for _, c := range r.ClientConfigs {
+		if c.Status != "planned" {
+			out.Instances = append(out.Instances, c.View())
+		}
 		if c.Status == "generated" && strings.TrimSpace(c.Version) == "" {
 			out.VersionGap = true
 		}
@@ -146,6 +154,14 @@ func portalSnapshot(r Report, s Summary, link string) *portalRun {
 			Mode: c.EnvironmentMode, Session: c.SessionID, Instance: c.InstanceID, Contract: c.ConsistencyContract,
 			Status: c.Status, Number: i + 1, Millis: millis(c.RunDuration), Previous: c.Previous, Sources: c.SelectionSources,
 			Checks: c.Checks, Files: journals(c, groups[c.GroupID]), Cache: cacheFacts(c)}
+		for n, client := range out.Instances {
+			if client.MatchesCase(c) {
+				t.ClientIndexes = append(t.ClientIndexes, n)
+				if c.ClientWindowStart.IsZero() || client.Started.IsZero() {
+					t.SessionOnly = true
+				}
+			}
+		}
 		if t.Suite == "" {
 			t.Suite = s.Suite
 		}
@@ -163,6 +179,7 @@ func portalSnapshot(r Report, s Summary, link string) *portalRun {
 			}, " · ")
 		}
 		t.addEvidence(c)
+		t.Proof = semanticEvidence(c, groups[c.GroupID], "")
 		for _, m := range r.Matches(c) {
 			t.Known = append(t.Known, m.Issue)
 		}
@@ -200,4 +217,10 @@ func cacheFacts(c CaseResult) []string {
 		add("清理前 %s · %s · 运行中 %t", v.Role, v.Member, v.Running)
 	}
 	return facts
+}
+
+// ExecutionRail mounts the portal navigation beside a server-rendered execution.
+// All markup and scripts here are embedded build assets.
+func ExecutionRail() template.HTML {
+	return template.HTML(`<style>@media(min-width:1001px){body{padding-left:202px}}main{max-width:1440px}a{color:#087e71}</style><div id="portal"></div><template id="portal-style"><style>` + portalCSS + `</style></template><script id="portal-data" type="application/json">{"ExecutionDetail":true}</script><script>` + portalJS + `</script>`)
 }

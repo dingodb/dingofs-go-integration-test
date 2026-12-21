@@ -38,6 +38,11 @@ func (g *portalGroup) configuration(raw json.RawMessage) {
 // Elapsed is relative to the start of the observation phase. An observed
 // mismatch does not establish the cause or the duration of an outage.
 type portalObservation struct {
+	StartMillis       float64              `json:",omitempty"`
+	Length            int                  `json:",omitempty"`
+	Digest            string               `json:",omitempty"`
+	Namespace         []NamespaceOperation `json:",omitempty"`
+	Diagnosis         *Diagnosis           `json:",omitempty"`
 	Phase             string
 	Millis            float64
 	Attempt, Errno    int
@@ -72,9 +77,12 @@ func (t *portalTask) addEvidence(c CaseResult) {
 	}
 	for _, o := range c.Observations {
 		t.Observations = append(t.Observations, portalObservation{
-			Phase: o.Phase, Millis: millis(o.Elapsed), Attempt: o.Attempt, Errno: o.Errno,
+			StartMillis: millis(o.RoundStartedElapsed), Length: o.Length, Digest: o.Digest, Namespace: o.Namespace, Phase: o.Phase, Millis: millis(o.Elapsed), Attempt: o.Attempt, Errno: o.Errno,
 			Exists: o.Exists, OldExists: o.OldExists, Mismatches: o.PathMismatches[:min(8, len(o.PathMismatches))], Total: len(o.PathMismatches),
 		})
+	}
+	if n := len(t.Observations); n > 0 {
+		t.Observations[n-1].Diagnosis = c.Diagnosis()
 	}
 	if t.Issue != nil {
 		i := t.Issue

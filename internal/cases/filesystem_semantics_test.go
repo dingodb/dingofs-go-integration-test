@@ -264,7 +264,7 @@ func TestMetadataCrossClientManifestRejectsMissingEntry(t *testing.T) {
 	writer := &semanticsClient{manifest: want, data: map[string][]byte{}, links: map[string]executor.FileMetadata{}}
 	reader := &semanticsClient{manifest: want, data: writer.data, links: writer.links}
 	reader.manifest.Entries--
-	ledger := semanticsLedger(t, "writer-created", "writer-manifest", "reader-manifest")
+	ledger := semanticsLedger(t, "writer-created", "writer-manifest", "reader-manifest", "metadata-match")
 	err := MetadataCrossClientManifest(context.Background(), &CaseContext{Client: writer, Reader: reader, Checks: ledger, parameters: map[string]string{"entry_count": "10000"}})
 	if err == nil || ledger.Finish().Status != report.Fail {
 		t.Fatalf("missing manifest entry accepted: err=%v result=%+v", err, ledger.Finish())

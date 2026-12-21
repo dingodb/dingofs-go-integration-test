@@ -1,4 +1,4 @@
-# integration 覆盖 11 种单端组合。cache-refresh 验证双端两代内容和实际读取路径。
+# integration 覆盖 11 种单端组合。cache-refresh 验证双端版本、跨目录隔离和实际读取路径。
 # local-remote-cache 会清理自管客户端的本地读缓存，需要独立缓存目录和客户端管理接口。
 version: 4
 profile_files:
@@ -17,6 +17,10 @@ environment_profiles:
     clients:
       client1: {profile: local-writeback}
       client2: {profile: local-writeback}
+  dual.shared-remote.fill-on-read:
+    clients:
+      client1: {profile: shared-remote-fill-on-read}
+      client2: {profile: shared-remote-fill-on-read}
   dual.shared-remote.fill-on-write:
     clients:
       client1: {profile: shared-remote-fill-on-write}
@@ -32,19 +36,28 @@ suites:
     coverage_rules:
       - profiles: [dual.local-read.stage-on]
         cases:
+          - cache.refresh_local_cycles
           - cache.refresh_local_overwrite
           - cache.refresh_local_recreate
       - profiles: [dual.local-writeback.all-suffixes]
         cases:
           - cache.refresh_writeback_shorten
           - cache.refresh_writeback_replace
+      - profiles: [dual.shared-remote.fill-on-read]
+        cases: [cache.remote_lazy_reuse]
       - profiles: [dual.shared-remote.fill-on-write]
         cases:
           - cache.refresh_remote_shorten
+          - cache.remote_peer_handoff
+          - cache.remote_path_isolation
+          - cache.refresh_remote_cycles
           - cache.refresh_remote_replace
       - profiles: [dual.layered-cache]
         cases:
           - cache.refresh_layered_recreate
+          - cache.layered_path_isolation
+          - cache.layered_peer_handoff
+          - cache.refresh_layered_cycles
           - cache.refresh_layered_replace
 
   integration:

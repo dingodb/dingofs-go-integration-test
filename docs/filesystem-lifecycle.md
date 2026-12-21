@@ -21,7 +21,7 @@ environment:
 
 新建文件系统可选填 `filesystem.enable_uid_gid_map`。省略时保留 dingo 自身默认值，显式布尔值传给 `--enable-uidgid-map=true|false`，请求值写入本组建卷记录。已有卷拒绝该选项。[跨账号权限验证](scenario-design/metadata-p0.md)需核对读端看到的文件属主。
 
-[16 TiKV](../configs/environments/16-tikv.yaml) 和 [40 DingoStore](../configs/environments/40-dingostore.yaml) 在 `environment.minio.s3` 登记了同一个 MinIO 桶。16 默认借用 `dingofs-devtest16-minio`，40 默认借用 `dingofs-main-auto`。修改 `minio.s3` 只影响后续建卷，已有文件系统的存储地址由 MDS 中的卷信息决定。要动态创建，在私有环境副本中把整个 `filesystem` 段替换为下例中的配置，删除原来的 `name`。以下片段假设副本与凭据文件都在项目的 `.local/` 下。
+[16 TiKV](../configs/environments/16-tikv.yaml) 和 [40 DingoStore](../configs/environments/40-dingostore.yaml) 通过 `environment.integration.storage: minio` 共用 [storage.yaml](../configs/environments/storage.yaml) 的 `minio.s3`。16 默认借用 `dingofs-devtest16-minio`，40 默认借用 `dingofs-main-auto`。修改 `minio.s3` 只影响后续建卷，已有文件系统的存储地址由 MDS 中的卷信息决定。v4 环境动态建卷时，保留 `integration.storage`，将 `integration.filesystem` 改为 `{mode: create, name_prefix: go-auto-minio}`。私有副本需要同目录的 `storage.yaml`，也可改用原有的 `integration.minio` 内联配置，两者互斥。以下为兼容的 v3 内联示例。
 
 ```yaml
 environment:

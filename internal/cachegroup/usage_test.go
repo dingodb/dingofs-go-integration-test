@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDiskUsageHTTPBoundedAndIdentified(t *testing.T) {
@@ -50,6 +51,31 @@ func TestDiskUsageStrictParsing(t *testing.T) {
 	for _, bad := range []string{"dingofs_disk_cache_0_used_bytes: 42", "dingofs_disk_cache_0_used_bytes: -1\ndingofs_disk_cache_1_used_bytes: 0", "dingofs_disk_cache_0_used_bytes: 18446744073709551616\ndingofs_disk_cache_1_used_bytes: 0", string(raw) + "dingofs_disk_cache_0_used_bytes: 42\n"} {
 		if _, err := parseDiskUsage([]byte(bad), 2); err == nil {
 			t.Fatalf("invalid metrics accepted: %s", bad)
+		}
+	}
+}
+
+func TestDiskUsageOwnerAndWindow(t *testing.T) {
+	r := NodeResource{SessionID: "s", GroupName: "g", MemberID: "m", StartToken: "p", Node: Node{ListenIP: "127.0.0.1", ListenPort: 5001}}
+	a := DiskUsageSnapshot{SessionID: "s", GroupName: "g", MemberID: "m", StartToken: "p", Endpoint: "127.0.0.1:5001", CapturedAt: time.Now(), Bytes: map[int]uint64{0: 42}}
+	if err := validateUsageOwner(r, a); err != nil {
+		t.Fatal(err)
+	}
+	b := a
+	b.CapturedAt = a.CapturedAt.Add(time.Second)
+	if !b.QuietSince(a) || a.Follows(a) || a.Follows(b) {
+		t.Fatal("sample ordering")
+	}
+	for _, change := range []func(*DiskUsageSnapshot){
+		func(u *DiskUsageSnapshot) { u.SessionID = "other" }, func(u *DiskUsageSnapshot) { u.GroupName = "other" },
+		func(u *DiskUsageSnapshot) { u.MemberID = "other" }, func(u *DiskUsageSnapshot) { u.StartToken = "restarted" },
+		func(u *DiskUsageSnapshot) { u.Endpoint = "other" }, func(u *DiskUsageSnapshot) { u.Bytes = map[int]uint64{1: 42} },
+		func(u *DiskUsageSnapshot) { u.CapturedAt = time.Time{} },
+	} {
+		v := b
+		change(&v)
+		if validateUsageOwner(r, v) == nil || v.QuietSince(a) {
+			t.Fatalf("accepted %+v", v)
 		}
 	}
 }

@@ -336,7 +336,9 @@ environment:
     client:
       hosts: [%s]
       binary: /opt/dingofs/bin/dingo-client
-      work_root: /var/tmp/dingofs-test/clients
+      paths:
+        work_root: /var/tmp/dingofs-test/clients
+      conf: {}
       port_range: [12000, 12030]
 `, strings.Join(managedHosts, ", "))
 	}
@@ -375,7 +377,7 @@ environment:
 
 func (r templateRequirements) writeCache(b *strings.Builder, ports map[string][]string, id, host, ip, root string) {
 	if len(ports)+len(r.borrowed) > 0 {
-		b.WriteString("  cache:\n")
+		b.WriteString("  remote_cache:\n")
 	}
 	if len(r.borrowed) == 1 && r.borrowed["shared"] {
 		// The reference release matrix includes the shared member count.
@@ -403,7 +405,9 @@ func (r templateRequirements) writeCache(b *strings.Builder, ports map[string][]
     isolated:
       host: %q
       listen_ip: %q
-      work_root: %q
+      paths:
+        work_root: %q
+      conf: {}
       ports:
 `, id, host, ip, root)
 			for _, pool := range r.poolOrder() {

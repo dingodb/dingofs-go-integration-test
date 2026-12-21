@@ -74,19 +74,8 @@ func firstManifestRead(ctx context.Context, c *CaseContext, begin workflowBegin)
 	if err = createTestDirectory(step, dir, "dataset"); err != nil {
 		return err
 	}
-	for _, entry := range entries {
-		if err = step.Err(); err != nil {
-			return err
-		}
-		path := "dataset/" + entry.path
-		if entry.data == nil {
-			err = createTestDirectory(step, dir, path)
-		} else {
-			err = writeTestFile(step, c.Client, path, entry.data)
-		}
-		if err != nil {
-			return err
-		}
+	if err = publishDeepTree(step, c.Client, dir, entries); err != nil {
+		return err
 	}
 	// The file is a sibling of the scanned tree, never a scan input.
 	if err = writeTestFile(step, c.Client, "expected.manifest", want); err != nil {
@@ -125,7 +114,7 @@ func compareFirstReads(ctx context.Context, c *CaseContext, want []byte) error {
 				s.scanErr = fmt.Errorf("missing manifest reader %s", role)
 				return
 			}
-			summary, op, e := scanner.BuildManifest(ctx, "dataset")
+			summary, op, e := scanStableManifest(ctx, scanner, "dataset")
 			s.summary = summary
 			s.scanErr = operation(role+" scan", op, e)
 			// Do not let a directory mismatch mask the first-read failure.
@@ -155,4 +144,63 @@ func compareFirstReads(ctx context.Context, c *CaseContext, want []byte) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// Create directories on the coordinator before their children. Each batch
+// contains only distinct data leaves. The manifest itself is never batched.
+func publishDeepTree(ctx context.Context, client Client, dir DirectoryClient, entries []plannedEntry) error {
+	writer, batched := client.(interface {
+		WriteTreeBatch(context.Context, []string, []byte) (executor.OpResult, error)
+	})
+	var names []string
+	var data []byte
+	flush := func() error {
+		if len(names) == 0 {
+			return nil
+		}
+		op, err := writer.WriteTreeBatch(ctx, names, data)
+		if err = operation("write tree batch "+names[0], op, err); err != nil {
+			return err
+		}
+		if op.Bytes != int64(len(data)) {
+			return fmt.Errorf("short tree batch at %s: %d of %d", names[0], op.Bytes, len(data))
+		}
+		names = names[:0]
+		data = data[:0]
+		return nil
+	}
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		path := "dataset/" + entry.path
+		switch {
+		case entry.data == nil:
+			if err := createTestDirectory(ctx, dir, path); err != nil {
+				return err
+			}
+		case !batched:
+			if err := writeTestFile(ctx, client, path, entry.data); err != nil {
+				return err
+			}
+		default:
+			names = append(names, path)
+			data = append(data, entry.data...)
+			if len(names) == executor.TreeBatchSize {
+				if err := flush(); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return flush()
+}
+
+func scanStableManifest(ctx context.Context, client ManifestClient, path string) (executor.ManifestSummary, executor.OpResult, error) {
+	if reader, ok := client.(interface {
+		BuildStableManifest(context.Context, string) (executor.ManifestSummary, executor.OpResult, error)
+	}); ok {
+		return reader.BuildStableManifest(ctx, path)
+	}
+	return client.BuildManifest(ctx, path)
 }

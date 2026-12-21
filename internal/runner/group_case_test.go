@@ -39,8 +39,14 @@ func TestCatalogLifecyclePolicyRoutesToRemountRunner(t *testing.T) {
 	for _, testCase := range cases.Catalog() {
 		task := caseTask{Case: testCase, Policy: policyFor(testCase)}
 		jointRemount := testCase.Execution.JointMode != "" && slices.Contains(testCase.Execution.Capabilities, "client.remount")
-		if got, want := usesRemountRunner(task), jointRemount || task.Policy == clientLifecyclePolicy && testCase.Execution.Clients.Mode != cases.WriterReaders; got != want {
-			t.Errorf("%s: remount runner=%t, lifecycle policy=%t", testCase.ID, got, want)
+		// D06 samples need independent sessions so one read cannot warm the
+		// other, but a remount inside either measurement would invalidate it.
+		freshOnly := testCase.ID == "data.reopen_quiet" || testCase.ID == "data.reopen_sample"
+		if freshOnly && (!testCase.Definition.FreshClientSession || task.Policy != clientLifecyclePolicy || slices.Contains(testCase.Execution.Capabilities, "client.remount")) {
+			t.Errorf("%s: expected fresh session without remount capability", testCase.ID)
+		}
+		if got, want := usesRemountRunner(task), jointRemount || !freshOnly && task.Policy == clientLifecyclePolicy && testCase.Execution.Clients.Mode != cases.WriterReaders; got != want {
+			t.Errorf("%s: remount runner=%t, want=%t", testCase.ID, got, want)
 		}
 		if task.Policy == clientLifecyclePolicy && testCase.Execution.Clients.Mode != cases.WriterReader && testCase.ID != "data.writeback_stale_stage_no_replay" && testCase.ID != "data.generation_invalidation_matrix" && testCase.ID != "data.two_writer_truncate_append" {
 			t.Errorf("%s: lifecycle case must use writer-reader-client remount runner", testCase.ID)

@@ -2,6 +2,7 @@ package filesystem
 
 import (
 	"context"
+	"dingofs-test/internal/executor"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -26,7 +27,7 @@ func (s *Session) probe(ctx context.Context, endpoint string, result any, args .
 	ctx, cancel := context.WithTimeout(ctx, min(s.spec.duration(), 4*time.Second))
 	defer cancel()
 	args = append(args, "--mdsaddr", endpoint, "--format", "json", "--rpctimeout", "2s", "--rpcretrytimes", "1")
-	raw, err := s.command(ctx, s.spec.DingoBinary, args, "")
+	raw, err := s.query(ctx, args)
 	var response struct {
 		Error struct {
 			Code *int `json:"code"`
@@ -126,4 +127,10 @@ func (s *Session) waitForMDS(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// QueryOnlineMDS returns the addresses only. Never expose the dingo response in inspection output.
+func QueryOnlineMDS(ctx context.Context, ep executor.RemoteEndpoint, binary, mds string) ([]string, error) {
+	s := Session{spec: Spec{DingoBinary: binary, QueryEndpoint: ep}, Evidence: Evidence{MDS: mds}, command: executor.Command}
+	return s.onlineMDS(ctx)
 }

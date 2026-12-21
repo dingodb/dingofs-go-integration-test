@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestRsyncIncrementalHelper(t *testing.T) {
@@ -32,7 +33,12 @@ func testRsyncHelper(t *testing.T, phases ...string) {
 		}
 	}
 
-	supervisor, mount := startTestHelper(t)
+	timeout := time.Second
+	if phases[0] == "dataset" {
+		// Each helper request builds and checks 1,024 files on real storage.
+		timeout = 10 * time.Second
+	}
+	supervisor, mount := startTestHelperWithTimeout(t, timeout)
 	ctx := context.Background()
 	for _, phase := range phases {
 		for _, action := range []string{"write", "read"} {

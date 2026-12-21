@@ -15,6 +15,10 @@ func (r *Root) MetadataProbe(op, path, target string, ino uint64) error {
 	}
 	peer := r.readOnly && !r.ownInstance
 	switch op {
+	case "permission_open":
+		if !peer || (path != "source" && path != "target") || target != "" {
+			return fmt.Errorf("invalid permission open")
+		}
 	case "deny_write", "deny_unlink", "deny_rename":
 		if !peer || path != "protected" || (op == "deny_rename" && target != "moved") || (op != "deny_rename" && target != "") {
 			return fmt.Errorf("invalid permission probe")
@@ -68,7 +72,7 @@ func (r *Root) MetadataProbe(op, path, target string, ino uint64) error {
 			}
 			return err
 		}
-		if !now.Mode().IsRegular() || st.Nlink != 1 {
+		if !now.Mode().IsRegular() || st.Nlink != 1 && !(op == "permission_open" && st.Nlink == 2) {
 			return fmt.Errorf("expected a single regular file")
 		}
 	}
@@ -84,7 +88,7 @@ func (r *Root) MetadataProbe(op, path, target string, ino uint64) error {
 		delete(r.owned, path)
 		r.owned[target] = old
 		return nil
-	case "deny_write":
+	case "deny_write", "permission_open":
 		f, e := r.root.OpenFile(path, os.O_WRONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 		if e != nil {
 			return e
@@ -93,6 +97,13 @@ func (r *Root) MetadataProbe(op, path, target string, ino uint64) error {
 		if e != nil || !os.SameFile(now, info) {
 			f.Close()
 			return fmt.Errorf("opened a different file")
+		}
+		if op == "permission_open" {
+			// Only the open itself is tested. Never truncate or write the peer file.
+			if err := f.Close(); err != nil {
+				return fmt.Errorf("close after open: %v", err)
+			}
+			return nil
 		}
 		_, e = f.WriteAt([]byte{0x51}, 0)
 		closeErr := f.Close()

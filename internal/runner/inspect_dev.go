@@ -12,7 +12,7 @@ import (
 
 // InspectDevMounts uses the normal supervised identity probe without the
 // cross-client write preflight, client startup or workload execution.
-func InspectDevMounts(ctx context.Context, o Options) (mounts []report.AttachedMount, err error) {
+func InspectDevMounts(ctx context.Context, o Options, ports map[string]int) (mounts []InspectedMount, err error) {
 	if o.DevTarget == nil || !o.DevTarget.Attached() {
 		return nil, fmt.Errorf("expected borrowed mounts")
 	}
@@ -54,5 +54,20 @@ func InspectDevMounts(ctx context.Context, o Options) (mounts []report.AttachedM
 	if err != nil {
 		return nil, err
 	}
-	return attachedMountEvidence(g, ids, processes), nil
+	for _, m := range attachedMountEvidence(g, ids, processes) {
+		item := InspectedMount{AttachedMount: m}
+		for _, c := range g.Clients {
+			if c.Role == m.Role {
+				item.AttachedCache = inspectAttachedCache(ctx, c.Host, ports[m.Role], m.Mount, m.Identity)
+				break
+			}
+		}
+		mounts = append(mounts, item)
+	}
+	return mounts, nil
+}
+
+type InspectedMount struct {
+	report.AttachedMount
+	AttachedCache
 }

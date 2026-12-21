@@ -62,8 +62,8 @@ func TestV4DirectDevMDS(t *testing.T) {
 func TestV4DevIsolation(t *testing.T) {
 	for key, value := range map[string]any{
 		"dev.mds": "16-tikv", "dev.mds_target": "16-tikv", "dev.filesystem.mode": "existing",
-		"dev.client.hosts": []string{"unknown"}, "dev.cache.port": 13000,
-		"dev.cache.work_root": "/home/dingofs/mount_dingofs/sub", "dev.cache.borrowed": "client-gn-auto",
+		"dev.client.hosts": []string{"unknown"}, "dev.remote_cache.port": 13000,
+		"dev.remote_cache.work_root": "/home/dingofs/mount_dingofs/sub", "dev.remote_cache.borrowed": "client-gn-auto",
 	} {
 		path := modifiedInventory(t, shared40, map[string]any{key: value})
 		if _, err := ReadDevModes(path); err == nil {
@@ -87,5 +87,35 @@ func TestV4DevOnlySiteSelectsAddress(t *testing.T) {
 	}
 	if target.Service.ID != "cluster40" || target.MDS != "10.220.32.42:26900" || target.ID != "cluster16" {
 		t.Fatal("dev.mds was ignored")
+	}
+}
+
+func TestV4RemoteCacheCompatibility(t *testing.T) {
+	raw, err := os.ReadFile(shared40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const key = "    remote_cache:\n"
+	if strings.Count(string(raw), key) != 2 {
+		t.Fatal("expected remote_cache in dev and integration")
+	}
+	legacy := strings.ReplaceAll(string(raw), key, "    cache:\n")
+	legacy = strings.ReplaceAll(legacy, "templates/remote-cache.conf", "templates/cache.conf")
+	doc, _, err := decodeEnvironment(strings.NewReader(legacy), shared40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.dev.Cache == nil || doc.dev.Cache.Host != "node40" || len(doc.CacheNodes) == 0 {
+		t.Fatal("legacy cache settings lost")
+	}
+	if err := validateInventory(doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, scope := range []string{"dev", "integration"} {
+		marker := "  " + scope + ":\n"
+		conflict := strings.Replace(string(raw), marker, marker+"    cache: {}\n", 1)
+		if _, _, err := decodeEnvironment(strings.NewReader(conflict), shared40); err == nil || !strings.Contains(err.Error(), scope+".cache conflicts") {
+			t.Fatalf("%s conflict: %v", scope, err)
+		}
 	}
 }

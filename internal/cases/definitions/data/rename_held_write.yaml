@@ -1,0 +1,39 @@
+version: 2
+id: data.rename_held_write
+features:
+- rename
+- open-fd
+- fsync
+name: 改名后通过原句柄定位写并同步
+description: 写端改名后经持有的读写句柄覆盖中段并 fsync，第二端核对原路径消失、新路径身份和完整内容。
+category: data-consistency
+run_level: regression
+steps:
+- id: prepare
+  operation: 打开并改名
+  description: 写入含固定前后缀的基线，保持原读写句柄打开。
+  checks:
+  - id: original
+    expect: 取得非零 inode 和准确长度。
+  - id: renamed
+    expect: 改名成功。
+- id: mutate
+  operation: 经原句柄定位写并同步
+  description: 在偏移 7 写入 1234，在同一描述符上同步、查询身份和读回。
+  checks:
+  - id: written
+    expect: 定位写入完整 4 字节。
+  - id: synced
+    expect: 原句柄 fsync 返回成功。
+  - id: identity
+    expect: 原句柄的 inode 和大小保持。
+  - id: held
+    expect: 中段更新且前后缀完整。
+- id: verify
+  operation: 从第二端核对新旧路径
+  description: 保持写端句柄打开，等待一致性窗口后由读端检查。
+  checks:
+  - id: absent
+    expect: 旧路径 stat 和读取均返回 ENOENT。
+  - id: published
+    expect: 新名指向原 inode，链接数、长度与全部内容正确。

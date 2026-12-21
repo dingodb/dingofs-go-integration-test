@@ -57,6 +57,25 @@ func (m releasePolicy) compile(ctx context.Context, target Plan, hash string) (P
 	if err != nil {
 		return Plan{}, err
 	}
+	return m.selectRequired(p, target.RunFile, hash)
+}
+
+// CheckReleaseScope checks a saved plan against the same frozen policy as the
+// controller. It never starts an execution or qualifies a release.
+func (p Plan) CheckReleaseScope(policy []byte) error {
+	doc, err := decodeManifest(policy, false)
+	if err != nil {
+		return err
+	}
+	if doc.Release == nil || !filepath.IsLocal(doc.Release.Source) || p.Release != nil || p.MatrixSHA256 != p.matrixDigest() {
+		return errors.New("冻结清单或全量计划摘要不匹配")
+	}
+	p.Hashes = map[string]string{}
+	_, err = doc.Release.selectRequired(p, "release.yaml", digest(policy))
+	return err
+}
+
+func (m releasePolicy) selectRequired(p Plan, file, hash string) (Plan, error) {
 	if p.MatrixSHA256 != m.Matrix {
 		return Plan{}, fmt.Errorf("release matrix changed: review the full plan before updating matrix_sha256 (current %s)", p.MatrixSHA256)
 	}
@@ -70,7 +89,7 @@ func (m releasePolicy) compile(ctx context.Context, target Plan, hash string) (P
 		}
 	}
 	r := &ReleaseScope{Source: p.RunFile}
-	p.Release, p.RunFile, p.Hashes[target.RunFile] = r, target.RunFile, hash
+	p.Release, p.RunFile, p.Hashes[file] = r, file, hash
 	ids, pairs, found := map[string]bool{}, map[[2]string]bool{}, map[string]bool{}
 	full := p.Batches
 	p.Batches, p.Tasks, p.Unsupported = nil, 0, 0

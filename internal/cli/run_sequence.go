@@ -16,6 +16,9 @@ import (
 func runBatches(ctx context.Context, command string, options runner.Options, stdout, stderr io.Writer, textSummary bool, execute func(context.Context, runner.Options) (report.Report, error)) int {
 	selections, _, err := config.LoadRunSequence(options.RunFile)
 	if err != nil {
+		if x := recording(ctx); x != nil {
+			x.problem(err.Error())
+		}
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
@@ -73,6 +76,15 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 	var err error
 	var targets []runner.DevelopmentTarget
 	x := currentExecution(ctx)
+	record := recording(ctx)
+	if record != nil {
+		record.Planned = len(selections)
+		for _, sel := range selections {
+			if name := envStem(sel.Environment); targetName.MatchString(name) {
+				record.target(targetID(name))
+			}
+		}
+	}
 	previous, _ := ctx.Value(retryKey{}).(*retryRecipe)
 	if previous != nil {
 		if x != nil {
@@ -143,11 +155,17 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			}
 			if err != nil {
 				x.problem(err)
+				if record != nil {
+					record.problem(err.Error())
+				}
 				fmt.Fprintf(stderr, "selection %d: %v\n", i+1, err)
 				return 2
 			}
 			if reason := sequenceRequirement(options, plan); reason != nil {
 				err := fmt.Errorf("selection %d %w", i+1, reason)
+				if record != nil {
+					record.problem(err.Error())
+				}
 				x.problem(err)
 				fmt.Fprintln(stderr, err)
 				return 2
@@ -259,6 +277,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			o.TaskID = fmt.Sprintf("%s/%d", label, i+1)
 			fmt.Fprintf(stderr, "running selection %d/%d: %s\n", i+1, len(selections), selection.Config)
 			report, runErr := execute(ctx, o)
+			record.capture(report, runErr)
 			err = runErr
 			result.SuiteComplete = &report.SuiteComplete
 			result.ExitCode = report.ExitCode()
@@ -390,6 +409,9 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		if code != 0 && complete != nil {
 			*complete = false
 		}
+	}
+	if record != nil {
+		html = filepath.Join(record.Dir(), "report.html")
 	}
 	if err := json.NewEncoder(stdout).Encode(struct {
 		Request       *requestCoverage      `json:"request_coverage,omitempty"`

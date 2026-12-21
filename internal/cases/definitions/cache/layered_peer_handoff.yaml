@@ -1,0 +1,80 @@
+version: 2
+id: cache.layered_peer_handoff
+features:
+- overwrite
+- layered-cache
+- cache-refresh
+name: 分层缓存双端换写后的远端与本地刷新
+description: A 发布后 B 从共享组读取并预热本地，B 局部写后 A 读，A 重写后 B 读。三次交接均检查远端读取与本地复读。
+category: cache
+run_level: regression
+parameters:
+  filename: payload
+  version_size: 64KiB
+steps:
+- id: a-initial
+  operation: a-initial
+  description: A 创建初版并等待发布。
+  checks:
+  - id: a-initial/written
+    expect: 写入成功，返回字节数等于计划写入长度。
+- id: b-before
+  operation: b-before
+  description: B 预读初版。
+  checks:
+  - id: b-before/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: b-before/path
+    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+- id: b-before-warm
+  operation: b-before-warm
+  description: B 从本地缓存复读同一版本。
+  checks:
+  - id: b-before-warm/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: b-before-warm/path
+    expect: 本地读取量覆盖载荷，无远端读取或对象回源。
+- id: b-patch
+  operation: b-patch
+  description: B 在偏移 0 同步写入 4096 字节并等待发布。
+  checks:
+  - id: b-patch/written
+    expect: 写入成功，返回字节数等于计划写入长度。
+- id: a-after
+  operation: a-after
+  description: A 复核 B 的新前缀及其余未写区。
+  checks:
+  - id: a-after/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: a-after/path
+    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+- id: a-after-warm
+  operation: a-after-warm
+  description: A 从本地缓存复读同一版本。
+  checks:
+  - id: a-after-warm/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: a-after-warm/path
+    expect: 本地读取量覆盖载荷，无远端读取或对象回源。
+- id: a-rewrite
+  operation: a-rewrite
+  description: A 等长覆盖并等待发布。
+  checks:
+  - id: a-rewrite/written
+    expect: 写入成功，返回字节数等于计划写入长度。
+- id: b-final
+  operation: b-final
+  description: B 核对最终版本。
+  checks:
+  - id: b-final/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: b-final/path
+    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+- id: b-final-warm
+  operation: b-final-warm
+  description: B 从本地缓存复读同一版本。
+  checks:
+  - id: b-final-warm/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: b-final-warm/path
+    expect: 本地读取量覆盖载荷，无远端读取或对象回源。

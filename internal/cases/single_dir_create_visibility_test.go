@@ -262,3 +262,12 @@ func TestSingleDirRejectsDuplicateAcrossWriterCompletion(t *testing.T) {
 		t.Fatalf("duplicate skipped: %+v", r)
 	}
 }
+
+func TestSingleDirWorkBudget(t *testing.T) {
+	if singleDirBudget(8) != 5*time.Minute || singleDirBudget(1000) != 2000*time.Second {
+		t.Fatal("work budget must account for both full passes")
+	}
+	if singleDirOperationTimeout != 5*time.Minute {
+		t.Fatal("one blocked operation must not consume the full work budget")
+	}
+}

@@ -1,0 +1,35 @@
+version: 2
+id: cache.remote_lazy_reuse
+features:
+- remote-cache
+- cache-fill
+name: 常驻组双端按需远端读取
+description: A 写入时不主动填充，B 首次读取后由 A 跨端复读。两次直接读均由远端服务返回，客户端指标不判定成员实际冷热状态。
+category: cache
+run_level: regression
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+- id: publish
+  operation: 写入并验证未主动填充
+  description: A 写入初版并等待发布。
+  checks:
+  - id: written
+    expect: 写入长度等于计划载荷长度。
+  - id: write-path
+    expect: 对象写入量增加，无本地暂存、本地缓存写入或远端主动填充。
+- id: cold
+  operation: B 首次远端读取
+  description: B 首次直接读取。
+  checks:
+  - id: cold-content
+    expect: 读取长度和完整字节正确。
+  - id: cold-path
+    expect: 客户端远端成功读取量覆盖载荷，无失败、本地读取或客户端直接回源。
+- id: warm
+  operation: A 跨端远端读取
+  description: A 使用独立挂载直接读取同一版本。
+  checks:
+  - id: warm-content
+    expect: 读取长度和完整字节正确。
+  - id: warm-path
+    expect: 客户端远端成功读取量覆盖载荷，无失败、本地读取或客户端直接回源。

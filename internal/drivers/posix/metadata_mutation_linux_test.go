@@ -46,3 +46,33 @@ func TestChmodRejectsSymlinkAndUnsafeMode(t *testing.T) {
 		t.Fatal("setuid mode accepted")
 	}
 }
+
+func TestGroupProbeRejectsWrongTargets(t *testing.T) {
+	for _, kind := range []string{"regular", "symlink", "directory"} {
+		t.Run(kind, func(t *testing.T) {
+			r, _ := newLinkXattrRoot(t)
+			switch kind {
+			case "regular":
+				writeOwnedFile(t, r, "mask", []byte("data"))
+			case "symlink":
+				if err := r.Mkdir("other"); err != nil {
+					t.Fatal(err)
+				}
+				if err := r.Symlink("other", "mask"); err != nil {
+					t.Fatal(err)
+				}
+			case "directory":
+				if err := r.Mkdir("mask"); err != nil {
+					t.Fatal(err)
+				}
+				if err := r.Chmod("mask", os.ModeSetgid|0755); err == nil {
+					t.Fatal("ordinary chmod allowed setgid")
+				}
+				return
+			}
+			if err := r.CreateGroupEntries(true); err == nil {
+				t.Fatal("invalid setgid target accepted")
+			}
+		})
+	}
+}

@@ -1,0 +1,4 @@
+version: 3
+selections:
+  - config: ../../configs/suites/managed/distributed-cache/integration.yaml
+    suites: [integration, isolated-clients, smoke]

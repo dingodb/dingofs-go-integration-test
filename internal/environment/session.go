@@ -37,8 +37,9 @@ type Driver interface {
 	Stop(context.Context, Resource) error
 }
 type Manager struct {
-	mu       sync.Mutex
-	reserved map[string]bool
+	ClientNotify func(string)
+	mu           sync.Mutex
+	reserved     map[string]bool
 }
 type Session struct {
 	mu              sync.Mutex
@@ -54,9 +55,12 @@ type Session struct {
 	closed, tainted bool
 	restarts        int
 	deferredStarts  int
+	launchSequence  int
 	writerCrashed   bool
 }
 type journalEntry struct {
+	Group    string `json:"group_id,omitempty"`
+	Profile  string `json:"profile,omitempty"`
 	At       time.Time
 	Action   string
 	Resource Resource
@@ -211,11 +215,20 @@ func (s *Session) StartDeferredRole(ctx context.Context, role, effectiveSubdir s
 		return Resource{}, fmt.Errorf("invalid deferred role %q subtree", role)
 	}
 	s.deferredStarts++
-	baseWorkRoot := client.WorkRoot
-	if baseWorkRoot == "" {
-		baseWorkRoot = s.spec.WorkRoot
+	g := s.spec
+	if client.Workspace.Session != "" {
+		// Deferred roles share the session's launch sequence with restarts.
+		if s.deferredStarts > 1 {
+			s.launchSequence++
+			g.SessionID = fmt.Sprintf("%s-r%d", s.spec.SessionID, s.launchSequence)
+		}
+	} else {
+		baseWorkRoot := client.WorkRoot
+		if baseWorkRoot == "" {
+			baseWorkRoot = s.spec.WorkRoot
+		}
+		client.WorkRoot = filepath.Join(baseWorkRoot, fmt.Sprintf("case-%s-%d", role, s.deferredStarts))
 	}
-	client.WorkRoot = filepath.Join(baseWorkRoot, fmt.Sprintf("case-%s-%d", role, s.deferredStarts))
 	for _, active := range s.resources {
 		if active.Role == role {
 			return Resource{}, fmt.Errorf("deferred role %q already active", role)
@@ -235,7 +248,7 @@ func (s *Session) StartDeferredRole(ctx context.Context, role, effectiveSubdir s
 	if err := s.record("case-launch-intent", Resource{Role: role, Path: effectiveSubdir}); err != nil {
 		return Resource{}, err
 	}
-	r, err := s.driver.Start(ctx, s.spec, client)
+	r, err := s.driver.Start(ctx, g, client)
 	if r.ID != "" {
 		s.resources = append(s.resources, r)
 		err = errors.Join(err, s.record("case-started", r))
@@ -262,7 +275,7 @@ func (s *Session) record(action string, r Resource) error {
 	return s.recordError(action, r, nil)
 }
 func (s *Session) recordError(action string, r Resource, failure error) error {
-	entry := journalEntry{At: time.Now().UTC(), Action: action, Resource: r}
+	entry := journalEntry{Group: s.spec.ID, Profile: s.clientProfile(r.Role), At: time.Now().UTC(), Action: action, Resource: r}
 	if failure != nil {
 		entry.Error = failure.Error()
 	}
@@ -271,7 +284,18 @@ func (s *Session) recordError(action string, r Resource, failure error) error {
 	if err != nil {
 		return err
 	}
-	return report.AtomicWrite(s.spec.OutputDir, s.spec.SessionID+"-resources.json", b)
+	if err := report.AtomicWrite(s.spec.OutputDir, s.spec.SessionID+"-resources.json", b); err != nil {
+		return err
+	}
+	if failure == nil && (action == "ready" || strings.HasSuffix(action, "-ready")) && s.manager != nil && s.manager.ClientNotify != nil && r.ConfigFile != nil && r.Owned {
+		f := r.ConfigFile
+		host := r.Host
+		if host == "" {
+			host = "本机"
+		}
+		s.manager.ClientNotify(fmt.Sprintf("客户端就绪  run=%s  group=%s  session=%s\n  %s  host=%s  pid=%d  profile=%s  port=%s\n  配置 %s\n  挂载 %s\n  缓存 %s\n  日志 %s\n  控制台 %s", s.spec.RunID, s.spec.ID, s.spec.SessionID, r.Role, host, r.PID, entry.Profile, f.Flags["vfs_dummy_server_port"], f.Path, r.Path, r.CacheDir, f.Flags["log_dir"], filepath.Join(f.Flags["log_dir"], "console.log")))
+	}
+	return nil
 }
 func (s *Session) Journal() string {
 	return filepath.Join(s.spec.OutputDir, s.spec.SessionID+"-resources.json")
@@ -311,30 +335,67 @@ func (s *Session) LifecycleEvidence() report.ClientLifecycleCounts {
 func (s *Session) ClientConfigEvidence() []report.ClientConfigEvidence {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.spec.Mode != "managed" {
+		return nil
+	}
+	return clientHistory(s.entries, s.spec.ID, s.spec.SessionID, s.spec.SlotID)
+}
+func (s *Session) clientProfile(role string) string {
+	for _, c := range s.spec.Clients {
+		if c.Role == role {
+			return c.Profile
+		}
+	}
+	return ""
+}
+
+// ReadClientJournal reads a run-local, atomically published resource journal.
+// It never opens paths stored in the evidence.
+func ReadClientJournal(data []byte, group, session string) ([]report.ClientConfigEvidence, error) {
+	var entries []journalEntry
+	if err := json.Unmarshal(data, &entries); err != nil {
+		return nil, err
+	}
+	if len(entries) > 0 && entries[0].Group != "" {
+		group = entries[0].Group
+	}
+	return clientHistory(entries, group, session, ""), nil
+}
+func clientHistory(entries []journalEntry, group, session, slot string) []report.ClientConfigEvidence {
 	var configs []report.ClientConfigEvidence
 	type launchID struct {
 		pid   int
 		token string
 	}
 	ready := map[launchID]*executor.LaunchProof{}
-	for _, entry := range s.entries {
+	for _, entry := range entries {
 		if p := entry.Resource.Launch; p != nil && p.Observed != nil {
 			ready[launchID{p.PID, p.Token}] = p
 		}
 	}
-	if s.spec.Mode != "managed" {
-		return configs
-	}
-	for _, entry := range s.entries {
+	generation := map[string]int{}
+	last := map[string]int{}
+	cache := map[[2]string]bool{}
+	for _, entry := range entries {
 		switch entry.Action {
+		case "role-stopped", "role-restart-stopped", "restart-stopped", "stopped", "crash-writer-exited":
+			if i, ok := last[entry.Resource.Role]; ok && configs[i].ResourceID == entry.Resource.ID && configs[i].StoppedAt.IsZero() {
+				configs[i].StoppedAt = entry.At
+			}
 		case "started", "case-started", "role-restart-started", "restart-started":
 			r := entry.Resource
 			if p := ready[launchID{r.PID, r.StartToken}]; p != nil {
 				r.Launch = p
 			}
 			if r.Owned && r.ConfigFile != nil && r.ConfigFile.Kind == "generated_config" {
+				generation[r.Role]++
+				last[r.Role] = len(configs)
+				key := [2]string{r.Host, r.CacheDir}
+				reused := r.CacheDir != "" && cache[key]
+				cache[key] = true
 				configs = append(configs, report.ClientConfigEvidence{
-					GroupID: s.spec.ID, SlotID: s.spec.SlotID, SessionID: s.spec.SessionID,
+					ResourceID: r.ID, StartedAt: entry.At, PID: r.PID, Mount: r.Path, Profile: entry.Profile, Generation: generation[r.Role], ReusedCache: reused,
+					GroupID: group, SlotID: slot, SessionID: session,
 					Launch: r.Launch, Role: r.Role, Host: r.Host, Status: "generated", Version: r.BinaryVersion,
 					BaseConfig: r.BaseConfig, Snapshot: r.ConfigFile, ConfigOverrides: r.ConfigOverrides,
 				})
@@ -467,8 +528,9 @@ func (s *Session) RestartRole(ctx context.Context, role string, reuseCache bool)
 	}
 	s.resources = append(s.resources[:index], s.resources[index+1:]...)
 	s.restarts++
+	s.launchSequence++
 	g := s.spec
-	g.SessionID = fmt.Sprintf("%s-r%d", s.spec.SessionID, s.restarts)
+	g.SessionID = fmt.Sprintf("%s-r%d", s.spec.SessionID, s.launchSequence)
 	if reuseCache {
 		if old.CacheDir == "" {
 			return Resource{}, fmt.Errorf("cache directory unavailable for %q", role)
@@ -601,8 +663,9 @@ func (s *Session) restart(ctx context.Context, reuseWriterCache bool, observe fu
 	}
 	s.resources = nil
 	s.restarts++
+	s.launchSequence++
 	g := s.spec
-	g.SessionID = fmt.Sprintf("%s-r%d", s.spec.SessionID, s.restarts)
+	g.SessionID = fmt.Sprintf("%s-r%d", s.spec.SessionID, s.launchSequence)
 	if reuseWriterCache {
 		g.RestartCacheDirs = map[string]string{"client1": writerCacheDir}
 	}

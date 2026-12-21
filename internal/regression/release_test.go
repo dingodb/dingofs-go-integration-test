@@ -2,6 +2,7 @@ package regression
 
 import (
 	"context"
+	"os"
 	"reflect"
 	"slices"
 	"testing"
@@ -22,6 +23,19 @@ func TestReleaseIsFrozenSubsetOfFull(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkPlanSources(t, p)
+	policy, err := os.ReadFile("../../configs/runs/release.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := full.CheckReleaseScope(policy); err != nil {
+		t.Fatal(err)
+	}
+	originalScene := full.Batches[0].Tasks[0].ScenarioID
+	full.Batches[0].Tasks[0].ScenarioID = "other"
+	if full.CheckReleaseScope(policy) == nil {
+		t.Fatal("accepted drift with stale digest")
+	}
+	full.Batches[0].Tasks[0].ScenarioID = originalScene
 	if p.Release == nil || p.Release.Source != full.RunFile || p.MatrixSHA256 != full.matrixDigest() {
 		t.Fatal("release must pin the reviewed full matrix")
 	}

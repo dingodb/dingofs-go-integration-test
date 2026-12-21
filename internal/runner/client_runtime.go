@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/portlease"
@@ -29,6 +30,7 @@ func prepareClientRuntime(ctx context.Context, g environment.GroupSpec, cfg envi
 		return g, nil, nil
 	}
 	g.Clients = append([]environment.ClientSpec(nil), g.Clients...)
+	workspace := configfile.NewWorkspace(g.RunStarted, g.RunID, g.SessionID, g.ID)
 	excluded := cfg.StaticClientPorts(g)
 	type batch struct {
 		endpoint executor.RemoteEndpoint
@@ -51,7 +53,13 @@ func prepareClientRuntime(ctx context.Context, g environment.GroupSpec, cfg envi
 			if root == "" {
 				root = g.WorkRoot
 			}
-			g.Clients[i].WorkRoot = filepath.Join(root, "runtime-"+g.RunID, g.SessionID+"-"+c.Role)
+			relative, err := workspace.RoleDir(c.Role)
+			if err != nil {
+				return g, nil, err
+			}
+			g.Clients[i].Workspace = workspace
+			g.Clients[i].Paths = c.Paths.Scope(relative)
+			g.Clients[i].WorkRoot = filepath.Join(root, relative)
 		}
 		// A group with runtime allocation reserves its fixed roles as well.
 		if req.Fixed == 0 && len(c.PortRange) != 2 {

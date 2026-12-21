@@ -8,25 +8,31 @@ import (
 	"io"
 	"os"
 
+	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/config"
 	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/envlock"
+	"dingofs-test/internal/filesystem"
 	"dingofs-test/internal/runner"
 	"dingofs-test/internal/testscope"
 )
 
 type mountInspection struct {
-	RemoteCache string `json:"remote_cache"`
-	Role        string `json:"role"`
-	Host        string `json:"host"`
-	Path        string `json:"path"`
-	Source      string `json:"source,omitempty"`
-	Root        string `json:"root,omitempty"`
-	FSType      string `json:"fs_type,omitempty"`
-	MountID     uint64 `json:"mount_id,omitempty"`
+	runner.AttachedCache
+	Role    string `json:"role"`
+	Host    string `json:"host"`
+	Path    string `json:"path"`
+	Source  string `json:"source,omitempty"`
+	Root    string `json:"root,omitempty"`
+	FSType  string `json:"fs_type,omitempty"`
+	MountID uint64 `json:"mount_id,omitempty"`
 }
 
 type inspection struct {
+	OnlineMDS      []string          `json:"online_mds,omitempty"`
+	MDSNote        string            `json:"mds_note,omitempty"`
+	QueryHost      string            `json:"dingo_query_host,omitempty"`
+	Groups         []inspectedGroup  `json:"cache_groups,omitempty"`
 	DevCacheHost   string            `json:"dev_cache_host,omitempty"`
 	DevMDS         string            `json:"dev_mds,omitempty"`
 	DevHosts       []string          `json:"dev_hosts,omitempty"`
@@ -49,45 +55,63 @@ func inspectDev(ctx context.Context, args []string, out, log io.Writer) int {
 	}
 	f := flag.NewFlagSet("inspect", flag.ContinueOnError)
 	f.SetOutput(log)
+	queryHost := f.String("query-host", "", "SSH host alias for read-only dingo queries")
 	offline := f.Bool("offline", false, "show declarations only")
 	format := f.String("format", "text", "text or json")
 	if err := f.Parse(args[1:]); err != nil {
 		return 2
 	}
-	if duplicateOption(args[1:], "offline", "format") || f.NArg() != 0 || !oneOf(*format, "text", "json") {
-		return fail(fmt.Errorf("expected environments inspect NAME [--offline] [--format text|json]"))
+	if duplicateOption(args[1:], "offline", "format", "query-host") || f.NArg() != 0 || !oneOf(*format, "text", "json") {
+		return fail(fmt.Errorf("expected environments inspect NAME [--query-host HOST] [--offline] [--format text|json]"))
 	}
 	path, err := publicEnvironment(args[0])
 	if err != nil {
 		return fail(err)
 	}
-	m, err := config.ReadDevModes(path)
+	m, err := config.ReadDevModesForQuery(path, *queryHost)
 	if err != nil {
 		return fail(err)
 	}
-	r := inspection{DevCacheHost: m.DevCacheHost, DevMDS: m.DevMDS, DevHosts: m.DevHosts, IntegrationMDS: m.IntegrationMDS, Environment: m.ID, Managed: m.Managed, Borrowed: m.BorrowedGroups, Pools: m.IsolatedPools, Lock: "unchecked", Status: "declared"}
+	r := inspection{QueryHost: m.QueryHost, DevCacheHost: m.DevCacheHost, DevMDS: m.DevMDS, DevHosts: m.DevHosts, IntegrationMDS: m.IntegrationMDS, Environment: m.ID, Managed: m.Managed, Borrowed: m.BorrowedGroups, Pools: m.IsolatedPools, Lock: "unchecked", Status: "declared"}
 	for i, c := range m.Mounts {
 		h := c.Worker
 		if h == "" {
 			h = "local"
 		}
-		r.Mounts = append(r.Mounts, mountInspection{RemoteCache: "unknown", Role: fmt.Sprintf("client%d", i+1), Host: h, Path: c.Path})
+		r.Mounts = append(r.Mounts, mountInspection{AttachedCache: runner.AttachedCache{RemoteCache: "unknown"}, Role: fmt.Sprintf("client%d", i+1), Host: h, Path: c.Path})
 	}
 	if len(r.Mounts) == 0 {
 		r.Status = "not-configured"
 	}
 	if !*offline {
-		if err = r.probe(ctx, path, m.Mounts); err != nil {
+		if m.QueryHost != "" && len(m.IntegrationMDS) == 1 {
+			online, probeErr := filesystem.QueryOnlineMDS(ctx, m.QueryEndpoint, m.DingoBinary, m.IntegrationMDS[0])
+			if probeErr != nil {
+				r.MDSNote = "MDS status query failed"
+			} else {
+				r.OnlineMDS = online
+			}
+		}
+		if err = r.probe(ctx, path, m); err != nil {
 			r.Reason, _ = configfile.RedactCommandOutput(err.Error())
 			r.Status = "BLOCKED"
 		}
 	}
+	r.inspectGroups(ctx, m, !*offline && err == nil, cachegroup.Query)
 	if *format == "json" {
 		if e := json.NewEncoder(out).Encode(r); e != nil {
 			return fail(e)
 		}
 	} else {
 		fmt.Fprintf(out, "environment=%s lock=%s\n", r.Environment, r.Lock)
+		if r.QueryHost != "" {
+			fmt.Fprintf(out, "dingo_query_host=%s\n", r.QueryHost)
+			if r.MDSNote != "" {
+				fmt.Fprintln(out, r.MDSNote)
+			} else if len(r.OnlineMDS) > 0 {
+				fmt.Fprintf(out, "online_mds=%v\n", r.OnlineMDS)
+			}
+		}
 		if r.DevMDS != "" {
 			fmt.Fprintf(out, "dev_hosts=%v dev_mds=%s filesystem=create\n", r.DevHosts, r.DevMDS)
 		}
@@ -100,10 +124,22 @@ func inspectDev(ctx context.Context, args []string, out, log io.Writer) int {
 		fmt.Fprintf(out, "attached=%d status=%s topology=%s\n", len(r.Mounts), r.Status, r.Topology)
 		for _, c := range r.Mounts {
 			fmt.Fprintf(out, "%s %s:%s remote_cache=%s", c.Role, c.Host, c.Path, c.RemoteCache)
+			if c.MDS != "" {
+				fmt.Fprintf(out, " mds=%s", c.MDS)
+			}
+			if c.CacheGroup != "" {
+				fmt.Fprintf(out, " group=%s", c.CacheGroup)
+			}
+			if c.CacheNote != "" {
+				fmt.Fprintf(out, " note=%q", c.CacheNote)
+			}
 			if c.Source != "" {
 				fmt.Fprintf(out, " type=%s source=%s root=%s mount_id=%d", c.FSType, c.Source, c.Root, c.MountID)
 			}
 			fmt.Fprintln(out)
+		}
+		for _, g := range r.Groups {
+			g.write(out)
 		}
 		if r.Reason != "" {
 			fmt.Fprintln(log, r.Reason)
@@ -115,7 +151,8 @@ func inspectDev(ctx context.Context, args []string, out, log io.Writer) int {
 	return 0
 }
 
-func (r *inspection) probe(ctx context.Context, path string, mounts []config.DevMount) error {
+func (r *inspection) probe(ctx context.Context, path string, info config.DevModes) error {
+	mounts := info.Mounts
 	spec, err := config.EnvironmentAccess(path)
 	if err != nil {
 		return err
@@ -145,7 +182,7 @@ func (r *inspection) probe(ctx context.Context, path string, mounts []config.Dev
 	if len(mounts) == 2 {
 		o.ConfigPath, o.SuiteName = attachedSuite, "quick"
 	}
-	observed, err := runner.InspectDevMounts(ctx, o)
+	observed, err := runner.InspectDevMounts(ctx, o, info.CachePorts)
 	if err != nil {
 		return err
 	}
@@ -163,6 +200,7 @@ func (r *inspection) probe(ctx context.Context, path string, mounts []config.Dev
 		if a.Role != r.Mounts[i].Role || a.Mount != r.Mounts[i].Path {
 			return fmt.Errorf("unexpected mount binding for %s", a.Role)
 		}
+		r.Mounts[i].AttachedCache = a.AttachedCache
 		id := a.Identity
 		r.Mounts[i].Source, r.Mounts[i].Root, r.Mounts[i].FSType, r.Mounts[i].MountID = id.Source, id.Root, id.FSType, id.MountID
 	}

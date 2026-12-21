@@ -35,7 +35,7 @@ func TestBusinessCatalog(t *testing.T) {
 	if len(seen) != len(cases.Definitions()) {
 		t.Fatal("incomplete catalog")
 	}
-	for domain, n := range map[string]int{"filesystem": 74, "data": 56, "cache": 48, "management": 10, "application": 4, "文件系统接口与元数据": 74} {
+	for domain, n := range map[string]int{"filesystem": 88, "data": 73, "cache": 57, "management": 10, "application": 4, "文件系统接口与元数据": 88} {
 		buf.Reset()
 		if Main(t.Context(), []string{"cases", "list", "--domain", domain, "--format", "json"}, &buf, &buf) != 0 {
 			t.Fatal(buf.String())
@@ -80,7 +80,7 @@ func TestBusinessSelection(t *testing.T) {
 		count int
 	}{
 		{"--smoke", 14}, {"--domain filesystem --module meta-cache", 33},
-		{"--module namespace --tag exception", 5}, {"--tag concurrency", 30},
+		{"--module namespace --tag exception", 5}, {"--tag concurrency", 38},
 		{"--smoke --module distributed-cache", 20}, {"--tag exception", 8},
 		{"--smoke --domain management", 0}, {"--module wrong", 0}, {"--tag exception --module io", 0},
 	} {

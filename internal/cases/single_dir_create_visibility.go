@@ -10,6 +10,15 @@ import (
 	"time"
 )
 
+// Publication is ordered. A slow block request cannot be hidden by
+// parallelizing fsync/close/rename. Bound individual operations separately
+// from the two complete passes, keeping the caller's earlier deadline.
+const singleDirOperationTimeout = 5 * time.Minute
+
+func singleDirBudget(count int) time.Duration {
+	return max(singleDirOperationTimeout, time.Duration(count)*2*time.Second)
+}
+
 func singleDirName(index int) string { return fmt.Sprintf("visible_%05d.dat", index) }
 func singleDirPayload(name string) []byte {
 	return []byte("name=" + name + " single-dir-create-visibility\n")
@@ -52,7 +61,7 @@ func phasesSingleDirCreateVisibility(ctx context.Context, c *CaseContext, fileCo
 	if err = finalConsistencyBarrier(ctx, c, "directory-created"); err != nil {
 		return err
 	}
-	workCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	workCtx, cancel := context.WithTimeout(ctx, singleDirBudget(fileCount))
 	defer cancel()
 	firstScan := make(chan struct{})
 	firstPublishedSeen := make(chan struct{})
@@ -71,17 +80,23 @@ func phasesSingleDirCreateVisibility(ctx context.Context, c *CaseContext, fileCo
 		for i := 0; i < fileCount; i++ {
 			name := singleDirName(i)
 			temporary, final := c.paramString("directory", "hotdir")+"/."+name+".tmp", c.paramString("directory", "hotdir")+"/"+name
-			written, e := c.WriterSync.WriteFileSyncOpen(workCtx, temporary, singleDirPayload(name))
+			opCtx, endOp := context.WithTimeout(workCtx, singleDirOperationTimeout)
+			written, e := c.WriterSync.WriteFileSyncOpen(opCtx, temporary, singleDirPayload(name))
+			endOp()
 			if e = operation("writer sync temp "+name, written, e); e != nil {
 				writerErr = e
 				return
 			}
-			released, e := c.WriterSync.ReleaseFile(workCtx)
+			opCtx, endOp = context.WithTimeout(workCtx, singleDirOperationTimeout)
+			released, e := c.WriterSync.ReleaseFile(opCtx)
+			endOp()
 			if e = operation("writer release temp "+name, released, e); e != nil {
 				writerErr = e
 				return
 			}
-			renamed, e := c.WriterMetadata.Rename(workCtx, temporary, final)
+			opCtx, endOp = context.WithTimeout(workCtx, singleDirOperationTimeout)
+			renamed, e := c.WriterMetadata.Rename(opCtx, temporary, final)
+			endOp()
 			if e = operation("writer publish "+name, renamed, e); e != nil {
 				writerErr = e
 				return
@@ -204,7 +219,9 @@ scanLoop:
 			}
 		}
 		finalProgress.begin(writerDoneAt)
-		names, result, err := c.ReaderDirectory.ReadDirAt(ctx, c.paramString("directory", "hotdir"))
+		opCtx, endOp := context.WithTimeout(ctx, singleDirOperationTimeout)
+		names, result, err := c.ReaderDirectory.ReadDirAt(opCtx, c.paramString("directory", "hotdir"))
+		endOp()
 		if err = operation("reader readdir hotdir", result, err); err != nil {
 			return fail("readdir", c.paramString("directory", "hotdir"), err)
 		}
@@ -290,7 +307,9 @@ scanLoop:
 				continue
 			}
 			path := c.paramString("directory", "hotdir") + "/" + name
-			meta, statResult, e := c.ReaderMetadata.Stat(ctx, path)
+			opCtx, endOp := context.WithTimeout(ctx, singleDirOperationTimeout)
+			meta, statResult, e := c.ReaderMetadata.Stat(opCtx, path)
+			endOp()
 			if e = operation("reader stat "+name, statResult, e); e != nil {
 				return fail("published", name+":stat", e)
 			}
@@ -308,7 +327,9 @@ scanLoop:
 				default:
 				}
 			}
-			actual, readResult, e := c.Reader.ReadFile(ctx, path)
+			opCtx, endOp = context.WithTimeout(ctx, singleDirOperationTimeout)
+			actual, readResult, e := c.Reader.ReadFile(opCtx, path)
+			endOp()
 			if e = operation("reader read "+name, readResult, e); e != nil {
 				return fail("published", name+":read", e)
 			}

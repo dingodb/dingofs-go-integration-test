@@ -28,7 +28,7 @@ func TestOneSharedInventoryPerCluster(t *testing.T) {
 	seen := map[string]string{}
 	for _, entry := range entries {
 		name := entry.Name()
-		if entry.IsDir() || strings.HasPrefix(name, ".") || (filepath.Ext(name) != ".yaml" && filepath.Ext(name) != ".yml") {
+		if name == StorageFilename || entry.IsDir() || strings.HasPrefix(name, ".") || (filepath.Ext(name) != ".yaml" && filepath.Ext(name) != ".yml") {
 			continue
 		}
 		path := filepath.Join(filepath.Dir(shared40), name)
@@ -104,17 +104,33 @@ func editInventory(t *testing.T, path string, edits map[string]any) []byte {
 	if err = yaml.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
+	// Keep temporary mutation fixtures self-contained, including legacy inline MinIO tests.
+	if integration, ok := doc["environment"].(map[string]any)["integration"].(map[string]any); ok {
+		if name, ok := integration["storage"].(string); ok {
+			data, err := os.ReadFile(filepath.Join(filepath.Dir(path), StorageFilename))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var stores map[string]any
+			if err := yaml.Unmarshal(data, &stores); err != nil {
+				t.Fatal(err)
+			}
+			integration["minio"] = stores[name]
+			delete(integration, "storage")
+		}
+	}
 	for key, value := range edits {
 		keys := strings.Split("environment."+key, ".")
 		if doc["version"] == 4 {
 			switch keys[1] {
 			case "managed":
 				keys[1] = "client"
-			case "remote_cache":
-				keys[1] = "cache"
+				if key == "managed.work_root" {
+					keys = []string{"environment", "client", "paths", "work_root"}
+				}
 			}
 			switch keys[1] {
-			case "client", "cache", "minio", "mds", "filesystem", "dingo_binary":
+			case "client", "remote_cache", "minio", "mds", "filesystem", "dingo_binary":
 				keys = append([]string{"environment", "integration"}, keys[1:]...)
 			}
 		}

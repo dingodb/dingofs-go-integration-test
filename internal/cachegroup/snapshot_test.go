@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 func pval[T any](v T) *T { return &v }
@@ -152,5 +153,28 @@ func TestDingoQueryWaitsForInitiallyUnknownMember(t *testing.T) {
 	var assertion *StateAssertionError
 	if err = CheckSnapshot(s, Expectation{Members: map[string]MemberExpectation{"a": {State: pval(1)}}}); !errors.As(err, &assertion) {
 		t.Fatalf("unknown must remain a not-online assertion: %v", err)
+	}
+}
+
+func TestOwnedQueryBudgetHonorsShorterDeadline(t *testing.T) {
+	parent, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	for _, tc := range []struct {
+		ctx  context.Context
+		want time.Duration
+	}{{parent, time.Second}, {context.Background(), 20 * time.Second}} {
+		called := false
+		_, err := queryWithBudget(tc.ctx, cacheSpec(), "mds", true, func(ctx context.Context, _ string, _ []string, _ string) (string, error) {
+			called = true
+			deadline, ok := ctx.Deadline()
+			left := time.Until(deadline)
+			if !ok || left > tc.want || left < tc.want-time.Second {
+				t.Fatalf("deadline remaining=%s", left)
+			}
+			return "", context.DeadlineExceeded
+		}, 20*time.Second)
+		if !called || !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatal(err)
+		}
 	}
 }

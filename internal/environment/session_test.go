@@ -378,3 +378,31 @@ func TestLifecycleEvidenceAfterPartialPreparation(t *testing.T) {
 		})
 	}
 }
+
+func TestDeferredClientDynamicLaunchSequence(t *testing.T) {
+	g := group(t)
+	c := &g.Clients[1]
+	c.SubdirSourceRole = "client1"
+	c.Subdir = "scope"
+	c.Workspace.Session = g.SessionID
+	d := &recordingDriver{}
+	s, err := NewManager().Prepare(t.Context(), g, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Running(); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"session", "session-r1", "session-r2"} {
+		reader, err := s.StartDeferredRole(t.Context(), "client2", "instance/scope")
+		if err != nil || reader.StartToken != want {
+			t.Fatal(reader.StartToken, err)
+		}
+		if err = s.StopRole(t.Context(), "client2"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.Restarts() != 0 {
+		t.Fatal("case launches counted as restarts")
+	}
+}

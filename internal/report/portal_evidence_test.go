@@ -300,3 +300,13 @@ func TestRegressionChildrenDoNotReplaceWholeRun(t *testing.T) {
 		t.Fatal("partial runs entered baseline or disappeared from history")
 	}
 }
+
+func TestRegressionHistoryComparisonScope(t *testing.T) {
+	v, ok := regressionReview([]byte(`{
+	  "run_id":"plan","plan":{"tasks":3,"batches":[{"suite":"smoke","tasks":[{"disposition":"required","definition_sha256":"def","contract_sha256":"check"},{"disposition":"unsupported"}]}]},
+	  "tasks":[{"batch":1,"case":"a","verdict":"FAIL"},{"batch":1,"case":"b","verdict":"BLOCKED"},{"batch":1,"case":"c","observation":true,"verdict":"INCONCLUSIVE"}]
+	}`))
+	if !ok || v.Tasks[0].Definition != "def" || v.Tasks[0].Contract != "check" || v.Tasks[0].Disposition != "required" || v.Tasks[1].Disposition != "unsupported" || v.Tasks[2].Disposition != "observation" {
+		t.Fatalf("lost task dispositions: %+v", v.Tasks)
+	}
+}

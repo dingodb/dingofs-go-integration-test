@@ -98,12 +98,17 @@ func testServe() int {
 }
 func startTestHelper(t *testing.T) (*Supervisor, string) {
 	t.Helper()
+	return startTestHelperWithTimeout(t, time.Second)
+}
+
+func startTestHelperWithTimeout(t *testing.T, timeout time.Duration) (*Supervisor, string) {
+	t.Helper()
 	mount := t.TempDir()
 	bin, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := Start(context.Background(), bin, StartSpec{RunID: "run-test", SessionID: "session-test", InstanceID: "instance-test", ActorID: "client", Mount: mount, OutputDir: t.TempDir(), RequestTimeout: time.Second})
+	s, err := Start(context.Background(), bin, StartSpec{RunID: "run-test", SessionID: "session-test", InstanceID: "instance-test", ActorID: "client", Mount: mount, OutputDir: t.TempDir(), RequestTimeout: timeout})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,11 @@ func (r *Root) Chmod(name string, mode os.FileMode) error {
 	if r.readOnly || !SafeRelativePath(name) || mode&^os.FileMode(0777) != 0 {
 		return fmt.Errorf("invalid chmod")
 	}
+	return r.chmodOwned(name, mode)
+}
+
+// Only the dedicated creation probe may request setgid on its owned directory.
+func (r *Root) chmodOwned(name string, mode os.FileMode) error {
 	parent, leaf, err := r.boundPath(name, true)
 	if err != nil {
 		return err
@@ -20,6 +25,9 @@ func (r *Root) Chmod(name string, mode os.FileMode) error {
 	now, err := parent.Lstat(leaf)
 	if err != nil || now.Mode()&os.ModeSymlink != 0 || (!now.Mode().IsRegular() && !now.IsDir()) {
 		return fmt.Errorf("chmod target is not an owned file or directory: %s: %v", name, err)
+	}
+	if mode&os.ModeSetgid != 0 && !now.IsDir() {
+		return fmt.Errorf("setgid requires an owned directory")
 	}
 	expected, ok := r.owned[name]
 	if now.IsDir() {

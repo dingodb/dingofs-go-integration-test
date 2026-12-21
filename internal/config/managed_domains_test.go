@@ -1,7 +1,6 @@
 package config
 
 import (
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -10,19 +9,16 @@ import (
 )
 
 func TestManagedSuiteResourceScope(t *testing.T) {
-	raw, err := os.ReadFile("../../configs/environments/40-dingostore.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := editInventory(t, shared40, nil)
 	var doc struct {
 		Version     int            `yaml:"version"`
 		Environment map[string]any `yaml:"environment"`
 	}
-	if err = yaml.Unmarshal(raw, &doc); err != nil {
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
 	integration := doc.Environment["integration"].(map[string]any)
-	delete(integration, "cache")
+	delete(integration, "remote_cache")
 	minimal := func(name string) string {
 		b, err := yaml.Marshal(doc)
 		if err != nil {

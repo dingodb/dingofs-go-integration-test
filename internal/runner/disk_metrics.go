@@ -43,22 +43,23 @@ func collectCaseDiskMetrics(ctx context.Context, cfg environment.Config, g envir
 	}
 	for name := range groups {
 		base := cachegroup.MetricsEvidence{RunID: g.RunID, SessionID: g.SessionID, CaseID: caseID, InstanceID: instanceID, Phase: phase, Kind: "cache_member", GroupName: name}
-		binary := ""
+		query := cachegroup.Spec{Name: name}
 		for _, spec := range selectedCacheGroups(cfg, g) {
 			if spec.Name == name {
-				binary = spec.DingoBinary
+				query = spec
 				break
 			}
 		}
 		if resource, joint := jointCacheResource(g); joint {
-			binary = resource.Pool.DingoBinary
+			query.DingoBinary = resource.Pool.DingoBinary
+			query.QueryEndpoint = resource.Pool.QueryEndpoint
 		}
-		if len(g.MDS) == 0 || binary == "" {
+		if len(g.MDS) == 0 || query.DingoBinary == "" {
 			base.Error = "cache membership query configuration missing"
 			out = append(out, base)
 			continue
 		}
-		snapshot, err := cachegroup.Query(ctx, cachegroup.Spec{Name: name, DingoBinary: binary}, g.MDS[0], false)
+		snapshot, err := cachegroup.Query(ctx, query, g.MDS[0], false)
 		if err != nil {
 			base.Error = err.Error()
 			out = append(out, base)

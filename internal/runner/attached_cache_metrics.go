@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -113,22 +114,10 @@ func probeAttachedCacheMetrics(ctx context.Context, g environment.GroupSpec, ide
 }
 
 func probeClientCacheMetrics(ctx context.Context, endpoint, mount string, identity executor.Identity) (cachepath.Snapshot, error) {
-	filesystem, ok := strings.CutPrefix(identity.Source, "DingoFS:")
-	if !ok || filesystem == "" {
-		return cachepath.Snapshot{}, fmt.Errorf("cannot identify DingoFS mount from %q", identity.Source)
+	if _, err := clientStatPage(ctx, endpoint, mount, identity); err != nil {
+		return cachepath.Snapshot{}, err
 	}
-	raw, err := readCacheMetrics(ctx, endpoint, "/ClientStatService")
-	if err != nil {
-		return cachepath.Snapshot{}, fmt.Errorf("client identity: %w", err)
-	}
-	page := html.UnescapeString(string(raw))
-	if !strings.Contains(page, ">mountpoint: "+mount+"<br>") {
-		return cachepath.Snapshot{}, fmt.Errorf("ClientStatService does not identify mount %q", mount)
-	}
-	if !strings.Contains(page, ">name: "+filesystem+"<br>") {
-		return cachepath.Snapshot{}, fmt.Errorf("ClientStatService does not identify filesystem %q", filesystem)
-	}
-	raw, err = readCacheMetrics(ctx, endpoint, "/vars")
+	raw, err := readCacheMetrics(ctx, endpoint, "/vars")
 	if err != nil {
 		return cachepath.Snapshot{}, fmt.Errorf("client metrics: %w", err)
 	}
@@ -146,25 +135,13 @@ func remoteOnlyCacheFlags(raw []byte) (map[string]string, error) {
 		{"fill_group_cache", "true"},
 		{"cache_group", ""},
 	}
-	flags := make(map[string]string, len(required))
-	for _, line := range strings.Split(string(raw), "\n") {
-		name, fields, ok := strings.Cut(line, "|")
-		if !ok {
-			continue
-		}
-		name = strings.TrimSuffix(strings.TrimSpace(name), " (R)")
-		for _, flag := range required {
-			if name != flag.name {
-				continue
-			}
-			if _, duplicate := flags[name]; duplicate {
-				return flags, fmt.Errorf("runtime cache flag %s appears more than once", name)
-			}
-			value, _, _ := strings.Cut(fields, "|")
-			value, _, _ = strings.Cut(strings.TrimSpace(value), "(default:")
-			flags[name] = strings.TrimSpace(value)
-			break
-		}
+	var names []string
+	for _, f := range required {
+		names = append(names, f.name)
+	}
+	flags, err := readRuntimeFlags(raw, names...)
+	if err != nil {
+		return flags, err
 	}
 	for _, flag := range required {
 		value, ok := flags[flag.name]
@@ -177,6 +154,47 @@ func remoteOnlyCacheFlags(raw []byte) (map[string]string, error) {
 		if flag.value != "" && value != flag.value {
 			return flags, fmt.Errorf("remote-only reader requires %s=%s; observed %s=%s", flag.name, flag.value, flag.name, value)
 		}
+	}
+	return flags, nil
+}
+
+func clientStatPage(ctx context.Context, endpoint, mount string, identity executor.Identity) (string, error) {
+	filesystem, ok := strings.CutPrefix(identity.Source, "DingoFS:")
+	if !ok || filesystem == "" {
+		return "", fmt.Errorf("cannot identify DingoFS mount from %q", identity.Source)
+	}
+	raw, err := readCacheMetrics(ctx, endpoint, "/ClientStatService")
+	if err != nil {
+		return "", fmt.Errorf("client identity: %w", err)
+	}
+	page := html.UnescapeString(string(raw))
+	if !strings.Contains(page, ">mountpoint: "+mount+"<br>") {
+		return "", fmt.Errorf("ClientStatService does not identify mount %q", mount)
+	}
+	if !strings.Contains(page, ">name: "+filesystem+"<br>") {
+		return "", fmt.Errorf("ClientStatService does not identify filesystem %q", filesystem)
+	}
+	return page, nil
+}
+
+// Never return unrelated flags (some builds include storage credentials).
+func readRuntimeFlags(raw []byte, names ...string) (map[string]string, error) {
+	flags := make(map[string]string, len(names))
+	for _, line := range strings.Split(string(raw), "\n") {
+		name, fields, ok := strings.Cut(line, "|")
+		name = strings.TrimSuffix(strings.TrimSpace(name), " (R)")
+		if !ok || !slices.Contains(names, name) {
+			continue
+		}
+		if _, duplicate := flags[name]; duplicate {
+			return flags, fmt.Errorf("runtime cache flag %s appears more than once", name)
+		}
+		value, _, delimited := strings.Cut(fields, "|")
+		if !delimited && strings.TrimSpace(value) == "" {
+			return flags, fmt.Errorf("runtime cache flag %s truncated", name)
+		}
+		value, _, _ = strings.Cut(strings.TrimSpace(value), "(default:")
+		flags[name] = strings.TrimSpace(value)
 	}
 	return flags, nil
 }

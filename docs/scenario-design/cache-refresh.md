@@ -2,14 +2,20 @@
 
 [Suite](../../configs/suites/managed/client/cache.yaml) · [用例与配置](coverage.csv) · [模块索引](../generated/module-index.html)
 
-`cache-refresh` 包含 8 个双端用例。每个用例先由 A 写入 64 KiB 的第一版，B 在最终一致性窗口后直接读取两次。A 再发布不同内容的第二版，B 同样直接读取两次。缩短覆盖将原文件改写为 32 KiB。改名覆盖使用已关闭的独立临时文件。同名重建在删除与创建之间不等待 B 观察到缺失。
+`cache-refresh` 包含 15 个双端用例，其中 4 个为[第十批共享缓存测试](normal-functions.md)。下表列出其余 11 个版本变更用例，各用例先由 A 写入 64 KiB 的第一版，B 在最终一致性窗口后直接读取两次。A 再发布不同内容的第二版，B 同样直接读取两次。五代用例的第三代在本地读模式下等长覆盖，在共享远端及分层模式下缩短为半长。第四代同名重建为原长，第五代再次等长覆盖。每代均核对两次直接读的完整内容与路径。缩短覆盖将原文件改写为 32 KiB。改名覆盖使用已关闭的独立临时文件。同名重建在删除与创建之间不等待 B 观察到缺失。
 
 | 模块与配置 | 变更用例 | 每代首次直接读取 | 每代复读 |
 |---|---|---|---|
-| client-cache · dual.local-read.stage-on | [等长覆盖](../../internal/cases/definitions/cache/refresh_local_overwrite.yaml)、[同名重建](../../internal/cases/definitions/cache/refresh_local_recreate.yaml) | 从对象存储读取 | 本地磁盘命中 |
+| client-cache · dual.local-read.stage-on | [等长覆盖](../../internal/cases/definitions/cache/refresh_local_overwrite.yaml)、[同名重建](../../internal/cases/definitions/cache/refresh_local_recreate.yaml)、[五代覆盖重建](../../internal/cases/definitions/cache/refresh_local_cycles.yaml) | 从对象存储读取 | 本地磁盘命中 |
 | client-cache · dual.local-writeback.all-suffixes | [缩短覆盖](../../internal/cases/definitions/cache/refresh_writeback_shorten.yaml)、[改名覆盖](../../internal/cases/definitions/cache/refresh_writeback_replace.yaml) | 写端先确认本地暂存，读端从对象存储读取 | 本地磁盘命中 |
-| distributed-cache · dual.shared-remote.fill-on-write | [缩短覆盖](../../internal/cases/definitions/cache/refresh_remote_shorten.yaml)、[改名覆盖](../../internal/cases/definitions/cache/refresh_remote_replace.yaml) | 远端命中 | 远端命中 |
-| distributed-cache · dual.layered-cache | [同名重建](../../internal/cases/definitions/cache/refresh_layered_recreate.yaml)、[改名覆盖](../../internal/cases/definitions/cache/refresh_layered_replace.yaml) | 远端命中 | 本地磁盘命中 |
+| distributed-cache · dual.shared-remote.fill-on-write | [缩短覆盖](../../internal/cases/definitions/cache/refresh_remote_shorten.yaml)、[改名覆盖](../../internal/cases/definitions/cache/refresh_remote_replace.yaml)、[五代缩短重建](../../internal/cases/definitions/cache/refresh_remote_cycles.yaml) | 远端命中 | 远端命中 |
+| distributed-cache · dual.layered-cache | [同名重建](../../internal/cases/definitions/cache/refresh_layered_recreate.yaml)、[改名覆盖](../../internal/cases/definitions/cache/refresh_layered_replace.yaml)、[五代缩短重建](../../internal/cases/definitions/cache/refresh_layered_cycles.yaml) | 远端命中 | 本地磁盘命中 |
+
+## 跨端复用的判定
+
+客户端的远端命中计数记录远端 Get 成功次数。即使缓存成员为该请求读取了对象存储，客户端仍可能记录命中。不能用此计数推断成员冷热状态。常驻组按需读取用例核对写入未主动填充，随后从 B、A 两个挂载分别读取并检查远端服务成功返回的字节。
+
+[临时组 peer-cache 套件](../../configs/suites/managed/distributed-cache/integration.yaml)每个场景独占一个成员。按需复用用例还要求 B 首读时成员未命中且后端 GET 覆盖载荷，随后 A 在同一成员上命中且后端 GET 次数和字节增量均为零。报告中 `joint_phases` 记录客户端证据，`node_reads` 记录节点证据。两种组分批验证，不对跨组可见性作结论。
 
 ## 执行
 
@@ -41,3 +47,7 @@ suite=configs/suites/managed/client/cache.yaml
 [复验报告](../../output/runs/87e44aaa31c28ea151b1d59f5eb28857/report.html)记录了 16:13 至 16:19 的执行，耗时 6 分 14 秒。8 个用例、48 个步骤全部通过。逐项核对了 32 次完整读取（8 次对象回源、12 次本地命中、12 次远端命中）和 4 次写回暂存。命中判定依据客户端指标，未验证缓存服务端的物理磁盘访问。结果只覆盖每版关闭后等待 10 秒再读的场景。
 
 复验使用的测试执行器 SHA-256 为 `8bbab16cd0187748dd2d655ba5efa90f5efdc79bae19c8ecc19490d8e537b6c7`。审计确认 8 项通过，4 个临时卷均已自动删除。40、41、42 节点未残留本次挂载和辅助进程，环境锁已释放，借用缓存组仍在。两份报告路径相对于本地工作区，报告保存在 output 目录。
+
+## 2026-12-21 五代本地读缓存专项
+
+[40 环境专项](http://10.220.32.16:8890/view/executions/0dbfda3d192d0e7f750e8dcdf40a1b04)中，`cache.refresh_local_cycles` 通过全部 25 项检查。逐次核对 10 组 `joint_phases` 前后快照，五代首读均只增加 65536 字节对象读取量，复读均只增加 65536 字节本地读取量，远端读取增量均为零。第四代删除后同名重建，第五代在重建后的文件上覆盖。该专项验证发布窗口后的数据与路径，未观察删除与重建间的短暂状态。

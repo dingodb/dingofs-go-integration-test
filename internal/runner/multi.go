@@ -59,7 +59,7 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 	for _, role := range roles {
 		resource := resources[role]
 		spec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, ActorID: role, Mount: resource.Path, OutputDir: output, TestSubdir: g.TestSubdir, RequestTimeout: timeout, ExpectedMountID: resource.MountID, ExpectedIdentity: &resource.Identity, JoinExisting: role != "client1", CrossHost: crossHost, CrossHostDirectoryMode: g.CrossHostDirectoryMode, CrossHostFileMode: g.CrossHostFileMode}
-		if testCase.ID == "meta.rename_unlink_race" {
+		if testCase.ID == "meta.rename_unlink_race" || testCase.ID == "meta.publish_peer_changes" {
 			spec.MetadataCase = testCase.ID
 		}
 		switch testCase.ID {

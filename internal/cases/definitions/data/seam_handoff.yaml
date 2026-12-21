@@ -1,0 +1,30 @@
+version: 2
+id: data.seam_handoff
+features:
+- chunk-boundary
+- overwrite
+name: 跨 4 MiB 边界换端局部覆盖
+description: A 跨 4 MiB 边界写 4096 字节，B 核验后跨同一边界改写其中 1025 字节。B 交接前读到完整第一版，两次定位写均完整。三端最终保留两侧首写及外围基线。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建1份4202496字节基线，等待一致性窗口后由第二端逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 跨 4 MiB 边界写 4096 字节，B 核验后跨同一边界改写其中 1025 字节。
+  checks:
+  - id: mutation
+    expect: B 交接前读到完整第一版，两次定位写均完整。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 等待一致性窗口后，三端分别按名重开，核对完整内容、EOF 和 stat 大小。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

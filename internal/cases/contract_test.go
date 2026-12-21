@@ -107,9 +107,15 @@ func TestWriteDuringReadRequiresReopenChecks(t *testing.T) {
 func successfulCaseContext(t *testing.T, id string, ledger *check.Ledger) *CaseContext {
 	t.Helper()
 	switch id {
+	case "cache.remote_group_isolation", "cache.layered_peer_handoff", "cache.remote_node_reuse", "cache.remote_lazy_reuse", "cache.remote_peer_handoff", "cache.remote_path_isolation", "cache.layered_path_isolation":
+		return peerCacheContext(t, ledger, id)
+	case "metadata.group_mask", "metadata.setgid_directory", "metadata.creation_mask", "metadata.alias_permission", "metadata.replace_permission":
+		return maskContext(t, ledger, id)
+	case "fs.open_offsets_eof", "data.rename_held_write", "meta.publish_peer_changes", "data.reopen_quiet", "data.reopen_sample":
+		return functionalContext(t, ledger, id)
 	case "meta.publish_add", "meta.publish_delete", "meta.publish_edit", "meta.publish_positive", "meta.publish_negative", "meta.publish_first", "meta.swap_plain", "meta.swap_local", "meta.swap_layered", "data.hot_replace", "data.hot_replace_held", "data.overlap_serial":
 		return jointPublicationContext(t, ledger, id)
-	case "data.overlap_ranges", "data.overwrite_read_race", "data.shrink_read_race", "data.regrow_cycles", "data.seeded_boundary_patches", "data.writer_return", "data.replace_held_updates", "data.recreate_held_updates", "data.fsync_two_readers":
+	case "data.overlap_ranges", "data.overwrite_read_race", "data.shrink_read_race", "data.regrow_cycles", "data.seeded_boundary_patches", "data.shrink_sparse_patch", "data.seam_handoff", "data.empty_peer_rewrite", "data.linked_name_reuse", "data.replace_linked_pair", "data.rotate_then_patch", "data.same_page_writes", "data.truncate_patch_cycles", "data.alias_patch_refresh", "data.shrink_prefix_race", "data.replace_alias_race", "data.recreate_dual_write", "data.sliding_handoff", "data.deep_tree_move", "data.mixed_seam_swap", "data.mixed_tail_handoff", "data.sync_rename_close", "data.sparse_double_seam", "data.negative_alias_publish", "data.held_alias_rename", "data.writer_return", "data.replace_held_updates", "data.recreate_held_updates", "data.fsync_two_readers":
 		return transitionContext(t, ledger, id)
 	case "meta.warm_exclusive_create", "meta.mkdir_race", "meta.file_directory_race", "meta.parallel_create_unlink", "meta.parallel_rename", "meta.cross_parent_replace_read", "meta.cross_parent_reuse":
 		return parallelContext(t, ledger, id)
@@ -199,7 +205,8 @@ func successfulCaseContext(t *testing.T, id string, ledger *check.Ledger) *CaseC
 		common.Client, common.Reader = client, client
 		return common
 	case "metadata.cross_client_manifest_10k":
-		manifest := executor.ManifestSummary{Entries: 10000, Files: 10000, SHA256: strings.Repeat("a", 64)}
+		manifest, _ := plannedManifest(common.Seed, "manifest", 10000)
+		manifest.SHA256 = strings.Repeat("a", 64)
 		client := newSemanticsClient()
 		client.manifest = manifest
 		common.Client, common.Reader = client, client

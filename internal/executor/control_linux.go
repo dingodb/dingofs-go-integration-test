@@ -168,7 +168,11 @@ func command(ctx context.Context, binary string, args []string, input string, p 
 	return out, nil
 }
 
-type LocalPreparation struct{ WorkRoot, SessionID, Role string }
+type LocalPreparation struct {
+	Workspace                 configfile.Workspace `json:",omitzero"`
+	WorkRoot, SessionID, Role string
+	Paths                     configfile.Paths
+}
 type LocalPaths struct{ Mount, CacheDir, LogDir, ConfigPath string }
 
 func PrepareLocal(ctx context.Context, helper string, request LocalPreparation) (LocalPaths, error) {
@@ -206,36 +210,52 @@ func prepareLocal(r LocalPreparation) (LocalPaths, error) {
 	if !filepath.IsAbs(r.WorkRoot) || filepath.Clean(r.WorkRoot) != r.WorkRoot || r.WorkRoot == "/" || !posix.SafeName(r.SessionID) || !posix.SafeName(r.Role) {
 		return p, fmt.Errorf("invalid local preparation")
 	}
-	if err := checkLocal(r.WorkRoot); err != nil {
+	if err := r.Paths.Validate(r.WorkRoot, false); err != nil {
 		return p, err
 	}
-	if err := os.MkdirAll(r.WorkRoot, 0700); err != nil {
-		return p, err
-	}
-	root, err := os.OpenRoot(r.WorkRoot)
+	name, err := r.Workspace.Instance(r.SessionID+"-"+r.Role, r.Role)
 	if err != nil {
 		return p, err
 	}
-	defer root.Close()
-	name := r.SessionID + "-" + r.Role
-	if err = CheckOwnedDirectory(filepath.Join(r.WorkRoot, name)); err != nil {
-		return p, err
-	}
-	if err = root.Mkdir(name, 0700); err != nil {
-		return p, fmt.Errorf("owned workspace already occupied: %w", err)
-	}
-	owned, err := root.OpenRoot(name)
-	if err != nil {
-		return p, err
-	}
-	defer owned.Close()
-	for _, dir := range []string{"mount", "cache", "log"} {
-		if err = owned.Mkdir(dir, 0700); err != nil {
+	for _, base := range []string{r.WorkRoot, r.Paths.MountRoot, r.Paths.CacheRoot, r.Paths.LogRoot} {
+		if base == "" {
+			continue
+		}
+		if err := CheckOwnedDirectory(filepath.Join(base, name)); err != nil {
+			return p, err
+		}
+		if err := createLocalInstance(base, name, r); err != nil {
 			return p, err
 		}
 	}
-	base := filepath.Join(r.WorkRoot, name)
-	return LocalPaths{Mount: filepath.Join(base, "mount"), CacheDir: filepath.Join(base, "cache"), LogDir: filepath.Join(base, "log"), ConfigPath: filepath.Join(base, "client.conf")}, nil
+	path := func(kind string) string { return filepath.Join(r.Paths.Root(r.WorkRoot, kind), name, kind) }
+	return LocalPaths{Mount: path("mount"), CacheDir: path("cache"), LogDir: path("log"), ConfigPath: filepath.Join(r.WorkRoot, name, "client.conf")}, nil
+}
+func createLocalInstance(base, name string, r LocalPreparation) error {
+	if err := os.MkdirAll(base, 0700); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err = root.Mkdir(name, 0700); err != nil {
+		return fmt.Errorf("owned workspace already occupied: %w", err)
+	}
+	owned, err := root.OpenRoot(name)
+	if err != nil {
+		return err
+	}
+	defer owned.Close()
+	for _, kind := range []string{"mount", "cache", "log"} {
+		if r.Paths.Root(r.WorkRoot, kind) == base {
+			if err = owned.Mkdir(kind, 0700); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 func checkLocal(path string) error { return checkWorkspace(path, false) }
 

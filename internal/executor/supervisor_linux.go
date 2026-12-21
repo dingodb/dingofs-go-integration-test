@@ -96,7 +96,7 @@ func SSHCommand(endpoint RemoteEndpoint, entrypoint string) (*exec.Cmd, error) {
 	if endpoint.Helper == "" {
 		endpoint.Helper = "/automatic-helper"
 	}
-	if entrypoint != "--internal-helper" && entrypoint != "--internal-managed" && entrypoint != "--internal-config-file" && entrypoint != "--internal-cache-node" && entrypoint != "--internal-port-lease" && entrypoint != "--internal-environment" && entrypoint != "--internal-regression" {
+	if entrypoint != RetentionFlag && entrypoint != "--internal-helper" && entrypoint != "--internal-managed" && entrypoint != "--internal-config-file" && entrypoint != "--internal-cache-node" && entrypoint != "--internal-port-lease" && entrypoint != "--internal-environment" && entrypoint != "--internal-regression" {
 		return nil, fmt.Errorf("invalid internal entrypoint")
 	}
 	if !sshTargetPattern.MatchString(endpoint.Host) || !filepath.IsAbs(endpoint.Helper) || filepath.Clean(endpoint.Helper) != endpoint.Helper || !sshBinaryPattern.MatchString(endpoint.Helper) {
@@ -356,7 +356,7 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 				if event.Unknown {
 					err = fmt.Errorf("%w: %w", ErrMutationUnknown, err)
 				}
-			case "manifest_write", "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "rename_nonempty":
+			case "tree_write", "manifest_write", "pagination_write", "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "masked_entries", "rename_nonempty":
 				event.Unknown = true
 			case "rsync_incremental":
 				event.Unknown = f.Pattern == "write"
@@ -899,12 +899,20 @@ func (s *Supervisor) ReadDir(ctx context.Context) ([]string, OpResult, error) {
 	return r.Names, r.Result, err
 }
 func (s *Supervisor) BuildManifest(ctx context.Context, path string) (ManifestSummary, OpResult, error) {
+	return s.buildManifest(ctx, path, "build_manifest")
+}
+
+func (s *Supervisor) BuildStableManifest(ctx context.Context, path string) (ManifestSummary, OpResult, error) {
+	return s.buildManifest(ctx, path, "stable_manifest")
+}
+
+func (s *Supervisor) buildManifest(ctx context.Context, path, op string) (ManifestSummary, OpResult, error) {
 	if !posix.SafeRelativePath(path) {
 		return ManifestSummary{}, OpResult{}, fmt.Errorf("unsafe manifest path")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r, err := s.exchange(ctx, frame{header: header{Op: "build_manifest"}, Path: path})
+	r, err := s.exchange(ctx, frame{header: header{Op: op}, Path: path})
 	if err != nil || r.Result.Errno != 0 {
 		return ManifestSummary{}, r.Result, err
 	}
@@ -1096,7 +1104,7 @@ func (s *Supervisor) RsyncIncremental(ctx context.Context, action, phase string)
 
 func (s *Supervisor) MetadataProbe(ctx context.Context, op, path, target string, inode uint64) (OpResult, error) {
 	switch op {
-	case "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "rename_nonempty":
+	case "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "permission_open", "rename_nonempty":
 	default:
 		return OpResult{}, fmt.Errorf("unknown metadata probe %q", op)
 	}
@@ -1124,5 +1132,40 @@ func (s *Supervisor) SyncInstanceDir(ctx context.Context) (OpResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, e := s.exchange(ctx, frame{header: header{Op: "sync_instance_dir"}})
+	return r.Result, e
+}
+
+func (s *Supervisor) SyncHeld(ctx context.Context) (OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, e := s.exchange(ctx, frame{header: header{Op: "sync_held"}})
+	return r.Result, e
+}
+func (s *Supervisor) CreateMaskedEntries(ctx context.Context) (OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.exchange(ctx, frame{header: header{Op: "masked_entries"}, Path: "mask"})
+	return r.Result, err
+}
+
+func (s *Supervisor) ProbeOffsets(ctx context.Context) (posix.OffsetProbe, OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, e := s.exchange(ctx, frame{header: header{Op: "probe_offsets"}, Path: "offsets"})
+	if r.OffsetProbe == nil {
+		return posix.OffsetProbe{}, r.Result, errors.Join(e, errors.New("missing offset evidence"))
+	}
+	return *r.OffsetProbe, r.Result, e
+}
+func (s *Supervisor) ChangePublication(ctx context.Context, change posix.PublicationChange, data []byte) (uint64, OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, e := s.exchange(ctx, frame{header: header{Op: "change_publication"}, PublicationChange: &change, Data: data})
+	return r.Metadata.Inode, r.Result, e
+}
+func (s *Supervisor) AcceptPublication(ctx context.Context, change posix.PublicationChange) (OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, e := s.exchange(ctx, frame{header: header{Op: "accept_publication"}, PublicationChange: &change})
 	return r.Result, e
 }

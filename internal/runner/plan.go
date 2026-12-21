@@ -5,6 +5,7 @@ import (
 	"dingofs-test/internal/applicability"
 	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/cases"
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/drivers/dingofs"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/envlock"
@@ -21,6 +22,7 @@ import (
 )
 
 type PlanItem struct {
+	Isolation                      Isolation                 `json:"isolation"`
 	ScenarioID                     string                    `json:"scenario_id,omitempty"`
 	Observation                    bool                      `json:"observation,omitempty"`
 	RequiresIsolation              bool                      `json:"-"`
@@ -258,7 +260,7 @@ func probeAttachedGroup(ctx context.Context, o Options, g environment.GroupSpec,
 	}
 	if len(g.Clients) >= 2 {
 		pair := o.DevTarget.MountPair()
-		requireCrossHost := g.CrossHostPermissionsExplicit || pair != nil && pair.Writer.Host != pair.Reader.Host
+		requireCrossHost := g.CrossHostPermissionsExplicit || pair != nil && !pair.SameHost && pair.Writer.Host != pair.Reader.Host
 		if err := validateMountSet(identities, requireCrossHost); err != nil {
 			return nil, nil, err
 		}
@@ -334,7 +336,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 		result.GroupJobs = 1
 	}
 	result.SuiteName = cfg.SuiteName
-	result.SelectionScope, result.SelectedGroup = selectionScope(o)
+	result.SelectionScope, result.SelectedGroup = resolvedSelectionScope(o, cfg)
 	result.SuiteFilters = o.selectedSuiteFilters()
 	result.UpgradeRequested = o.Upgrade
 	result.ProcessFaultCases = processFaultCases(cfg)
@@ -504,8 +506,12 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 					if binaryErr != nil {
 						continue
 					}
-					base := filepath.Join(target.WorkRoot, "PLAN-ONLY-"+c.Role)
-					rendered, e := dingofs.RenderWithBase(ctx, o.HelperPath, remoteEndpoint(g, c), target, c, dingofs.RuntimePaths{Mount: filepath.Join(base, "mount"), CacheDir: filepath.Join(base, "cache"), LogDir: filepath.Join(base, "log"), ConfigPath: filepath.Join(base, "client.conf")}, evidence.Version)
+					relative := "PLAN-ONLY-" + c.Role
+					if len(c.PortRange) == 2 {
+						relative = filepath.Join("runs", "PLAN-ONLY", "sessions", configfile.ScenarioName(g.ID), c.Role, "start-01")
+					}
+					base := filepath.Join(target.WorkRoot, relative)
+					rendered, e := dingofs.RenderWithBase(ctx, o.HelperPath, remoteEndpoint(g, c), target, c, dingofs.RuntimePaths{Mount: filepath.Join(c.Paths.Root(target.WorkRoot, "mount"), relative, "mount"), CacheDir: filepath.Join(c.Paths.Root(target.WorkRoot, "cache"), relative, "cache"), LogDir: filepath.Join(c.Paths.Root(target.WorkRoot, "log"), relative, "log"), ConfigPath: filepath.Join(base, "client.conf")}, evidence.Version)
 					if e == nil {
 						e = dingofs.ValidateTemplate(evidence.Template, rendered)
 					}
@@ -624,6 +630,11 @@ func setupPlanItem(cfg environment.Config, g environment.GroupSpec, id, status s
 	if c, ok := cases.Lookup(id); ok {
 		policy := policyFor(c)
 		item.CaseConcurrency = &policy
+		item.Isolation = scenarioIsolation(g, c, parallelJointBatch(cfg))
+		if cfg.Schedule == "dedicated" {
+			item.Isolation.Cache = "dedicated"
+			item.Isolation.Preconditions += ",serial-lease"
+		}
 		item.RequiresIsolation = requiresIsolation(g, c)
 	}
 	return item

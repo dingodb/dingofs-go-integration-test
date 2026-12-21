@@ -48,6 +48,17 @@ func resolveOverrides(cfg *environment.Config) error {
 					return err
 				}
 			}
+			if lightweightEligible(*g) {
+				for j := range g.Clients {
+					c := &g.Clients[j]
+					if c.OverrideFlags == nil {
+						c.OverrideFlags = map[string]string{}
+					}
+					c.OverrideFlags["buffer_pool_mb"] = "64"
+				}
+			} else {
+				g.LightweightClients = false
+			}
 			for name, r := range g.CacheResources {
 				if pool, ok := cfg.CachePools[r.Pool.Name]; ok {
 					r.Pool = pool

@@ -1,0 +1,31 @@
+version: 2
+id: data.reopen_sample
+features:
+- overwrite
+- close-to-open
+name: 覆盖关闭后首次重开与到期复读
+description: 独立客户端会话预热旧版，写端以等长新版覆盖关闭。立即无前置 stat 重开一次，不重试。到期后按最终一致性核对新版。
+category: data-consistency
+run_level: regression
+fresh_client_session: true
+steps:
+- id: warm
+  operation: 预热并关闭旧版
+  description: 等待基线发布并由读端一次打开读取到 EOF。
+  checks:
+  - id: baseline
+    expect: 读端第一代长度和摘要与独立期望一致。
+- id: overwrite
+  operation: 覆盖关闭并按策略采样
+  description: 写端覆盖关闭，以成功返回时刻为窗口起点。立即无前置 stat 重开一次，不重试。
+  checks:
+  - id: published
+    expect: 第二代写入完整，关闭成功。
+  - id: sampled
+    expect: 首次重开在到期前发起，记录真实时间、错误码、读取长度和摘要。首次版本仅供诊断。
+- id: verify
+  operation: 到期独立重开
+  description: 按同一发布时刻等待一致性窗口，重开并一次读取至 EOF。
+  checks:
+  - id: final
+    expect: 读端返回完整第二代，长度和摘要正确。

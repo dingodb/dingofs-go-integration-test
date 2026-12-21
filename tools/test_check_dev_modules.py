@@ -21,14 +21,14 @@ class CatalogChecks(unittest.TestCase):
         self.assertEqual(len(aliases), 5)
         cases = catalog.rows(catalog.DESIGN / "case-modules.csv")
         self.assertEqual(len(modules), 15)
-        self.assertEqual(len({r["Case"] for r in cases}), 192)
+        self.assertEqual(len({r["Case"] for r in cases}), 232)
         self.assertEqual(Counter(r["功能域"] for r in cases),
-                         {"文件系统接口与元数据": 74, "数据读写与一致性": 56, "缓存系统": 48,
+                         {"文件系统接口与元数据": 88, "数据读写与一致性": 73, "缓存系统": 57,
                           "文件系统管理": 10, "应用兼容": 4})
         self.assertEqual(Counter(r["模块标识"] for r in cases if r["来源"] == "新增"),
-                         {"client-cache":4, "distributed-cache":4, "namespace": 15, "attr": 3, "io": 4, "recovery": 2, "consistency": 8, "meta-cache": 15, "tools": 1})
+                         {"client-cache":5, "distributed-cache":12, "namespace": 23, "attr": 7, "io": 12, "recovery": 2, "consistency": 17, "meta-cache": 17, "tools": 1})
         self.assertEqual([sum(int(r[k]) for r in cases) for k in ("必测场景", "观察场景", "受阻场景")],
-                         [296, 8, 7])
+                         [357, 8, 7])
         self.assertIn("meta-cache", next(r["联动模块"].split() for r in rules
                                          if "src/mds/filesystem/renamer.cc" in r["路径"].split()))
 

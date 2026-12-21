@@ -140,7 +140,7 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 			writerSpec.ExpectedIdentity = &writer.Identity
 			readerSpec.ExpectedIdentity = &reader.Identity
 			if usesRemountRunner(task) {
-				result, eventFiles, cleanupErr = runRemountCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, g.ConsistencyWindow, g.ConsistencyContract, session, g.Profiles[writerClient.Profile].Writeback)
+				result, eventFiles, cleanupErr = runRemountCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, g.ConsistencyWindow, g.ConsistencyContract, session, g.Profiles[writerClient.Profile].Writeback, g.Lifecycle.WithDefaults().CleanupTimeout)
 			} else {
 				result, eventFiles, cleanupErr = runDualCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, g.ConsistencyWindow, g.ConsistencyContract, g.Lifecycle.WithDefaults().CleanupTimeout, options.FsyncExecution)
 			}
@@ -159,7 +159,7 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 			spec.CacheAPIPort = binding.DummyServerPort
 		}
 		spec.ExpectedIdentity = &client.Identity
-		if testCase.ID == "fs.rename_nonempty_integrity" {
+		if testCase.ID == "fs.rename_nonempty_integrity" || testCase.ID == "fs.open_offsets_eof" {
 			spec.MetadataCase = testCase.ID
 		}
 		var events []executor.Event

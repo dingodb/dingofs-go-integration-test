@@ -40,14 +40,16 @@ type FileMetadata struct {
 	Mode            uint32
 	IsDir           bool
 	IsSymlink       bool
+	SetGID          bool `json:",omitempty"`
 	ModTimeUnixNano int64
 	CTimeUnixNano   int64
 }
 type ProcessIdentity struct {
-	User   string `json:"user"`
-	UID    int    `json:"uid"`
-	GID    int    `json:"gid"`
-	Groups []int  `json:"groups,omitempty"`
+	User         string `json:"user"`
+	PrimaryGroup string `json:"primary_group,omitempty"`
+	UID          int    `json:"uid"`
+	GID          int    `json:"gid"`
+	Groups       []int  `json:"groups,omitempty"`
 }
 type StartSpec struct {
 	MetadataCase                                                        string `json:",omitempty"`
@@ -74,7 +76,9 @@ type header struct {
 	Op                                           string
 }
 type frame struct {
-	Calls []steptrace.FileCall `json:"file_calls,omitempty"`
+	OffsetProbe       *posix.OffsetProbe       `json:",omitempty"`
+	PublicationChange *posix.PublicationChange `json:",omitempty"`
+	Calls             []steptrace.FileCall     `json:"file_calls,omitempty"`
 	header
 	Mutation            *FileMutation    `json:"mutation,omitempty"`
 	Manifest            *ManifestSummary `json:"manifest,omitempty"`

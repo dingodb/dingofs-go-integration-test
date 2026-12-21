@@ -16,6 +16,8 @@ import (
 )
 
 type ClientSpec struct {
+	Workspace     configfile.Workspace `json:",omitzero"`
+	Paths         configfile.Paths     `json:",omitzero" yaml:"-"`
 	RuntimeSHA256 string               `json:"runtime_sha256,omitempty"`
 	BinarySHA256  string               `json:"binary_sha256,omitempty"`
 	Overrides     configfile.Overrides `json:"-"`
@@ -69,7 +71,16 @@ type ProfileSpec struct {
 	DentryCacheTTLS, InodeAttrTTLS        *int
 }
 type ProfileSource = report.ProfileSource
+
+// BorrowedPeer identifies the externally managed service binding in a mixed topology.
+// Only the other client may be rebound to the owned session.
+func (g GroupSpec) BorrowedPeer(role string) bool {
+	return len(g.Cases) == 1 && g.Cases[0] == "cache.remote_group_isolation" && role == "client1"
+}
+
 type GroupSpec struct {
+	RunStarted         time.Time `json:",omitzero"`
+	LightweightClients bool      `json:",omitempty"`
 	// AllowNonDingoFS is reserved for the direct --mount POSIX self-test entry point.
 	AllowNonDingoFS                                            bool                           `json:",omitempty"`
 	FilesystemLifecycle                                        *filesystem.Spec               `json:",omitempty"`
@@ -142,6 +153,7 @@ func (g GroupSpec) DeferredClient(role string) bool {
 type ProfileExclusion = report.ProfileExclusion
 
 type Config struct {
+	Retention           *configfile.Retention         `json:",omitempty"`
 	RunType             string                        `json:"-"`
 	KeepReport          bool                          `json:"-"`
 	SuiteSources        []ProfileSource               `json:"-"`
@@ -158,6 +170,7 @@ type Config struct {
 	Groups              []GroupSpec
 	GroupCandidates     map[string][]GroupSpec
 	GroupJobs           int
+	Schedule            string `json:",omitempty"`
 	Jobs                int
 	JobsSource          string `json:"-"`
 	SuiteName           string

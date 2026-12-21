@@ -1,0 +1,39 @@
+version: 2
+id: cache.remote_node_reuse
+features:
+- remote-cache
+- cache-fill
+name: 独占节点双端按需填充与热读复用
+description: A 写入时不主动填充，B 首次读取后由 A 跨端复读。由独占节点计数验证冷读回源、复读命中且不再回源。
+category: cache
+run_level: regression
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+- id: publish
+  operation: 写入并验证未主动填充
+  description: A 写入初版并等待发布。
+  checks:
+  - id: written
+    expect: 写入长度等于计划载荷长度。
+  - id: write-path
+    expect: 对象写入量增加，无本地暂存、本地缓存写入或远端主动填充。
+- id: cold
+  operation: 核验冷读未命中和节点回源
+  description: B 首次直接读取。
+  checks:
+  - id: cold-content
+    expect: 读取长度和完整字节正确。
+  - id: cold-path
+    expect: 客户端远端成功读取量覆盖载荷，无失败、本地读取或客户端直接回源。
+  - id: cold-node
+    expect: 成员未命中、无命中，后端 GET 覆盖载荷。
+- id: warm
+  operation: 核验热读命中和节点零回源
+  description: A 使用独立挂载直接读取同一版本。
+  checks:
+  - id: warm-content
+    expect: 读取长度和完整字节正确。
+  - id: warm-path
+    expect: 客户端远端成功读取量覆盖载荷，无失败、本地读取或客户端直接回源。
+  - id: warm-node
+    expect: 同一成员命中，未命中和后端 GET 均不增加。

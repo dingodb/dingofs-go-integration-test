@@ -5,6 +5,7 @@ import (
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,6 +18,7 @@ type batchReader struct {
 	fault     string
 	remaining int
 	cached    executor.FileMetadata
+	old       map[string]executor.FileMetadata
 }
 
 func (r *batchReader) mutated() bool {
@@ -47,6 +49,14 @@ func (r *batchReader) ReadDir(ctx context.Context) ([]string, executor.OpResult,
 
 func (r *batchReader) Stat(ctx context.Context, path string) (executor.FileMetadata, executor.OpResult, error) {
 	meta, result, err := r.localMetadata.Stat(ctx, path)
+	if r.fault == "rename-stale" {
+		if result.Errno == 0 && path >= "original-00" && path <= "original-15" {
+			r.old[path] = meta
+		}
+		if cached, ok := r.old[path]; ok && r.mutated() {
+			return cached, executor.OpResult{}, nil
+		}
+	}
 	if path == "original-31" && result.Errno == 0 {
 		r.cached = meta
 	}
@@ -120,5 +130,52 @@ func TestBatchNamespaceVisibility(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestBatchRenameStaleStatEvidence(t *testing.T) {
+	tc, _ := Lookup("meta.batch_namespace_visibility")
+	base := localMetadata{localClient{t.TempDir()}}
+	reader := &batchReader{localMetadata: base, fault: "rename-stale", old: map[string]executor.FileMetadata{}}
+	ledger, err := check.New(tc.Spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var obs []report.VisibilityObservation
+	err = tc.Run(context.Background(), &CaseContext{Client: base, Reader: reader, WriterMetadata: base, ReaderMetadata: reader, Checks: ledger, Seed: 9, ConsistencyWindow: time.Second, ConsistencyContract: "final-consistency", Observations: &obs})
+	var boundary *ConsistencyError
+	if !errors.As(err, &boundary) || len(obs) != 2 {
+		t.Fatalf("expected boundary failure, err=%v rounds=%d", err, len(obs))
+	}
+	last := obs[1]
+	if len(last.PathMismatches) != 16 || len(last.Names) != 16 || len(last.Namespace) != 81 || len(obs[0].Namespace) != 65 {
+		t.Fatalf("unexpected evidence %d/%d/%d/%d", len(last.PathMismatches), len(last.Names), len(last.Namespace), len(obs[0].Namespace))
+	}
+	var end time.Duration
+	for _, o := range obs {
+		for _, op := range o.Namespace {
+			if op.Start < end || op.End < op.Start {
+				t.Fatal("operation order changed")
+			}
+			end = op.End
+		}
+	}
+	ops := last.Namespace
+	if ops[0].Op != "rename" || ops[0].Target != "new-00" || ops[16].Op != "unlink" || ops[80].Op != "readdir" || ops[48].Path != "original-00" || ops[48].Errno != 0 || ops[64].Errno == 0 || ops[48].Inode == "" || ops[48].Inode != ops[32].Inode || ops[48].Inode != obs[0].Namespace[0].Inode {
+		t.Fatal("rename identity or errno lost")
+	}
+}
+
+func TestBatchTraceLimit(t *testing.T) {
+	trace := batchTrace{enabled: true, origin: time.Now()}
+	var obs []report.VisibilityObservation
+	for n := 0; n < 514; n++ {
+		trace.add(0, "reader", "stat", "f", "", 0, nil)
+	}
+	trace.record(&obs, report.VisibilityObservation{})
+	trace.add(0, "reader", "stat", "g", "", 0, nil)
+	trace.record(&obs, report.VisibilityObservation{})
+	if len(obs[0].Namespace) != 512 || obs[0].NamespaceOmitted != 2 || len(obs[1].Namespace) != 0 || obs[1].NamespaceOmitted != 1 {
+		t.Fatalf("incorrect trace limit")
 	}
 }

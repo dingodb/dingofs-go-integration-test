@@ -34,21 +34,38 @@ type CheckResult struct {
 	Passed   bool
 	Detail   string
 }
+
+// NamespaceOperation records controller-side call intervals relative to case start.
+// Keep inode as a decimal string so browser views preserve all 64 bits.
+type NamespaceOperation struct {
+	Role   string        `json:"role"`
+	Op     string        `json:"op"`
+	Path   string        `json:"path,omitempty"`
+	Target string        `json:"target,omitempty"`
+	Start  time.Duration `json:"start_ns"`
+	End    time.Duration `json:"end_ns"`
+	Errno  int           `json:"errno"`
+	Inode  string        `json:"inode,omitempty"`
+	Nlink  uint64        `json:"nlink,omitempty"`
+}
+
 type VisibilityObservation struct {
-	PhaseStartedUnixNano int64               `json:"phase_started_unix_nano,omitempty"`
-	RoundStartedElapsed  time.Duration       `json:"round_started_elapsed,omitempty"`
-	DirectoryEntries     map[string][]string `json:"directory_entries,omitempty"`
-	Phase                string              `json:"phase"`
-	Attempt              int                 `json:"attempt"`
-	Elapsed              time.Duration       `json:"elapsed"`
-	Errno                int                 `json:"errno"`
-	Length               int                 `json:"length"`
-	Digest               string              `json:"sha256,omitempty"`
-	Exists               *bool               `json:"exists,omitempty"`
-	OldExists            *bool               `json:"old_exists,omitempty"`
-	Names                []string            `json:"names,omitempty"`
-	MetadataSize         int64               `json:"metadata_size,omitempty"`
-	PathMismatches       []string            `json:"path_mismatches,omitempty"`
+	NamespaceOmitted     int                  `json:"namespace_omitted,omitempty"`
+	Namespace            []NamespaceOperation `json:"namespace_operations,omitempty"`
+	PhaseStartedUnixNano int64                `json:"phase_started_unix_nano,omitempty"`
+	RoundStartedElapsed  time.Duration        `json:"round_started_elapsed,omitempty"`
+	DirectoryEntries     map[string][]string  `json:"directory_entries,omitempty"`
+	Phase                string               `json:"phase"`
+	Attempt              int                  `json:"attempt"`
+	Elapsed              time.Duration        `json:"elapsed"`
+	Errno                int                  `json:"errno"`
+	Length               int                  `json:"length"`
+	Digest               string               `json:"sha256,omitempty"`
+	Exists               *bool                `json:"exists,omitempty"`
+	OldExists            *bool                `json:"old_exists,omitempty"`
+	Names                []string             `json:"names,omitempty"`
+	MetadataSize         int64                `json:"metadata_size,omitempty"`
+	PathMismatches       []string             `json:"path_mismatches,omitempty"`
 }
 
 // SelectionSource records the suite and configuration that requested one task.
@@ -60,6 +77,8 @@ type SelectionSource struct {
 }
 
 type CaseResult struct {
+	ClientWindowStart              time.Time                      `json:"client_window_start,omitzero"`
+	ClientWindowEnd                time.Time                      `json:"client_window_end,omitzero"`
 	BusinessDomain                 string                         `json:"business_domain,omitempty"`
 	BusinessModule                 string                         `json:"business_module,omitempty"`
 	ScenarioID                     string                         `json:"scenario_id,omitempty"`
@@ -238,6 +257,14 @@ type CrossHostAccessEvidence struct {
 	Client2                        *executor.ProcessIdentity `json:"client2,omitempty"`
 }
 type ClientConfigEvidence struct {
+	ResourceID      string                `json:"resource_id,omitempty"`
+	Profile         string                `json:"profile,omitempty"`
+	PID             int                   `json:"pid,omitempty"`
+	Mount           string                `json:"mount,omitempty"`
+	Generation      int                   `json:"generation,omitempty"`
+	StartedAt       time.Time             `json:"started_at,omitzero"`
+	StoppedAt       time.Time             `json:"stopped_at,omitzero"`
+	ReusedCache     bool                  `json:"reused_cache,omitempty"`
 	Launch          *executor.LaunchProof `json:"launch,omitempty"`
 	Version         string                `json:"version,omitempty"`
 	GroupID         string                `json:"group_id"`
@@ -273,6 +300,7 @@ type MountEndpoint struct {
 }
 
 type MountPair struct {
+	SameHost       bool          `json:"same_host,omitempty"`
 	Writer         MountEndpoint `json:"writer"`
 	Reader         MountEndpoint `json:"reader"`
 	ExpectedSource string        `json:"expected_source,omitempty"`
@@ -280,7 +308,7 @@ type MountPair struct {
 
 func (p MountPair) Summary() string {
 	topology := "跨机双客户端"
-	if p.Writer.Host == p.Reader.Host {
+	if p.SameHost || p.Writer.Host == p.Reader.Host {
 		topology = "单机双客户端"
 	}
 	s := "已有挂载 · " + topology + " · 写端 " + p.Writer.Host + " " + p.Writer.Mount + " → 读端 " + p.Reader.Host + " " + p.Reader.Mount

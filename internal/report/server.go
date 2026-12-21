@@ -22,6 +22,7 @@ import (
 // Only publish known artifacts of indexed runs. In particular an archived
 // report.html is untrusted input. Always rebuild it from its JSON snapshot.
 type reportSite struct {
+	owner                 string
 	root                  *os.Root
 	workers               map[string]bool
 	index, history, daily []byte
@@ -51,21 +52,35 @@ func loadSite(dir string, root *os.Root) (*reportSite, error) {
 	}
 	// Keep the offline file self contained. The live view only loads the
 	// selected evidence. Content addresses prevent mixing different refreshes.
-	for i := range h.Runs {
-		row := &h.Runs[i]
-		data, err := json.Marshal(row.portal)
+	pack := func(p *portalRun) error {
+		data, err := json.Marshal(p)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		key := fmt.Sprintf("portal/%x.json", sha256.Sum256(data))
 		site.packets[key] = data
-		p := row.portal
 		p.DetailURL = key
+		p.Instances = nil
 		p.Groups, p.Excluded, p.Replay = nil, nil, nil
 		for n := range p.Tasks {
 			t := &p.Tasks[n]
 			t.Steps, t.Checks, t.Files, t.Observations, t.Mount, t.Paths, t.Cache = nil, nil, nil, nil, nil, nil, nil
 			t.Description, t.Session, t.Instance, t.Remount = "", "", "", ""
+		}
+		return nil
+	}
+	for i := range h.Runs {
+		if err := pack(h.Runs[i].portal); err != nil {
+			return nil, err
+		}
+	}
+	for _, v := range h.reviews {
+		for _, r := range v.MatrixRuns {
+			if r.Snapshot != nil {
+				if err := pack(r.Snapshot); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 	var b bytes.Buffer
@@ -186,7 +201,7 @@ func (s *reportSite) serveArtifacts(w http.ResponseWriter, r *http.Request) {
 	defer f.Close()
 	if render {
 		var report Report
-		if err := json.NewDecoder(f).Decode(&report); err != nil || report.RunID != id {
+		if err := json.NewDecoder(f).Decode(&report); err != nil || !matchesOwner(report, id, s.owner) {
 			http.Error(w, "report changed, refresh the index", http.StatusConflict)
 			return
 		}
@@ -219,7 +234,8 @@ func siteStamp(dir string) (string, error) {
 			return filepath.SkipDir
 		}
 		switch n := d.Name(); {
-		case n == "report.json", n == "manifest.json", n == "tasks.csv", n == "case-summary.csv", n == "attempts.csv", workerFile.MatchString(n):
+		case filepath.Dir(name) == filepath.Join(dir, "report-reviews") && strings.HasSuffix(n, ".json"),
+			n == "full-matrix.json", n == "report.json", n == "manifest.json", n == "tasks.csv", n == "case-summary.csv", n == "attempts.csv", workerFile.MatchString(n):
 			info, err := d.Info()
 			if err != nil {
 				return err
@@ -236,7 +252,7 @@ func ServeHistory(dir, addr string) error {
 	if err != nil || !loopback(host) {
 		return fmt.Errorf("--serve requires a loopback address such as 127.0.0.1:8890")
 	}
-	return serveReports(dir, addr, false)
+	return serveReports(dir, addr, false, nil)
 }
 
 // ServePreview creates an opt-in, process-scoped read-only link on a
@@ -247,7 +263,7 @@ func ServePreview(dir, addr string) error {
 	if err != nil || !net.ParseIP(host).IsPrivate() {
 		return fmt.Errorf("--preview requires a private interface IP and port")
 	}
-	return serveReports(dir, addr, true)
+	return serveReports(dir, addr, true, nil)
 }
 
 func previewHandler(addr, prefix string, next http.Handler) http.Handler {
@@ -276,7 +292,17 @@ func previewHandler(addr, prefix string, next http.Handler) http.Handler {
 	})
 }
 
-func serveReports(dir, addr string, preview bool) error {
+// ServeTeam shares the live snapshot cache with local and preview modes.
+// The caller supplies network access checks and the execution routes.
+func ServeTeam(dir, addr string, wrap func(http.Handler) http.Handler) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil || !net.ParseIP(host).IsPrivate() || wrap == nil {
+		return fmt.Errorf("private address and access handler required")
+	}
+	return serveReports(dir, addr, false, wrap)
+}
+
+func serveReports(dir, addr string, preview bool, wrap func(http.Handler) http.Handler) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return err
@@ -322,7 +348,9 @@ func serveReports(dir, addr string, preview bool) error {
 		}
 	}()
 	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { live.Load().ServeHTTP(w, r) })
-	if preview {
+	if wrap != nil {
+		handler = wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { live.Load().serveArtifacts(w, r) }))
+	} else if preview {
 		prefix := "/view/" + rand.Text()
 		handler = previewHandler(listener.Addr().String(), prefix, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { live.Load().serveArtifacts(w, r) }))
 		fmt.Printf("DingoFS · private preview · keep this link private · http://%s%s/\n", listener.Addr(), prefix)
@@ -331,4 +359,80 @@ func serveReports(dir, addr string, preview bool) error {
 	}
 	server := http.Server{ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 90 * time.Second, IdleTimeout: 60 * time.Second, Handler: handler}
 	return server.Serve(listener)
+}
+
+// WorkerSnapshot matches a controller-owned worker report filename.
+func WorkerSnapshot(name string) bool { return workerFile.MatchString(name) }
+
+// ServeIndexedArtifact reuses the allowlist for runs imported from results/.
+func ServeIndexedArtifact(w http.ResponseWriter, r *http.Request, source, id, artifact string) {
+	ServeExecutionArtifact(w, r, source, id, artifact, "")
+}
+
+func matchesOwner(raw Report, id, owner string) bool {
+	return raw.RunID == id && (owner == "" || raw.ExecutionID == "" || raw.ExecutionID == owner)
+}
+
+// ServeExecutionArtifact also verifies the controller for non-imported batches.
+func ServeExecutionArtifact(w http.ResponseWriter, r *http.Request, source, id, artifact, owner string) {
+	base, name, _ := strings.Cut(source, "/")
+	worker := WorkerSnapshot(path.Base(name))
+	if (base != "output" && base != "results") || !fs.ValidPath(name) || (path.Base(name) != "report.json" && !(worker && artifact == "report.html")) || !fs.ValidPath(artifact) {
+		http.NotFound(w, r)
+		return
+	}
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer root.Close()
+	dir := path.Dir(name)
+	for p := name; p != "."; p = path.Dir(p) {
+		st, e := root.Lstat(p)
+		if e != nil || st.Mode()&os.ModeSymlink != 0 || (p == name && !st.Mode().IsRegular()) {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	if worker {
+		// A saved worker snapshot has no local attachments or trusted HTML.
+		f, e := root.Open(name)
+		if e != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
+		var raw Report
+		if json.NewDecoder(f).Decode(&raw) != nil || !matchesOwner(raw, id, owner) {
+			http.NotFound(w, r)
+			return
+		}
+		raw.NormalizeLegacyType()
+		data, e := RenderHTML(raw)
+		if e != nil {
+			http.Error(w, "cannot render report", 500)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		http.ServeContent(w, r, artifact, time.Time{}, bytes.NewReader(data))
+		return
+	}
+	if artifact != "report.html" {
+		f, e := root.Open(name)
+		if e != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
+		var meta Report
+		if json.NewDecoder(f).Decode(&meta) != nil || !matchesOwner(meta, id, owner) {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	site := reportSite{owner: owner, root: root, runs: map[string]string{dir: id}}
+	req := r.Clone(r.Context())
+	req.URL.Path = "/" + path.Join(dir, artifact)
+	site.serveArtifacts(w, req)
 }

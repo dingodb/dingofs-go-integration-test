@@ -1,0 +1,70 @@
+version: 2
+id: cache.remote_path_isolation
+features:
+- overwrite
+- remote-cache
+- cache-refresh
+name: 共享远端缓存跨目录同名文件隔离
+description: 两个目录使用相同文件名和长度，先预读两个版本，只改左侧。逐次校验右侧原文和左侧新版本及缓存路径。
+category: cache
+run_level: regression
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+- id: left-create
+  operation: left-create
+  description: A 创建左目录同名文件并等待发布。
+  checks:
+  - id: left-create/written
+    expect: 写入成功，返回字节数等于计划写入长度。
+- id: right-create
+  operation: right-create
+  description: A 创建右目录不同内容的等长文件并等待发布。
+  checks:
+  - id: right-create/written
+    expect: 写入成功，返回字节数等于计划写入长度。
+- id: left-first
+  operation: left-first
+  description: B 直接读左侧。
+  checks:
+  - id: left-first/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: left-first/path
+    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+- id: right-first
+  operation: right-first
+  description: B 直接读右侧。
+  checks:
+  - id: right-first/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: right-first/path
+    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+- id: left-rewrite
+  operation: left-rewrite
+  description: A 仅覆盖左侧并等待发布。
+  checks:
+  - id: left-rewrite/written
+    expect: 写入成功，返回字节数等于计划写入长度。
+- id: right-unchanged
+  operation: right-unchanged
+  description: B 重开右侧并检查原内容。
+  checks:
+  - id: right-unchanged/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: right-unchanged/path
+    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+- id: left-updated
+  operation: left-updated
+  description: B 重开左侧并检查新版。
+  checks:
+  - id: left-updated/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: left-updated/path
+    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+- id: left-repeat
+  operation: left-repeat
+  description: B 再读左侧新版。
+  checks:
+  - id: left-repeat/content
+    expect: 读取长度和每个字节均符合当前文件的预期版本。
+  - id: left-repeat/path
+    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。

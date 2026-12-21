@@ -82,3 +82,59 @@ func TestMetadataProbeRefusesSymlink(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestMetadataProbePermissionOpen(t *testing.T) {
+	mount := t.TempDir()
+	w, err := Open(mount, "run", "case")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close(false)
+	r, err := OpenShared(mount, "run", "case")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close(false)
+	f, err := w.OpenFile("source", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.WriteString("unchanged"); err != nil {
+		t.Fatal(err)
+	}
+	info, err := f.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ino := info.Sys().(*syscall.Stat_t).Ino
+	if err = f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = w.Link("source", "target"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"source", "target"} {
+		if err = r.MetadataProbe("permission_open", name, "", ino); err != nil {
+			t.Fatal(err)
+		}
+		for _, bad := range []struct {
+			actor *Root
+			path  string
+			inode uint64
+		}{{r, name, ino + 1}, {w, name, ino}, {r, "../target", ino}} {
+			if err = bad.actor.MetadataProbe("permission_open", bad.path, "", bad.inode); err == nil || Errno(err) != 0 {
+				t.Fatalf("invalid probe accepted or confused with syscall result: %v", err)
+			}
+		}
+	}
+	got, err := w.OpenFile("source", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer got.Close()
+	b := make([]byte, 32)
+	n, err := got.Read(b)
+	if err != nil || string(b[:n]) != "unchanged" {
+		t.Fatalf("data changed %q, %v", b[:n], err)
+	}
+}

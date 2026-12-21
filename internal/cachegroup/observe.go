@@ -23,6 +23,7 @@ type MemberConfigEvidence struct {
 type Status string
 
 type Spec struct {
+	QueryEndpoint                executor.RemoteEndpoint `json:"-" yaml:"-"`
 	Name, Ownership, DingoBinary string
 	ExpectedMembers              []string
 	MemberConfigs                map[string]MemberConfig `json:"member_configs,omitempty"`
@@ -65,7 +66,7 @@ func observe(ctx context.Context, spec Spec, mds string, command commandFunc) Ev
 	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	args := []string{"cache", "member", "list", "--mdsaddr", mds, "--group", spec.Name, "--format", "json"}
-	raw, err := command(bounded, spec.DingoBinary, args, "")
+	raw, err := spec.readMembers(bounded, args, command)
 	if err != nil {
 		e := base(spec, mds)
 		e.Reason = fmt.Sprintf("cache member query failed: %v", err)
@@ -135,4 +136,11 @@ func Evaluate(spec Spec, mds string, raw []byte) Evidence {
 	}
 	e.Status, e.Reason = Ready, "expected cache members are online with positive weight"
 	return e
+}
+
+func (s Spec) readMembers(ctx context.Context, args []string, local commandFunc) (string, error) {
+	if s.QueryEndpoint.Host != "" {
+		return executor.DingoQuery(ctx, s.QueryEndpoint, s.DingoBinary, args)
+	}
+	return local(ctx, s.DingoBinary, args, "")
 }

@@ -1,6 +1,8 @@
 package posix
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"reflect"
@@ -77,4 +79,38 @@ func TestBuildManifestCapsSamplesAndEntries(t *testing.T) {
 
 func filepathForOwnedTest(mount, run, instance, name string) string {
 	return mount + "/.dingofs-test/" + run + "/" + instance + "/" + name
+}
+
+func TestStableManifestPreservesOrderAcrossBatches(t *testing.T) {
+	root, _ := newLinkXattrRoot(t)
+	for _, p := range []string{"tree", "tree/a", "tree/a/branch", "tree/b"} {
+		if err := root.Mkdir(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 279 {
+		parent := "tree/a/branch"
+		if i%2 == 1 {
+			parent = "tree/b"
+		}
+		writeOwnedFile(t, root, fmt.Sprintf("%s/%05d", parent, i), []byte(fmt.Sprintf("payload %d", i)))
+	}
+	serial, err := root.BuildManifest("tree")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		got, err := root.BuildStableManifest(context.Background(), "tree")
+		if err != nil || !reflect.DeepEqual(got, serial) {
+			t.Fatalf("parallel ordering or content differed: %v", err)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err = root.BuildStableManifest(ctx, "tree"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("unexpected cancellation: %v", err)
+	}
+	if _, err = root.BuildStableManifest(context.Background(), "../tree"); err == nil {
+		t.Fatal("unsafe root accepted")
+	}
 }

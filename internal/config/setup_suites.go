@@ -341,10 +341,11 @@ func validateMatrix(root, setups *yaml.Node) (*yaml.Node, error) {
 // Only scheduling settings vary within a file. Authorization, run type,
 // output, seed and retention remain common to the entire document.
 type suiteLimits struct {
-	Timeout   string `yaml:"timeout"`
-	duration  time.Duration
-	Jobs      *int `yaml:"jobs"`
-	GroupJobs *int `yaml:"group_jobs"`
+	LightweightClients bool   `yaml:"lightweight_clients"`
+	Timeout            string `yaml:"timeout"`
+	duration           time.Duration
+	Jobs               *int `yaml:"jobs"`
+	GroupJobs          *int `yaml:"group_jobs"`
 }
 
 func parseSuiteLimits(node *yaml.Node) (suiteLimits, error) {

@@ -54,7 +54,7 @@
 ./devtest environments inspect 16-tikv --format json
 ```
 
-`--offline` 只读取声明的挂载点、受控主机及缓存组和资源池数量。在线检查读取环境锁状态，配置了已有挂载时按共享锁规则启动探针，核对挂载类型、源、根目录和客户端独立性。双端输出 `same-host` 或 `cross-host`。检查受阻返回 2。`identity-verified` 只确认挂载身份，实际读写权限和数据可见性需运行用例验证。受控资源只列配置，不启动客户端或缓存进程。
+`--offline` 只读取声明的挂载点、受控主机、缓存组、预期成员和资源池数量。在线模式还会检查[客户端分布式缓存、当前 MDS 和缓存组成员](../configs/environments/README.md#查看已有挂载的分布式缓存)。在线检查读取环境锁状态，配置了已有挂载时按共享锁规则启动探针，核对挂载类型、源、根目录和客户端独立性。双端输出 `same-host` 或 `cross-host`。检查受阻返回 2。`identity-verified` 只确认挂载身份，实际读写权限和数据可见性需运行用例验证。受控资源只列配置，不启动客户端或缓存进程。
 
 
 ```bash
@@ -362,7 +362,7 @@ Runner 负责分发构建、预检目标、在已有开发 MDS 上创建临时�
 ./devtest ./dingo-client --baseline /opt/known-good/dingo-client
 ```
 
-开发联合测试使用公共 `managed/distributed-cache/integration.yaml`，默认 `smoke`，可选 `--suite integration`。客户端与一个临时缓存成员在 `dev.cache.host` 上运行。指定其他 worker 会报错。普通开发自测不会自动启用该组。
+开发联合测试使用公共 `managed/distributed-cache/integration.yaml`，默认 `smoke`，可选 `--suite integration`。客户端与一个临时缓存成员在 `dev.remote_cache.host` 上运行。指定其他 worker 会报错。普通开发自测不会自动启用该组。
 
 ```bash
 ./devtest dev ./dingo-client --target 40-dingostore \

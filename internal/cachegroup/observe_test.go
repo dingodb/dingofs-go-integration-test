@@ -112,3 +112,26 @@ func TestObserveRejectsUnknownConfigMemberAndSkipsUnhealthyGroup(t *testing.T) {
 		t.Fatalf("configuration associated with unhealthy group: %+v", e)
 	}
 }
+
+func TestRemoteMemberQueries(t *testing.T) {
+	dir := t.TempDir()
+	script := `#!/bin/sh
+case "$*" in
+ *"sunjj@10.220.32.40 /opt/dingo cache member list --mdsaddr entry:6900 --group client-gn-auto --format json") printf '%s' "$MEMBERS" ;;
+ *) exit 1;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv("MEMBERS", goodMembers)
+	spec := cacheSpec()
+	spec.QueryEndpoint.Host = "sunjj@10.220.32.40"
+	if got := Observe(t.Context(), spec, "entry:6900"); got.Status != Ready {
+		t.Fatal(got.Reason)
+	}
+	if got, err := Query(t.Context(), spec, "entry:6900", false); err != nil || len(got.Members) != 2 {
+		t.Fatal("remote member query", err)
+	}
+}

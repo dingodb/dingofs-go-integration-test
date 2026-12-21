@@ -7,9 +7,7 @@ import (
 )
 
 func selectedCacheGroups(cfg environment.Config, g environment.GroupSpec) []cachegroup.Spec {
-	if _, joint := jointCacheResource(g); joint {
-		return nil
-	}
+	_, joint := jointCacheResource(g)
 	names := map[string]bool{}
 	explicit := map[string]cachegroup.Spec{}
 	for _, resource := range g.CacheResources {
@@ -19,7 +17,7 @@ func selectedCacheGroups(cfg environment.Config, g environment.GroupSpec) []cach
 		}
 	}
 	for _, client := range g.Clients {
-		if g.Mode != "managed" {
+		if g.Mode != "managed" || (joint && !g.BorrowedPeer(client.Role)) {
 			continue
 		}
 		if name := g.Profiles[client.Profile].CacheGroup; name != "" {

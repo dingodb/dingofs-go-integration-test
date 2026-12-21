@@ -1,0 +1,30 @@
+version: 2
+id: data.linked_name_reuse
+features:
+- hardlink
+- unlink
+name: 保留硬链接时原名等长重建
+description: A 创建硬链接，B 确认双名同 inode。A 删除原名并等长重建，B 和 C 按名分别读取。旧别名保留原 inode 和字节，原名指向新 inode 和新内容，两个链接数均由独立 stat 确认为 1。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建1份8192字节基线，等待一致性窗口后由第二端逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 创建硬链接，B 确认双名同 inode。A 删除原名并等长重建，B 和 C 按名分别读取。
+  checks:
+  - id: mutation
+    expect: 旧别名保留原 inode 和字节，原名指向新 inode 和新内容，两个链接数均由独立 stat 确认为 1。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 再次等待一致性窗口后，第二、三端核对原名及别名的完整内容、EOF 和大小。
+  checks:
+  - id: participant
+    expect: 第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

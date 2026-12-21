@@ -1,8 +1,6 @@
 # 测试报告的保留、归档和恢复
 
-在仓库根目录打开 `output/index.html`。当前记录用于趋势、日报和复测。展开“历史归档”可找到已移出的批次，点开批次后可用浏览器查找原路径、运行名称、套件名或 RunID。归档页列出每个用例状态的数量。整体结论以当次报告为准。
-
-本机的 `output/.archive/experiments/index.html` 收录了两处旧实验目录中的 23 份报告。`historical-results.tar.gz` 按仓库相对路径保留当时的配置、脚本、示例副本和完整日志。站点私有凭据配置已单独移出，未打入归档。可在仓库根目录运行 `python3 tools/archive_reports.py --verify output/.archive/experiments` 校验这批记录。
+在仓库根目录打开 `output/index.html`。当前记录用于趋势、日报和复测。有已发布的归档批次时，展开“历史归档”可查看这些批次，点开批次后可用浏览器查找原路径、运行名称、套件名或 RunID。归档页列出每个用例状态的数量。整体结论以当次报告为准。
 
 ## 日常使用
 
@@ -50,22 +48,16 @@ python3 tools/archive_reports.py --apply
 
 ## 校验与恢复
 
-以下示例针对首批旧报告。将 `dest` 设为仓库外尚不存在的目录，以免旧报告再次进入验收扫描。
+将示例中的批次名替换为实际存在的归档批次。将 `dest` 设为仓库外尚不存在的目录，以免旧报告再次进入验收扫描。
 
 ```bash
-batch=output/.archive/legacy-20261214
+batch=output/.archive/retention-YYYYMMDD-HHMMSS
 python3 tools/archive_reports.py --verify "$batch"
 dest=$(mktemp -d)/results
 python3 tools/archive_reports.py --verify "$batch" --restore-to "$dest"
 ```
 
 校验会读取整个压缩包、检查所有成员的 SHA-256，并验证保留的展开证据。恢复后按原来相对 `output/` 的路径查找日志。工具采用私有权限恢复，保留文件内容和文件修改时间。报告内部原有绝对路径不会改写，可通过原目录和实例 ID 对照定位。`--lookup` 默认不扫描历史归档。复测仍需原始配置、匹配的 Runner 和有效的授权，旧报告缺失的信息无法补录。
-
-## 原有记录迁入统一目录
-
-`output/.archive/layout-20261214/` 保存本次目录迁移的 `migration.json`、验收核对结果及 `previous-layout.tar.gz`。压缩包包含旧的 `40-step-acceptance/`、`execution-verification/` 及此次调整前的正式 Suite 和 Run 配置。原始验收报告及开发自测记录已进入 `runs/`，配套计划、日志与旧版索引在迁移目录中留存。该目录可用 `sha256sum -c SHA256SUMS` 核对。日常归档工具的 `--verify` 用于 `legacy-YYYYMMDD` 和 `retention-YYYYMMDD-HHMMSS` 批次。
-
-原验收记录的名称链接已迁至 `output/by-name/integration/`。`output/.archive/run-types-20261214/` 保存变更前的 10 份运行清单、迁移校验结果及 SHA-256 清单。旧路径和旧类型仍可用于核对历史。
 
 ## 迁移旧格式
 
@@ -76,4 +68,4 @@ python3 tools/archive_reports.py --legacy-list /path/to/reviewed-directories.jso
 python3 tools/archive_reports.py --legacy-list /path/to/reviewed-directories.json --apply
 ```
 
-首批 `legacy-20261214` 的详细范围保存在批次 `manifest.json` 的 `paths` 中。旧目录名可能被后续任务重新使用，日常维护不要重复运行旧清单。
+迁移范围保存在对应批次 `manifest.json` 的 `paths` 中。旧目录名可能被后续任务重新使用，日常维护不要重复运行旧清单。

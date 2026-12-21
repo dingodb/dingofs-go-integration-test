@@ -258,7 +258,7 @@ type jointNormalController struct {
 }
 
 func (f *jointNormalController) DiskUsage(context.Context, string) (cachegroup.DiskUsageSnapshot, error) {
-	return cachegroup.DiskUsageSnapshot{SessionID: "owned", MemberID: "member1", StartToken: "process1", Bytes: map[int]uint64{0: f.client.write}}, nil
+	return cachegroup.DiskUsageSnapshot{SessionID: "owned", MemberID: "member1", StartToken: "process1", Endpoint: "e", GroupName: "g", CapturedAt: time.Now(), Bytes: map[int]uint64{0: f.client.write}}, nil
 }
 
 type sequenceJointUsage struct {
@@ -274,10 +274,11 @@ func (f *sequenceJointUsage) DiskUsage(context.Context, string) (cachegroup.Disk
 	return s, nil
 }
 func TestJointNormalUsageGrowthIdentityAndDeadline(t *testing.T) {
-	base := cachegroup.DiskUsageSnapshot{SessionID: "s", MemberID: "m", StartToken: "p", Bytes: map[int]uint64{0: 100, 1: 200}}
+	base := cachegroup.DiskUsageSnapshot{SessionID: "s", MemberID: "m", StartToken: "p", Endpoint: "e", GroupName: "g", CapturedAt: time.Now(), Bytes: map[int]uint64{0: 100, 1: 200}}
 	for _, kind := range []string{"growth", "identity", "missing-directory", "decrease", "deadline"} {
 		t.Run(kind, func(t *testing.T) {
 			after := base
+			after.CapturedAt = base.CapturedAt.Add(time.Second)
 			after.Bytes = map[int]uint64{0: 101, 1: 200}
 			switch kind {
 			case "identity":
@@ -332,6 +333,28 @@ func TestJointNormalReferenceHandlers(t *testing.T) {
 					t.Fatalf("phase evidence missing: %v", phases)
 				}
 			})
+		}
+	}
+}
+
+func TestMemberQuietWindowRejectsUnrelatedGrowth(t *testing.T) {
+	base := cachegroup.DiskUsageSnapshot{SessionID: "s", MemberID: "m", StartToken: "pid", GroupName: "g", Endpoint: "e", CapturedAt: time.Now(), Bytes: map[int]uint64{0: 1}}
+	later := base
+	later.CapturedAt = base.CapturedAt.Add(time.Second)
+	if err := stableUsage(base, later); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*cachegroup.DiskUsageSnapshot){
+		func(s *cachegroup.DiskUsageSnapshot) { s.Bytes = map[int]uint64{0: 2} },
+		func(s *cachegroup.DiskUsageSnapshot) { s.GroupName = "other" },
+		func(s *cachegroup.DiskUsageSnapshot) { s.Endpoint = "other" },
+		func(s *cachegroup.DiskUsageSnapshot) { s.CapturedAt = s.CapturedAt.Add(-time.Second) },
+	} {
+		next := later
+		change(&next)
+		var inconclusive *InconclusiveError
+		if !errors.As(stableUsage(base, next), &inconclusive) {
+			t.Fatal(next)
 		}
 	}
 }

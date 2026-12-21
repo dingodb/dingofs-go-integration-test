@@ -50,6 +50,13 @@ func (f *environmentFileDocument) checkIsolation() error {
 			if specific := e.Hosts[h].WorkRoot; specific != "" {
 				root, key = specific, "hosts."+h+".work_root"
 			}
+			for _, extra := range []string{e.Hosts[h].Paths.CacheRoot, e.Hosts[h].Paths.LogRoot, e.Hosts[h].Paths.MountRoot} {
+				if extra != "" {
+					if err := check(h, extra, "paths"); err != nil {
+						return err
+					}
+				}
+			}
 			if err := check(h, root, key); err != nil {
 				return err
 			}
@@ -69,6 +76,13 @@ func (f *environmentFileDocument) checkIsolation() error {
 						portKey = "remote_cache.isolated_pools." + pool + ".ports"
 						if n.portField != "" {
 							portKey = n.portField
+						}
+					}
+					for _, extra := range []string{n.Paths.CacheRoot, n.Paths.LogRoot, n.Paths.MountRoot} {
+						if extra != "" {
+							if err := check(n.Host, extra, "paths"); err != nil {
+								return err
+							}
 						}
 					}
 					if err := check(n.Host, n.WorkRoot, rootKey); err != nil {

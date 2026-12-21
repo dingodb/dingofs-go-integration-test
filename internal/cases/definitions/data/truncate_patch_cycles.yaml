@@ -1,0 +1,31 @@
+version: 2
+id: data.truncate_patch_cycles
+features:
+- truncate
+- overwrite
+- sparse-file
+name: 两轮截短扩展与局部写交替
+description: A 依次截到 4097 和 2047 字节，每次扩回 8192 字节，分别在偏移 3967 和 6143 写 259 字节。保留前 2047 字节，之后除第二次补丁外全零，旧尾和第一轮补丁均不复现。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 1 份 8192 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 依次截到 4097 和 2047 字节，每次扩回 8192 字节，分别在偏移 3967 和 6143 写 259 字节。
+  checks:
+  - id: mutation
+    expect: B 在第二轮前验证第一轮前缀、跨截点补丁及零尾，所有写入完整。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。保留前 2047 字节，之后除第二次补丁外全零，旧尾和第一轮补丁均不复现。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

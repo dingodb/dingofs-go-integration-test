@@ -1,0 +1,27 @@
+version: 2
+id: metadata.group_mask
+features:
+- permission
+name: 协作组与受限组掩码下的跨端权限
+description: 设置父目录 0755，分别用 umask 0002 和 0027 创建 0666 文件与 0777 目录，保留创建结果。文件为 0664、0640，目录为 0775、0750，均不带 setgid。两端按映射身份核对主组和实际访问。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: create
+  operation: 创建文件和目录并核对默认权限
+  description: 设置父目录 0755，分别用 umask 0002 和 0027 创建 0666 文件与 0777 目录，保留创建结果。
+  checks:
+  - id: users
+    expect: 两端均非特权，按登录名和主组名识别映射属主或独立非属主。
+  - id: owner-modes
+    expect: 父目录和子项的属主、主组及文件内容正确。文件为 0664、0640，目录为 0775、0750，均不带 setgid。
+- id: observe
+  operation: 跨端核对属主与实际访问
+  description: 等待发布窗口，另一端逐项 stat 并打开文件及目录。
+  checks:
+  - id: peer-modes
+    expect: 跨端 inode、类型、属主和主组一致。文件为 0664、0640，目录为 0775、0750，均不带 setgid。
+  - id: public-access
+    expect: 可读取公开文件和列举公开目录。
+  - id: private-access
+    expect: 映射属主可读 0640 文件并列出 0750 权限目录，独立非组成员均返回 EACCES。

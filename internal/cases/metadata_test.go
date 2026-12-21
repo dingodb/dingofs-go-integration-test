@@ -23,6 +23,7 @@ func (m localMetadata) Stat(_ context.Context, name string) (executor.FileMetada
 	meta := executor.FileMetadata{Size: i.Size(), Mode: uint32(i.Mode().Perm()), IsDir: i.IsDir(), ModTimeUnixNano: i.ModTime().UnixNano()}
 	if stat, ok := i.Sys().(*syscall.Stat_t); ok {
 		meta.Inode = stat.Ino
+		meta.Nlink = uint64(stat.Nlink)
 	}
 	return meta, executor.OpResult{}, nil
 }

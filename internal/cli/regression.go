@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"dingofs-test/internal/regression"
 	"dingofs-test/internal/runner"
@@ -47,7 +48,23 @@ func regressionCommand(ctx context.Context, command string, f *flag.FlagSet, o r
 }
 
 func executeRegression(ctx context.Context, q regression.Request, out, log io.Writer) int {
+	var finish func(*int)
+	q.OnControllerStart = func(id string, start time.Time) {
+		ctx, finish = beginExecution(ctx, id, "regression", envStem(q.Options.RunFile), envStem(q.Options.EnvironmentPath), start, log)
+	}
+	q.OnControllerResult = func(s regression.Summary, p regression.Plan, a []regression.Attempt, dir string) {
+		recording(ctx).regressionSummary(s, p, a, dir)
+	}
 	code, err := regression.Execute(ctx, q, out, log)
+	if finish == nil && q.Resume == "" {
+		ctx, finish = beginExecution(ctx, "", "regression", envStem(q.Options.RunFile), envStem(q.Options.EnvironmentPath), time.Now().UTC(), log)
+	}
+	if finish != nil {
+		if err != nil {
+			recording(ctx).problem(err.Error())
+		}
+		finish(&code)
+	}
 	if err != nil {
 		fmt.Fprintln(log, err)
 	}

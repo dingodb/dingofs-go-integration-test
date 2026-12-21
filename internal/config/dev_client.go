@@ -18,6 +18,8 @@ import (
 // DevTarget pins a content-addressed build or borrowed mounts. Keep the
 // private inventory in memory, including during online preflight and execution.
 type DevTarget struct {
+	sameHost                             bool
+	queryEndpoint                        executor.RemoteEndpoint
 	CacheBinary, CacheSHA256             string
 	access                               *envlock.Spec
 	Service                              *envlock.Spec `json:"-" yaml:"-"`
@@ -72,14 +74,14 @@ func NewDevBuildTarget(path, servicePath, worker, digest, cacheDigest string) (*
 	var cache *devCache
 	if cacheDigest != "" {
 		if file.dev == nil || file.dev.Cache == nil {
-			return nil, fmt.Errorf("dev.cache is required for a cache build")
+			return nil, fmt.Errorf("dev.remote_cache is required for a cache build")
 		}
 		cache = file.dev.Cache
 		if worker == "" {
 			worker = cache.Host
 		}
 		if worker != cache.Host {
-			return nil, fmt.Errorf("dev.cache requires worker %s", cache.Host)
+			return nil, fmt.Errorf("dev.remote_cache requires worker %s", cache.Host)
 		}
 	}
 	if worker == "" {
@@ -175,7 +177,7 @@ func NewDevBuildTarget(path, servicePath, worker, digest, cacheDigest string) (*
 	if cache != nil {
 		clients.Settings.Runtime.Ports.Range = []int{cache.Port, cache.Port}
 		if len(reservedInventoryPorts(&budget, worker)) > 0 {
-			return nil, fmt.Errorf("dev.cache.port is already reserved")
+			return nil, fmt.Errorf("dev.remote_cache.port is already reserved")
 		}
 	}
 	clients.Settings.Runtime.Ports.Range = ports
@@ -205,7 +207,7 @@ func NewDevBuildTarget(path, servicePath, worker, digest, cacheDigest string) (*
 	if err != nil {
 		return nil, fmt.Errorf("cannot project devtest inventory")
 	}
-	return &DevTarget{CacheBinary: cacheBinary, CacheSHA256: cacheDigest, reserved: reserved, access: e.Lock, Service: &spec, MDS: backend.MDS[0], ID: e.ID, Worker: worker, WorkRoot: root, Binary: binary, SHA256: digest, Endpoint: ep, ServiceName: strings.TrimSuffix(filepath.Base(servicePath), ".yaml"), snapshot: data}, nil
+	return &DevTarget{queryEndpoint: backend.QueryEndpoint, CacheBinary: cacheBinary, CacheSHA256: cacheDigest, reserved: reserved, access: e.Lock, Service: &spec, MDS: backend.MDS[0], ID: e.ID, Worker: worker, WorkRoot: root, Binary: binary, SHA256: digest, Endpoint: ep, ServiceName: strings.TrimSuffix(filepath.Base(servicePath), ".yaml"), snapshot: data}, nil
 }
 
 // Load uses the same strict decoder and role binding as an ordinary suite.
@@ -243,13 +245,16 @@ func (d *DevTarget) Load(suite, name, path string, match BatchFilter) (environme
 	expectedCaches := 0
 	if d.CacheBinary != "" {
 		expectedCaches = 1
-		for _, pool := range cfg.CachePools {
+		for key, pool := range cfg.CachePools {
+			pool.QueryEndpoint = d.queryEndpoint
+			cfg.CachePools[key] = pool
 			for j := range pool.Nodes {
 				n := &pool.Nodes[j]
 				if n.Binary != d.CacheBinary || n.HostName != d.Worker {
-					return cfg, fmt.Errorf("dev.cache node binding mismatch")
+					return cfg, fmt.Errorf("dev.remote_cache node binding mismatch")
 				}
 				n.BinarySHA256 = d.CacheSHA256
+				n.SSHPasswordFile = d.Endpoint.PasswordFile
 			}
 		}
 	}
@@ -261,13 +266,17 @@ func (d *DevTarget) Load(suite, name, path string, match BatchFilter) (environme
 		if g.Mode != "managed" || len(g.Clients) == 0 || len(g.MDS) != 1 || g.MDS[0] != d.MDS || fs == nil || fs.Mode != "create" || fs.S3 == nil || len(g.CacheResources) != expectedCaches {
 			return fmt.Errorf("devtest requires managed clients with a new filesystem and the selected cache policy")
 		}
-		for _, r := range g.CacheResources {
+		for key, r := range g.CacheResources {
+			r.Pool.QueryEndpoint = d.queryEndpoint
+			g.CacheResources[key] = r
 			if r.Borrowed != nil || r.Request.Mode != "isolated" || len(r.Pool.Nodes) != 1 {
-				return fmt.Errorf("dev.cache requires a single isolated member")
+				return fmt.Errorf("dev.remote_cache requires a single isolated member")
 			}
 			r.Pool.Nodes[0].BinarySHA256 = d.CacheSHA256
+			r.Pool.Nodes[0].SSHPasswordFile = d.Endpoint.PasswordFile
 		}
 		fs.WaitForMDS = true
+		fs.QueryEndpoint = d.queryEndpoint
 		for i, c := range g.Clients {
 			bin := c.ClientBinary
 			if bin == "" {
@@ -277,6 +286,7 @@ func (d *DevTarget) Load(suite, name, path string, match BatchFilter) (environme
 				return fmt.Errorf("devtest binding mismatch for %s/%s", g.ID, c.Role)
 			}
 			g.Clients[i].BinarySHA256 = d.SHA256
+			g.Clients[i].SSHPasswordFile = d.Endpoint.PasswordFile
 		}
 		return nil
 	}
@@ -303,7 +313,7 @@ func serviceForAddress(path, address string) (string, error) {
 	}
 	var found string
 	for _, entry := range entries {
-		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".yaml") {
+		if entry.Name() == StorageFilename || !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".yaml") {
 			continue
 		}
 		candidate := filepath.Join(dir, entry.Name())

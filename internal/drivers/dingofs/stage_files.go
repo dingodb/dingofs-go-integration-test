@@ -106,7 +106,11 @@ func inspectWriterStage(ctx context.Context, r environment.Resource) (*StageFile
 	if !found {
 		return nil, fmt.Errorf("writer stage directory missing")
 	}
-	logs, err := filepath.Glob(filepath.Join(filepath.Dir(r.Path), "log", fmt.Sprintf("block_access_%d_*.log", r.PID)))
+	logDir := filepath.Join(filepath.Dir(r.Path), "log")
+	if r.ConfigFile != nil && r.ConfigFile.Flags["log_dir"] != "" {
+		logDir = r.ConfigFile.Flags["log_dir"]
+	}
+	logs, err := filepath.Glob(filepath.Join(logDir, fmt.Sprintf("block_access_%d_*.log", r.PID)))
 	if err != nil {
 		return nil, err
 	}

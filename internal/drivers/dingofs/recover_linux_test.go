@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/drivers/posix"
@@ -103,5 +104,61 @@ func TestRecoveryChecksGeneratedConfigAfterClientExit(t *testing.T) {
 	q.Claim.Mount.HostID = "other"
 	if _, err = q.inspect(base); err == nil {
 		t.Fatal("wrong host accepted")
+	}
+}
+
+func TestRecoverySplitMountRoot(t *testing.T) {
+	q := testRecovery(t)
+	q.MountRoot = t.TempDir()
+	base, err := q.base()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mountBase := q.mountBase(base)
+	for _, dir := range []string{base, mountBase} {
+		if err = os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(base, "client.conf")
+	if err = os.WriteFile(path, []byte("--vfs_dummy_server_port=13000\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := configfile.Inspect(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Kind = "generated_config"
+	q.Claim.ConfigSHA = s.SHA256
+	c := q.Claim
+	spec := environment.ClientSpec{Role: c.Role, WorkRoot: filepath.Dir(base), DummyServerPort: c.Port}
+	spec.Paths = configfile.Paths{MountRoot: q.MountRoot}.Scope("runtime-"+q.Run, q.Session+"-"+c.Role)
+	r := environment.Resource{Kind: "client", Owned: true, Role: c.Role, HostID: c.Mount.HostID, MountID: c.Mount.MountID, ConfigFile: &s, ID: c.Resource, Path: filepath.Join(mountBase, "mount"), Executable: c.Executable, StartToken: c.Start, Identity: c.Mount, PID: c.PID}
+	if got, err := CaptureClaim(spec, r, c.Proof); err != nil || got != c {
+		t.Fatal("split ownership not captured", err)
+	}
+	if live, err := q.inspect(base); err != nil || live {
+		t.Fatal("exit not confirmed", err)
+	}
+	r.Path = filepath.Join(base, "mount")
+	if _, err = CaptureClaim(spec, r, c.Proof); err == nil {
+		t.Fatal("accepted mount outside selected root")
+	}
+}
+
+func TestRecoveryReadableWorkspace(t *testing.T) {
+	q := testRecovery(t)
+	q.MountRoot = t.TempDir()
+	q.Claim.Workspace = configfile.NewWorkspace(time.Now(), q.Run, q.Session, "writeback--disk")
+	base, err := q.base()
+	if err != nil || !strings.HasSuffix(base, "/client1/start-03") {
+		t.Fatal(base, err)
+	}
+	if !strings.HasPrefix(q.mountBase(base), q.MountRoot+"/runs/") {
+		t.Fatal(q.mountBase(base))
+	}
+	q.Claim.Workspace.Scenario = "../../other"
+	if _, err = q.base(); err == nil {
+		t.Fatal("untrusted workspace path accepted")
 	}
 }

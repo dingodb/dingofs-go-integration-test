@@ -2,6 +2,7 @@ package config
 
 import (
 	"crypto/sha256"
+	"dingofs-test/internal/configfile"
 	"fmt"
 	"maps"
 	"net"
@@ -52,11 +53,15 @@ type borrowedCacheV3 struct {
 }
 
 type isolatedCacheV3 struct {
-	Host     string                     `yaml:"host"`
-	ListenIP string                     `yaml:"listen_ip"`
-	WorkRoot string                     `yaml:"work_root"`
-	Ports    map[string][]int           `yaml:"ports"`
-	Existing map[string]existingCacheV3 `yaml:"existing"`
+	Paths      configfile.Paths           `yaml:"paths"`
+	Conf       configfile.Overrides       `yaml:"conf"`
+	BaseConfig string                     `yaml:"base_config"`
+	Overrides  configfile.Overrides       `yaml:"base_config_overrides"`
+	Host       string                     `yaml:"host"`
+	ListenIP   string                     `yaml:"listen_ip"`
+	WorkRoot   string                     `yaml:"work_root"`
+	Ports      map[string][]int           `yaml:"ports"`
+	Existing   map[string]existingCacheV3 `yaml:"existing"`
 }
 
 // Existing deployments can pin their old physical identities without
@@ -137,6 +142,9 @@ func (c *cacheLayoutV3) expandIsolated(f *environmentFileDocument, out *cacheLay
 		return nil
 	}
 	key := out.isolatedPath()
+	if err := normalizeComponent("cache", &m.Paths, &m.WorkRoot, m.Conf, &m.Overrides); err != nil {
+		return f.problem(key, "%v", err)
+	}
 	defaults := poolDefaults{Host: m.Host, ListenIP: m.ListenIP, WorkRoot: m.WorkRoot}
 	if err := f.validatePoolFields(key, defaults); err != nil {
 		return err
@@ -207,6 +215,9 @@ func (c *cacheLayoutV3) expandIsolated(f *environmentFileDocument, out *cacheLay
 			return err
 		}
 		for id, n := range p.Nodes {
+			n.BaseConfig = m.BaseConfig
+			n.Paths = m.Paths
+			n.Overrides = configfile.MergeOverrides(m.Overrides, n.Overrides)
 			n.portField = field
 			n.rootField = key + ".work_root"
 			if pinned {

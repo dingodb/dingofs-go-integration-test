@@ -9,7 +9,7 @@
 | [16 TiKV](../configs/environments/16-tikv.yaml) | 10.220.32.16:6910 | 10.220.32.16:6910 | 未登记 |
 | [40 DingoStore](../configs/environments/40-dingostore.yaml) | 10.220.32.16:6910 | 10.220.32.42:26900 | client-gn-auto |
 
-开发自测在 `dev.mds` 填写单个地址。按地址选择管理工具、建卷存储和协调身份，另建临时卷。开发缓存只有显式提交缓存二进制并选择联合测试时才启用，随开发 MDS 注册和回收。集成测试的 `integration.cache.borrowed` 和 `integration.cache.isolated` 使用 `integration.mds`。已有挂载的实际缓存状态需另行核实。
+开发自测在 `dev.mds` 填写单个地址。按地址选择管理工具、建卷存储和协调身份，另建临时卷。开发缓存只有显式提交缓存二进制并选择联合测试时才启用，随开发 MDS 注册和回收。集成测试的 `integration.remote_cache.borrowed` 和 `integration.remote_cache.isolated` 使用 `integration.mds`。已有挂载的实际缓存状态需另行核实。
 
 ---
 

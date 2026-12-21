@@ -283,3 +283,34 @@ func TestRunFileRetainsAlternateCandidates(t *testing.T) {
 		}
 	}
 }
+
+func TestGlobalIsolatedLifecycleScope(t *testing.T) {
+	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/distributed-cache/member.yaml", "", "integration", "../../configs/environments/40-dingostore.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := cfg.Groups[0]
+	if !isolatedLifecycleGroup(g) {
+		t.Fatal("expected a client-free isolated pool")
+	}
+	original := g.CacheResources["subject"]
+	for name, change := range map[string]func(*cachegroup.Resource){
+		"disk fixture":    func(r *cachegroup.Resource) { r.Request.DiskLayout.Fixture = true },
+		"borrowed":        func(r *cachegroup.Resource) { r.Request.Mode = "borrowed" },
+		"shared lifetime": func(r *cachegroup.Resource) { r.Request.Scope = "group" },
+		"already online":  func(r *cachegroup.Resource) { r.Request.InitialOnline = []string{"member1"} },
+		"no inventory":    func(r *cachegroup.Resource) { r.Pool.Nodes = nil },
+	} {
+		r := original
+		change(&r)
+		g.CacheResources["subject"] = r
+		if isolatedLifecycleGroup(g) {
+			t.Errorf("accepted %s", name)
+		}
+	}
+	g.CacheResources["subject"] = original
+	g.MutableTestFilesystem = true
+	if isolatedLifecycleGroup(g) {
+		t.Fatal("accepted mutable filesystem")
+	}
+}

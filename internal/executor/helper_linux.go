@@ -19,7 +19,7 @@ import (
 )
 
 func metadataFromFileInfo(info os.FileInfo) FileMetadata {
-	metadata := FileMetadata{Size: info.Size(), Mode: uint32(info.Mode().Perm()), IsDir: info.IsDir(), IsSymlink: info.Mode()&os.ModeSymlink != 0, ModTimeUnixNano: info.ModTime().UnixNano()}
+	metadata := FileMetadata{Size: info.Size(), Mode: uint32(info.Mode().Perm()), SetGID: info.Mode()&os.ModeSetgid != 0, IsDir: info.IsDir(), IsSymlink: info.Mode()&os.ModeSymlink != 0, ModTimeUnixNano: info.ModTime().UnixNano()}
 	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
 		metadata.UID, metadata.GID = stat.Uid, stat.Gid
 		metadata.Inode = stat.Ino
@@ -45,7 +45,11 @@ func currentProcessIdentity() ProcessIdentity {
 			unique = append(unique, group)
 		}
 	}
-	return ProcessIdentity{User: name, UID: uid, GID: gid, Groups: unique}
+	groupName := ""
+	if group, err := user.LookupGroupId(strconv.Itoa(gid)); err == nil {
+		groupName = group.Name
+	}
+	return ProcessIdentity{PrimaryGroup: groupName, User: name, UID: uid, GID: gid, Groups: unique}
 }
 
 func Serve(ctx context.Context, in io.Reader, out, stderr io.Writer) error {
@@ -347,6 +351,49 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				call.Count = &count
 				call.Returned = &r.Result.Bytes
 				r.Result.Bytes = int64(n)
+			case "sync_held":
+				if held == nil || f.Path != "" || len(f.Data) != 0 {
+					return fmt.Errorf("invalid held sync state")
+				}
+				fd, _ := held.OpenEvidence()
+				e = held.Sync()
+				record("HeldFile.Sync", fd, e)
+			case "masked_entries":
+				if root == nil || held != nil || file != nil || spec.JoinExisting || spec.OperationViewRoot || spec.Reclaim || spec.ActorID != "client1" || f.Path != "mask" {
+					return fmt.Errorf("invalid masked creation state")
+				}
+				switch spec.MetadataCase {
+				case "metadata.creation_mask":
+					e = root.CreateMaskedEntries()
+					record("Root.CreateMaskedEntries", -1, e).Value = "file 0666 directory 0777 umask 0022/0077"
+				case "metadata.group_mask", "metadata.setgid_directory":
+					sg := spec.MetadataCase == "metadata.setgid_directory"
+					e = root.CreateGroupEntries(sg)
+					record("Root.CreateGroupEntries", -1, e).Value = fmt.Sprintf("file 0666 directory 0777 umask 0002/0027 parent setgid=%t", sg)
+				default:
+					return fmt.Errorf("invalid masked creation case")
+				}
+			case "probe_offsets":
+				if root == nil || held != nil || file != nil || spec.JoinExisting || spec.OperationViewRoot || spec.Reclaim || spec.MetadataCase != "fs.open_offsets_eof" || spec.ActorID != "client1" {
+					return fmt.Errorf("invalid offset probe state")
+				}
+				var probe posix.OffsetProbe
+				probe, e = root.ProbeOffsets()
+				r.OffsetProbe = &probe
+				record("Root.ProbeOffsets", -1, e)
+			case "change_publication", "accept_publication":
+				if root == nil || held != nil || file != nil || spec.OperationViewRoot || spec.Reclaim || spec.MetadataCase != "meta.publish_peer_changes" || f.PublicationChange == nil {
+					return fmt.Errorf("invalid publication state")
+				}
+				if f.Op == "change_publication" && spec.JoinExisting && spec.ActorID == "client2" {
+					r.Metadata.Inode, e = root.ChangePublication(*f.PublicationChange, f.Data)
+					record("Root.ChangePublication", -1, e)
+				} else if f.Op == "accept_publication" && !spec.JoinExisting && spec.ActorID == "client1" {
+					e = root.AcceptPublication(*f.PublicationChange)
+					record("Root.AcceptPublication", -1, e)
+				} else {
+					return fmt.Errorf("invalid publication role")
+				}
 			case "stat_held":
 				if held == nil || f.Path != "" || f.Offset != 0 || f.Size != 0 || len(f.Data) != 0 {
 					return fmt.Errorf("invalid held stat state")
@@ -553,18 +600,29 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				if errors.As(e, &mismatch) {
 					r.Data, e = []byte(mismatch), nil
 				}
-			case "manifest_write":
-				if root == nil || file != nil || held != nil || spec.JoinExisting || spec.OperationViewRoot || !validManifestBatch(f.Path, f.Offset, f.Size) {
+			case "tree_write":
+				if root == nil || file != nil || held != nil || spec.JoinExisting || spec.OperationViewRoot || spec.Reclaim || f.Path != "dataset" || !validTreeBatch(f.Names, f.Data) {
+					return fmt.Errorf("invalid tree write")
+				}
+				r.Result.Bytes, e = writeManifestBatch(ctx, root, f)
+				record("writeManifestBatch", -1, e).Value = fmt.Sprintf("first=%s count=%d", f.Names[0], len(f.Names))
+			case "manifest_write", "pagination_write":
+				if root == nil || file != nil || held != nil || spec.JoinExisting || spec.OperationViewRoot || !validManifestBatch(f.Path, f.Offset, f.Size) ||
+					f.Op == "pagination_write" && (spec.Reclaim || f.Offset+f.Size > 5000) {
 					return fmt.Errorf("invalid manifest write")
 				}
 				r.Result.Bytes, e = writeManifestBatch(ctx, root, f)
 				record("writeManifestBatch", -1, e).Value = fmt.Sprintf("start=%d count=%d", f.Offset, f.Size)
-			case "build_manifest":
+			case "build_manifest", "stable_manifest":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid manifest state")
 				}
 				var summary posix.ManifestSummary
-				summary, e = root.BuildManifest(f.Path)
+				if f.Op == "stable_manifest" {
+					summary, e = root.BuildStableManifest(ctx, f.Path)
+				} else {
+					summary, e = root.BuildManifest(f.Path)
+				}
 				record("Root.BuildManifest", -1, e)
 				if e == nil {
 					r.Manifest = &summary
@@ -588,8 +646,9 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				e = root.RenameReplace(f.Path, f.NewPath)
 				record("Root.RenameReplace", -1, e)
-			case "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "rename_nonempty":
-				allowed := (spec.MetadataCase == "meta.rename_unlink_race" && ((spec.ActorID == "client1" && f.Op == "race_rename") || (spec.ActorID == "client2" && f.Op == "race_unlink"))) ||
+			case "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "permission_open", "rename_nonempty":
+				allowed := ((spec.MetadataCase == "metadata.alias_permission" || spec.MetadataCase == "metadata.replace_permission") && spec.ActorID == "client2" && spec.JoinExisting && f.Op == "permission_open") ||
+					(spec.MetadataCase == "meta.rename_unlink_race" && ((spec.ActorID == "client1" && f.Op == "race_rename") || (spec.ActorID == "client2" && f.Op == "race_unlink"))) ||
 					(spec.MetadataCase == "metadata.denied_mutations" && spec.ActorID == "client2" && (f.Op == "deny_write" || f.Op == "deny_rename" || f.Op == "deny_unlink")) ||
 					(spec.MetadataCase == "fs.rename_nonempty_integrity" && spec.ActorID == "client1" && f.Op == "rename_nonempty")
 				if !allowed || root == nil || file != nil || held != nil || spec.OperationViewRoot || spec.Reclaim {

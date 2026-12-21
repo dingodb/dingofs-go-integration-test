@@ -70,13 +70,14 @@ func readManagedFrame(r io.Reader, v any) error {
 }
 
 type remoteManaged struct {
-	mu     sync.Mutex
-	cmd    *exec.Cmd
-	in     io.WriteCloser
-	out    io.ReadCloser
-	done   chan struct{}
-	host   string
-	failed error
+	healthTimeout time.Duration
+	mu            sync.Mutex
+	cmd           *exec.Cmd
+	in            io.WriteCloser
+	out           io.ReadCloser
+	done          chan struct{}
+	host          string
+	failed        error
 }
 
 func openManaged(ctx context.Context, endpoint executor.RemoteEndpoint) (*remoteManaged, error) {
@@ -108,6 +109,13 @@ func openManaged(ctx context.Context, endpoint executor.RemoteEndpoint) (*remote
 	return s, nil
 }
 func (s *remoteManaged) close() { s.in.Close(); s.out.Close(); s.cmd.Process.Kill() }
+func managedRequestLimit(op string) time.Duration {
+	if op == "ready" {
+		return 10 * time.Minute // Maximum allowed lifecycle.health_timeout.
+	}
+	return time.Minute
+}
+
 func (s *remoteManaged) call(ctx context.Context, r managedRequest) (managedResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -115,10 +123,20 @@ func (s *remoteManaged) call(ctx context.Context, r managedRequest) (managedResp
 	if s.failed != nil {
 		return result, s.failed
 	}
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	budget := time.Minute
+	var replyGrace time.Duration
+	if r.Op == "ready" {
+		if s.healthTimeout > 0 {
+			budget = min(s.healthTimeout, managedRequestLimit(r.Op))
+		}
+		// Keep the supervisor reachable for Stop when the health check expires.
+		// A cancelled parent or a lost SSH stream still fails closed.
+		replyGrace = 5 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, budget+replyGrace)
 	defer cancel()
 	deadline, _ := ctx.Deadline()
-	r.Timeout = time.Until(deadline)
+	r.Timeout = min(budget, time.Until(deadline))
 	r.Version = managedVersion
 	if len(r.OverrideFlags) > 0 {
 		r.Version = managedOverrideVersion
@@ -182,6 +200,7 @@ func (d *Driver) startRemote(ctx context.Context, g environment.GroupSpec, c env
 	if e != nil {
 		return environment.Resource{}, e
 	}
+	s.healthTimeout = g.Lifecycle.WithDefaults().HealthTimeout
 	r, e := s.call(ctx, managedRequest{OverrideFlags: c.OverrideFlags, Op: "start", Group: g, Client: c})
 	r.Resource.Host = c.Host
 	if r.Resource.ID != "" {
@@ -265,7 +284,7 @@ func ServeManaged(ctx context.Context, in io.Reader, out io.Writer) error {
 			}
 			return e
 		}
-		if (req.Version != managedVersion && req.Version != managedOverrideVersion) || req.Timeout <= 0 || req.Timeout > time.Minute {
+		if (req.Version != managedVersion && req.Version != managedOverrideVersion) || req.Timeout <= 0 || req.Timeout > managedRequestLimit(req.Op) {
 			return fmt.Errorf("invalid managed request")
 		}
 		bounded, cancel := context.WithTimeout(ctx, req.Timeout)

@@ -194,3 +194,32 @@ func TestResidualNamespaceUsesConfiguredCrossHostPermissions(t *testing.T) {
 		t.Fatalf("residual namespace=%q, want %q", residual.Namespace, want)
 	}
 }
+
+func TestDingoQuerySSHReadOnly(t *testing.T) {
+	dir := t.TempDir()
+	for file, body := range map[string]string{
+		"sshpass": "#!/bin/sh\n[ \"$1\" = -f ] && [ \"$2\" = \"$WANT_FILE\" ] || exit 9\nshift 2\nexec \"$@\"\n",
+		"ssh":     "#!/bin/sh\nprintf '%s' \"$*\"\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir)
+	ep := RemoteEndpoint{Host: "sunjj@10.220.32.40", PasswordFile: filepath.Join(dir, "key"), Port: 2200}
+	if err := os.WriteFile(ep.PasswordFile, []byte("private-marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WANT_FILE", ep.PasswordFile)
+	for _, args := range [][]string{{"cache", "member", "list", "--group", "shared"}, {"mds", "status"}, {"fs", "list"}, {"fs", "query", "--fsid", "9"}} {
+		raw, err := DingoQuery(t.Context(), ep, "/opt/dingo", args)
+		if err != nil || !strings.HasSuffix(raw, "-p 2200 sunjj@10.220.32.40 /opt/dingo "+strings.Join(args, " ")) || strings.Contains(raw, "private-marker") {
+			t.Fatalf("query route: %v", err)
+		}
+	}
+	for _, args := range [][]string{{"fs", "delete"}, {"fs", "create"}, {"cache", "member", "leave"}, {"cache", "member", "list", "bad;command"}, {"mds", "status", "$(bad)"}} {
+		if _, err := DingoQuery(t.Context(), ep, "/opt/dingo", args); err == nil {
+			t.Fatal("accepted invalid query")
+		}
+	}
+}

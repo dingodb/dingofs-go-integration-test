@@ -23,18 +23,20 @@ import (
 // ClientClaim is captured only for a ready, runner-owned dynamic client.
 // Connection settings and workspace roots are deliberately absent.
 type ClientClaim struct {
-	Role       string          `json:"role"`
-	Resource   string          `json:"resource"`
-	PID        int             `json:"pid"`
-	Start      string          `json:"start"`
-	Executable string          `json:"executable"`
-	ConfigSHA  string          `json:"config_sha256"`
-	Mount      posix.Identity  `json:"mount"`
-	Port       int             `json:"port"`
-	Proof      portlease.Proof `json:"proof"`
+	Workspace  configfile.Workspace `json:"workspace,omitzero"`
+	Role       string               `json:"role"`
+	Resource   string               `json:"resource"`
+	PID        int                  `json:"pid"`
+	Start      string               `json:"start"`
+	Executable string               `json:"executable"`
+	ConfigSHA  string               `json:"config_sha256"`
+	Mount      posix.Identity       `json:"mount"`
+	Port       int                  `json:"port"`
+	Proof      portlease.Proof      `json:"proof"`
 }
 
 type ClientRecovery struct {
+	MountRoot                string `json:",omitempty"`
 	Run, Session             string
 	Root, Binary, Filesystem string
 	Claim                    ClientClaim
@@ -45,6 +47,9 @@ var recoveryID = regexp.MustCompile("^[a-f0-9]{32}$")
 var recoveryResource = regexp.MustCompile("^([a-f0-9]{32})(-r[1-9][0-9]*)?-(.+)$")
 
 func (q ClientRecovery) base() (string, error) {
+	if err := (configfile.Paths{MountRoot: q.MountRoot}).Validate(q.Root, false); err != nil {
+		return "", err
+	}
 	c := q.Claim
 	m := recoveryResource.FindStringSubmatch(c.Resource)
 	if !recoveryID.MatchString(q.Run) || !recoveryID.MatchString(q.Session) ||
@@ -59,12 +64,26 @@ func (q ClientRecovery) base() (string, error) {
 	if err := validateManagedMountIdentity(c.Mount, c.Mount.MountID, q.Filesystem); err != nil {
 		return "", err
 	}
+	if w := c.Workspace; w != (configfile.Workspace{}) {
+		if w.Run != q.Run || w.Session != q.Session {
+			return "", fmt.Errorf("workspace identity mismatch")
+		}
+		relative, err := w.RoleDir(c.Role)
+		if err != nil {
+			return "", err
+		}
+		instance, err := w.Instance(c.Resource, c.Role)
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(q.Root, relative, instance), nil
+	}
 	return filepath.Join(q.Root, "runtime-"+q.Run, q.Session+"-"+c.Role, c.Resource), nil
 }
 
 // Bind recovery to the freshly resolved client, never to a path from an artifact.
 func RecoveryTarget(g environment.GroupSpec, spec environment.ClientSpec, c ClientClaim) (ClientRecovery, error) {
-	q := ClientRecovery{Run: g.RunID, Session: g.SessionID, Root: spec.WorkRoot, Binary: spec.ClientBinary, Filesystem: g.Filesystem, Claim: c}
+	q := ClientRecovery{MountRoot: spec.Paths.MountRoot, Run: g.RunID, Session: g.SessionID, Root: spec.WorkRoot, Binary: spec.ClientBinary, Filesystem: g.Filesystem, Claim: c}
 	if q.Root == "" {
 		q.Root = g.WorkRoot
 	}
@@ -74,18 +93,25 @@ func RecoveryTarget(g environment.GroupSpec, spec environment.ClientSpec, c Clie
 	if g.Mode != "managed" || c.Role != spec.Role || len(spec.PortRange) != 2 || c.Port < spec.PortRange[0] || c.Port > spec.PortRange[1] {
 		return q, fmt.Errorf("client role or dynamic port outside selection")
 	}
+	if w := c.Workspace; w != (configfile.Workspace{}) && w.Scenario != configfile.ScenarioName(g.ID) {
+		return q, fmt.Errorf("workspace group mismatch")
+	}
 	_, err := q.base()
 	return q, err
 }
 
 func CaptureClaim(spec environment.ClientSpec, r environment.Resource, proof portlease.Proof) (ClientClaim, error) {
+	instance, err := spec.Workspace.Instance(r.ID, r.Role)
+	if err != nil {
+		return ClientClaim{}, err
+	}
 	if !r.Owned || r.Kind != "client" || r.Role != spec.Role || r.Host != spec.Host || r.Identity.HostID != r.HostID ||
 		r.Identity.MountID != r.MountID || r.ConfigFile == nil || r.ConfigFile.Kind != "generated_config" ||
-		r.Path != filepath.Join(spec.WorkRoot, r.ID, "mount") || r.ConfigFile.Path != filepath.Join(spec.WorkRoot, r.ID, "client.conf") ||
+		r.Path != filepath.Join(spec.Paths.Root(spec.WorkRoot, "mount"), instance, "mount") || r.ConfigFile.Path != filepath.Join(spec.WorkRoot, instance, "client.conf") ||
 		r.ConfigFile.Flags["vfs_dummy_server_port"] != strconv.Itoa(spec.DummyServerPort) {
 		return ClientClaim{}, fmt.Errorf("client %s missing ready ownership evidence", spec.Role)
 	}
-	return ClientClaim{Role: spec.Role, Resource: r.ID, PID: r.PID, Start: r.StartToken, Executable: r.Executable,
+	return ClientClaim{Workspace: spec.Workspace, Role: spec.Role, Resource: r.ID, PID: r.PID, Start: r.StartToken, Executable: r.Executable,
 		ConfigSHA: r.ConfigFile.SHA256, Mount: r.Identity, Port: spec.DummyServerPort, Proof: proof}, nil
 }
 
@@ -191,7 +217,11 @@ func (q ClientRecovery) inspect(base string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	mounted, err := c.mounted(base)
+	mountBase := q.mountBase(base)
+	if resolved, err := filepath.EvalSymlinks(mountBase); err != nil || resolved != mountBase {
+		return false, fmt.Errorf("mount workspace unavailable or redirected")
+	}
+	mounted, err := c.mounted(mountBase)
 	if err != nil {
 		return false, err
 	}
@@ -201,7 +231,7 @@ func (q ClientRecovery) inspect(base string) (bool, error) {
 	if live {
 		args, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", c.PID))
 		fields := strings.Split(strings.TrimSuffix(string(args), "\x00"), "\x00")
-		if err != nil || len(fields) != 6 || fields[1] != "--conf" || fields[2] != conf || fields[3] != "--daemonize=false" || fields[5] != filepath.Join(base, "mount") {
+		if err != nil || len(fields) != 6 || fields[1] != "--conf" || fields[2] != conf || fields[3] != "--daemonize=false" || fields[5] != filepath.Join(mountBase, "mount") {
 			return false, fmt.Errorf("client command line mismatch")
 		}
 		if listens, err := ownsListeningPort(c.PID, c.Port); err != nil || !listens {
@@ -246,7 +276,7 @@ func reconcileLocal(ctx context.Context, q ClientRecovery) error {
 	if live, err = q.inspect(base); err != nil || !live {
 		return fmt.Errorf("client changed before unmount")
 	}
-	if _, err = executor.Command(bounded, binary, []string{"-u", filepath.Join(base, "mount")}, ""); err != nil {
+	if _, err = executor.Command(bounded, binary, []string{"-u", filepath.Join(q.mountBase(base), "mount")}, ""); err != nil {
 		return err
 	}
 	tick := time.NewTicker(150 * time.Millisecond)
@@ -271,4 +301,15 @@ func reconcileLocal(ctx context.Context, q ClientRecovery) error {
 			return portlease.Reconcile(c.Proof, q.Session, c.Role, c.Port, false, false)
 		}
 	}
+}
+
+func (q ClientRecovery) mountBase(base string) string {
+	if q.MountRoot == "" {
+		return base
+	}
+	relative, err := filepath.Rel(q.Root, base)
+	if err != nil || !filepath.IsLocal(relative) {
+		return ""
+	}
+	return filepath.Join(q.MountRoot, relative)
 }

@@ -30,7 +30,11 @@ func regressionReview(raw []byte) (review, bool) {
 			Tasks       int
 			Batches     []struct {
 				Suite string
-				Tasks []struct{ Disposition string }
+				Tasks []struct {
+					Disposition string
+					Definition  string `json:"definition_sha256"`
+					Contract    string `json:"contract_sha256"`
+				}
 			}
 		}
 		Tasks []struct {
@@ -74,15 +78,22 @@ func regressionReview(raw []byte) (review, bool) {
 		}
 		batch := doc.Plan.Batches[t.Batch-1]
 		obs := t.Observation || t.Verdict == Observed
-		if j := len(indices[t.Batch]); j < len(batch.Tasks) && batch.Tasks[j].Disposition != "" {
-			obs = batch.Tasks[j].Disposition == "observation"
+		var disposition, definition, contract string
+		if j := len(indices[t.Batch]); j < len(batch.Tasks) {
+			frozen := batch.Tasks[j]
+			disposition, definition, contract = frozen.Disposition, frozen.Definition, frozen.Contract
+		}
+		if disposition != "" {
+			obs = disposition == "observation"
+		} else if obs {
+			disposition = "observation"
 		}
 		entries[i] = ScenarioEntry{ScenarioID: t.ScenarioID, Case: t.Case, Profile: t.Profile, Group: t.Group, Verdict: t.Verdict, First: Status(t.First), Last: Status(t.Last), Known: t.Known, Observation: obs, Executed: t.Executed}
 		indices[t.Batch] = append(indices[t.Batch], i)
 		v.Tasks = append(v.Tasks, reviewTask{
 			ScenarioID: t.ScenarioID, Source: t.Source, ID: t.Case, Profile: t.Profile, First: t.First, Last: t.Last,
 			Detail: t.Reason, Status: t.Verdict, Suite: batch.Suite, Group: t.Group, Batch: t.Batch, Known: t.Known,
-			Starts: []portalStart{},
+			Starts: []portalStart{}, Disposition: disposition, Definition: definition, Contract: contract,
 		})
 	}
 	// Some old aggregates recorded statuses without marking which tasks

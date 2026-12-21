@@ -125,8 +125,14 @@ func TestRemoteOwnedStartReadyFailureStopAndRestart(t *testing.T) {
 	g.ClientBaseConfig = base
 	c := environment.ClientSpec{OverrideFlags: map[string]string{"secret_key": "client-roundtrip", "enable_cache": "false"}, Role: "client1", Host: "host", RemoteHelper: "/helper", Profile: "test:local-read-on"}
 	d := &Driver{Helper: bin}
-	for _, session := range []string{"first", "second"} {
+	for _, session := range []string{"first", "second", "health-timeout"} {
 		g.SessionID = session
+		if session == "health-timeout" {
+			// Keep the process alive without a mount. Ready must return the
+			// health failure while the supervisor can still acknowledge Stop.
+			g.Filesystem = "fixture"
+			g.Lifecycle.HealthTimeout = 100 * time.Millisecond
+		}
 		r, err := d.Start(context.Background(), g, c)
 		if err != nil {
 			t.Fatal(err)
@@ -147,11 +153,41 @@ func TestRemoteOwnedStartReadyFailureStopAndRestart(t *testing.T) {
 		if err == nil {
 			t.Fatal("nonmounting client became ready")
 		}
+		if session == "health-timeout" && (!strings.Contains(err.Error(), "remote managed ready") || !strings.Contains(err.Error(), "deadline exceeded")) {
+			t.Fatalf("expected a remote health timeout, got %v", err)
+		}
 		if err = d.Stop(context.Background(), r); err != nil {
 			t.Fatal(err)
 		}
 		if _, err = processIdentity(r.PID); !os.IsNotExist(err) {
 			t.Fatalf("client still alive: %v", err)
+		}
+	}
+}
+
+func TestManagedReadyTimeoutLimit(t *testing.T) {
+	for _, tc := range []struct {
+		op      string
+		timeout time.Duration
+		accept  bool
+	}{
+		{"ready", 3 * time.Minute, true},
+		{"ready", 10*time.Minute + time.Second, false},
+		{"start", 2 * time.Minute, false},
+		{"stop", 2 * time.Minute, false},
+	} {
+		var in, out bytes.Buffer
+		if err := writeManagedFrame(&in, managedRequest{Op: tc.op, Version: managedVersion, Timeout: tc.timeout}); err != nil {
+			t.Fatal(err)
+		}
+		err := ServeManaged(context.Background(), &in, &out)
+		if tc.accept {
+			var res managedResponse
+			if err != nil || readManagedFrame(&out, &res) != nil || !strings.Contains(res.Error, "ownership mismatch") {
+				t.Fatalf("expected ownership validation, got %v %q", err, res.Error)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), "invalid managed request") {
+			t.Fatalf("unexpected result for %s %v: %v", tc.op, tc.timeout, err)
 		}
 	}
 }

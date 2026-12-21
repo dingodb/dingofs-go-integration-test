@@ -5,6 +5,7 @@ import (
 	"context"
 	"dingofs-test/internal/payload"
 	"fmt"
+	"reflect"
 	"testing"
 )
 
@@ -53,11 +54,11 @@ func TestManifestBatchPayloadAndBounds(t *testing.T) {
 	if _, err := s.CreateManifestFiles(ctx, "../root", 1, 1); err == nil {
 		t.Fatal("unsafe path")
 	}
-	op, err := s.CreateManifestFiles(ctx, "manifest", 19, 69)
-	if err != nil || op.Errno != 0 || op.Bytes != 69*64 {
+	op, err := s.CreateManifestFiles(ctx, "manifest", 19, 133)
+	if err != nil || op.Errno != 0 || op.Bytes != 133*64 {
 		t.Fatal(op, err)
 	}
-	for _, i := range []int{0, 3, 63, 64, 68} {
+	for _, i := range []int{0, 3, 63, 64, 127, 128, 132} {
 		name := fmt.Sprintf("manifest/f-%05d", i)
 		got, op, err := s.ReadFile(ctx, name)
 		var want [64]byte
@@ -67,8 +68,77 @@ func TestManifestBatchPayloadAndBounds(t *testing.T) {
 		}
 	}
 	summary, op, err := s.BuildManifest(ctx, "manifest")
-	if err != nil || op.Errno != 0 || summary.Files != 69 {
+	if err != nil || op.Errno != 0 || summary.Files != 133 {
 		t.Fatal(summary, op, err)
+	}
+	if err := s.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTreeBatchAndStableManifest(t *testing.T) {
+	s, _ := startTestHelper(t)
+	ctx := context.Background()
+	for _, p := range []string{"dataset", "dataset/level_0001"} {
+		if op, err := s.Mkdir(ctx, p); err != nil || op.Errno != 0 {
+			t.Fatal(op, err)
+		}
+	}
+	var names []string
+	var data []byte
+	for i := range TreeBatchSize {
+		names = append(names, fmt.Sprintf("dataset/level_0001/f-%04d", i))
+		data = append(data, bytes.Repeat([]byte{byte(i)}, treeFileSize)...)
+	}
+	for _, bad := range [][]string{nil, {"expected.manifest"}, {"dataset/../x"}, {"dataset/z", "dataset/a"}, {"dataset/a", "dataset/a"}, append(append([]string{}, names...), "dataset/z")} {
+		if _, err := s.WriteTreeBatch(ctx, bad, make([]byte, len(bad)*treeFileSize)); err == nil {
+			t.Fatalf("invalid names accepted: %v", bad)
+		}
+	}
+	if _, err := s.WriteTreeBatch(ctx, names, data[1:]); err == nil {
+		t.Fatal("short payload accepted")
+	}
+	if op, err := s.WriteTreeBatch(ctx, names, data); err != nil || op.Errno != 0 || op.Bytes != int64(len(data)) {
+		t.Fatal(op, err)
+	}
+	for _, i := range []int{0, 7, 9, 88, 127} {
+		b, op, err := s.ReadFile(ctx, names[i])
+		if err != nil || op.Errno != 0 || !bytes.Equal(b, data[i*treeFileSize:(i+1)*treeFileSize]) {
+			t.Fatal(i, op, err)
+		}
+	}
+	a, op, err := s.BuildManifest(ctx, "dataset")
+	if err != nil || op.Errno != 0 || a.Files != TreeBatchSize {
+		t.Fatal(op, err)
+	}
+	b, op, err := s.BuildStableManifest(ctx, "dataset")
+	if err != nil || op.Errno != 0 || !reflect.DeepEqual(a, b) {
+		t.Fatalf("ordered summary differs: %v, %v", op, err)
+	}
+	if err := s.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPaginationBatchNamesPayloadAndBounds(t *testing.T) {
+	s, _ := startTestHelper(t)
+	ctx := context.Background()
+	if op, err := s.Mkdir(ctx, "many"); err != nil || op.Errno != 0 {
+		t.Fatal(op, err)
+	}
+	for _, count := range []int{0, 5001} {
+		if _, err := s.CreatePaginationFiles(ctx, "many", count); err == nil {
+			t.Fatalf("accepted %d", count)
+		}
+	}
+	if op, err := s.CreatePaginationFiles(ctx, "many", 259); err != nil || op.Errno != 0 || op.Bytes != 259 {
+		t.Fatal(op, err)
+	}
+	for _, i := range []int{0, 127, 128, 255, 256, 258} {
+		data, op, err := s.ReadFile(ctx, fmt.Sprintf("many/f%05d", i))
+		if err != nil || op.Errno != 0 || !bytes.Equal(data, []byte{byte(i)}) {
+			t.Fatal(i, data, op, err)
+		}
 	}
 	if err := s.Close(ctx); err != nil {
 		t.Fatal(err)

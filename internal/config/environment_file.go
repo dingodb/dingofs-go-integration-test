@@ -18,6 +18,7 @@ import (
 )
 
 type hostDocument struct {
+	Paths             configfile.Paths     `json:",omitzero" yaml:"-"`
 	Overrides         configfile.Overrides `yaml:"base_config_overrides"`
 	BaseConfig        string               `yaml:"base_config"`
 	Address           string               `yaml:"address"`
@@ -39,6 +40,7 @@ type cacheLayoutDocument struct {
 	IsolatedPools  map[string]isolatedPoolDocument `yaml:"isolated_pools"`
 }
 type environmentFileDocument struct {
+	queryHost   string
 	dev         *devInventory
 	scenarios   bool
 	devPair     []DevMount
@@ -118,6 +120,7 @@ func adaptEnvironmentLayout(doc *environmentFileDocument) error {
 	if e.Clients != nil {
 		settings := e.Clients.Settings
 		for name, b := range doc.Environment.Clients.Instances {
+			b.Paths = settings.Paths
 			b.Overrides = configfile.MergeOverrides(settings.Overrides, e.Hosts[b.Host].Overrides, b.Overrides)
 			if err := b.Overrides.ValidateOwned("client"); err != nil {
 				return fmt.Errorf("client %s: %w", name, err)
@@ -224,6 +227,7 @@ func bindEnvironment(doc *document, env *environmentFileDocument) error {
 			if ok {
 				// A client identity is a complete endpoint, not a partial merge of two hosts.
 				c.ComponentID = b.ComponentID
+				c.Paths = b.Paths
 				c.Overrides = b.Overrides
 				c.BaseConfig, c.ConfigFile = b.BaseConfig, b.ConfigFile
 				c.CacheMetricsPort = b.CacheMetricsPort

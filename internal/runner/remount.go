@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEndpoint executor.RemoteEndpoint, writerSpec, readerSpec executor.StartSpec, testCase cases.Case, seed uint64, window time.Duration, contract string, session *environment.Session, writerWriteback bool) (report.CaseResult, map[string][]executor.Event, error) {
+func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEndpoint executor.RemoteEndpoint, writerSpec, readerSpec executor.StartSpec, testCase cases.Case, seed uint64, window time.Duration, contract string, session *environment.Session, writerWriteback bool, cleanupTimeout time.Duration) (report.CaseResult, map[string][]executor.Event, error) {
 	ledger, _ := check.New(testCase.Spec)
 	ctx, journal, journalErr := newStepJournal(ctx, writerSpec, testCase, ledger)
 	dispatched := false
@@ -435,7 +435,9 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 	cancel()
 	var reclaimEvents []executor.Event
 	if crashMode && !diagnosticMode && err == nil && cleanup == nil && nextWriter != nil && session.UnsafeReason() == nil {
-		clean, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		// The reclaim handshake verifies the complete payload on a potentially
+		// cold mount. Budget it separately from closing existing helpers.
+		clean, cancel := context.WithTimeout(context.Background(), min(cleanupTimeout, time.Minute))
 		reclaimer, e := executor.StartOnEndpoint(clean, helper, writerEndpoint, writerSpec)
 		if e == nil {
 			e = reclaimer.Close(clean)

@@ -21,7 +21,7 @@ func (d *Driver) CrashWriter(ctx context.Context, r environment.Resource) error 
 		return err
 	}
 	if r.Role != "client1" || p.resource.Role != "client1" || r.Path != p.resource.Path || r.CacheDir != p.resource.CacheDir || r.Executable != p.resource.Executable ||
-		p.group.Mode != "managed" || p.group.WorkRoot == "" || !filepath.IsAbs(p.group.WorkRoot) || filepath.Dir(filepath.Dir(r.Path)) != p.group.WorkRoot || filepath.Base(r.Path) != "mount" {
+		p.group.Mode != "managed" || p.group.WorkRoot == "" || !filepath.IsAbs(p.group.WorkRoot) || filepath.Dir(filepath.Dir(r.Path)) != p.expectedMountRoot() || filepath.Base(r.Path) != "mount" {
 		return fmt.Errorf("writer fault scope not proven")
 	}
 	id, mounted, err := mountIdentity(r.Path)
@@ -75,4 +75,11 @@ func killOwnedProcess(ctx context.Context, p *process, r environment.Resource) e
 	case <-bounded.Done():
 		return fmt.Errorf("writer SIGKILL exit not confirmed: %w", bounded.Err())
 	}
+}
+
+func (p *process) expectedMountRoot() string {
+	if p.mountRoot != "" {
+		return p.mountRoot
+	}
+	return p.group.WorkRoot
 }

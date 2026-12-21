@@ -132,3 +132,52 @@ groups:
 		t.Fatal("relative environment reference or its credential binding was lost")
 	}
 }
+
+func TestSharedStorageCatalog(t *testing.T) {
+	dir := t.TempDir()
+	raw, err := os.ReadFile(shared40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inventory := strings.Replace(string(raw), "storage: minio", "storage: test-store", 1)
+	path := writeEnvFile(t, dir, "cluster.yaml", inventory)
+	reject := func(want string) {
+		t.Helper()
+		if _, err := InspectInventory(path); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("expected %s, got %v", want, err)
+		}
+	}
+	reject("storage.yaml")
+	entry := "  s3: {s3_endpoint: 'http://store.test:9000', s3_bucketname: shared, credentials_file: absent.yaml}\n"
+	writeEnvFile(t, dir, StorageFilename, "other:\n"+entry)
+	reject("test-store")
+	writeEnvFile(t, dir, StorageFilename, "test-store:\n"+entry+"test-store:\n"+entry)
+	reject("duplicate")
+	writeEnvFile(t, dir, StorageFilename, "test-store:\n"+entry)
+	info, err := InspectInventory(path)
+	if err != nil || info.MinIO == nil || info.MinIO.Bucket != "shared" || info.MinIO.Endpoint != "http://store.test:9000" {
+		t.Fatalf("shared storage selection: %v", err)
+	}
+	writeEnvFile(t, dir, "cluster.yaml", strings.Replace(inventory, "storage: test-store", "storage: test-store\n    minio: {}", 1))
+	reject("conflicts")
+}
+
+func TestSharedStorageCreate(t *testing.T) {
+	dir := t.TempDir()
+	raw, err := os.ReadFile(shared16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inventory := strings.Replace(string(raw), "mode: existing\n      name: "+minio16FS, "mode: create\n      name_prefix: test", 1)
+	path := writeEnvFile(t, dir, "cluster.yaml", inventory)
+	writeEnvFile(t, dir, StorageFilename, "minio:\n  s3: {s3_endpoint: 'http://store.test:9000', s3_bucketname: shared, credentials_file: private.yaml}\n")
+	writeEnvFile(t, dir, "private.yaml", "s3_ak: fixture-ak\ns3_sk: fixture-sk\n")
+	cfg, err := LoadSelectionEnvironmentFile(managed16Suite, "", "smoke", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s3 := cfg.Groups[0].FilesystemLifecycle.S3
+	if s3 == nil || s3.Bucket != "shared" || s3.SecretKey != "fixture-sk" {
+		t.Fatal("shared storage not bound to creation policy")
+	}
+}

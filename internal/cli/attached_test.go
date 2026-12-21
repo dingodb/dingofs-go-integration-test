@@ -19,7 +19,7 @@ func attachedWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(t.TempDir())
-	if err = os.CopyFS("configs", os.DirFS(filepath.Join(root, "configs"))); err != nil {
+	if err = copyPublicConfigs(root); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("DINGOFS_TEST_ENVIRONMENT", devInventory)

@@ -17,6 +17,7 @@ import (
 )
 
 type cacheNodeDocument struct {
+	Paths             configfile.Paths `json:",omitzero" yaml:"paths,omitempty"`
 	portField         string
 	rootField         string               // Original v3 field for a generated work root.
 	HostName          string               `yaml:"-"`
@@ -128,8 +129,11 @@ func resolveCacheNodeHosts(env *environmentFileDocument) error {
 func validateCachePools(nodes map[string]cacheNodeDocument, pools map[string]cachePoolDocument) (map[string]cachegroup.Pool, error) {
 	parsed := map[string]cachegroup.Node{}
 	for id, n := range nodes {
-		if !posix.SafeName(id) || !cleanConfigPath(n.Binary) || !cleanConfigPath(n.WorkRoot) || n.BaseConfig != "" && !cleanConfigPath(n.BaseConfig) {
+		if !posix.SafeName(id) || !cleanConfigPath(n.Binary) || !cleanConfigPath(n.WorkRoot) || n.BaseConfig != "" && !validBase("cache", n.BaseConfig) {
 			return nil, fmt.Errorf("cache node %s requires a safe ID and clean absolute binary/work_root/base_config", id)
+		}
+		if err := n.Paths.Validate(n.WorkRoot, true); err != nil {
+			return nil, err
 		}
 		if err := n.Overrides.ValidateOwned("cache"); err != nil {
 			return nil, err
@@ -177,7 +181,7 @@ func validateCachePools(nodes map[string]cacheNodeDocument, pools map[string]cac
 		} else if n.RemoteHelper != "" || n.SSHPort != nil || n.SSHConnectTimeout != "" || n.SSHPasswordFile != "" || n.SSHPassword != "" {
 			return nil, fmt.Errorf("cache node %s SSH settings require host", id)
 		}
-		parsed[id] = cachegroup.Node{ID: id, HostName: n.HostName, Host: n.Host, RemoteHelper: n.RemoteHelper, Binary: n.Binary, BaseConfig: n.BaseConfig, WorkRoot: n.WorkRoot, ListenIP: endpoint.ListenIP, ListenPort: endpoint.ListenPort, SSHPort: port, SSHConnectTimeout: timeout, SSHPasswordFile: n.SSHPasswordFile, SSHPassword: n.SSHPassword}
+		parsed[id] = cachegroup.Node{Paths: n.Paths, ID: id, HostName: n.HostName, Host: n.Host, RemoteHelper: n.RemoteHelper, Binary: n.Binary, BaseConfig: n.BaseConfig, WorkRoot: n.WorkRoot, ListenIP: endpoint.ListenIP, ListenPort: endpoint.ListenPort, SSHPort: port, SSHConnectTimeout: timeout, SSHPasswordFile: n.SSHPasswordFile, SSHPassword: n.SSHPassword}
 	}
 	// Endpoint and root overlap within an inventory cannot be safely assigned to
 	// two simultaneous members. Host aliases are resolved to physical IDs at run.
@@ -226,6 +230,16 @@ func pathContains(parent, child string) bool {
 	return child == parent || strings.HasPrefix(child, parent+string(filepath.Separator))
 }
 func validateCacheRequests(g groupDocument, d document, pools map[string]cachegroup.Pool, borrowed map[string]cachegroup.Spec) (map[string]cachegroup.Resource, error) {
+	split := slices.Contains(g.Cases, "cache.remote_group_isolation")
+	if split {
+		_, a := g.Clients["client1"]
+		_, b := g.Clients["client2"]
+		actual := d.CacheGroupBindings["shared"]
+		_, known := borrowed[actual]
+		if len(g.Cases) != 1 || len(g.Clients) != 2 || !a || !b || len(g.Resources.Cache) != 1 || actual == "" || !known {
+			return nil, fmt.Errorf("cache.remote_group_isolation requires a dedicated pair, shared binding and one isolated resource")
+		}
+	}
 	if len(g.Resources.Cache) == 0 {
 		return nil, nil
 	}
@@ -272,8 +286,14 @@ func validateCacheRequests(g groupDocument, d document, pools map[string]cachegr
 				if len(r.DiskLayout.Directories) > 0 || r.DiskLayout.Fixture {
 					return nil, fmt.Errorf("joint cache groups do not support disk fixtures")
 				}
-				for _, c := range g.Clients {
+				for role, c := range g.Clients {
 					p := d.Profiles[c.Profile]
+					if split && role == "client1" {
+						if p.CacheGroupRef == nil || *p.CacheGroupRef != "shared" {
+							return nil, fmt.Errorf("cache.remote_group_isolation requires client1 on shared")
+						}
+						continue
+					}
 					if p.CacheGroupRef == nil || *p.CacheGroupRef != name {
 						return nil, fmt.Errorf("joint client profile must reference isolated cache resource %s", name)
 					}

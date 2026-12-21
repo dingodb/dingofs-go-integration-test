@@ -23,6 +23,7 @@ suites:
       data.hot_replace: [dual.local-writeback.all-suffixes]
       data.hot_replace_held: [dual.local-writeback.all-suffixes]
       data.overlap_serial: [triple.no-cache.stage-off]
+      meta.publish_peer_changes: [triple.no-cache.stage-off]
   integration:
     case_profiles:
       fs.failed_operations_preserve_state: [single.no-cache.stage-off]
@@ -36,8 +37,12 @@ suites:
       meta.warm_tree_replacement: [dual.no-cache.stage-off, dual.layered-cache]
       meta.directory_publish_cold: [triple.no-cache.stage-off]
       data.manifest_first_read: [triple.no-cache.stage-off]
+      fs.open_offsets_eof: [single.no-cache.stage-off]
+      data.rename_held_write: [dual.no-cache.stage-off]
+      data.reopen_sample: [dual.no-cache.stage-off, dual.local-read.stage-off, dual.shared-remote.fill-on-write]
+      data.reopen_quiet: [dual.no-cache.stage-off, dual.local-read.stage-off, dual.shared-remote.fill-on-write]
 run:
   timeout: 60m
   seed: 20261216
   jobs: 1
-  group_jobs: 1
+  group_jobs: 2

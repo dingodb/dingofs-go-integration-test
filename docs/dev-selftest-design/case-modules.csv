@@ -4,9 +4,16 @@
 文件系统接口与元数据,挂载与会话,mount,mount_subdir.nested_mapping,嵌套子目录映射,F10,d3e4251,1,0,0
 文件系统接口与元数据,挂载与会话,mount,mount_subdir.remount_persistence,子目录挂载重挂载持久性,F10,d3e4251,1,0,0
 文件系统接口与元数据,挂载与会话,mount,mount_subdir.rename_boundary_visibility,子目录 rename 边界可见性,F10,d3e4251,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,data.alias_patch_refresh,硬链接双路径交替局部覆盖,M16,新增,2,0,0
+文件系统接口与元数据,文件与目录操作,namespace,data.deep_tree_move,跨层移动文件和目录树后保留属性,M05,新增,2,0,0
 文件系统接口与元数据,文件与目录操作,namespace,data.hardlink_inode_coherence,硬链接 inode 一致性,M16,d3e4251,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,data.hardlink_open_fd_lifecycle,hardlink 与打开句柄生命周期,M16,d3e4251,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,data.held_alias_rename,删除原名后经旧句柄写入改名后的硬链接,M16,新增,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,data.linked_name_reuse,保留硬链接时原名等长重建,M16,新增,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,data.rename_held_write,改名后通过原句柄定位写并同步,D10,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,data.rename_open_fd_persistence,改名前打开的句柄仍指向原文件,D10,d3e4251,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,data.replace_alias_race,改名覆盖与旧目标别名并发写,M03,新增,2,0,0
+文件系统接口与元数据,文件与目录操作,namespace,data.replace_linked_pair,双侧硬链接保留下的改名覆盖,M03,新增,2,0,0
 文件系统接口与元数据,文件与目录操作,namespace,data.symlink_semantics,符号链接基础语义,F07,d3e4251,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,data.truncate_open_fd_visibility,truncate 对打开句柄可见,D09,d3e4251,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,data.unlink_open_fd,unlink 后打开 FD 保持可读,D09,d3e4251,1,0,0
@@ -35,15 +42,20 @@
 文件系统接口与元数据,文件与目录操作,namespace,meta.warm_exclusive_create,负目录项预热后排他创建,M15,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,metadata.readdir_stat_manifest_consistency,readdir stat manifest 一致性,M13,d3e4251,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,metadata.rename_overwrite_identity,rename 覆盖 inode 身份,M03,d3e4251,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,metadata.replace_permission,私有文件改名覆盖公开文件后的权限,M03,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,metadata.three_client_convergence,三客户端目录身份收敛,M13,d3e4251,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,metadata.unlink_recreate_identity,unlink 重建 inode 身份,M17,d3e4251,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.access_revocation,不同用户实际读取权限撤销与恢复,F20,新增,1,0,0
+文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.alias_permission,硬链接跨名称撤销和恢复访问,M20,新增,1,0,0
+文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.creation_mask,指定 umask 下的文件和目录属主与权限,M26,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.ctime_cross_client,跨客户端权限变更后的 ctime,M18,d3e4251,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.denied_mutations,非属主写入、改名与删除拒绝,F24,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.directory_access_cycle,非属主目录访问撤销与恢复,F26,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.directory_attr_roundtrip,跨客户端目录权限与 inode,M19,d3e4251,1,0,0
+文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.group_mask,协作组与受限组掩码下的跨端权限,M26,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.mtime_cross_client,跨客户端覆盖写后的 mtime,M18,d3e4251,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.permission_change_visibility,两个读端观察同一文件的权限变更,M20,d3e4251,1,0,0
+文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.setgid_directory,setgid 目录下的权限位继承与跨端访问,M26,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,xattr.cross_client_visibility,扩展属性跨客户端可见性,M21,d3e4251,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,xattr.cross_directory_move_preservation,跨目录移动保留 xattr,M21,d3e4251,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,xattr.hardlink_inode_sharing,hardlink 共享 inode xattr,M21,d3e4251,1,0,0
@@ -53,6 +65,7 @@
 文件系统接口与元数据,属性、权限与扩展属性,attr,xattr.rename_preservation,rename 保留 xattr,M21,d3e4251,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,xattr.truncate_preservation,truncate 保留 xattr,M21,d3e4251,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,xattr.unlink_recreate_isolation,扩展属性同名重建隔离,M21,d3e4251,1,0,0
+文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,data.negative_alias_publish,负目录项转硬链接与属性刷新,M01,新增,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.cross_parent_reuse,跨目录发布后立即复用旧名,M02,新增,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.directory_publish_cold,目录发布后由未访问过旧根的第三端核验,M06,新增,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.directory_publish_participant,目录发布后由参与修改的第二端核验,M07,新增,2,0,0
@@ -64,6 +77,7 @@
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.publish_edit,变长修改后整树发布,M06,新增,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.publish_first,冷端首次查询新根,M06,新增,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.publish_negative,参与端负目录项失效,M07,新增,1,0,0
+文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.publish_peer_changes,第二端增删后整树发布与冷端首查,M06,新增,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.publish_positive,参与端旧根失效,M07,新增,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.remote_metadata_matrix,远端缓存元数据矩阵,M04,d3e4251,13,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.rename_recreate_old_visibility,改名后旧路径重建的双路径可见性,M02,d3e4251,1,0,0
@@ -76,15 +90,24 @@
 数据读写与一致性,基础与边界读写,io,data.chunk_boundary_partial_overwrite,64 MiB chunk 边界局部覆盖与截断,D04,d3e4251,1,0,0
 数据读写与一致性,基础与边界读写,io,data.disjoint_pwrite,双客户端不重叠定位写,D19,d3e4251,4,0,0
 数据读写与一致性,基础与边界读写,io,data.manifest_first_read,深树遍历后的大清单首次读取,D29,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,data.mixed_seam_swap,大小文件交换路径后跨块覆盖,D04,新增,2,0,0
 数据读写与一致性,基础与边界读写,io,data.overlap_ranges,重叠区间并发定位写,D20,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,data.overlap_serial,重叠定位写整段来源与三端复查,D20,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,data.overwrite,单客户端同路径覆盖写,F01,d3e4251,11,0,0
+数据读写与一致性,基础与边界读写,io,data.same_page_writes,页内不相交并发定位写与单字节保护,D19,新增,2,0,0
+数据读写与一致性,基础与边界读写,io,data.seam_handoff,跨 4 MiB 边界换端局部覆盖,D04,新增,2,0,0
 数据读写与一致性,基础与边界读写,io,data.seeded_boundary_patches,随机跨边界局部覆盖,D04,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,data.shrink_prefix_race,截短与保留区并发定位写,D19,新增,2,0,0
+数据读写与一致性,基础与边界读写,io,data.shrink_sparse_patch,截短后跨页稀疏回写,D03,新增,2,0,0
 数据读写与一致性,基础与边界读写,io,data.size_transition_matrix,文件长度转换最终可见性矩阵,D03,d3e4251,2,0,0
+数据读写与一致性,基础与边界读写,io,data.sparse_double_seam,逆序跨 64 MiB 与 4 MiB 边界稀疏写,D04,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,data.sparse_seek_write,稀疏文件 seek 写与空洞一致性,D03,d3e4251,4,0,0
+数据读写与一致性,基础与边界读写,io,data.truncate_patch_cycles,两轮截短扩展与局部写交替,D03,新增,2,0,0
+数据读写与一致性,基础与边界读写,io,fs.open_offsets_eof,打开模式、独立偏移及 EOF,F06,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,fs.smoke,基本文件读写,F01,d3e4251,11,0,0
 数据读写与一致性,基础与边界读写,io,io.block_size_integrity_matrix,块大小完整性矩阵,F05,d3e4251,1,0,0
 数据读写与一致性,基础与边界读写,io,io.random_sequential_pattern_matrix,跨客户端校验四种写入模式的文件长度和内容,F05,d3e4251,1,0,0
+数据读写与一致性,多端数据一致性,consistency,cache.remote_peer_handoff,双端交替写与对端远端缓存刷新,D15,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.append_visibility,跨客户端追加写入可见性,D02,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.chunk_cache_matrix,64MiB 边界缓存失效矩阵,D12,d3e4251,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_append_visibility,追加数据后重新打开的跨客户端可见性,D05,d3e4251,4,0,0
@@ -93,20 +116,28 @@
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_overwrite_visibility,预热后 close 与 fsync+close 覆盖写一致性,D05,d3e4251,4,0,0
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_shrink_visibility,缩小文件后重新打开的跨客户端可见性,D05,d3e4251,4,0,0
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_visibility,fsync 并关闭文件后的跨客户端可见性,D05,d3e4251,4,0,0
+数据读写与一致性,多端数据一致性,consistency,data.empty_peer_rewrite,清零后由预读端短写发布,D14,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.fsync_two_readers,同步未关闭时两端反复重开,D07,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.fsync_visibility,fsync 后跨客户端可见性,D07,d3e4251,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.generation_invalidation_matrix,50 代版本缓存失效,D13,d3e4251,2,0,0
+数据读写与一致性,多端数据一致性,consistency,data.mixed_tail_handoff,混合挂载换端扩尾后跨原 EOF 回写,D14,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.multi_reader_visibility,多个独立读端的跨客户端可见性,D12,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.overwrite_read_race,定位覆盖与读取竞争,D01,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.overwrite_reopen_visibility,覆盖写后关闭旧句柄并重新打开可见性,D08,d3e4251,4,0,0
 数据读写与一致性,多端数据一致性,consistency,data.overwrite_visibility,跨客户端覆盖写可见性,D01,d3e4251,2,0,0
+数据读写与一致性,多端数据一致性,consistency,data.recreate_dual_write,同名重建后旧 FD 与新路径同偏移并发写,D11,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.recreate_held_updates,同名重建后继续读写旧句柄,D11,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.regrow_cycles,多次截断再扩展清零,D02,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.remote_cache_overwrite_visibility,远程缓存读端覆盖写可见性,D15,d3e4251,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.remote_shared_cache_overwrite_visibility,共享远程缓存覆盖写可见性,D15,d3e4251,2,0,0
+数据读写与一致性,多端数据一致性,consistency,data.reopen_quiet,覆盖关闭后静默至到期重开,D06,新增,3,0,0
+数据读写与一致性,多端数据一致性,consistency,data.reopen_sample,覆盖关闭后首次重开与到期复读,D06,新增,3,0,0
 数据读写与一致性,多端数据一致性,consistency,data.replace_held_updates,覆盖改名期间重开与旧句柄写入,D08,新增,1,0,0
+数据读写与一致性,多端数据一致性,consistency,data.rotate_then_patch,等长文件交换路径后跨页局部写,D12,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.serial_strict_matrix,跨客户端串行操作最终可见性矩阵,D13,d3e4251,3,0,0
 数据读写与一致性,多端数据一致性,consistency,data.shrink_read_race,缩短文件与读取竞争,D02,新增,1,0,0
+数据读写与一致性,多端数据一致性,consistency,data.sliding_handoff,双端交替滑动覆盖与逐代交接,D14,新增,2,0,0
+数据读写与一致性,多端数据一致性,consistency,data.sync_rename_close,写回文件同步后保持打开、关闭改名与重开,D07,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.truncate_append_continuous_visibility,活跃读端下截断重写的跨客户端可见性,D02,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.truncate_append_visibility,截断重写后追加的跨客户端可见性,D02,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.truncate_extend_zero_fill,跨客户端扩展零填充,D02,d3e4251,1,0,0
@@ -115,7 +146,7 @@
 数据读写与一致性,多端数据一致性,consistency,data.unlink_recreate_immediate,不等待旧名消失的同名重建,D11,新增,4,0,0
 数据读写与一致性,多端数据一致性,consistency,data.unlink_recreate_visibility,删除后同路径重建可见性,D11,d3e4251,3,0,0
 数据读写与一致性,多端数据一致性,consistency,data.write_during_read_consistency,覆盖写后重新打开可见性,D08,d3e4251,1,0,0
-数据读写与一致性,多端数据一致性,consistency,data.writer_return,双写端交替覆盖与回接,D14,新增,1,0,0
+数据读写与一致性,多端数据一致性,consistency,data.writer_return,双写端交替覆盖与回接,D14,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,metadata.cross_client_manifest_10k,跨客户端万文件清单一致性,M14,d3e4251,1,0,0
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.close_only_crash_diagnostic,close-only writer 崩溃恢复诊断,D24,d3e4251,0,4,0
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.fdatasync_open_crash_recovery,fdatasync 后打开 FD 时 writer 崩溃持久性,D23,d3e4251,1,0,0
@@ -132,6 +163,7 @@
 缓存系统,客户端本地缓存,client-cache,cache.local_disk_read,本地磁盘缓存连续直接读取,F15,d3e4251,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.local_disk_writeback_read,本地磁盘缓存 writeback 写入及连续读取,F15,d3e4251,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.no_cache_read,无缓存模式直接读取,F15,d3e4251,1,0,0
+缓存系统,客户端本地缓存,client-cache,cache.refresh_local_cycles,本地读缓存连续覆盖与同名重建五代验证,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.refresh_local_overwrite,本地读缓存等长覆盖后双端验证,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.refresh_local_recreate,本地读缓存删除同名重建后双端验证,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.refresh_writeback_replace,本地写回改名覆盖后双端验证,F15,新增,1,0,0
@@ -149,15 +181,23 @@
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_writeback_flush,远端写回正常卸载与上传验证,D27,d3e4251,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_writeback_flushed_restart,远端写回上传后重启与持久性,D27,d3e4251,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_writeback_pending_restart,远端写回待上传时重启与重放,D27,d3e4251,1,0,0
+缓存系统,分布式与分层缓存,distributed-cache,cache.layered_path_isolation,分层缓存跨目录同名文件隔离,F19,新增,1,0,0
+缓存系统,分布式与分层缓存,distributed-cache,cache.layered_peer_handoff,分层缓存双端换写后的远端与本地刷新,F19,新增,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.layered_read,分层缓存冷读、热读与清理后重读,F19,d3e4251,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.local_stage_remote_fill_false_cto_read,本地 stage 远程缓存 fill=false CTO 连续读取,F17,d3e4251,2,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.local_stage_remote_fill_false_writeback_read,本地 stage 远程缓存 fill=false writeback 路径切换,F17,d3e4251,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.local_stage_remote_fill_true_cto_read,本地 stage 远程缓存 fill=true CTO 连续读取,F17,d3e4251,2,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.local_stage_remote_fill_true_writeback_read,本地 stage 远程缓存 fill=true writeback 三次读取,F17,d3e4251,1,0,0
+缓存系统,分布式与分层缓存,distributed-cache,cache.refresh_layered_cycles,分层缓存五代覆盖缩短与同名重建,F19,新增,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.refresh_layered_recreate,分层缓存删除同名重建后双端验证,F19,新增,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.refresh_layered_replace,分层缓存改名覆盖后双端验证,F19,新增,1,0,0
+缓存系统,分布式与分层缓存,distributed-cache,cache.refresh_remote_cycles,共享远端缓存五代覆盖缩短与同名重建,F16,新增,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.refresh_remote_replace,远端缓存改名覆盖后双端验证,F16,新增,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.refresh_remote_shorten,远端缓存缩短覆盖后双端验证,F16,新增,1,0,0
+缓存系统,分布式与分层缓存,distributed-cache,cache.remote_group_isolation,共享组主动填充与独占组冷读隔离,F16,新增,1,0,0
+缓存系统,分布式与分层缓存,distributed-cache,cache.remote_lazy_reuse,常驻组双端按需远端读取,F16,新增,1,0,0
+缓存系统,分布式与分层缓存,distributed-cache,cache.remote_node_reuse,独占节点双端按需填充与热读复用,F16,新增,1,0,0
+缓存系统,分布式与分层缓存,distributed-cache,cache.remote_path_isolation,共享远端缓存跨目录同名文件隔离,F16,新增,2,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.remote_read,单客户端远程缓存读取路径,F16,d3e4251,2,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.remote_read_fill_false,关闭写入填充时的远程缓存连续读取,F16,d3e4251,2,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.remote_writeback_read,仅远程缓存 writeback 连续读取,F16,d3e4251,2,0,0

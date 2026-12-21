@@ -68,7 +68,7 @@ environment:
   managed:
     hosts: [node-a, node-b]
     binary: /absolute/path/to/dingo-client
-    base_config: /home/dingofs/dingofs-test/config/client-base.conf
+    base_config: templates/client.conf
     work_root: /absolute/local/work
     port_range: [12000, 12100]
     lifecycle: {health_timeout: 60s}
@@ -105,11 +105,11 @@ v3 中 `borrowed` 自动绑定逻辑名 `shared`，管理命令默认使用 `env
 | Attached 客户端 | `attached.clients.<角色>.config_file`（旧版为 `clients.instances`） | 只读采集现有配置。采集失败时记录 `unknown` 和原因，保留挂载。 |
 | 借用缓存成员 | `remote_cache.borrowed_groups.<组>.member_configs` | 按预期成员端点指定配置文件。已声明的文件探测失败会阻断相应准备步骤。 |
 
-这些文件均使用所属节点上的绝对路径。`validate` 检查字段和路径格式，`plan` 只读探测，`run` 重新读取。快照记录路径、摘要和脱敏参数；判断参数是否实际生效还需查看运行时证据。
+托管客户端与隔离缓存可使用内置配置引用或所属节点上的绝对路径。已有挂载与借用缓存仅使用节点绝对路径。`validate` 检查字段和路径格式，`plan` 只读探测，`run` 重新读取。快照记录路径、摘要和脱敏参数；判断参数是否实际生效还需查看运行时证据。
 
-40 的基础文件保留 node40 原挂载客户端的完整显式参数。安装到节点后，Runner 合并环境 YAML 的 `base_config_overrides` 和选中角色的 Profile，再将本次 `log_dir`、`cache_dir` 和已分配端口写入该角色的 `client.conf`。[40 环境安装命令](../configs/environments/README.md#40-客户端基础配置)
+40 环境的客户端和隔离缓存使用随程序编译的公共配置。[配置与版本选择](../configs/environments/README.md#40-客户端和隔离缓存基础配置)
 
-已启动的 Managed 客户端在 `report.json` 的 `client_configs[]` 中各有一条记录。组内多次启动同一角色会按启动顺序各留一条。`base_config` 是本次读取的基础文件快照，`snapshot` 是生成文件快照，两者均含节点上的路径、文件原始字节的 SHA-256 和脱敏参数。`config_overrides` 列出与 Profile 或运行参数重名的基础键。`status: generated` 记录配置已生成，客户端就绪结果另见组报告。
+已启动的 Managed 客户端在 `report.json` 的 `client_configs[]` 中各有一条记录。组内多次启动同一角色会按启动顺序各留一条。`base_config` 是本次读取的基础文件快照，`snapshot` 是生成文件快照，两者均含来源标识或节点路径、文件原始字节的 SHA-256 和脱敏参数。`config_overrides` 列出与 Profile 或运行参数重名的基础键。`status: generated` 记录配置已生成，客户端就绪结果另见组报告。
 
 ```bash
 jq '.client_configs[]? | select(.status == "generated") |
@@ -124,7 +124,7 @@ jq '.client_configs[]? | select(.status == "generated") |
 ```yaml
 # 版本 1 的 environment.clients 片段
 settings:
-  base_config: /home/dingofs/dingofs-test/config/client-base.conf
+  base_config: templates/client.conf
   base_config_overrides: {log_v: 2}
 instances:
   client1: {host: node40}

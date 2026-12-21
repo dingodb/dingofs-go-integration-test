@@ -1,0 +1,31 @@
+version: 2
+id: data.held_alias_rename
+features:
+- hardlink
+- open-fd
+- rename
+name: 删除原名后经旧句柄写入改名后的硬链接
+description: A 持有原 FD，新增硬链接后删除原名，改名剩余链接，经原 FD 跨页写入再关闭。三端两个旧名均消失，剩余路径保留原 inode、单链接和跨页补丁。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 1 份 8192 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 持有原 FD，新增硬链接后删除原名，改名剩余链接，经原 FD 跨页写入再关闭。
+  checks:
+  - id: mutation
+    expect: 链接数先从 1 增加至 2，原 FD 写入 513 字节并关闭成功。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。三端两个旧名均消失，剩余路径保留原 inode、单链接和跨页补丁。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

@@ -193,7 +193,7 @@ func validateNode(n Node) error {
 	if !plainName(n.ID) || !cleanAbsolute(n.Binary) || !cleanAbsolute(n.WorkRoot) || n.ListenPort < 1 || n.ListenPort > 65535 || net.ParseIP(n.ListenIP) == nil {
 		return fmt.Errorf("invalid cache node slot")
 	}
-	if n.BaseConfig != "" && !cleanAbsolute(n.BaseConfig) {
+	if n.BaseConfig != "" && !configfile.Builtin(n.BaseConfig) && !cleanAbsolute(n.BaseConfig) {
 		return fmt.Errorf("invalid cache base configuration path")
 	}
 	return nil
@@ -205,12 +205,18 @@ func validateResource(r NodeResource) error {
 	if !plainName(r.SessionID) || !plainName(r.Role) || !plainName(r.MemberID) || !plainName(r.GroupName) {
 		return fmt.Errorf("invalid cache resource identity")
 	}
+	if err := r.Node.Paths.Validate(r.Node.WorkRoot, true); err != nil {
+		return err
+	}
+	if r.DiskLayout.Fixture && r.Node.Paths.CacheRoot != "" {
+		return fmt.Errorf("disk fixture requires cache data under work_root")
+	}
 	want := filepath.Join(r.Node.WorkRoot, r.SessionID, r.Role)
 	if r.Directory != want || r.ConfigPath != filepath.Join(want, "cache.conf") || r.Endpoint != net.JoinHostPort(r.Node.ListenIP, strconv.Itoa(r.Node.ListenPort)) {
 		return fmt.Errorf("cache resource paths or endpoint mismatch")
 	}
 	for i, d := range r.DiskLayout.Directories {
-		expected := filepath.Join(r.Directory, "data-"+strconv.Itoa(i))
+		expected := filepath.Join(r.runtimeBase("cache"), "data-"+strconv.Itoa(i))
 		if d.Index != i || d.Path != "" && d.Path != expected {
 			return fmt.Errorf("cache disk directory path mismatch")
 		}
@@ -219,13 +225,13 @@ func validateResource(r NodeResource) error {
 }
 func cacheDirFlag(r NodeResource) string {
 	if len(r.DiskLayout.Directories) == 0 {
-		return filepath.Join(r.Directory, "data")
+		return filepath.Join(r.runtimeBase("cache"), "data")
 	}
 	parts := make([]string, len(r.DiskLayout.Directories))
 	for i, d := range r.DiskLayout.Directories {
 		p := d.Path
 		if p == "" {
-			p = filepath.Join(r.Directory, "data-"+strconv.Itoa(i))
+			p = filepath.Join(r.runtimeBase("cache"), "data-"+strconv.Itoa(i))
 		}
 		parts[i] = p
 		if d.CapacityBytes > 0 {
@@ -238,7 +244,13 @@ func nodeFlags(r NodeResource, mds []string) (map[string]string, *configfile.Sna
 	flags := map[string]string{}
 	var base *configfile.Snapshot
 	if r.Node.BaseConfig != "" {
-		b, e := configfile.Read(r.Node.BaseConfig)
+		var b []byte
+		var e error
+		if configfile.Builtin(r.Node.BaseConfig) {
+			b, e = configfile.BuiltinBase("cache", r.Node.BaseConfig)
+		} else {
+			b, e = configfile.Read(r.Node.BaseConfig)
+		}
 		if e != nil {
 			return nil, nil, e
 		}
@@ -252,13 +264,8 @@ func nodeFlags(r NodeResource, mds []string) (map[string]string, *configfile.Sna
 		}
 		base = &s
 	}
-	for k, v := range r.OverrideFlags {
-		flags[k] = v
-	}
-	owned := map[string]string{"id": r.MemberID, "group_name": r.GroupName, "listen_ip": r.Node.ListenIP, "listen_port": strconv.Itoa(r.Node.ListenPort), "mds_addrs": strings.Join(mds, ","), "cache_dir": cacheDirFlag(r), "log_dir": filepath.Join(r.Directory, "log"), "daemonize": "false"}
-	for k, v := range owned {
-		flags[k] = v
-	}
+	owned := map[string]string{"id": r.MemberID, "group_name": r.GroupName, "listen_ip": r.Node.ListenIP, "listen_port": strconv.Itoa(r.Node.ListenPort), "mds_addrs": strings.Join(mds, ","), "cache_dir": cacheDirFlag(r), "log_dir": filepath.Join(r.runtimeBase("log"), "log"), "daemonize": "false"}
+	flags, _ = configfile.MergeFlags(flags, owned, r.OverrideFlags)
 	return flags, base, nil
 }
 func renderNodeFlags(flags map[string]string) []byte {
@@ -355,7 +362,15 @@ func readCacheLogMarkerEvidence(r *NodeResource, marker string) (bool, error) {
 	}
 	defer root.Close()
 	names := []string{"process.log"}
-	logDir, err := root.Open("log")
+	logs := root
+	if r.Node.Paths.LogRoot != "" {
+		logs, err = os.OpenRoot(r.runtimeBase("log"))
+		if err != nil {
+			return false, err
+		}
+		defer logs.Close()
+	}
+	logDir, err := logs.Open("log")
 	if err == nil {
 		entries, readErr := logDir.ReadDir(65)
 		logDir.Close()
@@ -375,7 +390,11 @@ func readCacheLogMarkerEvidence(r *NodeResource, marker string) (bool, error) {
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		f, e := root.Open(name)
+		source := root
+		if name != "process.log" {
+			source = logs
+		}
+		f, e := source.Open(name)
 		if e != nil {
 			return false, e
 		}
@@ -469,6 +488,9 @@ func portInUse(port int) (bool, error) {
 }
 func probeNode(ctx context.Context, r NodeResource, mds []string) (NodeResource, error) {
 	if e := validateResource(r); e != nil {
+		return r, e
+	}
+	if e := r.externalDirs(false); e != nil {
 		return r, e
 	}
 	if e := executor.CheckOwnedDirectory(r.Directory); e != nil {
@@ -636,6 +658,9 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 		// Recovery may own a live disk fixture. Its nested mounts are
 		// verified and removed by cleanupDiskFixture before release.
 		if !q.Recover {
+			if e := r.externalDirs(false); e != nil {
+				return r, e
+			}
 			if e := executor.CheckOwnedDirectory(r.Directory); e != nil {
 				return r, e
 			}
@@ -670,7 +695,7 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 			if e = json.Unmarshal(b, &saved); e != nil {
 				return r, e
 			}
-			if saved.SessionID != r.SessionID || saved.MemberID != r.MemberID || saved.ConfigPath != r.ConfigPath || saved.HostID != r.HostID {
+			if saved.Node.Paths != r.Node.Paths || saved.Directory != r.Directory || saved.Role != r.Role || validateResource(saved) != nil || saved.SessionID != r.SessionID || saved.MemberID != r.MemberID || saved.ConfigPath != r.ConfigPath || saved.HostID != r.HostID {
 				return r, fmt.Errorf("node recovery identity mismatch")
 			}
 			l.resource = saved
@@ -679,9 +704,12 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 		if _, e = os.Lstat(r.Directory); !os.IsNotExist(e) {
 			return r, fmt.Errorf("cache runtime directory already exists or inaccessible")
 		}
-		dirs := []string{r.Node.WorkRoot, filepath.Dir(r.Directory), r.Directory, filepath.Join(r.Directory, "log")}
+		if e = r.externalDirs(true); e != nil {
+			return r, e
+		}
+		dirs := []string{r.Node.WorkRoot, filepath.Dir(r.Directory), r.Directory, filepath.Join(r.runtimeBase("log"), "log")}
 		if len(r.DiskLayout.Directories) == 0 {
-			dirs = append(dirs, filepath.Join(r.Directory, "data"))
+			dirs = append(dirs, filepath.Join(r.runtimeBase("cache"), "data"))
 		} else {
 			for _, d := range r.DiskLayout.Directories {
 				dirs = append(dirs, d.Path)
@@ -696,12 +724,18 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 		if e != nil {
 			return r, e
 		}
+		if !r.DiskLayout.Fixture && (r.Node.Paths.CacheRoot != "" || r.OverrideFlags["cache_size_mb"] != "") {
+			if err := configfile.CheckCapacity(r.runtimeBase("cache"), flags); err != nil {
+				return r, err
+			}
+		}
 		b := renderNodeFlags(flags)
 		s, e := configfile.SnapshotBytes(r.ConfigPath, b)
 		if e != nil {
 			return r, e
 		}
 		s.Kind = "generated_config"
+		s.Sources = configfile.Sources(flags, r.OverrideFlags, nil, "cache_dir", "log_dir", "daemonize", "group_name", "id", "listen_ip", "listen_port", "mds_addrs")
 		l.resource.BaseConfig = base
 		l.resource.ConfigFile = &s
 		if e = l.save(); e != nil {
@@ -833,6 +867,9 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 		}
 		// Remove only this session's generated runtime tree; never a supplied base.
 		if e := executor.CheckOwnedDirectory(l.resource.Directory); e != nil {
+			return l.resource, e
+		}
+		if e := l.resource.cleanExternalCache(); e != nil {
 			return l.resource, e
 		}
 		if e := os.RemoveAll(l.resource.Directory); e != nil {
@@ -1049,6 +1086,9 @@ func sharedLeaseDirectory(path string) error {
 func (l *localNode) preserveDiagnostics() error {
 	target := filepath.Join(l.resource.Node.WorkRoot, "artifacts", l.resource.SessionID, l.resource.Role)
 	for _, name := range []string{"process.log", "log"} {
+		if name == "log" && l.resource.Node.Paths.LogRoot != "" {
+			continue
+		}
 		source := filepath.Join(l.resource.Directory, name)
 		st, e := os.Lstat(source)
 		if os.IsNotExist(e) {
@@ -1077,5 +1117,55 @@ func (l *localNode) preserveDiagnostics() error {
 			return e
 		}
 	}
+	return nil
+}
+
+// Independent roots can be on different devices. Keep logs at their original
+// location and only clean a data tree carrying this member's ownership marker.
+func (r NodeResource) externalDirs(create bool) error {
+	for _, kind := range []string{"cache", "log"} {
+		base := r.runtimeBase(kind)
+		if base == r.Directory {
+			continue
+		}
+		if err := executor.CheckOwnedDirectory(base); err != nil {
+			return err
+		}
+		if !create {
+			continue
+		}
+		if err := privateDir(filepath.Dir(base)); err != nil {
+			return err
+		}
+		if err := os.Mkdir(base, 0700); err != nil {
+			return err
+		}
+		if kind == "cache" {
+			if err := os.WriteFile(filepath.Join(base, ".member"), []byte(r.MemberID), 0600); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+func (r NodeResource) cleanExternalCache() error {
+	if r.Node.Paths.CacheRoot == "" {
+		return nil
+	}
+	base := r.runtimeBase("cache")
+	if err := executor.CheckOwnedDirectory(base); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(base); os.IsNotExist(err) {
+		return nil
+	}
+	marker, err := os.ReadFile(filepath.Join(base, ".member"))
+	if err != nil || string(marker) != r.MemberID {
+		return fmt.Errorf("cache ownership marker mismatch")
+	}
+	if err := os.RemoveAll(base); err != nil {
+		return err
+	}
+	_ = os.Remove(filepath.Dir(base))
 	return nil
 }

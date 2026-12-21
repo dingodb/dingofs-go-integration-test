@@ -29,6 +29,16 @@ environment_profiles:
       client1: {profile: no-cache-stage-off}
       client2: {profile: no-cache-stage-off}
       client3: {profile: no-cache-stage-off}
+  triple.writeback-plain-layered:
+    clients:
+      client1: {profile: local-writeback}
+      client2: {profile: no-cache-stage-off}
+      client3: {profile: local-and-remote-cache}
+  triple.local-writeback.all-suffixes:
+    clients:
+      client1: {profile: local-writeback}
+      client2: {profile: local-writeback}
+      client3: {profile: local-writeback}
 
 suites:
   # 基础可见性。负目录项改名发布只对照原有四组读端参数。
@@ -91,9 +101,28 @@ suites:
           - data.regrow_cycles
           - data.seeded_boundary_patches
           - data.writer_return
+          - data.deep_tree_move
+          - data.mixed_seam_swap
+          - data.shrink_prefix_race
+          - data.replace_alias_race
+          - data.recreate_dual_write
+          - data.sliding_handoff
+          - data.truncate_patch_cycles
+          - data.alias_patch_refresh
+          - data.replace_linked_pair
+          - data.rotate_then_patch
+          - data.same_page_writes
+          - data.shrink_sparse_patch
+          - data.seam_handoff
+          - data.empty_peer_rewrite
+          - data.linked_name_reuse
           - data.replace_held_updates
           - data.recreate_held_updates
           - data.fsync_two_readers
+      - profiles: [triple.local-writeback.all-suffixes]
+        cases: [data.writer_return, data.seam_handoff, data.empty_peer_rewrite, data.shrink_sparse_patch, data.replace_linked_pair, data.rotate_then_patch, data.same_page_writes, data.truncate_patch_cycles, data.alias_patch_refresh, data.shrink_prefix_race, data.replace_alias_race, data.recreate_dual_write, data.sliding_handoff, data.deep_tree_move, data.mixed_seam_swap]
+      - profiles: [triple.writeback-plain-layered]
+        cases: [data.mixed_tail_handoff, data.sync_rename_close, data.sparse_double_seam, data.negative_alias_publish, data.held_alias_rename]
   multi-reader:
     run: {timeout: 30m, group_jobs: 1}
     coverage_rules:

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/report"
 	"go.yaml.in/yaml/v3"
 )
@@ -41,6 +42,9 @@ func projectWorker(e *environmentDocument, host string, selection WorkerResource
 		return nil, fmt.Errorf("worker %s requires clients or isolated_pools", host)
 	}
 	out := map[string]any{"id": e.ID, "driver": e.Driver, "mode": "managed", "mds": e.MDS}
+	if e.Retention != nil {
+		out["retention"] = e.Retention
+	}
 	if len(selection.Clients) > 0 {
 		c := e.Clients
 		if c == nil || !slices.Contains(c.ManagedHosts, host) || e.Filesystem == nil || e.Filesystem.Mode != "existing" || e.Filesystem.S3 != nil {
@@ -55,7 +59,8 @@ func projectWorker(e *environmentDocument, host string, selection WorkerResource
 		}
 		h := e.Hosts[host]
 		settings := c.Settings
-		if len(settings.Overrides) > 0 || len(h.Overrides) > 0 {
+		flags, safe := workerFlags(configfile.MergeOverrides(settings.Overrides, h.Overrides))
+		if !safe {
 			return nil, fmt.Errorf("cannot forward confidential client overrides to worker %s", host)
 		}
 		if h.ClientBinary != "" {
@@ -70,6 +75,12 @@ func projectWorker(e *environmentDocument, host string, selection WorkerResource
 		out["filesystem"] = map[string]any{"mode": "existing", "name": e.Filesystem.Name, "timeout": e.Filesystem.Timeout}
 		out["dingo_binary"] = w.DingoBinary
 		local := map[string]any{"binary": settings.Binary, "work_root": settings.WorkRoot, "base_config": settings.BaseConfig, "lifecycle": settings.Lifecycle}
+		if len(flags) > 0 {
+			local["base_config_overrides"] = flags
+		}
+		if h.Paths != (configfile.Paths{}) {
+			local["paths"] = h.Paths
+		}
 		if settings.Runtime != nil {
 			runtime := *settings.Runtime
 			runtime.Ports.Exclude = reservedInventoryPorts(e, host)
@@ -115,10 +126,18 @@ func projectWorker(e *environmentDocument, host string, selection WorkerResource
 				if n.Host != host {
 					return nil, fmt.Errorf("worker %s does not own pool %s node %s", host, key, id)
 				}
-				if len(n.Overrides) > 0 {
+				flags, safe := workerFlags(n.Overrides)
+				if !safe {
 					return nil, fmt.Errorf("cannot forward confidential cache overrides for %s", id)
 				}
-				nodes[id] = map[string]any{"binary": n.Binary, "base_config": n.BaseConfig, "work_root": n.WorkRoot, "listen_ip": n.ListenIP, "listen_port": n.ListenPort}
+				node := map[string]any{"binary": n.Binary, "base_config": n.BaseConfig, "work_root": n.WorkRoot, "listen_ip": n.ListenIP, "listen_port": n.ListenPort}
+				if len(flags) > 0 {
+					node["base_config_overrides"] = flags
+				}
+				if n.Paths != (configfile.Paths{}) {
+					node["paths"] = n.Paths
+				}
+				nodes[id] = node
 			}
 			localPool := map[string]any{"cluster_id": p.ClusterID, "group_prefix": p.GroupPrefix, "dingo_binary": w.DingoBinary, "nodes": nodes}
 			if !slices.IsSorted(p.Order) {
@@ -136,4 +155,15 @@ func projectWorker(e *environmentDocument, host string, selection WorkerResource
 		return nil, err
 	}
 	return report.NewSource("worker.yaml", raw).PortableYAML()
+}
+
+func workerFlags(o configfile.Overrides) (map[string]string, bool) {
+	flags := map[string]string{}
+	for k, v := range o {
+		if v.FromEnv != "" || !configfile.PublicTuning(k, v.Literal) {
+			return nil, false
+		}
+		flags[k] = v.Literal
+	}
+	return flags, true
 }
