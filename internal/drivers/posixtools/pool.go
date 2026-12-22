@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os/exec"
 	"slices"
+	"syscall"
 	"time"
 )
 
@@ -172,7 +173,7 @@ func (p *pool) worker() {
 	for m := range p.queue {
 		var err error
 		for i := 0; i < p.cfg.Env.Pool.Attempts; i++ {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			ctx, cancel := context.WithTimeout(context.Background(), cleanupBudget)
 			err = p.clean(ctx, m)
 			if err == nil {
 				err = p.inspect(ctx, m)
@@ -209,6 +210,9 @@ func (p *pool) close() {
 	}
 }
 
+// Include time for mount restoration, the privileged timeout and final probes.
+const cleanupBudget = 8 * time.Minute
+
 var errResidue = errors.New("cleanup returned with residue")
 
 func (c config) cleanRole(ctx context.Context, role string) error {
@@ -216,8 +220,12 @@ func (c config) cleanRole(ctx context.Context, role string) error {
 		return err
 	}
 	path := c.mount(role)
-	_, err := capture(ctx, "sudo", "-n", "find", path, "-xdev", "-mindepth", "1", "!", "-path", path+"/.stats", "-delete")
+	// Apply the deadline inside sudo so it covers the actual deletion process.
+	cmd := command(ctx, "sudo", "-n", "timeout", "-k", "10s", "300s", "find", path, "-xdev", "-mindepth", "1", "!", "-path", path+"/.stats", "-delete")
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	output, err := cmd.CombinedOutput()
 	if err != nil {
+		err = fmt.Errorf("clean %s: %w %s", path, err, output)
 		var exit *exec.ExitError
 		if ctx.Err() == nil && errors.As(err, &exit) && exit.ExitCode() == 1 && c.idle(ctx, role) == nil {
 			if e := c.empty(ctx, role); errors.Is(e, errNotEmpty) {

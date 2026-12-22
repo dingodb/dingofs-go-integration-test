@@ -237,7 +237,7 @@ func (c config) runOne(ctx context.Context, r *result) error {
 		if r.Tool == "xfstests" {
 			r.roleErrors = map[string]error{}
 			for _, role := range []string{"test", "scratch"} {
-				clean, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+				clean, cancel := context.WithTimeout(context.Background(), cleanupBudget)
 				e := c.cleanRole(clean, role)
 				if e == nil {
 					e = c.idle(clean, role)
