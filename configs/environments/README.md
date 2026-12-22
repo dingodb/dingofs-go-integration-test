@@ -2,7 +2,9 @@
 
 [集成测试环境评审与执行方案](../../docs/integration-environment-review.md) · 按测试目标选入口，核对资源、执行条件与回收范围。
 
-每套物理环境在本目录维护一份 `version: 4` YAML。主机、挂载、服务端入口、程序路径、端口预算和可用缓存资源归环境管理。角色数量、缓存策略、同机要求由套件或 Profile 决定。需要在指定机器上启动 Runner 的任务由 Run 路由调度。
+[env79 独立环境](dedicated/79-dingostore.yaml)由[故障专项](../specials/README.md)单独解析，沿用 `dingostore_external_chaos_v1` 格式。独立清单放在 `dedicated/` 下，开发自测和普通套件只从本目录顶层发现公共清单。
+
+每套公共环境在本目录顶层维护一份 `version: 4` YAML。主机、挂载、服务端入口、程序路径、端口预算和可用缓存资源归环境管理。角色数量、缓存策略、同机要求由套件或 Profile 决定。需要在指定机器上启动 Runner 的任务由 Run 路由调度。
 
 | 集群清单 | 公共资源 | 入口 |
 | --- | --- | --- |

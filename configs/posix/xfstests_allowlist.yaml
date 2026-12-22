@@ -1,0 +1,2404 @@
+schema_version: 1
+
+xfstests:
+  git_commit: ffc8bad17e5b2f56e48dbac43f7c5ae8ac368fe5
+  required_qualification_runs: 3
+  exclude_features:
+    # 当前不支持的跨客户端语义：ACL 访问控制、O_APPEND 同文件追加、文件锁。
+    - cross_client_acl
+    - cross_client_append
+    - cross_client_file_lock
+    - acl
+    - file_lock
+    - append_concurrency
+    - multi_client
+    - block_device
+    - freeze
+    - quota
+    - reflink
+    - nfs
+  forbidden_source_patterns:
+    - setfacl
+    - getfacl
+    - _require_acls
+    - O_APPEND
+    - F_SETLK
+    - F_SETLKW
+    - locktest
+    - _require_test_fcntl_advisory_locks
+    - _require_scratch_fcntl_advisory_locks
+    - _require_block_device
+    - _require_dm_target
+    - _require_freeze
+    - _require_quota
+    - _require_reflink
+    - _require_nfs
+    - fiemap
+    - fcollapse
+    - FITRIM
+    - _require_batched_discard
+    - _require_sparse_files
+
+  # Probe 的结构化历史记录。失败或跳过项保持 candidate，且不得进入
+  # qualification/regression；evidence 指向可重放的远端原始结果。
+  probe_results:
+    - case: generic/015
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/027
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/083
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/224
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/324
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_defragmentation
+      reason: defragmentation is not supported for filesystem type fuse
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/367
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_extent_size
+      reason: extent size inode hints are not supported by the FUSE filesystem
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/485
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_insert_range
+      reason: xfs_io finsert is unsupported by the kernel or FUSE filesystem
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/558
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/626
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/747
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/748
+      batch: expansion_v16
+      status: failed
+      failure_type: timeout
+      reason: direct I/O and fallocate stress exceeded the configured 600 second timeout
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/760
+      batch: expansion_v16
+      status: skipped
+      failure_type: unsupported_environment
+      reason: transparent hugepages are not enabled in env_16_posix
+      evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+    - case: generic/003
+      batch: expansion_v15
+      status: failed
+      failure_type: output_mismatch
+      reason: atime, noatime, relatime, and remount semantics differ from expected Linux filesystem behavior
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/317
+      batch: expansion_v15
+      status: failed
+      failure_type: output_mismatch
+      reason: unprivileged user namespace could not create the scratch file due to Permission denied
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/427
+      batch: expansion_v15
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/555
+      batch: expansion_v15
+      status: skipped
+      failure_type: unsupported_inode_flag
+      reason: xfs_io chattr +ia failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/644
+      batch: expansion_v15
+      status: skipped
+      failure_type: unsupported_idmapped_mount
+      reason: idmapped mounts are not supported by fuse
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/645
+      batch: expansion_v15
+      status: skipped
+      failure_type: unsupported_idmapped_mount
+      reason: idmapped mounts are not supported by fuse
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/656
+      batch: expansion_v15
+      status: skipped
+      failure_type: unsupported_idmapped_mount
+      reason: idmapped mounts are not supported by fuse
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/698
+      batch: expansion_v15
+      status: skipped
+      failure_type: unsupported_idmapped_mount
+      reason: idmapped mounts are not supported by fuse
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/700
+      batch: expansion_v15
+      status: skipped
+      failure_type: unsupported_environment
+      reason: SELinux is not enabled in env_16_posix
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/732
+      batch: expansion_v15
+      status: failed
+      failure_type: unsupported_multiple_mounts
+      reason: a second DingoFS client for the same filesystem name could not be mounted concurrently
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/772
+      batch: expansion_v15
+      status: skipped
+      failure_type: missing_test_program
+      reason: xfstests src/file_attr helper is not built
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/780
+      batch: expansion_v15
+      status: skipped
+      failure_type: missing_test_program
+      reason: xfstests src/file_attr helper is not built
+      evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+    - case: generic/062
+      batch: expansion_v14
+      status: failed
+      failure_type: output_mismatch
+      reason: DingoFS exposes the reserved .stats directory in the scratch tree listing
+      evidence: /home/dingofs/posix-results/xfstests/34712033dbcc44388bf560abd7595029
+    - case: generic/402
+      batch: expansion_v14
+      status: skipped
+      failure_type: unsupported_timestamp_bounds
+      reason: xfstests does not define timestamp bounds for filesystem type fuse
+      evidence: /home/dingofs/posix-results/xfstests/34712033dbcc44388bf560abd7595029
+    - case: generic/683
+      batch: expansion_v14
+      status: failed
+      failure_type: output_mismatch
+      reason: unprivileged fallocate hit stat permission denial and retained suid/sgid bits
+      evidence: /home/dingofs/posix-results/xfstests/34712033dbcc44388bf560abd7595029
+    - case: generic/684
+      batch: expansion_v14
+      status: failed
+      failure_type: output_mismatch
+      reason: unprivileged hole punch hit stat permission denial and retained suid/sgid bits
+      evidence: /home/dingofs/posix-results/xfstests/34712033dbcc44388bf560abd7595029
+    - case: generic/685
+      batch: expansion_v14
+      status: failed
+      failure_type: output_mismatch
+      reason: unprivileged zero range hit stat permission denial and retained suid/sgid bits
+      evidence: /home/dingofs/posix-results/xfstests/34712033dbcc44388bf560abd7595029
+    - case: generic/686
+      batch: expansion_v14
+      status: skipped
+      failure_type: unsupported_insert_range
+      reason: xfs_io finsert is unsupported by the kernel or FUSE filesystem
+      evidence: /home/dingofs/posix-results/xfstests/34712033dbcc44388bf560abd7595029
+    - case: generic/707
+      batch: expansion_v14
+      status: failed
+      failure_type: timeout
+      reason: concurrent directory modification while moving exceeded the 300 second timeout
+      evidence: /home/dingofs/posix-results/xfstests/34712033dbcc44388bf560abd7595029
+    - case: generic/749
+      batch: expansion_v14
+      status: failed
+      failure_type: core_dump
+      reason: mmap tail-page truncate and fallocate test dumped core
+      evidence: /home/dingofs/posix-results/xfstests/34712033dbcc44388bf560abd7595029
+    - case: generic/004
+      batch: expansion_v13
+      status: skipped
+      failure_type: unsupported_otmpfile
+      reason: O_TMPFILE is not supported by the FUSE filesystem
+      evidence: /home/dingofs/posix-results/xfstests/63164b72cecf42f0a0f7de10e26a2b9f
+    - case: generic/010
+      batch: expansion_v13
+      status: skipped
+      failure_type: missing_test_program
+      reason: xfstests src/dbtest is not built
+      evidence: /home/dingofs/posix-results/xfstests/63164b72cecf42f0a0f7de10e26a2b9f
+    - case: generic/424
+      batch: expansion_v13
+      status: failed
+      failure_type: output_mismatch
+      reason: statx did not report append, nodump, and immutable inode attributes set by chattr
+      evidence: /home/dingofs/posix-results/xfstests/63164b72cecf42f0a0f7de10e26a2b9f
+    - case: generic/521
+      batch: expansion_v13
+      status: failed
+      failure_type: timeout
+      reason: direct-I/O long-soak fsx exceeded the configured 1800 second timeout
+      evidence: /home/dingofs/posix-results/xfstests/63164b72cecf42f0a0f7de10e26a2b9f
+    - case: generic/522
+      batch: expansion_v13
+      status: failed
+      failure_type: timeout
+      reason: buffered-I/O long-soak fsx exceeded the configured 1800 second timeout
+      evidence: /home/dingofs/posix-results/xfstests/63164b72cecf42f0a0f7de10e26a2b9f
+    - case: generic/633
+      batch: expansion_v13
+      status: failed
+      failure_type: output_mismatch
+      reason: idmapped mount setid binary semantics differed from the expected result
+      evidence: /home/dingofs/posix-results/xfstests/63164b72cecf42f0a0f7de10e26a2b9f
+    - case: generic/688
+      batch: expansion_v13
+      status: failed
+      failure_type: output_mismatch
+      reason: capability fallocate test hit stat permission denial and retained capability bits
+      evidence: /home/dingofs/posix-results/xfstests/63164b72cecf42f0a0f7de10e26a2b9f
+    - case: generic/759
+      batch: expansion_v13
+      status: skipped
+      failure_type: unsupported_environment
+      reason: transparent hugepages are not enabled on the test host
+      evidence: /home/dingofs/posix-results/xfstests/63164b72cecf42f0a0f7de10e26a2b9f
+    - case: generic/125
+      batch: expansion_v12
+      status: failed
+      failure_type: output_mismatch
+      reason: unprivileged ftruncate helper could not open the test file (Permission denied)
+      evidence: /home/dingofs/posix-results/xfstests/c8fbcce0560645e5bc03907b3dbfa49a
+    - case: generic/204
+      batch: expansion_v12
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/c8fbcce0560645e5bc03907b3dbfa49a
+    - case: generic/211
+      batch: expansion_v12
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/c8fbcce0560645e5bc03907b3dbfa49a
+    - case: generic/223
+      batch: expansion_v12
+      status: skipped
+      failure_type: unsupported_mkfs_geometry
+      reason: cannot mkfs fuse with geometry
+      evidence: /home/dingofs/posix-results/xfstests/c8fbcce0560645e5bc03907b3dbfa49a
+    - case: generic/226
+      batch: expansion_v12
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/c8fbcce0560645e5bc03907b3dbfa49a
+    - case: generic/241
+      batch: expansion_v12
+      status: skipped
+      failure_type: missing_test_program
+      reason: dbench not found
+      evidence: /home/dingofs/posix-results/xfstests/c8fbcce0560645e5bc03907b3dbfa49a
+    - case: generic/256
+      batch: expansion_v12
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/c8fbcce0560645e5bc03907b3dbfa49a
+    - case: generic/371
+      batch: expansion_v12
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/c8fbcce0560645e5bc03907b3dbfa49a
+    - case: generic/492
+      batch: expansion_v12
+      status: skipped
+      failure_type: unsupported_filesystem_label
+      reason: xfs_io label command failed on the FUSE filesystem
+      evidence: /home/dingofs/posix-results/xfstests/c8fbcce0560645e5bc03907b3dbfa49a
+    - case: generic/213
+      batch: expansion_v11
+      status: failed
+      failure_type: output_mismatch
+      reason: xfs_io rejected the computed huge fallocate length as non-numeric
+      evidence: /home/dingofs/posix-results/xfstests/6878c0f702124f86ab817adcaacbb5c3
+    - case: generic/258
+      batch: expansion_v11
+      status: failed
+      failure_type: output_mismatch
+      reason: negative pre-epoch timestamp wrapped to a positive value
+      evidence: /home/dingofs/posix-results/xfstests/6878c0f702124f86ab817adcaacbb5c3
+    - case: generic/416
+      batch: expansion_v11
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/6878c0f702124f86ab817adcaacbb5c3
+    - case: generic/531
+      batch: expansion_v11
+      status: skipped
+      failure_type: unsupported_otmpfile
+      reason: O_TMPFILE is not supported
+      evidence: /home/dingofs/posix-results/xfstests/6878c0f702124f86ab817adcaacbb5c3
+    - case: generic/553
+      batch: expansion_v11
+      status: skipped
+      failure_type: unsupported_inode_flag
+      reason: xfs_io chattr +i failed on the FUSE filesystem
+      evidence: /home/dingofs/posix-results/xfstests/6878c0f702124f86ab817adcaacbb5c3
+    - case: generic/611
+      batch: expansion_v10
+      status: failed
+      failure_type: output_mismatch
+      reason: one-byte user xattr lookup returned No such attribute
+      evidence: /home/dingofs/posix-results/xfstests/b4a74697cc8843c9abb838562d667632
+    - case: generic/680
+      batch: expansion_v10
+      status: failed
+      failure_type: output_mismatch
+      reason: unprivileged Dirty Pipe check could not open the test file
+      evidence: /home/dingofs/posix-results/xfstests/b4a74697cc8843c9abb838562d667632
+    - case: generic/597
+      batch: expansion_v10
+      status: skipped
+      failure_type: missing_test_group
+      reason: fsgqa2 group is not defined
+      evidence: /home/dingofs/posix-results/xfstests/b4a74697cc8843c9abb838562d667632
+    - case: generic/598
+      batch: expansion_v10
+      status: skipped
+      failure_type: missing_test_group
+      reason: fsgqa2 group is not defined
+      evidence: /home/dingofs/posix-results/xfstests/b4a74697cc8843c9abb838562d667632
+    - case: generic/614
+      batch: expansion_v10
+      status: skipped
+      failure_type: unsupported_delalloc
+      reason: test requires delayed allocation buffered writes
+      evidence: /home/dingofs/posix-results/xfstests/b4a74697cc8843c9abb838562d667632
+    - case: generic/616
+      batch: expansion_v10
+      status: skipped
+      failure_type: unsupported_io_uring
+      reason: kernel does not support IO_URING
+      evidence: /home/dingofs/posix-results/xfstests/b4a74697cc8843c9abb838562d667632
+    - case: generic/617
+      batch: expansion_v10
+      status: skipped
+      failure_type: unsupported_io_uring
+      reason: kernel does not support IO_URING
+      evidence: /home/dingofs/posix-results/xfstests/b4a74697cc8843c9abb838562d667632
+    - case: generic/619
+      batch: expansion_v10
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/b4a74697cc8843c9abb838562d667632
+    - case: generic/678
+      batch: expansion_v10
+      status: skipped
+      failure_type: unsupported_io_uring
+      reason: kernel does not support IO_URING
+      evidence: /home/dingofs/posix-results/xfstests/b4a74697cc8843c9abb838562d667632
+    - case: generic/451
+      batch: expansion_v9
+      status: failed
+      failure_type: isolation_recovery_failure
+      reason: test passed but left an unmounted xftest client that blocked automatic remount
+      evidence: /home/dingofs/posix-results/xfstests/44759e014d1d4fcd9466786df19e51f5
+    - case: generic/453
+      batch: expansion_v9
+      status: skipped
+      failure_type: unsupported_filename_bytes
+      reason: fuse does not allow unrestricted byte streams for names
+      evidence: /home/dingofs/posix-results/xfstests/bfbaf3a775854f85b72ff334b6abf5fe
+    - case: generic/454
+      batch: expansion_v9
+      status: skipped
+      failure_type: unsupported_filename_bytes
+      reason: fuse does not allow unrestricted byte streams for names
+      evidence: /home/dingofs/posix-results/xfstests/bfbaf3a775854f85b72ff334b6abf5fe
+    - case: generic/525
+      batch: expansion_v9
+      status: skipped
+      failure_type: unsupported_huge_file_size
+      reason: filesystem does not support the required huge file size
+      evidence: /home/dingofs/posix-results/xfstests/bfbaf3a775854f85b72ff334b6abf5fe
+    - case: generic/528
+      batch: expansion_v9
+      status: skipped
+      failure_type: unsupported_creation_time
+      reason: inode creation time is not supported by this filesystem
+      evidence: /home/dingofs/posix-results/xfstests/bfbaf3a775854f85b72ff334b6abf5fe
+    - case: generic/538
+      batch: expansion_v9
+      status: skipped
+      failure_type: unsupported_direct_io_alignment
+      reason: device logical block size must be smaller than filesystem block size
+      evidence: /home/dingofs/posix-results/xfstests/bfbaf3a775854f85b72ff334b6abf5fe
+    - case: generic/363
+      batch: expansion_v8
+      status: failed
+      failure_type: timeout
+      reason: interrupted after the configured 900 second timeout
+      evidence: /home/dingofs/posix-results/xfstests/67087e134d654a2cb512b840f902af6d
+    - case: generic/394
+      batch: expansion_v8
+      status: failed
+      failure_type: core_dump
+      reason: file size resource limit test dumped core
+      evidence: /home/dingofs/posix-results/xfstests/67087e134d654a2cb512b840f902af6d
+    - case: generic/404
+      batch: expansion_v8
+      status: skipped
+      failure_type: unsupported_insert_range
+      reason: xfs_io finsert failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/67087e134d654a2cb512b840f902af6d
+    - case: generic/434
+      batch: expansion_v8
+      status: failed
+      failure_type: output_mismatch
+      reason: copy_range to a device returned Permission denied instead of Invalid argument
+      evidence: /home/dingofs/posix-results/xfstests/67087e134d654a2cb512b840f902af6d
+    - case: generic/450
+      batch: expansion_v8
+      status: skipped
+      failure_type: unsupported_direct_io_alignment
+      reason: direct I/O sector size did not satisfy the test block-size prerequisite
+      evidence: /home/dingofs/posix-results/xfstests/67087e134d654a2cb512b840f902af6d
+    - case: generic/269
+      batch: expansion_v7
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/99b8773c7bd64b6b982aa1282241939e
+    - case: generic/273
+      batch: expansion_v7
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/99b8773c7bd64b6b982aa1282241939e
+    - case: generic/274
+      batch: expansion_v7
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/99b8773c7bd64b6b982aa1282241939e
+    - case: generic/275
+      batch: expansion_v7
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/99b8773c7bd64b6b982aa1282241939e
+    - case: generic/277
+      batch: expansion_v7
+      status: skipped
+      failure_type: unsupported_chattr
+      reason: file system does not support chattr +A
+      evidence: /home/dingofs/posix-results/xfstests/99b8773c7bd64b6b982aa1282241939e
+    - case: generic/312
+      batch: expansion_v7
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/99b8773c7bd64b6b982aa1282241939e
+    - case: generic/320
+      batch: expansion_v7
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/99b8773c7bd64b6b982aa1282241939e
+    - case: generic/339
+      batch: expansion_v7
+      status: failed
+      failure_type: timeout
+      reason: interrupted after the configured 600 second timeout
+      evidence: /home/dingofs/posix-results/xfstests/5fa66b7d02464a1a89440a440b0bd6af
+    - case: generic/355
+      batch: expansion_v7
+      status: failed
+      failure_type: output_mismatch
+      reason: direct write permission checks returned Permission denied and did not clear suid/sgid bits as expected
+      evidence: /home/dingofs/posix-results/xfstests/5fa66b7d02464a1a89440a440b0bd6af
+    - case: generic/074
+      batch: expansion_v6
+      status: failed
+      failure_type: timeout
+      reason: interrupted after the configured 600 second timeout
+      evidence: /home/dingofs/posix-results/xfstests/ce9c80c93fec46beb0a5ddf0d7881e69
+    - case: generic/078
+      batch: expansion_v6
+      status: failed
+      failure_type: output_mismatch
+      reason: renameat2 whiteout results used none/regu instead of char/regu
+      evidence: /home/dingofs/posix-results/xfstests/ce9c80c93fec46beb0a5ddf0d7881e69
+    - case: generic/093
+      batch: expansion_v6
+      status: failed
+      failure_type: output_mismatch
+      reason: open file descriptor permission test returned Permission denied
+      evidence: /home/dingofs/posix-results/xfstests/ce9c80c93fec46beb0a5ddf0d7881e69
+    - case: generic/096
+      batch: expansion_v6
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/ce9c80c93fec46beb0a5ddf0d7881e69
+    - case: generic/102
+      batch: expansion_v6
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/ce9c80c93fec46beb0a5ddf0d7881e69
+    - case: generic/120
+      batch: expansion_v6
+      status: failed
+      failure_type: output_mismatch
+      reason: file access time changed despite the noatime scratch mount option
+      evidence: /home/dingofs/posix-results/xfstests/ce9c80c93fec46beb0a5ddf0d7881e69
+    - case: generic/184
+      batch: expansion_v6
+      status: failed
+      failure_type: output_mismatch
+      reason: creating the null special file returned Permission denied
+      evidence: /home/dingofs/posix-results/xfstests/ce9c80c93fec46beb0a5ddf0d7881e69
+    - case: generic/009
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/012
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/016
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/017
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/021
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/022
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/031
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_collapse_range
+      reason: xfs_io fcollapse failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/032
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/038
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fitrim
+      reason: FITRIM not supported on the scratch FUSE mount
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/058
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/060
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/061
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/063
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/064
+      batch: expansion_v5
+      status: skipped
+      failure_type: unsupported_fiemap
+      reason: xfs_io fiemap failed on FUSE
+      evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+    - case: generic/006
+      batch: expansion_v2
+      status: failed
+      failure_type: timeout
+      reason: interrupted after the configured 300 second timeout
+      evidence: /home/dingofs/posix-results/xfstests/abaa57277b0c49cfb000d47e92fe7005
+    - case: generic/129
+      batch: expansion_v2
+      status: skipped
+      failure_type: unsupported_sparse_file
+      reason: Sparse files are not supported or do not work as expected
+      evidence: /home/dingofs/posix-results/xfstests/abaa57277b0c49cfb000d47e92fe7005
+    - case: generic/193
+      batch: expansion_v2
+      status: failed
+      failure_type: output_mismatch
+      reason: permission checks returned Permission denied instead of Operation not permitted
+      evidence: /home/dingofs/posix-results/xfstests/abaa57277b0c49cfb000d47e92fe7005
+    - case: generic/314
+      batch: expansion_v2
+      status: failed
+      failure_type: output_mismatch
+      reason: SGID subdirectory creation returned Permission denied
+      evidence: /home/dingofs/posix-results/xfstests/abaa57277b0c49cfb000d47e92fe7005
+    - case: generic/103
+      batch: expansion_v3
+      status: failed
+      failure_type: output_mismatch
+      reason: "unexpected output: fallocate: File too large"
+      evidence: /home/dingofs/posix-results/xfstests/c475fc36a7d04f658666dafc0590ca12
+    - case: generic/127
+      batch: expansion_v4
+      status: failed
+      failure_type: timeout
+      reason: interrupted after the configured 900 second timeout
+      evidence: /home/dingofs/posix-results/xfstests/43102b02901746aeaf4a09f62ab1b3df
+    - case: generic/438
+      batch: expansion_v4
+      status: failed
+      failure_type: timeout
+      reason: interrupted after the configured 600 second timeout
+      evidence: /home/dingofs/posix-results/xfstests/43102b02901746aeaf4a09f62ab1b3df
+    - case: generic/511
+      batch: expansion_v4
+      status: skipped
+      failure_type: unsupported_test_helper
+      reason: Filesystem fuse not supported in _scratch_mkfs_sized
+      evidence: /home/dingofs/posix-results/xfstests/43102b02901746aeaf4a09f62ab1b3df
+
+  qualification_results:
+    - batch: expansion_v2
+      status: passed
+      cases: 12
+      repetitions: 3
+      executions: 36
+      evidence: /home/dingofs/posix-results/xfstests/c6430f6d22ce4c469c339a4efef02ee5
+    - batch: expansion_v3
+      status: passed
+      cases: 15
+      repetitions: 3
+      executions: 45
+      evidence: /home/dingofs/posix-results/xfstests/a8a4d6efac2c415d92d325a06091bb42
+    - batch: expansion_v4
+      status: passed
+      cases: 13
+      repetitions: 3
+      executions: 39
+      evidence: /home/dingofs/posix-results/xfstests/4d57f364a23c4adc833f39a513116a13
+    - batch: expansion_v5
+      status: passed
+      cases: 2
+      repetitions: 3
+      executions: 6
+      evidence: /home/dingofs/posix-results/xfstests/54896084ed5e42c1a7da269100358110
+    - batch: expansion_v6
+      status: partially_passed
+      cases: 9
+      qualified: 8
+      repetitions: 3
+      executions: 27
+      failed_cases: [generic/192]
+      evidence: /home/dingofs/posix-results/xfstests/1b40466eeac0493a8e417ae097a46785
+    - batch: expansion_v7
+      status: passed
+      cases: 7
+      repetitions: 3
+      executions: 21
+      evidence: /home/dingofs/posix-results/xfstests/833e9617e35046aeb0e9e4275f76dd60
+      additional_evidence:
+        - /home/dingofs/posix-results/xfstests/4d630affc94e417ab7918691d6dd4f25
+        - /home/dingofs/posix-results/xfstests/206506b336a8484587a5fbaa877bbe24
+        - /home/dingofs/posix-results/xfstests/4ee584cc89cc41ec8a565b3a214fcead
+    - batch: expansion_v8
+      status: passed
+      cases: 11
+      repetitions: 3
+      executions: 33
+      evidence: /home/dingofs/posix-results/xfstests/847956197e974465a6c731d04e391775
+    - batch: expansion_v9
+      status: passed
+      cases: 10
+      repetitions: 3
+      executions: 30
+      evidence: /home/dingofs/posix-results/xfstests/22608fd9e6f5460da33c4a11dfd5f159
+    - batch: expansion_v10
+      status: passed
+      cases: 7
+      repetitions: 3
+      executions: 21
+      evidence: /home/dingofs/posix-results/xfstests/d7d5f870d6dc445b8df94409c553185a
+    - batch: expansion_v11
+      status: passed
+      cases: 11
+      repetitions: 3
+      executions: 33
+      evidence: /home/dingofs/posix-results/xfstests/9f009de577a549e08bff19adcb5dd861
+    - batch: expansion_v12
+      status: passed
+      cases: 7
+      repetitions: 3
+      executions: 21
+      evidence: /home/dingofs/posix-results/xfstests/fa25c40c911e401f9c9a841d8e0acb39
+    - batch: expansion_v13
+      status: passed
+      cases: 8
+      repetitions: 3
+      executions: 24
+      evidence: /home/dingofs/posix-results/xfstests/39744ac60cc746c4b5bd70445ab64e30
+    - batch: expansion_v14
+      status: passed
+      cases: 8
+      repetitions: 3
+      executions: 24
+      evidence: /home/dingofs/posix-results/xfstests/652bdb7dacd640349df7be1bab0c9219
+    - batch: expansion_v15
+      status: passed
+      cases: 4
+      repetitions: 3
+      executions: 12
+      evidence: /home/dingofs/posix-results/xfstests/09bcff3fe73b445d98ab4450f69881e2
+    - batch: expansion_v16
+      status: passed
+      cases: 4
+      repetitions: 3
+      executions: 12
+      evidence: /home/dingofs/posix-results/xfstests/75fcab56e40d4a958bd48f3e725ce4dc
+    - batch: regression_candidates_20260827
+      status: failed
+      cases: 2
+      repetitions: 3
+      executions: 6
+      failed_cases: [generic/007, generic/471]
+      case_results:
+        - case: generic/007
+          runs: [passed, timeout, timeout]
+        - case: generic/471
+          runs: [passed, timeout, passed]
+      evidence: /home/dingofs/posix-results/xfstests/87991ca2b82d4ca182c8ba5bfba11ead
+
+  # 已完成扩展批次的归档，不参与运行时 profile 选择。
+  expansion_history:
+    - batch: expansion_v2
+      candidates: 16
+      qualified: 12
+      qualified_cases: [generic/020, generic/030, generic/080, generic/097, generic/123, generic/215, generic/221, generic/257, generic/285, generic/313, generic/337, generic/346]
+      not_promoted_cases: [generic/006, generic/129, generic/193, generic/314]
+      probe_evidence: /home/dingofs/posix-results/xfstests/abaa57277b0c49cfb000d47e92fe7005
+      qualification_evidence: /home/dingofs/posix-results/xfstests/c6430f6d22ce4c469c339a4efef02ee5
+    - batch: expansion_v3
+      candidates: 16
+      qualified: 15
+      qualified_cases: [generic/008, generic/011, generic/033, generic/070, generic/071, generic/086, generic/088, generic/091, generic/095, generic/112, generic/128, generic/135, generic/141, generic/198, generic/214]
+      not_promoted_cases: [generic/103]
+      probe_evidence: /home/dingofs/posix-results/xfstests/c475fc36a7d04f658666dafc0590ca12
+      qualification_evidence: /home/dingofs/posix-results/xfstests/a8a4d6efac2c415d92d325a06091bb42
+    - batch: expansion_v4
+      candidates: 16
+      qualified: 13
+      qualified_cases: [generic/246, generic/247, generic/248, generic/340, generic/344, generic/345, generic/446, generic/469, generic/638, generic/647, generic/708, generic/729, generic/758]
+      not_promoted_cases: [generic/127, generic/438, generic/511]
+      probe_evidence: /home/dingofs/posix-results/xfstests/43102b02901746aeaf4a09f62ab1b3df
+      qualification_evidence: /home/dingofs/posix-results/xfstests/4d57f364a23c4adc833f39a513116a13
+    - batch: expansion_v5
+      candidates: 16
+      qualified: 2
+      qualified_cases: [generic/013, generic/036]
+      not_promoted_cases: [generic/009, generic/012, generic/016, generic/017, generic/021, generic/022, generic/031, generic/032, generic/038, generic/058, generic/060, generic/061, generic/063, generic/064]
+      probe_evidence: /home/dingofs/posix-results/xfstests/055ed7ab0e734fc787a5b0842f6354e9
+      qualification_evidence: /home/dingofs/posix-results/xfstests/54896084ed5e42c1a7da269100358110
+    - batch: expansion_v6
+      candidates: 16
+      qualified: 8
+      qualified_cases: [generic/100, generic/113, generic/132, generic/133, generic/207, generic/208, generic/209, generic/210]
+      not_promoted_cases: [generic/074, generic/078, generic/093, generic/096, generic/102, generic/120, generic/184, generic/192]
+      probe_evidence: /home/dingofs/posix-results/xfstests/ce9c80c93fec46beb0a5ddf0d7881e69
+      qualification_evidence: /home/dingofs/posix-results/xfstests/1b40466eeac0493a8e417ae097a46785
+    - batch: expansion_v7
+      candidates: 16
+      qualified: 7
+      qualified_cases: [generic/263, generic/294, generic/306, generic/308, generic/309, generic/315, generic/323]
+      not_promoted_cases: [generic/269, generic/273, generic/274, generic/275, generic/277, generic/312, generic/320, generic/339, generic/355]
+      probe_evidence: /home/dingofs/posix-results/xfstests/99b8773c7bd64b6b982aa1282241939e
+      probe_additional_evidence: /home/dingofs/posix-results/xfstests/5fa66b7d02464a1a89440a440b0bd6af
+      qualification_evidence: /home/dingofs/posix-results/xfstests/833e9617e35046aeb0e9e4275f76dd60
+      qualification_additional_evidence:
+        - /home/dingofs/posix-results/xfstests/4d630affc94e417ab7918691d6dd4f25
+        - /home/dingofs/posix-results/xfstests/206506b336a8484587a5fbaa877bbe24
+        - /home/dingofs/posix-results/xfstests/4ee584cc89cc41ec8a565b3a214fcead
+    - batch: expansion_v8
+      candidates: 16
+      qualified: 11
+      qualified_cases: [generic/364, generic/377, generic/378, generic/391, generic/420, generic/423, generic/430, generic/431, generic/432, generic/433, generic/443]
+      not_promoted_cases: [generic/363, generic/394, generic/404, generic/434, generic/450]
+      probe_evidence: /home/dingofs/posix-results/xfstests/67087e134d654a2cb512b840f902af6d
+      qualification_evidence: /home/dingofs/posix-results/xfstests/847956197e974465a6c731d04e391775
+    - batch: expansion_v9
+      candidates: 16
+      qualified: 10
+      qualified_cases: [generic/460, generic/490, generic/523, generic/524, generic/532, generic/533, generic/539, generic/565, generic/567, generic/568]
+      not_promoted_cases: [generic/451, generic/453, generic/454, generic/525, generic/528, generic/538]
+      probe_evidence:
+        - /home/dingofs/posix-results/xfstests/44759e014d1d4fcd9466786df19e51f5
+        - /home/dingofs/posix-results/xfstests/bfbaf3a775854f85b72ff334b6abf5fe
+      qualification_evidence: /home/dingofs/posix-results/xfstests/22608fd9e6f5460da33c4a11dfd5f159
+    - batch: expansion_v10
+      candidates: 16
+      qualified: 7
+      qualified_cases: [generic/551, generic/591, generic/609, generic/610, generic/615, generic/618, generic/639]
+      not_promoted_cases: [generic/597, generic/598, generic/611, generic/614, generic/616, generic/617, generic/619, generic/678, generic/680]
+      probe_evidence: /home/dingofs/posix-results/xfstests/b4a74697cc8843c9abb838562d667632
+      qualification_evidence: /home/dingofs/posix-results/xfstests/d7d5f870d6dc445b8df94409c553185a
+    - batch: expansion_v11
+      candidates: 16
+      qualified: 11
+      qualified_cases: [generic/212, generic/228, generic/249, generic/393, generic/403, generic/406, generic/422, generic/439, generic/486, generic/585, generic/763]
+      not_promoted_cases: [generic/213, generic/258, generic/416, generic/531, generic/553]
+      probe_evidence: /home/dingofs/posix-results/xfstests/6878c0f702124f86ab817adcaacbb5c3
+      qualification_evidence: /home/dingofs/posix-results/xfstests/9f009de577a549e08bff19adcb5dd861
+    - batch: expansion_v12
+      candidates: 16
+      qualified: 7
+      qualified_cases: [generic/169, generic/354, generic/366, generic/401, generic/412, generic/452, generic/476]
+      not_promoted_cases: [generic/125, generic/204, generic/211, generic/223, generic/226, generic/241, generic/256, generic/371, generic/492]
+      probe_evidence: /home/dingofs/posix-results/xfstests/c8fbcce0560645e5bc03907b3dbfa49a
+      qualification_evidence: /home/dingofs/posix-results/xfstests/fa25c40c911e401f9c9a841d8e0acb39
+    - batch: expansion_v13
+      candidates: 16
+      qualified: 8
+      qualified_cases: [generic/428, generic/437, generic/632, generic/694, generic/701, generic/706, generic/728, generic/755]
+      not_promoted_cases: [generic/004, generic/010, generic/424, generic/521, generic/522, generic/633, generic/688, generic/759]
+      probe_evidence: /home/dingofs/posix-results/xfstests/63164b72cecf42f0a0f7de10e26a2b9f
+      qualification_evidence: /home/dingofs/posix-results/xfstests/39744ac60cc746c4b5bd70445ab64e30
+    - batch: expansion_v14
+      candidates: 16
+      qualified: 8
+      qualified_cases: [generic/286, generic/436, generic/445, generic/448, generic/634, generic/642, generic/696, generic/754]
+      not_promoted_cases: [generic/062, generic/402, generic/683, generic/684, generic/685, generic/686, generic/707, generic/749]
+      probe_evidence: /home/dingofs/posix-results/xfstests/34712033dbcc44388bf560abd7595029
+      qualification_evidence: /home/dingofs/posix-results/xfstests/652bdb7dacd640349df7be1bab0c9219
+    - batch: expansion_v15
+      candidates: 16
+      qualified: 4
+      qualified_cases: [generic/465, generic/545, generic/604, generic/761]
+      not_promoted_cases: [generic/003, generic/317, generic/427, generic/555, generic/644, generic/645, generic/656, generic/698, generic/700, generic/732, generic/772, generic/780]
+      probe_evidence: /home/dingofs/posix-results/xfstests/24a370fb256e43cf889c8b10513c2f7d
+      qualification_evidence: /home/dingofs/posix-results/xfstests/09bcff3fe73b445d98ab4450f69881e2
+    - batch: expansion_v16
+      candidates: 16
+      qualified: 4
+      qualified_cases: [generic/464, generic/504, generic/590, generic/650]
+      not_promoted_cases: [generic/015, generic/027, generic/083, generic/224, generic/324, generic/367, generic/485, generic/558, generic/626, generic/747, generic/748, generic/760]
+      probe_evidence: /home/dingofs/posix-results/xfstests/fd134c7290e04969890014c918a5da82
+      qualification_evidence: /home/dingofs/posix-results/xfstests/75fcab56e40d4a958bd48f3e725ce4dc
+
+  # 当前执行清单。qualified 由 regression 使用；candidate 必须由当前 profiles
+  # 明确归入待验证、已知问题、不支持或 probe 失败/跳过之一。
+  include:
+    - case: generic/001
+      timeout: 600
+      tags: [create, write, unlink, checksum]
+      qualification: qualified
+    - case: generic/002
+      timeout: 300
+      tags: [hardlink, stat]
+      qualification: qualified
+    - case: generic/005
+      timeout: 300
+      tags: [symlink, open]
+      qualification: qualified
+    - case: generic/007
+      timeout: 600
+      tags: [create, open, unlink, stat]
+      qualification: candidate
+    - case: generic/023
+      timeout: 300
+      tags: [rename, symlink]
+      qualification: qualified
+    - case: generic/028
+      timeout: 300
+      tags: [rename, getcwd]
+      qualification: qualified
+    - case: generic/029
+      timeout: 600
+      tags: [mmap, truncate, checksum]
+      qualification: qualified
+    - case: generic/037
+      timeout: 600
+      tags: [xattr, atomicity]
+      qualification: qualified
+    - case: generic/075
+      timeout: 900
+      tags: [fsx, read, write, truncate]
+      qualification: qualified
+    - case: generic/084
+      timeout: 300
+      tags: [hardlink, unlink]
+      qualification: qualified
+    - case: generic/087
+      timeout: 300
+      tags: [stat, timestamp]
+      qualification: qualified
+    - case: generic/098
+      timeout: 600
+      tags: [truncate, sparse, fsync]
+      qualification: qualified
+    - case: generic/117
+      timeout: 600
+      tags: [xattr, fsstress]
+      qualification: qualified
+    - case: generic/124
+      timeout: 600
+      tags: [fallocate, write, read, checksum]
+      qualification: qualified
+    - case: generic/126
+      timeout: 300
+      tags: [permissions, stat]
+      qualification: qualified
+    - case: generic/024
+      timeout: 300
+      tags: [renameat2, noreplace, symlink]
+      qualification: qualified
+    - case: generic/025
+      timeout: 300
+      tags: [renameat2, exchange, symlink, known_issue]
+      qualification: candidate
+    - case: generic/035
+      timeout: 300
+      tags: [rename, overwrite, file, directory, known_issue]
+      qualification: candidate
+    - case: generic/089
+      timeout: 300
+      tags: [rename, hardlink, metadata, known_issue]
+      qualification: candidate
+    - case: generic/109
+      timeout: 600
+      tags: [rename, directory, symlink, scale]
+      qualification: qualified
+    - case: generic/236
+      timeout: 300
+      tags: [hardlink, ctime, metadata]
+      qualification: qualified
+    - case: generic/245
+      timeout: 300
+      tags: [rename, directory, nonempty, errno]
+      qualification: qualified
+    - case: generic/310
+      timeout: 600
+      tags: [readdir, concurrent, seekdir]
+      qualification: qualified
+    - case: generic/360
+      timeout: 300
+      tags: [symlink, long_path, readlink]
+      qualification: qualified
+    - case: generic/471
+      timeout: 300
+      tags: [readdir, rewinddir, directory_mutation]
+      qualification: candidate
+    - case: generic/488
+      timeout: 600
+      tags: [open, unlink, file_descriptor, scale, unsupported_fuse]
+      qualification: candidate
+    - case: generic/637
+      timeout: 300
+      tags: [readdir, open_directory, directory_mutation]
+      qualification: qualified
+    - case: generic/676
+      timeout: 300
+      tags: [readdir, seekdir, directory_offset, slow, known_issue]
+      qualification: candidate
+    - case: generic/736
+      timeout: 1200
+      tags: [readdir, rename, concurrent, directory, slow, known_issue]
+      qualification: candidate
+    - case: generic/006
+      timeout: 300
+      tags: [directory, permissions, filename]
+      qualification: candidate
+    - case: generic/020
+      timeout: 600
+      tags: [xattr, metadata, limits]
+      qualification: qualified
+    - case: generic/030
+      timeout: 300
+      tags: [mmap, truncate, write, data_integrity]
+      qualification: qualified
+    - case: generic/080
+      timeout: 300
+      tags: [mmap, write, timestamp]
+      qualification: qualified
+    - case: generic/097
+      timeout: 300
+      tags: [xattr, metadata, lifecycle]
+      qualification: qualified
+    - case: generic/123
+      timeout: 300
+      tags: [permissions, access, user]
+      qualification: qualified
+    - case: generic/129
+      timeout: 300
+      tags: [sparse, write, read, data_integrity]
+      qualification: candidate
+    - case: generic/193
+      timeout: 600
+      tags: [permissions, setattr, uid, gid, timestamp]
+      qualification: candidate
+    - case: generic/215
+      timeout: 300
+      tags: [mmap, write, timestamp]
+      qualification: qualified
+    - case: generic/221
+      timeout: 300
+      tags: [futimens, ctime, timestamp]
+      qualification: qualified
+    - case: generic/257
+      timeout: 300
+      tags: [readdir, seekdir, directory_offset]
+      qualification: qualified
+    - case: generic/285
+      timeout: 300
+      tags: [seek_data, seek_hole, sparse]
+      qualification: qualified
+    - case: generic/313
+      timeout: 300
+      tags: [truncate, ftruncate, timestamp]
+      qualification: qualified
+    - case: generic/314
+      timeout: 300
+      tags: [permissions, sgid, directory, inheritance]
+      qualification: candidate
+    - case: generic/337
+      timeout: 300
+      tags: [xattr, listxattr, metadata]
+      qualification: qualified
+    - case: generic/346
+      timeout: 600
+      tags: [mmap, write, concurrency, data_integrity]
+      qualification: qualified
+    - case: generic/008
+      timeout: 300
+      tags: [fallocate, zero_range, data_integrity]
+      qualification: qualified
+    - case: generic/011
+      timeout: 600
+      tags: [directory, create, unlink, stress]
+      qualification: qualified
+    - case: generic/033
+      timeout: 600
+      tags: [fallocate, delayed_allocation, extent]
+      qualification: qualified
+    - case: generic/070
+      timeout: 600
+      tags: [xattr, fsstress, metadata]
+      qualification: qualified
+    - case: generic/071
+      timeout: 300
+      tags: [fallocate, remount, data_integrity]
+      qualification: qualified
+    - case: generic/086
+      timeout: 300
+      tags: [fallocate, write, data_integrity]
+      qualification: qualified
+    - case: generic/088
+      timeout: 300
+      tags: [permissions, capability, access]
+      qualification: qualified
+    - case: generic/091
+      timeout: 900
+      tags: [fsx, direct_io, concurrency, data_integrity]
+      qualification: qualified
+    - case: generic/095
+      timeout: 900
+      tags: [aio, mmap, splice, concurrency, data_integrity]
+      qualification: qualified
+    - case: generic/103
+      timeout: 600
+      tags: [xattr, enospc, lifecycle]
+      qualification: candidate
+    - case: generic/112
+      timeout: 900
+      tags: [fsx, aio, read, write, truncate]
+      qualification: qualified
+    - case: generic/128
+      timeout: 300
+      tags: [permissions, nosuid, mount]
+      qualification: qualified
+    - case: generic/135
+      timeout: 600
+      tags: [direct_io, concurrency, write, data_integrity]
+      qualification: qualified
+    - case: generic/141
+      timeout: 300
+      tags: [mmap, read, data_integrity]
+      qualification: qualified
+    - case: generic/198
+      timeout: 600
+      tags: [aio, direct_io, sparse, data_integrity]
+      qualification: qualified
+    - case: generic/214
+      timeout: 600
+      tags: [fallocate, direct_io, unwritten_extent, data_integrity]
+      qualification: qualified
+    - case: generic/127
+      timeout: 900
+      tags: [fsx, mmap, read, write, truncate]
+      qualification: candidate
+    - case: generic/246
+      timeout: 300
+      tags: [mmap, failed_write, truncate, data_integrity]
+      qualification: qualified
+    - case: generic/247
+      timeout: 900
+      tags: [direct_io, mmap, concurrency, data_integrity]
+      qualification: qualified
+    - case: generic/248
+      timeout: 300
+      tags: [pwrite, mmap, page_boundary, data_integrity]
+      qualification: qualified
+    - case: generic/340
+      timeout: 600
+      tags: [mmap, concurrency, hole, write]
+      qualification: qualified
+    - case: generic/344
+      timeout: 600
+      tags: [mmap, buffered_io, concurrency, prefault]
+      qualification: qualified
+    - case: generic/345
+      timeout: 600
+      tags: [mmap, concurrency, process, prefault]
+      qualification: qualified
+    - case: generic/438
+      timeout: 600
+      tags: [mmap, fallocate, extend, data_integrity]
+      qualification: candidate
+    - case: generic/446
+      timeout: 600
+      tags: [direct_io, mmap, punch_hole, concurrency]
+      qualification: qualified
+    - case: generic/469
+      timeout: 600
+      tags: [mmap, truncate, zero_range, eof, data_integrity]
+      qualification: qualified
+    - case: generic/511
+      timeout: 600
+      tags: [fsx, mmap, zero_range, eof, data_integrity]
+      qualification: candidate
+    - case: generic/638
+      timeout: 300
+      tags: [mmap, writev, overlapping_io, fuse, data_integrity]
+      qualification: qualified
+    - case: generic/647
+      timeout: 600
+      tags: [mmap, direct_io, page_fault, concurrency]
+      qualification: qualified
+    - case: generic/708
+      timeout: 600
+      tags: [direct_io, mmap, page_fault, partial_write]
+      qualification: qualified
+    - case: generic/729
+      timeout: 600
+      tags: [mmap, direct_io, page_fault, self_write]
+      qualification: qualified
+    - case: generic/758
+      timeout: 600
+      tags: [mmap, zero_range, page_boundary, data_integrity]
+      qualification: qualified
+    - case: generic/009
+      timeout: 600
+      tags: [fallocate, zero_range, fiemap, data_integrity]
+      qualification: candidate
+    - case: generic/012
+      timeout: 600
+      tags: [fallocate, collapse_range, punch_hole, fiemap]
+      qualification: candidate
+    - case: generic/013
+      timeout: 300
+      tags: [ioctl, error_injection, metadata]
+      qualification: qualified
+    - case: generic/016
+      timeout: 600
+      tags: [fallocate, collapse_range, delayed_allocation, fiemap]
+      qualification: candidate
+    - case: generic/017
+      timeout: 600
+      tags: [fallocate, collapse_range, extent, fiemap]
+      qualification: candidate
+    - case: generic/021
+      timeout: 600
+      tags: [fallocate, collapse_range, punch_hole, fiemap]
+      qualification: candidate
+    - case: generic/022
+      timeout: 600
+      tags: [fallocate, collapse_range, delayed_allocation, fiemap]
+      qualification: candidate
+    - case: generic/031
+      timeout: 600
+      tags: [fallocate, collapse_range, unaligned_write, data_integrity]
+      qualification: candidate
+    - case: generic/032
+      timeout: 600
+      tags: [fallocate, fiemap, extent, data_integrity]
+      qualification: candidate
+    - case: generic/036
+      timeout: 900
+      tags: [aio, direct_io, fcntl, concurrency]
+      qualification: qualified
+    - case: generic/038
+      timeout: 600
+      tags: [fallocate, stress, trim, extent]
+      qualification: candidate
+    - case: generic/058
+      timeout: 600
+      tags: [fallocate, insert_range, punch_hole, fiemap]
+      qualification: candidate
+    - case: generic/060
+      timeout: 600
+      tags: [fallocate, insert_range, delayed_allocation, fiemap]
+      qualification: candidate
+    - case: generic/061
+      timeout: 600
+      tags: [fallocate, insert_range, multi_range, fiemap]
+      qualification: candidate
+    - case: generic/063
+      timeout: 600
+      tags: [fallocate, insert_range, delayed_allocation, fiemap]
+      qualification: candidate
+    - case: generic/064
+      timeout: 600
+      tags: [fallocate, insert_range, collapse_range, extent]
+      qualification: candidate
+    - case: generic/074
+      timeout: 600
+      tags: [mmap, read, write, data_integrity]
+      qualification: candidate
+    - case: generic/078
+      timeout: 300
+      tags: [renameat2, whiteout, symlink]
+      qualification: candidate
+    - case: generic/093
+      timeout: 300
+      tags: [permissions, capability, write]
+      qualification: candidate
+    - case: generic/096
+      timeout: 600
+      tags: [fallocate, zero_range, data_integrity]
+      qualification: candidate
+    - case: generic/100
+      # Full regression c9130e36caa949caac79a8de6774b763 hit one
+      # 300s timeout; immediate isolated replay passed in 75s.
+      timeout: 600
+      tags: [directory, tar, metadata]
+      qualification: qualified
+    - case: generic/102
+      timeout: 600
+      tags: [read, write, scratch]
+      qualification: candidate
+    - case: generic/113
+      timeout: 600
+      tags: [aio, direct_io, read, write]
+      qualification: qualified
+    - case: generic/120
+      timeout: 300
+      tags: [atime, noatime, mount]
+      qualification: candidate
+    - case: generic/132
+      timeout: 600
+      tags: [pattern, read, write, data_integrity]
+      qualification: qualified
+    - case: generic/133
+      timeout: 600
+      tags: [direct_io, read, write, data_integrity]
+      qualification: qualified
+    - case: generic/184
+      timeout: 300
+      tags: [mknod, metadata, special_file]
+      qualification: candidate
+    - case: generic/192
+      timeout: 300
+      tags: [atime, timestamp, read]
+      qualification: candidate
+    - case: generic/207
+      timeout: 600
+      tags: [aio, direct_io, extend, stat]
+      qualification: qualified
+    - case: generic/208
+      timeout: 600
+      tags: [aio, direct_io, invalidate, data_integrity]
+      qualification: qualified
+    - case: generic/209
+      timeout: 600
+      tags: [aio, direct_io, readahead, data_integrity]
+      qualification: qualified
+    - case: generic/210
+      timeout: 600
+      tags: [aio, direct_io, eof, data_integrity]
+      qualification: qualified
+    - case: generic/263
+      timeout: 600
+      tags: [direct_io, read, write, data_integrity]
+      qualification: qualified
+    - case: generic/269
+      timeout: 600
+      tags: [scratch, metadata, data_integrity]
+      qualification: candidate
+    - case: generic/273
+      timeout: 600
+      tags: [scratch, read, write, data_integrity]
+      qualification: candidate
+    - case: generic/274
+      timeout: 600
+      tags: [fallocate, keep_size, scratch]
+      qualification: candidate
+    - case: generic/275
+      timeout: 600
+      tags: [scratch, write, data_integrity]
+      qualification: candidate
+    - case: generic/277
+      timeout: 300
+      tags: [ctime, chattr, persistence]
+      qualification: candidate
+    - case: generic/294
+      timeout: 300
+      tags: [readonly, create, symlink, mknod]
+      qualification: qualified
+    - case: generic/306
+      timeout: 300
+      tags: [readonly, device, symlink, mknod]
+      qualification: qualified
+    - case: generic/308
+      timeout: 300
+      tags: [metadata, regression]
+      qualification: qualified
+    - case: generic/309
+      timeout: 300
+      tags: [rename, directory, timestamp]
+      qualification: qualified
+    - case: generic/312
+      timeout: 600
+      tags: [fallocate, scratch, data_integrity]
+      qualification: candidate
+    - case: generic/315
+      timeout: 600
+      tags: [fallocate, keep_size, enospc]
+      qualification: qualified
+    - case: generic/320
+      timeout: 600
+      tags: [scratch, metadata, regression]
+      qualification: candidate
+    - case: generic/323
+      timeout: 600
+      tags: [aio, lifecycle, concurrency]
+      qualification: qualified
+    - case: generic/339
+      timeout: 600
+      tags: [directory, hash, collision]
+      qualification: candidate
+    - case: generic/355
+      timeout: 300
+      tags: [direct_io, permissions, suid, sgid]
+      qualification: candidate
+    - case: generic/363
+      timeout: 900
+      tags: [fsx, eof, truncate, data_integrity]
+      qualification: candidate
+    - case: generic/364
+      timeout: 600
+      tags: [direct_io, fsync, threads, shared_fd]
+      qualification: qualified
+    - case: generic/377
+      timeout: 300
+      tags: [xattr, listxattr, metadata]
+      qualification: qualified
+    - case: generic/378
+      timeout: 300
+      tags: [hardlink, permissions, metadata]
+      qualification: qualified
+    - case: generic/391
+      timeout: 600
+      tags: [direct_io, threads, prealloc, data_integrity]
+      qualification: qualified
+    - case: generic/394
+      timeout: 300
+      tags: [truncate, rlimit, file_size]
+      qualification: candidate
+    - case: generic/404
+      timeout: 600
+      tags: [fallocate, insert_range, data_integrity]
+      qualification: candidate
+    - case: generic/420
+      timeout: 300
+      tags: [fallocate, punch_hole, file_size]
+      qualification: qualified
+    - case: generic/423
+      timeout: 300
+      tags: [statx, metadata, symlink, mknod]
+      qualification: qualified
+    - case: generic/430
+      timeout: 300
+      tags: [copy_file_range, data_integrity]
+      qualification: qualified
+    - case: generic/431
+      timeout: 300
+      tags: [copy_file_range, small_io, data_integrity]
+      qualification: qualified
+    - case: generic/432
+      timeout: 300
+      tags: [copy_file_range, overlap, data_integrity]
+      qualification: qualified
+    - case: generic/433
+      timeout: 300
+      tags: [copy_file_range, overlap, small_io]
+      qualification: qualified
+    - case: generic/434
+      timeout: 300
+      tags: [copy_file_range, error_handling, mknod]
+      qualification: candidate
+    - case: generic/443
+      timeout: 300
+      tags: [writev, page_fault, data_integrity]
+      qualification: qualified
+    - case: generic/450
+      timeout: 300
+      tags: [direct_io, eof, read]
+      qualification: candidate
+    - case: generic/451
+      timeout: 600
+      tags: [aio, direct_io, buffered_io, data_integrity]
+      qualification: candidate
+    - case: generic/453
+      timeout: 300
+      tags: [directory, unicode, filename]
+      qualification: candidate
+    - case: generic/454
+      timeout: 300
+      tags: [xattr, unicode, metadata]
+      qualification: candidate
+    - case: generic/460
+      timeout: 900
+      tags: [delalloc, writeback, large_file]
+      qualification: qualified
+    - case: generic/490
+      timeout: 300
+      tags: [seek_data, seek_hole, sparse_range]
+      qualification: qualified
+    - case: generic/523
+      timeout: 300
+      tags: [xattr, slash, metadata]
+      qualification: qualified
+    - case: generic/524
+      timeout: 600
+      tags: [writeback, sync_range, concurrency]
+      qualification: qualified
+    - case: generic/525
+      timeout: 600
+      tags: [high_offset, read, write]
+      qualification: candidate
+    - case: generic/528
+      timeout: 300
+      tags: [statx, btime, timestamp]
+      qualification: candidate
+    - case: generic/532
+      timeout: 300
+      tags: [statx, attributes, metadata]
+      qualification: qualified
+    - case: generic/533
+      timeout: 300
+      tags: [xattr, user_xattr, metadata]
+      qualification: qualified
+    - case: generic/538
+      timeout: 600
+      tags: [aio, direct_io, unaligned_io, data_integrity]
+      qualification: candidate
+    - case: generic/539
+      timeout: 300
+      tags: [seek_hole, punch_hole, data_integrity]
+      qualification: qualified
+    - case: generic/565
+      timeout: 300
+      tags: [copy_file_range, cross_filesystem, data_integrity]
+      qualification: qualified
+    - case: generic/567
+      timeout: 600
+      tags: [mmap, punch_hole, data_integrity]
+      qualification: qualified
+    - case: generic/568
+      timeout: 300
+      tags: [fallocate, unaligned_range, allocation]
+      qualification: qualified
+    - case: generic/551
+      timeout: 1200
+      tags: [aio, direct_io, stress, data_integrity]
+      qualification: qualified
+    - case: generic/591
+      timeout: 300
+      tags: [splice, pipe, direct_io]
+      qualification: qualified
+    - case: generic/597
+      timeout: 300
+      tags: [permissions, symlink, hardlink, sysctl]
+      qualification: candidate
+    - case: generic/598
+      timeout: 300
+      tags: [permissions, fifo, regular_file, sysctl]
+      qualification: candidate
+    - case: generic/609
+      timeout: 300
+      tags: [direct_io, odsync, write]
+      qualification: qualified
+    - case: generic/610
+      timeout: 1800
+      tags: [fallocate, zero_range, punch_hole, data_integrity]
+      qualification: qualified
+    - case: generic/611
+      timeout: 300
+      tags: [xattr, metadata, boundary]
+      qualification: candidate
+    - case: generic/614
+      timeout: 300
+      tags: [mmap, delalloc, stat]
+      qualification: candidate
+    - case: generic/615
+      timeout: 600
+      tags: [direct_io, buffered_io, writeback, stat]
+      qualification: qualified
+    - case: generic/616
+      timeout: 900
+      tags: [io_uring, fsx, buffered_io, stress]
+      qualification: candidate
+    - case: generic/617
+      timeout: 900
+      tags: [io_uring, fsx, direct_io, stress]
+      qualification: candidate
+    - case: generic/618
+      timeout: 300
+      tags: [xattr, user_xattr, metadata]
+      qualification: qualified
+    - case: generic/619
+      timeout: 900
+      tags: [enospc, fallocate, threads, allocation]
+      qualification: candidate
+    - case: generic/639
+      timeout: 300
+      tags: [remount, eof, write, data_integrity]
+      qualification: qualified
+    - case: generic/678
+      timeout: 300
+      tags: [io_uring, direct_io, page_fault]
+      qualification: candidate
+    - case: generic/680
+      timeout: 300
+      tags: [splice, pipe, permissions, security]
+      qualification: candidate
+    - case: generic/212
+      timeout: 300
+      tags: [aio, syscall, error_handling]
+      qualification: qualified
+    - case: generic/213
+      timeout: 300
+      tags: [fallocate, unwritten_extent, boundary]
+      qualification: candidate
+    - case: generic/228
+      timeout: 300
+      tags: [fallocate, rlimit, error_handling]
+      qualification: qualified
+    - case: generic/249
+      timeout: 300
+      tags: [splice, sendfile, data_integrity]
+      qualification: qualified
+    - case: generic/258
+      timeout: 300
+      tags: [timestamp, negative_time, remount]
+      qualification: candidate
+    - case: generic/393
+      timeout: 300
+      tags: [truncate, small_file, data_integrity]
+      qualification: qualified
+    - case: generic/403
+      timeout: 300
+      tags: [xattr, concurrency, metadata]
+      qualification: qualified
+    - case: generic/406
+      timeout: 600
+      tags: [direct_io, large_write, data_integrity]
+      qualification: qualified
+    - case: generic/416
+      timeout: 600
+      tags: [enospc, large_write, allocation]
+      qualification: candidate
+    - case: generic/422
+      timeout: 300
+      tags: [stat, allocation, direct_io]
+      qualification: qualified
+    - case: generic/439
+      timeout: 300
+      tags: [punch_hole, buffered_io, remount]
+      qualification: qualified
+    - case: generic/486
+      timeout: 300
+      tags: [xattr, replace, boundary]
+      qualification: qualified
+    - case: generic/531
+      timeout: 900
+      tags: [otmpfile, unlink, concurrency, stress]
+      qualification: candidate
+    - case: generic/553
+      timeout: 300
+      tags: [copy_file_range, immutable, error_handling]
+      qualification: candidate
+    - case: generic/585
+      timeout: 600
+      tags: [rename, whiteout, concurrency]
+      qualification: qualified
+    - case: generic/763
+      timeout: 300
+      tags: [zero_length_write, write, error_handling]
+      qualification: qualified
+    - case: generic/125
+      timeout: 300
+      tags: [truncate, direct_io, permissions]
+      qualification: candidate
+    - case: generic/169
+      timeout: 300
+      tags: [append, fsync, remount, file_size]
+      qualification: qualified
+    - case: generic/204
+      timeout: 600
+      tags: [enospc, writeback, small_filesystem]
+      qualification: candidate
+    - case: generic/211
+      timeout: 300
+      tags: [mmap, enospc, overwrite]
+      qualification: candidate
+    - case: generic/223
+      timeout: 300
+      tags: [alignment, direct_io, boundary]
+      qualification: candidate
+    - case: generic/226
+      timeout: 600
+      tags: [preallocation, direct_io, space_accounting]
+      qualification: candidate
+    - case: generic/241
+      timeout: 900
+      tags: [dbench, concurrency, stress]
+      qualification: candidate
+    - case: generic/256
+      timeout: 600
+      tags: [enospc, punch_hole, permissions]
+      qualification: candidate
+    - case: generic/354
+      timeout: 300
+      tags: [mmap, page_fault, concurrency]
+      qualification: qualified
+    - case: generic/366
+      timeout: 600
+      tags: [direct_io, buffered_io, aio, concurrency]
+      qualification: qualified
+    - case: generic/371
+      timeout: 600
+      tags: [fallocate, write, concurrency, enospc]
+      qualification: candidate
+    - case: generic/401
+      timeout: 300
+      tags: [directory, filetype, symlink, mknod]
+      qualification: qualified
+    - case: generic/412
+      timeout: 300
+      tags: [direct_io, buffered_io, truncate, remount]
+      qualification: qualified
+    - case: generic/452
+      timeout: 300
+      tags: [mmap, readonly, mount]
+      qualification: qualified
+    - case: generic/476
+      timeout: 900
+      tags: [fsstress, write, concurrency, stress]
+      qualification: qualified
+    - case: generic/492
+      timeout: 300
+      tags: [filesystem_label, ioctl, metadata]
+      qualification: candidate
+    - case: generic/004
+      timeout: 300
+      tags: [otmpfile, link, namespace, io]
+      qualification: candidate
+    - case: generic/010
+      timeout: 600
+      tags: [dbtest, directory, metadata, stress]
+      qualification: candidate
+    - case: generic/424
+      timeout: 300
+      tags: [statx, chattr, inode_attributes]
+      qualification: candidate
+    - case: generic/428
+      timeout: 300
+      tags: [mmap, stale_read, page_fault]
+      qualification: qualified
+    - case: generic/437
+      timeout: 300
+      tags: [mmap, concurrency, page_fault]
+      qualification: qualified
+    - case: generic/521
+      timeout: 1800
+      tags: [fsx, direct_io, long_soak, stress]
+      qualification: candidate
+    - case: generic/522
+      timeout: 1800
+      tags: [fsx, buffered_io, long_soak, stress]
+      qualification: candidate
+    - case: generic/632
+      timeout: 600
+      tags: [mount_namespace, detached_mount, propagation]
+      qualification: qualified
+    - case: generic/633
+      timeout: 600
+      tags: [idmapped_mount, chown, permissions]
+      qualification: candidate
+    - case: generic/688
+      timeout: 600
+      tags: [capability, fallocate, security_xattr]
+      qualification: candidate
+    - case: generic/694
+      timeout: 1200
+      tags: [large_file, i_blocks, stat, write]
+      qualification: qualified
+    - case: generic/701
+      timeout: 1200
+      tags: [large_file, truncate, i_blocks, stat]
+      qualification: qualified
+    - case: generic/706
+      timeout: 300
+      tags: [seek_data, seek_hole, small_file]
+      qualification: qualified
+    - case: generic/728
+      timeout: 300
+      tags: [xattr, ctime, stat, metadata]
+      qualification: qualified
+    - case: generic/755
+      timeout: 300
+      tags: [hardlink, unlink, ctime, stat]
+      qualification: qualified
+    - case: generic/759
+      timeout: 900
+      tags: [thp, fsx, mmap, stress]
+      qualification: candidate
+    - case: generic/062
+      timeout: 300
+      tags: [xattr, symlink, mknod, permissions]
+      qualification: candidate
+    - case: generic/286
+      timeout: 300
+      tags: [seek_data, seek_hole, fallocate, copy]
+      qualification: qualified
+    - case: generic/402
+      timeout: 600
+      tags: [timestamp, remount, persistence]
+      qualification: candidate
+    - case: generic/436
+      timeout: 300
+      tags: [seek_data, seek_hole, fallocate]
+      qualification: qualified
+    - case: generic/445
+      timeout: 300
+      tags: [seek_data, seek_hole, negative_offset]
+      qualification: qualified
+    - case: generic/448
+      timeout: 300
+      tags: [seek, negative_offset, validation]
+      qualification: qualified
+    - case: generic/634
+      timeout: 600
+      tags: [timestamp, remount, persistence]
+      qualification: qualified
+    - case: generic/642
+      timeout: 2400
+      tags: [xattr, fsstress, concurrency]
+      qualification: qualified
+    - case: generic/683
+      timeout: 300
+      tags: [permissions, suid, sgid, fallocate]
+      qualification: candidate
+    - case: generic/684
+      timeout: 300
+      tags: [permissions, suid, sgid, punch_hole]
+      qualification: candidate
+    - case: generic/685
+      timeout: 300
+      tags: [permissions, suid, sgid, zero_range]
+      qualification: candidate
+    - case: generic/686
+      timeout: 300
+      tags: [permissions, suid, sgid, insert_range]
+      qualification: candidate
+    - case: generic/696
+      timeout: 600
+      tags: [permissions, sgid, umask, idmapped_mount]
+      qualification: qualified
+    - case: generic/707
+      timeout: 300
+      tags: [directory, rename, concurrency]
+      qualification: candidate
+    - case: generic/749
+      timeout: 900
+      tags: [mmap, truncate, fallocate, tail_page]
+      qualification: candidate
+    - case: generic/754
+      timeout: 300
+      tags: [xattr, symlink, remount, persistence]
+      qualification: qualified
+    - case: generic/003
+      timeout: 600
+      tags: [timestamp, atime, remount, mount_options]
+      qualification: candidate
+    - case: generic/317
+      timeout: 600
+      tags: [user_namespace, uid, gid, remount]
+      qualification: candidate
+    - case: generic/427
+      timeout: 900
+      tags: [aio, direct_io, eof, concurrency]
+      qualification: candidate
+    - case: generic/465
+      timeout: 600
+      tags: [aio, direct_io, file_size, concurrency]
+      qualification: qualified
+    - case: generic/545
+      timeout: 300
+      tags: [capability, immutable, inode_flags, permissions]
+      qualification: qualified
+    - case: generic/555
+      timeout: 300
+      tags: [capability, fsxattr, inode_flags, permissions]
+      qualification: candidate
+    - case: generic/604
+      timeout: 600
+      tags: [mount, unmount, dirty_inode, concurrency]
+      qualification: qualified
+    - case: generic/644
+      timeout: 600
+      tags: [idmapped_mount, capability, user_namespace]
+      qualification: candidate
+    - case: generic/645
+      timeout: 600
+      tags: [idmapped_mount, nested_user_namespace, chown]
+      qualification: candidate
+    - case: generic/656
+      timeout: 600
+      tags: [idmapped_mount, setattr, uid, gid, permissions]
+      qualification: candidate
+    - case: generic/698
+      timeout: 600
+      tags: [idmapped_mount, chown, group_membership, permissions]
+      qualification: candidate
+    - case: generic/700
+      timeout: 300
+      tags: [rename, whiteout, selinux, xattr]
+      qualification: candidate
+    - case: generic/732
+      timeout: 600
+      tags: [rename, multiple_mounts, directory, visibility]
+      qualification: candidate
+    - case: generic/761
+      timeout: 600
+      tags: [direct_io, writeback, data_integrity, concurrency]
+      qualification: qualified
+    - case: generic/772
+      timeout: 600
+      tags: [file_attr, fsxattr, symlink, mknod, error_code]
+      qualification: candidate
+    - case: generic/780
+      timeout: 600
+      tags: [file_attr, fsxattr, special_file, symlink, mknod]
+      qualification: candidate
+    - case: generic/015
+      timeout: 900
+      tags: [scratch, fsstress, filesystem_full]
+      qualification: candidate
+    - case: generic/027
+      timeout: 900
+      tags: [concurrency, write, directories, stress]
+      qualification: candidate
+    - case: generic/083
+      timeout: 900
+      tags: [filesystem_full, fsstress, concurrency]
+      qualification: candidate
+    - case: generic/224
+      timeout: 600
+      tags: [scratch, metadata, regression]
+      qualification: candidate
+    - case: generic/324
+      timeout: 600
+      tags: [defrag, fallocate, scratch]
+      qualification: candidate
+    - case: generic/367
+      timeout: 600
+      tags: [extent_size, inode_flag, scratch]
+      qualification: candidate
+    - case: generic/464
+      timeout: 900
+      tags: [sync_range, append, concurrency, write]
+      qualification: qualified
+    - case: generic/485
+      timeout: 600
+      tags: [fallocate, insert_range, truncate, large_file]
+      qualification: candidate
+    - case: generic/504
+      timeout: 300
+      tags: [flock, close, regression]
+      qualification: qualified
+    - case: generic/558
+      timeout: 900
+      tags: [inode_limit, create, unlink, filesystem_full]
+      qualification: candidate
+    - case: generic/590
+      timeout: 900
+      tags: [fallocate, large_file, write]
+      qualification: qualified
+    - case: generic/626
+      timeout: 900
+      tags: [rename, whiteout, inode_limit, filesystem_full]
+      qualification: candidate
+    - case: generic/650
+      timeout: 900
+      tags: [fsstress, mmap, concurrency, cpu_hotplug]
+      qualification: qualified
+    - case: generic/747
+      timeout: 900
+      tags: [garbage_collection, filesystem_full, stress]
+      qualification: candidate
+    - case: generic/748
+      timeout: 600
+      tags: [direct_io, xattr, fallocate]
+      qualification: candidate
+    - case: generic/760
+      timeout: 900
+      tags: [direct_io, hugepage, fsx, stress]
+      qualification: candidate
+
+  profiles:
+    smoke:
+      - generic/001
+      - generic/002
+      - generic/005
+      - generic/023
+      - generic/028
+    regression:
+      - generic/001
+      - generic/002
+      - generic/005
+      - generic/023
+      - generic/028
+      - generic/029
+      - generic/037
+      - generic/075
+      - generic/084
+      - generic/087
+      - generic/098
+      - generic/117
+      - generic/124
+      - generic/126
+      - generic/024
+      - generic/109
+      - generic/236
+      - generic/245
+      - generic/310
+      - generic/360
+      - generic/637
+      - generic/020
+      - generic/030
+      - generic/080
+      - generic/097
+      - generic/123
+      - generic/215
+      - generic/221
+      - generic/257
+      - generic/285
+      - generic/313
+      - generic/337
+      - generic/346
+      - generic/008
+      - generic/011
+      - generic/033
+      - generic/070
+      - generic/071
+      - generic/086
+      - generic/088
+      - generic/091
+      - generic/095
+      - generic/112
+      - generic/128
+      - generic/135
+      - generic/141
+      - generic/198
+      - generic/214
+      - generic/246
+      - generic/247
+      - generic/248
+      - generic/340
+      - generic/344
+      - generic/345
+      - generic/446
+      - generic/469
+      - generic/638
+      - generic/647
+      - generic/708
+      - generic/729
+      - generic/758
+      - generic/013
+      - generic/036
+      - generic/100
+      - generic/113
+      - generic/132
+      - generic/133
+      - generic/207
+      - generic/208
+      - generic/209
+      - generic/210
+      - generic/263
+      - generic/294
+      - generic/306
+      - generic/308
+      - generic/309
+      - generic/315
+      - generic/323
+      - generic/364
+      - generic/377
+      - generic/378
+      - generic/391
+      - generic/420
+      - generic/423
+      - generic/430
+      - generic/431
+      - generic/432
+      - generic/433
+      - generic/443
+      - generic/460
+      - generic/490
+      - generic/523
+      - generic/524
+      - generic/532
+      - generic/533
+      - generic/539
+      - generic/565
+      - generic/567
+      - generic/568
+      - generic/551
+      - generic/591
+      - generic/609
+      - generic/610
+      - generic/615
+      - generic/618
+      - generic/639
+      - generic/212
+      - generic/228
+      - generic/249
+      - generic/393
+      - generic/403
+      - generic/406
+      - generic/422
+      - generic/439
+      - generic/486
+      - generic/585
+      - generic/763
+      - generic/169
+      - generic/354
+      - generic/366
+      - generic/401
+      - generic/412
+      - generic/452
+      - generic/476
+      - generic/428
+      - generic/437
+      - generic/632
+      - generic/694
+      - generic/701
+      - generic/706
+      - generic/728
+      - generic/755
+      - generic/286
+      - generic/436
+      - generic/445
+      - generic/448
+      - generic/634
+      - generic/642
+      - generic/696
+      - generic/754
+      - generic/465
+      - generic/545
+      - generic/604
+      - generic/761
+      - generic/464
+      - generic/504
+      - generic/590
+      - generic/650
+    known_issues:
+      - generic/025
+      - generic/035
+      - generic/089
+      - generic/676
+      - generic/736
+    slow_recheck:
+      - generic/736
+    unsupported:
+      - generic/488
+    probe_failed:
+      - generic/748
+      - generic/003
+      - generic/317
+      - generic/732
+      - generic/062
+      - generic/683
+      - generic/684
+      - generic/685
+      - generic/707
+      - generic/749
+      - generic/424
+      - generic/521
+      - generic/522
+      - generic/633
+      - generic/688
+      - generic/125
+      - generic/213
+      - generic/258
+      - generic/611
+      - generic/680
+      - generic/451
+      - generic/363
+      - generic/394
+      - generic/434
+      - generic/339
+      - generic/355
+      - generic/074
+      - generic/078
+      - generic/093
+      - generic/120
+      - generic/184
+      - generic/006
+      - generic/193
+      - generic/314
+      - generic/103
+      - generic/127
+      - generic/438
+    probe_skipped:
+      - generic/015
+      - generic/027
+      - generic/083
+      - generic/224
+      - generic/324
+      - generic/367
+      - generic/485
+      - generic/558
+      - generic/626
+      - generic/747
+      - generic/760
+      - generic/427
+      - generic/555
+      - generic/644
+      - generic/645
+      - generic/656
+      - generic/698
+      - generic/700
+      - generic/772
+      - generic/780
+      - generic/402
+      - generic/686
+      - generic/004
+      - generic/010
+      - generic/759
+      - generic/204
+      - generic/211
+      - generic/223
+      - generic/226
+      - generic/241
+      - generic/256
+      - generic/371
+      - generic/492
+      - generic/416
+      - generic/531
+      - generic/553
+      - generic/597
+      - generic/598
+      - generic/614
+      - generic/616
+      - generic/617
+      - generic/619
+      - generic/678
+      - generic/453
+      - generic/454
+      - generic/525
+      - generic/528
+      - generic/538
+      - generic/404
+      - generic/450
+      - generic/269
+      - generic/273
+      - generic/274
+      - generic/275
+      - generic/277
+      - generic/312
+      - generic/320
+      - generic/096
+      - generic/102
+      - generic/129
+      - generic/511
+      - generic/009
+      - generic/012
+      - generic/016
+      - generic/017
+      - generic/021
+      - generic/022
+      - generic/031
+      - generic/032
+      - generic/038
+      - generic/058
+      - generic/060
+      - generic/061
+      - generic/063
+      - generic/064
+    qualification_failed:
+      - generic/007
+      - generic/471
+      - generic/192
+    expansion_v13:
+      - generic/004
+      - generic/010
+      - generic/424
+      - generic/428
+      - generic/437
+      - generic/521
+      - generic/522
+      - generic/632
+      - generic/633
+      - generic/688
+      - generic/694
+      - generic/701
+      - generic/706
+      - generic/728
+      - generic/755
+      - generic/759
+    expansion_v13_qualification:
+      - generic/428
+      - generic/437
+      - generic/632
+      - generic/694
+      - generic/701
+      - generic/706
+      - generic/728
+      - generic/755
+    expansion_v14:
+      - generic/062
+      - generic/286
+      - generic/402
+      - generic/436
+      - generic/445
+      - generic/448
+      - generic/634
+      - generic/642
+      - generic/683
+      - generic/684
+      - generic/685
+      - generic/686
+      - generic/696
+      - generic/707
+      - generic/749
+      - generic/754
+    expansion_v14_qualification:
+      - generic/286
+      - generic/436
+      - generic/445
+      - generic/448
+      - generic/634
+      - generic/642
+      - generic/696
+      - generic/754
+    expansion_v15:
+      - generic/003
+      - generic/317
+      - generic/427
+      - generic/465
+      - generic/545
+      - generic/555
+      - generic/604
+      - generic/644
+      - generic/645
+      - generic/656
+      - generic/698
+      - generic/700
+      - generic/732
+      - generic/761
+      - generic/772
+      - generic/780
+    expansion_v15_qualification:
+      - generic/465
+      - generic/545
+      - generic/604
+      - generic/761
+    expansion_v16:
+      - generic/015
+      - generic/027
+      - generic/083
+      - generic/224
+      - generic/324
+      - generic/367
+      - generic/464
+      - generic/485
+      - generic/504
+      - generic/558
+      - generic/590
+      - generic/626
+      - generic/650
+      - generic/747
+      - generic/748
+      - generic/760
+    expansion_v16_qualification:
+      - generic/464
+      - generic/504
+      - generic/590
+      - generic/650

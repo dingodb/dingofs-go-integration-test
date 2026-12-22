@@ -1,0 +1,13 @@
+host: 10.220.32.16
+mds: 10.220.32.16:16900,10.220.32.17:16900,10.220.32.18:16900
+mount_root: /home/dingofs/posix-mounts
+filesystems:
+  test: xftest
+  scratch: xfscratch
+  fsstress: fsstress-test
+  fsx: fsx-test
+pool:
+  test: [xftest-spare-01]
+  scratch: [xfscratch-spare-01, xfscratch-spare-02]
+  wait_seconds: 900
+  cleanup_attempts: 3

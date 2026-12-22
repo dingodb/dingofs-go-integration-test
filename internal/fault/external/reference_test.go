@@ -14,7 +14,7 @@ import (
 )
 
 func TestFaultExtendedSuite(t *testing.T) {
-	_, all, err := (Selection{Suite: "../../../configs/specials/fault/all.yaml"}).Select()
+	_, all, err := (Selection{Suite: suiteDir + "all.yaml"}).Select()
 	if err != nil || len(all) != 96 {
 		t.Fatal(len(all), err)
 	}

@@ -14,7 +14,8 @@ DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模�
 | 测试一个模块 | [模块索引](docs/generated/module-index.md) · [选测与完整验收](docs/functional-test-workflow.md#单项功能与模块选测) | 快速检查用 `--module`。完整验收按目标套件核对必测场景和未覆盖项 |
 | 验证多组件协作 | [日常集成](configs/runs/regular.yaml) · [集成测试指南](docs/functional-test-workflow.md) | 核对跨客户端可见性、缓存路径和资源回收 |
 | 全量回归与发布验收 | [全量回归](docs/full-regression.md) · [发布必测](docs/regression-quality.md) | 按固定清单审计覆盖和结果 |
-| 独立环境故障注入 | [env_79 故障专项](docs/fault-testing.md) · [独立 YAML](configs/specials/fault/env_79_dingofs.yaml) | 用 `cases list --category fault` 查看 [96 项 YAML 用例](internal/cases/definitions/fault/)，用[六项套件](configs/specials/fault/suite.yaml)复测或用[完整清单](configs/specials/fault/all.yaml)离线核对。`fault precheck` 检查环境，`fault baseline` 验证双端读写，`fault run` 需单独授权 |
+| POSIX 外部工具 | [xfstests、fsx、fsstress](docs/posix-tools.md) | 使用 `posix plan` 查看清单，按专用环境执行预检和测试 |
+| 独立环境故障注入 | [env_79 故障专项](docs/fault-testing.md) · [独立 YAML](configs/environments/dedicated/79-dingostore.yaml) | 用 `cases list --category fault` 查看 [96 项 YAML 用例](internal/cases/definitions/fault/)，按[专项套件索引](configs/specials/README.md)选择原六条、冒烟、回归或主题套件。`fault precheck` 检查环境，`fault baseline` 验证双端读写，`fault run` 需单独授权 |
 | 开发自测 | [开发自测指南](docs/dev-selftest.md) | 用 `./devtest` 选择改动范围，按需指定挂载、程序和参数 |
 
 已有挂载和受控启动两种模式都适用于测试人员和开发人员。需要验证新二进制或启动参数时，选择受控启动。只需在已有客户端上复现读写问题时，可复用挂载。

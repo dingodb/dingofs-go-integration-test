@@ -13,7 +13,39 @@ import (
 	"dingofs-test/internal/report"
 )
 
-const suitePath = "../../../configs/specials/fault/suite.yaml"
+const (
+	suiteDir  = "../../../configs/specials/fault/suites/"
+	suitePath = suiteDir + "native.yaml"
+)
+
+func TestFaultDedicatedSuites(t *testing.T) {
+	allName, all, err := (Selection{Suite: suiteDir + "all.yaml"}).Select()
+	if err != nil || allName != "env79-fault-all" || len(all) != len(AllCases()) {
+		t.Fatalf("invalid full inventory %q (%d cases): %v", allName, len(all), err)
+	}
+	for name, count := range map[string]int{
+		"smoke": 1, "regression": 28, "cache": 23, "mds": 27,
+		"network": 19, "store": 5, "coordinator": 3, "s3": 20,
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, selected, err := (Selection{Suite: suiteDir + name + ".yaml"}).Select()
+			if err != nil || got != "env79-fault-"+name || len(selected) != count {
+				t.Fatalf("%s: got %d cases, want %d: %v", got, len(selected), count, err)
+			}
+			for _, c := range selected {
+				if c.machineRestart() || slices.Contains(c.Tags, "metadata-tikv") || c.Reference != nil && c.Reference.Mode != "reference" {
+					t.Errorf("excluded env79 case %s", c.ID)
+				}
+			}
+			if name == "smoke" || name == "regression" {
+				_, want, err := (Selection{Suite: suiteDir + "all.yaml", RunLevel: name}).Select()
+				if err != nil || !slices.EqualFunc(selected, want, func(a, b Case) bool { return a.ID == b.ID }) {
+					t.Fatalf("suite differs from run_level %s: %v", name, err)
+				}
+			}
+		})
+	}
+}
 
 func TestFaultSuiteSelection(t *testing.T) {
 	all := Cases()

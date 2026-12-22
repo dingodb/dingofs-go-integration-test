@@ -8,8 +8,28 @@ import (
 	"testing"
 
 	"dingofs-test/internal/cases"
+	"dingofs-test/internal/config"
 	"dingofs-test/internal/fault/external"
 )
+
+func TestFaultInventoryIsNotPublic(t *testing.T) {
+	t.Chdir("../..")
+	const path = "configs/environments/dedicated/79-dingostore.yaml"
+	code, out := runCLI("devtest", "environments", "list")
+	if code != 0 || !strings.Contains(out, "16-tikv") || !strings.Contains(out, "40-dingostore") ||
+		strings.Contains(out, "79-dingostore") || strings.Contains(out, "env_79_dingofs") {
+		t.Fatal(out)
+	}
+	if _, err := publicEnvironment("dedicated/79-dingostore"); err == nil {
+		t.Fatal("dedicated inventory accepted as public target")
+	}
+	if _, err := config.ReadDevModes(path); err == nil {
+		t.Fatal("dedicated inventory accepted for developer self-tests")
+	}
+	if _, err := config.LoadSelectionEnvironmentFile("configs/suites/attached/filesystem.yaml", "", "integration", path); err == nil {
+		t.Fatal("dedicated inventory accepted by ordinary suite")
+	}
+}
 
 func TestFaultCommandsIsolated(t *testing.T) {
 	var out bytes.Buffer
@@ -63,7 +83,7 @@ func TestFaultYAMLCommands(t *testing.T) {
 }
 
 func TestFaultSuiteCLI(t *testing.T) {
-	suite := "../../configs/specials/fault/suite.yaml"
+	suite := "../../configs/specials/fault/suites/native.yaml"
 	code, out := runCLI("fault", "list", "--suite", suite, "--category", "network", "--run-level", "regression")
 	if code != 0 || strings.Count(out, "TC-FAULT-") != 2 || !strings.Contains(out, "CHAOS-003") || !strings.Contains(out, "CHAOS-004") {
 		t.Fatal(out)

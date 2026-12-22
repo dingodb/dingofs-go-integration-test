@@ -22,7 +22,7 @@ import (
 	"dingofs-test/internal/report"
 )
 
-const inventoryPath = "../../../configs/specials/fault/env_79_dingofs.yaml"
+const inventoryPath = "../../../configs/environments/dedicated/79-dingostore.yaml"
 
 func testClient(t *testing.T) *client {
 	t.Helper()
@@ -84,6 +84,13 @@ func TestRegisteredCasesMatchInventory(t *testing.T) {
 }
 
 func TestFaultEnvironment(t *testing.T) {
+	want, err := filepath.Abs("../../../.runtime/fault/cluster_10_220_70_79/executions")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := testEnvironment(t).executionState(); got != want {
+		t.Fatalf("dedicated inventory moved recovery state: got %s, want %s", got, want)
+	}
 	c := testClient(t)
 	if _, err := load("../../../configs/environments/40-dingostore.yaml"); err == nil {
 		t.Fatal("accepted ordinary inventory")

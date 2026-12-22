@@ -1,6 +1,6 @@
 # env_79 独立故障测试
 
-[环境配置](../configs/specials/fault/env_79_dingofs.yaml)沿用参考工程 `conf/env/env_79_dingofs.yaml` 的节点、MDS 和缓存组。当前使用已有自动化卷 `dingofs-minio-79-auto`，S3 端点为 `http://172.30.14.126:9198`，桶为 `dingofs`。Go Runner 负责挂载、业务断言、恢复编排和证据记录，独立检出的 `dingofs-chaos-tool` 负责注入、状态、租约和恢复。普通 `run`、`plan`、开发自测和发布回归不选取这些用例。`--allow-process-fault` 仅适用于原有受控进程故障。
+[环境配置](../configs/environments/dedicated/79-dingostore.yaml)沿用参考工程 `conf/env/env_79_dingofs.yaml` 的节点、MDS 和缓存组。当前使用已有自动化卷 `dingofs-minio-79-auto`，S3 端点为 `http://172.30.14.126:9198`，桶为 `dingofs`。Go Runner 负责挂载、业务断言、恢复编排和证据记录，独立检出的 `dingofs-chaos-tool` 负责注入、状态、租约和恢复。普通 `run`、`plan`、开发自测和发布回归不选取这些用例。`--allow-process-fault` 仅适用于原有受控进程故障。
 
 ## 用例定义
 
@@ -20,8 +20,8 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases validate --file internal/cases/definitions/fault/remote_cache_cache1_io_recovery.yaml
 "$runner" fault list
 export DINGOFS_CHAOS_TOOL_PATH=../dingofs-chaos-tool
-env79=configs/specials/fault/env_79_dingofs.yaml
-suite=configs/specials/fault/suite.yaml
+env79=configs/environments/dedicated/79-dingostore.yaml
+suite=configs/specials/fault/suites/native.yaml
 "$runner" fault list --suite "$suite" --category network
 "$runner" fault plan --environment "$env79" --suite "$suite" --run-level regression
 "$runner" fault plan --environment "$env79"
@@ -55,11 +55,11 @@ env79 的 chaosd v1.5.0 按原始时间单位处理延迟。临时清单仅将�
 
 ### 完整故障目录
 
-[all.yaml](../configs/specials/fault/all.yaml) 包含参考工程 `testcases/fault_test_cases` 下 96 条用例。四个 common 文件只作为共享步骤展开。无筛选条件的 `fault list` 展示全部，`fault plan` 默认只校验原六条。用以下命令离线校验全目录，或按 ID 查看双缓存用例。
+[all.yaml](../configs/specials/fault/suites/all.yaml) 包含参考工程 `testcases/fault_test_cases` 下 96 条用例。四个 common 文件只作为共享步骤展开。无筛选条件的 `fault list` 展示全部，`fault plan` 默认只校验原六条。用以下命令离线校验全目录，或按 ID 查看双缓存用例。
 
 ```bash
 export DINGOFS_FAULT_REFERENCE_PATH=../auto/dingofs-integration-test
-all=configs/specials/fault/all.yaml
+all=configs/specials/fault/suites/all.yaml
 "$runner" fault plan --environment "$env79" --suite "$all"
 "$runner" cases show TC-FAULT-EXTERNAL-CHAOS-002 --format yaml
 python3 -B tools/sync_fault_cases.py --legacy "$DINGOFS_FAULT_REFERENCE_PATH" --chaos-tool "$DINGOFS_CHAOS_TOOL_PATH"
@@ -89,7 +89,14 @@ S3 场景按配置选择 env79 已有隔离卷。运行前在三个 MDS 上核�
 
 ## 选测、预检和无故障基线
 
-[独立 Suite](../configs/specials/fault/suite.yaml) 按 `cases` 的声明顺序串行执行。先校验全部引用，再取 `--case`、`--category` 和 `--run-level` 的交集。`--case` 可重复指定不同 ID。类别可使用 `cache`、`network`、`mds`、`coordinator`、`store`。前三条用例属于 `regression`，后三条属于 `nightly`。未知或重复 ID、显式 ID 被过滤、空选集及 YAML 未知字段均报错。Suite 不包含授权选项。
+[专项套件索引](../configs/specials/README.md)列出各套件的准确范围。原六条用例保留在 [native.yaml](../configs/specials/fault/suites/native.yaml)。需要按主题选测时，将 `--suite` 指向同目录的 `cache.yaml`、`mds.yaml`、`network.yaml`、`coordinator.yaml`、`store.yaml` 或 `s3.yaml`。例如下列两条命令分别查看 MDS 套件和全部回归用例。
+
+```bash
+"$runner" fault list --suite configs/specials/fault/suites/mds.yaml
+"$runner" fault list --suite configs/specials/fault/suites/regression.yaml
+```
+
+每个套件按 `cases` 的声明顺序串行执行。先校验全部引用，再取 `--case`、`--category` 和 `--run-level` 的交集。`--case` 可重复指定不同 ID。原六条的类别可使用 `cache`、`network`、`mds`、`coordinator`、`store`。其中前三条用例属于 `regression`，后三条属于 `nightly`。未知或重复 ID、显式 ID 被过滤、空选集及 YAML 未知字段均报错。Suite 不包含授权选项。
 
 Go 客户端和 chaos-tool 可共用原项目的 SSH 密钥路径。Go 端默认使用系统 SSH 配置。若主机指纹保存在独立文件中，设置 `DINGOFS_SSH_KNOWN_HOSTS_FILE` 为该文件的绝对路径，Go 端会严格核对。不要将私钥或 S3 凭据写入仓库。
 

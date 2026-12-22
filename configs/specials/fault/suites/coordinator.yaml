@@ -1,0 +1,7 @@
+version: 1
+name: env79-fault-coordinator
+environment: env_79_dingofs
+cases:
+  - TC-FAULT-EXTERNAL-CHAOS-015
+  - TC-FAULT-EXTERNAL-CHAOS-011
+  - TC-FAULT-EXTERNAL-CHAOS-041

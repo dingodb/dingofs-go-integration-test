@@ -1,0 +1,47 @@
+schema_version: 1
+results_root: /mnt/disk3/dingofs/posix-results
+
+fsx:
+  binary: /home/dingofs/bin/fsx
+  sha256: bfc1cd3e5ec558a5dc0af25b48f499573db28f0c25cc99438ce9ed461ec80295
+  profiles:
+    smoke:
+      runtime_seconds: 120
+      seeds: [101, 202]
+      max_file_len: 67108864
+      max_op_len: 1048576
+      num_ops: 100000000
+    nightly:
+      runtime_seconds: 900
+      seeds: [101, 202, 303, 404, 505, 606, 707, 808, 909, 1010]
+      random_seed: true
+      max_file_len: 1073741824
+      max_op_len: 4194304
+      num_ops: 100000000
+
+fsstress:
+  binary: /home/dingofs/bin/fsstress
+  sha256: c24406ea2e46c8fafee11511b0283e2db369bbc60372a0146f791b18066b1c8b
+  profiles:
+    smoke:
+      runtime_seconds: 120
+      processes: 4
+      seeds: [1101]
+      cleanup_round_timeout_seconds: 300
+      cleanup_total_timeout_seconds: 1800
+      cleanup_stalled_rounds: 3
+    nightly:
+      runtime_seconds: 900
+      processes: 8
+      seeds: [1101, 2202, 3303]
+      cleanup_round_timeout_seconds: 600
+      cleanup_total_timeout_seconds: 10800
+      cleanup_stalled_rounds: 3
+
+xfstests:
+  root: /home/dingofs/xfstests
+  check: /home/dingofs/xfstests/check
+  adapter_source: tools/xfstests/mount.fuse.dingofs
+  mount_helper: /sbin/mount.fuse.dingofs
+  mount_helper_conf: /etc/dingofs-xfstests.conf
+  mount_helper_sha256: ae21453bb9124d0fb8f9fab5ce3840e0a446d229aff458fed5386f85bc0ba29d

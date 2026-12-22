@@ -1,0 +1,17 @@
+#!/bin/bash
+
+# GNU df cannot resolve a FUSE source name such as DingoFS:xftest as a path.
+# xfstests uses TEST_DEV both for findmnt source matching and df, so translate
+# DingoFS source names to their current mount targets before invoking df.
+args=()
+for arg in "$@"; do
+    if [[ "$arg" == DingoFS:* ]]; then
+        target=$(findmnt -rn -S "$arg" -o TARGET | head -n 1)
+        if [[ -n "$target" ]]; then
+            arg=$target
+        fi
+    fi
+    args+=("$arg")
+done
+
+/usr/bin/df -T -P "${args[@]}" | sed -e 's/fuse\.dingofs/fuse/'

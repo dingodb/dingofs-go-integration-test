@@ -14,8 +14,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'output/fault'
-ALL = ROOT / 'configs/specials/fault/all.yaml'
-ENV = ROOT / 'configs/specials/fault/env_79_dingofs.yaml'
+ALL = ROOT / 'configs/specials/fault/suites/all.yaml'
+ENV = ROOT / 'configs/environments/dedicated/79-dingostore.yaml'
 RUNNER = ROOT / 'bin/dingofs-test-runner'
 TZ = dt.timezone(dt.timedelta(hours=8))
 PRIORITY = ['TC-FAULT-EXTERNAL-CHAOS-' + s for s in

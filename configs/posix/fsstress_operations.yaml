@@ -1,0 +1,39 @@
+schema_version: 1
+
+# fsstress 通过 -z 将全部操作频率清零，再只打开此白名单。
+allowed_operations:
+  creat: 8
+  write: 8
+  read: 4
+  rename: 4
+  unlink: 4
+  mkdir: 4
+  rmdir: 2
+  truncate: 3
+  link: 2
+  symlink: 2
+  setxattr: 2
+  getfattr: 1
+  listfattr: 1
+  removefattr: 1
+  fsync: 2
+  fdatasync: 2
+  stat: 4
+  getdents: 2
+
+# 第一阶段明确不覆盖 ACL、O_APPEND 和文件锁。列表同时作为配置防回归门禁。
+forbidden_operations:
+  - append
+  - appendv
+  - flock
+  - lock
+  - setfacl
+  - getfacl
+
+forbidden_source_patterns:
+  - O_APPEND
+  - F_SETLK
+  - F_SETLKW
+  - flock(
+  - setfacl
+  - getfacl

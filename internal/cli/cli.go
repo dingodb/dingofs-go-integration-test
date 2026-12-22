@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"dingofs-test/internal/config"
+	"dingofs-test/internal/drivers/posixtools"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/regression"
 	"dingofs-test/internal/report"
@@ -23,6 +24,7 @@ const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --attach
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
 		fmt.Fprint(stdout, usage)
+		fmt.Fprint(stdout, posixtools.Usage)
 		fmt.Fprint(stdout, faultUsage, moduleUsage)
 		fmt.Fprint(stdout, indexUsage)
 		fmt.Fprint(stdout, devUsage)
@@ -32,6 +34,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if args[0] == "version" || args[0] == "--version" {
 		fmt.Fprintf(stdout, "dingofs-test-runner dev (protocol %d)\n", executor.Protocol)
 		return 0
+	}
+	if args[0] == "posix" {
+		return posixtools.Main(ctx, args[1:], stdout, stderr)
 	}
 	if args[0] == "fault" {
 		return faultMain(ctx, args[1:], stdout, stderr)
