@@ -1,5 +1,5 @@
 environment:
-  id: cluster40
+  id: 40-dingofs
   mode: managed
   driver: dingofs
   filesystem:

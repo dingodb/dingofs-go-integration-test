@@ -2,7 +2,7 @@
 
 配置中的客户端统一命名为 `client1/client2/client3`。下文的 writer、reader 表示用例步骤中的操作职责：双客户端用例通常由 client1 写、client2 观察，三客户端用例增加 client3；单客户端用例在 client1 上完成读写。这些描述不是 Suite 的客户端键名。
 
-[新增普通用例只需两份 YAML](#新增用例的接入约定) · [跨端覆盖写六步与失败示例](../../examples/step-preview/README.md)
+[普通用例先写一份 YAML 调试](#新增用例的接入约定) · [跨端覆盖写六步与失败示例](../../docs/case-authoring/README.md)
 
 [96 条故障用例](definitions/fault/)保留原编号。6 条 Go 用例使用[共享步骤片段](fragments/external-chaos.yaml)。其余 90 条 v2 定义由 `tools/sync_fault_cases.py` 生成，记录原 YAML 相对路径和摘要、展开的步骤、检查点、环境契约及故障配置。用 `cases list --category fault` 查询，使用 `cases show TC-FAULT-EXTERNAL-CHAOS-001` 展开步骤。普通 Suite 和回归选测只读取常规目录，外部故障使用[独立套件](../../configs/specials/README.md)，由 [fault run](../../docs/fault-testing.md) 单独授权执行，检查结果写入 `fault.json` 和批次 HTML 报告。
 
@@ -18,9 +18,9 @@
 
 `steps[].checks` 列出必须出现且通过的检查。Go 动作或 handler 执行操作，用 `check.Ledger` 记录证据。Ledger 拒绝未知或重复检查，缺少必需检查时用例无法通过。带步骤 ID 的完整定义中，每项检查可以写成中文通过条件 `expect` 和稳定的 `id`，也可以直接写检查 ID。两种写法可以混用，检查 ID 在同一用例内须唯一。运行中的 v2 步骤会先把 `START` 追加到 `<InstanceID>-steps.jsonl`，完成记录给出耗时、检查结果和可关联的 Helper 事件。最终记录可从 `report.json` 的 `step_executions` 查看。每步的 `results` 给出检查 ID、预期值、实际值和判定。通过 Helper 执行的调用还会出现在该步的 `helper_events` 中，可用客户端名和序号定位到原始操作。Markdown、JUnit 和终端会合并连续相同的成功调用，并对长列表保留首尾及异常；JSON 和步骤日志保留逐条明细。
 
-用例位于 `definitions/`，[简写检查名称](compact_checks.go)对应已有动作的检查键和系统调用结果，动作实现和单元测试位于本目录。v4 Suite 在 `coverage_rules` 中用 `profiles` 选择环境组合，`cases` 列出这些组合要执行的用例 ID。同一 Suite 内的用例与环境组合配对必须唯一。标签或分类选择器可自动选中新注册的用例。[跨客户端 v4 配置](../../configs/suites/managed/client/consistency.yaml) · [缓存模式配置](../../configs/suites/managed/client/cache.yaml)
+用例位于 `definitions/`，[简写检查名称](compact_checks.go)对应已有动作的检查键和系统调用结果，动作实现和单元测试位于本目录。v4 Suite 在 `matrix` 中用 `profiles` 选择环境组合，`cases` 列出这些组合要执行的用例 ID。同一 Suite 内的用例与环境组合配对必须唯一。标签或分类选择器可自动选中新注册的用例。[跨客户端 v4 配置](../../configs/suites/consistency/namespace.yaml) · [缓存模式配置](../../configs/suites/cache/read-path.yaml)
 
-`definitions/` 中的 `parameters` 是 Go handler 的执行输入：文件名、数据大小、数量等修改后，实际写入、读取和预期校验随之改变。Case 通过 `go:embed` 编入程序。草稿可直接用 `cases validate --file` 和 `cases show --file` 校验、展开。修改 Case 后需要重新构建才能执行。`design` 保存固定的发布顺序、生命周期和文件布局等说明，修改它不会改变执行逻辑。
+`definitions/` 中的 `parameters` 是 Go handler 的执行输入：文件名、数据大小、数量等修改后，实际写入、读取和预期校验随之改变。Case 通过 `go:embed` 编入程序。草稿可直接用 `cases validate --file` 和 `cases show --file` 校验、展开。已有可复用动作支持用新 ID 直接运行草稿。修改正式目录中的 Case 后需要重新构建才能更新内置版本。`design` 保存固定的发布顺序、生命周期和文件布局等说明，修改它不会改变执行逻辑。
 
 没有可调参数的用例省略 `parameters`；`cases show` 会显示“无可调参数”。
 
@@ -54,7 +54,7 @@ parameters: {filename: sample.bin, version_size: 128KiB}
 
 ## 新增用例的接入约定
 
-**普通功能用例改两份 YAML。** Case 按顺序指定真实动作，Suite 选择环境组合。完整示例见[连续两次读回](../../examples/step-preview/README.md)。
+**先写一份 YAML 调试，确定覆盖条件后再接入 Suite。** Case 按顺序指定真实动作，Suite 选择环境组合。完整示例见[连续两次读回](../../docs/case-authoring/README.md)。
 
 在 `definitions/data/repeated_read.yaml` 中写入以下用例。每次读回都实际打开并读取文件，独立核对长度和全部字节。
 
@@ -80,14 +80,14 @@ steps:
     checks: [删除成功, 原路径不存在]
 ```
 
-在已声明 `single.no-cache.stage-off` 的 Suite 里，找到对应规则，在 `cases` 中加上该 ID。下面展示一条独立规则。
+在目标 Suite 的 `cases` 中加入该 ID 前，先检查每一行 `cases: all` 的配置是否适合该用例。下面是[单端示例](../../docs/case-authoring/repeated-read.suite.yaml)。
 
 ```yaml
-suites:
-  integration:
-    coverage_rules:
-      - profiles: [single.no-cache.stage-off]
-        cases: [data.repeated_read]
+name: repeated-read
+cases: [data.repeated_read]
+matrix:
+  - profiles: [single.no-cache.stage-off]
+    cases: all
 ```
 
 `actor` 指定执行客户端。涉及多个客户端的联合动作按原有示例省略它。`operation` 必须是已有动作名。`generation` 指文件内容版本，同一版本会生成相同的预期字节。重复读取时再写一个步骤，每次读取独立取证。简写不用填写步骤 ID，不支持变量、条件或循环。
@@ -115,13 +115,15 @@ suites:
 
 ```bash
 runner=./bin/dingofs-test-runner
-draft=examples/step-preview/repeated_read.yaml
+draft=docs/case-authoring/repeated_read.yaml
 "$runner" cases validate --file "$draft"
 "$runner" cases show --file "$draft"
 "$runner" cases show --file "$draft" --format yaml
 ```
 
-Case 随二进制构建。把文件放入 `internal/cases/definitions/<分类>/` 后需要重新构建 Runner，再用 `plan --dry-run --describe` 核对选择。只调整 Suite 时直接读取新配置。全量和发布必测还有[范围审核](../../docs/regression-quality.md)。
+用 `cases plan --file "$draft" --profile single.no-cache.stage-off --environment configs/environments/40-dingofs-DingoStore.yaml --summary` 离线查看单个场景。需要实际运行时，按[草稿调试说明](../../docs/case-authoring/README.md#直接调试草稿)执行。草稿只在本次命令中可见。
+
+正式 Case 随二进制构建。把文件放入 `internal/cases/definitions/<分类>/` 后需要重新构建 Runner，再用 `plan --dry-run --describe` 核对选择。只调整 Suite 时直接读取新配置。全量和发布必测还有[范围审核](../../docs/regression-quality.md)。
 
 只有已有动作无法验证目标时才开发 Go 动作，同时补齐参数校验、执行逻辑、证据和反例。重挂载、崩溃恢复、缓存故障等流程保留专用 Go 实现和显式步骤。专用动作绑定资源要求和生命周期，不能仅换一个用例 ID 复用。
 

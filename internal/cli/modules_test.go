@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,7 +21,7 @@ func TestBusinessCatalog(t *testing.T) {
 		t.Fatal(buf.String())
 	}
 	var ms []testscope.Module
-	if err := json.Unmarshal(buf.Bytes(), &ms); err != nil || len(ms) != 15 {
+	if err := json.Unmarshal(buf.Bytes(), &ms); err != nil || len(ms) == 0 {
 		t.Fatal(err, len(ms))
 	}
 	seen := map[string]bool{}
@@ -35,16 +36,47 @@ func TestBusinessCatalog(t *testing.T) {
 	if len(seen) != len(cases.Definitions()) {
 		t.Fatal("incomplete catalog")
 	}
-	for domain, n := range map[string]int{"filesystem": 88, "data": 76, "cache": 58, "management": 10, "application": 4, "文件系统接口与元数据": 88} {
+	// Check exact membership, including aliases, independently of historical counts.
+	catalog, err := testscope.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := map[string][]string{}
+	for _, m := range ms {
+		expected[m.Domain] = append(expected[m.Domain], m.Cases...)
+	}
+	for alias, name := range catalog.Aliases {
+		if len(expected[name]) == 0 {
+			t.Fatalf("unknown alias target %s", name)
+		}
+		expected[alias] = expected[name]
+	}
+	for domain, want := range expected {
 		buf.Reset()
 		if Main(t.Context(), []string{"cases", "list", "--domain", domain, "--format", "json"}, &buf, &buf) != 0 {
 			t.Fatal(buf.String())
 		}
-		var rows []json.RawMessage
-		if err := json.Unmarshal(buf.Bytes(), &rows); err != nil || len(rows) != n {
-			t.Fatal(domain, len(rows), err)
+		var rows []struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(buf.Bytes(), &rows); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, row := range rows {
+			got = append(got, row.ID)
+		}
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: got %v, want %v", domain, got, want)
 		}
 	}
+	for id, want := range map[string]string{"fs.smoke": "io", "data.fsync_visibility": "consistency", "cache.remote_read": "distributed-cache"} {
+		if _, module := testscope.Ownership(id); module != want {
+			t.Errorf("%s: got %s, want %s", id, module, want)
+		}
+	}
+
 }
 func TestReservedBusinessScopes(t *testing.T) {
 	for _, q := range []struct {
@@ -78,7 +110,7 @@ func TestReservedBusinessScopes(t *testing.T) {
 }
 func TestBusinessSelection(t *testing.T) {
 	t.Chdir("../..")
-	t.Setenv("DINGOFS_TEST_ENVIRONMENT", "configs/environments/40-dingostore.yaml")
+	t.Setenv("DINGOFS_TEST_ENVIRONMENT", "configs/environments/40-dingofs-DingoStore.yaml")
 	for _, q := range []struct {
 		args  string
 		count int
@@ -109,7 +141,7 @@ func TestBusinessSelection(t *testing.T) {
 }
 func TestBusinessRunPreflightsAll(t *testing.T) {
 	t.Chdir("../..")
-	steps, err := businessSequence(businessFlags{modules: []string{"namespace"}, caseIDs: []string{"fs.failed_operations_preserve_state"}}, false, "exception", "configs/environments/40-dingostore.yaml", io.Discard)
+	steps, err := businessSequence(businessFlags{modules: []string{"namespace"}, caseIDs: []string{"fs.failed_operations_preserve_state"}}, false, "exception", "configs/environments/40-dingofs-DingoStore.yaml", io.Discard)
 	if err != nil || len(steps) != 1 {
 		t.Fatal(err, len(steps))
 	}

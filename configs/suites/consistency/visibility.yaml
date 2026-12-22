@@ -1,0 +1,152 @@
+# 跨端可见性。按操作完成时点检查内容、长度和路径。缓存模式由 Profile 决定，命中证据见 cache/。
+# 新增跨配置的基础行为看 cross-client-visibility。每个用例的配置不同时看 cache-consistency。
+# 仅验证关闭后重开的语义请使用 close-to-open.yaml。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+  - ../../profiles/clients/metadata.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+suites:
+  regression:
+    description: 目录树改名后的远程可见性
+    subset: true
+    matrix:
+      - profiles: [dual.shared-remote.fill-on-write]
+        cases: [meta.directory_tree_rename_visibility]
+
+  cache-smoke:
+    description: 本地、远程和写回模式下的可见性抽样
+    subset: true
+    run: {group_jobs: 2}
+    matrix:
+      - profiles: [dual.local-read.stage-off]
+        cases:
+          - data.unlink_recreate_visibility
+          - meta.rename_overwrite_atomicity
+          - data.close_to_open_visibility
+      - profiles: [dual.writer-no-cache.reader-shared-remote]
+        cases:
+          - data.overwrite_visibility
+          - data.remote_cache_overwrite_visibility
+          - data.unlink_recreate_visibility
+      - profiles: [dual.shared-remote.fill-on-write]
+        cases:
+          - data.remote_shared_cache_overwrite_visibility
+          - data.close_to_open_visibility
+          - meta.remote_cache_rename_overwrite_atomicity
+      - profiles: [dual.local-writeback.default-suffix]
+        cases:
+          - meta.rename_overwrite_atomicity
+          - data.fsync_visibility
+          - data.close_to_open_visibility
+
+  cache-consistency:
+    description: 不同缓存配置下的数据与目录项可见性
+    run: {group_jobs: 2}
+    case_profiles:
+      data.overwrite_visibility: [dual.local-read.stage-off, dual.writer-no-cache.reader-shared-remote]
+      data.remote_cache_overwrite_visibility: [dual.writer-no-cache.reader-shared-remote]
+      data.unlink_recreate_visibility: [dual.local-read.stage-off, dual.writer-no-cache.reader-shared-remote]
+      data.remote_shared_cache_overwrite_visibility: [dual.shared-remote.fill-on-write]
+      meta.rename_overwrite_atomicity: [dual.local-read.stage-off, dual.local-writeback.default-suffix]
+      data.fsync_visibility: [dual.local-writeback.default-suffix]
+      data.close_to_open_visibility:
+        - dual.local-read.stage-off
+        - dual.shared-remote.fill-on-write
+        - dual.local-writeback.default-suffix
+      meta.remote_cache_rename_overwrite_atomicity: [dual.shared-remote.fill-on-write]
+      data.chunk_cache_matrix: [triple.local-writeback.default-suffix, triple.local-read.stage-off]
+      data.generation_invalidation_matrix: [triple.local-writeback.default-suffix, triple.layered-cache]
+      data.writeback_rename_held_fd: [triple.local-writeback.default-suffix]
+      data.writeback_recreate_inode: [triple.local-writeback.default-suffix]
+      data.two_writer_truncate_append: [triple.local-writeback.default-suffix]
+      data.size_transition_matrix: [dual.local-writeback.default-suffix, dual.no-cache.stage-off]
+      data.serial_strict_matrix:
+        - dual.local-read.stage-off
+        - dual.shared-remote.fill-on-write
+        - dual.local-writeback.default-suffix
+      meta.directory_tree_rename_visibility: [dual.shared-remote.fill-on-write]
+      meta.remote_metadata_matrix: [dual.shared-remote.fill-on-write]
+      data.writeback_rename_publish: [dual.local-writeback.default-suffix]
+      data.sparse_seek_write:
+        - dual.local-read.stage-off
+        - dual.shared-remote.fill-on-write
+        - dual.local-writeback.default-suffix
+      data.disjoint_pwrite:
+        - dual.local-read.stage-off
+        - dual.shared-remote.fill-on-write
+        - dual.local-writeback.default-suffix
+      meta.readdir_mutation:
+        - dual.local-read.stage-off
+        - dual.shared-remote.fill-on-write
+        - dual.local-writeback.default-suffix
+
+  visibility:
+    description: 跨端覆盖重读、改名与归档恢复
+    run: {timeout: 60m, jobs: 1, group_jobs: 1}
+    matrix:
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - data.write_during_read_consistency
+          - data.overwrite_reopen_visibility
+          - metadata.tar_backup_restore
+      - profiles: [dual.no-cache.stage-on]
+        cases:
+          - meta.rename_recreate_old_visibility
+          - meta.rename_overwrite_atomicity
+      - profiles: [dual.no-cache.stage-on, dual.shared-remote.fill-on-write]
+        cases: [meta.directory_tree_rename_visibility]
+  reopen-and-manifest:
+    description: 覆盖后重开与跨端万文件清单校验
+    run: {timeout: 60m, jobs: 1, group_jobs: 1}
+    subset: true
+    matrix:
+      - profiles: [dual.no-cache.stage-off]
+        cases: [data.overwrite_reopen_visibility, metadata.cross_client_manifest_10k]
+
+  cache-baseline:
+    description: 覆盖、截断、同名重建与同步写的可见性
+    run: {timeout: 30m, jobs: 1, group_jobs: 1}
+    matrix:
+      - profiles: [dual.no-cache.stage-on, dual.local-read.stage-on]
+        cases: [data.overwrite_visibility]
+      - profiles:
+          - dual.local-read.stage-on
+          - dual.shared-remote.fill-on-write
+          - dual.local-writeback.all-suffixes
+        cases: [data.truncate_visibility, data.unlink_recreate_visibility]
+      - profiles: [dual.local-writeback.all-suffixes]
+        cases: [data.fsync_visibility, data.truncate_extend_zero_fill]
+
+  cross-client-visibility:
+    description: 跨客户端文件内容、长度与路径可见性
+    run: {timeout: 60m}
+    cases:
+      - data.overwrite_visibility
+      - data.truncate_visibility
+      - data.unlink_recreate_immediate
+      - meta.rename_visibility
+      - data.fsync_visibility
+
+    matrix:
+      - profiles:
+          - dual.no-cache.stage-on
+          - dual.local-read.stage-off
+          - dual.local-writeback.all-suffixes
+          - dual.shared-remote.fill-on-write
+          - dual.layered-cache
+        cases: all
+
+      # 仅读端接入共享远程缓存时，只检查覆盖写。
+      - profiles: [dual.writer-no-cache.reader-shared-remote]
+        cases: [data.overwrite_visibility]
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 2

@@ -1,0 +1,35 @@
+# 配合 existing-environment.yaml，选择 attached 或 managed。
+version: 4
+profiles:
+  local:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+environment_profiles:
+  attached:
+    mode: attached
+    clients:
+      client1: {}
+  managed:
+    mode: managed
+    clients:
+      client1:
+        profile: local
+suites:
+  attached:
+    coverage_rules:
+      - profiles: [attached]
+        cases:
+          - fs.smoke
+          - data.overwrite
+  managed:
+    coverage_rules:
+      - profiles: [managed]
+        cases:
+          - fs.smoke
+          - data.overwrite
+run:
+  output: /tmp/dingofs-test-results
+  timeout: 5m

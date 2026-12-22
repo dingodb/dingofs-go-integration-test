@@ -1,0 +1,32 @@
+# 检查同组客户端能否复用缓存，以及不同组和同名路径是否相互影响。
+version: 4
+name: peer-cache
+description: 跨客户端缓存复用、组间隔离与路径隔离
+
+profile_files:
+- ../../profiles/clients/remote-shared.yaml
+- ../../profiles/clients/remote-isolated.yaml
+environment_profiles_file: ../../profiles/topologies/isolated-cache.yaml
+
+group_defaults:
+  resources:
+    cache:
+      subject:
+        mode: isolated
+        pool: lifecycle-tests
+        scope: group
+        members: [member1]
+        initial_online: [member1]
+
+matrix:
+  - profiles: [dual.isolated-remote.fill-on-read]
+    cases: [cache.remote_node_reuse]
+  - profiles: [dual.split-remote.cto]
+    cases: [cache.remote_group_isolation]
+  - profiles: [dual.isolated-remote.fill-on-write]
+    cases: [cache.remote_peer_handoff, cache.remote_path_isolation]
+
+run:
+  timeout: 30m
+  jobs: 1
+  group_jobs: 1

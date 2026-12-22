@@ -97,7 +97,7 @@ func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate 
 	for _, id := range g.Cases {
 		// Client faults need the entire scenario window. Pure cache lifecycle
 		// tests may still overlap when their isolated pool claims are disjoint.
-		c, ok := findCase(id)
+		c, ok := g.LookupCase(id)
 		if ok && (caseNeedsFilesystemControl(c) || g.MutableTestFilesystem || groupUsesDiskFixture(g)) {
 			candidate.Exclusive = true
 			candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "global-state:"+id)
@@ -133,7 +133,7 @@ func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate 
 
 func groupNeedsExclusiveCacheEvidence(g environment.GroupSpec) bool {
 	for _, id := range g.Cases {
-		c, ok := findCase(id)
+		c, ok := g.LookupCase(id)
 		if !ok || exclusiveCache(c) || (!groupCaseIsolated(c) && !reviewedManagedGroup(g, c) && !config.OrdinaryWorkflow(g, c)) {
 			return true
 		}

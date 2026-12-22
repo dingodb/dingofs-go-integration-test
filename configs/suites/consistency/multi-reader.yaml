@@ -1,0 +1,20 @@
+# 各读端以同一发布时间为准，在 10 秒时点核对完整内容。
+version: 4
+name: multi-reader
+description: 写端关闭文件后多个读端的数据可见性
+
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+- ../../profiles/clients/metadata.yaml
+environment_profiles_file: ../../profiles/topologies/triple-client.yaml
+
+matrix:
+  - profiles: [triple.no-cache.stage-off]
+    cases: [data.multi_reader_visibility]
+
+run:
+  timeout: 30m
+  seed: 1
+  jobs: 2
+  group_jobs: 1

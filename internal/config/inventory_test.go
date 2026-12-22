@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	shared40      = "../../configs/environments/40-dingostore.yaml"
-	shared16      = "../../configs/environments/16-tikv.yaml"
+	shared40      = "../../configs/environments/40-dingofs-DingoStore.yaml"
+	shared16      = "../../configs/environments/16-TiKV.yaml"
 	minio16FS     = "dingofs-devtest16-minio"
 	minio16Mount  = "/home/sunjj/dingofs-tikv-minio"
 	minio16Config = "/home/sunjj/.local/share/dingofs-devtest/minio16/client.conf"
@@ -45,14 +45,14 @@ func TestOneSharedInventoryPerCluster(t *testing.T) {
 		}
 		seen[id] = name
 	}
-	if seen["cluster40"] != filepath.Base(shared40) || seen["cluster16"] != filepath.Base(shared16) {
+	if seen["40-dingofs"] != filepath.Base(shared40) || seen["16-tikv"] != filepath.Base(shared16) {
 		t.Fatalf("missing reference cluster: %v", seen)
 	}
 }
 
 func TestInventoryOwnershipAndPlacement(t *testing.T) {
 	const root = "../../configs/suites/"
-	attached, err := LoadSelectionEnvironmentFile(root+"attached/filesystem.yaml", "", "integration", shared16)
+	attached, err := LoadSelectionEnvironmentFile(root+"filesystem/existing-mounts.yaml", "", "integration", shared16)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,8 +70,8 @@ func TestInventoryOwnershipAndPlacement(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ path, env, host string }{
-		{"managed/cluster-specific/16-tikv.yaml", shared16, "node16"},
-		{"managed/filesystem/management.yaml", shared40, "node40"},
+		{"cache/member-lifecycle.yaml", shared16, "node16"},
+		{"management/subdir.yaml", shared40, "node40"},
 	} {
 		cfg, err := LoadSelectionEnvironmentFile(root+tc.path, "", "integration", tc.env)
 		if err != nil {
@@ -94,14 +94,37 @@ func TestInventoryOwnershipAndPlacement(t *testing.T) {
 }
 
 // Mutations are field-based so a formatting change cannot disable a test.
-func editInventory(t *testing.T, path string, edits map[string]any) []byte {
+func expandedFixture(t *testing.T, path string) []byte {
 	t.Helper()
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	var n yaml.Node
+	if err = yaml.Unmarshal(raw, &n); err != nil {
+		t.Fatal(err)
+	}
+	env := mappingValue(n.Content[0], "environment")
+	if mappingValue(env, "deployment_ref") == nil {
+		return raw
+	}
+	if err = expandDeployment(env, path); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err = enc.Encode(&n); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func editInventory(t *testing.T, path string, edits map[string]any) []byte {
+	t.Helper()
+	raw := expandedFixture(t, path)
 	var doc map[string]any
-	if err = yaml.Unmarshal(raw, &doc); err != nil {
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
 	// Keep temporary mutation fixtures self-contained, including legacy inline MinIO tests.
@@ -243,7 +266,7 @@ func TestWorkerProjectionIsLocalAndRestricted(t *testing.T) {
 
 func TestRunSequenceSharedEnvironment(t *testing.T) {
 	seq, ids, err := LoadRunSequence("../../configs/runs/16-tikv-regression.yaml")
-	if err != nil || len(seq) != 2 || seq[0].Environment != shared16 || seq[1].Environment != shared16 || len(ids) != 90 {
+	if err != nil || len(seq) != 4 || seq[0].Environment != shared16 || seq[1].Environment != shared16 || len(ids) != 90 {
 		t.Fatal("16 regression scope", err)
 	}
 	bad := writeEnvFile(t, t.TempDir(), "run.yaml", "version: 2\nenvironment: common.yaml\nselections: [{config: suite.yaml, suite: smoke, environment: other.yaml}]\n")

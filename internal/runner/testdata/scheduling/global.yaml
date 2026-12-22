@@ -1,0 +1,12 @@
+version: 1
+run:
+  schedule: global
+  timeout: 150m
+  group_jobs: 2
+selections:
+  - config: ../../../../configs/suites/cache/fill-policy.yaml
+    suite: integration
+  - config: ../../../../configs/suites/cache/fill-policy.yaml
+    suite: isolated-clients
+  - config: ../../../../configs/suites/cache/fill-policy.yaml
+    suite: smoke

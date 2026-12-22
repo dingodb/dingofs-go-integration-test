@@ -56,7 +56,7 @@ func checkPlanSources(t *testing.T, p Plan) map[string]int {
 }
 
 func TestFullPlan(t *testing.T) {
-	p, err := Build(context.Background(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingostore.yaml")
+	p, err := Build(context.Background(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingofs-DingoStore.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestFullPlan(t *testing.T) {
 }
 
 func TestWorkerInputs(t *testing.T) {
-	p, err := Build(t.Context(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingostore.yaml")
+	p, err := Build(t.Context(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingofs-DingoStore.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestWorkerInputs(t *testing.T) {
 		}
 		dir := t.TempDir()
 		for name, data := range w.Files {
-			if bytes.Contains(data, []byte("ssh_password")) || strings.Contains(name, "40-dingostore.yaml") {
+			if bytes.Contains(data, []byte("ssh_password")) || strings.Contains(name, "40-dingofs-DingoStore.yaml") {
 				t.Fatal("controller inventory forwarded")
 			}
 			dest := filepath.Join(dir, name)
@@ -136,7 +136,7 @@ func TestWorkerInputs(t *testing.T) {
 }
 
 func TestPermissionFollowsBoundDiskFixture(t *testing.T) {
-	const suitePath = "suites/managed/distributed-cache/capacity.yaml"
+	const suitePath = "suites/cache/capacity.yaml"
 	raw, err := os.ReadFile(filepath.Join("../../configs", suitePath))
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +156,7 @@ func TestPermissionFollowsBoundDiskFixture(t *testing.T) {
 	if err = os.WriteFile(path, []byte(suite), 0600); err != nil {
 		t.Fatal(err)
 	}
-	b := Batch{Config: path, Suite: "privileged-integration", Profile: "threshold-10pct", target: route{Environment: "../../configs/environments/40-dingostore.yaml"}}
+	b := Batch{Config: path, Suite: "privileged-integration", Profile: "threshold-10pct", target: route{Environment: "../../configs/environments/40-dingofs-DingoStore.yaml"}}
 	if err = b.compile(t.Context()); err == nil || !strings.Contains(err.Error(), "node-local") {
 		t.Fatal("a non-local disk fixture must not be dispatched", err)
 	}
@@ -173,7 +173,7 @@ func TestPermissionFollowsBoundDiskFixture(t *testing.T) {
 }
 
 func TestSharedRoutePlans(t *testing.T) {
-	full, err := Build(t.Context(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingostore.yaml")
+	full, err := Build(t.Context(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingofs-DingoStore.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

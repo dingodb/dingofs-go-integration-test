@@ -1,0 +1,25 @@
+# 三端检查写入内容、权限变更和元数据收敛。
+version: 4
+name: integration
+description: 三端内容、权限和属性收敛
+
+reference_environment: 16-TiKV.yaml
+client_placement: same-host
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-isolated.yaml
+environment_profiles_file: ../../profiles/topologies/triple-client.yaml
+
+subset: true
+matrix:
+  - profiles: [three-clients]
+    cases:
+      - data.multi_reader_visibility
+      - metadata.permission_change_visibility
+      - metadata.three_client_convergence
+
+run:
+  timeout: 150m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

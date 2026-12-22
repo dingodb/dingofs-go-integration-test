@@ -19,7 +19,7 @@ func TestAttachedIntegrationBindsOnlyMatchingClients(t *testing.T) {
 `), 0600); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"plan", "--dry-run", "--config", "../../configs/suites/attached/filesystem.yaml", "--suite", "integration", "--environment", env}
+	args := []string{"plan", "--dry-run", "--config", "../../configs/suites/filesystem/existing-mounts.yaml", "--suite", "integration", "--environment", env}
 	for _, tc := range []struct {
 		filter []string
 		count  int
@@ -46,28 +46,30 @@ func TestAttachedIntegrationBindsOnlyMatchingClients(t *testing.T) {
 	}
 }
 
-func TestExamplePlansBindResourcesByMode(t *testing.T) {
+func TestPlansBindResourcesByMode(t *testing.T) {
+	const binding = "testdata/binding/"
+	const legacy = "../config/testdata/legacy/"
 	for _, tc := range []struct {
 		config, env, suite, profile string
 		tasks, mounts               int
 	}{
-		{"local-attached", "", "smoke", "", 2, 0},
-		{"local-managed", "", "smoke", "", 2, 1},
-		{"local-managed", "", "integration", "", 4, 2},
-		{"ci-managed-filesystem", "", "smoke", "", 2, 1},
-		{"ci-managed-filesystem", "", "integration", "", 5, 3},
-		{"ci-managed-filesystem", "", "integration", "no-cache", 1, 1},
-		{"writer-reader-attached", "", "integration", "", 2, 0},
-		{"dynamic-client-ports/suite", "dynamic-client-ports/environment", "integration", "", 2, 4},
-		{"environment-suite", "existing-environment", "attached", "", 2, 0},
-		{"environment-suite", "existing-environment", "managed", "", 2, 1},
-		{"topology/suite", "topology/environment", "integration", "", 5, 5},
-		{"topology/suite", "topology/environment", "integration", "attached-multi", 2, 0},
-		{"topology/suite", "topology/environment", "integration", "managed-remount", 1, 2},
+		{"../../configs/suites/filesystem/existing-mounts", "../../configs/environments/16-TiKV", "smoke", "", 2, 0},
+		{legacy + "local-managed", "", "smoke", "", 2, 1},
+		{legacy + "local-managed", "", "integration", "", 4, 2},
+		{binding + "ci-managed-filesystem", "", "smoke", "", 2, 1},
+		{binding + "ci-managed-filesystem", "", "integration", "", 5, 3},
+		{binding + "ci-managed-filesystem", "", "integration", "no-cache", 1, 1},
+		{legacy + "writer-reader-attached", "", "integration", "", 2, 0},
+		{binding + "dynamic-client-ports/suite", binding + "dynamic-client-ports/environment", "integration", "", 2, 4},
+		{binding + "environment-suite", binding + "existing-environment", "attached", "", 2, 0},
+		{binding + "environment-suite", binding + "existing-environment", "managed", "", 2, 1},
+		{binding + "topology/suite", binding + "topology/environment", "integration", "", 5, 5},
+		{binding + "topology/suite", binding + "topology/environment", "integration", "attached-multi", 2, 0},
+		{binding + "topology/suite", binding + "topology/environment", "integration", "managed-remount", 1, 2},
 	} {
-		args := []string{"plan", "--dry-run", "--config", "../../examples/" + tc.config + ".yaml", "--suite", tc.suite}
+		args := []string{"plan", "--dry-run", "--config", tc.config + ".yaml", "--suite", tc.suite}
 		if tc.env != "" {
-			args = append(args, "--environment", "../../examples/"+tc.env+".yaml")
+			args = append(args, "--environment", tc.env+".yaml")
 		}
 		if tc.profile != "" {
 			args = append(args, "--environment-profile", tc.profile)
@@ -86,7 +88,7 @@ func TestExamplePlansBindResourcesByMode(t *testing.T) {
 // The environment supplies the default mode. Pruning the managed batch
 // must not lose its preset validation or impose its resources on the mount.
 func TestInheritedAttachedModeStillChecksManagedReferences(t *testing.T) {
-	src, err := os.ReadFile("../../examples/environment-suite.yaml")
+	src, err := os.ReadFile("testdata/binding/environment-suite.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +97,7 @@ func TestInheritedAttachedModeStillChecksManagedReferences(t *testing.T) {
 		t.Fatal("missing explicit mode in example")
 	}
 	path := filepath.Join(t.TempDir(), "inherited.yaml")
-	args := []string{"plan", "--dry-run", "--config", path, "--environment", "../../examples/existing-environment.yaml", "--suite", "attached"}
+	args := []string{"plan", "--dry-run", "--config", path, "--environment", "testdata/binding/existing-environment.yaml", "--suite", "attached"}
 	if err := os.WriteFile(path, []byte(suite), 0600); err != nil {
 		t.Fatal(err)
 	}

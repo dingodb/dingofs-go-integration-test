@@ -123,15 +123,19 @@ func expandCompact(d *CaseDefinition) error {
 			}
 			current = 0
 		}
-		if err := validateCompactChecks(i+1, raw, step); err != nil {
-			return err
-		}
 		used[step.ID]++
-		if n := used[step.ID]; n > 1 {
+		n := used[step.ID]
+		if n > 1 {
 			if !operations[raw.Operation].generation && raw.Operation != "删除并确认" {
 				return fmt.Errorf("step %d: cannot repeat %s", i+1, raw.Operation)
 			}
 			step.ID += "-" + strconv.Itoa(n)
+		}
+		// Report the final step ID but match names against the original check keys.
+		if err := validateCompactChecks(i+1, raw, step); err != nil {
+			return err
+		}
+		if n > 1 {
 			for j, key := range step.Checks {
 				unique := key + "/" + step.ID
 				step.Checks[j] = unique

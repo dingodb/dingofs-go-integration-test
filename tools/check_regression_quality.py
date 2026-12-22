@@ -36,14 +36,14 @@ def main():
         "-p", "test_check_dev*.py")
     go = shutil.which("go") or ROOT / ".tools/go1.24.13/bin/go"
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
-        "^Test(PeerPublication.*|FunctionalCases|FunctionalCoverage.*|Feature.*|BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
+        "^Test(SevenDirectoryMigration|SuiteTopics|PeerPublication.*|FunctionalCases|FunctionalCoverage.*|Feature.*|BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
         "DevDiagnosis.*|DevInspectAndCompatibleCases|RetryMultipleProfilesAndComponents|"
         "CheckedInProjections|CaseProfiles|SharedConfigsHaveNoInlineSSHPasswords|OneSharedInventoryPerCluster|SharedRoutePlans|"
         "WorkerProjectionIsLocalAndRestricted|SharedInventoryChecksUnselectedResources|"
         "InventoryOwnershipAndPlacement|SharedInventoryNeverRunsDiskFixtureOnController|RunSequenceSharedEnvironment|"
         "WorkerRoundTripAndDroppedResponse|"
         "CatalogAuditAndHistoricalRegressionCoordinates|ResolvedSuiteSubsets|"
-        "FormalIndex|IndexCommands|ReadSavedPlans|DiffCountsDuplicatesAndOrder|DiffManagedSuiteMoves|"
+        "FlatSingleSuiteUsesExistingMatrix|SingleSuite.*|Visibility.*|Matrix.*|FormalIndex|IndexCommands|ReadSavedPlans|DiffCountsDuplicatesAndOrder|DiffManagedSuiteMoves|"
         "FormalSuiteInventoryIgnoresHiddenFiles|FormalSuitesRequireExplicitEnvironment|"
         "ProfileLibrariesAndSuiteDescriptions|PublicTopologyNames|"
         "CacheCapacityTopologyGroupsByResourceConfiguration|PermissionFollowsBoundDiskFixture|"
@@ -68,7 +68,7 @@ def main():
         run(sys.executable, "tools/test_cluster40_fast.py", "--runner", binary)
         run(sys.executable, "tools/check_scenario_design.py", "--runner", binary)
         run(sys.executable, "tools/check_dev_modules.py", "--runner", binary)
-        for inventory in ("16-tikv", "40-dingostore"):
+        for inventory in ("16-TiKV", "40-dingofs-DingoStore"):
             run(binary, "validate", "--environment", f"configs/environments/{inventory}.yaml")
         run(binary, "validate", "--run-file", "configs/runs/16-tikv-regression.yaml", capture=True)
         reports = {"cases": json.loads(run(binary, "cases", "audit", capture=True))}
@@ -76,11 +76,11 @@ def main():
             flags = ["--strict-coverage"] if name == "regular" else []
             reports[name] = json.loads(run(
                 binary, "plan", "--dry-run", "--run-file", f"configs/runs/{name}.yaml",
-                "--environment", "configs/environments/40-dingostore.yaml", *flags, capture=True))
-        reports["core-matrix"] = json.loads(run(
+                "--environment", "configs/environments/40-dingofs-DingoStore.yaml", *flags, capture=True))
+        reports["cross-client-visibility"] = json.loads(run(
             binary, "plan", "--dry-run", "--strict-coverage",
-            "--config", "configs/suites/managed/client/core-matrix.yaml", "--suite", "core-matrix",
-            "--environment", "configs/environments/40-dingostore.yaml", capture=True))
+            "--config", "configs/suites/consistency/visibility.yaml", "--suite", "cross-client-visibility",
+            "--environment", "configs/environments/40-dingofs-DingoStore.yaml", capture=True))
     full, required = reports["full"], reports["release"]
     scope = required["release"]
     if (full["matrix_sha256"] != required["matrix_sha256"] or
@@ -105,7 +105,7 @@ def main():
         audit_file.write_bytes(audit)
     elif not audit_file.exists() or audit_file.read_bytes() != audit:
         raise SystemExit("资源隔离计划变化，请核对后用 --write-resource-audit 更新")
-    matrix = case_matrix(full, reports["core-matrix"])
+    matrix = case_matrix(full, reports["cross-client-visibility"])
     target = ROOT / "docs/generated/case-profile-matrix.csv"
     if args.write_case_matrix:
         target.write_bytes(matrix)

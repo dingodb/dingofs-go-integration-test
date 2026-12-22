@@ -8,7 +8,7 @@ import (
 )
 
 func TestConsistencySuiteBoundary(t *testing.T) {
-	env := "../../configs/environments/40-dingostore.yaml"
+	env := "../../configs/environments/40-dingofs-DingoStore.yaml"
 	cfg, err := LoadRunFile("../../configs/runs/regular.yaml", env)
 	if err != nil {
 		t.Fatal(err)
@@ -25,14 +25,14 @@ func TestConsistencySuiteBoundary(t *testing.T) {
 }
 
 func TestCacheConsistencySelectionsAndSessionBoundaries(t *testing.T) {
-	const path = "../../configs/suites/managed/client/consistency.yaml"
+	const path = "../../configs/suites/consistency/namespace.yaml"
 	type task struct{ setup, id string }
 	members := map[string]map[task]bool{}
 	for suite, want := range map[string]int{"smoke": 12, "integration": 40} {
 		var cfg environment.Config
 		var err error
 		if suite == "smoke" {
-			cfg, err = loadFormalSuite(path, "cache-smoke")
+			cfg, err = loadFormalSuite("../../configs/suites/consistency/visibility.yaml", "cache-smoke")
 		} else {
 			cfg, err = LoadRunFile("../../configs/runs/cache-consistency.yaml", formalTestEnvironment(path))
 		}
@@ -76,7 +76,7 @@ func TestCacheConsistencySelectionsAndSessionBoundaries(t *testing.T) {
 	if _, err := loadFormalSuite(path, "cache-cross-client-regular-all"); err == nil {
 		t.Fatal("accepted retired cache suite")
 	}
-	if cfg, err := loadFormalSuite(path, "multi-reader"); err != nil || len(cfg.Groups) != 1 {
+	if cfg, err := loadFormalSuite("../../configs/suites/consistency/multi-reader.yaml", "multi-reader"); err != nil || len(cfg.Groups) != 1 {
 		t.Fatalf("three-client suite: %v", err)
 	}
 }

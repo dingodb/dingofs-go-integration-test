@@ -8,8 +8,8 @@
 
 | 目标 | 环境与 Run | 重点核对 |
 |---|---|---|
-| 开发自测、已有挂载的跨机可见性 | [16 串行回归](../configs/runs/16-tikv-regression.yaml) 自带环境 | 先借用 node16、17 上的挂载，再在 node16 启动动态客户端。只想测已有挂载时选 [Attached 套件](../configs/suites/attached/filesystem.yaml) |
-| 变更后快速验证 | [40](../configs/environments/40-dingostore.yaml) + [smoke](../configs/runs/smoke.yaml) | 确认目标卷、角色和缓存策略 |
+| 开发自测、已有挂载的跨机可见性 | [16 串行回归](../configs/runs/16-tikv-regression.yaml) 自带环境 | 先借用 node16、17 上的挂载，再在 node16 启动动态客户端。只想测已有挂载时选 [Attached 套件](../configs/suites/filesystem/existing-mounts.yaml) |
+| 变更后快速验证 | [40](../configs/environments/40-dingofs-DingoStore.yaml) + [smoke](../configs/runs/smoke.yaml) | 确认目标卷、角色和缓存策略 |
 | 日常回归 | 40 + [regular](../configs/runs/regular.yaml) | 三台受控客户端主机、共享缓存组和 tar 工具 |
 | 覆盖审计、专项排查 | 40 + [full](../configs/runs/full.yaml) | 查看诊断项、能力缺口、节点路由及专项授权 |
 | 发布必测 | 40 + [release](../configs/runs/release.yaml) | 校验与 full 的矩阵摘要，必测全部通过且回收确认。另列诊断与能力缺口 |
@@ -18,7 +18,7 @@
 
 ```bash
 r=./bin/dingofs-test-runner
-env40=configs/environments/40-dingostore.yaml
+env40=configs/environments/40-dingofs-DingoStore.yaml
 run=configs/runs/regular.yaml
 "$r" validate --environment "$env40"
 "$r" environment inspect --summary --environment "$env40" --run-file "$run"
@@ -52,7 +52,7 @@ run=configs/runs/regular.yaml
 
 ### 需要保留差异的配置
 
-- **环境协调**。cluster16 和 cluster40 分别使用 node16 和 node40，正式清单不再声明锁目录。详见[环境使用状态与恢复](environment-lock.md)。
+- **环境协调**。16-tikv 和 40-dingofs 分别使用 node16 和 node40，正式清单不再声明锁目录。详见[环境使用状态与恢复](environment-lock.md)。
 - **超时**。16 与 40 的健康检查均为 60s，总清理预算均为 5m。16 卸载和停止沿用 2s、10s，40 为 10s、30s。先分别采集普通退出、写回积压和故障恢复耗时。若 16 出现正常退出被过早中断，在受控任务试用 10s、30s，并复核总耗时和残留。若进程卡死，保留现场定位。
 - **存储**。现有卷使用 existing，不能从相同的 MinIO 建卷默认值推断卷实际共用对象。仅在 create 且未显式提供 filesystem.s3 时读取 minio.s3。先核对实际卷、桶、权限和删除范围。动态建卷优先独立测试桶，隔离未确认时串行安排涉及共享后端的变更，暂停危险清理。不同环境 ID 的锁无法保护共享后端。详见[文件系统生命周期](filesystem-lifecycle.md)。
 - **工作根与缓存**。保留 isolated.existing 的节点身份和目录。新环境使用稳定工作根与按用途分配的专用端口。迁移前停止调度、核对未回收资源，用 environment diff 和两份计划比较绑定。切换失败且无新资源遗留时恢复原清单及锁来源，存在残留时先按原会话恢复。
@@ -86,7 +86,7 @@ run=configs/runs/regular.yaml
 ```bash
 set -euo pipefail
 r=./bin/dingofs-test-runner
-e=configs/environments/40-dingostore.yaml
+e=configs/environments/40-dingofs-DingoStore.yaml
 run=configs/runs/full.yaml
 "$r" validate --environment "$e"
 "$r" environment inspect --environment "$e" --run-file "$run" |

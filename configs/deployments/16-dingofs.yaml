@@ -1,0 +1,17 @@
+schema_version: 1
+name: 16-dingofs
+lock_key: cluster-10.220.32.16
+control_host: 10.220.32.16
+nodes: [10.220.32.16, 10.220.32.17, 10.220.32.18]
+access_user: sunjj
+deploy_user: dingofs
+python: python3
+dingo: /home/dingofs/.dingo/bin/dingo
+tool: /home/dingofs/pkg/dingo
+managed_cluster: mdsv2_cluster_dingofs
+topology: /home/dingofs/.dingo/bin/mdsv2_cluster_dingofs_topology-fs.yaml
+container_engine: docker
+mds_addr: 10.220.32.16:16900,10.220.32.17:16900,10.220.32.18:16900
+filesystem: dingofs-main-auto
+supported_components: [dingofs]
+inventory: {topology: true}

@@ -26,10 +26,11 @@ type Component struct {
 	ClientState   string `yaml:"client_state,omitempty" json:"client_state,omitempty"`
 }
 type Spec struct {
-	ClusterID  string      `yaml:"cluster_id" json:"cluster_id"`
-	Adapter    []string    `yaml:"adapter" json:"adapter"`
-	Timeout    string      `yaml:"timeout,omitempty" json:"timeout,omitempty"`
-	Components []Component `yaml:"components" json:"components"`
+	Server     *ServerBinding `yaml:"-" json:"server,omitempty"`
+	ClusterID  string         `yaml:"cluster_id" json:"cluster_id"`
+	Adapter    []string       `yaml:"adapter" json:"adapter"`
+	Timeout    string         `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+	Components []Component    `yaml:"components" json:"components"`
 }
 type Request struct {
 	Version    int         `json:"version"`
@@ -124,6 +125,9 @@ func verify(s Spec, o *Observation, target bool) error {
 		if !ok || !actual.Healthy || strings.TrimSpace(actual.Version) == "" {
 			return fmt.Errorf("component %s missing, unhealthy or without version", c.ID)
 		}
+		if s.Server != nil && actual.Host != c.Host {
+			return fmt.Errorf("server %s endpoint mismatch", c.ID)
+		}
 		if target && actual.Version != c.TargetVersion {
 			return fmt.Errorf("component %s version %q, want %q", c.ID, actual.Version, c.TargetVersion)
 		}
@@ -139,10 +143,24 @@ func verify(s Spec, o *Observation, target bool) error {
 
 // Execute never upgrades unless upgrade is explicitly true. A failed upgrade
 // still gets a bounded observation attempt; cancellation never starts more work.
-func Execute(ctx context.Context, s Spec, upgrade bool) (e Evidence, err error) {
+func Execute(ctx context.Context, s Spec, upgrade bool) (Evidence, error) {
+	return execute(ctx, s, upgrade, false)
+}
+
+// Preview never mutates. A proposed upgrade may start from an older version.
+func Preview(ctx context.Context, s Spec, upgrade bool) (Evidence, error) {
+	return execute(ctx, s, false, upgrade)
+}
+
+func execute(ctx context.Context, s Spec, upgrade, previewUpgrade bool) (e Evidence, err error) {
 	e = Evidence{Policy: "keep", Status: "ERROR", Spec: s}
 	if upgrade {
 		e.Policy = "upgrade"
+	} else if s.Server != nil {
+		e.Policy = "verify-exact"
+		if previewUpgrade {
+			e.Policy = "preview-upgrade"
+		}
 	}
 	defer func() {
 		if err != nil {
@@ -160,10 +178,14 @@ func Execute(ctx context.Context, s Spec, upgrade bool) (e Evidence, err error) 
 	if err != nil {
 		return
 	}
-	if err = verify(s, e.Before, false); err != nil {
+	if err = verify(s, e.Before, s.Server != nil && !upgrade && !previewUpgrade); err != nil {
 		return
 	}
 	if !upgrade {
+		return
+	}
+	if s.Server != nil && verify(s, e.Before, true) == nil {
+		e.Policy = "already-current"
 		return
 	}
 	_, step, err = invoke(ctx, s, "upgrade")

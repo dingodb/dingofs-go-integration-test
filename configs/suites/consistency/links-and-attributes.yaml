@@ -1,0 +1,54 @@
+# 双端检查数据、链接和元数据可见性，三端检查版本收敛与改名替换。
+version: 4
+client_placement: same-host
+profile_files:
+  - ../../profiles/clients/local.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+suites:
+  quick:
+    description: 同机双端覆盖、截断、重建和关闭重开可见性
+    subset: true
+    matrix:
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - data.overwrite_visibility
+          - data.fsync_visibility
+          - data.truncate_visibility
+          - data.unlink_recreate_visibility
+          - meta.rename_visibility
+          - data.close_to_open_visibility
+  links:
+    description: 链接、稀疏写入与句柄可见性
+    subset: true
+    matrix:
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - data.append_visibility
+          - data.hardlink_inode_coherence
+          - data.sparse_seek_write
+          - data.symlink_semantics
+  metadata:
+    description: 扩展属性、负目录项与替换可见性
+    subset: true
+    matrix:
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - xattr.cross_client_visibility
+          - meta.negative_dentry_create_publish
+          - meta.rename_overwrite_atomicity
+  convergence:
+    description: 三端收敛与改名身份校验
+    subset: true
+    matrix:
+      - profiles: [triple.no-cache.stage-off]
+        cases:
+          - metadata.three_client_convergence
+          - metadata.rename_overwrite_identity
+run:
+  group_jobs: 1
+  jobs: 1
+  seed: 1
+  timeout: 10m

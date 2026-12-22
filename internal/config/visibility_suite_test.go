@@ -8,7 +8,7 @@ import (
 )
 
 func TestFortyVisibilityRunsCasesOncePerEffectiveClientConfiguration(t *testing.T) {
-	path := filepath.Join("..", "..", "configs", "suites", "managed/client/consistency.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "consistency/namespace.yaml")
 	wantCases := []string{
 		"meta.rename_recreate_old_visibility",
 		"meta.batch_namespace_visibility",

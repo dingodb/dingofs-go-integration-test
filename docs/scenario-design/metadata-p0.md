@@ -1,6 +1,6 @@
 # 元数据 P0 验证
 
-[模块索引](../generated/module-index.html) · [Suite 定义](../../configs/suites/managed/filesystem/basic-operations.yaml) · [全部场景](coverage.csv)
+[模块索引](../generated/module-index.html) · [Suite 定义](../../configs/suites/filesystem/file.yaml) · [全部场景](coverage.csv)
 
 三批共十三项用例，第三批包含 M10 和三个 P1 边界场景，均已进入 full 和 release，原有冒烟和 regular 范围保持不变。业务模块仍为 namespace、meta-cache、attr。原先预留的四个标识可作为用例查询标签。
 
@@ -30,7 +30,7 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases list --tag meta-permissions
 "$runner" suites find --case metadata.access_revocation
 env40=.local/40-metadata-p0.yaml
-suite=configs/suites/managed/filesystem/basic-operations.yaml
+suite=configs/suites/filesystem/file.yaml
 "$runner" plan --dry-run --environment "$env40" --config "$suite" --suite metadata-p0
 "$runner" run --environment "$env40" --config "$suite" --suite metadata-p0 --keep-report
 ```

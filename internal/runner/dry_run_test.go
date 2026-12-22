@@ -79,7 +79,7 @@ func TestDryRunSessionBoundariesAndSkippedTasks(t *testing.T) {
 
 func TestManagedRegularBatchPlanRetainsCacheAndLifecycleIsolation(t *testing.T) {
 	p, err := Plan(context.Background(), Options{
-		RunFile: "../../configs/runs/regular.yaml", EnvironmentPath: "../../configs/environments/40-dingostore.yaml",
+		RunFile: "../../configs/runs/regular.yaml", EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml",
 		StrictCoverage: true, DryRun: true,
 	})
 	if err != nil {

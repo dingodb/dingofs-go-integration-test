@@ -64,6 +64,19 @@ func (f *environmentFileDocument) bindMinIO() error {
 			if err != nil {
 				return err
 			}
+			// Resolve private credentials only for a selected create. Never
+			// consult a cluster directory when an explicit override is set.
+			if id := f.Environment.ID; os.Getenv("DINGOFS_CREDENTIALS_DIR") == "" && filepath.IsLocal(id) && filepath.Base(id) == id && id != "." {
+				if root, e := os.UserConfigDir(); e == nil && filepath.IsAbs(root) {
+					local := filepath.Join(root, "dingofs-test", "credentials", id, "minio.yaml")
+					if _, e := os.Lstat(local); id == "16-tikv" && os.IsNotExist(e) {
+						local = filepath.Join(root, "dingofs-test", "credentials", "cluster16", "minio.yaml")
+					}
+					if _, e := os.Lstat(local); !os.IsNotExist(e) {
+						path = local
+					}
+				}
+			}
 			s.CredentialsFile = path
 		}
 		in, err := os.OpenFile(s.CredentialsFile, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)

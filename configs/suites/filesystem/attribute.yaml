@@ -1,0 +1,24 @@
+# 名称长度、符号链接、打开句柄与目录访问边界。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+suites:
+  metadata-boundaries:
+    description: 文件名、符号链接、打开句柄与目录权限
+    run: {group_jobs: 2, lightweight_clients: true}
+    matrix:
+      - profiles: [single.no-cache.stage-off]
+        cases: [fs.name_byte_boundary, fs.symlink_failure_lifecycle]
+      - profiles: [dual.no-cache.stage-off]
+        cases: [meta.replace_open_snapshot, metadata.directory_access_cycle]
+
+run:
+  timeout: 180m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

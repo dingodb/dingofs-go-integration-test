@@ -2,6 +2,7 @@ package environment
 
 import (
 	"dingofs-test/internal/cachegroup"
+	"dingofs-test/internal/cases"
 	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/envlock"
@@ -80,8 +81,9 @@ func (g GroupSpec) BorrowedPeer(role string) bool {
 }
 
 type GroupSpec struct {
-	RunStarted         time.Time `json:",omitzero"`
-	LightweightClients bool      `json:",omitempty"`
+	Draft              *cases.Draft `json:"-" yaml:"-"`
+	RunStarted         time.Time    `json:",omitzero"`
+	LightweightClients bool         `json:",omitempty"`
 	// AllowNonDingoFS is reserved for the direct --mount POSIX self-test entry point.
 	AllowNonDingoFS                                            bool                           `json:",omitempty"`
 	FilesystemLifecycle                                        *filesystem.Spec               `json:",omitempty"`
@@ -106,6 +108,12 @@ type GroupSpec struct {
 	RestartCacheDirs      map[string]string
 	MutableTestFilesystem bool
 	DingoBinary           string
+}
+
+// LookupCase keeps planning, resource checks and dispatch on the same
+// immutable catalog view for the lifetime of a group.
+func (g GroupSpec) LookupCase(id string) (cases.Case, bool) {
+	return g.Draft.Lookup(id)
 }
 
 type SubdirTopology struct {
@@ -167,6 +175,7 @@ type Config struct {
 	ReservedClientPorts []int `json:"reserved_client_ports,omitempty"`
 	EnvironmentLock     envlock.Spec
 	CachePools          map[string]cachegroup.Pool `json:",omitempty"`
+	Deployment          *preparation.Deployment
 	Preparation         *preparation.Spec
 	Groups              []GroupSpec
 	GroupCandidates     map[string][]GroupSpec
@@ -175,6 +184,7 @@ type Config struct {
 	Jobs                int
 	JobsSource          string `json:"-"`
 	SuiteName           string
+	SuiteDescription    string `json:"-"`
 	GroupName           string
 	ConfigVersion       int
 	EnvironmentSource   ProfileSource

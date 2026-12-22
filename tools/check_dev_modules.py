@@ -8,14 +8,14 @@ import json
 from pathlib import Path
 import subprocess
 
-from module_catalog import build_index, csv_text, ownership, publication_matrix, read_yaml
+from module_catalog import build_index, csv_text, ownership, check_topologies, read_yaml, suite_topics
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "docs/dev-selftest-design"
 SCENARIOS = ROOT / "docs/scenario-design"
-ENV = "configs/environments/40-dingostore.yaml"
-COMBO = "configs/experiments/dev-selftest/smoke-distributed-cache.yaml"
-EXTENDED = "configs/experiments/dev-selftest/smoke-cache-consistency.yaml"
+ENV = "configs/environments/40-dingofs-DingoStore.yaml"
+COMBO = "configs/runs/dev/smoke-distributed-cache.yaml"
+EXTENDED = "configs/runs/dev/smoke-cache-consistency.yaml"
 EXTRAS = ("node-read", "isolated-clients", "remote-metadata")
 CACHE = ("无远端", "借用共享组", "独立成员")
 
@@ -356,16 +356,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runner", type=Path, default=ROOT / "bin/dingofs-test-runner")
     parser.add_argument("--source-root", type=Path, help="可选，检查本地 DingoFS 源码路径")
-    parser.add_argument("--write", action="store_true", help="生成模块注册表、归属明细、Suite 索引、交互页及发布测试拓扑")
+    parser.add_argument("--write", action="store_true", help="生成模块注册表、归属明细、Suite 索引及交互页")
     args = parser.parse_args()
     modules, rules, aliases = load_maps(args.source_root)
-    matrix, contents = publication_matrix(ROOT / "configs")
-    if args.write:
-        matrix.write_text(contents)
-    require(matrix.read_text() == contents, "发布测试拓扑已变化，请复核后用 --write 生成")
+    check_topologies(ROOT / "configs")
     items, cases, selections, tags, definitions, coverage, full = collect(args.runner.resolve(), modules)
     matches = json.loads(subprocess.check_output(
         [args.runner.resolve(), "suites", "find", "--all", "--format", "json"], cwd=ROOT))
+    suites = json.loads(subprocess.check_output(
+        [args.runner.resolve(), "suites", "list", "--format", "json"], cwd=ROOT))
+    topics = suite_topics(suites, matches, cases, coverage)
+    template = (ROOT / "tools/suite-topics.html.tmpl").read_text()
+    topic_data = json.dumps(topics, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     index = build_index(modules, cases, coverage, matches, selections)
     defaults = [t for t in items if t["sources"][0] not in EXTRAS]
     domains = Counter(t["group"][0] for t in defaults)
@@ -416,6 +418,7 @@ def main():
         catalog_path: "\ufeff" + csv_text(cases),
         DESIGN / "modules.csv": csv_text(modules),
         path: refreshed,
+        generated / "suite-topics.html": template.replace("@@DATA@@", topic_data),
         generated / "module-index.md": index,
         generated / "module-index.html": interactive_index(registry, definitions, coverage, selections),
     }

@@ -9,8 +9,8 @@ routes:
       clients: [client1, client2]
       borrowed_bindings: [shared]
 selections:
-  - config: ../suites/managed/distributed-cache/integration.yaml
+  - config: ../suites/cache/fallback.yaml
     suites: [fault]
-  - config: ../suites/managed/client/recovery.yaml
+  - config: ../suites/recovery/client-crash.yaml
     suites: [fault]
     route: local-clients

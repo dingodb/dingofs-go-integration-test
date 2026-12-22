@@ -1,0 +1,17 @@
+schema_version: 1
+name: '40'
+lock_key: cluster-10.220.32.40
+control_host: 10.220.32.40
+nodes: [10.220.32.40, 10.220.32.41, 10.220.32.42]
+access_user: sunjj
+deploy_user: root
+python: python3
+dingo: /root/.dingo/bin/dingo
+tool: /home/sunjj/pkg/dingofs_main/v51/dingo
+managed_cluster: mdsv2-cluster
+topology: /root/.dingo/bin/mdsv2-cluster_topology-fs.yaml
+container_engine: auto
+mds_addr: 10.220.32.40:6940,10.220.32.41:6940,10.220.32.42:6940
+filesystem: dingofs-main-auto
+supported_components: [dingofs]
+inventory: {topology: true}

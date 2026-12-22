@@ -210,9 +210,11 @@ type managedInventory struct {
 	WorkRoot      string                  `yaml:"work_root"`
 	RemoteHelper  string                  `yaml:"remote_helper"`
 	PortRange     []int                   `yaml:"port_range"`
-	Lifecycle     struct {
-		Health  string `yaml:"health_timeout"`
-		Unmount string `yaml:"unmount_timeout"`
-		Stop    string `yaml:"stop_timeout"`
-	} `yaml:"lifecycle"`
+	Lifecycle     clientLifecycle         `yaml:"lifecycle"`
+}
+
+type clientLifecycle struct {
+	Health  string `yaml:"health_timeout"`
+	Unmount string `yaml:"unmount_timeout"`
+	Stop    string `yaml:"stop_timeout"`
 }

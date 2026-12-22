@@ -50,7 +50,8 @@ func TestProfileSnapshotEquivalence(t *testing.T) {
 		if snapshot == originalSnapshot && dir == "configs/profiles" {
 			dest = "profiles"
 		}
-		if err := os.CopyFS(filepath.Join(before, dest), os.DirFS(filepath.Join(root, dir, ".archive", snapshot))); err != nil {
+		src := snapshotDir(t, filepath.Base(dir), snapshot)
+		if err := os.CopyFS(filepath.Join(before, dest), os.DirFS(src)); err != nil {
 			t.Fatal(err)
 		}
 	}

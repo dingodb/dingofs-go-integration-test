@@ -214,3 +214,35 @@ func TestCatalogUnfinishedControllerRefresh(t *testing.T) {
 		}
 	}
 }
+
+func TestStore40TargetAliases(t *testing.T) {
+	attachedWorkspace(t)
+	rows := []executionSummary{{Targets: []string{"cluster40"}}, {Targets: []string{"40-dingofs"}}, {Targets: []string{"cluster16"}}}
+	for _, name := range []string{"40-dingofs-DingoStore", "40-dingofs", "40-dingostore", "cluster40"} {
+		if id := targetID(name); id != "40-dingofs" {
+			t.Fatalf("%s resolves to %s", name, id)
+		}
+		got, err := selectRows(rows, "", "", name, true)
+		if err != nil || len(got) != 2 {
+			t.Fatalf("history for %s: %d, %v", name, len(got), err)
+		}
+	}
+	e := catalogSummary(rows[0], knownTargets())
+	if e.TargetIDs[0] != "40-dingofs" || e.Targets[0] != "40-dingofs-DingoStore" || rows[0].Targets[0] != "cluster40" {
+		t.Fatalf("historical target projection: %+v", e)
+	}
+}
+
+func TestDeploymentTargetNames(t *testing.T) {
+	t.Chdir("../..")
+	for name, id := range map[string]string{"cluster16": "16-tikv", "16-TiKV": "16-tikv", "40-dingofs-DingoStore": "40-dingofs", "79-rocky-TiKV": "79-rocky-tikv", "db-dingofs-DingoStore": "db-dingofs"} {
+		a, err := publicEnvironment(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := publicEnvironment(id)
+		if err != nil || a != b || targetID(name) != id {
+			t.Errorf("%s and %s: %v", name, id, err)
+		}
+	}
+}

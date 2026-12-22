@@ -55,7 +55,7 @@ def execution_peak(report):
 
 def validate_inputs(config, environment, suite):
     for doc in (config, environment):
-        if not isinstance(doc, dict) or any(k in doc for k in ("profile_files", "environment_file", "environment_profiles_file")):
+        if not isinstance(doc, dict) or any(k in doc for k in ("profile_files", "environment_file", "environment_profiles_file", "environment_profiles_files")):
             raise ValueError("pilot requires self-contained YAML without file imports")
     if environment.get("hosts") or environment.get("preparation"):
         raise ValueError("pilot requires local resources without an upgrade adapter")

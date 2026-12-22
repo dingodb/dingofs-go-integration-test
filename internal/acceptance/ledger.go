@@ -708,6 +708,9 @@ func scanReports(root string) (map[string][]Evidence, []ScanIssue, error) {
 				issues = append(issues, ScanIssue{Path: filepath.ToSlash(rel), Error: "invalid structured execution evidence"})
 				continue
 			}
+			if r.Environment["draft_case"] != "" {
+				continue
+			}
 			released := evidence.Released(r, r.RunEnvironment)
 			for i, c := range r.Cases {
 				if c.Status != results.Pass {

@@ -78,11 +78,11 @@ suites:
         required_profiles: [local]
         cases: [cache.local_disk_read]
 `
-	for name, selection := range map[string]string{"legacy": legacy, "coverage_rules": rules} {
+	for name, selection := range map[string]string{"legacy": legacy, "coverage_rules": rules, "matrix": strings.Replace(rules, "coverage_rules:", "matrix:", 1)} {
 		t.Run(name, func(t *testing.T) {
 			raw := header + selection
 			path := filepath.Join(t.TempDir(), "cache.yaml")
-			args := []string{"plan", "--dry-run", "--config", path, "--environment", "../../examples/joint-cache/environment.yaml", "--suite", "smoke"}
+			args := []string{"plan", "--dry-run", "--config", path, "--environment", "../../configs/environments/dedicated/local-fault.yaml", "--suite", "smoke"}
 			for _, bad := range []bool{false, true} {
 				content := raw
 				if bad {
@@ -112,7 +112,7 @@ suites:
 func TestFaultPlanAndMissingRunAuthorization(t *testing.T) {
 	locks := filepath.Join(t.TempDir(), "locks")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", locks)
-	args := []string{"--run-file", "../../configs/runs/process-fault.yaml", "--environment", "../../examples/joint-cache/environment.yaml", "--strict-coverage"}
+	args := []string{"--run-file", "../../configs/runs/process-fault.yaml", "--environment", "../../configs/environments/dedicated/local-fault.yaml", "--strict-coverage"}
 	plan, _ := testSelection(t, 0, append([]string{"plan", "--dry-run"}, args...)...)
 	if !plan.StrictCoverage || len(plan.ProcessFaultCases) != 4 || plan.DryRun.SelectedTasks != 7 || plan.DryRun.Batches != 7 {
 		t.Fatalf("tasks=%+v faults=%v", plan.DryRun, plan.ProcessFaultCases)
@@ -124,7 +124,7 @@ func TestFaultPlanAndMissingRunAuthorization(t *testing.T) {
 	if _, err := os.Stat(locks); !os.IsNotExist(err) {
 		t.Fatalf("unauthorized run touched environment: %v", err)
 	}
-	args[3] = "../../configs/environments/40-dingostore.yaml"
+	args[3] = "../../configs/environments/40-dingofs-DingoStore.yaml"
 	_, msg = testSelection(t, 2, append([]string{"plan", "--dry-run"}, args...)...)
 	if !strings.Contains(msg, "client.crash") {
 		t.Fatal(msg)
@@ -134,17 +134,20 @@ func TestFaultPlanAndMissingRunAuthorization(t *testing.T) {
 func TestFaultAuthorizationCheckedBeforeStartingFirstSelection(t *testing.T) {
 	// A local temporary sequence keeps this test fully offline even on regression.
 	dir := t.TempDir()
-	env, err := filepath.Abs("../../examples/joint-cache/environment.yaml")
+	env, err := filepath.Abs("../../configs/environments/dedicated/local-fault.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	suite, err := filepath.Abs("../../configs/suites/managed/distributed-cache/integration.yaml")
+	suite, err := filepath.Abs("../../configs/suites/cache/fill-policy.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "sequence.yaml")
 	content := "version: 2\nselections:\n"
 	for _, name := range []string{"smoke", "fault"} {
+		if name == "fault" {
+			suite = filepath.Join(filepath.Dir(suite), "fallback.yaml")
+		}
 		content += "  - {config: " + suite + ", environment: " + env + ", suite: " + name + "}\n"
 	}
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
@@ -158,7 +161,7 @@ func TestFaultAuthorizationCheckedBeforeStartingFirstSelection(t *testing.T) {
 }
 
 func TestCompleteRegressionPlansUseTheirDeclaredResources(t *testing.T) {
-	regular, _ := testSelection(t, 0, "plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/regular.yaml", "--environment", "../../configs/environments/40-dingostore.yaml")
+	regular, _ := testSelection(t, 0, "plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/regular.yaml", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml")
 	if s := regular.DryRun; s == nil || s.SelectedTasks != 75 || s.Batches != 21 || s.EstimatedInitialMounts != 32 || s.InapplicableTasks != 89 || len(regular.ProcessFaultCases) > 0 {
 		t.Fatalf("unexpected daily plan: %+v, faults %v", s, regular.ProcessFaultCases)
 	}
@@ -174,7 +177,7 @@ func TestCompleteRegressionPlansUseTheirDeclaredResources(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &seq); err != nil {
 		t.Fatal(err)
 	}
-	if len(seq.Batches) != 2 || seq.DryRun == nil || seq.DryRun.SelectedTasks != 90 || seq.DryRun.Batches != 24 || seq.DryRun.EstimatedInitialMounts != 26 {
+	if len(seq.Batches) != 4 || seq.DryRun == nil || seq.DryRun.SelectedTasks != 90 || seq.DryRun.Batches != 24 || seq.DryRun.EstimatedInitialMounts != 26 {
 		t.Fatalf("unexpected mixed plan: %+v", seq.DryRun)
 	}
 	attached, managed := seq.Batches[0].Plan, seq.Batches[1].Plan
@@ -204,7 +207,7 @@ func TestDeveloperSmokeSelection(t *testing.T) {
 }
 
 func TestManagedSmokeRun(t *testing.T) {
-	p, _ := testSelection(t, 0, "plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/smoke.yaml", "--environment", "../../configs/environments/40-dingostore.yaml")
+	p, _ := testSelection(t, 0, "plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/smoke.yaml", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml")
 	if p.DryRun.SelectedTasks != 14 || p.DryRun.UniqueCases != 9 || p.DryRun.Batches != 5 || p.DryRun.EstimatedInitialMounts != 10 || len(p.ProcessFaultCases) > 0 {
 		t.Fatalf("unexpected managed smoke plan: %+v", p.DryRun)
 	}
@@ -216,7 +219,7 @@ func TestManagedSmokeRun(t *testing.T) {
 }
 
 func TestCoverageRulesKeepIsolatedSessionsWhenFiltering(t *testing.T) {
-	base := []string{"plan", "--dry-run", "--config", "../../configs/suites/managed/distributed-cache/integration.yaml", "--suite", "integration", "--environment", "../../configs/environments/40-dingostore.yaml"}
+	base := []string{"plan", "--dry-run", "--config", "../../configs/suites/cache/fill-policy.yaml", "--suite", "integration", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml"}
 	for _, tt := range []struct {
 		profile string
 		count   int

@@ -16,10 +16,16 @@ import (
 // Verdict checks completed conclusions. A failed assertion can stop its
 // successors, so a failure needs a witnessed deviation, not a full pass ledger.
 func Verdict(r report.Report, c report.CaseResult) error {
+	return VerifyExecution(r, c, nil)
+}
+
+// VerifyExecution checks live results against the definition compiled before
+// execution. Imported and release reports always use Verdict with no draft.
+func VerifyExecution(r report.Report, c report.CaseResult, draft *cases.Draft) error {
 	if c.Status != report.Pass && c.Status != report.Observed && c.Status != report.Fail {
 		return nil
 	}
-	tc, ok := cases.Lookup(c.ID)
+	tc, ok := draft.Lookup(c.ID)
 	if !ok || c.CaseDefinitionVersion != tc.Definition.Version || c.CaseDefinitionSHA256 != tc.DefinitionDigest || c.CaseContractSHA256 != tc.ContractDigest {
 		return fmt.Errorf("case definition or execution contract differs from the compiled catalog")
 	}

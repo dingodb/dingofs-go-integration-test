@@ -53,15 +53,15 @@ func TestManagedSuiteParallelism(t *testing.T) {
 		file, suite  string
 		jobs, groups int
 	}{
-		{"client/cache", "integration", 2, 11},
-		{"client/consistency", "close-to-open", 1, 4},
-		{"client/consistency", "cache-smoke", 2, 4},
-		{"client/consistency", "cache-consistency", 2, 11},
-		{"client/consistency", "metadata-cache", 1, 13},
-		{"client/consistency", "metadata-single", 2, 6},
+		{"cache/read-path", "cache-read-path", 2, 11},
+		{"consistency/close-to-open", "close-to-open", 1, 5},
+		{"consistency/visibility", "cache-smoke", 2, 4},
+		{"consistency/visibility", "cache-consistency", 2, 11},
+		{"consistency/metadata", "metadata-cache", 1, 13},
+		{"consistency/metadata", "metadata-single", 2, 6},
 	} {
 		t.Run(test.suite, func(t *testing.T) {
-			cfg, err := config.LoadSelectionEnvironmentFile("../../configs/suites/managed/"+test.file+".yaml", "", test.suite, "../../configs/environments/40-dingostore.yaml")
+			cfg, err := config.LoadSelectionEnvironmentFile("../../configs/suites/"+test.file+".yaml", "", test.suite, "../../configs/environments/40-dingofs-DingoStore.yaml")
 			if err != nil {
 				t.Fatal(err)
 			}

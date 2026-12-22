@@ -36,7 +36,7 @@ func TestDevOfflinePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, err := os.ReadFile(filepath.Join(root, "examples", "dev-selftest.yaml"))
+	data, err := os.ReadFile(filepath.Join(root, "internal/config/testdata/legacy", "dev-selftest.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestDevMountOfflinePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, err := os.ReadFile(filepath.Join(root, "examples", "dev-selftest-attached.yaml"))
+	data, err := os.ReadFile(filepath.Join(root, "internal/config/testdata/legacy", "dev-selftest-attached.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,11 +178,11 @@ func TestDevPublicBinarySelections(t *testing.T) {
 		code     int
 		expected string
 	}{
-		{"--target 40-dingostore --worker node41 --module consistency", 0, "mds_environment=cluster16"},
-		{"--target 16-tikv --worker node17 --mds-target 40-dingostore", 0, "mds_environment=cluster40"},
+		{"--target 40-dingofs-DingoStore --worker node41 --module consistency", 0, "mds_environment=16-tikv"},
+		{"--target 16-tikv --worker node17 --mds-target 40-dingofs-DingoStore", 0, "mds_environment=40-dingofs"},
 		{"--mds-target missing", 2, "mds-target"},
 		{"--module consistency --case fs.smoke", 2, "does not belong"},
-		{"--mds-target 16-tikv --mds-target 40-dingostore", 2, "duplicate"},
+		{"--mds-target 16-tikv --mds-target 40-dingofs-DingoStore", 2, "duplicate"},
 		{"--module consistency --suite recovery", 2, "BLOCKED"},
 	} {
 		var out bytes.Buffer
@@ -201,15 +201,27 @@ func TestScenarioEntrypointsOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	for args, want := range map[string]string{
-		"dev /bin/true": "mds_environment=cluster16",
+		"dev /bin/true": "mds_environment=16-tikv",
+		"plan --dev --client-binary /bin/true --module io --summary":        "mds_environment=16-tikv",
+		"plan --integration --module io --summary":                          "integration_mds=[10.220.32.42:26900]",
+		"plan --attached --module io --summary":                             "mode=attached",
 		"dev /bin/true --cache-binary /bin/true --module distributed-cache": "cache=isolated worker=node40 mds=10.220.32.16:6910",
-		"integration --summary": "integration_mds=[10.220.32.42:26900]",
-		"attached --summary":    "mode=attached",
+		"integration --summary":                                             "integration_mds=[10.220.32.42:26900]",
+		"attached --summary":                                                "mode=attached",
 	} {
 		var out bytes.Buffer
-		code := Main(t.Context(), strings.Fields("devtest "+args+" --target 40-dingostore --dry-run"), &out, &out)
+		code := Main(t.Context(), strings.Fields("devtest "+args+" --target 40-dingofs-DingoStore --dry-run"), &out, &out)
 		if code != 0 || !strings.Contains(out.String(), want) {
 			t.Errorf("%s code %d: %.600s", args, code, out.String())
+		}
+	}
+}
+
+func TestExplicitModeConflicts(t *testing.T) {
+	for _, flags := range []string{"--dev", "--dev --client-binary /bin/true --attached", "--dev --client-binary /bin/true --integration", "--dev --client-binary /bin/true --managed", "--integration --attached", "--integration --managed"} {
+		var log bytes.Buffer
+		if code := Main(t.Context(), strings.Fields("devtest plan --smoke "+flags), io.Discard, &log); code != 2 || !strings.Contains(log.String(), "--") {
+			t.Errorf("%s: %d %s", flags, code, log.String())
 		}
 	}
 }

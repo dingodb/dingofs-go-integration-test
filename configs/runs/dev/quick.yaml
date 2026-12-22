@@ -1,0 +1,9 @@
+# 同机执行。源 Suite 指定 client_placement 和客户端拓扑。
+version: 1
+selections:
+  - config: ../../suites/consistency/links-and-attributes.yaml
+    suite: quick
+run:
+  timeout: 10m
+  group_jobs: 1
+  seed: 1

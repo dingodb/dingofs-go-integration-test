@@ -1,0 +1,20 @@
+schema_version: 1
+name: 79-rocky-tikv
+lock_key: cluster-10.220.70.79
+control_host: 10.220.70.79
+nodes: [10.220.70.79, 10.220.70.98, 10.220.70.36]
+service_hosts: {10.220.70.79: 10.225.10.248, 10.220.70.98: 10.225.10.124, 10.220.70.36: 10.225.10.170}
+host_aliases: {client1: 10.225.10.248, client2: 10.225.10.124, client3: 10.225.10.170}
+access_user: rocky
+deploy_user: rocky
+ssh_identity: /home/dingofs/.ssh/rocky_70
+python: python3
+dingo: /usr/bin/dingo
+tool: /usr/bin/dingo
+managed_cluster: rocky-tikv
+topology: /home/rocky/deploy/topology-rocky-tikv.yaml
+container_engine: docker
+mds_addr: 10.225.10.248:26900,10.225.10.124:26900,10.225.10.170:26900
+filesystem: dingofs-tikv-auto
+supported_components: [dingofs]
+inventory: {topology: true}

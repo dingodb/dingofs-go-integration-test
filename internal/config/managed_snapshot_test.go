@@ -3,7 +3,10 @@
 package config
 
 import (
+	"archive/zip"
+	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -21,13 +24,35 @@ func previousManagedRoot(t *testing.T) string {
 	return suiteSnapshotRoot(t, managedSnapshot)
 }
 
+// Historical Suite and Profile inputs must come from the same revision.
+// Only the profilemigration build tag requires local Git history.
+func snapshotDir(t *testing.T, kind, snapshot string) string {
+	t.Helper()
+	const revision = "d137b07c9a26a4fbf9b2949ffee9984ae53f6d1d"
+	tree := revision + ":configs/" + kind + "/.archive/" + snapshot
+	raw, err := exec.Command("git", "-C", "../..", "archive", "--format=zip", tree).Output()
+	if err != nil {
+		t.Fatalf("read %s from local Git history (requires commit d137b07c): %v", tree, err)
+	}
+	files, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, files); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func suiteSnapshotRoot(t *testing.T, snapshot string) string {
 	t.Helper()
 	root := t.TempDir()
+	archived := snapshotDir(t, "suites", snapshot)
 	for _, dir := range []string{"configs/profiles", "configs/suites/managed", "configs/suites/attached"} {
-		src := filepath.Join("../..", "configs", "suites", ".archive", snapshot, filepath.Base(dir))
+		src := filepath.Join(archived, filepath.Base(dir))
 		if dir == "configs/profiles" {
-			src = filepath.Join("../..", dir, ".archive", snapshot)
+			src = snapshotDir(t, "profiles", snapshot)
 		}
 		if err := os.CopyFS(filepath.Join(root, dir), os.DirFS(src)); err != nil {
 			t.Fatal(err)
@@ -41,6 +66,21 @@ func suiteSnapshotRoot(t *testing.T, snapshot string) string {
 // same-host and 16-managed files. Translate only the private test copies.
 func restoreSnapshotPlacement(t *testing.T, root string) {
 	t.Helper()
+	// The shared 16 inventory now uses the dedicated MinIO filesystem.
+	for _, rel := range []string{"profiles/16-tikv-attached-configs.yaml", "configs/suites/attached/16-tikv.yaml"} {
+		path := filepath.Join(root, rel)
+		data, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		data = bytes.ReplaceAll(data, []byte("source: DingoFS:dingofs-main-auto"), []byte("source: DingoFS:"+minio16FS))
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, name := range []string{"16-tikv.yaml", "filesystem-features.yaml", "filesystem-management.yaml"} {
 		path := filepath.Join(root, "configs/suites/managed", name)
 		raw, err := os.ReadFile(path)

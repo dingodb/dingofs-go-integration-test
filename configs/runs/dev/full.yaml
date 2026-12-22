@@ -1,0 +1,21 @@
+# 同机执行。源 Suite 指定 client_placement 和客户端拓扑。
+version: 1
+selections:
+  - config: ../../suites/data/overwrite.yaml
+    suite: smoke
+  - config: ../../suites/consistency/links-and-attributes.yaml
+    suite: quick
+  - config: ../../suites/consistency/links-and-attributes.yaml
+    suite: links
+  - config: ../../suites/recovery/remount.yaml
+    suite: remount
+  - config: ../../suites/consistency/links-and-attributes.yaml
+    suite: metadata
+  - config: ../../suites/consistency/links-and-attributes.yaml
+    suite: convergence
+  - config: ../../suites/cache/local-hit.yaml
+    suite: local-read
+run:
+  timeout: 30m
+  group_jobs: 1
+  seed: 1

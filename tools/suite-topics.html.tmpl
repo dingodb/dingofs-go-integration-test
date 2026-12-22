@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DingoFS · 按测试目标找 Suite</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#173249;font:15px/1.65 system-ui,sans-serif}
+main{max-width:1140px;margin:auto;padding:26px 4%}header,summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #c8d7e1;padding-bottom:14px;flex-wrap:wrap}a{color:#006865;text-underline-offset:3px}
+h1{font-size:clamp(22px,4vw,30px);margin:20px 0 10px}nav{display:flex;flex-wrap:wrap;gap:7px}
+button,input,details{border:1px solid #ccdae2;border-radius:9px;background:white;color:inherit;font:inherit}
+button,summary{cursor:pointer}button{padding:9px 14px}button[aria-pressed=true]{background:#123953;color:white;box-shadow:inset 0 -4px #2bbaa6}
+small{font-size:13px;color:#526b7d}button:hover{border-color:#00776f}input{width:100%;padding:11px 14px}
+details{margin:9px 0;overflow:hidden}summary{padding:14px 18px;overflow-wrap:anywhere}summary:before{content:'＋';color:#00776f}
+details[open] summary:before{content:'−'}summary span{flex:1}summary b{display:block}summary strong{font-size:14px;color:#006660}
+aside{border-top:1px solid #dae3ea;background:#f7fbfc;padding:14px 18px;overflow-wrap:anywhere}p{margin:12px 0}
+code{font:13px/1.7 ui-monospace,monospace;overflow-wrap:anywhere}aside code{display:block;background:#e7eff3;padding:8px;margin-top:7px}
+em{color:#913800;font-style:normal;font-weight:600}table{width:100%;border-collapse:collapse;font-size:14px;min-width:580px}
+th,td{text-align:left;border-top:1px solid #e1e8ee;padding:9px 14px;overflow-wrap:anywhere}td:first-child{width:36%}
+td a{display:block}th{background:#eff4f6}.rows{overflow:auto}footer{padding:18px 0}
+</style>
+<main>
+<header><strong>DingoFS　/　Suite 导航</strong><span><a href="module-index.html">按 Case 查模块</a>　·　<a href="suite-index.md">权限和计划</a>　·　<a href="../../configs/suites/README.md">添加用例</a></span></header>
+<h1>这次要验证什么？</h1>
+<nav></nav>
+<p>验证文件内容和可见性，选<b>数据读写</b>或<b>一致性</b>。验证命中、填充、失效或淘汰，选<b>缓存机制专项</b>。</p>
+<input type="search" aria-label="筛选当前入口" placeholder="在当前入口搜索验证目标、文件、用例或 Profile">
+<p id="count" aria-live="polite"></p><section></section>
+<footer>上表按源 Suite 展开。<a href="cache-coverage.md">跨缓存模式的功能矩阵</a>还给 CTO 增加了分层配置。常规 Run 列仅表示引用，实际结果请查执行报告。</footer>
+</main>
+<script type="application/json" id="topics">@@DATA@@</script>
+<script>
+const [topics,subsets]=JSON.parse(document.querySelector('#topics').textContent)
+const all=topics.flatMap(t=>t.suites).concat(subsets)
+const input=document.querySelector('input'), list=document.querySelector('section')
+function el(parent,tag,value=''){
+  const n=document.createElement(tag)
+  n.textContent=value
+  parent.append(n)
+  return n
+}
+function link(parent,title,path){el(parent,'a',title).href='../../'+path}
+function render(){
+  const id=location.hash.slice(1), current=topics.find(t=>t.id===id)
+  const suites=current?current.suites:all
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.key===(current?.id||'')))
+  list.replaceChildren()
+  const query=input.value.trim().toLowerCase()
+  let count=0, tasks=0
+  for(const s of suites){
+    const rows=s.rows.filter(([c,name,file,profile])=>[s.title,s.key,s.config,c,name,profile].join(' ').toLowerCase().includes(query))
+    if(!rows.length)continue
+    count++
+    tasks+=rows.length
+    const panel=el(list,'details')
+    panel.open=!!query&&count===1
+    const head=el(panel,'summary'), title=el(head,'span')
+    el(title,'b',s.title)
+    el(title,'small',s.key)
+    el(head,'strong',rows.length+' 项')
+    const box=el(panel,'aside')
+    link(box,'打开 Suite YAML',s.config)
+    box.append('　·　')
+    link(box,'参考环境 '+s.env.split('/').pop(),s.env)
+    if(s.resources.length)el(box,'div','资源　'+s.resources.join(' · '))
+    if(s.permissions.length)el(box,'em','实跑授权　'+s.permissions.join(' '))
+    if(s.observations||s.unsupported)el(box,'div','整个 Suite 含观察 '+s.observations+' 项、受阻 '+s.unsupported+' 项')
+    el(box,'code','./bin/dingofs-test-runner plan --summary --config '+s.config+' --suite '+s.key.split('#')[1]+' --environment '+s.env)
+    const wrap=el(panel,'div')
+    wrap.className='rows'
+    const table=el(wrap,'table'), tr=el(el(table,'thead'),'tr')
+    for(const col of ['用例与断言','客户端配置 / Profile','常规 Run'])el(tr,'th',col)
+    const body=el(table,'tbody')
+    for(const [c,name,file,profile,runs] of rows){
+      const row=el(body,'tr'), cell=el(row,'td')
+      link(cell,name,file)
+      el(cell,'code',c)
+      el(el(row,'td'),'code',profile)
+      el(row,'td',runs.join(' · ')||'—')
+    }
+  }
+  document.querySelector('#count').textContent=(current?current.name:'全部入口（含环境与回归子集）')+' · '+count+' 个 Suite · '+tasks+' 个展开项 · 离线计划'
+}
+for(const t of [...topics,{name:'全部入口',id:''}]){
+  const b=el(document.querySelector('nav'),'button',t.name)
+  b.dataset.key=t.id
+  b.onclick=()=>{location.hash=t.id;input.value='';render()}
+}
+window.onhashchange=render
+input.oninput=render
+render()
+</script></html>

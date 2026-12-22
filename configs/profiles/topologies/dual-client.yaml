@@ -1,0 +1,51 @@
+# 双客户端读写。默认两端参数相同，非对称组合单独标注。远程缓存使用环境绑定的 shared 组。
+version: 1
+default_profile: dual.no-cache.stage-on
+environment_profiles:
+  dual.no-cache.stage-off:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: no-cache-stage-off}
+  dual.no-cache.stage-on:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: no-cache}
+  dual.local-read.stage-off:
+    clients:
+      client1: {profile: local-read-cache-stage-off}
+      client2: {profile: local-read-cache-stage-off}
+  # 写端无数据缓存并保留 stage，读端使用共享远程缓存。
+  dual.writer-no-cache.reader-shared-remote:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: shared-remote-fill-on-write}
+  dual.shared-remote.fill-on-write:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fill-on-write}
+  # default-suffix 沿用默认写回后缀，all-suffixes 也允许无扩展名文件。
+  dual.local-writeback.default-suffix:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-default-suffix}
+  dual.local-writeback.all-suffixes:
+    clients:
+      client1: {profile: local-writeback}
+      client2: {profile: local-writeback}
+  dual.layered-cache:
+    clients:
+      client1: {profile: local-and-remote-cache}
+      client2: {profile: local-and-remote-cache}
+  dual.local-read.stage-on:
+    clients:
+      client1: {profile: local-read-cache}
+      client2: {profile: local-read-cache}
+  dual.shared-remote.fill-on-read:
+    clients:
+      client1: {profile: shared-remote-fill-on-read}
+      client2: {profile: shared-remote-fill-on-read}
+  # 只在写端制造写回积压，读端使用普通写回。
+  dual.local-writeback.writer-backlog:
+    clients:
+      client1: {profile: local-writeback-backlog}
+      client2: {profile: local-writeback}

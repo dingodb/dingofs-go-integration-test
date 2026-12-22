@@ -1,0 +1,137 @@
+# 独立缓存组。未声明 resources 的组合由 Suite 的 group_defaults 提供缓存池和初始成员。
+version: 1
+default_profile: single.isolated-remote.fill-on-write
+environment_profiles:
+  single.isolated-remote.fill-on-write:
+    clients:
+      client1: {profile: remote-fill-on-write}
+  single.isolated-remote.fill-on-read:
+    clients:
+      client1: {profile: remote-fill-on-read}
+  # 使用独立的容量限制验证缓存淘汰。
+  single.isolated-remote.capacity-2mib:
+    clients:
+      client1: {profile: remote-fill-on-read}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          scope: group
+          pool: lifecycle-tests
+          members: [member1]
+          initial_online: [member1]
+          disk_layout:
+            cache_size_mib: 2
+  single.isolated-remote.writeback:
+    clients:
+      client1: {profile: remote-writeback}
+  # 写端使用共享组，读端使用独立组。
+  dual.split-remote.cto:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: remote-fill-on-read}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+  dual.isolated-remote.fill-on-read:
+    clients:
+      client1: {profile: remote-fill-on-read}
+      client2: {profile: remote-fill-on-read}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+  dual.isolated-remote.fill-on-write:
+    clients:
+      client1: {profile: remote-fill-on-write}
+      client2: {profile: remote-fill-on-write}
+    consistency_contract: final-consistency
+    consistency_window: 10s
+  dual.isolated-remote.cto:
+    clients:
+      client1: {profile: remote-fill-on-write}
+      client2: {profile: remote-fill-on-write}
+  single.local-stage-isolated-remote.fill-on-read:
+    clients:
+      client1: {profile: local-stage-remote-fill-on-read}
+  single.local-stage-isolated-remote.fill-on-write:
+    clients:
+      client1: {profile: local-stage-remote-fill-on-write}
+  # 下列专用组合指定 remote-only-test 池，每组独占一个启动的成员。
+  single.remote-only.fill-on-write:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+    clients:
+      client1: {profile: remote-fill-on-write}
+  dual.remote-only.fill-on-write:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+    clients:
+      client1: {profile: remote-fill-on-write}
+      client2: {profile: remote-fill-on-write}
+  single.local-stage-remote-only.fill-on-read:
+    clients:
+      client1: {profile: local-stage-remote-fill-on-read}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  single.local-stage-remote-only.fill-on-write:
+    clients:
+      client1: {profile: local-stage-remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  single.remote-only.fill-on-read:
+    clients:
+      client1: {profile: remote-fill-on-read}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: remote-only-test
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  # 纯成员管理。每例申请三个未启动成员，启动和停止由用例控制。
+  members:
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: member-tests
+          scope: case
+          members:
+          - member1
+          - member2
+          - member3
+          initial_online: []
+
+# 已发布的场景名沿用下列别名，新增用例请用右侧名称。
+aliases:
+  remote-reader: single.remote-only.fill-on-write
+  remote-writer-reader: dual.remote-only.fill-on-write
+  local-stage-remote-fill-false-cto: single.local-stage-remote-only.fill-on-read
+  local-stage-remote-fill-true-cto: single.local-stage-remote-only.fill-on-write
+  remote-only-fill-false-cto: single.remote-only.fill-on-read
+  joint-fill: single.remote-only.fill-on-write
+  joint-lazy: single.remote-only.fill-on-read
+  cache-members: members

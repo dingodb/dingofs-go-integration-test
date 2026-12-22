@@ -1,0 +1,23 @@
+# 将目录统计结果与递归遍历结果比较。
+# 需要 --allow-filesystem-control。
+version: 4
+name: accounting
+description: 目录统计、改名记账与递归核对
+
+client_placement: same-host
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+
+matrix:
+  - profiles: [dirstat-control]
+    cases:
+      - dirstat.basic_delta_matrix
+      - dirstat.rename_accounting
+      - dirstat.recursive_reconcile
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

@@ -30,8 +30,11 @@ import (
 )
 
 type Options struct {
-	Development *config.Development `json:"-"`
-	DevTarget   *config.DevTarget   `json:"-"`
+	Draft           *cases.Draft        `json:"-"`
+	DraftProfile    string              `json:"-"`
+	ServerInventory string              `json:"-"`
+	Development     *config.Development `json:"-"`
+	DevTarget       *config.DevTarget   `json:"-"`
 	// WorkerSnapshot is only for offline preflight on the controller.
 	WorkerGuardDir string `json:"-"`
 	WorkerSnapshot []byte `json:"-"`
@@ -50,12 +53,14 @@ type Options struct {
 	ReportContext                                                  *report.Context
 	RequireSuite                                                   bool
 	BusinessCases                                                  []string
+	SequenceCases                                                  []string // Declared by the Run, included in its strict coverage scope.
 	Tag, EnvironmentProfile                                        string
 	ClientProfiles                                                 map[string]string
 	FailedFrom                                                     string
 	OnStep                                                         func(steptrace.Record)
 	FsyncExecution                                                 string // data.fsync_visibility only; empty selects operations.
 	RunFile                                                        string
+	MatrixRun                                                      *config.MatrixRun `json:"-"`
 	AllowProcessFault, AllowDiskFixture, StrictCoverage            bool
 	AllowFilesystemControl                                         bool
 	TaskID                                                         string
@@ -120,7 +125,10 @@ func defaults(o Options) (Options, error) {
 	if o.RunFile != "" && (o.Mount != "" || o.ConfigPath != "" || o.GroupName != "" || o.SuiteName != "" || o.CaseName != "") {
 		return o, fmt.Errorf("run file cannot be combined with mount/config/group/suite/case")
 	}
-	if o.RunFile == "" && (o.Mount == "") == (o.ConfigPath == "") {
+	if o.Draft != nil && (o.RunFile != "" || o.Mount != "" || o.ConfigPath != "" || o.CaseName != "" || o.FailedFrom != "" || o.Upgrade || o.AllowProcessFault || o.AllowDiskFixture || o.AllowFilesystemControl) {
+		return o, fmt.Errorf("draft requires an independent managed selection")
+	}
+	if o.Draft == nil && o.RunFile == "" && (o.Mount == "") == (o.ConfigPath == "") {
 		return o, fmt.Errorf("exactly one of Mount or ConfigPath is required")
 	}
 	var err error
@@ -166,6 +174,9 @@ func resolvedSelectionScope(o Options, cfg environment.Config) (string, string) 
 }
 
 func selectionScope(o Options) (string, string) {
+	if o.Draft != nil {
+		return "draft", ""
+	}
 	if o.ResumeTasks != nil {
 		return "regression-tasks", ""
 	}
@@ -195,19 +206,67 @@ func selectionScope(o Options) (string, string) {
 	return "", ""
 }
 func configuration(o Options) (environment.Config, error) {
+	cfg, err := loadSelection(o)
+	if err != nil {
+		return cfg, err
+	}
+	if o.ServerInventory != "" {
+		if o.EnvironmentPath == "" || o.DevTarget != nil || o.Development != nil ||
+			o.WorkerSnapshot != nil || o.AutoRecover || o.FailedFrom != "" || o.Batches > 0 ||
+			cfg.Preparation != nil || cfg.Deployment == nil || len(cfg.Groups) == 0 {
+			return cfg, fmt.Errorf("--server-inventory requires one explicit v4 integration environment with deployment and a single execution lease")
+		}
+		d := cfg.Deployment
+		volume := cfg.Groups[0].Filesystem
+		for _, g := range planCandidates(cfg) {
+			if g.Mode != "managed" || g.Filesystem != volume || g.FilesystemLifecycle == nil || g.FilesystemLifecycle.Mode != "existing" || len(g.MDS) == 0 {
+				return cfg, fmt.Errorf("server preparation requires managed clients on one existing filesystem")
+			}
+			for _, addr := range g.MDS {
+				if !slices.Contains(d.Endpoints, addr) {
+					return cfg, fmt.Errorf("integration MDS %s outside deployment", addr)
+				}
+			}
+		}
+		for _, pool := range cfg.CachePools {
+			if pool.ClusterID != d.ClusterID {
+				return cfg, fmt.Errorf("cache pool cluster differs from deployment")
+			}
+		}
+		binding := preparation.ServerBinding{
+			Deployment: *d, Environment: cfg.EnvironmentLock.ID, Filesystem: volume,
+		}
+		cfg.Preparation, err = preparation.ServerSpec(o.ServerInventory, binding, o.Upgrade)
+		if err != nil {
+			return cfg, err
+		}
+	}
+	if o.Upgrade && cfg.Preparation == nil {
+		return cfg, fmt.Errorf("--upgrade requires an environment preparation inventory and adapter")
+	}
+	return cfg, nil
+}
+
+func loadSelection(o Options) (environment.Config, error) {
 	if o.RunFile != "" {
-		cfg, err := config.LoadRunFile(o.RunFile, o.EnvironmentPath)
+		var cfg environment.Config
+		var err error
+		if o.MatrixRun != nil {
+			cfg, err = o.MatrixRun.Load(o.RunFile, o.EnvironmentPath)
+		} else {
+			cfg, err = config.LoadRunFile(o.RunFile, o.EnvironmentPath)
+		}
 		if err == nil {
 			err = authorizeFilesystemControl(&cfg, o.AllowFilesystemControl, o.DryRun)
 		}
-		if err == nil && o.Upgrade && cfg.Preparation == nil {
-			err = fmt.Errorf("--upgrade requires an environment preparation inventory and adapter")
-		}
 		return cfg, err
 	}
-	if o.ConfigPath != "" {
+	if o.ConfigPath != "" || o.Draft != nil {
 		if o.Mount != "" || (o.CaseName != "" && o.SuiteName == "") {
 			return environment.Config{}, fmt.Errorf("--config requires a suite to filter by case and cannot be combined with --mount")
+		}
+		if len(o.SequenceCases) > 0 {
+			o.BusinessCases = o.SequenceCases
 		}
 		var match config.BatchFilter
 		if o.SuiteName != "" && (o.CaseName != "" || o.hasSuiteFilters()) {
@@ -218,7 +277,9 @@ func configuration(o Options) (environment.Config, error) {
 		}
 		var cfg environment.Config
 		var err error
-		if o.Development != nil {
+		if o.Draft != nil {
+			cfg, err = config.LoadDraft(o.Draft, o.DraftProfile, o.EnvironmentPath)
+		} else if o.Development != nil {
 			cfg, err = o.Development.Load(o.ConfigPath, o.SuiteName, o.EnvironmentPath, match)
 		} else if o.DevTarget != nil {
 			cfg, err = o.DevTarget.Load(o.ConfigPath, o.SuiteName, o.EnvironmentPath, match)
@@ -234,9 +295,6 @@ func configuration(o Options) (environment.Config, error) {
 
 		if err == nil {
 			err = authorizeFilesystemControl(&cfg, o.AllowFilesystemControl, o.DryRun)
-		}
-		if err == nil && o.Upgrade && cfg.Preparation == nil {
-			err = fmt.Errorf("--upgrade requires an environment preparation inventory and adapter")
 		}
 		return cfg, err
 	}
@@ -278,6 +336,9 @@ func setCaseSources(c *report.CaseResult, cfg environment.Config, g environment.
 func (engine Engine) Run(ctx context.Context, options Options) (r report.Report, runErr error) {
 	ctx = withStepHook(ctx, options.OnStep)
 	r = report.Report{MountPair: options.DevTarget.MountPair(), Context: options.ReportContext, StartedAt: time.Now().UTC(), StrictCoverage: options.StrictCoverage, SchemaVersion: 3, RunID: ID(), Environment: map[string]string{}}
+	if options.Draft != nil {
+		r.Environment["draft_case"] = options.Draft.ID()
+	}
 	if t := options.DevTarget; t != nil && t.Service != nil {
 		r.Environment["execution_environment"] = t.ID
 		r.Environment["mds_environment"] = t.Service.ID
@@ -315,7 +376,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 					c.Errors = []string{err.Error()}
 				}
 			}
-			finishUnscheduledSteps(ctx, r.RunID, r.Cases[:selectedCount], err.Error())
+			finishPendingSteps(ctx, options.Draft, r.RunID, r.Cases[:selectedCount], err.Error())
 		}
 		r.Errors = append(r.Errors, err.Error())
 		r.Cancelled = errors.Is(ctx.Err(), context.Canceled)
@@ -382,10 +443,10 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	// Publish the complete selection before any group is prepared.
 	for _, g := range cfg.Groups {
 		for _, id := range g.Cases {
-			c := pendingCaseResult(id, g.ID, "not executed")
+			c := pendingFor(g.Draft, id, g.ID, "not executed")
 			setCaseSources(&c, cfg, g)
 			c.EnvironmentMode = g.Mode
-			testCase, _ := cases.Lookup(id)
+			testCase, _ := g.LookupCase(id)
 			if missing := applicability.Missing(testCase, g); len(missing) > 0 {
 				c.Status = report.Skip
 				c.Errors = nil
@@ -398,7 +459,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	selectedCount = len(r.Cases)
 	for _, g := range cfg.Groups {
 		for _, id := range missingRequired(cfg, g) {
-			c := pendingCaseResult(id, g.ID, "required case not selected")
+			c := pendingFor(g.Draft, id, g.ID, "required case not selected")
 			setCaseSources(&c, cfg, g)
 			r.Cases = append(r.Cases, c)
 		}
@@ -467,7 +528,7 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	}
 	cfg.Groups = active
 	if len(active) == 0 {
-		finishUnscheduledSteps(ctx, r.RunID, r.Cases[:selectedCount], "")
+		finishPendingSteps(ctx, options.Draft, r.RunID, r.Cases[:selectedCount], "")
 		return r, nil
 	}
 	tracker, err := engine.newTracker(o, cfg, r.RunID, r.RunnerSHA256)
@@ -502,7 +563,9 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		}
 		evidence, e := preparation.Execute(ctx, *cfg.Preparation, o.Upgrade)
 		r.Preparation = &evidence
-		if e == nil {
+		// A rejected read-only precheck has not started an upgrade. Once the
+		// adapter receives upgrade, an error must leave the site pending recovery.
+		if e == nil || (cfg.Preparation.Server != nil && len(evidence.Steps) == 1 && evidence.Steps[0].Action == "inspect") {
 			safeRelease = true
 		}
 		if e != nil {
@@ -634,10 +697,10 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		r.EffectiveGroupsSHA256[g.ID] = fmt.Sprintf("%x", sha256.Sum256(groupBytes))
 	}
 
-	finishUnscheduledSteps(ctx, r.RunID, r.Cases[:selectedCount], "")
+	finishPendingSteps(ctx, options.Draft, r.RunID, r.Cases[:selectedCount], "")
 	for i := range r.Cases {
 		c := &r.Cases[i]
-		if err := evidence.Verdict(r, *c); err != nil {
+		if err := evidence.VerifyExecution(r, *c, options.Draft); err != nil {
 			c.Errors = append(c.Errors, fmt.Sprintf("invalid execution evidence for %s: %v", c.Status, err))
 			c.Status = report.Error
 		}
@@ -672,13 +735,9 @@ func recordEffectiveProfiles(r *report.Report, cfg environment.Config) {
 		r.EffectiveProfilesSHA256[group.ID] = fmt.Sprintf("%x", sha256.Sum256(b))
 	}
 }
-func findCase(id string) (cases.Case, bool) {
-	return cases.Lookup(id)
-}
-
-func pendingCaseResult(id, groupID, reason string) report.CaseResult {
+func pendingFor(draft *cases.Draft, id, groupID, reason string) report.CaseResult {
 	result := report.CaseResult{ID: id, GroupID: groupID, Status: report.Inconclusive, Errors: []string{reason}}
-	if testCase, ok := findCase(id); ok {
+	if testCase, ok := draft.Lookup(id); ok {
 		addCaseMetadata(&result, testCase)
 	}
 	return result

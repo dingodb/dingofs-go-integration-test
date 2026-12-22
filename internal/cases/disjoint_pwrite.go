@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/rand/v2"
+	"slices"
 	"sync"
 	"time"
 
@@ -193,7 +195,16 @@ func verifyDisjointBlocks(ctx context.Context, c *CaseContext, digestKey, timeKe
 	}
 	// Even if the full digest differs, read back blocks at this boundary to
 	// identify the independently observed byte offset. Only the digest credits bytes.
-	for i := range disjointBlocks {
+	// Randomize offsets without replacement. Replay uses the same run seed;
+	// block IDs, expected bytes and the total amount of I/O stay unchanged.
+	order := rand.New(rand.NewPCG(c.Seed, disjointBlockSize)).Perm(disjointBlocks)
+	if digestErr != nil {
+		// Diagnose corrupt files from the lowest offset, independent of seed.
+		slices.Sort(order)
+	} else if slices.IsSorted(order) {
+		order[0], order[1] = order[1], order[0]
+	}
+	for _, i := range order {
 		offset := i * disjointBlockSize
 		info := disjointBlockInfo(i, "client2", path, "读回")
 		err := steptrace.Run(ctx, info, func(ctx context.Context) error {

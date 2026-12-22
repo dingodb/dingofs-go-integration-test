@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"dingofs-test/internal/applicability"
-	"dingofs-test/internal/cases"
 	"dingofs-test/internal/config"
 	"dingofs-test/internal/environment"
 )
@@ -92,7 +91,7 @@ func fillDryRun(ctx context.Context, cfg environment.Config, describe bool, resu
 			selectedCases[id] = struct{}{}
 			totals.CandidateTasks++
 			item := setupPlanItem(cfg, g, id, "PENDING_PROBE")
-			c, ok := cases.Lookup(id)
+			c, ok := g.LookupCase(id)
 			if !ok {
 				return fmt.Errorf("group %s: unknown case %q", g.ID, id)
 			}
@@ -111,7 +110,7 @@ func fillDryRun(ctx context.Context, cfg environment.Config, describe bool, resu
 				}
 			}
 			if describe {
-				item.describe()
+				item.describe(g)
 			}
 			result.Items = append(result.Items, item)
 		}
@@ -127,7 +126,7 @@ func fillDryRun(ctx context.Context, cfg environment.Config, describe bool, resu
 			item := setupPlanItem(cfg, g, id, "MISSING")
 			item.Missing = []string{"required case not selected"}
 			if describe {
-				item.describe()
+				item.describe(g)
 			}
 			result.Items = append(result.Items, item)
 			totals.UnmetRequiredSelections++

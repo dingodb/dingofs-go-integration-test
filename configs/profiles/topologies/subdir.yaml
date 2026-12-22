@@ -1,0 +1,16 @@
+# 子目录挂载。client1 挂载根目录，client2 挂载其下的单层或嵌套子目录。
+version: 1
+environment_profiles:
+  dual.subdir.scope:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: no-cache-stage-off, subdir_source_role: client1, subdir: scope}
+  dual.subdir.nested:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: no-cache-stage-off, subdir_source_role: client1, subdir: nested/scope}
+
+# 已发布的场景名沿用下列别名，新增用例请用右侧名称。
+aliases:
+  subdir-scope: dual.subdir.scope
+  subdir-nested: dual.subdir.nested

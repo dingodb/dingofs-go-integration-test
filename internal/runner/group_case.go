@@ -41,7 +41,7 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 	instanceID := task.InstanceID
 	outcome = caseOutcome{Index: task.Index, InstanceID: instanceID, Policy: task.Policy}
 	blocked := func(reason string) report.CaseResult {
-		r := pendingCaseResult(testCase.ID, g.ID, reason)
+		r := pendingFor(g.Draft, testCase.ID, g.ID, reason)
 		r.Status = report.Error
 		r.InstanceID, r.SessionID = instanceID, g.SessionID
 		spec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, OutputDir: output}

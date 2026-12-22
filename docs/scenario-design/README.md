@@ -39,7 +39,7 @@
 
 [12 月 16 日 40 环境实测](cluster40-20261216.md)覆盖日常 75 项和新增 12 项。首轮 81 项通过、6 项失败。报告单列原配置复测与 18 项读端参数对照。
 
-[发布与一致性套件](../../configs/suites/managed/filesystem/publication.yaml) 已纳入 full 和 release，共 7 个新 Case、12 个执行项。日常回归仍保留原有组合。以下记录已生效的判据，第 4 节保留完整设计目标。
+[发布与一致性套件](../../configs/suites/filesystem/publication.yaml) 已纳入 full 和 release，共 7 个新 Case、12 个执行项。日常回归仍保留原有组合。以下记录已生效的判据，第 4 节保留完整设计目标。
 
 | 设计编号 | 执行项 | 实现与验证边界 |
 |---|---:|---|
@@ -117,11 +117,11 @@
 | 冷热或多写对照 | `triple.local-read.stage-off`、`triple.layered-cache`、`triple.local-writeback.writer-rate-limited` | D12、D13、D26 | B、C 分别保存独立结果。确认冷热角色、交接及仍未上传的目标块 |
 | 故障与重挂 | 独占 Managed 客户端，成员故障使用隔离组 | D22–D28 | 记录故障前置状态、目标进程退出、恢复身份、首次读取及资源回收 |
 
-表中 Profile 为现有配置示例，实际配对见 [coverage.csv](coverage.csv)。M08 已接入双端本地读加共享远端。D18 已接入小文件预热和旧句柄，D20 的直接 I/O 组合仍需验证。当前 [10 项试验组合](../../configs/experiments/client-migration/cache-baseline.yaml)可用于对照覆盖、截短、删建、fsync 和扩展补零，单独维护，未计入 376 项正式场景。
+表中 Profile 为现有配置示例，实际配对见 [coverage.csv](coverage.csv)。M08 已接入双端本地读加共享远端。D18 已接入小文件预热和旧句柄，D20 的直接 I/O 组合仍需验证。当前 [10 项缓存对照组合](../../configs/suites/consistency/visibility.yaml)可用于对照覆盖、截短、删建、fsync 和扩展补零，可独立执行，未加入 Full。
 
 - **数据边界** 优先取 0、1 字节、4 KiB 和业务块边界的前一字节、边界处、后一字节。现有 [D04](../../internal/cases/definitions/data/chunk_boundary_partial_overwrite.yaml) 使用 64 MiB 边界和 4 KiB 补丁。其他配置先核对实际分块大小。
 - **目录规模** 使用三个文件定位路径与身份错误，48 个同名文件检查换代，5000 项测试分页，万级清单检查集合。每类保留一个小数据集方便复现，长流程按种子和首错代缩小。
-- **资源限制** [Attached 与 Managed](../integration-test-strategy.md) 共用适用的业务检查。需要改变配置、重挂、清自有缓存和启动故障时使用受管资源。成员故障、盘夹具、文件系统控制分别按[项目的资源授权约定](../../configs/suites/managed/README.md)执行。测试不得清理其他会话目录、共享组或已有挂载。
+- **资源限制** [Attached 与 Managed](../integration-test-strategy.md) 共用适用的业务检查。需要改变配置、重挂、清自有缓存和启动故障时使用受管资源。成员故障、盘夹具、文件系统控制分别按[项目的资源授权约定](../../configs/suites/topics.md)执行。测试不得清理其他会话目录、共享组或已有挂载。
 
 ## 4. 首批用例的操作与验收
 
@@ -181,7 +181,7 @@ A、B 对一个预置的 32 KiB 文件执行八个阶段，C 验证。每块 409
 
 ## 5. 回归分层与验收
 
-下表来自 [40 环境](../../configs/environments/40-dingostore.yaml) 的离线展开。去重按 Runner 的 [scenario_id](../../internal/runner/scenario.go) 计算。跨套件重复选择仍保留执行次数。场景组、Case、去重场景和执行项是四种不同的计数单位。
+下表来自 [40 环境](../../configs/environments/40-dingofs-DingoStore.yaml) 的离线展开。去重按 Runner 的 [scenario_id](../../internal/runner/scenario.go) 计算。跨套件重复选择仍保留执行次数。场景组、Case、去重场景和执行项是四种不同的计数单位。
 
 | 使用场合 | 当前计划 | Case | 去重场景 | 执行项 | 结论范围 |
 |---|---|---:|---:|---:|---|
@@ -195,7 +195,7 @@ A、B 对一个预置的 32 KiB 文件执行八个阶段，C 验证。每块 409
 
 ### 读端缓存对照试验
 
-[reader-metadata.yaml](../../configs/experiments/client-migration/reader-metadata.yaml) 复用日常回归的 6 个组合，每个组合增加两种单参数变体，共 18 项。独立试验不计入 full、release 或日常通过率。使用相同种子和 10 秒判定窗口，串行执行并分别核对生成的客户端参数。
+[metadata.yaml](../../configs/suites/consistency/metadata.yaml) 复用日常回归的 6 个组合，每个组合增加两种单参数变体，共 18 项。单独执行该 Suite 时，结果独立统计。使用相同种子和 10 秒判定窗口，串行执行并分别核对生成的客户端参数。
 
 | 目标 | 控制组 | 只修改 client2 的一个参数 |
 |---|---|---|
@@ -204,8 +204,8 @@ A、B 对一个预置的 32 KiB 文件执行八个阶段，C 验证。每块 409
 | D08、M22 | 无数据缓存，stage 关 | 依次将 `fuse_attr_cache_timeout_s` 或 `vfs_meta_inode_attr_ttl_s` 设为 0 |
 
 ```bash
-cfg=configs/experiments/client-migration/reader-metadata.yaml
-env40=configs/environments/40-dingostore.yaml
+cfg=configs/suites/consistency/metadata.yaml
+env40=configs/environments/40-dingofs-DingoStore.yaml
 ./bin/dingofs-test-runner plan --dry-run --strict-coverage --config "$cfg" --suite diagnostics --environment "$env40" --summary
 ./bin/dingofs-test-runner run --strict-coverage --config "$cfg" --suite diagnostics --environment "$env40"
 ```

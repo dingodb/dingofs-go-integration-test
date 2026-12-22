@@ -31,15 +31,23 @@ func runBatches(ctx context.Context, command string, options runner.Options, std
 
 type sequenceStep struct {
 	config.RunSequenceSelection
-	reasons map[string][]string
-	outside []scopeGap
-	profile string
-	ids     []string
-	digest  string
+	reasons  map[string][]string
+	outside  []scopeGap
+	profile  string
+	ids      []string
+	digest   string
+	scenario string // pinned by direct Case selection before deduplication
 }
 
 func (s sequenceStep) options(o runner.Options) runner.Options {
 	o.RunFile, o.ConfigPath, o.EnvironmentPath, o.SuiteName = "", s.Config, s.Environment, s.Suite
+	if len(s.Cases) > 0 {
+		o.SequenceCases = s.Cases
+		o.ExpectedDigest = s.digest
+	}
+	if o.Timeout == 0 {
+		o.Timeout = s.Timeout
+	}
 	if len(s.ids) > 0 {
 		o.ExpectedDigest = s.digest
 		o.BusinessCases = s.ids
@@ -61,6 +69,9 @@ func (s sequenceStep) verify(plan runner.PlanReport) error {
 		if item.Applicability == "SKIP" {
 			continue
 		}
+		if s.scenario != "" && s.scenario != item.ScenarioID {
+			return fmt.Errorf("scenario changed for %s/%s", item.CaseID, s.profile)
+		}
 		if item.EnvironmentProfile != s.profile || !expected[item.CaseID] {
 			return fmt.Errorf("unexpected business case %s in profile %s", item.CaseID, item.EnvironmentProfile)
 		}
@@ -76,15 +87,6 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 	var err error
 	var targets []runner.DevelopmentTarget
 	x := currentExecution(ctx)
-	record := recording(ctx)
-	if record != nil {
-		record.Planned = len(selections)
-		for _, sel := range selections {
-			if name := envStem(sel.Environment); targetName.MatchString(name) {
-				record.target(targetID(name))
-			}
-		}
-	}
 	previous, _ := ctx.Value(retryKey{}).(*retryRecipe)
 	if previous != nil {
 		if x != nil {
@@ -98,7 +100,18 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			return 2
 		}
 	}
+	// A rerun only schedules the batches retained by the retry filter.
+	record := recording(ctx)
+	if record != nil {
+		record.Planned = len(selections)
+		for _, sel := range selections {
+			if name := envStem(sel.Environment); targetName.MatchString(name) {
+				record.target(targetID(name))
+			}
+		}
+	}
 	request := freezeRequest(selections)
+	direct := len(selections) > 0 && selections[0].scenario != ""
 	if previous != nil {
 		for i := range request.Required {
 			request.Required[i].Scenario = previous.Failed[i].Scenario
@@ -126,7 +139,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		x.Pair = options.DevTarget.MountPair()
 	}
 	// Check all batches before the first one can modify the environment.
-	if command == "run" {
+	if command == "run" || command == "preflight" {
 		for i, selection := range selections {
 			o := selection.options(options)
 			o.DryRun = true
@@ -150,7 +163,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			if err == nil {
 				err = request.bind(i+1, plan)
 			}
-			if len(selection.ids) > 0 {
+			if len(selection.ids) > 0 || len(selection.Cases) > 0 {
 				selections[i].digest = plan.SelectionDigest
 			}
 			if err != nil {
@@ -171,14 +184,21 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 				return 2
 			}
 		}
-		if options.DevTarget != nil && options.DevTarget.Attached() {
+		if command == "preflight" {
+			if err := prepareDevelopment(ctx, options.Development, targets, true, stderr); err != nil {
+				fmt.Fprintln(stderr, "devtest BLOCKED [publish]", err)
+				return 2
+			}
+		}
+		if command == "preflight" || options.DevTarget != nil && options.DevTarget.Attached() {
 			if x != nil {
 				x.Phase = "挂载预检"
 			}
 			// Probe only after all offline checks. Run rechecks the real
 			// mount identities under the environment lock before writing.
-			for _, step := range selections {
+			for i, step := range selections {
 				o := step.options(options)
+				o.DryRun = false
 				p, err := runner.Plan(ctx, o)
 				if err == nil {
 					err = step.verify(p)
@@ -191,6 +211,13 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 					}
 					return 2
 				}
+				if command == "preflight" {
+					fmt.Fprintf(stdout, "预检通过 %d/%d · %s · %d 个场景\n", i+1, len(selections), step.profile, len(p.Items))
+				}
+			}
+			if command == "preflight" {
+				fmt.Fprintln(stdout, "preflight=PASS")
+				return 0
 			}
 		}
 		if x != nil && options.Development != nil {
@@ -277,6 +304,9 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			o.TaskID = fmt.Sprintf("%s/%d", label, i+1)
 			fmt.Fprintf(stderr, "running selection %d/%d: %s\n", i+1, len(selections), selection.Config)
 			report, runErr := execute(ctx, o)
+			if direct && runErr == nil {
+				runErr = request.reconcile(i+1, report.Cases)
+			}
 			record.capture(report, runErr)
 			err = runErr
 			result.SuiteComplete = &report.SuiteComplete
@@ -353,6 +383,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		}
 		summary.CountSelected(items)
 		summary.UniqueCases = len(unique)
+		collectModulePlan(ctx, items)
 	}
 	var complete *bool
 	if command == "run" {
@@ -360,13 +391,21 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		for _, result := range results {
 			ok = ok && result.SuiteComplete != nil && *result.SuiteComplete
 		}
+		if direct {
+			request.State = "INCOMPLETE"
+			if ok && request.Passed == len(request.Required) {
+				request.State = "COMPLETE"
+			}
+		}
 		complete = &ok
 		if !ok && options.StrictCoverage && code == 0 {
 			code = 3
 		}
 	}
 	if textSummary {
-		if request != nil {
+		if direct {
+			fmt.Fprintf(stdout, "单用例 · %s · %d 个不同场景 · %s\n", request.Required[0].Case, len(selections), options.EnvironmentPath)
+		} else if request != nil {
 			feature := false
 			for _, item := range request.Required {
 				for _, reason := range item.Reasons {
@@ -386,7 +425,11 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			}
 		}
 		for i, batch := range results {
-			if _, err := fmt.Fprintf(stdout, "环境 %d/%d · %s\n%s", i+1, len(selections), batch.Environment, planSummary(*batch.Plan)); err != nil {
+			heading := fmt.Sprintf("环境 %d/%d · %s", i+1, len(selections), batch.Environment)
+			if direct {
+				heading = fmt.Sprintf("场景 %d/%d · %s · %s#%s", i+1, len(selections), selections[i].profile, batch.Config, batch.Suite)
+			}
+			if _, err := fmt.Fprintf(stdout, "%s\n%s", heading, planSummary(*batch.Plan)); err != nil {
 				fmt.Fprintln(stderr, err)
 				return 2
 			}

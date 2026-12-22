@@ -1,0 +1,78 @@
+# 独立缓存组的写入填充、首次读填充与复读命中。node-read 额外核对节点和对象存储计数。
+# integration 检查成员侧填充和复用。isolated-clients 对照客户端读写路径。smoke 只做短回归。
+version: 4
+profile_files:
+  - ../../profiles/clients/remote-shared.yaml
+  - ../../profiles/clients/remote-isolated.yaml
+environment_profiles_file: ../../profiles/topologies/isolated-cache.yaml
+
+group_defaults:
+  resources:
+    cache:
+      subject:
+        mode: isolated
+        pool: lifecycle-tests
+        scope: group
+        members: [member1]
+        initial_online: [member1]
+
+suites:
+  smoke:
+    description: 远程缓存写入填充、首次读填充与二次命中
+    subset: true
+    run: {group_jobs: 2}
+    matrix:
+      - profiles: [single.isolated-remote.fill-on-write]
+        cases:
+          - cache.joint_remote_fill_write_read
+          - cache.joint_remote_repeated_hit
+          - cache.joint_remote_direct_read
+      - profiles: [single.isolated-remote.fill-on-read]
+        cases: [cache.joint_remote_lazy_fill_read]
+
+  integration:
+    description: 远程缓存填充、复用、刷新与写回
+    run: {group_jobs: 2}
+    matrix:
+      - profiles: [single.isolated-remote.fill-on-write]
+        cases:
+          - cache.joint_remote_fill_write_read
+          - cache.joint_remote_repeated_hit
+          - cache.joint_remote_direct_read
+          # 同组保留缓存，重挂或更新文件后再次读回。
+          - cache.joint_remote_remount_persistence
+          - cache.joint_remote_overwrite_refresh
+          - cache.joint_remote_truncate_refresh
+          - cache.joint_remote_rename_visibility
+          - cache.joint_remote_delete_recreate
+      - profiles: [single.isolated-remote.fill-on-read]
+        cases: [cache.joint_remote_lazy_fill_read]
+      - profiles: [single.isolated-remote.writeback]
+        cases: [cache.joint_remote_writeback_flush]
+
+  isolated-clients:
+    description: 独立缓存组的读取路径与跨端可见性
+    run: {timeout: 150m, group_jobs: 2}
+    matrix:
+      - profiles: [single.isolated-remote.fill-on-write]
+        cases: [cache.remote_read]
+      - profiles: [dual.isolated-remote.cto]
+        cases:
+          - data.remote_cache_overwrite_visibility
+          - data.remote_shared_cache_overwrite_visibility
+          - meta.remote_cache_rename_overwrite_atomicity
+      - profiles: [single.local-stage-isolated-remote.fill-on-read]
+        cases: [cache.local_stage_remote_fill_false_cto_read]
+      - profiles: [single.local-stage-isolated-remote.fill-on-write]
+        cases: [cache.local_stage_remote_fill_true_cto_read]
+      - profiles: [single.isolated-remote.fill-on-read]
+        cases: [cache.remote_read_fill_false]
+
+  node-read:
+    description: 缓存节点冷读回源与热读命中
+    matrix:
+      - profiles: [single.isolated-remote.fill-on-read]
+        cases: [cache.joint_remote_node_read]
+
+run:
+  timeout: 30m

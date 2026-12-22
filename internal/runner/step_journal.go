@@ -151,14 +151,14 @@ func (j *stepJournal) finish(ctx context.Context, r *report.CaseResult, dispatch
 // Called only after preflight has failed or the scheduler has joined every worker.
 // Scheduled cases receive an instance ID in applyCaseOutcomes, including failed ones.
 // Keep selection placeholders untouched until one of these terminal boundaries.
-func finishUnscheduledSteps(ctx context.Context, runID string, selected []report.CaseResult, preflightReason string) {
+func finishPendingSteps(ctx context.Context, draft *cases.Draft, runID string, selected []report.CaseResult, preflightReason string) {
 	hook, _ := ctx.Value(onStepKey{}).(func(steptrace.Record))
 	for i := range selected {
 		c := &selected[i]
 		if c.CaseDefinitionVersion != 2 || c.InstanceID != "" || len(c.StepExecutions) > 0 {
 			continue
 		}
-		tc, ok := cases.Lookup(c.ID)
+		tc, ok := draft.Lookup(c.ID)
 		if !ok {
 			continue
 		}

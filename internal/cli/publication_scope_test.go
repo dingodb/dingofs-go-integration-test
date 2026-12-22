@@ -12,7 +12,7 @@ import (
 // pairs against the maintained suite, even when overall module counts match.
 func TestPublicationExplicitOnly(t *testing.T) {
 	t.Chdir("../..")
-	const file = "configs/suites/managed/filesystem/publication.yaml"
+	const file = "configs/suites/consistency/publication.yaml"
 	const suite = "joint-publication"
 	listing, err := config.ListFile(file)
 	if err != nil {

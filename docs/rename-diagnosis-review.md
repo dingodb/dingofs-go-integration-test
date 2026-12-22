@@ -40,4 +40,4 @@ go test ./internal/report -run TestBatchDiagnosis
 go test ./internal/regression -run TestDeletedPathsAreNewFailures
 ```
 
-历史报告 601961e5 中相同定义和契约的读端 entry-zero 和 dentry-zero 组合各通过一次。参见[读端参数对照](../configs/experiments/client-migration/reader-metadata.yaml)。建议在后续对照中分别复测两项参数。现有样本无法区分缓存层、操作顺序或偶发波动。
+历史报告 601961e5 中相同定义和契约的读端 entry-zero 和 dentry-zero 组合各通过一次。参见[读端参数对照](../configs/suites/consistency/metadata.yaml)。建议在后续对照中分别复测两项参数。现有样本无法区分缓存层、操作顺序或偶发波动。

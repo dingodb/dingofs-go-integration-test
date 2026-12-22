@@ -20,8 +20,8 @@ func TestExternalClientConfigsAreValidatedAndFingerprinted(t *testing.T) {
 		t.Fatal(err)
 	}
 	var d document
-	if _, err := decodeDocumentAt(strings.NewReader(suite), &d, path); err != nil || len(d.clientConfigSource.SHA256) != 64 || len(d.Groups) != 1 {
-		t.Fatal(err, d.clientConfigSource)
+	if _, err := decodeDocumentAt(strings.NewReader(suite), &d, path); err != nil || len(d.clientConfigSources) != 1 || len(d.clientConfigSources[0].SHA256) != 64 || len(d.Groups) != 1 {
+		t.Fatal(err, d.clientConfigSources)
 	}
 	for _, field := range []string{"default_profile", "baseline"} {
 		if _, err := decodeDocumentAt(strings.NewReader(suite+field+": two\n"), &document{}, path); err == nil {
@@ -100,5 +100,52 @@ func TestCategoryFilterExcludesPrivilegedWorkloads(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("missing basic data case")
+	}
+}
+
+func TestTopologyImports(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "profiles"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, "profiles", name+".yaml"), []byte("version: 1\n"+body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const first = "environment_profiles: {one: {clients: {client1: {}}}}\n"
+	write("a", first+"aliases: {old: one}\ndefault_profile: one\n")
+	write("b", "environment_profiles: {two: {clients: {client1: {}}}}\n")
+	write("same", first)
+	write("conflict", "environment_profiles: {one: {clients: {client2: {}}}}\n")
+	write("both", "environment_profiles: {three: {}}\ndefault_profile: three\n")
+	write("bad", first+"aliases: {old: missing}\n")
+	decode := func(refs, scope string) (document, error) {
+		var d document
+		src := "version: 4\n" + refs + "\nsuites:\n  smoke:\n" + scope + "    matrix: [{profiles: all, cases: [fs.smoke]}]\n"
+		_, err := decodeDocumentAt(strings.NewReader(src), &d, filepath.Join(dir, "suite.yaml"))
+		return d, err
+	}
+	const refs = "environment_profiles_files: [profiles/b.yaml, profiles/a.yaml]"
+	for scope, want := range map[string]string{"": "smoke--two,smoke--one", "    profile_scope: [old]\n": "smoke--old"} {
+		d, err := decode(refs, scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(d.Suites["smoke"].Groups, ","); got != want {
+			t.Fatalf("groups = %s, want %s", got, want)
+		}
+		if len(d.clientConfigSources) != 2 || d.clientConfigSources[0].SHA256 == d.clientConfigSources[1].SHA256 {
+			t.Fatalf("sources: %v", d.clientConfigSources)
+		}
+	}
+	for _, bad := range []string{"[]", "[profiles/a.yaml, profiles/./a.yaml]", "[profiles/a.yaml, profiles/same.yaml]", "[profiles/a.yaml, profiles/conflict.yaml]", "[profiles/a.yaml, profiles/both.yaml]", "[profiles/bad.yaml]", "[profiles/a.yaml]\nenvironment_profiles_file: profiles/b.yaml", "[profiles/a.yaml]\nenvironment_profiles: {one: {}}"} {
+		if _, err := decode("environment_profiles_files: "+bad, ""); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	if _, err := decode(refs, "    profile_scope: [missing]\n"); err == nil {
+		t.Error("accepted unknown scope")
 	}
 }

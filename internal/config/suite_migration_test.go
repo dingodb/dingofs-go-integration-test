@@ -1,10 +1,7 @@
 package config
 
 import (
-	"go.yaml.in/yaml/v3"
-	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -16,22 +13,16 @@ func TestManagedSuitesUseRemoteRuntimeClients(t *testing.T) {
 		t.Fatalf("suite files: %v %v", files, err)
 	}
 	for _, file := range files {
-		if !strings.Contains(filepath.ToSlash(file), "/configs/suites/managed/") {
+		if filepath.Base(file) == "existing-mounts.yaml" {
 			continue
 		}
 		portMin, portMax := 12000, 12100
-		if filepath.Base(file) == "16-tikv.yaml" {
+		if filepath.Base(FormalSuiteEnvironment(file)) == "16-TiKV.yaml" {
 			portMin, portMax = 51400, 51428
 		}
-		data, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var doc struct {
-			Suites map[string]any `yaml:"suites"`
-		}
-		if err := yaml.Unmarshal(data, &doc); err != nil {
-			t.Fatal(err)
+		doc, err := ListFile(file)
+		if err != nil || len(doc.Suites) == 0 {
+			t.Fatalf("%s: no suites: %v", file, err)
 		}
 		for name := range doc.Suites {
 			cfg, err := loadFormalSuite(file, name)
@@ -63,15 +54,9 @@ func TestCheckedInSuitesSelectEveryRequiredCase(t *testing.T) {
 		t.Fatalf("find suite files: %v, files=%v", err, files)
 	}
 	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var doc struct {
-			Suites map[string]any `yaml:"suites"`
-		}
-		if err := yaml.Unmarshal(data, &doc); err != nil {
-			t.Fatal(err)
+		doc, err := ListFile(file)
+		if err != nil || len(doc.Suites) == 0 {
+			t.Fatalf("%s: no suites: %v", file, err)
 		}
 		for name := range doc.Suites {
 			t.Run(filepath.Base(file)+"/"+name, func(t *testing.T) {

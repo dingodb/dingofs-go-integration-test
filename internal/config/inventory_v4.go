@@ -7,6 +7,7 @@ import (
 
 	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/filesystem"
+	"dingofs-test/internal/preparation"
 )
 
 // Only integration is visible to ordinary suites. A developer target projects
@@ -23,16 +24,17 @@ type inventoryV4File struct {
 		Attached          *attachedInventory        `yaml:"attached"`
 		Dev               *devInventory             `yaml:"dev"`
 		Integration       *struct {
-			Retention      *configfile.Retention `yaml:"retention"`
-			MDS            []string              `yaml:"mds"`
-			Filesystem     *filesystem.Spec      `yaml:"filesystem"`
-			Storage        string                `yaml:"storage"`
-			MinIO          *minioV3              `yaml:"minio"`
-			DingoQueryHost string                `yaml:"dingo_query_host"`
-			DingoBinary    string                `yaml:"dingo_binary"`
-			Client         *managedInventory     `yaml:"client"`
-			Cache          *cacheLayoutV3        `yaml:"remote_cache"`
-			LegacyCache    *cacheLayoutV3        `yaml:"cache"`
+			Deployment     *preparation.Deployment `yaml:"deployment"`
+			Retention      *configfile.Retention   `yaml:"retention"`
+			MDS            []string                `yaml:"mds"`
+			Filesystem     *filesystem.Spec        `yaml:"filesystem"`
+			Storage        string                  `yaml:"storage"`
+			MinIO          *minioV3                `yaml:"minio"`
+			DingoQueryHost string                  `yaml:"dingo_query_host"`
+			DingoBinary    string                  `yaml:"dingo_binary"`
+			Client         *managedInventory       `yaml:"client"`
+			Cache          *cacheLayoutV3          `yaml:"remote_cache"`
+			LegacyCache    *cacheLayoutV3          `yaml:"cache"`
 		} `yaml:"integration"`
 	} `yaml:"environment"`
 }
@@ -52,9 +54,10 @@ type devInventory struct {
 		Mode string `yaml:"mode"`
 	} `yaml:"filesystem"`
 	Client struct {
-		Hosts     []string `yaml:"hosts"`
-		WorkRoot  string   `yaml:"work_root"`
-		PortRange []int    `yaml:"port_range"`
+		Hosts     []string        `yaml:"hosts"`
+		WorkRoot  string          `yaml:"work_root"`
+		PortRange []int           `yaml:"port_range"`
+		Lifecycle clientLifecycle `yaml:"lifecycle"`
 	} `yaml:"client"`
 }
 
@@ -68,6 +71,17 @@ func (v inventoryV4File) lower(f *environmentFileDocument, dst *inventoryV3File,
 	}
 	out := &inventoryV3{ID: e.ID, Driver: e.Driver, CleanupTimeout: e.CleanupTimeout, Hosts: e.Hosts, Workers: e.Workers, Attached: e.Attached}
 	if i := e.Integration; i != nil {
+		if d := i.Deployment; d != nil {
+			if err := d.Validate(); err != nil {
+				return err
+			}
+			for _, addr := range d.Endpoints {
+				if err := validateCacheMDS([]string{addr}); err != nil {
+					return fmt.Errorf("deployment endpoints: %w", err)
+				}
+			}
+			f.deployment = d
+		}
 		out.Retention = i.Retention
 		if i.LegacyCache != nil {
 			if i.Cache != nil {
@@ -111,6 +125,11 @@ func (v inventoryV4File) lower(f *environmentFileDocument, dst *inventoryV3File,
 			return fmt.Errorf("dev.filesystem.mode must be create")
 		}
 		c := d.Client
+		for _, value := range []string{c.Lifecycle.Health, c.Lifecycle.Unmount, c.Lifecycle.Stop} {
+			if _, err := parseLifecycleTimeout(value, 0); err != nil {
+				return fmt.Errorf("dev.client.lifecycle: %w", err)
+			}
+		}
 		if len(c.Hosts) == 0 || !cleanConfigPath(c.WorkRoot) || c.WorkRoot == "/" {
 			return fmt.Errorf("dev.client requires hosts and an absolute work_root")
 		}

@@ -9,7 +9,7 @@
 - `diagnostics`：writeback_flush。当前只能证明远程 stage 可读，缺少服务端上传完成指标，不能证明后端 flush；预期可能 INCONCLUSIVE，不能算通过。
 - `full`：全部 12 个，用于完整验收；诊断项 INCONCLUSIVE 也会使整个命令非零退出。
 
-脚本对 plan 和 run 均启用 `--strict-coverage`。`integration`、`full` 和 `recovery` 包含故障注入，确认具备独立缓存池后，仅对此次调用设置 `DINGOFS_ALLOW_PROCESS_FAULT=1`。缺少该授权时 Runner 拒绝执行。仅做普通读写回归时，可直接使用 [Managed 联合缓存套件](../configs/suites/managed/distributed-cache/integration.yaml) 的 `smoke`。
+脚本对 plan 和 run 均启用 `--strict-coverage`。`integration`、`full` 和 `recovery` 包含故障注入，确认具备独立缓存池后，仅对此次调用设置 `DINGOFS_ALLOW_PROCESS_FAULT=1`。缺少该授权时 Runner 拒绝执行。仅做普通读写回归时，可直接使用 [Managed 联合缓存套件](../configs/suites/cache/fill-policy.yaml) 的 `smoke`。
 
 脚本仅接受自包含配置，不接受 profile_files/environment_file 导入；环境通过独立参数指定。不要在 YAML 中嵌入凭据。原始环境快照可能含现场信息，上传 CI artifacts 前需按访问权限处理。
 
@@ -39,4 +39,4 @@ DINGOFS_ALLOW_PROCESS_FAULT=1 tools/run_client_cache_integration_ci.sh \
 
 命名迁移：原 `configs/ci/joint-cache.yaml` 和 `tools/run_joint_cache_ci.sh` 分别改名为 `configs/ci/client-cache-integration.yaml` 和 `tools/run_client_cache_integration_ci.sh`。已有 `cache.joint_remote_*` 用例 ID、Group 名、标签和历史验收归档保持不变，便于关联历史结果。
 
-本 CI 包独立分发，在各 Profile 中显式声明缓存资源。CI 的 `integration` 含成员中断，CI 脚本根据 `DINGOFS_ALLOW_PROCESS_FAULT=1` 传入 `--allow-process-fault`。正式 [distributed-cache/integration.yaml](../configs/suites/managed/distributed-cache/integration.yaml) 将中断单列到 `fault`，并在顶层复用默认资源。两者的用例差集见[独立 CI 包](generated/suite-index.md#独立-ci-包)，作用域见[资源使用策略](resource-usage.md#同一套件复用默认资源)。
+本 CI 包独立分发，在各 Profile 中显式声明缓存资源。CI 的 `integration` 含成员中断，CI 脚本根据 `DINGOFS_ALLOW_PROCESS_FAULT=1` 传入 `--allow-process-fault`。正式 [cache/fill-policy.yaml](../configs/suites/cache/fill-policy.yaml) 将中断单列到 `fault`，并在顶层复用默认资源。两者的用例差集见[独立 CI 包](generated/suite-index.md#独立-ci-包)，作用域见[资源使用策略](resource-usage.md#同一套件复用默认资源)。

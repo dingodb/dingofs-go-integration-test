@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"dingofs-test/internal/applicability"
-	"dingofs-test/internal/cases"
 	"dingofs-test/internal/environment"
 )
 
@@ -17,7 +16,7 @@ func missingSuiteCoverage(cfg environment.Config, strict bool) []string {
 		var gaps []string
 		for _, g := range cfg.Groups {
 			for _, id := range g.Cases {
-				c, ok := cases.Lookup(id)
+				c, ok := g.LookupCase(id)
 				if !ok {
 					continue
 				}
@@ -38,7 +37,7 @@ func missingSuiteCoverage(cfg environment.Config, strict bool) []string {
 	runnable := map[goal]bool{}
 	for _, g := range cfg.Groups {
 		for _, id := range g.Cases {
-			c, ok := cases.Lookup(id)
+			c, ok := g.LookupCase(id)
 			if !ok {
 				continue
 			}

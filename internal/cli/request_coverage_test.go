@@ -25,8 +25,8 @@ func TestDevTargetRoutingAndCoverage(t *testing.T) {
 	}{
 		{"--target 16-tikv --smoke", 0, "cache_group_bindings"},
 		{"--target 16-tikv --attached --smoke", 6, ""},
-		{"--target 40-dingostore --case data.fsync_visibility", 2, ""},
-		{"--target 40-dingostore --managed --smoke --module consistency --case data.fsync_visibility", 14, ""},
+		{"--target 40-dingofs-DingoStore --case data.fsync_visibility", 2, ""},
+		{"--target 40-dingofs-DingoStore --managed --smoke --module consistency --case data.fsync_visibility", 14, ""},
 		{"--target 16-tikv --managed --attached --smoke", 0, "conflicts"},
 		{"--target 16-tikv --attached --module consistency --require-all", 0, "--require-all"},
 		{"--target 16-tikv --environment missing --case fs.smoke", 0, "mutually exclusive"},
@@ -148,5 +148,34 @@ func TestRequireAllBlocksBeforeRunning(t *testing.T) {
 	var x devExecution
 	if json.Unmarshal(b, &x) != nil || x.Request == nil || len(x.Request.Outside) == 0 || x.Request.State != "BLOCKED" || len(x.Batches) != 0 {
 		t.Fatal(log.String())
+	}
+}
+
+func TestIntegrationIOResourceGap(t *testing.T) {
+	attachedWorkspace(t)
+	for _, extra := range []string{"", " --require-all", " --case data.overlap_ranges"} {
+		var out, log bytes.Buffer
+		code := Main(t.Context(), strings.Fields("devtest plan --target 16-tikv --integration --module io"+extra), &out, &log)
+		if extra != "" {
+			if code != 2 {
+				t.Fatalf("explicit request should fail: %s", extra)
+			}
+			continue
+		}
+		var plan struct {
+			Request requestCoverage `json:"request_coverage"`
+		}
+		if code != 0 || json.Unmarshal(out.Bytes(), &plan) != nil || len(plan.Request.Required) != 2 {
+			t.Fatalf("unexpected plan: %d %s", code, log.String())
+		}
+		found := false
+		for _, gap := range plan.Request.Outside {
+			if gap.Case == "data.overlap_ranges" && strings.Contains(gap.Reason, "requires 3 hosts") {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatal("missing inventory gap in plan")
+		}
 	}
 }

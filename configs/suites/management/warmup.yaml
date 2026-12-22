@@ -1,0 +1,21 @@
+# 校验预热请求和文件内容，不判定首次读取是否命中缓存。
+# 需要 --allow-filesystem-control。
+version: 4
+name: integration
+description: 目录与文件清单预热
+
+client_placement: same-host
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+
+matrix:
+  - profiles: [warmup-control]
+    cases:
+      - warmup.directory_filelist_matrix
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

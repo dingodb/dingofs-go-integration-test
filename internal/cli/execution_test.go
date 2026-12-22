@@ -33,11 +33,11 @@ func TestSequenceCorrelatesIndependentRuns(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	if response.ExecutionID == "" || len(response.Batches) != 2 || len(batches) != 2 || response.Batches[0].ID == response.Batches[1].ID {
+	if response.ExecutionID == "" || len(response.Batches) != 4 || len(batches) != 4 || response.Batches[0].ID == response.Batches[1].ID {
 		t.Fatal(response)
 	}
 	for i, o := range batches {
-		if o.Batch != i+1 || o.Batches != 2 || o.ExecutionID != response.ExecutionID || o.SequenceSource.Path != opts.RunFile || o.SequenceSource.SHA256 == "" || o.RunName != "daily" || response.Batches[i].Name != "test-"+o.TaskID {
+		if o.Batch != i+1 || o.Batches != 4 || o.ExecutionID != response.ExecutionID || o.SequenceSource.Path != opts.RunFile || o.SequenceSource.SHA256 == "" || o.RunName != "daily" || response.Batches[i].Name != "test-"+o.TaskID {
 			t.Fatal(i, response)
 		}
 	}

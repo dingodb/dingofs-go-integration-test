@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -77,6 +78,7 @@ func modulesMain(args []string, out, log io.Writer) int {
 }
 
 type businessFlags struct {
+	sampleGap                           func(testscope.Route) string
 	checkRoute                          func(testscope.Route) string
 	inspectAll                          bool
 	domains, modules, caseIDs, features []string
@@ -210,6 +212,13 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 			tc, ok := cases.Lookup(r.Case)
 			match = mod != "" && ok && slices.Contains(cases.QueryTags(tc.Definition), tag)
 		}
+		if match && b.sampleGap != nil {
+			if reason := b.sampleGap(r); reason != "" {
+				outside = append(outside, scopeGap{mod, r.Case, reason})
+				fmt.Fprintf(log, "未覆盖 %s · %s · %s\n", mod, r.Case, reason)
+				continue
+			}
+		}
 		if match {
 			hit[mod] = true
 		}
@@ -279,7 +288,10 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 				if mountCount > 0 {
 					reason = fmt.Sprintf("%d 个已有挂载的套件不支持", mountCount)
 				} else if !slices.ContainsFunc(routes, func(r testscope.Route) bool { return r.Case == id }) {
-					reason = "无常规执行场景，需核对专项套件及权限"
+					reason = dedicatedReason(c, id)
+					if reason == "" {
+						reason = "无常规执行场景，需核对专项套件及权限"
+					}
 				}
 				outside = append(outside, scopeGap{m.ID, id, reason})
 				fmt.Fprintf(log, "未覆盖 %s · %s · %s\n", m.ID, id, reason)
@@ -289,9 +301,16 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 	for _, id := range b.modules {
 		if !hit[id] {
 			if mountCount > 0 {
-				return nil, fmt.Errorf("module %s has no compatible cases for %d attached mount(s) and selected filters; check topology or use managed mode", id, mountCount)
+				return nil, fmt.Errorf("module %s has no compatible cases · 当前 %d 个已有挂载及筛选条件没有匹配用例，请核对挂载拓扑或查看 --integration 计划", id, mountCount)
 			}
-			return nil, fmt.Errorf("%s 无匹配的常规样本，需单独选套件或检查标签", id)
+			reason := "需单独选套件或检查标签"
+			for _, gap := range outside {
+				if gap.Module == id && gap.Reason != "未列入日常样本" {
+					reason = gap.Case + " · " + gap.Reason
+					break
+				}
+			}
+			return nil, fmt.Errorf("%s 无匹配的常规样本，%s", id, reason)
 		}
 	}
 	for _, domain := range b.domains {
@@ -321,6 +340,23 @@ func businessCommand(ctx context.Context, command string, b businessFlags, smoke
 	}
 	if len(b.features) > 0 && o.EnvironmentPath != "" {
 		b.checkRoute = offlineRouteCheck(ctx, o)
+	}
+	// Only implicit development samples may omit unavailable resources.
+	// Explicit cases, smoke, retries and strict requests keep their original scope.
+	if b.standalone && b.active() && len(b.features) == 0 && len(b.caseIDs) == 0 && !smoke && !b.requireAll && o.Tag == "" && ctx.Value(retryKey{}) == nil {
+		preview := o
+		preview.DryRun = true
+		b.sampleGap = func(r testscope.Route) string {
+			var step sequenceStep
+			step.Config, step.Suite, step.Environment = r.Config, r.Suite, o.EnvironmentPath
+			step.profile, step.ids = r.Profile, []string{r.Case}
+			_, err := runner.Plan(ctx, step.options(preview))
+			var gap config.ResourceGap
+			if errors.As(err, &gap) {
+				return r.Profile + " · " + gap.Error()
+			}
+			return ""
+		}
 	}
 	steps, err := businessSequence(b, smoke, o.Tag, o.EnvironmentPath, log)
 	if err != nil {

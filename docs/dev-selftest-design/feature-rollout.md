@@ -58,12 +58,12 @@ features: [overwrite, local-cache, cache-refresh]
 ```bash
 ./devtest features
 ./devtest cases --feature rename
-./devtest cases --feature rename --target 16-tikv --attached
-./devtest plan --target 40-dingostore --managed --feature overwrite --summary
-./devtest plan --target 40-dingostore --managed --feature rename --smoke --summary
-./devtest plan --target 40-dingostore --managed --module client-cache --feature overwrite --all-profiles --summary
-./devtest plan --target 40-dingostore --managed --feature overwrite --environment-profile single.local-read.stage-on --summary
-./devtest plan --target 40-dingostore --managed --feature cache-node-read --cache-binary ./build/dingo-cache --summary
+./devtest cases --feature rename --target 16-TiKV --attached
+./devtest plan --target 40-dingofs-DingoStore --managed --feature overwrite --summary
+./devtest plan --target 40-dingofs-DingoStore --managed --feature rename --smoke --summary
+./devtest plan --target 40-dingofs-DingoStore --managed --module client-cache --feature overwrite --all-profiles --summary
+./devtest plan --target 40-dingofs-DingoStore --managed --feature overwrite --environment-profile single.local-read.stage-on --summary
+./devtest plan --target 40-dingofs-DingoStore --managed --feature cache-node-read --cache-binary ./build/dingo-cache --summary
 ```
 
 | 输入 | 约定 |

@@ -164,7 +164,7 @@ func (r Report) Versions() []VersionEvidence {
 		}
 		if p.Before != nil {
 			source := "准备前探测"
-			if p.Status == "READY" && p.Policy == "keep" && p.After == nil {
+			if p.Status == "READY" && (p.Policy == "keep" || p.Spec.Server != nil) && p.After == nil {
 				source = "环境实测"
 			}
 			for _, c := range p.Before.Components {

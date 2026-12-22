@@ -27,11 +27,11 @@ func TestManagedSuiteResourceScope(t *testing.T) {
 		return writeEnvFile(t, t.TempDir(), name, string(b))
 	}
 	env := minimal("without-cache.yaml")
-	const base = "../../configs/suites/managed/"
-	if cfg, err := LoadSelectionEnvironmentFile(base+"client/recovery.yaml", "", "writeback-limited", env); err != nil || len(cfg.Groups) != 2 || cfg.Timeout != 15*time.Minute {
+	const base = "../../configs/suites/"
+	if cfg, err := LoadSelectionEnvironmentFile(base+"recovery/writeback.yaml", "", "writeback-limited", env); err != nil || len(cfg.Groups) != 2 || cfg.Timeout != 15*time.Minute {
 		t.Fatalf("local writeback should need no remote resources: %v", err)
 	}
-	if _, err := LoadScopedSelection(base+"client/recovery.yaml", "", "fault", env, func(profile string, _ map[string]string, _ []string) bool {
+	if _, err := LoadScopedSelection(base+"recovery/client-crash.yaml", "", "fault", env, func(profile string, _ map[string]string, _ []string) bool {
 		return profile == "dual.no-cache.stage-off"
 	}); err != nil {
 		t.Fatalf("fdatasync-only filter required unused cache: %v", err)
@@ -43,8 +43,8 @@ func TestManagedSuiteResourceScope(t *testing.T) {
 		file, suite string
 		timeout     time.Duration
 	}{
-		{"client/consistency", "integration", 120 * time.Minute},
-		{"filesystem/basic-operations", "tools", 10 * time.Minute},
+		{"consistency/namespace", "integration", 120 * time.Minute},
+		{"application/tools", "tools", 10 * time.Minute},
 	} {
 		path := base + entry.file + ".yaml"
 		cfg, err := LoadSelectionEnvironmentFile(path, "", entry.suite, env)
@@ -55,12 +55,19 @@ func TestManagedSuiteResourceScope(t *testing.T) {
 		if err != nil || g.Timeout != cfg.Timeout || g.Jobs != cfg.Jobs || g.GroupJobs != cfg.GroupJobs {
 			t.Fatalf("group limits differ: %s, %v", cfg.Groups[0].ID, err)
 		}
-		if _, err := ValidateFile(path, env); err == nil {
-			t.Fatalf("%s: full validation missed missing resources", entry.file)
+		// Both dedicated files need exactly two clients.
+		if _, err := ValidateFile(path, env); err != nil {
+			t.Fatal(err)
 		}
+		original := clients["hosts"]
+		clients["hosts"] = clients["hosts"].([]any)[:1]
+		if _, err := ValidateFile(path, minimal("one-client.yaml")); err == nil {
+			t.Fatal("suite accepted one client")
+		}
+		clients["hosts"] = original
 	}
-	for _, suite := range []string{"multi-reader", "close-to-open", "cache-smoke"} {
-		if _, err := LoadSelectionEnvironmentFile(base+"client/consistency.yaml", "", suite, env); err == nil {
+	for suite, file := range map[string]string{"multi-reader": "multi-reader", "close-to-open": "close-to-open", "cache-smoke": "cache-visibility"} {
+		if _, err := LoadSelectionEnvironmentFile(base+"consistency/"+file+".yaml", "", suite, env); err == nil {
 			t.Errorf("%s accepted missing resources", suite)
 		}
 	}

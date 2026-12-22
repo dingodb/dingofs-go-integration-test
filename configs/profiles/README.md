@@ -6,7 +6,7 @@
 
 `profile_files` 可以导入多份 `version: 1` 文件。每份文件通过 `profiles` 定义单个客户端的启动参数。角色通过 `clients.<角色>.profile` 选择预设。
 
-[客户端预设指南](clients/README.md) 按用途列出四个参数文件，包含标志位解释和筛选示例。可在[预设与 Case 覆盖矩阵](../../docs/generated/suite-coverage.md#客户端预设与-case-覆盖矩阵)查找实际选用这些预设的正式 Suite。
+[客户端预设指南](clients/README.md) 按用途列出五个参数文件，包含标志位解释和筛选示例。可在[预设与 Case 覆盖矩阵](../../docs/generated/suite-coverage.md#客户端预设与-case-覆盖矩阵)查找实际选用这些预设的正式 Suite。
 
 | 参数库 | 适用范围 |
 | --- | --- |
@@ -14,32 +14,41 @@
 | [remote-shared.yaml](clients/remote-shared.yaml) | 借用已有的 `shared` 组，覆盖分层缓存、远程填充和写回 |
 | [remote-isolated.yaml](clients/remote-isolated.yaml) | 绑定本批次创建的 `subject` 组，验证读写、重挂和成员故障 |
 | [metadata.yaml](clients/metadata.yaml) | 对照 FUSE 和 VFS 元数据缓存，包含本地写回及共享远程缓存下的诊断预设 |
+| [reader-metadata.yaml](clients/reader-metadata.yaml) | 读端单参数对照，定位目录项和属性的可见性问题 |
 
-例如[缓存联测 Suite](../suites/managed/distributed-cache/integration.yaml) 用 覆盖规则 `profiles: [single.isolated-remote.fill-on-read]` 选中[联测矩阵](topologies/distributed-cache.yaml)中的单端读时填充组合，`client1` 采用 `remote-fill-on-read` 预设。只筛选这个组合时传 `--environment-profile single.isolated-remote.fill-on-read`。指定客户端参数时传 `--client-profile client1=remote-fill-on-read`。
+例如[缓存联测 Suite](../suites/cache/fill-policy.yaml) 用覆盖规则 `profiles: [single.isolated-remote.fill-on-read]` 选中[联测矩阵](topologies/isolated-cache.yaml)中的单端读时填充组合，`client1` 采用 `remote-fill-on-read` 预设。只筛选这个组合时传 `--environment-profile single.isolated-remote.fill-on-read`。指定客户端参数时传 `--client-profile client1=remote-fill-on-read`。
 
 ## 选择环境组合
 
-`environment_profiles_file` 导入一份 `version: 1` 矩阵。矩阵内的 `environment_profiles` 指定各个角色的客户端参数、缓存资源及一致性约定。文件引用相对于 Suite 所在目录解析，正式 Suite 的引用目标须在 `configs/profiles/` 内。v4 不支持递归导入。
+先看是否需要专用资源或参数。普通读写、共享远程缓存和分层缓存按客户端数量选文件。同机运行由 Suite 的 `client_placement: same-host` 指定。
 
-| 组合库 | 功能 | 引用示例 |
-| --- | --- | --- |
-| [topologies/single-client.yaml](topologies/single-client.yaml) | 11 种单端缓存配置 | [单端缓存路径](../suites/managed/client/cache.yaml) |
-| [topologies/no-cache-clients.yaml](topologies/no-cache-clients.yaml) | 关闭数据缓存和 stage 的单端、双端和三端 | [基础 I/O 与元数据](../suites/managed/filesystem/basic-operations.yaml)、[rsync 与 tar](../suites/managed/filesystem/basic-operations.yaml) |
-| [topologies/multi-client.yaml](topologies/multi-client.yaml) | 12 种双端和三端组合，覆盖无缓存、读缓存、共享组和写回，含非对称读写 | [关闭重开和缓存一致性](../suites/managed/client/consistency.yaml)、[恢复与故障](../suites/managed/client/recovery.yaml) |
-| [topologies/consistency-metadata.yaml](topologies/consistency-metadata.yaml) | 双端和三端元数据缓存的分层及单变量对照 | [metadata-cache 和 metadata-single](../suites/managed/client/consistency.yaml) |
-| [topologies/publication.yaml](topologies/publication.yaml) | 目录发布、同名重建和首读的 8 个固定组合 | [publication](../suites/managed/filesystem/publication.yaml) |
-| [topologies/distributed-cache.yaml](topologies/distributed-cache.yaml) | 客户端与临时缓存成员联合运行，按组创建和回收 | [客户端与缓存成员联测](../suites/managed/distributed-cache/integration.yaml) |
-| [topologies/cache-capacity.yaml](topologies/cache-capacity.yaml) | 无客户端，提供双目录、容量比例、10% 和 5% 剩余空间阈值四种布局 | [缓存容量测试](../suites/managed/distributed-cache/capacity.yaml) |
+| 测试需要 | 拓扑文件 | 组合数 |
+|---|---|---:|
+| 一个客户端读写、缓存命中或写回 | [single-client.yaml](topologies/single-client.yaml) | 13 |
+| 两端读写，包括写端和读端参数不同的场景 | [dual-client.yaml](topologies/dual-client.yaml) | 11 |
+| 一写两读或两写一读 | [triple-client.yaml](topologies/triple-client.yaml) | 8 |
+| 对照 FUSE、VFS 元数据缓存参数 | [metadata-cache.yaml](topologies/metadata-cache.yaml) | 26 |
+| 独立缓存组、成员启停、故障或淘汰 | [isolated-cache.yaml](topologies/isolated-cache.yaml) | 16 |
+| 无客户端的缓存磁盘布局和水位 | [cache-capacity.yaml](topologies/cache-capacity.yaml) | 4 |
+| 使用已有挂载点 | [existing-mounts.yaml](topologies/existing-mounts.yaml) | 3 |
+| 客户端挂载不同层级的子目录 | [subdir.yaml](topologies/subdir.yaml) | 2 |
 
-目录发布矩阵通过 `python3 tools/check_dev_modules.py --write` 生成。复用七个公共拓扑，保持套件原有的顺序及范围。参与端目录发布使用 `dual.no-cache.stage-off-reader-fuse-metadata-off`，写端关闭 stage。负目录项改名发布继续使用 `dual.no-cache.reader-fuse-metadata-off`，写端开启 stage。两者均在读端关闭 FUSE 元数据缓存。切勿直接将两个名称合并。
+**怎样组合多个文件？** 只用一个文件时写 `environment_profiles_file`。跨文件时按下面的顺序列出所需文件，再用 Suite 的 `matrix` 或 `case_profiles` 选择实际执行的组合。完整例子见[目录发布](../suites/filesystem/publication.yaml)。
 
-专项可以直接在 Suite 内声明 `environment_profiles`。例如 [16 TiKV Attached](../suites/attached/filesystem.yaml) 选择已有挂载，挂载身份来自公共清单。文件顶层引用外部矩阵时，不能同时内联组合和 `default_profile`。单个 Suite 可用自己的 `environment_profiles_file` 切换到另一份矩阵，组合和默认 Profile 都以所选矩阵为准。
+```yaml
+environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
+  - ../../profiles/topologies/dual-client.yaml
+```
 
-**复用分布式缓存矩阵**时，`distributed-cache.yaml` 负责角色、参数和一致性约定。消费方须在 v4 Suite 文件顶层提供 [`group_defaults.resources.cache.subject`](../../docs/resource-usage.md#同一套件复用默认资源)，也可直接参考[缓存联测](../suites/managed/distributed-cache/integration.yaml)。仓库外直接引用此矩阵的配置也需同步补上资源声明。
+- 同一层只能选单文件、多文件或内联 `environment_profiles` 之一。子 Suite 的引用替换顶层引用。外部文件合并时禁止重复路径、同名组合和多个默认值。
+- `profiles: all` 按文件和组合的声明顺序遍历。可用 `profile_scope` 限定候选范围。例如[缓存读取路径](../suites/cache/read-path.yaml)保留原有 11 种配置，排除基础操作用的 `single.no-cache.stage-off` 和独立验证的 `single.layered-cache`。
+- 表中只统计正式定义。`aliases` 保留旧报告和脚本中的名称，遍历全部组合时不会重复执行。新增用例请使用右侧的正式名称。
+- 独立缓存组合没有声明 `resources` 时，由 Suite 的 [group_defaults.resources.cache.subject](../../docs/resource-usage.md#同一套件复用默认资源) 提供资源，见[缓存联测](../suites/cache/fill-policy.yaml)。
 
 ### 组合名怎么读
 
-**无客户端的缓存组合**直接按布局命名，例如 `directories` 和 `threshold-10pct`。复用已有布局时，只在 [capacity.yaml](../suites/managed/distributed-cache/capacity.yaml) 对应的 `cases` 下追加用例 ID。需要新布局时改[磁盘预设](topologies/cache-capacity.yaml)，机器和端口仍由环境清单提供。
+**无客户端的缓存组合**直接按布局命名，例如 `directories` 和 `threshold-10pct`。复用已有布局时，只在 [capacity.yaml](../suites/cache/capacity.yaml) 对应的 `cases` 下追加用例 ID。需要新布局时改[磁盘预设](topologies/cache-capacity.yaml)，机器和端口仍由环境清单提供。
 
 **有客户端的组合**采用 `<客户端拓扑>.<缓存模式>.<关键策略>`。段内用 `-` 连接单词，不需要额外策略时可省略第三段。`--` 留给框架拼接批次 ID。点号是名称的一部分，命令行按完整名称精确匹配。
 
@@ -52,21 +61,21 @@
 | `triple.local-writeback.all-suffixes` | 三端本地写回，显式允许无扩展名文件 |
 | `single.isolated-remote.fill-on-read` | 单端使用按批次创建的远程缓存组，读时填充 |
 
-两端和三端组合共用 `multi-client.yaml`。基础文件测试仍可单独引用 `no-cache-clients.yaml`，只需导入本地客户端预设。两个矩阵中的 `dual.no-cache.stage-off` 绑定相同。`dual.isolated-remote.fill-on-write` 由成员故障和元数据测试分别选择，每个联测用例独立申请和释放缓存组。
+双端和三端组合分别在 `dual-client.yaml` 和 `triple-client.yaml` 中定义。`dual.isolated-remote.fill-on-write` 由成员故障和元数据测试分别选择，每个联测用例独立申请和释放缓存组。
 
 ## 示例
 
-下面的 v4 配置可放在 `configs/suites/managed/client/` 目录运行。它复用双客户端矩阵，限定用例只在本地读缓存和共享远程缓存上执行。
+下面的 v4 配置可放在 `configs/suites/consistency/` 目录运行。它复用双客户端矩阵，限定用例只在本地读缓存和共享远程缓存上执行。
 
 ```yaml
 version: 4
 profile_files:
-- ../../../profiles/clients/local.yaml
-- ../../../profiles/clients/remote-shared.yaml
-environment_profiles_file: ../../../profiles/topologies/multi-client.yaml
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
 suites:
   smoke:
-    coverage_rules:
+    matrix:
       - profiles: [dual.local-read.stage-off, dual.shared-remote.fill-on-write]
         cases: [data.close_to_open_visibility]
 ```
@@ -168,9 +177,9 @@ profiles:
 
 ## 组合名迁移
 
-原 `dual-client-cache.yaml` 和 `multi-client-cache.yaml` 统一改为 `multi-client.yaml`。更新 `environment_profiles_file` 后，按原文件替换覆盖规则中的 `profiles`、`required_profiles`、旧版的 `default_profile` 和 `run_on_profiles` 及脚本的 `--environment-profile`。个人配置原来使用 `all` 时，注意新矩阵覆盖 11 种组合。需要固定范围时请显式列出组合。
+旧配置按 `dual.`、`triple.` 前缀分别迁移到双端、三端库。跨库时使用 `environment_profiles_files`。原来使用 `all` 时，请核对候选范围。
 
-旧名按所在矩阵区分，未设置自动别名。`client/consistency.yaml` 内联的 `pair-no-cache` 对应 `dual.no-cache.stage-on`，原多端矩阵的同名组合对应 `dual.no-cache.stage-off`。按 Suite 文件查阅[完整名称对照](../../internal/config/testdata/topology-renames.yaml)，其中 `文件名#Suite` 优先于文件级映射。
+旧名按所在矩阵区分，未设置自动别名。`consistency/namespace.yaml` 内联的 `pair-no-cache` 对应 `dual.no-cache.stage-on`，原多端矩阵的同名组合对应 `dual.no-cache.stage-off`。按 Suite 文件查阅[完整名称对照](../../internal/config/testdata/topology-renames.yaml)，其中 `文件名#Suite` 优先于文件级映射。
 
 <details>
 <summary>查看公共矩阵原有的 34 个名称</summary>
@@ -214,15 +223,15 @@ profiles:
 
 </details>
 
-使用新配置前请[重新构建 Runner](../../README.md#构建与查看用例)。[恢复与故障](../suites/managed/client/recovery.yaml) 的 `fault` 通过两条覆盖规则保留关闭暂存的 fdatasync 在前、四组 fsync 在后的顺序。旧版程序会拒绝新字段。原报告保留旧组合名和原始 GroupID，按历史失败复测需还原[对应快照](.archive/README.md)和当时的程序。
+使用新配置前请[重新构建 Runner](../../README.md#构建与查看用例)。[客户端崩溃](../suites/recovery/client-crash.yaml) 的 `fault` 通过两条覆盖规则保留关闭暂存的 fdatasync 在前、四组 fsync 在后的顺序。旧版程序会拒绝新字段。原报告保留旧组合名和原始 GroupID，按历史失败复测需还原[对应快照](#恢复历史快照)和当时的程序。
 
 ## 迁移和复测
 
-客户端参数和公共矩阵统一放在 `configs/profiles/`。引用路径相对 Suite 所在目录解析。`configs/suites/managed/<功能域>/` 下的配置使用 `../../../profiles/`，`configs/suites/attached/` 下的配置使用 `../../profiles/`。个人配置迁入功能目录时也要同步更新文件顶层及各 Suite 的引用。加载器逐级向上查找最近的 `profiles/` 目录。
+客户端参数和公共矩阵统一放在 `configs/profiles/`。引用路径相对 Suite 所在目录解析。`configs/suites/<功能域>/` 下的配置使用 `../../profiles/`。个人配置迁入功能目录时也要同步更新文件顶层及各 Suite 的引用。加载器逐级向上查找最近的 `profiles/` 目录。
 
-当前客户端参数库和环境组合库见上方[选择环境组合](#选择环境组合)。专项组合可在配置文件顶层内联。旧路径没有自动重定向，个人 Suite 可按[文件迁移表](.archive/README.md)更新。更早的历史配置见 [.legacy](.legacy/README.md)。
+当前客户端参数库和环境组合库见上方[选择环境组合](#选择环境组合)。专项组合可在配置文件顶层内联。旧路径没有自动重定向，个人 Suite 可按[文件迁移表](#文件迁移表)更新。
 
-[跨客户端一致性](../suites/managed/client/consistency.yaml) 的基础双端组合使用 `--environment-profile dual.no-cache.stage-on`。旧版的 `baseline`、`coverage`、`default_profile` 和 `run_on_profiles` 字段仍可加载。新配置在 `coverage_rules` 中显式指定 `profiles` 与 `cases`，详见[Suite 配置迁移](../suites/README.md#按-profile-生成任务)。
+[跨客户端一致性](../suites/consistency/namespace.yaml) 的基础双端组合使用 `--environment-profile dual.no-cache.stage-on`。旧版的 `baseline`、`coverage`、`default_profile` 和 `run_on_profiles` 字段仍可加载。新配置在 `matrix` 中显式指定 `profiles` 与 `cases`，详见[Suite 配置迁移](../suites/README.md#按-profile-生成任务)。
 
 以下离线检查对照固定的迁移样本，比较批次顺序、用例、资源、客户端参数与覆盖排除项。覆盖规则迁移沿用 `2026-12-14-coverage-rules` 的历史矩阵、预算和 Run，转换后的 Suite 段单独保存在[测试样本](../../internal/config/testdata/coverage-rules.yaml)。当前工作区用 `--check` 校验两份清单。
 
@@ -231,4 +240,73 @@ go test -buildvcs=false -tags profilemigration ./internal/config -run '^Test(Top
 go run -buildvcs=false ./cmd/dingofs-test-runner-suite-doc --check
 ```
 
-组合更名检查对照 `2026-12-14-topology-names` 和 `2026-12-14-coverage-rules`。更早的迁移可通过 `DINGOFS_PROFILE_SNAPSHOT` 选择快照并执行 `TestProfileSnapshotEquivalence`。
+### 文件迁移表
+
+原 `40-dingofs-DingoStore.yaml` 中的客户端参数按用途拆到 [local](clients/local.yaml)、[remote-shared](clients/remote-shared.yaml) 和 [metadata](clients/metadata.yaml)。通过环境清单的 `remote_cache.bindings.shared` 绑定共享缓存组，避免沿用旧配置中的固定组名。
+
+原 `metadata-cache-off.yaml` 的磁盘基线见[客户端预设迁移](#客户端预设迁移)。旧 `reader-metadata-off` 同时关闭多层缓存。需要单独定位一个参数时，使用[读端元数据对照](../suites/consistency/metadata.yaml)。复现旧参数组合请从 Git 提取原文件。
+
+<details>
+<summary>查看旧文件和现行入口的对应关系</summary>
+
+#### 客户端参数
+
+| 原文件 | 功能与现用位置 |
+| --- | --- |
+| `client-cache-modes.yaml` | 本地缓存和写回见 [local](clients/local.yaml)，借用远程组见 [remote-shared](clients/remote-shared.yaml) |
+| `client-metadata-cache.yaml` | 读端元数据开关见 [metadata](clients/metadata.yaml) |
+| `16-tikv-managed-cache-modes.yaml` | 本地及无缓存参数见 [local](clients/local.yaml)，临时组预设见 [remote-isolated](clients/remote-isolated.yaml) |
+| `cache-client-lifecycle-presets.yaml` | 联合读写和成员中断的客户端预设见 [remote-isolated](clients/remote-isolated.yaml) |
+| `cache-observation-regression-presets.yaml` | 限速和积压写端见 [local](clients/local.yaml)，临时组观测见 [remote-isolated](clients/remote-isolated.yaml) |
+| `acceptance-40-isolation.yaml` | 整层关闭 FUSE 和 VFS 缓存的对照见 [metadata](clients/metadata.yaml)。未关闭缓存的对照角色复用 [local](clients/local.yaml) 和 [remote-shared](clients/remote-shared.yaml) 的预设 |
+| `acceptance-40-split.yaml` | 拆分属性、目录项和 readdir 开关的对照也见 [metadata](clients/metadata.yaml)，只需导入一次 |
+
+#### 组合矩阵
+
+| 原文件 | 功能与现用位置 |
+| --- | --- |
+| `single-client-configs.yaml` | 单端缓存模式见 [single-client](topologies/single-client.yaml) |
+| `two-client-no-cache-configs.yaml` | 文件工具使用 [dual-client](topologies/dual-client.yaml) 的 `dual.no-cache.stage-off` |
+| `inode-metadata-io-configs.yaml` | 基础测试按[客户端数量](#选择环境组合)选择关闭 stage 的组合 |
+| `close-to-open-client-configs.yaml` | 关闭重开使用 [dual-client](topologies/dual-client.yaml) ，以 Suite 的 Matrix 为准 |
+| `crash-boundaries-configs.yaml` | 崩溃专项使用 [dual-client](topologies/dual-client.yaml)，增加关闭 stage 的组合 |
+| `cache-consistency-client-configs.yaml` | 缓存一致性见 [dual-client](topologies/dual-client.yaml) 和 [triple-client](topologies/triple-client.yaml) |
+| `cache-client-lifecycle-configs.yaml` | 客户端和临时组的联合生命周期见 [isolated-cache](topologies/isolated-cache.yaml) |
+
+#### 专项组合
+
+| 原文件 | 现行入口 |
+| --- | --- |
+| `16-tikv-attached-configs.yaml`、`16-tikv-managed-configs.yaml` | [已有挂载](topologies/existing-mounts.yaml)、[16-TiKV 回归](../runs/16-tikv-regression.yaml) |
+| `cache-capacity-topology-configs.yaml` | [容量与水位](topologies/cache-capacity.yaml) |
+| `cache-isolation-configs.yaml` | [读端元数据参数对照](topologies/metadata-cache.yaml) |
+| `cache-member-lifecycle-configs.yaml` | [缓存成员管理](../suites/cache/member.yaml) |
+| `cache-observation-regression-configs.yaml` | [写回积压与远程元数据观测](../runs/cache-observation-regression.yaml) |
+| `cross-client-configs.yaml` | [跨端一致性](../suites/consistency/namespace.yaml)，旧 `baseline` 现为 `dual.no-cache.stage-on` |
+| `filesystem-features-configs.yaml` | [子目录挂载](topologies/subdir.yaml) |
+| `multi-reader-client-configs.yaml` | [一写两读](../suites/consistency/multi-reader.yaml) |
+
+</details>
+
+### 恢复历史快照
+
+普通测试使用[固定的 v3 样本](../../internal/config/testdata/cross-client-consistency-v3.yaml)，可在没有 Git 的环境执行。带 `profilemigration` 标签的历史迁移测试从本地提交 `d137b07c` 同时读取 Suite 和 Profile，解压到临时目录。浅克隆需先取得该提交及其文件。
+
+在仓库根目录运行以下命令可独立检查历史文件。快照还原到临时目录，不会覆盖当前配置。
+
+```bash
+revision=d137b07c9a26a4fbf9b2949ffee9984ae53f6d1d
+snapshot=2026-12-14-profile-layout
+work=$(mktemp -d)
+git archive "$revision" "configs/profiles/.archive/$snapshot" "configs/suites/.archive/$snapshot" configs/profiles/.legacy | tar -x -C "$work"
+for kind in profiles suites
+do
+  (cd "$work/configs/$kind/.archive/$snapshot" && sha256sum -c SHA256SUMS)
+done
+```
+
+可选快照依次为 `2026-12-14-profile-layout`、`2026-12-14-managed-domains`、`2026-12-14-suite-levels`、`2026-12-14-topology-names` 和 `2026-12-14-coverage-rules`。将上面的 `snapshot` 传给测试可复核指定阶段。
+
+```bash
+DINGOFS_PROFILE_SNAPSHOT="$snapshot" go test -buildvcs=false -tags profilemigration ./internal/config -run '^TestProfileSnapshotEquivalence$' -count=1
+```

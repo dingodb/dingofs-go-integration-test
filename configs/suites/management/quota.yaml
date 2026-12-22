@@ -1,0 +1,25 @@
+# 容量边界测试需支持 KiB 级配额。
+# 需要 --allow-filesystem-control。
+version: 4
+name: integration
+description: 容量与 inode 配额边界、跨目录移动和回收
+
+client_placement: same-host
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+
+matrix:
+  - profiles: [quota-control]
+    cases:
+      - quota.fs_capacity_boundary
+      - quota.fs_inode_boundary
+      - quota.subdir_capacity_inode_matrix
+      - quota.mutation_reclaim_matrix
+      - quota.cross_directory_move_accounting
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

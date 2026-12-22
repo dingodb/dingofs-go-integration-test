@@ -1,9 +1,9 @@
 # 复用原 cache-consistency.yaml 的 integration 覆盖范围，按职责选择两个 Suite。
 version: 1
 selections:
-  - config: ../suites/managed/client/consistency.yaml
+  - config: ../suites/consistency/visibility.yaml
     suite: cache-consistency
-  - config: ../suites/managed/client/recovery.yaml
+  - config: ../suites/recovery/writeback.yaml
     suite: integration
 run:
   timeout: 120m

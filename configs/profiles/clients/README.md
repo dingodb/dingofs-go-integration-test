@@ -1,6 +1,6 @@
 # 如何选择客户端预设
 
-每个预设描述一个客户端的启动参数。日常加用例时，先从[环境组合](../README.md#选择环境组合)选出需要的组合，把组合名写入 Suite 的 `coverage_rules[].profiles`。需要改变某个客户端的缓存行为时，再查下表。
+每个预设描述一个客户端的启动参数。日常加用例时，先从[环境组合](../README.md#选择环境组合)选出需要的组合，把组合名写入 Suite 的 `matrix[].profiles`。需要改变某个客户端的缓存行为时，再查下表。
 
 | 要验证什么 | 参数文件 | 预设数 |
 | --- | --- | ---: |
@@ -8,6 +8,7 @@
 | 借用环境已有的缓存组 `shared`，验证分层缓存、填充和写回 | [remote-shared.yaml](remote-shared.yaml) | 9 |
 | 使用本批次申请的独立缓存组 `subject`，验证读写、重挂和成员中断 | [remote-isolated.yaml](remote-isolated.yaml) | 5 |
 | 对照 FUSE 和 VFS 缓存，定位跨客户端的元数据可见性问题 | [metadata.yaml](metadata.yaml) | 16 |
+| 每次只调整读端的一个元数据缓存参数 | [reader-metadata.yaml](reader-metadata.yaml) | 6 |
 
 [远程组合矩阵](#远程组合矩阵) · [本地组合矩阵](#本地组合矩阵) · [元数据组合矩阵](#元数据组合矩阵) · [读写路径与证据](#读写路径与证据) · [从 Suite 找到实际参数](#从-suite-找到实际参数)
 
@@ -15,17 +16,17 @@
 
 | 目标 | 配置文件和 Suite | 验证范围 |
 | --- | --- | --- |
-| 分层读与覆盖写 | [client/cache.yaml](../../suites/managed/client/cache.yaml) 的 `local-remote-cache` | 本地冷读、热读、清理后再读、覆盖后的版本 |
-| 只改变一个元数据开关 | [client/consistency.yaml](../../suites/managed/client/consistency.yaml) 的 `metadata-single` | 一个默认读端和五个变体，每组执行相同的三条 Case |
-| 区分节点命中和回源 | [distributed-cache/integration.yaml](../../suites/managed/distributed-cache/integration.yaml) 的 `node-read` | 单成员独立组的首次读取与复读 |
+| 分层读与覆盖写 | [layered.yaml](../../suites/cache/layered.yaml) | 本地冷读、热读、清理后再读、覆盖后的版本 |
+| 只改变一个元数据开关 | [consistency/namespace.yaml](../../suites/consistency/namespace.yaml) 的 `metadata-single` | 一个默认读端和五个变体，每组执行相同的三条 Case |
+| 区分节点命中和回源 | [cache/fill-policy.yaml](../../suites/cache/fill-policy.yaml) 的 `node-read` | 单成员独立组的首次读取与复读 |
 | 远端写回重启恢复 | 同文件的 `writeback-recovery` | 待上传、已上传两个阶段各独立申请一次缓存成员 |
 
 在仓库根目录执行以下命令可预览六组元数据对照。替换配置文件和 Suite 名可预览另外三项。`--dry-run` 只展开计划。四项诊断均需显式选择，常规回归清单保持原有范围。
 
 ```bash
 ./bin/dingofs-test-runner plan --dry-run --strict-coverage \
-  --config configs/suites/managed/client/consistency.yaml \
-  --suite metadata-single --environment configs/environments/40-dingostore.yaml
+  --config configs/suites/consistency/namespace.yaml \
+  --suite metadata-single --environment configs/environments/40-dingofs-DingoStore.yaml
 ```
 
 按预设查正式 Suite 和 Case，见[自动生成的覆盖矩阵](../../../docs/generated/suite-coverage.md#客户端预设与-case-覆盖矩阵)。修改参数或 Case 后执行 `go run ./cmd/dingofs-test-runner-suite-doc`，加 `--check` 可检查文档是否同步。
@@ -105,11 +106,11 @@
 | FUSE 三项和 VFS inode 属性 | — | — | `shared-remote-fuse-inode-off` |
 | FUSE 三项和 VFS 目录项 | — | — | `shared-remote-fuse-dentry-off` |
 
-[跨端一致性套件](../../suites/managed/client/consistency.yaml) 使用第一组预设。默认读端 `no-cache` 的 `cache_store / enable_stage` 是 `none / true`，三个变体均为 `disk / false`。直接比较它们只能说明组合有差异。要定位某个 TTL 的影响，需固定其他生效参数。
+[跨端一致性套件](../../suites/consistency/namespace.yaml) 使用第一组预设。默认读端 `no-cache` 的 `cache_store / enable_stage` 是 `none / true`，三个变体均为 `disk / false`。直接比较它们只能说明组合有差异。要定位某个 TTL 的影响，需固定其他生效参数。
 
-[元数据诊断套件](../../suites/managed/client/consistency.yaml) 的 `metadata-cache` 使用后两组预设，只替换 `client2`。本地写回对照使用 `local-writeback-default-suffix`，共享远程组对照使用 `shared-remote-fill-on-write`。例如，比较 `remote-fuse` 和 `remote-fuse-inode`，可在关闭相同 FUSE 缓存的条件下观察 VFS inode 属性缓存的影响。
+[元数据诊断套件](../../suites/consistency/metadata.yaml) 的 `metadata-cache` 使用后两组预设，只替换 `client2`。本地写回对照使用 `local-writeback-default-suffix`，共享远程组对照使用 `shared-remote-fill-on-write`。例如，比较 `remote-fuse` 和 `remote-fuse-inode`，可在关闭相同 FUSE 缓存的条件下观察 VFS inode 属性缓存的影响。
 
-[单变量对照](../../suites/managed/client/consistency.yaml) 的 `metadata-single` 固定 `client1` 为 `local-writeback-default-suffix`。`client2` 从相同预设开始，每次只将 VFS 目录项、VFS inode 属性、FUSE 属性、FUSE 目录项或 FUSE 目录读取中的一项置零或关闭。六组均在发布 10 秒后检查创建、覆盖、截断、改名及原先不存在的路径。对照前查看实际 `client.conf`，如果基础配置已关掉目标开关，该组就没有有效差异。结果只能说明这个检查时点的可见性。
+[单变量对照](../../suites/consistency/metadata.yaml) 的 `metadata-single` 固定 `client1` 为 `local-writeback-default-suffix`。`client2` 从相同预设开始，每次只将 VFS 目录项、VFS inode 属性、FUSE 属性、FUSE 目录项或 FUSE 目录读取中的一项置零或关闭。六组均在发布 10 秒后检查创建、覆盖、截断、改名及原先不存在的路径。对照前查看实际 `client.conf`，如果基础配置已关掉目标开关，该组就没有有效差异。结果只能说明这个检查时点的可见性。
 
 ## 读写路径与证据
 
@@ -130,7 +131,7 @@
 
 - [本地暂存能力已开启、填充已开启](../../../internal/cases/definitions/cache/local_stage_remote_fill_true_cto_read.yaml) 的专项要求远程填充字节增加，本地暂存和读缓存写入字节都不增加。
 - [远程缓存读取](../../../internal/cases/definitions/cache/remote_read.yaml) 先预热再测量。[关闭写入填充的连续读取](../../../internal/cases/definitions/cache/remote_read_fill_false.yaml) 检查两次直接读取时的客户端命中。客户端从远程组取得数据时，节点仍可能回源。判定节点自身命中或回源，需要节点侧指标。
-- [分层缓存的多代可见性测试](../../suites/managed/client/consistency.yaml) 在 `cache-consistency` 中使用 `three-layered`。读到正确版本能证明该次可见性检查通过，区分本地命中和远程命中还需各层的读取证据。
+- [分层缓存的多代可见性测试](../../suites/consistency/visibility.yaml) 在 `cache-consistency` 中使用 `three-layered`。读到正确版本能证明该次可见性检查通过，区分本地命中和远程命中还需各层的读取证据。
 - [分层路径用例](../../../internal/cases/definitions/cache/layered_read.yaml) 检查对象写入和远程填充。预期首次直接读走远程，复读走本地。连续确认暂存为空后，仅清理自管客户端本地缓存，核对参数已恢复，再检查远程读取和覆盖后的新版本。各阶段的客户端证据在 `joint_phases`，清理结果在 `cache_clear`。
 - [节点读用例](../../../internal/cases/definitions/cache/joint_remote_node_read.yaml) 选择关闭写时填充的独立组。首次读要求节点未命中、对象 GET 成功且字节数覆盖载荷。复读要求节点命中且没有新 GET。`node_reads` 记录节点进程身份、静默期、读前读后样本和增量。节点缺少指标、计数回退或进程变化时，结果为 `INCONCLUSIVE`。
 
@@ -164,13 +165,13 @@
 
 CTO（Close-to-Open）关注写端关闭后，另一客户端重新打开文件能看到哪个版本。部分缓存路径用例名称里的 `cto` 沿用“关闭写回”的命名习惯。判断实际可见性要看用例规定的时点。
 
-[关闭重开套件](../../suites/managed/client/consistency.yaml) 同时选择写回和非写回组合。[跨端可见性用例](../../../internal/cases/definitions/data/close_to_open_visibility.yaml) 在写端 `fsync` 并成功关闭后计时，读端在 10 秒边界打开文件，核对内容、长度、大小和修改时间。该结果只说明这个观察时点的可见性。
+[关闭重开套件](../../suites/consistency/close-to-open.yaml) 同时选择写回和非写回组合。[跨端可见性用例](../../../internal/cases/definitions/data/close_to_open_visibility.yaml) 在写端 `fsync` 并成功关闭后计时，读端在 10 秒边界打开文件，核对内容、长度、大小和修改时间。该结果只说明这个观察时点的可见性。
 
 ## 从 Suite 找到实际参数
 
-以 [关闭后重开测试](../../suites/managed/client/consistency.yaml) 为例。文件通过 `profile_files` 加载客户端预设。`close-to-open` 使用其中的 `local.yaml` 与 `remote-shared.yaml`，通过 `environment_profiles_file` 引入[双客户端矩阵](../topologies/multi-client.yaml)。矩阵为写端 `client1` 和读端 `client2` 指定启动参数。
+以 [关闭后重开测试](../../suites/consistency/close-to-open.yaml) 为例。文件通过 `profile_files` 加载客户端预设。`close-to-open` 使用其中的 `local.yaml` 与 `remote-shared.yaml`，通过 `environment_profiles_file` 引入[双客户端矩阵](../topologies/dual-client.yaml)。矩阵为写端 `client1` 和读端 `client2` 指定启动参数。
 
-| 环境组合名，用于 `coverage_rules[].profiles` 或 `--environment-profile` | 两端的预设名，用于 `clients.<角色>.profile` 或 `--client-profile` |
+| 环境组合名，用于 `matrix[].profiles` 或 `--environment-profile` | 两端的预设名，用于 `clients.<角色>.profile` 或 `--client-profile` |
 | --- | --- |
 | `dual.no-cache.stage-on` | `no-cache` |
 | `dual.local-read.stage-off` | `local-read-cache-stage-off` |
@@ -181,8 +182,8 @@ CTO（Close-to-Open）关注写端关闭后，另一客户端重新打开文件�
 
 ```bash
 ./bin/dingofs-test-runner plan --dry-run \
-  --config configs/suites/managed/client/consistency.yaml \
-  --environment configs/environments/40-dingostore.yaml \
+  --config configs/suites/consistency/namespace.yaml \
+  --environment configs/environments/40-dingofs-DingoStore.yaml \
   --suite close-to-open --case data.close_to_open_visibility \
   --environment-profile dual.shared-remote.fill-on-write
 ```

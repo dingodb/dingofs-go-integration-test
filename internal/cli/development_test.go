@@ -14,7 +14,7 @@ import (
 	"dingofs-test/internal/runner"
 )
 
-const devInventory = "configs/environments/40-dingostore.yaml"
+const devInventory = "configs/environments/40-dingofs-DingoStore.yaml"
 
 func TestDevelopmentCombinedPlan(t *testing.T) {
 	t.Chdir("../..")

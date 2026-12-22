@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"dingofs-test/internal/cases"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/report"
 	"fmt"
@@ -76,9 +77,18 @@ func decodeWithDefaults(r io.Reader, target any, path string, dev *Development) 
 	if err = d.Decode(&extra); err != io.EOF {
 		return nil, fmt.Errorf("exactly one YAML document required")
 	}
+	if dst == &v4 && mappingValue(file.origin, "deployment_ref") != nil {
+		if err = expandDeployment(file.origin, path); err != nil {
+			return nil, err
+		}
+		b, err = yaml.Marshal(&node)
+		if err != nil {
+			return nil, err
+		}
+	}
 	input := b
 	if doc, ok := target.(*document); ok {
-		doc.clientConfigSource, err = expandClientConfigFile(node.Content[0], path)
+		doc.clientConfigSources, err = expandClientConfigFile(node.Content[0], path)
 		if err != nil {
 			return nil, err
 		}
@@ -175,10 +185,10 @@ func loadResolved(r io.Reader, path string) (environment.Config, document, error
 	return loadResolvedEnvironment(r, path, "")
 }
 func loadResolvedEnvironment(r io.Reader, path, external string) (environment.Config, document, error) {
-	return loadEnvironmentSelection(r, path, external, "", "", nil, nil, nil, false)
+	return loadEnvironmentSelection(r, path, external, "", "", nil, nil, nil, false, nil)
 }
-func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName string, match BatchFilter, projected []byte, dev *Development, borrowed bool) (environment.Config, document, error) {
-	var doc document
+func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName string, match BatchFilter, projected []byte, dev *Development, borrowed bool, draft *cases.Draft) (environment.Config, document, error) {
+	doc := document{draft: draft}
 	var zero environment.Config
 	b, err := decodeDocumentAt(r, &doc, path)
 	if err != nil {
@@ -287,6 +297,7 @@ func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName 
 		cfg.GroupCandidates[group.ID] = []environment.GroupSpec{group}
 	}
 	if envFile != nil {
+		cfg.Deployment = envFile.deployment
 		cfg.Preparation = envFile.Preparation
 		if cfg.Preparation != nil {
 			for _, pool := range cfg.CachePools {
@@ -376,7 +387,12 @@ func loadScoped(path, groupName, suiteName, external string, match BatchFilter, 
 		return zero, err
 	}
 	defer f.Close()
-	cfg, doc, err := loadEnvironmentSelection(f, real, external, groupName, suiteName, match, projected, dev, borrowed)
+	return loadScopedReader(f, real, groupName, suiteName, external, match, projected, dev, borrowed, nil)
+}
+
+func loadScopedReader(f io.Reader, real, groupName, suiteName, external string, match BatchFilter, projected []byte, dev *Development, borrowed bool, draft *cases.Draft) (environment.Config, error) {
+	var zero environment.Config
+	cfg, doc, err := loadEnvironmentSelection(f, real, external, groupName, suiteName, match, projected, dev, borrowed, draft)
 	if err != nil {
 		return zero, err
 	}
@@ -388,6 +404,7 @@ func loadScoped(path, groupName, suiteName, external string, match BatchFilter, 
 		}
 		names = suite.Groups
 		cfg.SuiteName = suiteName
+		cfg.SuiteDescription = doc.setupNames[names[0]].description
 		if suite.Output != "" {
 			cfg.OutputDir = suite.Output
 		}
@@ -471,7 +488,9 @@ func validateYAMLFields(node *yaml.Node, typ reflect.Type, path string, strict b
 		typ = typ.Elem()
 	}
 	if node.Tag == "!!null" {
-		if strict {
+		// An omitted Run filter selects every existing pair. An explicit null
+		// must never expand the selection by bypassing UnmarshalYAML.
+		if strict || typ == reflect.TypeFor[MatrixNames]() {
 			return fmt.Errorf("%s (line %d) cannot be null, omit unused fields", path, node.Line)
 		}
 		return nil

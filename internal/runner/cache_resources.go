@@ -64,7 +64,7 @@ func (engine Engine) executeCacheGroup(ctx context.Context, cfg environment.Conf
 		result.ID, result.GroupID, result.InstanceID = id, g.ID, ID()
 		result.ConcurrencyMode = string(cacheLifecyclePolicy.Mode)
 		result.IsolationReason = string(cacheLifecyclePolicy.Reason)
-		testCase, ok := cases.Lookup(id)
+		testCase, ok := g.LookupCase(id)
 		if !ok {
 			result.Status = report.Error
 			result.Errors = []string{"unknown cache case"}

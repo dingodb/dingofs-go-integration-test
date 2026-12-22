@@ -81,6 +81,9 @@ func catalogSummary(s executionSummary, names map[string]string) catalogEntry {
 		e.Millis = s.Finished.Sub(s.Started).Milliseconds()
 	}
 	for _, v := range s.Targets {
+		if names[canonicalTargetID(v)] != "" {
+			v = canonicalTargetID(v)
+		}
 		e.TargetIDs = append(e.TargetIDs, v)
 		if n := names[v]; n != "" {
 			v = n

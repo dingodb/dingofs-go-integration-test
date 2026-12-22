@@ -1,0 +1,31 @@
+# 权限继承、创建掩码及跨目录操作。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+suites:
+  metadata-p0:
+    description: 跨目录操作与文件权限
+    run: {group_jobs: 2, lightweight_clients: true}
+    matrix:
+      - profiles: [single.no-cache.stage-off]
+        cases: [fs.cross_parent_lifecycle, fs.directory_failure_integrity]
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - meta.unlink_open_race
+          - metadata.access_revocation
+          - metadata.group_mask
+          - metadata.setgid_directory
+          - metadata.creation_mask
+          - metadata.alias_permission
+          - metadata.replace_permission
+
+run:
+  timeout: 180m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

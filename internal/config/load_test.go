@@ -77,7 +77,7 @@ func TestLoadRejectsUnknownField(t *testing.T) {
 }
 
 func TestAttachedCanSelectManagedRemountForSkipping(t *testing.T) {
-	b, err := os.ReadFile("../../examples/writer-reader-attached.yaml")
+	b, err := os.ReadFile("testdata/legacy/writer-reader-attached.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

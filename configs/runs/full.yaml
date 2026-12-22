@@ -17,35 +17,102 @@ routes:
     resources:
       isolated_pools: [capacity-tests]
 selections:
-  - config: ../suites/managed/filesystem/basic-operations.yaml
-    suites: [integration, tools, continuous, metadata-p0, namespace-races, namespace-integrity, metadata-boundaries, namespace-parallel]
-  - config: ../suites/managed/client/cache.yaml
-    suites: [integration, local-remote-cache, cache-refresh]
-  - config: ../suites/managed/client/consistency.yaml
-    suites: [integration, data-transitions, multi-reader, close-to-open, cache-consistency, metadata-cache, metadata-single, smoke, cache-smoke]
-  - config: ../suites/managed/client/recovery.yaml
-    suites: [integration, writeback-limited]
-  - config: ../suites/managed/distributed-cache/integration.yaml
-    suites: [integration, node-read, remote-metadata, isolated-clients, peer-cache, smoke, bounded-capacity]
-  - config: ../suites/managed/distributed-cache/capacity.yaml
+  - config: ../suites/filesystem/file.yaml
+    suites: [integration]
+  - config: ../suites/application/tools.yaml
+    suites: [tools]
+  - config: ../suites/consistency/concurrent.yaml
+    suites: [continuous]
+  - config: ../suites/filesystem/permission.yaml
+    suites: [metadata-p0]
+  - config: ../suites/filesystem/namespace.yaml
+    suites: [namespace-races, namespace-integrity]
+  - config: ../suites/filesystem/attribute.yaml
+    suites: [metadata-boundaries]
+  - config: ../suites/filesystem/namespace.yaml
+    suites: [namespace-parallel]
+  - config: ../suites/cache/read-path.yaml
+    suites: [cache-read-path]
+  - config: ../suites/cache/layered.yaml
+    suites: [cache-layered-read]
+  - config: ../suites/cache/invalidation.yaml
+    suites: [cache-refresh]
+  - config: ../suites/consistency/namespace.yaml
+    suites: [integration]
+  - config: ../suites/data/concurrent-io.yaml
+    suites: [data-transitions]
+  - config: ../suites/consistency/multi-reader.yaml
+    suites: [multi-reader]
+  - config: ../suites/consistency/close-to-open.yaml
+    suites: [close-to-open]
+    # Full 保留四档基线，分层缓存由缓存回归补齐。
+    profiles: [dual.no-cache.stage-on, dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]
+  - config: ../suites/consistency/visibility.yaml
+    suites: [cache-consistency]
+  - config: ../suites/consistency/metadata.yaml
+    suites: [metadata-cache]
+  - config: ../suites/consistency/metadata.yaml
+    suites: [metadata-single]
+  - config: ../suites/consistency/namespace.yaml
+    suites: [smoke]
+  - config: ../suites/consistency/visibility.yaml
+    suites: [cache-smoke]
+  - config: ../suites/recovery/writeback.yaml
+    suites: [integration]
+  - config: ../suites/recovery/writeback.yaml
+    suites: [writeback-limited]
+  - config: ../suites/cache/fill-policy.yaml
+    suites: [integration]
+  - config: ../suites/cache/fill-policy.yaml
+    suites: [node-read]
+  - config: ../suites/consistency/metadata-isolation.yaml
+    suites: [remote-metadata]
+  - config: ../suites/cache/fill-policy.yaml
+    suites: [isolated-clients]
+  - config: ../suites/cache/isolation.yaml
+    suites: [peer-cache]
+  - config: ../suites/cache/fill-policy.yaml
+    suites: [smoke]
+  - config: ../suites/cache/eviction.yaml
+    suites: [bounded-capacity]
+  - config: ../suites/cache/capacity.yaml
     suites: [integration]
   # 按拓扑拆分，单项能力缺失不影响同一套件的其他组合。
-  - config: ../suites/managed/filesystem/management.yaml
+  - config: ../suites/management/subdir.yaml
     suites: [integration]
-    profiles: [subdir-scope, subdir-nested, quota-control, warmup-control, trash-control]
+    profiles: [subdir-scope, subdir-nested]
     route: same-host
-  - config: ../suites/managed/filesystem/management.yaml
+  - config: ../suites/management/quota.yaml
+    suites: [integration]
+    profiles: [quota-control]
+    route: same-host
+  - config: ../suites/management/warmup.yaml
+    suites: [integration]
+    profiles: [warmup-control]
+    route: same-host
+  - config: ../suites/management/trash.yaml
+    suites: [integration]
+    profiles: [trash-control]
+    route: same-host
+  - config: ../suites/management/dirstat.yaml
     suites: [accounting]
     route: same-host
-  - config: ../suites/managed/distributed-cache/member.yaml
+  - config: ../suites/cache/member.yaml
     suites: [integration]
-  - config: ../suites/managed/distributed-cache/integration.yaml
-    suites: [fault, writeback-recovery]
-  - config: ../suites/managed/client/recovery.yaml
-    suites: [fault, diagnostics]
+  - config: ../suites/cache/fallback.yaml
+    suites: [fault]
+  - config: ../suites/recovery/cache-restart.yaml
+    suites: [writeback-recovery]
+  - config: ../suites/recovery/client-crash.yaml
+    suites: [fault]
     route: local-clients
-  - config: ../suites/managed/distributed-cache/capacity.yaml
+  - config: ../suites/recovery/crash-diagnostics.yaml
+    suites: [diagnostics]
+    route: local-clients
+  - config: ../suites/cache/capacity.yaml
     suites: [privileged-integration]
     route: local-disk
-  - config: ../suites/managed/filesystem/publication.yaml
-    suites: [integration, joint-publication]
+  - config: ../suites/filesystem/publication.yaml
+    suites: [integration]
+  - config: ../suites/consistency/publication.yaml
+    suites: [joint-publication]

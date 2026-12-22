@@ -1,0 +1,17 @@
+schema_version: 1
+name: 40-dingofs-tikv
+lock_key: cluster-10.220.32.40
+control_host: 10.220.32.40
+nodes: [10.220.32.40, 10.220.32.41, 10.220.32.42]
+access_user: dingofs
+deploy_user: dingofs
+python: python3
+dingo: /home/dingofs/.dingo/bin/dingo
+tool: /home/dingofs/pkg/dingo
+managed_cluster: mds-tikv
+topology: /home/dingofs/deploy/topology-v51-tikv.yaml
+container_engine: podman
+mds_addr: 10.220.32.40:26100,10.220.32.41:26100,10.220.32.42:26100
+filesystem: dingofs-main-auto
+supported_components: [dingofs]
+inventory: {topology: true}

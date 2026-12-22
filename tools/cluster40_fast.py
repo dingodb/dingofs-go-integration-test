@@ -18,22 +18,24 @@ from resource_audit import resource_audit
 ROOT = Path(__file__).resolve().parents[1]
 # Reviewed complete suites, in dispatch order. New cases inherit eligibility
 # only after checking the runner's actual resource policy for the whole suite.
-BASIC = "filesystem/basic-operations.yaml"
-CONSISTENCY = "client/consistency.yaml"
+BASIC = "filesystem/file.yaml"
+CONSISTENCY = "consistency/namespace.yaml"
 PUBLICATION = "filesystem/publication.yaml"
-JOINT = "distributed-cache/integration.yaml"
-MEMBERS = "distributed-cache/member.yaml"
-CAPACITY = "distributed-cache/capacity.yaml"
+JOINT = "cache/fill-policy.yaml"
+MEMBERS = "cache/member.yaml"
+CAPACITY = "cache/capacity.yaml"
+JOINT_SOURCES = (JOINT, "cache/fill-policy.yaml")
 QUEUES = {
-    "client": [(CONSISTENCY, s) for s in ("integration", "cache-consistency", "metadata-single")]
-              + [("client/cache.yaml", "integration")]
-              + [(CONSISTENCY, s) for s in ("multi-reader", "smoke", "cache-smoke")],
+    "client": [(CONSISTENCY, "integration"), ("consistency/visibility.yaml", "cache-consistency"), ("consistency/metadata.yaml", "metadata-single")]
+              + [("cache/read-path.yaml", "cache-read-path")]
+              + [("consistency/multi-reader.yaml", "multi-reader"), (CONSISTENCY, "smoke"), ("consistency/visibility.yaml", "cache-smoke")],
     "file": [(BASIC, "integration"), (MEMBERS, "integration"), (CAPACITY, "integration")]
-            + [(CONSISTENCY, s) for s in ("data-transitions", "close-to-open", "metadata-cache")]
-            + [(BASIC, s) for s in ("namespace-parallel", "namespace-races", "metadata-p0",
-                                   "namespace-integrity", "metadata-boundaries")],
-    "publish": [(PUBLICATION, s) for s in ("integration", "joint-publication")],
-    "joint": [(JOINT, s) for s in ("integration", "isolated-clients", "smoke")],
+            + [("data/concurrent-io.yaml", "data-transitions"), ("consistency/metadata.yaml", "metadata-cache")]
+            + [("filesystem/namespace.yaml", "namespace-parallel"), ("filesystem/namespace.yaml", "namespace-races"),
+               ("filesystem/permission.yaml", "metadata-p0"), ("filesystem/namespace.yaml", "namespace-integrity"),
+               ("filesystem/attribute.yaml", "metadata-boundaries")],
+    "publish": [(PUBLICATION, "integration"), ("consistency/publication.yaml", "joint-publication")],
+    "joint": [(JOINT, "integration"), ("cache/fill-policy.yaml", "isolated-clients"), (JOINT, "smoke")],
 }
 FLAGS = ["--allow-process-fault", "--allow-filesystem-control", "--allow-disk-fixture"]
 
@@ -109,7 +111,7 @@ def fallback_reason(batch, name):
         iso = t["isolation"]
         observed = set(iso["observations"].split(","))
         allowed = {"filesystem", "client-counters"}
-        if name == JOINT:
+        if name in JOINT_SOURCES:
             allowed |= {"member", "member-used-bytes"}
         elif name in (MEMBERS, CAPACITY):
             allowed = {"member", "directory-usage"}
@@ -124,14 +126,14 @@ def fallback_reason(batch, name):
         if iso["group_access"] != "resource" and not (
                 name == PUBLICATION and iso["group_access"] == "exclusive"):
             return "需要独占组"
-        if name in (MEMBERS, CAPACITY, JOINT):
+        if name in (MEMBERS, CAPACITY, *JOINT_SOURCES):
             if (iso["cache"] != "isolated" or iso["cache_access"] != "exclusive"
                     or iso["case_policy"] not in ({"CacheLifecycle", "SharedObservation"}
-                                                  if name == JOINT else {"CacheLifecycle"})
+                                                  if name in JOINT_SOURCES else {"CacheLifecycle"})
                     or "owned-members" not in iso["preconditions"].split(",")
                     or "cache-lifecycle" not in effects):
                 return "缓存生命周期或归属不符"
-            if name == JOINT:
+            if name in JOINT_SOURCES:
                 if (iso["client"] != "group-exclusive" or batch["group_jobs"] < 2
                         or "private-namespace" not in iso["preconditions"].split(",")):
                     return "不满足联合双槽位条件"
@@ -150,7 +152,7 @@ def partition(batches):
     policy = {}
     for queue, sources in QUEUES.items():
         for rank, (path, suite) in enumerate(sources):
-            key = ("suites/managed/" + path, suite)
+            key = ("suites/" + path, suite)
             require(key not in policy, f"duplicate policy {key}")
             policy[key] = (queue, rank, path)
     counts = Counter(map(suite_key, batches))
@@ -227,7 +229,7 @@ def dispatch(full, base):
             if name == "file":
                 mapping = {MEMBERS: "member-tests", CAPACITY: "capacity-tests"}
                 expected_pools = {pool for path, pool in mapping.items()
-                                  if any(source_path(b["config"]) == "suites/managed/" + path
+                                  if any(source_path(b["config"]) == "suites/" + path
                                          for b in selected)}
                 check_cache_claims(load("file.json"), expected_pools)
             elif name == "joint":
@@ -325,10 +327,13 @@ def prepare(binary, expected_matrix=None):
         shutil.copy2(src, "configs/environments/templates")
     shutil.copy2(ROOT / "configs/modules.yaml", "configs")
     shutil.copy2(ROOT / "configs/environments/storage.yaml", "configs/environments")
-    env_file = ROOT / "configs/environments/40-dingostore.yaml"
+    Path("configs/deployments").mkdir(exist_ok=True)
+    for preset in ("40-dingofs", "16-tikv"):
+        shutil.copy2(ROOT / f"configs/deployments/{preset}.yaml", "configs/deployments")
+    env_file = ROOT / "configs/environments/40-dingofs-DingoStore.yaml"
     config = read_yaml(env_file)
     env = config["environment"]
-    require(env.pop("ssh_credentials_dir") == "credentials/cluster40", "credential path drift")
+    require(env.pop("ssh_credentials_dir") == "credentials/40-dingofs", "credential path drift")
     integration = env["integration"]
     require(integration["client"]["hosts"] == ["node40", "node41", "node42"], "host drift")
     integration["retention"]["automatic"] = False
@@ -351,6 +356,9 @@ def prepare(binary, expected_matrix=None):
     write("configs/runs/all.yaml", full)
     base = plan("all")
     require(base["matrix_sha256"] == original["matrix_sha256"], "worker changed full matrix")
+    policy = ROOT / "configs/runs/release.yaml"
+    if policy.exists() and read_yaml(policy).get("release", {}).get("matrix_sha256") == base["matrix_sha256"]:
+        shutil.copy2(policy, "configs/runs/release.yaml")
     resource_audit(base)
     phases = dispatch(full, base)
     print("full", base["tasks"], "matrix", base["matrix_sha256"])
@@ -468,7 +476,7 @@ def main():
     require((ROOT / "results").resolve() in path.parents, "choose a new path under results/")
     binary = opts.runner.resolve(strict=True)
     os.umask(0o077)
-    os.environ["DINGOFS_CREDENTIALS_DIR"] = str(ROOT / "configs/environments/credentials/cluster40")
+    os.environ["DINGOFS_CREDENTIALS_DIR"] = str(ROOT / "configs/environments/credentials/40-dingofs")
     path.mkdir(parents=True)
     os.chdir(path)
     phases = prepare(binary, opts.expect_matrix)

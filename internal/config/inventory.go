@@ -11,6 +11,10 @@ import (
 	"dingofs-test/internal/drivers/posix"
 )
 
+// ResourceGap marks an otherwise valid route that cannot run on this inventory.
+// Invalid configuration and execution errors must still block the request.
+type ResourceGap struct{ error }
+
 // A shared inventory lists physical resources. No client is local by omission.
 // Group roles are assigned after suite/profile filtering.
 type workerDocument struct {
@@ -245,7 +249,7 @@ func bindInventory(doc *document, file *environmentFileDocument) error {
 				idx = 1
 			}
 			if idx > len(c.ManagedHosts) {
-				return file.problem("managed.hosts", "group %s client %s: environment client instance requires %d hosts, %d available", name, role, idx, len(c.ManagedHosts))
+				return ResourceGap{file.problem("managed.hosts", "group %s client %s: environment client instance requires %d hosts, %d available", name, role, idx, len(c.ManagedHosts))}
 			}
 			host := c.ManagedHosts[idx-1]
 			file.Clients[role] = clientDocument{Host: host, Paths: e.Hosts[host].Paths, Overrides: configfile.MergeOverrides(c.Settings.Overrides, e.Hosts[host].Overrides)}

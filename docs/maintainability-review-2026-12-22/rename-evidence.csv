@@ -1,0 +1,11 @@
+run_id,scenario_id,profile,step,case_status,start_ms,root_listing,stale_stat,stale_read,stale_readdir,checks_passed,checks_recorded,release_match,known_rule_match
+617bec47ad10184abcf40eec1e647efe,v1-7249d06703d907d4a2cb0db6b576f896ca908630025d03043736b8d794e95976,dual.no-cache.stage-on,verify-rename,FAIL,10000.9,new-tree,6,3,3,13,13,True,True
+617bec47ad10184abcf40eec1e647efe,v1-aacfc44ffc9298a99e59d218590aac24303a122fffd6aff4d48eefb38205b31b,dual.local-read.stage-off,verify-rename,FAIL,10000.61,new-tree,6,3,3,13,13,False,False
+617bec47ad10184abcf40eec1e647efe,v1-ee4356a9fed5f06c4169df2fd758fce2ddc159c09329364b8dee1cc6f39d3c77,dual.local-writeback.all-suffixes,verify-rename,FAIL,10000.86,new-tree,6,3,3,13,13,False,False
+617bec47ad10184abcf40eec1e647efe,v1-713ab4bc4336bea45be30a471948db99949d0e99e7df8bcbbb5538450eb5047d,dual.shared-remote.fill-on-write,verify-rename,FAIL,10000.83,new-tree,6,3,3,13,13,True,True
+617bec47ad10184abcf40eec1e647efe,v1-b6abc0c0b6daac5e638a0efa0d89cad5a44a200958fc46baea49a6d42f14acf1,dual.layered-cache,verify-rename,FAIL,10000.32,new-tree,6,3,3,13,13,False,False
+991012a83e95245486abdec15e1feaed,v1-7249d06703d907d4a2cb0db6b576f896ca908630025d03043736b8d794e95976,dual.no-cache.stage-on,verify-rename,FAIL,10000.19,new-tree,6,3,3,13,13,True,True
+991012a83e95245486abdec15e1feaed,v1-aacfc44ffc9298a99e59d218590aac24303a122fffd6aff4d48eefb38205b31b,dual.local-read.stage-off,verify-rename,FAIL,10000.32,new-tree,6,3,3,13,13,False,False
+991012a83e95245486abdec15e1feaed,v1-ee4356a9fed5f06c4169df2fd758fce2ddc159c09329364b8dee1cc6f39d3c77,dual.local-writeback.all-suffixes,verify-rename,FAIL,10000.44,new-tree,6,3,3,13,13,False,False
+991012a83e95245486abdec15e1feaed,v1-713ab4bc4336bea45be30a471948db99949d0e99e7df8bcbbb5538450eb5047d,dual.shared-remote.fill-on-write,verify-rename,FAIL,10000.01,new-tree,6,3,3,13,13,True,True
+991012a83e95245486abdec15e1feaed,v1-b6abc0c0b6daac5e638a0efa0d89cad5a44a200958fc46baea49a6d42f14acf1,dual.layered-cache,verify-rename,FAIL,10000.23,new-tree,6,3,3,13,13,False,False

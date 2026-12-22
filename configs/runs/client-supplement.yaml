@@ -1,0 +1,15 @@
+# 40 环境的日常增量。仅选择 client-baseline.yaml 相对 regular.yaml 多出的 6 个场景。
+# 在已有日常回归之外独立运行，勿与 client-baseline.yaml 叠加。未选择进程故障。
+version: 1
+selections:
+  - config: ../suites/consistency/visibility.yaml
+    suite: reopen-and-manifest
+  - config: ../suites/recovery/writeback.yaml
+    suite: recovery
+  - config: ../suites/cache/layered.yaml
+    suite: cache-layered-read
+run:
+  type: integration
+  seed: 1
+  timeout: 120m
+  group_jobs: 1

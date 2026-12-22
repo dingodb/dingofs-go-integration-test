@@ -33,7 +33,7 @@ func TestRetentionInventoryAndWorker(t *testing.T) {
 	if err = ValidateInventory(path); err == nil {
 		t.Fatal("inverted retention accepted")
 	}
-	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/filesystem/management.yaml", "", "integration", shared40)
+	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/management/subdir.yaml", "", "integration", shared40)
 	if err != nil || cfg.Retention == nil {
 		t.Fatal("policy lost during selection", err)
 	}

@@ -3414,7 +3414,11 @@
       const name = e.Targets[i];
       if (name && name !== id) { aliases.set(id,name); ids.set(name,id); }
     });
-    const canonical = name => aliases.has(name) ? name : ids.get(name) || name;
+    const canonical = name => {
+      if (aliases.has('16-tikv') && name === 'cluster16') return '16-tikv';
+      if (aliases.has('40-dingofs') && (name === 'cluster40' || name === '40-dingostore')) return '40-dingofs';
+      return aliases.has(name) ? name : ids.get(name) || name;
+    };
     for (const e of all) e.Targets = unique((e.TargetIDs || e.Targets).map(canonical));
     let page = Math.max(1, Number.parseInt(state.p,10) || 1);
     const result = div('');

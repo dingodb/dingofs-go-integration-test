@@ -3,6 +3,7 @@ package regression
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -13,7 +14,7 @@ import (
 )
 
 func TestReleaseIsFrozenSubsetOfFull(t *testing.T) {
-	const environment = "../../configs/environments/40-dingostore.yaml"
+	const environment = "../../configs/environments/40-dingofs-DingoStore.yaml"
 	full, err := Build(t.Context(), "../../configs/runs/full.yaml", environment)
 	if err != nil {
 		t.Fatal(err)
@@ -29,6 +30,18 @@ func TestReleaseIsFrozenSubsetOfFull(t *testing.T) {
 	}
 	if err := full.CheckReleaseScope(policy); err != nil {
 		t.Fatal(err)
+	}
+	for _, plan := range []Plan{full, p} {
+		dir := t.TempDir()
+		if err := plan.saveReleaseInputs(dir); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"full.yaml", "release.yaml"} {
+			data, err := os.ReadFile(filepath.Join(dir, "inputs", name))
+			if err != nil || digest(data) != p.Hashes[filepath.Join(filepath.Dir(p.RunFile), name)] {
+				t.Fatalf("snapshot %s: %v", name, err)
+			}
+		}
 	}
 	originalScene := full.Batches[0].Tasks[0].ScenarioID
 	full.Batches[0].Tasks[0].ScenarioID = "other"
@@ -167,5 +180,25 @@ func TestChildCannotRewriteCheckListOrClaimAnotherLease(t *testing.T) {
 				t.Fatalf("bad evidence accepted: %+v", x)
 			}
 		})
+	}
+}
+
+func TestHistoricalReleasePolicies(t *testing.T) {
+	entries, err := historicalReleases.ReadDir("releasehistory")
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("missing release history: %v", err)
+	}
+	for _, entry := range entries {
+		data, err := historicalReleases.ReadFile("releasehistory/" + entry.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := decodeManifest(data, false)
+		if err != nil || doc.Release == nil || doc.Release.Matrix+".yaml" != entry.Name() {
+			t.Fatalf("invalid history %s: %v", entry.Name(), err)
+		}
+		if (Plan{MatrixSHA256: doc.Release.Matrix}).MatchesHistoricalRelease() {
+			t.Fatal("accepted digest without matching plan")
+		}
 	}
 }

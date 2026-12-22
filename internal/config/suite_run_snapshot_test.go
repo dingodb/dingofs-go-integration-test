@@ -22,7 +22,7 @@ func snapshotWithRuns(t *testing.T, snapshot string) string {
 	t.Helper()
 	old := suiteSnapshotRoot(t, snapshot)
 	const repo = "../.."
-	archive := filepath.Join(repo, "configs/suites/.archive", snapshot, "runs")
+	archive := filepath.Join(snapshotDir(t, "suites", snapshot), "runs")
 	if err := os.CopyFS(filepath.Join(old, "configs/runs"), os.DirFS(archive)); err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,8 @@ func snapshotWithRuns(t *testing.T, snapshot string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seq = bytes.ReplaceAll(seq, []byte("../environments/16-tikv-managed.yaml"), []byte("../environments/16-tikv.yaml"))
+	seq = bytes.ReplaceAll(seq, []byte("../environments/16-tikv-managed.yaml"), []byte("../environments/16-TiKV.yaml"))
+	seq = bytes.ReplaceAll(seq, []byte("../environments/16-tikv.yaml"), []byte("../environments/16-TiKV.yaml"))
 	if err := os.WriteFile(seqPath, seq, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -41,6 +42,9 @@ func snapshotWithRuns(t *testing.T, snapshot string) string {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(envDir, filepath.Join(old, "configs/environments")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(filepath.Dir(envDir), "deployments"), filepath.Join(old, "configs/deployments")); err != nil {
 		t.Fatal(err)
 	}
 	return old
@@ -68,9 +72,9 @@ func checkRunMigration(t *testing.T, old, current string, renames topologyRename
 			}
 			return configs
 		}
-		env := filepath.Join(envDir, "40-dingostore.yaml")
+		env := filepath.Join(envDir, "40-dingofs-DingoStore.yaml")
 		if file == "process-fault.yaml" {
-			env = filepath.Join(repo, "examples/joint-cache/environment.yaml")
+			env = filepath.Join(repo, "configs/environments/dedicated/local-fault.yaml")
 		}
 		c, err := LoadRunFile(path, env)
 		if err != nil {

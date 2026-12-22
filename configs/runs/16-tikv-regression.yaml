@@ -1,7 +1,17 @@
 version: 2
-environment: ../environments/16-tikv.yaml
+environment: ../environments/16-TiKV.yaml
 selections:
-  - config: ../suites/attached/filesystem.yaml
+  - config: ../suites/filesystem/existing-mounts.yaml
     suite: integration
-  - config: ../suites/managed/cluster-specific/16-tikv.yaml
+  - config: ../suites/cache/member-lifecycle.yaml
     suite: integration
+  - config: ../suites/consistency/convergence.yaml
+    suite: integration
+  - config: ../suites/management/subdir.yaml
+    suite: integration
+    # 此环境只检查路径映射与改名，保留原有的清理时间。
+    timeout: 150m
+    cases:
+      - mount_subdir.bidirectional_visibility
+      - mount_subdir.nested_mapping
+      - mount_subdir.rename_boundary_visibility

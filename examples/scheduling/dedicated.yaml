@@ -1,9 +1,0 @@
-version: 1
-run:
-  schedule: dedicated
-  timeout: 15m
-  group_jobs: 1
-selections:
-  - config: ../../configs/suites/managed/distributed-cache/integration.yaml
-    suite: isolated-clients
-    cases: [cache.remote_read, cache.remote_read_fill_false]

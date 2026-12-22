@@ -1,0 +1,19 @@
+# 按路径计数核对远程命中、本地命中及清理后的远程重读。
+# 清理本地读缓存需独立缓存目录和客户端管理接口。
+version: 4
+name: cache-layered-read
+description: 分层缓存冷读、热读与覆盖后刷新
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+
+matrix:
+  - profiles: [single.layered-cache]
+    cases: [cache.layered_read]
+
+run:
+  timeout: 30m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

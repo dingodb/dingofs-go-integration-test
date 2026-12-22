@@ -1,0 +1,117 @@
+# 元数据缓存对照。固定写端，只调整 client2 的 FUSE 或 VFS 参数。基线从双端、三端库引用。
+version: 1
+environment_profiles:
+  dual.no-cache.reader-vfs-dentry-off:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: vfs-dentry-off}
+  dual.no-cache.reader-vfs-inode-attr-off:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: vfs-inode-attr-off}
+  # 改名发布对照。写端保留 stage，读端关闭 FUSE 元数据缓存。
+  dual.no-cache.reader-fuse-metadata-off:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: fuse-metadata-off}
+  triple.local-writeback.client2-fuse-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-off}
+      client3: {profile: local-writeback-default-suffix}
+  triple.local-writeback.client2-vfs-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-vfs-off}
+      client3: {profile: local-writeback-default-suffix}
+  triple.local-writeback.client2-fuse-vfs-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-vfs-off}
+      client3: {profile: local-writeback-default-suffix}
+  triple.local-writeback.client2-fuse-attr-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-attr-off}
+      client3: {profile: local-writeback-default-suffix}
+  triple.local-writeback.client2-fuse-entry-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-entry-off}
+      client3: {profile: local-writeback-default-suffix}
+  triple.local-writeback.client2-fuse-readdir-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-readdir-off}
+      client3: {profile: local-writeback-default-suffix}
+  dual.shared-remote.reader-fuse-off:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fuse-off}
+  dual.shared-remote.reader-vfs-off:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-vfs-off}
+  dual.shared-remote.reader-fuse-vfs-off:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fuse-vfs-off}
+  dual.shared-remote.reader-fuse-inode-off:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fuse-inode-off}
+  dual.shared-remote.reader-fuse-dentry-off:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fuse-dentry-off}
+  dual.local-writeback.reader-vfs-dentry-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-vfs-dentry-off}
+  dual.local-writeback.reader-vfs-inode-attr-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-vfs-inode-attr-off}
+  dual.local-writeback.reader-fuse-attr-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-attr-off}
+  dual.local-writeback.reader-fuse-entry-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-entry-off}
+  dual.local-writeback.reader-fuse-readdir-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-readdir-off}
+  # 写端保留 stage，读端分别将 FUSE entry 或 VFS dentry 的 TTL 设为零。
+  dual.no-cache.on-entry-zero:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: plain-entry-zero}
+  dual.no-cache.on-dentry-zero:
+    clients:
+      client1: {profile: no-cache}
+      client2: {profile: plain-dentry-zero}
+  dual.shared-remote.fill-entry-zero:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: remote-entry-zero}
+  dual.shared-remote.fill-dentry-zero:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: remote-dentry-zero}
+  # 写端关闭 stage，读端分别将 FUSE attr 或 VFS inode 属性 TTL 设为零。
+  dual.no-cache.off-attr-zero:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: plain-attr-zero}
+  dual.no-cache.off-inode-zero:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: plain-inode-zero}
+  # 目录发布对照。写端关闭 stage，读端关闭 FUSE 元数据缓存。
+  dual.no-cache.stage-off-reader-fuse-metadata-off:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: fuse-metadata-off}

@@ -14,7 +14,7 @@ import (
 )
 
 func TestCompactDraftRunsWithoutRegistration(t *testing.T) {
-	const file = "../../examples/step-preview/repeated_read.yaml"
+	const file = "../../docs/case-authoring/repeated_read.yaml"
 	raw, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
@@ -210,5 +210,31 @@ func TestCompactEveryDeclaredCheckIsRequired(t *testing.T) {
 			}
 			source.Steps[i].Checks = s.Checks
 		}
+	}
+}
+
+func TestRepeatedDraftCheckErrorUsesFinalID(t *testing.T) {
+	raw, err := os.ReadFile("../../docs/case-authoring/repeated_read.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(raw)
+	i := strings.LastIndex(s, ", 完整内容一致")
+	if i < 0 {
+		t.Fatal("missing example check")
+	}
+	_, err = CompileDefinition("invalid.yaml", []byte(s[:i]+strings.TrimPrefix(s[i:], ", 完整内容一致")))
+	if err == nil || !strings.Contains(err.Error(), "step 3 (read-v1-2)") {
+		t.Fatal(err)
+	}
+}
+
+func TestFsyncRegistrationRequiresSameNamespaceRoot(t *testing.T) {
+	c, ok := Lookup("data.fsync_visibility")
+	if !ok || !c.Execution.Clients.SameNamespaceRoot {
+		t.Fatal("fsync registration lost its namespace requirement")
+	}
+	if pairRegistration(FsyncVisibility).Execution.Clients.SameNamespaceRoot {
+		t.Fatal("generic pair inherited a special requirement")
 	}
 }

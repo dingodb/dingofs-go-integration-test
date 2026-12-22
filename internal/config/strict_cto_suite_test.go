@@ -8,7 +8,7 @@ import (
 )
 
 func TestFormerCTOSuiteUsesFinalConsistencyContract(t *testing.T) {
-	path := filepath.Join("..", "..", "configs", "suites", "managed/client/consistency.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "consistency/close-to-open.yaml")
 	if _, err := loadFormalSuite(path, "strict-cto-all"); err == nil {
 		t.Fatal("retired suite name accepted")
 	}
@@ -16,7 +16,7 @@ func TestFormerCTOSuiteUsesFinalConsistencyContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.Groups) != 4 || len(cfg.Required) != 4 {
+	if len(cfg.Groups) != 5 || len(cfg.Required) != 5 {
 		t.Fatalf("strict CTO cache-mode coverage incomplete: %+v", cfg)
 	}
 	for _, group := range cfg.Groups {
@@ -26,8 +26,8 @@ func TestFormerCTOSuiteUsesFinalConsistencyContract(t *testing.T) {
 	}
 }
 
-func TestReopenAcrossFourCacheModes(t *testing.T) {
-	cfg, err := loadFormalSuite("../../configs/suites/managed/client/consistency.yaml", "close-to-open")
+func TestReopenAcrossFiveCacheModes(t *testing.T) {
+	cfg, err := loadFormalSuite("../../configs/suites/consistency/close-to-open.yaml", "close-to-open")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestReopenAcrossFourCacheModes(t *testing.T) {
 		}
 		profiles = append(profiles, cfg.GroupSources[g.ID].EnvironmentProfile)
 	}
-	if !slices.Equal(profiles, []string{"dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix"}) {
+	if !slices.Equal(profiles, []string{"dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix", "dual.layered-cache"}) {
 		t.Fatalf("reopen profiles: %v", profiles)
 	}
 }

@@ -1,0 +1,11 @@
+# 单客户端写入一次后连续两次读回校验。
+version: 4
+name: repeated-read
+description: 在单客户端写入一次，连续两次读回并核对内容。
+profile_files:
+  - ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+cases: [data.repeated_read]
+matrix:
+  - profiles: [single.no-cache.stage-off]
+    cases: all

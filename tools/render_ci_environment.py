@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the cluster40 CI template using an existing dedicated filesystem and work root."""
+"""Render the 40-dingofs-DingoStore CI template using an existing dedicated filesystem and work root."""
 import argparse
 import os
 from pathlib import Path

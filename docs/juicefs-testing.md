@@ -4,9 +4,9 @@
 
 适用于本工作区的 DingoFSTest。调研基线为 2026-12-16 获取的 [JuiceFS 社区版提交 5229f65272](https://github.com/juicedata/juicefs/commit/5229f65272684a3b297e33491dd07ff367c4e1aa)。下文把源码中的配置、本地复验和建议分别列出。未运行 JuiceFS 全套 CI，未连接 DingoFS 集群。
 
-[执行命令](#运行试点) · [15 场景基线](../configs/experiments/juicefs/baseline.yaml) · [6 场景日常增量](../configs/experiments/juicefs/supplement.yaml) · [分组与对照](../configs/experiments/juicefs/pilot.yaml) · [清单反例](../examples/juicefs-testing/manifest_linux_test.go) · [操作序列原型](../examples/juicefs-testing/history_linux_test.go)
+[执行命令](#运行试点) · [15 场景基线](../configs/runs/client-baseline.yaml) · [6 场景日常增量](../configs/runs/client-supplement.yaml) · [分组与对照](../configs/suites/consistency/visibility.yaml) · [清单反例](../internal/correctness/manifest_linux_test.go) · [操作序列原型](../internal/correctness/history_linux_test.go)
 
-首次排查可选 15 场景基线。若已运行日常 75 个场景，追加 6 个场景就能覆盖这份基线，合计 81 个不同场景。需要中断缓存成员的 2 个场景另走隔离环境。本次新增的配置和代码均为可选试点，原发布清单保持不变。
+首次排查可选 15 场景基线。若已运行日常 75 个场景，追加 6 个场景就能覆盖这份基线，合计 81 个不同场景。需要中断缓存成员的 2 个场景另走隔离环境。客户端基线和增量均已进入常规 Run 索引，按需单独执行，原发布清单保持不变。
 
 ## 一、为什么先改判定
 
@@ -108,15 +108,15 @@ go-auto 的[恢复证据](../internal/evidence/recovery.go)已经追踪进程身
 在仓库根目录用 Linux、Go 1.24 或以上版本运行。`juicefs_pilot` 构建标签使实验与日常测试分开。以下命令无需 FUSE 或集群，首次构建需要项目已有的 Go 依赖。若本机已安装仓库工具链但 PATH 中没有 Go，先执行 `export PATH="$PWD/.tools/go1.24.13/bin:$PATH"`。
 
 ```bash
-go test -buildvcs=false -tags=juicefs_pilot -count=1 -v ./examples/juicefs-testing
+go test -buildvcs=false -tags=juicefs_pilot -count=1 -v ./internal/correctness
 go test -buildvcs=false -tags=juicefs_pilot -run='^$' -parallel=2 \
-  -fuzz='^FuzzFileHistory$' -fuzztime=20s ./examples/juicefs-testing
+  -fuzz='^FuzzFileHistory$' -fuzztime=20s ./internal/correctness
 go test -buildvcs=false -tags=juicefs_pilot -count=1 -v \
-  -run='^FuzzFileHistory$/^0db140fa605cd308$' ./examples/juicefs-testing
+  -run='^FuzzFileHistory$/^0db140fa605cd308$' ./internal/correctness
 ```
 
 - **清单反例** 使用同一本地目录的两个视图和真实清单构建器，选万文件中的两个名称。正常样本首差偏移为 `-1,-1`。翻转 1 bit 和旧代为 `0,-1`，等长互换为 `0,0`，截短为 `63,-1`。五组的两端摘要都相等。反例测试通过表示检测到了预期差异。
-- **缩减与重放** 在临时副本里让本应写到偏移 4096 的请求实际从 4095 开始写。Go 将失败缩成[单字节输入 C](../examples/juicefs-testing/testdata/fuzz/FuzzFileHistory/0db140fa605cd308)。第 1 步 pwrite 就在偏移 4095 出现差异，期望长度 4128，实际 4127。原输入在错误副本重放失败，恢复后通过。这里只保留样本，错误实现没有写入项目。最后一条命令可单独回归。
+- **缩减与重放** 在临时副本里让本应写到偏移 4096 的请求实际从 4095 开始写。Go 将失败缩成[单字节输入 C](../internal/correctness/testdata/fuzz/FuzzFileHistory/0db140fa605cd308)。第 1 步 pwrite 就在偏移 4095 出现差异，期望长度 4128，实际 4127。原输入在错误副本重放失败，恢复后通过。这里只保留样本，错误实现没有写入项目。最后一条命令可单独回归。
 - **本次本地运行** 正常样本与四个反例、三个固定序列和一条缩减输入全部通过。最后一轮 20 秒预算的 fuzz 报告 2,805 次执行，未发现新失败。执行次数随机器和语料缓存变化，不能解释为 2,805 个不同场景。
 
 ### 再离线确认要跑哪些场景
@@ -126,15 +126,15 @@ go test -buildvcs=false -tags=juicefs_pilot -count=1 -v \
 ```bash
 work=$(mktemp -d)
 runner="$work/runner"
-env40=configs/environments/40-dingostore.yaml
-baseline=configs/experiments/juicefs/baseline.yaml
-extra=configs/experiments/juicefs/supplement.yaml
+env40=configs/environments/40-dingofs-DingoStore.yaml
+baseline=configs/runs/client-baseline.yaml
+extra=configs/runs/client-supplement.yaml
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" validate --run-file "$baseline" --environment "$env40"
 "$runner" plan --summary --strict-coverage --run-file "$baseline" --environment "$env40"
 "$runner" plan --summary --strict-coverage --run-file "$extra" --environment "$env40"
 "$runner" plan --dry-run --strict-coverage --run-file "$baseline" --environment "$env40" > "$work/baseline.json"
-"$runner" plan --dry-run --strict-coverage --config configs/suites/managed/distributed-cache/integration.yaml \
+"$runner" plan --dry-run --strict-coverage --config configs/suites/cache/fill-policy.yaml \
   --suite writeback-recovery --environment "$env40" > "$work/fault.json"
 ```
 
@@ -142,13 +142,13 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 
 | 入口 | 场景 | 首先看什么 |
 | --- | ---: | --- |
-| `pilot.yaml / visibility` | 7 | 覆盖历史 5 个失败组合。新增 `dual.no-cache.stage-off` 下直接关闭重开的对照，另保留并发改名最终状态检查 |
-| `pilot.yaml / integrity` | 4 | 万文件、64 MiB chunk 边界、截断扩展补零、稀疏写。当前万文件结果按原有两端一致性解释 |
-| `pilot.yaml / recovery` | 3 | 原配置与积压配置下的重放，加一条排空后新缓存重挂。覆盖历史 1 个证据不足组合 |
-| [client/cache.yaml](../configs/suites/managed/client/cache.yaml) 的 `local-remote-cache` | 1 | 分层缓存冷读、热读、清理后重读。覆盖历史 1 个证据不足组合 |
-| 单独的 [distributed-cache/integration.yaml](../configs/suites/managed/distributed-cache/integration.yaml) 的 `writeback-recovery` | 2 | 等待上传与上传已完成两种中断时机，覆盖剩余 1 个证据不足组合。需要独占缓存成员和故障授权 |
+| `client-visibility.yaml / visibility` | 7 | 覆盖历史 5 个失败组合。新增 `dual.no-cache.stage-off` 下直接关闭重开的对照，另保留并发改名最终状态检查 |
+| `client-integrity.yaml / integrity` | 4 | 万文件、64 MiB chunk 边界、截断扩展补零、稀疏写。当前万文件结果按原有两端一致性解释 |
+| `writeback-replay.yaml / recovery` | 3 | 原配置与积压配置下的重放，加一条排空后新缓存重挂。覆盖历史 1 个证据不足组合 |
+| [layered.yaml](../configs/suites/cache/layered.yaml) | 1 | 分层缓存冷读、热读、清理后重读。覆盖历史 1 个证据不足组合 |
+| 单独的 [cache/fill-policy.yaml](../configs/suites/cache/fill-policy.yaml) 的 `writeback-recovery` | 2 | 等待上传与上传已完成两种中断时机，覆盖剩余 1 个证据不足组合。需要独占缓存成员和故障授权 |
 
-[日常增量](../configs/experiments/juicefs/supplement.yaml)有 6 个场景、5 个批次，包含同配置直接重开、万文件清单、3 个恢复组合和分层缓存。已逐项核对其场景 ID 集合等于基线减去 [regular](../configs/runs/regular.yaml)。以后变更用例或配置时，重新生成三份严格离线计划，只对 `Items` 中 `Applicability=PENDING_PROBE` 的记录做集合运算，排除未选中的候选项。
+[日常增量](../configs/runs/client-supplement.yaml)有 6 个场景、5 个批次，包含同配置直接重开、万文件清单、3 个恢复组合和分层缓存。已逐项核对其场景 ID 集合等于基线减去 [regular](../configs/runs/regular.yaml)。以后变更用例或配置时，重新生成三份严格离线计划，只对 `Items` 中 `Applicability=PENDING_PROBE` 的记录做集合运算，排除未选中的候选项。
 
 现场执行前确认 [Managed 环境与锁](../configs/environments/README.md)、两个独立客户端、tar、已有 shared 缓存组及独立本地缓存目录。基线会写测试数据、清理自管客户端的本地读缓存并重挂载。准备好专用测试环境后，沿用上面的变量执行下列命令。已有日常结果时，将 `"$baseline"` 换成 `"$extra"` 并另取运行名称。故障组另按[隔离与授权要求](../configs/runs/README.md)安排，禁止作用于共享成员。
 

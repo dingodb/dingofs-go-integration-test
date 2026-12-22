@@ -24,5 +24,5 @@ class CaseMatrixTest(unittest.TestCase):
         rows = list(csv.DictReader(data.decode("utf-8-sig").splitlines()))
         self.assertEqual(len(rows), len(CORE_CASES))
         row = next(r for r in rows if r["Case"] == CORE_CASES[0])
-        self.assertEqual(row[CORE_PROFILES[0]], "core-matrix + full/required")
-        self.assertEqual(row[ASYMMETRIC], "core-matrix")
+        self.assertEqual(row[CORE_PROFILES[0]], "cross-client-visibility + full/required")
+        self.assertEqual(row[ASYMMETRIC], "cross-client-visibility")

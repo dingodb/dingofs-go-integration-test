@@ -49,11 +49,16 @@ type schedule struct {
 	fault, control, fixture, worker bool
 }
 
+type exclusion struct {
+	selection source
+	detail    string
+}
+
 type plan struct {
 	counts     Counts
 	tasks      []task
 	schedule   []schedule
-	exclusions []string
+	exclusions []exclusion
 }
 
 func (p *plan) summarize() {
@@ -74,8 +79,10 @@ func (p *plan) summarize() {
 // path (in particular, attached and managed can have the same filename).
 func configName(path string) string {
 	path = filepath.ToSlash(path)
-	if i := strings.LastIndex(path, "/configs/suites/"); i >= 0 {
-		return path[i+1:]
+	for _, prefix := range []string{"configs/suites/", previousCache, "configs/runs/cache/", "configs/matrices/snapshots/"} {
+		if i := strings.LastIndex(path, "/"+prefix); i >= 0 {
+			return path[i+1:]
+		}
 	}
 	return path
 }
@@ -88,7 +95,11 @@ func (p *plan) addReport(r runner.PlanReport) error {
 	start := len(p.tasks)
 	for _, item := range r.Items {
 		if item.Applicability == "SKIP" {
-			p.exclusions = append(p.exclusions, fmt.Sprintf("%s %s %s %s %v", item.Suite, item.EnvironmentProfile, item.CaseID, item.ScenarioID, item.Missing))
+			selection := source{suite: item.Suite, profile: item.EnvironmentProfile}
+			if len(item.SelectionSources) == 1 {
+				selection.config = configName(item.SelectionSources[0].Source.Path)
+			}
+			p.exclusions = append(p.exclusions, exclusion{selection, fmt.Sprintf("%s %s %v", item.CaseID, item.ScenarioID, item.Missing)})
 			continue
 		}
 		if item.Applicability != "PENDING_PROBE" {
@@ -133,10 +144,12 @@ func (p *plan) addReport(r runner.PlanReport) error {
 	for _, b := range r.BatchPlans {
 		tasks += b.SelectedTasks
 		mounts += b.InitialMounts
+		var selection source
 		if s, ok := r.GroupSources[b.GroupID]; ok {
 			b.GroupID = s.Group
+			selection = source{configName(s.Source.Path), s.Suite, s.EnvironmentProfile}
 		}
-		p.schedule = append(p.schedule, schedule{batch: b})
+		p.schedule = append(p.schedule, schedule{batch: b, selection: selection})
 	}
 	if tasks != d.SelectedTasks || mounts != d.EstimatedInitialMounts {
 		return fmt.Errorf("dry-run totals disagree with batch plans")
@@ -198,6 +211,7 @@ func offlinePlan(ctx context.Context, path, env string, version int) (plan, []st
 		environments = nil
 		for _, s := range selections {
 			opts.ConfigPath, opts.SuiteName, opts.EnvironmentPath = s.Config, s.Suite, s.Environment
+			opts.SequenceCases, opts.Timeout = s.Cases, s.Timeout
 			r, err := runner.Plan(ctx, opts)
 			if err != nil {
 				return p, nil, err

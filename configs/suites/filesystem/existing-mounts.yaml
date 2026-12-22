@@ -1,0 +1,99 @@
+# 复用已有挂载，跨主机配置使用独立子目录和指定的目录、文件权限。
+version: 4
+reference_environment: 16-TiKV.yaml
+
+environment_profiles_file: ../../profiles/topologies/existing-mounts.yaml
+
+suites:
+  smoke:
+    description: 已有挂载点的基本读写
+    subset: true
+    matrix:
+      - profiles: [single-client]
+        cases:
+          - fs.smoke
+          - data.overwrite
+  quick:
+    description: 已有挂载点的快速功能检查
+    subset: true
+    run: {timeout: 10m}
+    matrix:
+      - profiles: [dual-client]
+        cases:
+          - data.overwrite_visibility
+          - data.fsync_visibility
+          - data.truncate_visibility
+          - data.unlink_recreate_visibility
+          - meta.rename_visibility
+          - data.close_to_open_visibility
+  integration:
+    description: 已有挂载点的接口、数据与跨端验证
+    subset: true
+    matrix:
+      - profiles: [single-client]
+        cases:
+          - fs.smoke
+          - data.overwrite
+          - xattr.lifecycle_matrix
+          - xattr.namespace_mutation_matrix
+          - xattr.unlink_recreate_isolation
+          - xattr.large_value_boundary
+      - profiles: [cross-client]
+        cases:
+          - data.overwrite_visibility
+          - data.append_visibility
+          - data.truncate_visibility
+          - data.unlink_recreate_visibility
+          - meta.rename_visibility
+          - data.sparse_seek_write
+          - data.disjoint_pwrite
+          - data.unlink_open_fd
+          - meta.readdir_mutation
+          - meta.readdir_pagination_large_dir
+          - meta.single_dir_create_visibility
+          - data.close_to_open_visibility
+          - data.fsync_visibility
+          - data.truncate_append_visibility
+          - data.truncate_append_continuous_visibility
+          - data.truncate_extend_zero_fill
+          - io.block_size_integrity_matrix
+          - io.random_sequential_pattern_matrix
+          - meta.batch_namespace_visibility
+          - meta.deep_path_functionality
+          - meta.directory_tree_rename_visibility
+          - meta.negative_dentry_create_publish
+          - meta.negative_dentry_rename_publish
+          - meta.rename_overwrite_atomicity
+          - meta.rename_recreate_old_visibility
+          - metadata.ctime_cross_client
+          - metadata.mtime_cross_client
+          - metadata.directory_attr_roundtrip
+          - metadata.rename_overwrite_identity
+          - metadata.unlink_recreate_identity
+          - xattr.cross_client_visibility
+          - xattr.rename_preservation
+          - xattr.cross_directory_move_preservation
+          - xattr.truncate_preservation
+          - xattr.hardlink_inode_sharing
+          - data.close_to_open_append_visibility
+          - data.close_to_open_chunk_visibility
+          - data.close_to_open_extend_visibility
+          - data.close_to_open_overwrite_visibility
+          - data.close_to_open_shrink_visibility
+          - data.serial_strict_matrix
+          - data.size_transition_matrix
+          - data.writeback_rename_publish
+          - data.hardlink_inode_coherence
+          - data.hardlink_open_fd_lifecycle
+          - data.rename_open_fd_persistence
+          - data.symlink_semantics
+          - data.truncate_open_fd_visibility
+          - data.write_during_read_consistency
+          - meta.remote_metadata_matrix
+          - metadata.cross_client_manifest_10k
+          - metadata.readdir_stat_manifest_consistency
+run:
+  timeout: 360m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

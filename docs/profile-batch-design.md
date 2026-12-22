@@ -2,7 +2,7 @@
 
 ## 评审结果与实现边界
 
-Run 在 `selections` 中选取 Suite。Suite 用 `coverage_rules` 表达用例和环境组合的覆盖关系。10 份正式 Suite 文件使用 v4，环境 Profile 允许不同角色使用不同客户端预设，也支持零客户端的纯缓存服务用例。单客户端缓存集成只写一次每条 Case。用例声明和实际 Profile 参数决定所需缓存路径是否成立，计划另外决定对哪些合法路径取样。[单客户端缓存计划](../configs/suites/managed/client/cache.yaml)
+Run 在 `selections` 中选取 Suite。Suite 用 [`matrix`](matrix-quickstart.md) 表达用例和环境组合的覆盖关系，兼容原来的 `coverage_rules`。16 份正式 Suite 文件使用 v4，环境 Profile 允许不同角色使用不同客户端预设，也支持零客户端的纯缓存服务用例。单客户端缓存集成只写一次每条 Case。用例声明和实际 Profile 参数决定所需缓存路径是否成立，计划另外决定对哪些合法路径取样。[单客户端缓存计划](../configs/suites/cache/read-path.yaml)
 
 生命周期评审确认，两个 Suite 引用同一组参数不一定可以共享资源。Run 文件编译时比较实际客户端、文件系统、契约、缓存和备选槽位，保护专属会话及有副作用的资源。重叠任务保留全部来源。1000 个合成定义在六种环境下的回归，同时检验任务计数与 Fake Driver 的生命周期事件。两个重叠 Suite 的端到端回归使用本地 Helper 执行真实文件操作。[批次合并及计数测试](../internal/config/run_file_test.go) · [执行器回归](../internal/executor/run_file_batch_integration_test.go)
 
@@ -18,19 +18,19 @@ Run 在 `selections` 中选取 Suite。Suite 用 `coverage_rules` 表达用例�
 
 冒烟和集成是测试计划入口。元数据、数据、缓存是用例分类。负目录项、并发改名、打开后删除是测试点，可以作为 Case 名称或标签。三者在不同位置表达。新增一种客户端缓存配置时，在环境目录增加映射，已有普通用例自动参与要求全覆盖的计划。新增普通用例时，按现有分类和层级注册，即可进入匹配这些条件的 Suite。冒烟名单可以刻意保持短小和显式。
 
-步骤继续使用现有 Go 注册表、YAML 步骤、角色拓扑、Helper 和检查账本。环境 Profile 与 Suite 在计划阶段汇合，执行器复用已有资源锁和环境会话。[跨客户端配置](../configs/suites/managed/client/consistency.yaml) · [匹配实现](../internal/applicability/match.go) · [多文件运行](multi-suite-runs.md)
+步骤继续使用现有 Go 注册表、YAML 步骤、角色拓扑、Helper 和检查账本。环境 Profile 与 Suite 在计划阶段汇合，执行器复用已有资源锁和环境会话。[跨客户端配置](../configs/suites/consistency/namespace.yaml) · [匹配实现](../internal/applicability/match.go) · [多文件运行](multi-suite-runs.md)
 
 ## 二、目标配置及对象
 
 环境文件描述机器、程序、文件系统和缓存资源。Case 目录存放步骤和验证。Suite 选择用例和覆盖范围，可以内联专项角色组合，也可以引用 [公共矩阵与客户端预设](../configs/profiles/README.md)。环境 Profile 可以引用多个预设，允许 client1 和 client2 完全不同。解析时沿用全量基础 conf、环境覆盖和运行时字段的生成与校验规则，报告记录实际生效配置。
 
-以下是跨客户端计划的简化示例。[正式文件](../configs/suites/managed/client/consistency.yaml) 引用三份客户端参数库，`integration` 选择四组读写角色，环境库存由命令行传入。
+以下是跨客户端计划的简化示例。[正式文件](../configs/suites/consistency/namespace.yaml) 引用三份客户端参数库，`integration` 选择四组读写角色，环境库存由命令行传入。
 
 ```yaml
 version: 4
 profile_files:
-- ../../../profiles/clients/local.yaml
-- ../../../profiles/clients/metadata.yaml
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/metadata.yaml
 
 environment_profiles:
   dual.no-cache.stage-on:
@@ -51,11 +51,11 @@ environment_profiles:
       client2: {profile: fuse-metadata-off}
 suites:
   smoke:
-    coverage_rules:
+    matrix:
       - profiles: [dual.no-cache.stage-on]
         cases: [meta.rename_visibility, data.fsync_visibility]
   integration:
-    coverage_rules:
+    matrix:
       - profiles: [dual.no-cache.stage-on]
         cases: [meta.rename_visibility]
       - profiles: all
@@ -97,7 +97,7 @@ environment_profiles:
 
 1. 离线校验并解析库存、全量客户端和缓存配置、挂载拓扑和产品契约。配置名可以不同，只在实际资源及隔离域可证等价时合并。
 2. 选 Case，展开合法 Profile。逐角色检查所需能力和角色关系，例如 writer 可异步写回、reader 绕开本地数据缓存、两端独立挂载且同一文件系统和命名空间。将现有 ExecutionRequirements 扩展为这项判断的唯一入口，删除按 Case ID 特判观测端的需要。
-3. 逐条展开 `coverage_rules` 中的组合和用例，按组合汇总并保留用例顺序。最低覆盖约束单独校验，例如专项要求至少覆盖一次远程读路径。筛选或配置使约束无法满足时，输出缺口并令验收计划失败。each_dimension、pairwise 和 risk_based 后续实现，对外开放前必须可以列出实际覆盖及遗漏。
+3. 逐条展开 `matrix` 中的组合和用例，按组合汇总并保留用例顺序。最低覆盖约束单独校验，例如专项要求至少覆盖一次远程读路径。筛选或配置使约束无法满足时，输出缺口并令验收计划失败。each_dimension、pairwise 和 risk_based 后续实现，对外开放前必须可以列出实际覆盖及遗漏。
 4. 合并相同 Task 并保存全部来源。先按集群和分布式缓存服务指纹排序，再按客户端与挂载指纹分批。指纹包含物理资源身份、角色绑定、有效启动参数、二进制版本、挂载根及参数、缓存路径与所有权、文件系统创建策略和资源作用域。运行时分配的端口用分配策略和约束参与比较。环境名称或参数文件路径都不足以证明等价。
 5. 输出纯离线 dry-run。展示唯一 Case 数、合法 Profile 数、候选和选中任务数、批次数、预测初始化及逐角色挂载次数、排除原因和未覆盖项。对无法离线确认的能力单列待探测。运行前用同一份计划执行预检，写入变化原因，禁止静默缩减矩阵。
 6. 批内先按确定顺序串行，沿用既有资源互斥、租约及环境锁。跨批复用缓存服务需要证明所有权、服务配置和健康状态一致。替换客户端参数只重建受影响角色，前提是适配器能证明其他角色和会话仍有效。第一期允许保守重建客户端批次；在线切换仅针对产品支持且可验证生效的参数开放。

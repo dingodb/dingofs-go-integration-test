@@ -62,7 +62,7 @@ def main():
         os.chdir(REPO)
         runner = str(REPO / "bin/dingofs-test-runner")
         os.execve(runner, [runner, "environment", "guard", "--environment",
-                  "configs/environments/16-tikv.yaml", "--", sys.executable,
+                  "configs/environments/16-TiKV.yaml", "--", sys.executable,
                   str(SCRIPT), *sys.argv[1:]],
                   dict(os.environ, DINGOFS_PROBE_CHILD=str(os.getpid())))
     remote('16', COMMON + f'os.mkdir({ROOT!r},0o755); print(json.dumps(dict(root={ROOT!r})))')

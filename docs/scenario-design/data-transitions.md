@@ -1,6 +1,6 @@
 # 第四批数据读写与一致性测试
 
-[模块索引](../generated/module-index.html) · [Suite](../../configs/suites/managed/client/consistency.yaml) · [覆盖清单](coverage.csv)
+[模块索引](../generated/module-index.html) · [Suite](../../configs/suites/consistency/namespace.yaml) · [覆盖清单](coverage.csv)
 
 以下统计保留第四批实测时的配置。[后续 D14 补测](normal-functions.md)为 data.writer_return 增加了三端本地写回配置。
 
@@ -26,7 +26,7 @@
 ```bash
 runner=./bin/dingofs-test-runner
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
-suite=configs/suites/managed/client/consistency.yaml
+suite=configs/suites/consistency/namespace.yaml
 env40=.local/40-metadata-writers.yaml
 "$runner" cases list --tag data-transitions
 "$runner" plan --dry-run --environment "$env40" --config "$suite" --suite data-transitions

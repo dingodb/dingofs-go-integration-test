@@ -142,7 +142,7 @@ func lightweightEligible(g environment.GroupSpec) bool {
 		}
 	}
 	for _, id := range g.Cases {
-		c, ok := findCase(id)
+		c, ok := g.LookupCase(id)
 		if !ok || !privateWorkflows[id].small || !reviewedPrivateWorkflow(g, c) {
 			return false
 		}

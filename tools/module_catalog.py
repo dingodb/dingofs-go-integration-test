@@ -61,31 +61,19 @@ def ownership(path, policies):
     return modules, aliases
 
 
-def publication_matrix(config):
-    """Project the shared profiles without widening any existing profiles: all suite."""
-    root = config / "profiles/topologies"
-    dest = root / "publication.yaml"
-    shared = {}
-    paths = [*root.glob("*.yaml"), *(config / "suites/managed").glob("*/*.yaml")]
-    for path in sorted(paths):
-        if path == dest:
-            continue
-        for name, spec in read_yaml(path).get("environment_profiles", {}).items():
-            check(shared.setdefault(name, spec) == spec, f"同名 Profile 内容不同 {name} ({path})")
-    # Only this topology is local to the publication suite.
-    local = "dual.no-cache.stage-off-reader-fuse-metadata-off"
-    check(local not in shared, f"重复专用 Profile {local}")
-    shared[local] = {"clients": {"client1": {"profile": "no-cache-stage-off"},
-                                 "client2": {"profile": "fuse-metadata-off"}}}
-    # Keep original profile order for stable batch scheduling.
-    order = ["single.no-cache.stage-off", "dual.no-cache.stage-off", local,
-             "dual.local-read.stage-off", "dual.local-read.stage-on", "dual.local-writeback.all-suffixes",
-             "dual.shared-remote.fill-on-write", "dual.layered-cache", "triple.no-cache.stage-off"]
-    check(all(k in shared for k in order), "缺少目录发布测试所需的公共拓扑")
-    text = "# 目录发布、同名重建与清单首读。由 tools/check_dev_modules.py 生成。\n"
-    text += yaml.safe_dump({"version": 1, "environment_profiles": {k: shared[k] for k in order}},
-                           default_flow_style=None, sort_keys=False, width=110)
-    return dest, text
+def check_topologies(config):
+    """Every public name has one owner, including historical aliases."""
+    owners = {}
+    for path in sorted((config / "profiles/topologies").glob("*.yaml")):
+        doc = read_yaml(path)
+        profiles = doc["environment_profiles"]
+        aliases = doc.get("aliases", {})
+        for name in [*profiles, *aliases]:
+            if name in owners:
+                raise ValueError(f"同名 Profile {name} ({path}, {owners[name]})")
+            owners[name] = path
+        for name, target in aliases.items():
+            check(target in profiles, f"无效 Profile 别名 {name} -> {target} ({path})")
 
 
 def build_index(modules, cases, coverage, matches, selections):
@@ -128,3 +116,51 @@ def build_index(modules, cases, coverage, matches, selections):
                 label = file.removeprefix("configs/suites/") + "#" + suite
                 lines.append(f'| [`{cid}`](../../{files[cid]}) {case["名称"]} | [{label}](../../{file}) | `{profile}` | {default} | {level} | {runs} |')
     return "\n".join(lines) + "\n"
+
+
+def suite_topics(suites, matches, cases, coverage):
+    """Resolve navigation against complete Suite selections, including control cases."""
+    from pathlib import PurePosixPath
+
+    def label(row):
+        path = PurePosixPath(row["config"]).relative_to("configs/suites")
+        return f'{path.with_suffix("")}#{row["suite"]}'
+
+    files = {r["Case"]: r["用例定义"] for r in coverage}
+    names = {r["Case"]: r["名称"] for r in cases}
+    available = {label(s): s for s in suites}
+    grouped = defaultdict(list)
+    for m in matches:
+        grouped[label(m)].append([m["case"], names[m["case"]], files[m["case"]],
+                                  m["profile"], m["runs"] or []])
+
+    def resolve(key, title):
+        check(key in available, f"Suite 导航重复或引用失效 {key}")
+        s = available.pop(key)
+        check(len(grouped[key]) == s["tasks"], f"Suite 展开数量不符 {key}")
+        return dict(title=title, key=key, config=s["config"], env=s["environment"],
+                    permissions=s.get("permissions", []), resources=s.get("resources", []),
+                    observations=s["observations"], unsupported=s["unsupported"], rows=grouped[key])
+
+    titles = {
+        "filesystem": "文件系统基础功能",
+        "data": "数据读写",
+        "consistency": "一致性",
+        "cache": "缓存机制专项",
+        "recovery": "持久化与恢复",
+        "management": "文件系统管理",
+        "application": "应用兼容",
+    }
+    topics = defaultdict(list)
+    subsets = []
+    for suite in suites:
+        key = label(suite)
+        topic = suite.get("topic")
+        if topic:
+            topics[topic].append(resolve(key, suite["goal"]))
+        else:
+            subsets.append(resolve(key, suite["suite"]))
+    check(topics, "未找到测试目标，请检查 configs/suites 目录并重新构建 runner")
+    result = [dict(id=k, name=titles.get(k, k), suites=topics[k])
+              for k in dict.fromkeys([*titles, *topics]) if k in topics]
+    return result, subsets

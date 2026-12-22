@@ -24,6 +24,8 @@ type Requirements struct {
 }
 
 type Suite struct {
+	Topic        string `json:"topic,omitempty"`
+	Goal         string `json:"goal,omitempty"`
 	Config       string `json:"config"`
 	Domain       string `json:"domain"`
 	Name         string `json:"suite"`
@@ -42,14 +44,50 @@ func (s Suite) Label() string {
 
 // MatchesDomain also accepts current and historical file stems.
 func (s Suite) MatchesDomain(name string) bool {
-	if name == "filesystem" {
-		return s.Domain == name
-	}
-	if name == "" || name == s.Domain || path.Base(s.Config) == name+".yaml" {
+	// Preserve historical --domain filters. --topic selects the complete
+	// business category including suites split across the old directories.
+	if name == "" {
 		return true
 	}
-	for old, current := range movedSuites {
-		if current == s.Config && path.Base(old) == name+".yaml" {
+	// Several old files may share a destination. Match the Suite as well as
+	// its path so historical filters don't depend on map iteration order.
+	file := path.Base(s.Config)
+	switch name {
+	case "client-cache", "cache":
+		if strings.HasPrefix(s.Config, managedPrefix+"client/") {
+			return slices.Contains([]string{"cache-read-path.yaml", "cache-refresh.yaml", "cache-layered-read.yaml"}, file)
+		}
+		return s.Domain == "cache" && slices.Contains([]string{"read-path.yaml", "invalidation.yaml", "layered.yaml"}, file)
+	case "filesystem":
+		return s.Domain == "filesystem" || s.Domain == "application" || s.Name == "continuous" || s.Name == "joint-publication"
+	case "basic-operations", "semantics":
+		return s.Name == "continuous" || s.Name == "tools" || s.Domain == "filesystem" && slices.Contains([]string{"file.yaml", "namespace.yaml", "attribute.yaml", "permission.yaml"}, file)
+	case "consistency":
+		return s.Name == "data-transitions" || s.Domain == "consistency" && (file == "namespace.yaml" || slices.Contains([]string{"multi-reader", "close-to-open", "metadata-cache", "metadata-single", "regression", "cache-consistency", "cache-smoke"}, s.Name))
+	case "recovery":
+		return s.Domain == "recovery" && (s.Name == "fault" || s.Name == "diagnostics" || file == "writeback.yaml" && s.Name != "recovery")
+	case "cache-integration":
+		return s.Name == "remote-metadata" || s.Name == "writeback-recovery" || s.Domain == "cache" && slices.Contains([]string{"fill-policy.yaml", "isolation.yaml", "eviction.yaml", "fallback.yaml"}, file)
+	case "cache-member":
+		return s.Domain == "cache" && file == "member.yaml"
+	case "cache-capacity":
+		return s.Domain == "cache" && file == "capacity.yaml"
+	case "client":
+		return s.MatchesDomain("cache") || s.MatchesDomain("consistency") || s.MatchesDomain("recovery") || s.Name == "cache-file-io" || s.Name == "cross-client-visibility"
+	case "distributed-cache":
+		return s.MatchesDomain("cache-integration") || s.MatchesDomain("cache-member") || s.MatchesDomain("cache-capacity")
+	}
+	if file == name+".yaml" || s.Domain == name {
+		return true
+	}
+	for old, dest := range topicPaths {
+		if s.Config == dest && (path.Base(old) == name+".yaml" || path.Base(path.Dir(old)) == name) {
+			return true
+		}
+	}
+	for old, dest := range splitPaths {
+		source, suite, _ := strings.Cut(old, "#")
+		if s.Config == dest && s.Name == suite && (path.Base(source) == name+".yaml" || path.Base(path.Dir(source)) == name) {
 			return true
 		}
 	}
@@ -71,7 +109,8 @@ type Run struct {
 	Environments []string `json:"environments"`
 	Counts
 	Requirements
-	Suites []string `json:"suites"`
+	Suites []string     `json:"suites"`
+	Matrix *MatrixScope `json:"matrix,omitempty"`
 }
 
 type Index struct {
@@ -175,6 +214,13 @@ func (x *Index) addSuites(root, file string, lookup map[coordinate]membership) e
 	}
 	for _, name := range slices.Sorted(maps.Keys(list.Selections)) {
 		s := Suite{Config: rel, Domain: path.Base(path.Dir(rel)), Name: name, Environment: env, Runs: []string{}}
+		if !list.Info[name].Subset {
+			s.Topic = s.Domain
+			s.Goal = list.Info[name].Description
+			if s.Goal == "" {
+				s.Goal = name
+			}
+		}
 		for _, session := range list.Selections[name] {
 			g, ok := groups[session.Session]
 			if !ok {
@@ -229,10 +275,10 @@ func (x *Index) addRun(ctx context.Context, root, file string, lookup map[coordi
 		return err
 	}
 	r := Run{File: filepath.ToSlash(rel), Name: strings.TrimSuffix(filepath.Base(file), ".yaml"), Version: header.Version}
-	env := filepath.Join(root, "configs/environments/40-dingostore.yaml")
+	env := filepath.Join(root, "configs/environments/40-dingofs-DingoStore.yaml")
 	if r.Name == "process-fault" {
 		// The generic v1 run requires a local writer. Cluster 40 uses a v3 route.
-		env = filepath.Join(root, "examples/joint-cache/environment.yaml")
+		env = filepath.Join(root, "configs/environments/dedicated/local-fault.yaml")
 	}
 	p, envs, err := offlinePlan(ctx, file, env, r.Version)
 	if err != nil {
@@ -275,6 +321,30 @@ func (x *Index) addRun(ctx context.Context, root, file string, lookup map[coordi
 // Load resolves the checked-in inventory without contacting a cluster.
 // Join on all four fields so a profile filter, release exclusion or merged
 // group cannot silently assign a case to the wrong Run.
+// LoadSuites keeps suite membership available when a run (for example the
+// release matrix after adding a case) is still awaiting review.
+func LoadSuites(root string) (Index, error) {
+	var x Index
+	err := x.loadSuites(root, make(map[coordinate]membership))
+	return x, err
+}
+
+func (x *Index) loadSuites(root string, lookup map[coordinate]membership) error {
+	files, err := config.FormalSuiteFiles(root)
+	if err != nil {
+		return err
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("no formal suites under %s (specify --root)", root)
+	}
+	for _, file := range files {
+		if err := x.addSuites(root, file, lookup); err != nil {
+			return fmt.Errorf("%s: %w", file, err)
+		}
+	}
+	return nil
+}
+
 func Load(ctx context.Context, root string) (Index, error) {
 	var x Index
 	root, err := filepath.Abs(root)
@@ -285,18 +355,9 @@ func Load(ctx context.Context, root string) (Index, error) {
 	if err != nil {
 		return x, err
 	}
-	files, err := config.FormalSuiteFiles(root)
-	if err != nil {
-		return x, err
-	}
-	if len(files) == 0 {
-		return x, fmt.Errorf("no formal suites under %s (specify --root)", root)
-	}
 	lookup := map[coordinate]membership{}
-	for _, file := range files {
-		if err := x.addSuites(root, file, lookup); err != nil {
-			return x, fmt.Errorf("%s: %w", file, err)
-		}
+	if err = x.loadSuites(root, lookup); err != nil {
+		return x, err
 	}
 	runs, err := filepath.Glob(filepath.Join(root, "configs/runs/[^.]*.yaml"))
 	if err != nil {

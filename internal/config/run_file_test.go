@@ -16,7 +16,7 @@ import (
 
 func TestRunFileMergesEquivalentSessionsAndRejectsDuplicateSelection(t *testing.T) {
 	dir := t.TempDir()
-	env, err := filepath.Abs("../../configs/environments/40-dingostore.yaml")
+	env, err := filepath.Abs("../../configs/environments/40-dingofs-DingoStore.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ run: {output: output/test, timeout: 1m, seed: 7, group_jobs: 2}
 }
 
 func TestRegularRunConfigLoads(t *testing.T) {
-	cfg, err := LoadRunFile("../../configs/runs/regular.yaml", "../../configs/environments/40-dingostore.yaml")
+	cfg, err := LoadRunFile("../../configs/runs/regular.yaml", "../../configs/environments/40-dingofs-DingoStore.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestRunFileRetainsAlternateCandidates(t *testing.T) {
 }
 
 func TestGlobalIsolatedLifecycleScope(t *testing.T) {
-	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/distributed-cache/member.yaml", "", "integration", "../../configs/environments/40-dingostore.yaml")
+	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/cache/member.yaml", "", "integration", "../../configs/environments/40-dingofs-DingoStore.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

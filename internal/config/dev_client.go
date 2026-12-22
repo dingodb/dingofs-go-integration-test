@@ -184,6 +184,9 @@ func NewDevBuildTarget(path, servicePath, worker, digest, cacheDigest string) (*
 
 	reserved := reservedInventoryPorts(&budget, worker)
 	managed := map[string]any{"hosts": []string{worker}, "binary": binary, "work_root": root, "port_range": ports}
+	if file.scenarios {
+		managed["lifecycle"] = file.dev.Client.Lifecycle
+	}
 	for _, k := range []string{"remote_helper", "lifecycle"} {
 		if n := mappingValue(mappingValue(file.origin, "managed"), k); !file.scenarios && n != nil {
 			managed[k] = n
@@ -219,7 +222,15 @@ func (d *DevTarget) Load(suite, name, path string, match BatchFilter) (environme
 			return profile == BorrowedProfile(len(d.mounts), name) && (filter == nil || filter(profile, presets, ids))
 		}
 	}
-	cfg, err := loadScoped(suite, "", name, path, match, d.snapshot, nil, d.Attached())
+	var cfg environment.Config
+	var err error
+	if !d.Attached() && RunFileVersion(suite) == 1 {
+		// Case and module filters apply to the merged plan in filterSuiteTasks.
+		cfg, err = loadRunFile(suite, path, d.snapshot)
+		cfg.SuiteName = name
+	} else {
+		cfg, err = loadScoped(suite, "", name, path, match, d.snapshot, nil, d.Attached())
+	}
 	if err == nil && len(d.reserved) > 0 {
 		cfg.ReservedClientPorts = append(cfg.ReservedClientPorts, d.reserved...)
 		slices.Sort(cfg.ReservedClientPorts)

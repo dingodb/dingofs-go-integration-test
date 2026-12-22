@@ -1,0 +1,61 @@
+# 在无数据缓存配置下核对跨端读写、目录操作及重挂后的内容。
+# integration 同批检查目录项与内容。只验证另一端读到的版本时，使用 visibility.yaml。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+- ../../profiles/clients/metadata.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/metadata-cache.yaml
+
+suites:
+  smoke:
+    description: 改名与同步写后的跨端读取
+    subset: true
+    matrix:
+      - profiles: [dual.no-cache.stage-on]
+        cases:
+          - meta.rename_visibility
+          - data.fsync_visibility
+
+  integration:
+    description: 跨客户端文件读写与目录变更可见性
+    matrix:
+      - profiles: [dual.no-cache.stage-on]
+        cases:
+          - meta.rename_visibility
+          - meta.negative_dentry_create_publish
+          - data.truncate_visibility
+          - data.truncate_extend_zero_fill
+          - data.fsync_visibility
+          - data.close_to_open_visibility
+          - meta.single_dir_create_visibility
+          - meta.deep_path_functionality
+          - data.unlink_recreate_visibility
+          - meta.rename_overwrite_atomicity
+      - profiles:
+          - dual.no-cache.stage-on
+          - dual.no-cache.reader-vfs-dentry-off
+          - dual.no-cache.reader-vfs-inode-attr-off
+          - dual.no-cache.reader-fuse-metadata-off
+        cases: [meta.negative_dentry_rename_publish]
+      - profiles: [dual.no-cache.stage-on]
+        cases:
+          - meta.rename_recreate_old_visibility
+          - meta.batch_namespace_visibility
+          - meta.directory_tree_rename_visibility
+          - data.append_visibility
+          - data.truncate_append_visibility
+          - meta.readdir_mutation
+          - data.disjoint_pwrite
+          - data.sparse_seek_write
+          - meta.readdir_pagination_large_dir
+          - data.unlink_open_fd
+          - data.chunk_boundary_partial_overwrite
+          - data.remount_persistence
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 2

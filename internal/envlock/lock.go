@@ -78,8 +78,24 @@ type Lease struct {
 	closed bool
 }
 
+// SiteID keeps the physical lease shared with other deployments at a site
+// and existing controllers. The public environment ID remains logical.
+func SiteID(id string) string {
+	switch id {
+	case "16", "16-dingofs", "16-tikv":
+		return "cluster16"
+	case "79-rocky", "79-rocky-tikv":
+		return "cluster79"
+	case "db-dingofs", "db-dingofs-tikv":
+		return "clusterdb"
+	case "40", "40-tikv", "40-dingofs-tikv", "40-dingofs":
+		return "cluster40"
+	}
+	return id
+}
+
 func paths(s Spec) (string, string) {
-	key := fmt.Sprintf("%x", sha256.Sum256([]byte(s.ID)))
+	key := fmt.Sprintf("%x", sha256.Sum256([]byte(SiteID(s.ID))))
 	return filepath.Join(s.Directory, key+".lock"), filepath.Join(s.Directory, key+".json")
 }
 func open(s Spec) (*os.File, string, error) {
@@ -112,9 +128,10 @@ func read(path, id string) (State, error) {
 	if e = json.Unmarshal(b, &s); e != nil {
 		return s, fmt.Errorf("invalid lock state: %w", e)
 	}
-	if s.EnvironmentID != id || (s.Status != "ready" && s.Status != "running" && s.Status != "quarantined") {
+	if s.EnvironmentID != SiteID(id) || (s.Status != "ready" && s.Status != "running" && s.Status != "quarantined") {
 		return s, fmt.Errorf("invalid lock state identity/status")
 	}
+	s.EnvironmentID = id
 	// Roster states require v2 so a legacy Recover cannot clear all owners
 	// after verifying only one. Completed and exclusive states remain v1.
 	if len(s.Readers) == 0 {
@@ -139,6 +156,7 @@ func read(path, id string) (State, error) {
 	return s, nil
 }
 func write(path string, s State) error {
+	s.EnvironmentID = SiteID(s.EnvironmentID)
 	if len(s.Readers) > 0 {
 		s.Version = 2
 	} else {

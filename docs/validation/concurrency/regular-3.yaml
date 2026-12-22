@@ -1,0 +1,22 @@
+# 40 集群并行试验清单，离线规划对照用。基准为 configs/runs/regular.yaml。
+version: 1
+selections:
+  - config: ../../../configs/suites/cache/read-path.yaml
+    suite: cache-read-path
+  - config: consistency-split.yaml
+    suite: remount-pilot
+  - config: consistency-split.yaml
+    suite: integration
+  - config: ../../../configs/suites/consistency/visibility.yaml
+    suite: cache-smoke
+  - config: ../../../configs/suites/consistency/multi-reader.yaml
+    suite: multi-reader
+  - config: ../../../configs/suites/filesystem/file.yaml
+    suite: regression
+  - config: ../../../configs/suites/consistency/visibility.yaml
+    suite: regression
+run:
+  type: integration
+  timeout: 180m
+  seed: 1
+  group_jobs: 3

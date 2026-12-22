@@ -2,9 +2,9 @@
 # 需要两个受控客户端和已绑定的 shared 缓存组。串行使用批次，不注入进程故障。
 version: 1
 selections:
-  - config: ../suites/managed/client/consistency.yaml
+  - config: ../suites/consistency/namespace.yaml
     suite: smoke
-  - config: ../suites/managed/client/consistency.yaml
+  - config: ../suites/consistency/visibility.yaml
     suite: cache-smoke
 run:
   type: smoke

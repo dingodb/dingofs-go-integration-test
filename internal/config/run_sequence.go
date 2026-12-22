@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 type RunSequenceSelection struct {
@@ -12,7 +13,10 @@ type RunSequenceSelection struct {
 	Config         string               `yaml:"config" json:"config"`
 	Environment    string               `yaml:"environment" json:"environment"`
 
-	Suite string `yaml:"suite" json:"suite,omitempty"`
+	Cases       []string      `yaml:"cases" json:"cases,omitempty"`
+	TimeoutText string        `yaml:"timeout" json:"timeout,omitempty"`
+	Timeout     time.Duration `yaml:"-" json:"-"`
+	Suite       string        `yaml:"suite" json:"suite,omitempty"`
 }
 
 type runSequenceDocument struct {
@@ -64,12 +68,39 @@ func LoadRunSequence(path string) ([]RunSequenceSelection, []string, error) {
 		if cfg.ConfigVersion != 4 {
 			return nil, nil, fmt.Errorf("selection %d requires a version 4 suite", i+1)
 		}
+		if selection.TimeoutText != "" {
+			selection.Timeout, err = time.ParseDuration(selection.TimeoutText)
+		}
+		if err != nil || selection.TimeoutText != "" && selection.Timeout <= 0 {
+			return nil, nil, fmt.Errorf("selection %d: timeout must be positive", i+1)
+		}
+		wanted := map[string]bool{}
+		if selection.Cases != nil && len(selection.Cases) == 0 {
+			return nil, nil, fmt.Errorf("selection %d: cases cannot be empty", i+1)
+		}
+		for _, id := range selection.Cases {
+			if _, ok := wanted[id]; ok {
+				return nil, nil, fmt.Errorf("selection %d: duplicate case %q", i+1, id)
+			}
+			wanted[id] = false
+		}
 		for _, group := range cfg.Groups {
 			for _, id := range group.Cases {
+				if len(wanted) > 0 {
+					if _, ok := wanted[id]; !ok {
+						continue
+					}
+					wanted[id] = true
+				}
 				if !seen[id] {
 					cases = append(cases, id)
 					seen[id] = true
 				}
+			}
+		}
+		for _, id := range selection.Cases {
+			if !wanted[id] {
+				return nil, nil, fmt.Errorf("selection %d: case %q not in suite %q", i+1, id, selection.Suite)
 			}
 		}
 	}

@@ -42,17 +42,18 @@ def selection(target, output):
         path = snapshot(config_root / "runs/regular.yaml", "runs")
         manifest = yaml.safe_load(path.read_text())
     else:
-        path = snapshot(config_root / "suites/managed/client/consistency.yaml", "suites/managed")
+        path = snapshot(config_root / "suites/consistency/namespace.yaml", "suites")
         run = yaml.safe_load(path.read_text())["run"]
-        manifest = {"version": 1, "selections": [{"config": "../suites/managed/client/consistency.yaml", "suite": "integration"}],
+        manifest = {"version": 1, "selections": [{"config": "../suites/consistency/namespace.yaml", "suite": "integration"}],
                     "run": {"type": "integration", "seed": run["seed"], "timeout": run["timeout"]}}
     for item in manifest["selections"]:
         source = (config_root / "runs" / item["config"]).resolve(strict=True)
-        frozen = snapshot(source, "suites/managed")
+        frozen = snapshot(source, "suites")
         item["config"] = str(frozen)
         suite = yaml.safe_load(frozen.read_text())
         refs = list(suite.get("profile_files", []))
-        for block in [suite, *suite["suites"].values()]:
+        for block in [suite, *suite.get("suites", {}).values()]:
+            refs.extend(block.get("environment_profiles_files", []))
             if "environment_profiles_file" in block:
                 refs.append(block["environment_profiles_file"])
         for ref in refs:

@@ -17,7 +17,7 @@ class RenderCIEnvironmentTest(unittest.TestCase):
             run = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stderr)
             doc = yaml.safe_load(output.read_text())
-            self.assertEqual(doc['environment']['id'], 'cluster40')
+            self.assertEqual(doc['environment']['id'], '40-dingofs')
             self.assertEqual(doc['environment']['filesystem']['mode'], 'existing')
             self.assertEqual(doc['environment']['filesystem']['name'], 'ci-test-123')
             settings = doc['environment']['clients']['settings']

@@ -1,0 +1,19 @@
+version: 4
+environment:
+  deployment_ref: "16-dingofs"
+  driver: dingofs
+  cleanup_timeout: 5m
+  hosts:
+    node16: {node: 1}
+    node17: {node: 2}
+    node18: {node: 3}
+  integration:
+    dingo_query_host: node16
+    dingo_binary: /home/sunjj/pkg/dingofs_main/dingo
+    client:
+      hosts: [node16, node17, node18]
+      binary: /home/sunjj/.dingo/components/dingo-client/main/dingo-client
+      paths: {work_root: /tmp/go-auto/managed/16-dingofs/client}
+      conf: {}
+      port_range: [53000, 53050]
+      lifecycle: {health_timeout: 60s}

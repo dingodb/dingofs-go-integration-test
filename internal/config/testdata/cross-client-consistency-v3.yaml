@@ -2,9 +2,38 @@
 # local-read、remote、writeback 的数据缓存专项统一见 cache-consistency.yaml。
 # Suite 使用 cross-client 命名，具体一写一读 Group 使用 writer-reader 命名。
 version: 3
-profile_files:
-- ../../../profiles/client-cache-modes.yaml
-- ../../../profiles/client-metadata-cache.yaml
+# 固定 v3 基线，仅保留原始清单使用的四个预设。独立于现行参数库。
+profiles:
+  cache-mode-no-cache:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+  metadata-cache-vfs-dentry-ttl-zero:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+    vfs_meta_dentry_cache_ttl_s: 0
+  metadata-cache-vfs-inode-attr-ttl-zero:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+    vfs_meta_inode_attr_ttl_s: 0
+  metadata-cache-fuse-attr-entry-ttl-zero-readdir-off:
+    cache_store: disk
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    vfs_data_writeback: false
+    fuse_attr_cache_timeout_s: 0
+    fuse_entry_cache_timeout_s: 0
+    fuse_enable_readdir_cache: false
 groups:
   writer-reader-baseline-readdir-mutation:
     cases:

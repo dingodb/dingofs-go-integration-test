@@ -68,6 +68,9 @@ func Execute(ctx context.Context, q Request, out, log io.Writer) (int, error) {
 			return 2, errors.New("plan, inputs or environment lock directory changed since regression started")
 		}
 	} else {
+		if err := plan.saveReleaseInputs(db.dir); err != nil {
+			return 2, err
+		}
 		s = State{Version: 1, ID: filepath.Base(db.dir), Directory: plan.lock.Location(), Binary: binary, Fingerprint: plan.Fingerprint(), Started: time.Now().UTC()}
 	}
 	s.Plan = plan

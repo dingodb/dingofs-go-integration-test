@@ -308,7 +308,7 @@ func validateCacheRequests(g groupDocument, d document, pools map[string]cachegr
 					if p.VFSDataWriteback != nil && *p.VFSDataWriteback {
 						allowed := len(g.Cases) == 1
 						for _, id := range g.Cases {
-							selected, ok := cases.Lookup(id)
+							selected, ok := d.draft.Lookup(id)
 							allowed = allowed && ok && selected.Execution.JointMode == "remote-writeback"
 						}
 						if !allowed {
@@ -333,10 +333,20 @@ func validateCacheRequests(g groupDocument, d document, pools map[string]cachegr
 				hint = " (check " + d.Environment.RemoteCache.isolatedPath() + ".ports." + purpose + ")"
 			}
 			if !ok {
-				return nil, fmt.Errorf("cache resource %s: unknown pool %q, requires %d members%s", name, r.Pool, len(r.Members), hint)
+				err := fmt.Errorf("cache resource %s: unknown pool %q, requires %d members%s", name, r.Pool, len(r.Members), hint)
+				// Only catalog pools missing from a shared inventory are capability gaps.
+				// A misspelled custom pool is a configuration error.
+				if hint != "" {
+					return nil, ResourceGap{err}
+				}
+				return nil, err
 			}
 			if len(r.Members) > len(pool.Nodes) {
-				return nil, fmt.Errorf("cache resource %s: insufficient nodes in pool %q, requires %d members, %d available%s", name, r.Pool, len(r.Members), len(pool.Nodes), hint)
+				err := fmt.Errorf("cache resource %s: insufficient nodes in pool %q, requires %d members, %d available%s", name, r.Pool, len(r.Members), len(pool.Nodes), hint)
+				if hint != "" {
+					return nil, ResourceGap{err}
+				}
+				return nil, err
 			}
 			if len(req.DiskLayout.Directories) > 8 {
 				return nil, fmt.Errorf("cache resource %s disk layout supports at most 8 directories", name)

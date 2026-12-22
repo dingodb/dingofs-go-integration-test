@@ -103,9 +103,7 @@ func keys(p plan, moves map[string]string) []TaskChange {
 	for _, t := range p.tasks {
 		var sources []string
 		for _, s := range t.sources {
-			if dest, ok := moves[s.config]; ok {
-				s.config = dest
-			}
+			s, t.group = s.moved(moves, t.group)
 			sources = append(sources, s.config+"#"+s.suite+"@"+s.profile)
 		}
 		out = append(out, TaskChange{
@@ -140,12 +138,13 @@ func compare(before, after plan) Diff {
 	d := Diff{Before: before.counts, After: after.counts, Added: subtract(b, a), Removed: subtract(a, b),
 		MovedConfigs: moves,
 		ScheduleChanged: !slices.EqualFunc(before.schedule, after.schedule, func(a, b schedule) bool {
-			if dest, ok := moves[a.selection.config]; ok {
-				a.selection.config = dest
-			}
+			a.selection, a.batch.GroupID = a.selection.moved(moves, a.batch.GroupID)
 			return a == b
 		}),
-		ExclusionsChanged: !slices.Equal(before.exclusions, after.exclusions)}
+		ExclusionsChanged: !slices.EqualFunc(before.exclusions, after.exclusions, func(a, b exclusion) bool {
+			a.selection, _ = a.selection.moved(moves, "")
+			return a == b
+		})}
 	d.Reordered = len(d.Added) == 0 && len(d.Removed) == 0 && !slices.Equal(a, b)
 	return d
 }

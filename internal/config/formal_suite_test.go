@@ -11,15 +11,15 @@ import (
 
 func migratedSuitePath(path string) string {
 	if strings.Contains(path, "/suites/40-single-client-modes.yaml") {
-		return strings.Replace(path, "/suites/40-single-client-modes.yaml", "/suites/managed/client/cache.yaml", 1)
+		return strings.Replace(path, "/suites/40-single-client-modes.yaml", "/suites/cache/read-path.yaml", 1)
 	}
 	if strings.Contains(path, "/suites/40-strict-cto.yaml") {
-		return strings.Replace(path, "/suites/40-strict-cto.yaml", "/suites/managed/client/consistency.yaml", 1)
+		return strings.Replace(path, "/suites/40-strict-cto.yaml", "/suites/consistency/namespace.yaml", 1)
 	}
 	if strings.Contains(path, "/suites/40-") {
-		return strings.Replace(path, "/suites/40-", "/suites/managed/", 1)
+		return strings.Replace(path, "/suites/40-", "/suites/", 1)
 	}
-	return strings.Replace(path, "/suites/16-tikv.yaml", "/suites/attached/filesystem.yaml", 1)
+	return strings.Replace(path, "/suites/16-tikv.yaml", "/suites/filesystem/existing-mounts.yaml", 1)
 }
 func formalTestEnvironment(path string) string {
 	if !strings.Contains(filepath.ToSlash(path), "/configs/suites/") {
@@ -34,14 +34,26 @@ func loadFormalGroup(path, group string) (environment.Config, error) {
 
 // Historical cross-client selections also included two writeback recovery groups.
 func relocatedCacheGroupPath(path, group string) string {
-	if strings.HasSuffix(path, "/consistency.yaml") && strings.HasPrefix(group, "integration--dual.local-writeback.all-suffixes--") {
-		return filepath.Join(filepath.Dir(path), "recovery.yaml")
+	name, _, _ := strings.Cut(group, "--")
+	if strings.HasSuffix(path, "/consistency/namespace.yaml") {
+		switch name {
+		case "cache-smoke", "cache-consistency", "regression":
+			return filepath.Join(filepath.Dir(path), "visibility.yaml")
+		case "close-to-open", "multi-reader":
+			return filepath.Join(filepath.Dir(path), name+".yaml")
+		}
+	}
+	if strings.HasSuffix(path, "/recovery/writeback.yaml") && name == "fault" {
+		return filepath.Join(filepath.Dir(path), "client-crash.yaml")
+	}
+	if strings.HasSuffix(path, "/consistency/namespace.yaml") && strings.HasPrefix(group, "integration--dual.local-writeback.all-suffixes--") {
+		return filepath.Join(filepath.Dir(path), "..", "recovery", "writeback.yaml")
 	}
 	return path
 }
 
 func loadHistoricalSelection(path, suite string, groups []string) (environment.Config, error) {
-	if !strings.HasSuffix(path, "/consistency.yaml") && !strings.HasSuffix(path, "/recovery.yaml") && !strings.HasSuffix(path, "/attached/filesystem.yaml") {
+	if !strings.HasSuffix(path, "/consistency/namespace.yaml") && !strings.HasSuffix(path, "/recovery/writeback.yaml") && !strings.HasSuffix(path, "/filesystem/existing-mounts.yaml") {
 		return loadFormalSuite(path, suite)
 	}
 	var out environment.Config
@@ -70,11 +82,12 @@ func TestFormalSuitesRequireExplicitEnvironment(t *testing.T) {
 	}
 	// New files join the validation loop without replacing a reviewed suite.
 	for _, name := range []string{
-		"attached/filesystem.yaml", "managed/cluster-specific/16-tikv.yaml",
-		"managed/distributed-cache/capacity.yaml", "managed/distributed-cache/integration.yaml",
-		"managed/distributed-cache/member.yaml", "managed/client/cache.yaml",
-		"managed/client/consistency.yaml", "managed/filesystem/management.yaml",
-		"managed/filesystem/basic-operations.yaml", "managed/client/recovery.yaml",
+		"filesystem/existing-mounts.yaml", "cache/member-lifecycle.yaml",
+		"cache/capacity.yaml", "cache/fill-policy.yaml",
+		"cache/member.yaml", "cache/read-path.yaml",
+		"cache/invalidation.yaml", "cache/layered.yaml",
+		"consistency/namespace.yaml", "management/subdir.yaml",
+		"filesystem/file.yaml", "recovery/writeback.yaml",
 	} {
 		if !slices.Contains(files, filepath.Join("../../configs/suites", name)) {
 			t.Errorf("missing reviewed suite file %s", name)
@@ -95,7 +108,7 @@ func TestFormalSuitesRequireExplicitEnvironment(t *testing.T) {
 func TestFormalSuiteInventoryIgnoresHiddenFiles(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{
-		"attached/latest.yaml", "managed/latest.yaml", "managed/client/latest.yaml", "managed/filesystem/latest.yaml",
+		"attached/latest.yaml", "managed/latest.yaml", "managed/client/latest.yaml", "filesystem/latest.yaml",
 		"managed/.old.yaml", ".archive/old.yaml", "managed/.archive/old.yaml", ".archive/2026-12-14/managed/old.yaml",
 		"managed/client/.hidden.yaml", "managed/client/.archive/old.yaml", "managed/client/extra/ignored.yaml",
 	} {
@@ -108,7 +121,7 @@ func TestFormalSuiteInventoryIgnoresHiddenFiles(t *testing.T) {
 		}
 	}
 	files, err := FormalSuiteFiles(root)
-	want := []string{"attached/latest.yaml", "managed/client/latest.yaml", "managed/filesystem/latest.yaml", "managed/latest.yaml"}
+	want := []string{"attached/latest.yaml", "filesystem/latest.yaml", "managed/client/latest.yaml", "managed/latest.yaml"}
 	for i, name := range want {
 		want[i] = filepath.Join(root, "configs/suites", name)
 	}
@@ -120,11 +133,39 @@ func TestFormalSuiteInventoryIgnoresHiddenFiles(t *testing.T) {
 func TestConsolidatedFileToolsSelections(t *testing.T) {
 	rsync := []string{"metadata.rsync_incremental", "metadata.rsync_small_file_dataset"}
 	tar := []string{"metadata.tar_backup_restore"}
-	cfg, err := loadFormalSuite("../../configs/suites/managed/filesystem/basic-operations.yaml", "tools")
+	cfg, err := loadFormalSuite("../../configs/suites/application/tools.yaml", "tools")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(cfg.Groups) != 1 || !slices.Equal(cfg.Groups[0].Cases, slices.Concat(rsync, tar)) {
 		t.Errorf("unexpected tools selection: %v", cfg.Required)
+	}
+}
+
+func TestClientCacheFormalInventory(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "configs", "suites", "managed", "client")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range []string{"cache.yaml", "cache-refresh.yaml", "cache-layered-read.yaml", "cache-read-path.yaml"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+		files, err := FormalSuiteFiles(root)
+		switch i {
+		case 0:
+			if err != nil || len(files) != 1 || files[0] != filepath.Join(dir, "cache.yaml") {
+				t.Fatal(files, err)
+			}
+		case 1, 2:
+			if err == nil {
+				t.Fatalf("incomplete split accepted: %v", files)
+			}
+		case 3:
+			if err != nil || len(files) != 3 || slices.Contains(files, filepath.Join(dir, "cache.yaml")) {
+				t.Fatal(files, err)
+			}
+		}
 	}
 }

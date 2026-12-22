@@ -14,7 +14,7 @@ import (
 func replayPlan(o Options, r report.Report) []string {
 	// A devtest inventory is projected in memory. An ordinary --failed-from
 	// command would resolve the original installed build instead.
-	if o.Development != nil || o.DevTarget != nil || o.GroupName != "" || o.ResumeTasks != nil || !slices.ContainsFunc(r.Cases, report.CaseResult.NeedsDiagnosis) {
+	if o.Draft != nil || o.Development != nil || o.DevTarget != nil || o.GroupName != "" || o.ResumeTasks != nil || !slices.ContainsFunc(r.Cases, report.CaseResult.NeedsDiagnosis) {
 		return nil
 	}
 	// --case can only reproduce one ID. Never suggest a broader suite.

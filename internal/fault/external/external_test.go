@@ -92,7 +92,7 @@ func TestFaultEnvironment(t *testing.T) {
 		t.Fatalf("dedicated inventory moved recovery state: got %s, want %s", got, want)
 	}
 	c := testClient(t)
-	if _, err := load("../../../configs/environments/40-dingostore.yaml"); err == nil {
+	if _, err := load("../../../configs/environments/40-dingofs-DingoStore.yaml"); err == nil {
 		t.Fatal("accepted ordinary inventory")
 	}
 	if _, err := Preview(t.Context(), inventoryPath, "", "fs.smoke"); err == nil {

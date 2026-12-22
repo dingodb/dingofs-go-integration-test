@@ -2,7 +2,7 @@
 
 **建议第一批迁 9 个旧入口，按 6 个主题实施。第一项做目录树发布，分别从参与修改的客户端和从未访问过旧路径的客户端验证。** 这能直接追查已有的改名后旧路径仍可见问题。同步保留现有 10 秒最终一致性回归。
 
-[逐项清单（CSV，232 行）](cases.csv) · [缓存组合试验套件](../../configs/experiments/client-migration/cache-baseline.yaml) · [当前 Go 用例目录](../generated/case-catalog.md)
+[逐项清单（CSV，232 行）](cases.csv) · [客户端缓存对照套件](../../configs/suites/consistency/visibility.yaml) · [当前 Go 用例目录](../generated/case-catalog.md)
 
 从功能、数据一致性和元数据一致性三个目标规划新用例时，参见[测试场景总体设计](../scenario-design/README.md)。[场景表](../scenario-design/scenarios.csv)的“旧P0来源”列可按本清单的完整 ID 反查。
 
@@ -63,7 +63,7 @@
 
 ## 可以先复用的 10 个配置组合
 
-[试验套件](../../configs/experiments/client-migration/cache-baseline.yaml)只引用已注册的 5 个 Case 和现有客户端参数。用 40 环境执行 `validate` 和严格离线预演，选中 10 项，4 批，预计初始挂载 8 次。按 `scenario_id` 和 Case、Profile 配对分别核对，与 [full](../../configs/runs/full.yaml) 均无重复。这 10 项是 P1 的功能对照，已在 CSV 标注，未计成额外的旧入口。
+[一致性对照套件](../../configs/suites/consistency/visibility.yaml)只引用已注册的 5 个 Case 和现有客户端参数。用 40 环境执行 `validate` 和严格离线预演，选中 10 项，4 批，预计初始挂载 8 次。按 `scenario_id` 和 Case、Profile 配对分别核对，与 [full](../../configs/runs/full.yaml) 均无重复。这 10 项是 P1 的功能对照，已在 CSV 标注，未计成额外的旧入口。
 
 | 双端配置 | 复用的检查 | 仍需补的差异 |
 |---|---|---|
@@ -78,8 +78,8 @@
 
 ```bash
 runner=./bin/dingofs-test-runner
-config=configs/experiments/client-migration/cache-baseline.yaml
-env_file=configs/environments/40-dingostore.yaml
+config=configs/suites/consistency/visibility.yaml
+env_file=configs/environments/40-dingofs-DingoStore.yaml
 "$runner" validate --config "$config" --environment "$env_file"
 "$runner" plan --dry-run --strict-coverage --config "$config" \
   --environment "$env_file" --suite cache-baseline
@@ -89,13 +89,13 @@ env_file=configs/environments/40-dingostore.yaml
 
 | 工作分组 | 旧入口 | 实施顺序与接入位置 |
 |---|---:|---|
-| 单端缓存与写入策略 | 8 | 先在 [client/cache](../../configs/suites/managed/client/cache.yaml) 复用直接读和本地命中证据，覆盖追加、覆盖、截断、改名后同名重建、删除重建。再做过期回源与重新命中、透写重挂、后缀选择 |
-| 双端失效与冷热首读 | 26 | 用上面的配置做对照。复用[一致性套件](../../configs/suites/managed/client/consistency.yaml)的角色配置，先补单步与无等待重建，再做同一路径四阶段变更、三端冷热首次读取与重挂 |
+| 单端缓存与写入策略 | 8 | 先在 [单端缓存读路径](../../configs/suites/cache/read-path.yaml) 复用直接读和本地命中证据，覆盖追加、覆盖、截断、改名后同名重建、删除重建。再做过期回源与重新命中、透写重挂、后缀选择 |
+| 双端失效与冷热首读 | 26 | 用上面的配置做对照。复用[一致性套件](../../configs/suites/consistency/namespace.yaml)的角色配置，先补单步与无等待重建，再做同一路径四阶段变更、三端冷热首次读取与重挂 |
 | 句柄与写入顺序 | 10 | 先补改名后旧 FD 继续写、同步并从对端核验。再做 B 创建、A 截断重写、B 重新追加，以及写中读采样和原地覆盖后 fsync。当前[交接实现](../../internal/cases/definitions/data/two_writer_truncate_append.yaml)由接手端同时重写和追加 |
 | 目录竞争与枚举 | 13 | 先把两个同名创建入口合成排他创建和 mkdir 竞争，每类恰有一个成功，其他返回 EEXIST。再扩展同目标改名、删除重建、分页扫描，分别核对并发窗口和稳定清单 |
 | 并发历史与串行状态机 | 5 | 在重叠写试点后扩展到单文件、双路径和写回变体。[写回截断读](../../../auto/dingofs-integration-test/testcases/client_test_cases/dfs_scenarios/consistency/history/dfs_writeback_pwrite_truncate_read_history.yaml)按同步关闭后重新打开的结果判定。另用固定种子生成 80 步串行操作，验证顺序行为 |
 | 权限与映射回归 | 4 | 先做真实非特权读端允许→拒绝→恢复，补 0600、0640 文件和 0700 目录。核实 UID、GID、组和映射能力，保留原 0640、0700 缺陷回归 |
-| 属性与对象身份 | 11 | 在[基本操作套件](../../configs/suites/managed/filesystem/basic-operations.yaml)补身份变化前后的 mode、时间、xattr、摘要、链接关系。同一轮验证同一对象，覆盖重建及改名覆盖时的旧属性残留 |
+| 属性与对象身份 | 11 | 在[基本操作套件](../../configs/suites/filesystem/file.yaml)补身份变化前后的 mode、时间、xattr、摘要、链接关系。同一轮验证同一对象，覆盖重建及改名覆盖时的旧属性残留 |
 | 路径与 POSIX | 6 | NAME_MAX、PATH_MAX、Unicode 原始字节与重挂。扩展 Helper 测 O_DIRECT 与缓冲双向读写、fallocate 打洞和共享映射 msync |
 
 **后缀写回需要先确认目标版本语义。** [旧 WRITE-003](../../../auto/dingofs-integration-test/testcases/client_test_cases/verify_client/write_mode/write_back_suffix.yaml)设全局写回为 false，后缀为 `.txt:.yaml`，实际只写 `.dat`、`.txt`，未要求匹配文件的本地 stage 增长。[当前加载器](../../internal/config/load.go#L498)拒绝这组参数，临时配置验证返回 2。保留原参数作为兼容性问题。待明确开关优先级，再对匹配与不匹配文件分别验证真实路径和冷读数据，不能把开关改成 true 就算替代。
@@ -113,7 +113,7 @@ env_file=configs/environments/40-dingostore.yaml
 
 ## 哪些不再逐文件迁移
 
-- **复用 38 个。** 百层路径、5000 项分页、稀疏文件、不重叠写、基础 close-to-open、单端缓存模式、rsync 与 tar 都有可用入口。同步前后崩溃复用 [recovery](../../configs/suites/managed/client/recovery.yaml)，未同步写只观察。复用不代表旧配置或所有检查已等价，CSV 记录了需要复核的差异。
+- **复用 38 个。** 百层路径、5000 项分页、稀疏文件、不重叠写、基础 close-to-open、单端缓存模式、rsync 与 tar 都有可用入口。同步前后崩溃复用 [recovery](../../configs/suites/recovery/writeback.yaml)，未同步写只观察。复用不代表旧配置或所有检查已等价，CSV 记录了需要复核的差异。
 - **41 个留专项。** 22 个 fio 参数负载、10 个压力或工具工作流、9 个客户端专项。Go 的 [I/O 尺寸矩阵](../../internal/cases/definitions/io/block_size_integrity_matrix.yaml)改变文件长度，fio 的 `bs` 控制请求大小，两者分开保留。QoS、LRU、2random、多盘失效、basic/args 启动、同挂载点平滑升级继续使用对应环境。若版本涉及升级或淘汰策略，发布时直接要求该专项的结果。
 - **13 个不单迁。** 4 个重复冒烟，4 个命令组合，3 个数据集包装，1 个共用并发变更步骤的参数变体，1 个要求同身份校验失败的反例。最后一项转为校验器自测。保留原始文件，不影响旧入口执行。
 

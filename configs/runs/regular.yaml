@@ -2,17 +2,17 @@
 # 需要三个受控客户端、tar 工具和已有的 shared 缓存组。配置路径相对于本文件。
 version: 1
 selections:
-  - config: ../suites/managed/client/cache.yaml
+  - config: ../suites/cache/read-path.yaml
+    suite: cache-read-path
+  - config: ../suites/consistency/namespace.yaml
     suite: integration
-  - config: ../suites/managed/client/consistency.yaml
-    suite: integration
-  - config: ../suites/managed/client/consistency.yaml
+  - config: ../suites/consistency/visibility.yaml
     suite: cache-smoke
-  - config: ../suites/managed/client/consistency.yaml
+  - config: ../suites/consistency/multi-reader.yaml
     suite: multi-reader
-  - config: ../suites/managed/filesystem/basic-operations.yaml
+  - config: ../suites/filesystem/file.yaml
     suite: regression
-  - config: ../suites/managed/client/consistency.yaml
+  - config: ../suites/consistency/visibility.yaml
     suite: regression
 run:
   type: integration

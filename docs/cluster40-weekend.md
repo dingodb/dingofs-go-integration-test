@@ -118,9 +118,9 @@ python3 -u tools/cluster40_fast.py "$out" --runner results/cluster40-runner \
 单独复现改名删除竞争可在保留本次快照的机器上运行以下命令。该命令会新建挂载并执行用例。
 
 ```bash
-export DINGOFS_CREDENTIALS_DIR="$PWD/configs/environments/credentials/cluster40"
+export DINGOFS_CREDENTIALS_DIR="$PWD/configs/environments/credentials/40-dingofs"
 cd results/integrated
-./runner run --config configs/suites/managed/filesystem/basic-operations.yaml \
+./runner run --config configs/suites/filesystem/file.yaml \
   --suite namespace-races --case meta.rename_unlink_race \
   --environment configs/environments/ordinary.yaml --keep-report
 ```

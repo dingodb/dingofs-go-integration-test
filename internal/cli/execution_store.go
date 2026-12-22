@@ -118,7 +118,11 @@ func targetID(name string) string {
 func knownTargets() map[string]string {
 	targets := map[string]string{}
 	files, _ := filepath.Glob(devEnvironmentDir + "/*.yaml")
-	for _, p := range files {
+	managed, _ := filepath.Glob(devEnvironmentDir + "/managed/*.yaml")
+	for _, p := range append(files, managed...) {
+		if filepath.Base(p) == config.StorageFilename {
+			continue
+		}
 		name := envStem(p)
 		if targetName.MatchString(name) {
 			targets[targetID(name)] = name
@@ -314,7 +318,7 @@ func writeExecutionIndex() error {
 			continue
 		}
 		for _, t := range r.Targets {
-			key := names[t]
+			key := names[canonicalTargetID(t)]
 			if key == "" {
 				key = t
 			}

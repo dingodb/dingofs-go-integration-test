@@ -1,0 +1,17 @@
+# 仅在截断后的重写阶段连续采样，其余操作按约定时点核验。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
+
+suites:
+  continuous:
+    description: 截断、重写与追加的跨端可见性
+    matrix:
+      - profiles: [dual.no-cache.stage-off]
+        cases: [data.truncate_append_continuous_visibility]
+run:
+  timeout: 180m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

@@ -6,8 +6,8 @@
 
 | 环境 | 开发 MDS | 集成 MDS | 集成已有缓存组 |
 | --- | --- | --- | --- |
-| [16 TiKV](../configs/environments/16-tikv.yaml) | 10.220.32.16:6910 | 10.220.32.16:6910 | 未登记 |
-| [40 DingoStore](../configs/environments/40-dingostore.yaml) | 10.220.32.16:6910 | 10.220.32.42:26900 | client-gn-auto |
+| [16-TiKV](../configs/environments/16-TiKV.yaml) | 10.220.32.16:6910 | 10.220.32.16:6910 | 未登记 |
+| [40-dingofs-DingoStore](../configs/environments/40-dingofs-DingoStore.yaml) | 10.220.32.16:6910 | 10.220.32.42:26900 | client-gn-auto |
 
 开发自测在 `dev.mds` 填写单个地址。按地址选择管理工具、建卷存储和协调身份，另建临时卷。开发缓存只有显式提交缓存二进制并选择联合测试时才启用，随开发 MDS 注册和回收。集成测试的 `integration.remote_cache.borrowed` 和 `integration.remote_cache.isolated` 使用 `integration.mds`。已有挂载的实际缓存状态需另行核实。
 
@@ -83,7 +83,7 @@ environment:
       health_timeout: 60s
 ```
 
-在 [Attached 套件](../configs/suites/attached/filesystem.yaml)中，`client2` 使用 node17 的已有挂载。在 [Managed 套件](../configs/suites/managed/cluster-specific/16-tikv.yaml)中，`client_placement: same-host` 让 1～3 个角色都在 node16 动态创建，各自分配端口和目录。更换 node17 的挂载点只需修改 `attached.clients.client2.mount`。
+在 [Attached 套件](../configs/suites/filesystem/existing-mounts.yaml)中，`client2` 使用 node17 的已有挂载。在 [Managed 套件](../configs/runs/16-tikv-regression.yaml)中，`client_placement: same-host` 让 1～3 个角色都在 node16 动态创建，各自分配端口和目录。更换 node17 的挂载点只需修改 `attached.clients.client2.mount`。
 
 40 集群只声明 `managed`，省略 `attached`。普通客户端按 node40、node41、node42 的顺序分配。同机套件使用列表首台，Worker 使用路由选定的节点。[40 全量清单](../configs/runs/full.yaml)继续按需借用共享组或使用专用池。
 
@@ -159,8 +159,8 @@ Managed   three-clients  client1、client2、client3 → node16    独立端口�
 
 | 集群 | 运行清单与选中项 |
 |---|---|
-| 16 TiKV | 串行 90 项。Attached 58 项，Managed 套件 32 项，其中 24 项需要动态客户端，8 项仅测缓存 |
-| 40 DingoStore | 全量 274、发布 259、日常 75、冒烟 14、缓存一致性 40、缓存观察 3、进程故障 7、容量 2、诊断 8 |
+| 16-TiKV | 串行 90 项。Attached 58 项，Managed 套件 32 项，其中 24 项需要动态客户端，8 项仅测缓存 |
+| 40-dingofs-DingoStore | 全量 274、发布 259、日常 75、冒烟 14、缓存一致性 40、缓存观察 3、进程故障 7、容量 2、诊断 8 |
 
 [配置回归测试](../internal/config/inventory_v3_test.go)覆盖单模式、双模式、纯缓存、缺少资源、跨模式目录冲突、端口耗尽、版本混用及旧版兼容。[专用池测试](../internal/config/inventory_pools_test.go)对照两种写法，检查节点顺序、换盘、跨主机覆盖和 Worker 投影。[命令行测试](../internal/cli/inventory_test.go)覆盖模板生成、覆盖保护、角色顺序和凭据路径脱敏。
 

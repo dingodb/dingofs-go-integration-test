@@ -1,0 +1,21 @@
+# 删除后定位唯一的回收站条目，恢复并核对文件内容。
+# 需要 --allow-filesystem-control。
+version: 4
+name: integration
+description: 回收站删除与恢复完整性
+
+client_placement: same-host
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+
+matrix:
+  - profiles: [trash-control]
+    cases:
+      - trash.delete_restore_integrity
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

@@ -7,6 +7,6 @@ routes:
       clients: [client1, client2]
       borrowed_bindings: [shared]
 selections:
-  - config: ../suites/managed/client/recovery.yaml
+  - config: ../suites/recovery/crash-diagnostics.yaml
     suites: [diagnostics]
     route: local-clients

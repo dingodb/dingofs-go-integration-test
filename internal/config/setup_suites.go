@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"dingofs-test/internal/cases"
@@ -16,11 +17,13 @@ import (
 // Save named coverage before incompatible pairs are removed. Profiles in an
 // "all" sweep are exploratory unless explicitly listed in required_profiles.
 type setupOrigin struct {
-	name     string
-	suite    string
-	matrix   environment.ProfileSource
-	limits   suiteLimits
-	required map[string][]string // case ID -> required profiles
+	name        string
+	suite       string
+	description string
+	subset      bool
+	matrix      []environment.ProfileSource
+	limits      suiteLimits
+	required    map[string][]string // case ID -> required profiles
 }
 
 func (o setupOrigin) requires(id string) bool {
@@ -33,6 +36,10 @@ func expandSetupSuites(root *yaml.Node, source string) (map[string]setupOrigin, 
 	if version == nil || version.Value != "4" || version.ShortTag() != "!!int" {
 		return nil, nil
 	}
+	singleDescription, err := lowerSingleSuite(root)
+	if err != nil {
+		return nil, err
+	}
 	rootSetups, suites := mappingValue(root, "environment_profiles"), mappingValue(root, "suites")
 	if rootSetups == nil || rootSetups.Kind != yaml.MappingNode || len(rootSetups.Content) == 0 || suites == nil || suites.Kind != yaml.MappingNode || len(suites.Content) == 0 {
 		return nil, fmt.Errorf("version 4 requires nonempty environment_profiles and suites mappings")
@@ -42,7 +49,7 @@ func expandSetupSuites(root *yaml.Node, source string) (map[string]setupOrigin, 
 		return nil, err
 	}
 	if mappingValue(root, "groups") != nil || mappingValue(root, "case_sets") != nil {
-		return nil, fmt.Errorf("version 4 suites use coverage_rules or legacy case selection; groups and case_sets are not accepted")
+		return nil, fmt.Errorf("version 4 suites use matrix, case_profiles or legacy case selection; groups and case_sets are not accepted")
 	}
 	groups := &yaml.Node{Kind: yaml.MappingNode}
 	root.Content = append(root.Content, stringNode("groups"), groups)
@@ -51,39 +58,64 @@ func expandSetupSuites(root *yaml.Node, source string) (map[string]setupOrigin, 
 	// matrix and must see the same contents and source digest.
 	type matrixScope struct {
 		setups, defaultProfile *yaml.Node
-		source                 environment.ProfileSource
+		source                 []environment.ProfileSource
 	}
 	matrices := map[string]matrixScope{}
 
 	for i := 0; i < len(suites.Content); i += 2 {
 		name, suite := suites.Content[i].Value, suites.Content[i+1]
 
+		description := singleDescription
+		if desc := mappingValue(suite, "description"); desc != nil {
+			if desc.ShortTag() != "!!str" || strings.TrimSpace(desc.Value) == "" {
+				return nil, fmt.Errorf("suite %q: description must be a nonempty string", name)
+			}
+			description = strings.TrimSpace(desc.Value)
+		}
+		var subset bool
+		if flag := mappingValue(suite, "subset"); flag != nil {
+			if flag.ShortTag() != "!!bool" || flag.Decode(&subset) != nil {
+				return nil, fmt.Errorf("suite %q: subset must be a boolean", name)
+			}
+		}
+
 		// A suite may use a different shared matrix. Its "all" and "default"
 		// are local to that matrix, including when profile names overlap.
 		matrix := matrixScope{setups: rootSetups, defaultProfile: rootDefault}
-		if ref := mappingValue(suite, "environment_profiles_file"); ref != nil {
-			if ref.ShortTag() != "!!str" {
-				return nil, fmt.Errorf("suite %q: environment_profiles_file requires a path", name)
-			}
-			cached, ok := matrices[ref.Value]
+		refs, err := topologyRefs(suite)
+		if err != nil {
+			return nil, fmt.Errorf("suite %q: %w", name, err)
+		}
+		if len(refs) > 0 {
+			key := strings.Join(refs, "\x00")
+			cached, ok := matrices[key]
 			if !ok {
-				scope := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
-					stringNode("version"), version, stringNode("environment_profiles_file"), ref,
-				}}
-				cached.source, err = expandClientConfigFile(scope, source)
+				cached.setups, cached.defaultProfile, cached.source, err = loadTopologies(refs, source)
+				if err == nil {
+					_, err = validateMatrix(&yaml.Node{Kind: yaml.MappingNode}, cached.setups)
+				}
 				if err != nil {
 					return nil, fmt.Errorf("suite %q: %w", name, err)
 				}
-				cached.setups = mappingValue(scope, "environment_profiles")
-				cached.defaultProfile, err = validateMatrix(scope, cached.setups)
-				if err != nil {
-					return nil, fmt.Errorf("suite %q: %w", name, err)
-				}
-				matrices[ref.Value] = cached
+				matrices[key] = cached
 			}
 			matrix = cached
 		}
 		setups, defaultProfile := matrix.setups, matrix.defaultProfile
+		if scope := mappingValue(suite, "profile_scope"); scope != nil {
+			names, err := profileNames(scope, setups)
+			if err != nil {
+				return nil, fmt.Errorf("suite %q profile_scope: %w", name, err)
+			}
+			scoped := &yaml.Node{Kind: yaml.MappingNode}
+			for _, n := range names {
+				scoped.Content = append(scoped.Content, stringNode(n), mappingValue(setups, n))
+			}
+			setups = scoped
+			if defaultProfile != nil && mappingValue(setups, defaultProfile.Value) == nil {
+				defaultProfile = nil
+			}
+		}
 		limits, err := parseSuiteLimits(mappingValue(suite, "run"))
 		if err != nil {
 			return nil, fmt.Errorf("suite %q: %w", name, err)
@@ -106,7 +138,7 @@ func expandSetupSuites(root *yaml.Node, source string) (map[string]setupOrigin, 
 				}
 				fields := append([]*yaml.Node(nil), resource.Content...)
 				group := &yaml.Node{Kind: yaml.MappingNode, Content: append(fields, stringNode("cases"), session.cases)}
-				origins[session.id] = setupOrigin{name: setup, suite: name, matrix: matrix.source, limits: limits, required: plan.required}
+				origins[session.id] = setupOrigin{name: setup, suite: name, description: description, subset: subset, matrix: matrix.source, limits: limits, required: plan.required}
 				groups.Content = append(groups.Content, stringNode(session.id), group)
 				selected.Content = append(selected.Content, stringNode(session.id))
 			}

@@ -1,0 +1,25 @@
+# 同机双端核对根挂载与子目录挂载下的路径和内容。
+version: 4
+name: integration
+description: 子目录映射、改名边界与重挂后可见性
+
+client_placement: same-host
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/subdir.yaml
+
+matrix:
+  - profiles: [subdir-scope]
+    cases:
+      - mount_subdir.bidirectional_visibility
+      - mount_subdir.remount_persistence
+  - profiles: [subdir-nested]
+    cases:
+      - mount_subdir.nested_mapping
+      - mount_subdir.rename_boundary_visibility
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

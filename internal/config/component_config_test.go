@@ -10,7 +10,7 @@ import (
 
 func TestCluster40ManagedBaseConfig(t *testing.T) {
 	dir := filepath.Join("..", "..", "configs", "environments")
-	doc, _, err := readEnvironment(filepath.Join(dir, "40-dingostore.yaml"))
+	doc, _, err := readEnvironment(filepath.Join(dir, "40-dingofs-DingoStore.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestCacheEndpointOverridesValidation(t *testing.T) {
 }
 
 func TestBuiltinInventoryLayers(t *testing.T) {
-	data, err := os.ReadFile("../../configs/environments/40-dingostore.yaml")
+	data, err := os.ReadFile("../../configs/environments/40-dingofs-DingoStore.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +304,7 @@ func TestComponentPathsAndOverrides(t *testing.T) {
 			t.Fatal(p)
 		}
 	}
-	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/filesystem/management.yaml", "", "integration", path)
+	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/management/subdir.yaml", "", "integration", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,10 +363,7 @@ func TestComponentProfilePreview(t *testing.T) {
 	if p["cache_store"].Value != "none" || p["cache_store"].Source != "profile.no-cache" || p["cache_size_mb"].Value != "102400" || p["cache_size_mb"].Source != "templates/client.conf" {
 		t.Fatal(p)
 	}
-	data, err := os.ReadFile(shared40)
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := expandedFixture(t, shared40)
 	if _, _, err = decodeEnvironment(strings.NewReader(strings.Replace(string(data), "version: 4", "version: 5", 1)), shared40); err != nil {
 		t.Fatal(err)
 	}

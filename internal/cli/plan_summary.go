@@ -6,7 +6,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"text/tabwriter"
 
+	"dingofs-test/internal/matrixrun"
 	"dingofs-test/internal/runner"
 )
 
@@ -16,13 +18,38 @@ func dryRunTotals(s *runner.DryRunSummary) string {
 }
 
 func planSummary(p runner.PlanReport) string {
+	return planSummaryWithCoverage(p, nil)
+}
+
+func planSummaryWithCoverage(p runner.PlanReport, coverage *matrixrun.Coverage) string {
 	if p.DryRun == nil {
 		return "无法生成离线计划，请检查配置。\n"
 	}
 	var out strings.Builder
+	out.WriteString(matrixRunSummary(coverage))
+	if e := p.Preparation; e != nil && e.Spec.Server != nil {
+		d := e.Spec.Server
+		fmt.Fprintf(&out, "服务端准备 · %s · %s / %s · %s · %s · %s · %s（离线未探测）\n", e.Policy, d.ClusterID, d.Managed, d.User, d.Topology, strings.Join(d.Endpoints, ","), e.Spec.Components[0].TargetVersion)
+	}
+	if p.SuiteDescription != "" {
+		fmt.Fprintf(&out, "套件 · %s  %s\n", p.SuiteName, p.SuiteDescription)
+	}
 	fmt.Fprintf(&out, "离线计划 · %s\n并发上限 · 同时 %d 个批次，每批 %d 个用例。资源冲突时等待。挂载估算不含用例中的重挂载。\n",
 		dryRunTotals(p.DryRun), p.GroupJobs, p.Jobs)
 
+	if coverage != nil && coverage.Baseline != "none" {
+		cells := make([]runner.PlanItem, 0, len(coverage.Targets))
+		for _, row := range coverage.Targets {
+			mark := "+"
+			if row.Covered {
+				mark = "B"
+			}
+			cells = append(cells, runner.PlanItem{CaseID: row.Case, EnvironmentProfile: row.Profile, Applicability: mark})
+		}
+		writeMatrix(&out, cells, "B 基线已有  + 本次补测  - 不在目标中")
+	} else if p.SuiteName != "" {
+		writeSuiteMatrix(&out, p.Items)
+	}
 	if p.MountPair != nil {
 		fmt.Fprintln(&out, p.MountPair.Summary())
 	}
@@ -146,4 +173,67 @@ func isolationLabel(reason string) string {
 		return "当前版本尚未通过并发评审"
 	}
 	return reason
+}
+
+// Use the actual offline selection, including skips, rather than expanding
+// YAML a second time. Profile numbers follow their first appearance in the plan.
+func writeSuiteMatrix(out *strings.Builder, items []runner.PlanItem) {
+	writeMatrix(out, items, "+ 待探测  - 未选中  SKIP 不适用  BLOCKED 阻塞")
+}
+
+func writeMatrix(out *strings.Builder, items []runner.PlanItem, legend string) {
+	var ids, profiles []string
+	cells := make(map[string]map[string]string)
+	for _, item := range items {
+		if item.EnvironmentProfile == "" {
+			return // Older groups have no profile identity.
+		}
+		if cells[item.CaseID] == nil {
+			ids = append(ids, item.CaseID)
+			cells[item.CaseID] = make(map[string]string)
+		}
+		if !slices.Contains(profiles, item.EnvironmentProfile) {
+			profiles = append(profiles, item.EnvironmentProfile)
+		}
+		cells[item.CaseID][item.EnvironmentProfile] = item.Applicability
+	}
+	if len(ids) == 0 {
+		return
+	}
+	fmt.Fprintf(out, "\n用例 × 配置（离线预览）  %s\n", legend)
+	for i, profile := range profiles {
+		fmt.Fprintf(out, "  P%02d  %s\n", i+1, profile)
+	}
+	table := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	fmt.Fprint(table, "  Case")
+	for i := range profiles {
+		fmt.Fprintf(table, "\tP%02d", i+1)
+	}
+	fmt.Fprintln(table)
+	for _, id := range ids {
+		fmt.Fprint(table, "  ", id)
+		for _, profile := range profiles {
+			status := cells[id][profile]
+			switch status {
+			case "PENDING_PROBE":
+				status = "+"
+			case "":
+				status = "-"
+			}
+			fmt.Fprint(table, "\t", status)
+		}
+		fmt.Fprintln(table)
+	}
+	table.Flush()
+	fmt.Fprintln(out)
+}
+
+func matrixRunSummary(c *matrixrun.Coverage) string {
+	if c == nil {
+		return ""
+	}
+	if c.Baseline == "none" {
+		return fmt.Sprintf("无基线，选中 %d 个目标场景\n", len(c.Targets))
+	}
+	return fmt.Sprintf("目标 %d 个场景，基线 %s 已覆盖 %d 个，仅补测 %d 个（不执行基线）\n", len(c.Targets), filepath.Base(c.Baseline), c.Covered, len(c.Targets)-c.Covered)
 }

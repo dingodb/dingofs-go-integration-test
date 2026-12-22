@@ -69,6 +69,47 @@ def exclusion(batch, tasks):
     return ""
 
 
+def coverage(suite, plan):
+    """Compare selected scenario IDs, keeping every source in the v3 plan."""
+    name = suite["suite_name"]
+    summary = suite["dry_run"]
+    env = suite["resource_preview"]["environment_id"]
+    if not env or env != plan["environment_id"]:
+        raise ValueError("Suite 与 Run 需要同一环境 ID")
+    if (not name or suite.get("Errors") or summary["unmet_required_selections"]
+            or len(suite["Items"]) != summary["candidate_tasks"]):
+        raise ValueError("需要成功且完整的单 Suite 离线计划")
+
+    available = {}
+    for _, batch, tasks in sessions(plan):
+        for task in tasks:
+            row = available.setdefault(task["scenario_id"], {
+                "case": task["case"], "disposition": task["disposition"], "sources": []})
+            row["sources"].append(f"{batch['config']}#{batch['suite']}")
+    selected, skipped = {}, 0
+    for item in suite["Items"]:
+        if item["suite"] != name:
+            raise ValueError("请用 --config 选择单个 Suite")
+        if item["Applicability"] == "SKIP":
+            skipped += 1
+            continue
+        sid = item["scenario_id"]
+        if item["Applicability"] != "PENDING_PROBE" or not sid or sid in selected:
+            raise ValueError("Suite 存在阻塞、缺失或重复的场景 ID")
+        match = available.get(sid)
+        if match and match["case"] != item["CaseID"]:
+            raise ValueError("同一场景 ID 对应不同用例")
+        selected[sid] = {"scenario_id": sid, "case": item["CaseID"], "profile": item["environment_profile"],
+                         "disposition": match["disposition"] if match else "absent",
+                         "sources": match["sources"] if match else []}
+    if (not selected or len(selected) != summary["selected_tasks"]
+            or len(selected) != summary["unique_scenarios"] or skipped != summary["inapplicable_tasks"]):
+        raise ValueError("Suite 场景明细与汇总不符")
+    counts = Counter(row["disposition"] for row in selected.values())
+    return {"suite": name, "environment_id": env, "selected": len(selected), "skipped": skipped,
+            "counts": dict(counts), "scenarios": list(selected.values())}
+
+
 def duplicates(plan):
     """Only identical complete sessions qualify for manual review."""
     known, repeats = set(), set()
@@ -197,6 +238,15 @@ def distribution(counts):
 
 
 def display(kind, data):
+    if kind == "coverage":
+        counts = data["counts"]
+        print(f"{data['suite']} · {data['environment_id']} · 入选 {data['selected']} · 不适用 {data['skipped']}")
+        labels = {"required": "必测", "observation": "观察", "unsupported": "能力缺口", "absent": "未纳入"}
+        print(" · ".join(f"{label} {counts.get(key, 0)}" for key, label in labels.items()))
+        for row in data["scenarios"]:
+            print(f"  {labels[row['disposition']]}  {row['case']}  {row['profile']}")
+        return
+
     if kind == "duplicates":
         print(f"{data['tasks']} 条来源 · {data['scenarios']} 个场景 · "
               f"{data['repeated_scenarios']} 个多来源场景 · {data['extra_sources']} 条额外来源")
@@ -223,15 +273,22 @@ def display(kind, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=["duplicates", "trend"])
+    parser.add_argument("kind", choices=["coverage", "duplicates", "trend"], help="coverage 接受单 Suite 和 v3 Run 两份离线计划，按此顺序传入")
     parser.add_argument("files", nargs="+", type=Path)
     parser.add_argument("--json", action="store_true", help="write machine-readable analysis to stdout")
     args = parser.parse_args()
+    if args.kind == "coverage" and len(args.files) != 2:
+        parser.error("coverage 需要单 Suite 和 v3 Run 两份离线计划")
     if args.kind == "duplicates" and len(args.files) != 1:
         parser.error("duplicates 只接受一个 v3 计划")
     try:
         inputs = (json.loads(path.read_text(encoding="utf-8")) for path in args.files)
-        data = duplicates(next(inputs)) if args.kind == "duplicates" else trend(inputs)
+        if args.kind == "coverage":
+            data = coverage(*inputs)
+        elif args.kind == "duplicates":
+            data = duplicates(next(inputs))
+        else:
+            data = trend(inputs)
         if args.json:
             print(json.dumps(data, ensure_ascii=False, indent=2))
         else:

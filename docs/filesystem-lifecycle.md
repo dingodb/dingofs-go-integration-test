@@ -2,7 +2,7 @@
 
 客户端模式决定谁负责挂载，文件系统策略决定谁负责创建和回收文件系统。有客户端的 Managed 组用 `existing` 借用已有文件系统，或用 `create` 为每组创建测试文件系统。Attached 直接使用已有挂载，纯缓存组也无需客户端文件系统生命周期策略。
 
-已有文件系统示例见 [local-managed.yaml](../examples/local-managed.yaml)：
+使用已有文件系统时，在环境清单中填写下列字段。
 
 ```yaml
 environment:
@@ -21,7 +21,7 @@ environment:
 
 新建文件系统可选填 `filesystem.enable_uid_gid_map`。省略时保留 dingo 自身默认值，显式布尔值传给 `--enable-uidgid-map=true|false`，请求值写入本组建卷记录。已有卷拒绝该选项。[跨账号权限验证](scenario-design/metadata-p0.md)需核对读端看到的文件属主。
 
-[16 TiKV](../configs/environments/16-tikv.yaml) 和 [40 DingoStore](../configs/environments/40-dingostore.yaml) 通过 `environment.integration.storage: minio` 共用 [storage.yaml](../configs/environments/storage.yaml) 的 `minio.s3`。16 默认借用 `dingofs-devtest16-minio`，40 默认借用 `dingofs-main-auto`。修改 `minio.s3` 只影响后续建卷，已有文件系统的存储地址由 MDS 中的卷信息决定。v4 环境动态建卷时，保留 `integration.storage`，将 `integration.filesystem` 改为 `{mode: create, name_prefix: go-auto-minio}`。私有副本需要同目录的 `storage.yaml`，也可改用原有的 `integration.minio` 内联配置，两者互斥。以下为兼容的 v3 内联示例。
+[16-TiKV](../configs/environments/16-TiKV.yaml) 和 [40-dingofs-DingoStore](../configs/environments/40-dingofs-DingoStore.yaml) 通过 `environment.integration.storage: minio` 共用 [storage.yaml](../configs/environments/storage.yaml) 的 `minio.s3`。16 默认借用 `dingofs-devtest16-minio`，40 默认借用 `dingofs-main-auto`。修改 `minio.s3` 只影响后续建卷，已有文件系统的存储地址由 MDS 中的卷信息决定。v4 环境动态建卷时，保留 `integration.storage`，将 `integration.filesystem` 改为 `{mode: create, name_prefix: go-auto-minio}`。私有副本需要同目录的 `storage.yaml`，也可改用原有的 `integration.minio` 内联配置，两者互斥。以下为兼容的 v3 内联示例。
 
 ```yaml
 environment:
@@ -35,7 +35,7 @@ environment:
       credentials_file: minio.yaml
 ```
 
-`credentials_file` 可用绝对路径，相对路径以环境清单所在目录为准。公共清单使用 `/run/secrets/minio.yaml`，可通过 `DINGOFS_CREDENTIALS_DIR` 指定凭据目录。文件应由运行 Runner 的用户持有，权限设为 `0600`。文件内容只有两个顶层字段。
+`credentials_file` 可用绝对路径，相对路径以环境清单所在目录为准。公共清单的默认建卷凭据按[集群凭据查找顺序](../configs/environments/README.md)读取，支持 `DINGOFS_CREDENTIALS_DIR`、用户配置目录和 `/run/secrets/minio.yaml`。文件应由运行 Runner 的用户持有，权限设为 `0600`。文件内容只有两个顶层字段。
 
 ```yaml
 s3_ak: '<MinIO Access Key>'
@@ -48,10 +48,10 @@ Managed 组使用 `create` 时读取上述凭据。若已提供 `filesystem.s3`�
 
 ## 直接指定 S3 配置
 
-CI 动态创建示例见 [ci-managed-filesystem.yaml](../examples/ci-managed-filesystem.yaml)。默认 `smoke` 运行两个用例。要单独验证无缓存客户端的创建、读写和清理流程，可先离线查看计划。
+[40 环境](../configs/environments/40-dingofs-DingoStore.yaml)提供动态建卷配置。要单独验证无缓存客户端的创建、读写和清理流程，可先离线查看计划。
 
 ```bash
-./bin/dingofs-test-runner plan --dry-run --config examples/ci-managed-filesystem.yaml --suite integration --environment-profile no-cache
+./bin/dingofs-test-runner plan --dry-run --environment configs/environments/40-dingofs-DingoStore.yaml --case fs.smoke --profile single.no-cache.stage-off
 ```
 
 实际执行前将示例复制到私有目录，替换站点信息与以下占位凭据。
@@ -88,7 +88,7 @@ CI 动态创建示例见 [ci-managed-filesystem.yaml](../examples/ci-managed-fil
 
 ## Attached：自动识别已有挂载
 
-Attached 不需要 `filesystem`、`mds` 或 S3 配置。最小示例见 [local-attached.yaml](../examples/local-attached.yaml)。框架从实际挂载读取身份，配置文件中的 attached 组要求 `fuse.dingofs` 类型与非空的 `DingoFS:<名称>` Source。切换实际环境时更新挂载路径、远程访问参数以及对应的[环境锁](environment-lock.md)。
+Attached 不需要 `filesystem`、`mds` 或 S3 配置。最小示例见 [已有挂载配置](environment-yaml-configuration.md)。框架从实际挂载读取身份，配置文件中的 attached 组要求 `fuse.dingofs` 类型与非空的 `DingoFS:<名称>` Source。切换实际环境时更新挂载路径、远程访问参数以及对应的[环境锁](environment-lock.md)。
 
 需要限定测试目标时，在 group 中配置可选约束：
 

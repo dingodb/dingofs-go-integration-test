@@ -1,0 +1,41 @@
+# 核对内容、长度和路径，不判定缓存命中。
+version: 4
+name: cache-file-io
+description: 不同缓存配置下的文件读写与目录树改名
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+matrix:
+  - profiles:
+      - dual.no-cache.stage-on
+      - dual.local-read.stage-off
+      - dual.local-writeback.all-suffixes
+      - dual.shared-remote.fill-on-write
+      - dual.layered-cache
+    cases:
+      - io.random_sequential_pattern_matrix
+      - io.block_size_integrity_matrix
+      - data.append_visibility
+      - data.sparse_seek_write
+      - data.truncate_extend_zero_fill
+      - data.disjoint_pwrite
+      - meta.directory_tree_rename_visibility
+
+  - profiles:
+      # fdatasync 后关闭文件，再改名替换目标，三端核对结果。
+      - triple.no-cache.stage-off
+      - triple.local-read.stage-off
+      - triple.local-writeback.all-suffixes
+      - triple.shared-remote.fill-on-write
+      - triple.layered-cache
+    cases: [data.fdatasync_replace]
+
+run:
+  timeout: 90m
+  seed: 1
+  jobs: 1
+  group_jobs: 2

@@ -1,0 +1,77 @@
+# 成员生命周期联测。16 TiKV 同机客户端对照无缓存、本地与远程读取，使用专属缓存池。
+# 单测成员的加入、退出或权重时使用 member.yaml。
+# 成员中断测试需要 --allow-process-fault。
+version: 4
+reference_environment: 16-TiKV.yaml
+client_placement: same-host
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-isolated.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
+  - ../../profiles/topologies/isolated-cache.yaml
+
+suites:
+  smoke:
+    description: 无缓存读取对照
+    subset: true
+    matrix:
+      - profiles: [no-cache]
+        cases: [cache.no_cache_read]
+  integration:
+    description: 同机读写填充、跨端可见性与成员生命周期
+    subset: true
+    matrix:
+      - profiles: [remote-reader]
+        cases:
+          - cache.remote_read
+      - profiles: [remote-writer-reader]
+        cases:
+          - data.remote_cache_overwrite_visibility
+          - data.remote_shared_cache_overwrite_visibility
+          - meta.remote_cache_rename_overwrite_atomicity
+      - profiles: [local-disk-cache-cto]
+        cases:
+          - cache.local_disk_read
+      - profiles: [local-disk-cache-writeback]
+        cases:
+          - cache.local_disk_writeback_read
+      - profiles: [local-stage-remote-fill-false-cto]
+        cases:
+          - cache.local_stage_remote_fill_false_cto_read
+      - profiles: [local-stage-remote-fill-true-cto]
+        cases:
+          - cache.local_stage_remote_fill_true_cto_read
+      - profiles: [no-cache]
+        cases:
+          - cache.no_cache_read
+      - profiles: [remote-only-fill-false-cto]
+        cases:
+          - cache.remote_read_fill_false
+      - profiles: [joint-fill]
+        cases:
+          - cache.joint_remote_fill_write_read
+          - cache.joint_remote_repeated_hit
+          - cache.joint_remote_direct_read
+          - cache.joint_remote_overwrite_refresh
+          - cache.joint_remote_truncate_refresh
+          - cache.joint_remote_rename_visibility
+          - cache.joint_remote_delete_recreate
+      - profiles: [joint-lazy]
+        cases:
+          - cache.joint_remote_lazy_fill_read
+      - profiles: [cache-members]
+        cases:
+          - cache_node.start_conf
+          - cache_node.member_list
+          - cache_node.member_weight
+          - cache_node.member_unlock
+          - cache_node.member_leave
+          - cache_node.member_delete
+          - cache_node.sigterm_restart
+          - cache_node.sigkill_restart
+run:
+  timeout: 150m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

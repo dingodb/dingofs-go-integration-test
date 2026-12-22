@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"dingofs-test/internal/config"
+	"dingofs-test/internal/matrixrun"
 	"dingofs-test/internal/regression"
 	"dingofs-test/internal/runner"
 	"encoding/json"
@@ -56,6 +57,16 @@ func configurationMain(ctx context.Context, args []string, stdout, stderr io.Wri
 		}
 		if regression.IsManifest(*runFile) {
 			return regressionCommand(ctx, command, f, runner.Options{RunFile: *runFile, EnvironmentPath: *external}, false, false, stdout, stderr)
+		}
+		if config.RunFileVersion(*runFile) == 4 {
+			o := runner.Options{RunFile: *runFile, EnvironmentPath: *external}
+			coverage, err := matrixrun.Resolve(ctx, &o)
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return 2
+			}
+			fmt.Fprint(stdout, "VALID (offline) ", matrixRunSummary(coverage))
+			return 0
 		}
 		if *external == "" {
 			selections, cases, err := config.LoadRunSequence(*runFile)

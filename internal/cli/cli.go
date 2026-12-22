@@ -5,10 +5,12 @@ import (
 	"dingofs-test/internal/config"
 	"dingofs-test/internal/drivers/posixtools"
 	"dingofs-test/internal/executor"
+	"dingofs-test/internal/matrixrun"
 	"dingofs-test/internal/regression"
 	"dingofs-test/internal/report"
 	"dingofs-test/internal/runner"
 	"dingofs-test/internal/steptrace"
+	"dingofs-test/internal/suiteindex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -19,14 +21,63 @@ import (
 	"time"
 )
 
-const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --attached [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]\n       dingofs-test-runner run|plan --mount PATH [--case ID | --suite smoke] [--output DIR] [--seed N] [--timeout 30s]\n       dingofs-test-runner run|plan --config FILE --suite NAME [--timeout 30s]\n       dingofs-test-runner plan --config FILE --suite NAME --dry-run [--describe | --summary]\n       dingofs-test-runner resume --run-id ID [--retry-failed] [--allow-disk-fixture] [--allow-process-fault] [--allow-filesystem-control]\n" + casesUsage + "       dingofs-test-runner audit --report PATH\n       dingofs-test-runner cache recover --journal ABSOLUTE_PATH\n       dingofs-test-runner environment init --id ID [--mode attached|managed|both|cache] [--config FILE --suite NAME | --run-file FILE] [--cache-host NAME --cache-ip IP --cache-ports LIST --cache-work-root DIR] --output FILE\n       dingofs-test-runner environment inspect --environment FILE [--summary] [--config FILE --suite NAME | --run-file FILE]\n       dingofs-test-runner environment diff --environment FILE --other FILE\n       dingofs-test-runner environment migrate --environment FILE --lock-dir OLD_DIR\n       dingofs-test-runner environment status|recover (--environment FILE | --id ID [--lock-dir DIR]) [--summary] [--expected-run ID --reason TEXT]\n       dingofs-test-runner validate --environment FILE (shared inventory v2/v3/v4)\n       dingofs-test-runner validate --config FILE [--environment FILE]\n       dingofs-test-runner validate --run-file FILE [--environment FILE]\n       dingofs-test-runner suites list --config FILE\nOptions: --run-name LABEL, --run-type dev|smoke|integration|fault, --keep-report, --failed-from PATH|NAME|ID [--history-root DIR], --report-context FILE (build information and known issues), --strict-coverage (complete suite or run file), --allow-disk-fixture (run only, dedicated disk fixtures), --allow-process-fault (run only, owned processes), --task-id NAME, --lock-wait 10m, --auto-recover (run only, verify a matching interrupted managed run), --environment FILE, --upgrade (explicit unified upgrade), --allow-filesystem-control (explicit per-run filesystem management permission), --case ID (with --suite or --mount), --tag TAG, --environment-profile NAME, --client-profile ROLE=PRESET (Suite filters), --fsync-execution operations|stages (data.fsync_visibility)\n"
+const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --environment FILE --case ID [--profile NAME | --all-profiles]\n       dingofs-test-runner run|plan --attached [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]\n       dingofs-test-runner run|plan --mount PATH [--case ID | --suite smoke] [--output DIR] [--seed N] [--timeout 30s]\n       dingofs-test-runner run|plan --config FILE [--suite NAME] [--timeout 30s]\n       dingofs-test-runner plan --config FILE [--suite NAME] --dry-run [--describe | --summary]\n       dingofs-test-runner plan|run --run-file FILE --environment FILE\n       dingofs-test-runner resume --run-id ID [--retry-failed] [--allow-disk-fixture] [--allow-process-fault] [--allow-filesystem-control]\n" + casesUsage + "       dingofs-test-runner audit --report PATH\n       dingofs-test-runner cache recover --journal ABSOLUTE_PATH\n       dingofs-test-runner environment init --id ID [--mode attached|managed|both|cache] [--config FILE [--suite NAME] | --run-file FILE] [--cache-host NAME --cache-ip IP --cache-ports LIST --cache-work-root DIR] --output FILE\n       dingofs-test-runner environment inspect --environment FILE [--summary] [--config FILE [--suite NAME] | --run-file FILE]\n       dingofs-test-runner environment diff --environment FILE --other FILE\n       dingofs-test-runner environment migrate --environment FILE --lock-dir OLD_DIR\n       dingofs-test-runner environment status|recover (--environment FILE | --id ID [--lock-dir DIR]) [--summary] [--expected-run ID --reason TEXT]\n       dingofs-test-runner validate --environment FILE (shared inventory v2/v3/v4)\n       dingofs-test-runner validate --config FILE [--environment FILE]\n       dingofs-test-runner validate --run-file FILE [--environment FILE]\n       dingofs-test-runner suites list --config FILE\nOptions: --run-name LABEL, --run-type dev|smoke|integration|fault, --keep-report, --failed-from PATH|NAME|ID [--history-root DIR], --report-context FILE (build information and known issues), --strict-coverage (complete suite or run file), --allow-disk-fixture (run only, dedicated disk fixtures), --allow-process-fault (run only, owned processes), --task-id NAME, --lock-wait 10m, --auto-recover (run only, verify a matching interrupted managed run), --environment FILE, --upgrade (explicit unified upgrade), --allow-filesystem-control (explicit per-run filesystem management permission), --case ID (with --environment, --suite or --mount), --tag TAG, --environment-profile NAME, --client-profile ROLE=PRESET (Suite filters), --fsync-execution operations|stages (data.fsync_visibility)\n"
+
+func suitePathArgs(args []string) []string {
+	var suite, suitePrefix string
+	suiteIndex := -1
+	index := -1
+	prefix := ""
+	for i, arg := range args {
+		key, value, inline := strings.Cut(arg, "=")
+		if key != "--suite" && key != "-suite" && key != "--config" && key != "-config" {
+			continue
+		}
+		if !inline {
+			if i+1 == len(args) {
+				continue
+			}
+			value = args[i+1]
+		}
+		if strings.HasSuffix(key, "suite") {
+			suite = value
+			suiteIndex, suitePrefix = i+1, ""
+			if inline {
+				suiteIndex, suitePrefix = i, key+"="
+			}
+			continue
+		}
+		if inline {
+			index = i
+			prefix = key + "="
+		} else {
+			index = i + 1
+			prefix = ""
+		}
+	}
+	if index >= 0 {
+		file := strings.TrimPrefix(args[index], prefix)
+		if path, name := suiteindex.ResolveSuiteSelection(file, suite); path != file {
+			args = append([]string(nil), args...)
+			args[index] = prefix + path
+			if suiteIndex < 0 && name != "" {
+				args = append(args, "--suite", name)
+			} else if suiteIndex >= 0 && suite != "" && name != suite {
+				args[suiteIndex] = suitePrefix + name
+			}
+		}
+	}
+	return args
+}
 
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	args = suitePathArgs(args)
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
 		fmt.Fprint(stdout, usage)
-		fmt.Fprint(stdout, posixtools.Usage)
+		fmt.Fprint(stdout, posixtools.Usage, casesUsage)
 		fmt.Fprint(stdout, faultUsage, moduleUsage)
-		fmt.Fprint(stdout, indexUsage)
+		fmt.Fprint(stdout, indexUsage, coverageUsage)
+		fmt.Fprintln(stdout, "Managed v4 integration: --environment FILE --server-inventory ABSOLUTE_JSON [--upgrade] (plan never upgrades)")
 		fmt.Fprint(stdout, devUsage)
 		fmt.Fprintln(stdout, "Multi-suite: dingofs-test-runner run|plan|validate --run-file FILE [--environment FILE]")
 		return 0
@@ -59,7 +110,16 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if args[0] == "modules" || args[0] == "specials" {
 		return modulesMain(args, stdout, stderr)
 	}
+	if args[0] == "coverage" {
+		return coverageMain(ctx, args[1:], stdout, stderr)
+	}
 	if args[0] == "cases" {
+		if len(args) > 1 && args[1] == "check" {
+			return checkCaseIntegration(ctx, args[2:], stdout, stderr)
+		}
+		if len(args) > 1 && (args[1] == "plan" || args[1] == "run") {
+			return draftCommand(ctx, args[1:], stdout, stderr)
+		}
 		return casesMain(args[1:], stdout, stderr)
 	}
 	if args[0] == "suites" || args[0] == "runs" || args[0] == "plan" && len(args) > 1 && args[1] == "diff" {
@@ -80,9 +140,21 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 	f.SetOutput(stderr)
 	var business businessFlags
 	business.bind(f)
-	f.BoolVar(&business.allProfiles, "all-profiles", false, "all ordinary routes for --feature")
-	var managed bool
+	f.BoolVar(&business.allProfiles, "all-profiles", false, "all profiles for one case, or ordinary routes for --feature")
+	var profile string
+	if !devtest {
+		f.Func("profile", "select one profile for --environment and --case", func(v string) error {
+			if strings.TrimSpace(v) == "" {
+				return fmt.Errorf("empty --profile")
+			}
+			profile = v
+			return nil
+		})
+	}
+	var managed, dev, integration bool
 	if devtest {
+		f.BoolVar(&dev, "dev", false, "deploy a local client build against dev.mds")
+		f.BoolVar(&integration, "integration", false, "use integration.client and integration.mds")
 		f.BoolVar(&managed, "managed", false, "start controlled clients in a mixed environment")
 		f.BoolVar(&business.requireAll, "require-all", false, "block if any case in the selected module is outside ordinary routes")
 		business.standalone = true
@@ -104,7 +176,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 	reportContext := f.String("report-context", "", "YAML build information and known issues for reporting only")
 	summary := false
 	if args[0] == "plan" {
-		f.BoolVar(&summary, "summary", false, "print an offline lifecycle and concurrency summary in Chinese (implies --dry-run)")
+		f.BoolVar(&summary, "summary", false, "summarize scheduling and show the case/profile matrix for a single suite in Chinese (implies --dry-run)")
 		f.BoolVar(&o.DryRun, "dry-run", false, "predict batches, tasks and initial mounts from configuration without taking locks or probing hosts")
 	}
 	for _, option := range []struct {
@@ -143,19 +215,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 	f.StringVar(&o.FailedFrom, "failed-from", "", "select failed or incomplete tasks from an original report with identical configuration and seed")
 	f.StringVar(&o.FsyncExecution, "fsync-execution", "operations", "execution mode for data.fsync_visibility: operations or stages")
 	f.StringVar(&o.RunFile, "run-file", "", "multi-suite run selection file")
-	var progressMu sync.Mutex
-	progress := func(message string) {
-		progressMu.Lock()
-		defer progressMu.Unlock()
-		fmt.Fprintln(stderr, message)
-	}
-	o.LockNotify = progress
-	o.ClientNotify = progress
-	o.OnRunDirectoryCreated = func(runID, outputDir string) {
-		progress(fmt.Sprintf("run_id=%s output=%s", runID, outputDir))
-	}
-	o.OnRunNamed = func(name, id string) { progress(fmt.Sprintf("run_name=%s execution_id=%s", name, id)) }
-	o.OnStep = func(step steptrace.Record) { progress(report.StepLine(step)) }
+	bindProgress(&o, stderr)
 	f.StringVar(&o.TaskID, "task-id", "", "task label shown to environment lock waiters")
 	f.DurationVar(&o.LockWait, "lock-wait", 0, "override environment lock wait (0s fails immediately)")
 	f.StringVar(&o.EnvironmentPath, "environment", "", "existing environment file (overrides config environment)")
@@ -174,6 +234,13 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		f.BoolVar(&o.AllowProcessFault, "allow-process-fault", false, "authorize fault injection on owned clients and isolated cache members for this run")
 	}
 	f.BoolVar(&o.AllowFilesystemControl, "allow-filesystem-control", false, "authorize selected filesystem management cases for this invocation")
+	f.Func("server-inventory", "absolute trusted v4 server inventory JSON for managed integration runs", func(path string) error {
+		if strings.TrimSpace(path) == "" {
+			return fmt.Errorf("expected a trusted inventory path")
+		}
+		o.ServerInventory = path
+		return nil
+	})
 	f.BoolVar(&o.Upgrade, "upgrade", false, "explicitly upgrade inventoried environment before run; plan only previews")
 	var mounts devOptions
 	mounts.bindMounts(f)
@@ -182,9 +249,9 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 	f.Uint64Var(&o.Seed, "seed", 1, "payload seed")
 	f.DurationVar(&o.Timeout, "timeout", 0, "run timeout (overrides YAML; default 30s)")
 	f.StringVar(&o.ConfigPath, "config", "", "explicit YAML config")
-	f.StringVar(&o.SuiteName, "suite", "", "select a named suite, or smoke with --mount")
+	f.StringVar(&o.SuiteName, "suite", "", "select a suite (optional for a single suite), or smoke with --mount")
 	f.BoolVar(&o.Describe, "describe", false, "include case descriptions, parameters and expanded steps in plan output")
-	for _, name := range []string{"all-profiles", "managed", "attached", "require-all", "work-root", "client-binary", "cache-binary", "smoke", "run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "target", "config", "suite", "describe", "dry-run", "summary", "environment", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution"} {
+	for _, name := range []string{"profile", "all-profiles", "dev", "integration", "managed", "attached", "require-all", "work-root", "client-binary", "cache-binary", "smoke", "run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "target", "config", "suite", "describe", "dry-run", "summary", "environment", "server-inventory", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution"} {
 		count := 0
 		for _, arg := range args[1:] {
 			if arg == "--"+name || strings.HasPrefix(arg, "--"+name+"=") || arg == "-"+name || strings.HasPrefix(arg, "-"+name+"=") {
@@ -202,8 +269,34 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		}
 		return 2
 	}
-	if business.allProfiles && len(business.features) == 0 {
-		fmt.Fprintln(stderr, "--all-profiles requires --feature")
+	if dev {
+		mounts.preflight = args[0] == "preflight"
+		mounts.dry, mounts.explicitDev = args[0] == "plan", true
+		mounts.wait, mounts.suite = o.LockWait, o.SuiteName
+		mounts.client, mounts.cacheBuild = strings.TrimPrefix(development.client.binary, "local:"), strings.TrimPrefix(development.cache.binary, "local:")
+		return mounts.devBuildCommand(ctx, f, business, *smoke, stdout, stderr)
+	}
+	if integration {
+		if managed {
+			fmt.Fprintln(stderr, "--integration conflicts with --managed")
+			return 2
+		}
+		managed = true
+	}
+	if o.ServerInventory != "" && (o.EnvironmentPath == "" || (o.ConfigPath == "" && o.RunFile == "") || regression.IsManifest(o.RunFile)) {
+		fmt.Fprintln(stderr, "--server-inventory requires --environment and one suite or single-environment run file")
+		return 2
+	}
+	direct := !devtest && len(business.caseIDs) > 0 && !business.active() && !*smoke && !mounts.attached && mounts.mount == "" && o.ConfigPath == "" && o.RunFile == "" && o.EnvironmentPath != ""
+	if profile != "" {
+		if !direct || o.EnvironmentProfile != "" {
+			fmt.Fprintln(stderr, "--profile requires --environment and a single --case without other selectors")
+			return 2
+		}
+		o.EnvironmentProfile = profile
+	}
+	if business.allProfiles && len(business.features) == 0 && !direct {
+		fmt.Fprintln(stderr, "--all-profiles requires --feature or --environment and --case")
 		return 2
 	}
 	if len(business.features) > 0 {
@@ -281,6 +374,10 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		o.Mount = mounts.mount
 	}
 	autoScope := attached || (o.ConfigPath == "" && o.RunFile == "" && o.Mount == "" && scoped)
+	if args[0] == "preflight" && (!autoScope || o.ConfigPath != "" || o.RunFile != "") {
+		fmt.Fprintln(stderr, "preflight requires a business selection (--module, --case or --smoke)")
+		return 2
+	}
 	var invalidDev string
 	f.Visit(func(x *flag.Flag) {
 		if developmentOption(x.Name) && (borrowed || !autoScope || x.Value.String() == "" && !strings.HasSuffix(x.Name, "-flag")) {
@@ -306,6 +403,27 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		fmt.Fprintln(stderr, "--lock-wait must not be negative")
 		return 2
 	}
+	if direct {
+		if err := validateDirectCase(f, business, o); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		var err error
+		o.AllowDiskFixture = allowDisk
+		if *reportContext != "" {
+			o.ReportContext, err = report.LoadContext(*reportContext)
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return 2
+			}
+		}
+		o.HelperPath, err = os.Executable()
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		return directCase(ctx, args[0], o, business.caseIDs[0], business.allProfiles, summary, stdout, stderr)
+	}
 	if autoScope {
 		var conflict string
 		f.Visit(func(x *flag.Flag) {
@@ -318,7 +436,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 				}
 				return
 			}
-			if devtest && oneOf(x.Name, "managed", "require-all", "target") {
+			if devtest && oneOf(x.Name, "integration", "managed", "require-all", "target") {
 				return
 			}
 			if !developmentOption(x.Name) && !oneOf(x.Name, "domain", "module", "case", "smoke", "tag", "environment", "summary", "dry-run", "describe", "keep-report", "lock-wait", "task-id", "run-name", "run-type") {
@@ -392,6 +510,27 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		}
 		return businessCommand(ctx, args[0], business, *smoke, o, summary, stdout, stderr)
 	}
+	var suiteSpecified, timeoutSpecified, describeSpecified, failedSpecified bool
+	f.Visit(func(x *flag.Flag) {
+		switch x.Name {
+		case "suite":
+			suiteSpecified = true
+		case "timeout":
+			timeoutSpecified = true
+		case "describe":
+			describeSpecified = true
+		case "failed-from":
+			failedSpecified = true
+		}
+	})
+	if o.ConfigPath != "" && !suiteSpecified && o.RunFile == "" && o.Mount == "" {
+		name, err := config.SoleSuite(o.ConfigPath)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		o.SuiteName = name
+	}
 	// Legacy suite and mount paths take only a single case. Business plans
 	// bind the full selection per batch and must leave CaseName empty.
 	if len(business.caseIDs) > 1 {
@@ -417,24 +556,6 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		fmt.Fprintln(stderr, "--history-root requires --failed-from")
 		return 2
 	}
-	timeoutSpecified, suiteSpecified, describeSpecified := false, false, false
-	f.Visit(func(flag *flag.Flag) {
-		if flag.Name == "timeout" {
-			timeoutSpecified = true
-		}
-		if flag.Name == "suite" {
-			suiteSpecified = true
-		}
-		if flag.Name == "describe" {
-			describeSpecified = true
-		}
-	})
-	failedSpecified := false
-	f.Visit(func(f *flag.Flag) {
-		if f.Name == "failed-from" {
-			failedSpecified = true
-		}
-	})
 	if failedSpecified && o.FailedFrom == "" {
 		fmt.Fprintln(stderr, "--failed-from requires a report path")
 		return 2
@@ -451,8 +572,8 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		fmt.Fprintln(stderr, "--mount accepts --case ID or --suite smoke")
 		return 2
 	}
-	if f.NArg() != 0 || o.RunFile == "" && (o.Mount == "") == (o.ConfigPath == "") || o.ConfigPath != "" && (!suiteSpecified || o.SuiteName == "") || o.Timeout < 0 || timeoutSpecified && o.Timeout == 0 || args[0] == "run" && describeSpecified {
-		fmt.Fprintln(stderr, "one explicit mount/config and exactly one nonempty --suite with --config, positive timeout required")
+	if f.NArg() != 0 || o.RunFile == "" && (o.Mount == "") == (o.ConfigPath == "") || o.ConfigPath != "" && o.SuiteName == "" || o.Timeout < 0 || timeoutSpecified && o.Timeout == 0 || args[0] == "run" && describeSpecified {
+		fmt.Fprintln(stderr, "choose mount/config, supply a nonempty --suite for multiple suites and a positive timeout")
 		return 2
 	}
 	if o.AutoRecover && (o.Mount != "" || o.Upgrade || allowDisk || o.AllowFilesystemControl || o.AllowProcessFault || o.FailedFrom != "" || regression.IsManifest(o.RunFile)) {
@@ -490,6 +611,20 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		return regressionCommand(ctx, args[0], f, o, summary, allowDisk, stdout, stderr)
 	}
 	o.AllowDiskFixture = allowDisk
+	var coverage *matrixrun.Coverage
+	if config.RunFileVersion(o.RunFile) == 4 {
+		coverage, err = matrixrun.Resolve(ctx, &o)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		if o.FailedFrom != "" {
+			// Replays show only the narrowed selection, not the original target.
+			coverage = nil
+		} else if args[0] == "run" {
+			fmt.Fprint(stderr, matrixRunSummary(coverage))
+		}
+	}
 	if args[0] == "run" && o.RunFile != "" && o.EnvironmentPath == "" {
 		var finish func(*int)
 		label := o.RunName
@@ -507,12 +642,36 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		}
 		return runBatches(ctx, args[0], o, stdout, stderr, summary, runner.Run)
 	}
-	if args[0] == "plan" {
+	return executeSelection(ctx, args[0], o, summary, coverage, stdout, stderr)
+}
+
+func bindProgress(o *runner.Options, stderr io.Writer) {
+	var progressMu sync.Mutex
+	progress := func(message string) {
+		progressMu.Lock()
+		defer progressMu.Unlock()
+		fmt.Fprintln(stderr, message)
+	}
+	o.LockNotify = progress
+	o.ClientNotify = progress
+	o.OnRunDirectoryCreated = func(runID, outputDir string) {
+		progress(fmt.Sprintf("run_id=%s output=%s", runID, outputDir))
+	}
+	o.OnRunNamed = func(name, id string) { progress(fmt.Sprintf("run_name=%s execution_id=%s", name, id)) }
+	o.OnStep = func(step steptrace.Record) { progress(report.StepLine(step)) }
+}
+
+func executeSelection(ctx context.Context, action string, o runner.Options, summary bool, coverage *matrixrun.Coverage, stdout, stderr io.Writer) (code int) {
+	var err error
+	if action == "plan" {
 		p, e := runner.Plan(ctx, o)
 		if summary {
-			_, err = io.WriteString(stdout, planSummary(p))
+			_, err = io.WriteString(stdout, planSummaryWithCoverage(p, coverage))
 		} else {
-			err = json.NewEncoder(stdout).Encode(p)
+			err = json.NewEncoder(stdout).Encode(struct {
+				runner.PlanReport
+				Coverage *matrixrun.Coverage `json:"matrix_run,omitempty"`
+			}{p, coverage})
 		}
 		if err != nil {
 			fmt.Fprintln(stderr, err)

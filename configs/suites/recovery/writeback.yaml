@@ -1,0 +1,45 @@
+# 写回重启后的暂存重放、远端持久性和旧版本保护。限速与补测入口保留各自的并发和超时。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+suites:
+  integration:
+    description: 写回恢复、远端持久性与旧版本保护
+    matrix:
+      - profiles: [triple.local-writeback.all-suffixes]
+        cases: [data.writeback_stale_stage_no_replay]
+      - profiles: [dual.local-writeback.all-suffixes]
+        cases:
+          - data.writeback_restart_recovery
+          - data.writeback_remote_persistence
+
+  writeback-limited:
+    description: 限速写回与积压恢复
+    run: {timeout: 15m, jobs: 1}
+    matrix:
+      - profiles: [triple.local-writeback.writer-rate-limited]
+        cases: [data.writeback_stale_stage_no_replay]
+      - profiles: [dual.local-writeback.writer-backlog]
+        cases: [data.writeback_restart_recovery]
+
+  # client-baseline 和 client-supplement 使用串行子集，保留原来两端的挂载顺序。
+  recovery:
+    description: 写回重放与远端持久性
+    run: {timeout: 60m, jobs: 1}
+    subset: true
+    matrix:
+      - profiles: [dual.local-writeback.all-suffixes, dual.local-writeback.writer-backlog]
+        cases: [data.writeback_restart_recovery]
+      - profiles: [dual.local-writeback.all-suffixes]
+        cases: [data.writeback_remote_persistence]
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 1

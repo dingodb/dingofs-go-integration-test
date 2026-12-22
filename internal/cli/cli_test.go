@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,7 +12,11 @@ import (
 func TestReportContextIsOptionalAndValidated(t *testing.T) {
 	args := []string{"plan", "--dry-run", "--mount", "/tmp", "--suite", "smoke", "--report-context"}
 	var buf bytes.Buffer
-	if code := Main(context.Background(), append(args, filepath.Join("..", "..", "examples", "report-context.yaml")), &buf, &buf); code != 0 {
+	path := filepath.Join(t.TempDir(), "report-context.yaml")
+	if err := os.WriteFile(path, []byte("version: 1\nbranch: test\ntrigger: manual\ncomponents: {client: test-build}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code := Main(context.Background(), append(args, path), &buf, &buf); code != 0 {
 		t.Fatal(code, buf.String())
 	}
 	buf.Reset()
@@ -89,10 +94,10 @@ func TestRemovedGroupFlag(t *testing.T) {
 	}
 }
 
-func TestRemovedScenarioFlagAndMissingSelectionAreRejected(t *testing.T) {
+func TestRemovedScenarioFlagAndExplicitEmptySuiteAreRejected(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
-	for _, flags := range [][]string{{"--scenario", "baseline"}, {}, {"--group", "baseline", "--suite", "regular"}} {
+	for _, flags := range [][]string{{"--scenario", "baseline"}, {"--suite", ""}, {"--group", "baseline", "--suite", "regular"}} {
 		args := append([]string{"run", "--config", "/nonexistent/config.yaml"}, flags...)
 		var out bytes.Buffer
 		if code := Main(context.Background(), args, &out, &out); code != 2 || strings.Contains(out.String(), "no such file") {
@@ -102,7 +107,7 @@ func TestRemovedScenarioFlagAndMissingSelectionAreRejected(t *testing.T) {
 }
 
 func TestFilesystemControlAuthorizationCLI(t *testing.T) {
-	base := []string{"plan", "--config", "../../configs/suites/managed/filesystem/management.yaml", "--environment", "../../configs/environments/40-dingostore.yaml", "--suite", "integration"}
+	base := []string{"plan", "--config", "../../configs/suites/management/trash.yaml", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml", "--suite", "integration"}
 	var out bytes.Buffer
 	if code := Main(context.Background(), base, &out, &out); code != 2 || !strings.Contains(out.String(), "requires --allow-filesystem-control") {
 		t.Fatalf("missing gate: %d %s", code, out.String())

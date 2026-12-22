@@ -10,6 +10,15 @@ import (
 	"time"
 )
 
+// Existing registered-case fixtures use the embedded catalog.
+func findCase(id string) (cases.Case, bool) { return cases.Lookup(id) }
+func pendingCaseResult(id, groupID, reason string) report.CaseResult {
+	return pendingFor(nil, id, groupID, reason)
+}
+func finishUnscheduledSteps(ctx context.Context, runID string, selected []report.CaseResult, preflightReason string) {
+	finishPendingSteps(ctx, nil, runID, selected, preflightReason)
+}
+
 func TestPatternMatrixReportsExecutionContract(t *testing.T) {
 	result := pendingCaseResult("io.random_sequential_pattern_matrix", "group-a", "not executed")
 	raw, err := json.Marshal(result)

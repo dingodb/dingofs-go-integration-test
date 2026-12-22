@@ -16,10 +16,14 @@ import (
 )
 
 const casesUsage = `       dingofs-test-runner cases list [--category fault] | cases audit
+       dingofs-test-runner cases profiles ID [--format text|json]
        dingofs-test-runner cases validate [--file PATH]
        dingofs-test-runner cases show ID [--format text|yaml|json]
        dingofs-test-runner cases show --file PATH [--format text|yaml|json]
-       --file reads and expands one YAML draft offline, without registering or running it.
+       dingofs-test-runner cases check ID | cases check --file PATH  [--root DIR]
+       dingofs-test-runner cases plan --file PATH --profile NAME --environment FILE [--summary | --describe]
+       dingofs-test-runner cases run --file PATH --profile NAME --environment FILE [--timeout DURATION]
+       validate/show/plan are offline. Only cases run executes a draft.
 `
 
 func casesMain(args []string, stdout, stderr io.Writer) int {
@@ -31,6 +35,8 @@ func casesMain(args []string, stdout, stderr io.Writer) int {
 	case "-h", "--help":
 		fmt.Fprint(stdout, casesUsage)
 		return 0
+	case "profiles":
+		return caseProfiles(args[1:], stdout, stderr)
 	case "list":
 		return casesList(args[1:], stdout, stderr)
 	case "show", "validate":

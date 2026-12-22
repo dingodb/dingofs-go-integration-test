@@ -1,0 +1,41 @@
+# 覆盖、截短或同名重建后，核对读端内容和读取路径。
+version: 4
+name: cache-refresh
+description: 跨客户端缓存刷新、复用与路径隔离
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
+
+matrix:
+  - profiles: [dual.local-read.stage-on]
+    cases:
+      - cache.refresh_local_cycles
+      - cache.refresh_local_overwrite
+      - cache.refresh_local_recreate
+  - profiles: [dual.local-writeback.all-suffixes]
+    cases:
+      - cache.refresh_writeback_shorten
+      - cache.refresh_writeback_replace
+  - profiles: [dual.shared-remote.fill-on-read]
+    cases: [cache.remote_lazy_reuse]
+  - profiles: [dual.shared-remote.fill-on-write]
+    cases:
+      - cache.refresh_remote_shorten
+      - cache.remote_peer_handoff
+      - cache.remote_path_isolation
+      - cache.refresh_remote_cycles
+      - cache.refresh_remote_replace
+  - profiles: [dual.layered-cache]
+    cases:
+      - cache.refresh_layered_recreate
+      - cache.layered_path_isolation
+      - cache.layered_peer_handoff
+      - cache.refresh_layered_cycles
+      - cache.refresh_layered_replace
+
+run:
+  timeout: 30m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

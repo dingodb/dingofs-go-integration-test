@@ -132,12 +132,12 @@ func TestScanReportsIncludesCluster40AndAuditsMalformedJSON(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("docs/run/results/report.json", `{"environment_source":{"path":"configs/environments/40-dingostore.yaml"},"Cases":[{"ID":"case.one","Status":"PASS","case_definition_version":1,"case_definition_sha256":"same","case_contract_sha256":"contract"}]}`)
-	write("output/attached/16-tikv/report.json", `{"environment_source":{"path":"configs/environments/16-tikv.yaml"},"Cases":[{"ID":"case.one","Status":"FAIL"}]}`)
-	write("docs/40-misfiled/report.json", `{"environment_source":{"path":"configs/environments/16-tikv.yaml"},"Cases":[{"ID":"case.one","Status":"FAIL"}]}`)
+	write("docs/run/results/report.json", `{"environment_source":{"path":"configs/environments/40-dingofs-DingoStore.yaml"},"Cases":[{"ID":"case.one","Status":"PASS","case_definition_version":1,"case_definition_sha256":"same","case_contract_sha256":"contract"}]}`)
+	write("output/attached/16-tikv/report.json", `{"environment_source":{"path":"configs/environments/16-TiKV.yaml"},"Cases":[{"ID":"case.one","Status":"FAIL"}]}`)
+	write("docs/40-misfiled/report.json", `{"environment_source":{"path":"configs/environments/16-TiKV.yaml"},"Cases":[{"ID":"case.one","Status":"FAIL"}]}`)
 	write("docs/.archive/40-bundle/report.json", `{"environment_source":{"path":"/copied/bundle/environment.yaml"},"Cases":[{"ID":"case.two","Status":"PASS","case_definition_version":1,"case_definition_sha256":"same"}]}`)
 	write("docs/40-broken/report.json", `{broken`)
-	write("docs/run/bad-type/report.json", `{"environment_source":{"path":"configs/environments/40-dingostore.yaml"},"Cases":[{"ID":"case.one","Status":"PASS","case_definition_version":"bad"}]}`)
+	write("docs/run/bad-type/report.json", `{"environment_source":{"path":"configs/environments/40-dingofs-DingoStore.yaml"},"Cases":[{"ID":"case.one","Status":"PASS","case_definition_version":"bad"}]}`)
 
 	got, issues, err := scanReports(root)
 	if err != nil {
@@ -226,7 +226,7 @@ func TestGeneratedBatchPreservesFormalGroupOrder(t *testing.T) {
 }
 
 func TestReportEvidenceDoesNotDependOnFilesystemMtime(t *testing.T) {
-	body := `{"environment_source":{"path":"configs/environments/40-dingostore.yaml"},"Cases":[{"ID":"case.one","Status":"PASS","case_definition_version":1,"case_definition_sha256":"same"}]}`
+	body := `{"environment_source":{"path":"configs/environments/40-dingofs-DingoStore.yaml"},"Cases":[{"ID":"case.one","Status":"PASS","case_definition_version":1,"case_definition_sha256":"same"}]}`
 	results := make([]map[string][]Evidence, 0, 2)
 	for i := 0; i < 2; i++ {
 		root := t.TempDir()
@@ -327,8 +327,8 @@ func TestWriteArtifactsCreatesValidBoundedBatchAndStableProvenance(t *testing.T)
 
 func TestExternalBatchPreservesSharedProfileBindings(t *testing.T) {
 	root := filepath.Join("..", "..")
-	const source = "configs/suites/managed/client/cache.yaml"
-	const group = "integration--single.local-read.stage-on"
+	const source = "configs/suites/cache/read-path.yaml"
+	const group = "cache-read-path--single.local-read.stage-on"
 	const profile = "local-read-cache"
 	env := filepath.Join(root, config.FormalSuiteEnvironment(source))
 	before, err := config.LoadSelectionEnvironmentFile(filepath.Join(root, source), group, "", env)
@@ -376,8 +376,8 @@ func TestExportEveryFormalSourceAsPortableV4(t *testing.T) {
 			continue
 		}
 		exported := string(raw)
-		if !strings.Contains(exported, "coverage_rules:") || strings.Contains(exported, "run_on_profiles:") || strings.Contains(exported, "coverage:") {
-			t.Errorf("%s: expected explicit coverage_rules", path)
+		if !strings.Contains(exported, "matrix:") || strings.Contains(exported, "coverage_rules:") || strings.Contains(exported, "run_on_profiles:") || strings.Contains(exported, "coverage:") {
+			t.Errorf("%s: expected an explicit matrix", path)
 		}
 	}
 }
@@ -404,7 +404,7 @@ func TestModernLedgerDoesNotAcceptStatusAndDigestAlone(t *testing.T) {
 	tc, _ := cases.Lookup("fs.smoke")
 	root := t.TempDir()
 	data, err := json.Marshal(map[string]any{
-		"SchemaVersion": 3, "RunID": "unverified", "environment_source": map[string]string{"path": "configs/environments/40-dingostore.yaml"},
+		"SchemaVersion": 3, "RunID": "unverified", "environment_source": map[string]string{"path": "configs/environments/40-dingofs-DingoStore.yaml"},
 		"Cases": []map[string]any{{"ID": tc.ID, "Status": "PASS", "case_definition_version": tc.Definition.Version, "case_definition_sha256": tc.DefinitionDigest, "case_contract_sha256": tc.ContractDigest}},
 	})
 	if err != nil {

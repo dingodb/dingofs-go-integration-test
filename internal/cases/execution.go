@@ -273,6 +273,11 @@ func withAttachedMetrics(r Registration, role string) Registration {
 func singleRegistration(h Handler, caps ...string) Registration {
 	return Registration{Handler: h, BehaviorRevision: 1, Execution: ExecutionRequirements{Clients: ClientRequirements{Mode: SingleClient}, Capabilities: caps}}
 }
+func withSameNamespaceRoot(r Registration) Registration {
+	r.Execution.Clients.SameNamespaceRoot = true
+	return r
+}
+
 func pairRegistration(h Handler, caps ...string) Registration {
 	return Registration{Handler: h, BehaviorRevision: 1, Execution: ExecutionRequirements{Clients: ClientRequirements{Mode: WriterReader, IndependentMounts: true, SameFilesystem: true}, Capabilities: caps, ConsistencyContracts: []string{"final-consistency"}, CrossClientAccess: CrossClientRead}}
 }

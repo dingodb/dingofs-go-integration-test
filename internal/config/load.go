@@ -190,9 +190,10 @@ type groupDefaultsDocument struct {
 }
 
 type document struct {
+	draft                *cases.Draft
 	ReferenceEnvironment string `yaml:"reference_environment,omitempty"`
 	ClientPlacement      string `yaml:"client_placement"`
-	clientConfigSource   environment.ProfileSource
+	clientConfigSources  []environment.ProfileSource
 	referencedPresets    map[string]bool
 	setupNames           map[string]setupOrigin
 	GroupDefaults        *groupDefaultsDocument        `yaml:"group_defaults"`
@@ -307,11 +308,11 @@ func (cfg *document) resolveProfileSources(configPath string) ([]environment.Pro
 	matrices := map[string]environment.ProfileSource{}
 	// Keep all imported matrices in the archive so the source YAML can be
 	// parsed again, even when a sibling suite's resources were not bound.
-	if src := cfg.clientConfigSource; src.Path != "" {
+	for _, src := range cfg.clientConfigSources {
 		matrices[src.Path] = src
 	}
 	for _, setup := range cfg.setupNames {
-		if src := setup.matrix; src.Path != "" {
+		for _, src := range setup.matrix {
 			matrices[src.Path] = src
 		}
 	}
@@ -618,7 +619,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 		sort.SliceStable(roles, func(i, j int) bool {
 			return g.Clients[roles[j]].SubdirSourceRole == roles[i]
 		})
-		group := environment.GroupSpec{FilesystemLifecycle: filesystemPolicy, MutableTestFilesystem: e.MutableTestFilesystem, DingoBinary: e.DingoBinary, CacheMetricsServers: g.CacheMetricsServers, ClientBaseConfig: e.ClientBaseConfig, ID: g.Name, Mode: e.Mode, Filesystem: e.filesystemName(), ClientBinary: clientBinary, WorkRoot: e.WorkRoot, RemoteHelper: e.RemoteHelper, MDS: append([]string{}, e.MDS...), ConsistencyWindow: consistencyWindow, ConsistencyContract: contract, ExpectedMountSource: expectedSource, ExpectedMountRoot: expectedRoot, TestSubdir: g.TestSubdir, Profiles: profiles, CrossHostDirectoryMode: dirMode, CrossHostFileMode: fileMode, CrossHostPermissionsExplicit: g.CrossHostPermissions != nil, Lifecycle: lifecycle}
+		group := environment.GroupSpec{Draft: cfg.draft, FilesystemLifecycle: filesystemPolicy, MutableTestFilesystem: e.MutableTestFilesystem, DingoBinary: e.DingoBinary, CacheMetricsServers: g.CacheMetricsServers, ClientBaseConfig: e.ClientBaseConfig, ID: g.Name, Mode: e.Mode, Filesystem: e.filesystemName(), ClientBinary: clientBinary, WorkRoot: e.WorkRoot, RemoteHelper: e.RemoteHelper, MDS: append([]string{}, e.MDS...), ConsistencyWindow: consistencyWindow, ConsistencyContract: contract, ExpectedMountSource: expectedSource, ExpectedMountRoot: expectedRoot, TestSubdir: g.TestSubdir, Profiles: profiles, CrossHostDirectoryMode: dirMode, CrossHostFileMode: fileMode, CrossHostPermissionsExplicit: g.CrossHostPermissions != nil, Lifecycle: lifecycle}
 		if len(g.Clients) == 0 {
 			group.FilesystemLifecycle = nil
 		}
@@ -775,7 +776,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 				group.Cases = append(group.Cases, c)
 				continue
 			}
-			sameRoot := c == "data.fsync_visibility" || testCase.Execution.Clients.SameNamespaceRoot
+			sameRoot := testCase.Execution.Clients.SameNamespaceRoot
 			if sameRoot && (group.DeferredClient("client1") || group.DeferredClient("client2")) {
 				return out, fmt.Errorf("group %q case %q requires client1 and client2 to open the same filename at the same namespace root; a deferred subdirectory mount changes that root", name, c)
 			}
@@ -868,7 +869,7 @@ func (cfg document) groupCases(name string) ([]cases.Case, error) {
 	seen := map[string]bool{}
 	selected := make([]cases.Case, 0, len(expanded))
 	for _, id := range expanded {
-		testCase, ok := cases.Lookup(id)
+		testCase, ok := cfg.draft.Lookup(id)
 		if !ok {
 			return nil, fmt.Errorf("unsupported case %q", id)
 		}
@@ -900,7 +901,7 @@ func (cfg document) validateSelectionReferences() error {
 		}
 		seen := map[string]bool{}
 		for _, id := range ids {
-			if _, ok := cases.Lookup(id); !ok || seen[id] {
+			if _, ok := cfg.draft.Lookup(id); !ok || seen[id] {
 				return fmt.Errorf("case set %q has unknown or duplicate case %q", name, id)
 			}
 			seen[id] = true

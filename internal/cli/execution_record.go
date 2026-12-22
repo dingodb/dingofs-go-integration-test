@@ -42,11 +42,13 @@ type executionRecord struct {
 	Gate            *report.MatrixGate `json:"gate,omitempty"`
 	RecoveredAt     *time.Time         `json:"recovered_at,omitempty"`
 	executionSummary
-	Source   string           `json:"source,omitempty"`
-	RetryOf  string           `json:"retry_of,omitempty"`
-	Problems []string         `json:"problems,omitempty"`
-	Batches  []executionBatch `json:"batches"`
-	Final    []taskRecord     `json:"final_tasks,omitempty"`
+	Source    string           `json:"source,omitempty"`
+	Outside   []scopeGap       `json:"outside,omitempty"`
+	RetryHint string           `json:"retry_hint,omitempty"`
+	RetryOf   string           `json:"retry_of,omitempty"`
+	Problems  []string         `json:"problems,omitempty"`
+	Batches   []executionBatch `json:"batches"`
+	Final     []taskRecord     `json:"final_tasks,omitempty"`
 }
 type executionBatch struct {
 	ID, Environment, Suite, Source, Verdict, Resources, Attempt string
@@ -272,6 +274,10 @@ func (x *executionRecord) conclude(code int) {
 func (x *executionRecord) dev(xd *devExecution, dir string) {
 	x.Source = filepath.Join(dir, "report.html")
 	x.RetryOf = xd.RetryOf
+	x.RetryHint = xd.RetryHint
+	if xd.Request != nil {
+		x.Outside = xd.Request.Outside
+	}
 	if len(xd.Scope) > 0 {
 		x.Name = strings.Join(xd.Scope, " · ")
 	}

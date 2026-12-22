@@ -2331,7 +2331,7 @@
       },
       "RestartCacheDirs": null
     },
-    "examples/local-managed.yaml/local-read-off": {
+    "internal/config/testdata/legacy/local-managed.yaml/local-read-off": {
       "ID": "local-read-off",
       "Mode": "managed",
       "Filesystem": "testfs",
@@ -2392,7 +2392,7 @@
       },
       "RestartCacheDirs": null
     },
-    "examples/local-managed.yaml/local-read-on": {
+    "internal/config/testdata/legacy/local-managed.yaml/local-read-on": {
       "ID": "local-read-on",
       "Mode": "managed",
       "Filesystem": "testfs",
@@ -2453,7 +2453,7 @@
       },
       "RestartCacheDirs": null
     },
-    "examples/negative-dentry-attached.yaml/negative-dentry-publish": {
+    "internal/config/testdata/legacy/negative-dentry-attached.yaml/negative-dentry-publish": {
       "ID": "negative-dentry-publish",
       "Mode": "attached",
       "Filesystem": "",
@@ -2659,7 +2659,7 @@
       "Timeout": 7200000000000,
       "Jobs": 1
     },
-    "examples/local-managed.yaml#": {
+    "internal/config/testdata/legacy/local-managed.yaml#": {
       "Groups": [
         "local-read-off",
         "local-read-on"
@@ -2669,7 +2669,7 @@
       "Timeout": 60000000000,
       "Jobs": 1
     },
-    "examples/negative-dentry-attached.yaml#": {
+    "internal/config/testdata/legacy/negative-dentry-attached.yaml#": {
       "Groups": [
         "negative-dentry-publish"
       ],

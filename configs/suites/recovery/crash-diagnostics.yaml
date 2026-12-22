@@ -1,0 +1,26 @@
+# 分别观察文件已关闭和仍打开时的异常退出结果，不要求数据完整。
+# 需要 --allow-process-fault。
+version: 4
+name: diagnostics
+description: 未同步写入后的异常退出诊断
+
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
+
+matrix:
+  - profiles:
+      - dual.no-cache.stage-on
+      - dual.local-read.stage-off
+      - dual.shared-remote.fill-on-write
+      - dual.local-writeback.default-suffix
+    cases:
+      - data.close_only_crash_diagnostic
+      - data.open_unsynced_crash_diagnostic
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

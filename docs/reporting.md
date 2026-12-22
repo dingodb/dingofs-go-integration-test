@@ -6,9 +6,9 @@
 
 | 需要查看 | 入口 |
 |---|---|
-| 最近完成的执行 | `./devtest report` 或 `./devtest report --target 16-tikv` |
+| 最近完成的执行 | `./devtest report` 或 `./devtest report --target 16-TiKV` |
 | 按日期、任务、集群或编号检索 | 本机打开 `output/executions/index.html`，也可以从离线 `output/index.html` 点「按执行查看」 |
-| 某集群最近完成的执行 | `output/latest/16-tikv.html` 或 `output/latest/40-dingostore.html` |
+| 某集群最近完成的执行 | `output/latest/16-tikv.html` 或 `output/latest/40-dingofs-DingoStore.html` |
 | 运行中的任务 | `./devtest status`。查询集群实际占用另用 `./devtest environment status` |
 | 批次的原始配置和步骤 | 从执行报告进入对应批次。旧的 `output/runs/<RunID>`、自定义路径及 `results/devtest/<ExecutionID>` 原样保留 |
 | 版本趋势、日报和历史质量统计 | 原有报告中心，按下文方法刷新 |
@@ -16,7 +16,7 @@
 示例中的短编号可替换为任一唯一前缀。前缀冲突时使用完整编号。
 
 ```bash
-./devtest history --target 16-tikv --limit 10
+./devtest history --target 16-TiKV --limit 10
 ./devtest report 17eecc81
 ./devtest report 17eecc81 --failed
 ./devtest report 17eecc81 --case cache.remote_read
@@ -49,7 +49,7 @@ CLI 默认按本机有效 UID 和结束时间选择最近完成的执行，包�
 | --- | --- |
 | 执行记录 | [/view/executions](http://10.220.32.16:8890/view/executions) |
 | 最近完成，包含失败和阻塞 | [/view/latest](http://10.220.32.16:8890/view/latest) |
-| 按环境查看最近完成 | [16-tikv](http://10.220.32.16:8890/view/latest/16-tikv) · [40-dingostore](http://10.220.32.16:8890/view/latest/40-dingostore) |
+| 按环境查看最近完成 | [16-tikv](http://10.220.32.16:8890/view/latest/16-tikv) · [40-dingofs-DingoStore](http://10.220.32.16:8890/view/latest/40-dingofs-DingoStore) |
 | 历史趋势 | [执行趋势](http://10.220.32.16:8890/view/#trends) · [整套运行与版本](http://10.220.32.16:8890/view/#baseline) |
 | 指定执行或批次 | `/view/executions/<ExecutionID>` 或 `/view/runs/<RunID>`，支持唯一前缀 |
 
@@ -90,7 +90,7 @@ CLI 默认按本机有效 UID 和结束时间选择最近完成的执行，包�
 
 ### 定位执行与原始证据
 
-执行记录与趋势按稳定环境 ID 筛选。旧链接中的 `40-dingostore` 与 `cluster40` 指向同一环境。直接从记录或趋势返回总览时默认最近全量，手选过轮次则保留选择。分享评审结论时用「复制固定链接」固定范围和对比基线。`/view/` 始终随最近收录的全量更新。
+执行记录与趋势按稳定环境 ID 筛选。环境 `40-dingofs-DingoStore` 使用部署 ID `40-dingofs`。查询时兼容旧名称 `40-dingostore` 和原 ID `cluster40`，历史报告保留原始记录。直接从记录或趋势返回总览时默认最近全量，手选过轮次则保留选择。分享评审结论时用「复制固定链接」固定范围和对比基线。`/view/` 始终随最近收录的全量更新。
 
 从资源异常进入「客户端生命周期」可按就绪与回收数量差额定位会话组。锁恢复记录只说明锁状态。进程是否退出须另查对应 PID 的凭证。
 
@@ -217,7 +217,7 @@ ssh -N -L 8890:127.0.0.1:8890 USER@HOST
 
 ## 识别一次执行
 
-例如 `20261214-093015_cluster40_smoke_a0b4c523` 表示北京时间 12 月 14 日 09:30:15 在 cluster40 开始的 smoke 运行，短 ID 为 `a0b4c523`。启动时间来自运行记录，完整 RunID 仍用于资源标识、运行目录和复测校验。
+例如 `20261214-093015_cluster40_smoke_a0b4c523` 表示北京时间 12 月 14 日 09:30:15 在 40-dingofs 开始的 smoke 运行，短 ID 为 `a0b4c523`。启动时间来自运行记录，完整 RunID 仍用于资源标识、运行目录和复测校验。
 
 | 使用场景 | 建议用法 |
 |---|---|
@@ -244,7 +244,7 @@ ssh -N -L 8890:127.0.0.1:8890 USER@HOST
 ```bash
 runner=./bin/dingofs-test-runner
 render=./bin/dingofs-test-runner-report
-"$runner" plan --dry-run --environment configs/environments/40-dingostore.yaml \
+"$runner" plan --dry-run --environment configs/environments/40-dingofs-DingoStore.yaml \
   --run-file configs/runs/smoke.yaml --run-name issue-1234
 "$render" --history output
 "$render" --history output --lookup issue-1234
@@ -255,7 +255,7 @@ render=./bin/dingofs-test-runner-report
 假设本次短 ID 为 `a0b4c523`，先按相同的环境与原选择核对复测计划。
 
 ```bash
-"$runner" plan --dry-run --environment configs/environments/40-dingostore.yaml \
+"$runner" plan --dry-run --environment configs/environments/40-dingofs-DingoStore.yaml \
   --run-file configs/runs/smoke.yaml --failed-from a0b4c523 --history-root output
 ```
 
@@ -336,13 +336,24 @@ python3 tools/benchmark_report_portal.py --runs 100 500 1000 --tasks 15 --repeat
 
 ## 给本次运行添加版本与已知缺陷
 
-按 [报告上下文样例](../examples/report-context.yaml) 在 CI 工作目录生成一份 YAML，删除未知字段和示例值。这个文件可以跨 Suite 共用。无需为每套测试新建 Profile。以下命令离线验证示例与冒烟计划。
+在 CI 工作目录创建 `report-context.yaml`，按实际构建填写已知信息。
+
+```yaml
+version: 1
+branch: main
+trigger: manual
+components:
+  client: local-build
+known_issues: []
+```
+
+这个文件可以跨 Suite 共用。无需为每套测试新建 Profile。以下命令离线验证示例与冒烟计划。
 
 ```bash
 ./bin/dingofs-test-runner plan --dry-run --strict-coverage \
-  --environment configs/environments/40-dingostore.yaml \
+  --environment configs/environments/40-dingofs-DingoStore.yaml \
   --run-file configs/runs/smoke.yaml \
-  --report-context examples/report-context.yaml
+  --report-context report-context.yaml
 ```
 
 正式运行时在原有 `run` 命令上增加 `--report-context /path/to/report-context.yaml`。只支持单个 version 1 文档，最大 1 MiB。省略参数仍可运行。上下文会进入归档，禁止填写密码、密钥和带签名的 URL。页面分别标记 CI 声明、准备前后探测、客户端启动程序和运行指标。没有采集到的版本保持未知。

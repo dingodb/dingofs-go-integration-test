@@ -8,7 +8,7 @@ import (
 )
 
 func TestDevMountProbeTimeout(t *testing.T) {
-	target, err := config.NewDevMountTarget("../../examples/dev-selftest-attached.yaml", []config.DevMount{{Path: "/mnt/x"}})
+	target, err := config.NewDevMountTarget("../config/testdata/legacy/dev-selftest-attached.yaml", []config.DevMount{{Path: "/mnt/x"}})
 	if err != nil {
 		t.Fatal(err)
 	}

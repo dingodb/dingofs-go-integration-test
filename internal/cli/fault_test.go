@@ -16,7 +16,7 @@ func TestFaultInventoryIsNotPublic(t *testing.T) {
 	t.Chdir("../..")
 	const path = "configs/environments/dedicated/79-dingostore.yaml"
 	code, out := runCLI("devtest", "environments", "list")
-	if code != 0 || !strings.Contains(out, "16-tikv") || !strings.Contains(out, "40-dingostore") ||
+	if code != 0 || !strings.Contains(out, "16-TiKV") || !strings.Contains(out, "40-dingofs-DingoStore") ||
 		strings.Contains(out, "79-dingostore") || strings.Contains(out, "env_79_dingofs") {
 		t.Fatal(out)
 	}
@@ -26,7 +26,7 @@ func TestFaultInventoryIsNotPublic(t *testing.T) {
 	if _, err := config.ReadDevModes(path); err == nil {
 		t.Fatal("dedicated inventory accepted for developer self-tests")
 	}
-	if _, err := config.LoadSelectionEnvironmentFile("configs/suites/attached/filesystem.yaml", "", "integration", path); err == nil {
+	if _, err := config.LoadSelectionEnvironmentFile("configs/suites/filesystem/existing-mounts.yaml", "", "integration", path); err == nil {
 		t.Fatal("dedicated inventory accepted by ordinary suite")
 	}
 }

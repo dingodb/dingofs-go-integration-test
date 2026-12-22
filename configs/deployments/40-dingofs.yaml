@@ -1,0 +1,22 @@
+schema_version: 1
+name: 40-dingofs
+lock_key: cluster-10.220.32.40
+control_host: 10.220.32.40
+nodes: [10.220.32.40, 10.220.32.41, 10.220.32.42]
+access_user: dingofs
+deploy_user: dingofs
+python: python3
+dingo: /home/dingofs/.dingo/bin/dingo
+tool: /home/dingofs/pkg/dingo
+managed_cluster: v5.1
+topology: /home/dingofs/deploy/topology-v51-store.yaml
+container_engine: podman
+mds_container_paths:
+  - /mnt/dingofs-server1/dingofs-v5.1/logs
+  - /mnt/dingofs1/dingofs-v5.1/data
+dependency_images:
+  - harbor.zetyun.cn/dingodb/dingo-store:232db17
+  - harbor.zetyun.cn/dingodb/dingo:develop-2f347ee
+mds_addr: 10.220.32.40:26900,10.220.32.41:26900,10.220.32.42:26900
+filesystem: dingofs-main-auto
+supported_components: [dingofs]

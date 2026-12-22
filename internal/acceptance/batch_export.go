@@ -73,7 +73,7 @@ func renderBatch(root, source string, selected []string) ([]byte, error) {
 		profiles.Content = append(profiles.Content, yamlText(id), profile)
 		rules.add(id, ids)
 	}
-	suites := map[string]any{"batch-01": map[string]any{"coverage_rules": rules}}
+	suites := map[string]any{"batch-01": map[string]any{"matrix": rules}}
 	var suiteNode yaml.Node
 	if err := suiteNode.Encode(suites); err != nil {
 		return nil, err

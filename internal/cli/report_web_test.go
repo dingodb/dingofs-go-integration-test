@@ -202,8 +202,8 @@ func TestTeamWorkerInControllerDirectory(t *testing.T) {
 }
 
 func TestTeamCatalogPreservesTargetID(t *testing.T) {
-	e := catalogSummary(executionSummary{Targets: []string{"cluster40", "legacy"}}, map[string]string{"cluster40": "40-dingostore"})
-	if strings.Join(e.TargetIDs, ",") != "cluster40,legacy" || strings.Join(e.Targets, ",") != "40-dingostore,legacy" {
+	e := catalogSummary(executionSummary{Targets: []string{"cluster40", "legacy"}}, map[string]string{"cluster40": "40-dingofs-DingoStore"})
+	if strings.Join(e.TargetIDs, ",") != "cluster40,legacy" || strings.Join(e.Targets, ",") != "40-dingofs-DingoStore,legacy" {
 		t.Fatal(e)
 	}
 }

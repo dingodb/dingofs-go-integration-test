@@ -1,0 +1,29 @@
+# 成员离线时读取原文件或覆盖写入，恢复后再次核对内容。
+# 需要 --allow-process-fault。
+version: 4
+name: fault
+description: 缓存成员中断期间的读取与覆盖写
+
+profile_files:
+- ../../profiles/clients/remote-shared.yaml
+- ../../profiles/clients/remote-isolated.yaml
+environment_profiles_file: ../../profiles/topologies/isolated-cache.yaml
+
+group_defaults:
+  resources:
+    cache:
+      subject:
+        mode: isolated
+        pool: lifecycle-tests
+        scope: group
+        members: [member1]
+        initial_online: [member1]
+
+matrix:
+  - profiles: [single.isolated-remote.fill-on-write]
+    cases: [cache.member_outage_read]
+  - profiles: [dual.isolated-remote.fill-on-write]
+    cases: [cache.member_outage_overwrite_visibility]
+
+run:
+  timeout: 30m

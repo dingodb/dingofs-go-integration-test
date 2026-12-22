@@ -17,12 +17,12 @@
 
 ## 2. 当前入口的真实含义
 
-40-dingostore 离线计划复核如下。批次与初始挂载估算来自计划，不包含场景中的重挂。
+40-dingofs-DingoStore 离线计划复核如下。批次与初始挂载估算来自计划，不包含场景中的重挂。
 
 | 选择 | 用例 | 场景 | 批次 | 初始挂载 |
 |---|---:|---:|---:|---:|
 | --module client-cache | 3 | 3 | 3 | 3 |
-| [cache.yaml](../configs/suites/managed/client/cache.yaml) 的 cache-refresh | 8 | 8 | 4 | 8 |
+| [invalidation.yaml](../configs/suites/cache/invalidation.yaml) | 8 | 8 | 4 | 8 |
 | [cache-consistency](../configs/runs/cache-consistency.yaml) | 24 | 40 | 14 | 35 |
 | [regular](../configs/runs/regular.yaml) | 42 | 75 | 21 | 32 |
 
@@ -46,7 +46,7 @@
 | Client 元数据缓存，负目录项后的改名发布 | [meta.negative_dentry_rename_publish](../internal/cases/definitions/metadata/negative_dentry_rename_publish.yaml) 先查目标不存在，再由另一端发布，检查窗口后的路径、属性与内容。可对照读端 VFS dentry 开关 | 查过不存在只证明访问前提。要归因到具体缓存层还要核验生效参数和该层证据 |
 | MDS 命名空间，改名覆盖 | [metadata.rename_overwrite_identity](../internal/cases/definitions/metadata/rename_overwrite_identity.yaml) 核对新目标 inode 来源。[meta.rename_overwrite_atomicity](../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml) 核对最后发布后 10 秒边界的完整版本 | 后者并发窗口内允许记录临时缺失或内容差异。不能以 ID 声称严格原子性。若产品要求全过程原子可见，应另审接口契约、补足相应测试 |
 | Cache 节点读服务，按需回源与热命中 | 节点冷热读用例中的 cold-node、warm-node 与客户端内容和路径检查共同验收 | 要求目标缓存构建实际服务该组。节点观测缺失时仅报告已取得的客户端证据 |
-| MDS 与 Cache 成员管理，权重变更 | [cache_node.member_weight](../internal/cases/definitions/cache_node/member_weight.yaml) 在独立组核验权重修改、在线状态和恢复，无需挂载 | 不证明客户端请求按权重重新分布。该例见[成员 Suite](../configs/suites/managed/distributed-cache/member.yaml)，仅从日常路由建索引会漏掉 |
+| MDS 与 Cache 成员管理，权重变更 | [cache_node.member_weight](../internal/cases/definitions/cache_node/member_weight.yaml) 在独立组核验权重修改、在线状态和恢复，无需挂载 | 不证明客户端请求按权重重新分布。该例见[成员 Suite](../configs/suites/cache/member.yaml)，仅从日常路由建索引会漏掉 |
 
 ### 组件身份和功能结论分开报告
 

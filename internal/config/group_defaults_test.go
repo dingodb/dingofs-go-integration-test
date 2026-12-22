@@ -89,17 +89,17 @@ func TestGroupResourceDefaultsRejectAmbiguity(t *testing.T) {
 }
 
 func TestGroupResourceDefaultsMigratedSuitesEquivalent(t *testing.T) {
-	for _, path := range []string{"../../configs/suites/managed/distributed-cache/integration.yaml", "../../configs/ci/client-cache-integration.yaml"} {
+	for _, path := range []string{"../../configs/suites/cache/fill-policy.yaml", "../../configs/ci/client-cache-integration.yaml"} {
 		suite := "full"
-		if filepath.Base(path) == "integration.yaml" {
+		if filepath.Base(path) == "fill-policy.yaml" {
 			suite = "integration"
 		}
-		got, err := LoadSelectionEnvironmentFile(path, "", suite, "../../configs/environments/40-dingostore.yaml")
+		got, err := LoadSelectionEnvironmentFile(path, "", suite, "../../configs/environments/40-dingofs-DingoStore.yaml")
 		if err != nil {
 			t.Fatal(err)
 		}
 		old := "testdata/resource-defaults/" + filepath.Base(path)
-		if filepath.Base(path) == "integration.yaml" {
+		if filepath.Base(path) == "fill-policy.yaml" {
 			old = "testdata/resource-defaults/cache-client-lifecycle-10.yaml"
 		}
 		raw, err := os.ReadFile(old)
@@ -112,7 +112,7 @@ func TestGroupResourceDefaultsMigratedSuitesEquivalent(t *testing.T) {
 		raw = regexp.MustCompile(`(?m)^(\s*)(client|writer):`).ReplaceAll(raw, []byte(`${1}client1:`))
 		raw = regexp.MustCompile(`(?m)^(\s*)reader:`).ReplaceAll(raw, []byte(`${1}client2:`))
 		old = writeEnvFile(t, t.TempDir(), "previous.yaml", string(raw))
-		want, err := LoadSelectionEnvironmentFile(old, "", "all", "../../configs/environments/40-dingostore.yaml")
+		want, err := LoadSelectionEnvironmentFile(old, "", "all", "../../configs/environments/40-dingofs-DingoStore.yaml")
 		if err != nil {
 			t.Fatal(err)
 		}

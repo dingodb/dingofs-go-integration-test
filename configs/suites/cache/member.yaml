@@ -1,0 +1,25 @@
+# 无需挂载文件系统，成员停机测试需要 --allow-process-fault。
+version: 4
+name: integration
+description: 缓存成员管理与信号重启
+
+environment_profiles_file: ../../profiles/topologies/isolated-cache.yaml
+profile_scope:
+  - members
+
+cases:
+  - cache_node.start_conf
+  - cache_node.member_list
+  - cache_node.member_weight
+  - cache_node.member_unlock
+  - cache_node.member_leave
+  - cache_node.member_delete
+  - cache_node.sigterm_restart
+  - cache_node.sigkill_restart
+
+matrix:
+  - profiles: all
+    cases: all
+
+run:
+  timeout: 30m

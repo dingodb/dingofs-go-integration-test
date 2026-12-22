@@ -15,8 +15,9 @@ import (
 	"dingofs-test/internal/suiteindex"
 )
 
-const indexUsage = `       dingofs-test-runner suites list [--domain NAME] [--root DIR] [--format text|json]
-       --domain accepts filesystem, client, distributed-cache, cluster-specific, attached or a suite filename without .yaml
+const indexUsage = `       dingofs-test-runner suites list [--topic NAME | --domain NAME] [--root DIR] [--format text|json]
+       --topic selects filesystem, data, consistency, cache, recovery, management or application by test goal
+       --domain accepts filesystem, client, distributed-cache, attached or a suite filename without .yaml
        dingofs-test-runner suites find (--case ID | --module ID | --domain NAME | --feature ID | --all) [--root DIR] [--format text|json]
        dingofs-test-runner runs list [--root DIR] [--format text|json]
        dingofs-test-runner plan diff --before PLAN.json --after PLAN.json [--format text|json]
@@ -50,7 +51,7 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 			fmt.Fprintln(log, "       dingofs-test-runner suites list --config FILE [--describe]")
 		}
 	}
-	var root, domain, id, before, after string
+	var root, topic, domain, id, before, after string
 	var business businessFlags
 	var all bool
 	format := f.String("format", "text", "text or json")
@@ -59,7 +60,8 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 	}
 	switch command {
 	case "suites list":
-		f.StringVar(&domain, "domain", "", "functional domain or suite filename without .yaml")
+		f.StringVar(&domain, "domain", "", "legacy path or suite filename alias")
+		f.StringVar(&topic, "topic", "", "suite test goal (directory under configs/suites)")
 	case "suites find":
 		f.StringVar(&id, "case", "", "registered case ID")
 		business.bind(f)
@@ -94,8 +96,8 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 		}
 		missing = n != 1
 	}
-	if empty || missing || f.NArg() != 0 || (*format != "text" && *format != "json") ||
-		duplicateOption(args, "root", "domain", "case", "all", "format", "before", "after") {
+	if (topic != "" && domain != "") || empty || missing || f.NArg() != 0 || (*format != "text" && *format != "json") ||
+		duplicateOption(args, "topic", "root", "domain", "case", "all", "format", "before", "after") {
 		f.Usage()
 		return 2
 	}
@@ -133,7 +135,12 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 		}
 		switch command {
 		case "runs list":
-			result = x.Runs
+			matrices, err := suiteindex.LoadMatrixRuns(ctx, root)
+			if err != nil {
+				fmt.Fprintln(log, err)
+				return 2
+			}
+			result = append(x.Runs, matrices...)
 		case "suites find":
 			var matches []suiteindex.Match
 			for _, key := range ids {
@@ -147,9 +154,16 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 		case "suites list":
 			var rows []suiteindex.Suite
 			for _, s := range x.Suites {
-				if s.MatchesDomain(domain) {
+				if s.MatchesDomain(domain) && (topic == "" || s.Topic == topic) {
+					if topic == "" && *format == "text" {
+						s.Topic, s.Goal = "", ""
+					}
 					rows = append(rows, s)
 				}
+			}
+			if len(rows) == 0 && topic != "" {
+				fmt.Fprintf(log, "unknown suite topic %q\n", topic)
+				return 2
 			}
 			if len(rows) == 0 {
 				fmt.Fprintf(log, "unknown suite domain %q\n", domain)
@@ -189,8 +203,14 @@ func writeIndex(out io.Writer, result any) error {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	switch rows := result.(type) {
 	case []suiteindex.Suite:
+		if len(rows) > 0 && rows[0].Topic != "" {
+			fmt.Fprint(w, "TOPIC\tGOAL\t")
+		}
 		fmt.Fprintln(w, "DOMAIN\tCONFIG#SUITE\tREFERENCE\tGROUPS\tTASKS\tOBS\tUNSUPPORTED\tCLIENTS\tRESOURCES\tPERMISSIONS\tRUNS")
 		for _, s := range rows {
+			if s.Topic != "" {
+				fmt.Fprintf(w, "%s\t%s\t", s.Topic, s.Goal)
+			}
 			fmt.Fprintf(w, "%s\t%s#%s\t%s\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%s\n", s.Domain, s.Config, s.Name, environmentLabel([]string{s.Environment}),
 				s.Groups, s.Tasks, s.Observations, s.Unsupported, s.Clients, joined(s.Resources), joined(s.Permissions), joined(s.Runs))
 		}

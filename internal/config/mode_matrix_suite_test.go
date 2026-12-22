@@ -16,10 +16,10 @@ func TestFortyActiveLegacyProfilesHaveExplicitNamesAndSameSettings(t *testing.T)
 		file, group, role, profile string
 		want                       environment.ProfileSpec
 	}{
-		{"managed/client/consistency.yaml", "cache-smoke--dual.local-writeback.default-suffix", "client2", "local-writeback-default-suffix", environment.ProfileSpec{CacheStore: "disk", EnableCache: true, EnableStage: true, Writeback: true, FillGroupCache: &no}},
-		{"managed/client/consistency.yaml", "integration--dual.no-cache.reader-vfs-dentry-off", "client2", "vfs-dentry-off", environment.ProfileSpec{CacheStore: "disk", DentryCacheTTLS: &zero}},
-		{"managed/client/consistency.yaml", "integration--dual.no-cache.reader-vfs-inode-attr-off", "client2", "vfs-inode-attr-off", environment.ProfileSpec{CacheStore: "disk", InodeAttrTTLS: &zero}},
-		{"managed/client/consistency.yaml", "integration--dual.no-cache.reader-fuse-metadata-off", "client2", "fuse-metadata-off", environment.ProfileSpec{CacheStore: "disk", AttrCacheTimeoutS: &zero, EntryCacheTimeoutS: &zero, ReaddirCache: &no}},
+		{"consistency/namespace.yaml", "cache-smoke--dual.local-writeback.default-suffix", "client2", "local-writeback-default-suffix", environment.ProfileSpec{CacheStore: "disk", EnableCache: true, EnableStage: true, Writeback: true, FillGroupCache: &no}},
+		{"consistency/namespace.yaml", "integration--dual.no-cache.reader-vfs-dentry-off", "client2", "vfs-dentry-off", environment.ProfileSpec{CacheStore: "disk", DentryCacheTTLS: &zero}},
+		{"consistency/namespace.yaml", "integration--dual.no-cache.reader-vfs-inode-attr-off", "client2", "vfs-inode-attr-off", environment.ProfileSpec{CacheStore: "disk", InodeAttrTTLS: &zero}},
+		{"consistency/namespace.yaml", "integration--dual.no-cache.reader-fuse-metadata-off", "client2", "fuse-metadata-off", environment.ProfileSpec{CacheStore: "disk", AttrCacheTimeoutS: &zero, EntryCacheTimeoutS: &zero, ReaddirCache: &no}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.group, func(t *testing.T) {
@@ -45,7 +45,7 @@ func TestFortyActiveLegacyProfilesHaveExplicitNamesAndSameSettings(t *testing.T)
 }
 
 func TestFortySingleClientModeMatrix(t *testing.T) {
-	path := filepath.Join("..", "..", "configs", "suites", "managed/client/cache.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "cache/read-path.yaml")
 	modes := []struct{ environment, name, special string }{
 		{"single.no-cache.stage-on", "no-cache", "cache.no_cache_read"},
 		{"single.local-read.stage-on", "local-read-cache", "cache.local_disk_read"},
@@ -61,7 +61,7 @@ func TestFortySingleClientModeMatrix(t *testing.T) {
 	}
 	for _, mode := range modes {
 		t.Run(mode.name, func(t *testing.T) {
-			batch := "integration--" + mode.environment
+			batch := "cache-read-path--" + mode.environment
 			cfg, err := loadFormalGroup(path, batch)
 			if err != nil {
 				t.Fatal(err)
@@ -82,7 +82,7 @@ func TestFortySingleClientModeMatrix(t *testing.T) {
 		name  string
 		count int
 	}{
-		{"integration", 11},
+		{"cache-read-path", 11},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg, err := loadFormalSuite(path, tc.name)
@@ -93,7 +93,7 @@ func TestFortySingleClientModeMatrix(t *testing.T) {
 				t.Fatalf("wrong aggregate %s: %+v", tc.name, cfg)
 			}
 			for i, mode := range modes {
-				batch := "integration--" + mode.environment
+				batch := "cache-read-path--" + mode.environment
 				if cfg.Groups[i].ID != batch || !reflect.DeepEqual(cfg.Required[batch], cfg.Groups[i].Cases) {
 					t.Fatalf("wrong aggregate group %d: %+v", i, cfg.Groups[i])
 				}
@@ -108,7 +108,7 @@ func TestFortySingleClientModeMatrix(t *testing.T) {
 }
 
 func TestFortyDualClientModeMatrix(t *testing.T) {
-	path := filepath.Join("..", "..", "configs", "suites", "managed/client/consistency.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "consistency/namespace.yaml")
 	defaultCases := []string{
 		"meta.rename_visibility", "meta.negative_dentry_create_publish", "data.truncate_visibility", "data.truncate_extend_zero_fill",
 		"data.fsync_visibility", "data.close_to_open_visibility", "meta.single_dir_create_visibility", "meta.deep_path_functionality",
@@ -180,7 +180,7 @@ func TestFortyDualClientModeMatrix(t *testing.T) {
 }
 
 func TestFortyLifecycleModeMatrix(t *testing.T) {
-	path := filepath.Join("..", "..", "configs", "suites", "managed/client/consistency.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "consistency/namespace.yaml")
 	cases := []struct {
 		name, profile, id      string
 		writerPort, readerPort int
@@ -245,7 +245,7 @@ func TestFortyLifecycleModeMatrix(t *testing.T) {
 }
 
 func TestFortyDualClientConfigurationSuites(t *testing.T) {
-	path := filepath.Join("..", "..", "configs", "suites", "managed/client/consistency.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "consistency/namespace.yaml")
 	for _, tc := range []struct {
 		name   string
 		groups []string
@@ -284,10 +284,10 @@ func TestFortyDualClientConfigurationSuites(t *testing.T) {
 
 func TestFortyModeMatrixPreservesCaseCatalog(t *testing.T) {
 	targets := []struct{ file, suite string }{
-		{"managed/client/cache.yaml", "integration"},
-		{"managed/client/consistency.yaml", "integration"},
-		{"managed/client/consistency.yaml", "cache-consistency"},
-		{"managed/client/recovery.yaml", "integration"},
+		{"cache/read-path.yaml", "cache-read-path"},
+		{"consistency/namespace.yaml", "integration"},
+		{"consistency/visibility.yaml", "cache-consistency"},
+		{"recovery/writeback.yaml", "integration"},
 	}
 	got := map[string]bool{}
 	for _, target := range targets {

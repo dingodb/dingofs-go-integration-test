@@ -152,7 +152,7 @@
 | 缓存节点 | 14 | 14 | 0 | 节点、路由和成员生命周期改动触发独立专项 |
 | 文件系统功能 | 14 | 18 | 11 | 日常 11 个场景集中于一个用例，需要独立跟踪管理和工具功能 |
 
-**进程故障入口容易误读。** 按目录的 `process_fault` 标记映射，发布必测有 13 个来源任务。40 专项涵盖 [recovery](../../configs/suites/managed/client/recovery.yaml) 的 5 项和 [cache-integration](../../configs/suites/managed/distributed-cache/integration.yaml) 的 2 项 `fault`。还要分别覆盖同一配置的 `writeback-recovery` 2 项和 [cache-member](../../configs/suites/managed/distributed-cache/member.yaml) 的 `integration` 中 4 项。按任务标记核对，避免把整批所有任务都算为故障。全量另有 8 个非同步写诊断。为每个风险建立“承诺、前置能力、场景、故障命中证据、判定、负责人”映射，CI 自动检查新增风险是否从至少一个有效入口可达。
+**进程故障入口容易误读。** 按目录的 `process_fault` 标记映射，发布必测有 13 个来源任务。40 专项涵盖 [recovery](../../configs/suites/recovery/writeback.yaml) 的 5 项和 [cache-integration](../../configs/suites/cache/fill-policy.yaml) 的 2 项 `fault`。还要分别覆盖同一配置的 `writeback-recovery` 2 项和 [cache-member](../../configs/suites/cache/member.yaml) 的 `integration` 中 4 项。按任务标记核对，避免把整批所有任务都算为故障。全量另有 8 个非同步写诊断。为每个风险建立“承诺、前置能力、场景、故障命中证据、判定、负责人”映射，CI 自动检查新增风险是否从至少一个有效入口可达。
 
 **管理能力缺口有具体边界。** [当前适配器](../../internal/control/unsupported.go)注明配额 5 项要求 KiB 级限制而已核验 CLI 接受整数 GiB，预热 1 项需要结构化完成计数，回收站 1 项要求单条恢复而 CLI 按小时桶恢复。这是用例与已核验接口的差距，无法直接推断产品缺失相应功能。建议绑定目标版本做能力预检，用隔离预算下可验证的真实粒度设计配额边界，预热要求对象级完成证据，按桶恢复需验证同桶无关文件的处理。若不在本版范围，登记责任人、目标版本和到期日。
 

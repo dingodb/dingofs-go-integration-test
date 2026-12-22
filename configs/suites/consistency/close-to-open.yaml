@@ -1,0 +1,32 @@
+# 读端在约定的 10 秒时点重开文件，核对已发布的版本。
+version: 4
+name: close-to-open
+description: 跨客户端关闭重开可见性（CTO）
+
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+- ../../profiles/clients/metadata.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
+
+matrix:
+  - profiles:
+      - dual.no-cache.stage-on
+      - dual.local-read.stage-off
+      - dual.shared-remote.fill-on-write
+      - dual.local-writeback.default-suffix
+      - dual.layered-cache
+    cases:
+      - data.close_to_open_visibility
+      - data.close_to_open_overwrite_visibility
+      - data.close_to_open_shrink_visibility
+      - data.close_to_open_extend_visibility
+      - data.close_to_open_append_visibility
+      - data.close_to_open_chunk_visibility
+      - data.overwrite_reopen_visibility
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 2

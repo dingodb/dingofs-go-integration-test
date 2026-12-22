@@ -1,0 +1,22 @@
+# 借用已有挂载，不启动客户端。跨主机验收使用独立子目录和指定的目录、文件权限。
+version: 1
+environment_profiles:
+  single-client:
+    mode: attached
+    clients:
+      client1: {}
+  dual-client:
+    mode: attached
+    clients:
+      client1: {}
+      client2: {}
+  # 跨主机测试额外限定工作目录与权限。
+  cross-client:
+    mode: attached
+    test_subdir: dingofs-test-qa
+    cross_host_permissions:
+      directory_mode: '0755'
+      file_mode: '0644'
+    clients:
+      client1: {}
+      client2: {}

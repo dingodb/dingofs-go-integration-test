@@ -1,0 +1,8 @@
+version: 3
+selections:
+  - config: ../../../../configs/suites/cache/fill-policy.yaml
+    suites: [integration]
+  - config: ../../../../configs/suites/cache/fill-policy.yaml
+    suites: [isolated-clients]
+  - config: ../../../../configs/suites/cache/fill-policy.yaml
+    suites: [smoke]

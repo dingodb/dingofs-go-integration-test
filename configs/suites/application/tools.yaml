@@ -1,0 +1,21 @@
+# 客户端需安装 rsync、python3 和 tar。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
+
+suites:
+  tools:
+    description: rsync 增量同步、小文件同步与 tar 备份恢复
+    run: {timeout: 10m}
+    matrix:
+      - profiles: [dual.no-cache.stage-off]
+        cases:
+          - metadata.rsync_incremental
+          - metadata.rsync_small_file_dataset
+          - metadata.tar_backup_restore
+run:
+  timeout: 180m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

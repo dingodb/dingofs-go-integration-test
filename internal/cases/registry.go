@@ -99,7 +99,7 @@ var registrations = map[string]Registration{
 	"meta.readdir_mutation":                              withContracts(pairRegistration(ReaddirMutation), "final-consistency"),
 	"data.close_only_crash_diagnostic":                   withContracts(pairRegistration(closeOnlyCrashDiagnostic, "client.remount", "client.crash"), "final-consistency"),
 	"data.open_unsynced_crash_diagnostic":                withContracts(pairRegistration(openUnsyncedCrashDiagnostic, "client.remount", "client.crash"), "final-consistency"),
-	"data.fsync_visibility":                              pairRegistration(FsyncVisibility),
+	"data.fsync_visibility":                              withSameNamespaceRoot(pairRegistration(FsyncVisibility)),
 	"data.fsync_crash_recovery":                          withContracts(pairRegistration(FsyncCrashRecovery, "client.remount", "client.crash"), "final-consistency"),
 	"data.fdatasync_open_crash_recovery":                 withContracts(pairRegistration(FdatasyncOpenCrashRecovery, "client.remount", "client.crash"), "final-consistency"),
 	"data.close_to_open_visibility":                      pairRegistration(CloseToOpenVisibility),
@@ -211,6 +211,25 @@ func CompileDefinition(name string, data []byte) (Case, error) {
 		return Case{}, fmt.Errorf("%s: %w", name, err)
 	}
 	return c, nil
+}
+
+// CompileDraft admits only ordinary reusable actions. Reusing an embedded ID
+// would also inherit its ID-based concurrency approvals and reporting identity.
+func CompileDraft(name string, data []byte) (*Draft, error) {
+	c, err := CompileDefinition(name, data)
+	if err != nil {
+		return nil, err
+	}
+	if !c.Reusable() {
+		return nil, fmt.Errorf("%s: draft execution requires reusable actions, not a dedicated workflow or fault case", c.ID)
+	}
+	if _, exists := lookupRegistered(c.ID); exists {
+		return nil, fmt.Errorf("%s: already registered, choose a new draft ID", c.ID)
+	}
+	// A future registration of exactly this file must not turn development
+	// results into formal evidence. Keep the real source SHA for diagnostics.
+	c.ContractDigest = fmt.Sprintf("%x", sha256.Sum256([]byte("draft:"+c.ContractDigest)))
+	return &Draft{item: c}, nil
 }
 
 // Reusable reports whether the actions select the implementation independently of the case ID.

@@ -6,6 +6,7 @@ import (
 	"dingofs-test/internal/steptrace"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -261,8 +262,30 @@ run:
 	if err := os.WriteFile(path, []byte(suite), 0600); err != nil {
 		t.Fatal(err)
 	}
-	env, err := filepath.Abs("../../examples/cache-members/environment.yaml")
-	if err != nil {
+	// Keep the fake member test local even if the site uses a remote coordinator.
+	env := filepath.Join(dir, "members.yaml")
+	var inventory strings.Builder
+	inventory.WriteString(`environment:
+  id: local-members
+  driver: dingofs
+  mds: [127.0.0.1:6700]
+  remote_cache:
+    isolated_pools:
+      member-tests:
+        cluster_id: local-members
+        dingo_binary: /opt/dingofs/dingo
+        group_prefix: go-auto-cache
+        nodes:
+`)
+	for i := 1; i <= 3; i++ {
+		fmt.Fprintf(&inventory, `          slot%d:
+            binary: /opt/dingofs/dingo-cache
+            work_root: %q
+            listen_ip: 127.0.0.1
+            listen_port: %d
+`, i, filepath.Join(dir, fmt.Sprintf("slot%d", i)), 51019+i)
+	}
+	if err := os.WriteFile(env, []byte(inventory.String()), 0600); err != nil {
 		t.Fatal(err)
 	}
 	e := Engine{CacheFactory: func(context.Context, cachegroup.SessionOptions) (cachegroup.Controller, error) {

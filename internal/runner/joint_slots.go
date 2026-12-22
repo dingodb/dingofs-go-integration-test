@@ -42,7 +42,7 @@ func parallelJointBatch(cfg environment.Config) bool {
 			g.MutableTestFilesystem || (g.FilesystemLifecycle != nil && g.FilesystemLifecycle.Mode != "existing") {
 			return false
 		}
-		c, ok := findCase(g.Cases[0])
+		c, ok := g.LookupCase(g.Cases[0])
 		if !ok || !jointSlotCases[policyKey{c.ID, c.Definition.Version}] || c.Execution.ProcessFault() {
 			return false
 		}

@@ -37,7 +37,7 @@ func accessOperationError(operation string, result executor.OpResult, transport 
 func groupCrossHostAccessRequirement(g environment.GroupSpec) AccessRequirement {
 	requirement := AccessRead
 	for _, id := range g.Cases {
-		if testCase, ok := cases.Lookup(id); ok && crossHostAccessRequirement(testCase.Execution) == AccessWrite {
+		if testCase, ok := g.LookupCase(id); ok && crossHostAccessRequirement(testCase.Execution) == AccessWrite {
 			return AccessWrite
 		}
 	}

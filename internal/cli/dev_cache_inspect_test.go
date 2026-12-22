@@ -55,7 +55,7 @@ func TestInspectMemberDrift(t *testing.T) {
 
 func TestDevInspectOfflineCache(t *testing.T) {
 	attachedWorkspace(t)
-	raw := devQuery(t, "environments inspect 40-dingostore --offline --format json", 0)
+	raw := devQuery(t, "environments inspect 40-dingofs-DingoStore --offline --format json", 0)
 	var r inspection
 	if err := json.Unmarshal([]byte(raw), &r); err != nil || len(r.Groups) != 1 || r.Groups[0].Name != "client-gn-auto" || len(r.Groups[0].Expected) != 3 || r.Mounts[0].RemoteCache != "unknown" || len(r.Groups[0].Clients) > 0 {
 		t.Fatal(raw)
@@ -64,7 +64,7 @@ func TestDevInspectOfflineCache(t *testing.T) {
 
 func TestInspectQueryLoginSelection(t *testing.T) {
 	attachedWorkspace(t)
-	raw := devQuery(t, "environments inspect 40-dingostore --offline --query-host node40-sunjj --format json", 0)
+	raw := devQuery(t, "environments inspect 40-dingofs-DingoStore --offline --query-host node40-sunjj --format json", 0)
 	var got inspection
 	if err := json.Unmarshal([]byte(raw), &got); err != nil || got.QueryHost != "node40-sunjj" || strings.Contains(raw, "@") || len(got.Mounts) == 0 || got.Mounts[0].Host != "node40" {
 		t.Fatalf("query login changed default mounts: %v", err)

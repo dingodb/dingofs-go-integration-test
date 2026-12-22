@@ -28,17 +28,17 @@
 
 | 离线选择 | 候选 | 选中 | 执行批次 | 初始挂载 |
 |---|---:|---:|---:|---:|
-| [16 TiKV Attached integration](../configs/suites/attached/filesystem.yaml) | 58 | 58 | 2 | 0 |
-| [16 TiKV Managed integration](../configs/suites/managed/cluster-specific/16-tikv.yaml) | 32 | 32 | 22 | 26 |
-| [40 单客户端缓存矩阵](../configs/suites/managed/client/cache.yaml) | 122 | 33 | 11 | 11 |
-| [40 跨客户端 integration](../configs/suites/managed/client/consistency.yaml) | 26 | 26 | 4 | 8 |
+| [16-TiKV Attached integration](../configs/suites/filesystem/existing-mounts.yaml) | 58 | 58 | 2 | 0 |
+| [16-TiKV Managed integration](../configs/runs/16-tikv-regression.yaml) | 32 | 32 | 22 | 26 |
+| [40 单客户端缓存矩阵](../configs/suites/cache/read-path.yaml) | 122 | 33 | 11 | 11 |
+| [40 跨客户端 integration](../configs/suites/consistency/namespace.yaml) | 26 | 26 | 4 | 8 |
 | [40 缓存一致性完整回归](../configs/runs/cache-consistency.yaml) | 40 | 40 | 14 | 35 |
 
 [40 日常回归](../configs/runs/regular.yaml) 还选择两个历史问题子集。当前覆盖、批次、初始挂载和所需工具见[自动生成的 Run 索引](generated/suite-index.md#run)。
 
-[16 TiKV 回归清单](../configs/runs/16-tikv-regression.yaml) 按顺序在同一份公共环境上运行两种客户端模式，合计 90 个任务和 24 个批次。当前 16 的 Case 分配由两份 Suite 显式维护，新增环境无需再复制一整套名单。一个 Case 只在 16 自测入口执行一次的取舍，不能代替指定缓存矩阵的回归。
+[16-TiKV 回归清单](../configs/runs/16-tikv-regression.yaml) 按顺序在同一份公共环境上运行两种客户端模式，合计 90 个任务和 24 个批次。当前 16 的 Case 分配由两份 Suite 显式维护，新增环境无需再复制一整套名单。一个 Case 只在 16 自测入口执行一次的取舍，不能代替指定缓存矩阵的回归。
 
-[16 公共清单](../configs/environments/16-tikv.yaml)统一登记已有挂载和动态客户端资源，使用相同环境 ID 和锁目录。动态客户端使用 `filesystem.mode: existing`，为新客户端提供工作目录和端口范围。第 7 节的单例命令使用同机双端验证子目录挂载。两端在同一主机时只计独立客户端覆盖，不能计为跨主机覆盖。
+[16 公共清单](../configs/environments/16-TiKV.yaml)统一登记已有挂载和动态客户端资源，使用相同环境 ID 和锁目录。动态客户端使用 `filesystem.mode: existing`，为新客户端提供工作目录和端口范围。第 7 节的单例命令使用同机双端验证子目录挂载。两端在同一主机时只计独立客户端覆盖，不能计为跨主机覆盖。
 
 单端矩阵有 11 个 Profile。两个通用 Case 各运行 11 次，另有 11 个缓存专项实例。89 个组合按缓存条件排除。跨端套件中两条重挂用例都在 `integration--dual.no-cache.stage-on` 批次内独占执行。[批次拆分](../internal/config/setup_suites.go#L332)和[连续重挂测试](../internal/executor/helper_cleanup_integration_test.go#L282)支持这一行为。
 
@@ -60,7 +60,7 @@
 |---|---|
 | Case | 需要哪些角色、角色间关系、缓存前提、生命周期动作、观察窗口、必需检查与隔离范围。YAML 记录步骤和预期，Go 注册契约供计划和执行共同使用 |
 | 环境与 Profile | 环境提供实际挂载或程序、节点、缓存池和允许的操作。Profile 指定角色参数、挂载根、缓存绑定、一致性契约。客户端、文件系统、缓存组的所有权分别管理 |
-| Suite 与 Run | Suite 的 `coverage_rules` 将用例分配给指定组合或整个矩阵。Run 的 `selections` 选择 Suite 入口。可复用同一 Case，保留不同角色组合的独立结果 |
+| Suite 与 Run | Suite 的 `matrix` 将用例分配给指定组合或整个矩阵。Run 的 `selections` 选择 Suite 入口。可复用同一 Case，保留不同角色组合的独立结果 |
 | 计划、执行与报告 | 使用同一套匹配规则。计划记录每个候选及原因，执行复核身份和证据，报告逐条对账 |
 
 用例中的“需要写回”属于硬条件。“这次选择本地写回和远程写回各跑一次”属于覆盖策略。前者对任何自定义 Suite 都生效，后者可随测试目标调整。标签只负责检索。
@@ -131,7 +131,7 @@
 | 夜间矩阵 | [缓存一致性完整回归](../configs/runs/cache-consistency.yaml)、成员管理、重放与联合缓存专项。重点覆盖非对称角色，如无缓存写端配远程读端 | 每个必测组合有独立的 PASS 和完整证据。基线和高风险组合优先，避免把 11 个单端配置无差别扩成全部双端、三端组合 |
 | 隔离故障 | fsync、fdatasync 崩溃恢复，单端缓存中断，双端离线覆盖写。未同步写和缺少上传完成证据的检查单列诊断 | 故障建立、业务断言、恢复、清理全部达标。禁止故障跨出本次分配的资源范围 |
 
-[进程故障清单](../configs/runs/process-fault.yaml)串行组合 [recovery 的 fault](../configs/suites/managed/client/recovery.yaml) 和 [cache-integration 的 fault](../configs/suites/managed/distributed-cache/integration.yaml)。后者可以独立执行。实际环境要求与授权命令见[运行说明](../configs/runs/README.md)。
+[进程故障清单](../configs/runs/process-fault.yaml)串行组合 [客户端崩溃](../configs/suites/recovery/client-crash.yaml) 和 [缓存异常回退](../configs/suites/cache/fallback.yaml)。后者可以独立执行。实际环境要求与授权命令见[运行说明](../configs/runs/README.md)。
 
 开发自测保留同一 Suite 同一用例至少一个配置可执行的口径。正式验收增加 `--strict-coverage`。显式列出的组合必须适用。对 `profiles: all`，静态缓存条件不匹配的探索组合可以排除。同一规则中的用例可通过 `required_profiles` 指定必须匹配的配置，例如远程写回要求 fill 开、关各一次。每个选中的任务必须通过。v2 Run 同时核对各批结果和实际执行批数。
 
@@ -173,19 +173,19 @@ GOCACHE="$review_dir/build" GOMODCACHE="$review_dir/mod" \
 
 # 复用现有测试文件系统，单独规划同机双端子目录验证
 "$runner" plan --dry-run --suite integration --case mount_subdir.bidirectional_visibility \
-  --config configs/suites/managed/cluster-specific/16-tikv.yaml \
-  --environment configs/environments/16-tikv.yaml
+  --config configs/suites/cache/member-lifecycle.yaml \
+  --environment configs/environments/16-TiKV.yaml
 
 # 本地受控写端、共享组和独立缓存池的完整故障计划
 "$runner" plan --dry-run --strict-coverage --run-file configs/runs/process-fault.yaml \
-  --environment examples/joint-cache/environment.yaml
+  --environment configs/environments/dedicated/local-fault.yaml
 
 # 客户端与隔离缓存组联合测试的双端中断计划
 "$runner" plan --dry-run --suite fault --case cache.member_outage_overwrite_visibility \
-  --config configs/suites/managed/distributed-cache/integration.yaml \
-  --environment configs/environments/40-dingostore.yaml
+  --config configs/suites/cache/fill-policy.yaml \
+  --environment configs/environments/40-dingofs-DingoStore.yaml
 ```
 
-构建时新的 Go 模块缓存需要下载依赖。四条 `plan --dry-run` 均不探测集群。已有单挂载可用 `--mount` 快速自测。该[入口](../internal/runner/run.go#L189)允许非 DingoFS 的 POSIX 自测，正式 DingoFS 验收建议用配置式 Attached 并指定 [expected_mount](../configs/environments/16-tikv.yaml)。同一物理环境的两种模式共用环境 ID 和有效的共享锁目录。环境锁能协调使用这把锁的 Runner，无法隔离外部用户或其他业务流量。
+构建时新的 Go 模块缓存需要下载依赖。四条 `plan --dry-run` 均不探测集群。已有单挂载可用 `--mount` 快速自测。该[入口](../internal/runner/run.go#L189)允许非 DingoFS 的 POSIX 自测，正式 DingoFS 验收建议用配置式 Attached 并指定 [expected_mount](../configs/environments/16-TiKV.yaml)。同一物理环境的两种模式共用环境 ID 和有效的共享锁目录。环境锁能协调使用这把锁的 Runner，无法隔离外部用户或其他业务流量。
 
 验证范围包括离线计划、临时目录、模拟控制器和本地 Helper。未在真实 DingoFS 集群执行重挂、成员停机或恢复。多成员故障后的具体路由、真实回源及远程 SSH 写端崩溃控制仍待独立验证或实现。

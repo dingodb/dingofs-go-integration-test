@@ -1,0 +1,47 @@
+# 并发创建、改名和删除竞争，以及失败后的目录完整性。
+version: 4
+profile_files:
+- ../../profiles/clients/local.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+suites:
+  namespace-races:
+    description: 独占创建竞争、改名与删除竞争
+    run: {lightweight_clients: true}
+    matrix:
+      - profiles: [triple.no-cache.stage-off]
+        cases: [meta.exclusive_create_race, meta.rename_unlink_race]
+
+  namespace-integrity:
+    description: 改名与权限拒绝后的目录完整性
+    run: {group_jobs: 2, lightweight_clients: true}
+    matrix:
+      - profiles: [single.no-cache.stage-off]
+        cases: [fs.rename_nonempty_integrity]
+      - profiles: [triple.no-cache.stage-off]
+        cases: [meta.cross_parent_subtree]
+      - profiles: [dual.no-cache.stage-off]
+        cases: [metadata.denied_mutations]
+
+  namespace-parallel:
+    description: 并发目录操作
+    run: {jobs: 1, group_jobs: 1, timeout: 30m}
+    matrix:
+      - profiles: [triple.no-cache.stage-off]
+        cases:
+          - meta.warm_exclusive_create
+          - meta.mkdir_race
+          - meta.file_directory_race
+          - meta.parallel_create_unlink
+          - meta.parallel_rename
+          - meta.cross_parent_replace_read
+          - meta.cross_parent_reuse
+
+run:
+  timeout: 180m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

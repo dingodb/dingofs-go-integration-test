@@ -236,6 +236,19 @@ func lookupRegistered(id string) (Case, bool) {
 	return catalog[i], true
 }
 
+// Draft is an immutable, invocation-local extension of the embedded catalog.
+// It never participates in catalog filters, module discovery or release plans.
+type Draft struct{ item Case }
+
+func (d *Draft) Lookup(id string) (Case, bool) {
+	if d != nil && d.item.ID == id {
+		return cloneCase(d.item), true
+	}
+	return Lookup(id)
+}
+
+func (d *Draft) ID() string { return d.item.ID }
+
 func RequiresFreshClientSession(id string) bool {
 	c, ok := lookupRegistered(id)
 	return ok && c.Definition.FreshClientSession

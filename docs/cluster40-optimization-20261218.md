@@ -9,8 +9,8 @@
 
 ```bash
 bin/dingofs-test-runner plan --dry-run --summary \
-  --config configs/suites/managed/distributed-cache/integration.yaml \
-  --suite smoke --environment configs/environments/40-dingostore.yaml
+  --config configs/suites/cache/fill-policy.yaml \
+  --suite smoke --environment configs/environments/40-dingofs-DingoStore.yaml
 ```
 
 [联合缓存](../internal/runner/joint_slots.go)沿用一个逻辑池，调度器选择两个独立槽位中的一个。两者在同一台 node40 上，共用 CPU、内存、网络和物理磁盘。每个槽位有自己的节点 ID、端口（51251 或 51252）和工作根。每次会话重新生成组名、成员 ID、日志、目录和控制句柄，完成释放核验后才归还槽位。性能与容量干扰仍有可能。

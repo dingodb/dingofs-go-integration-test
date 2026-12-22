@@ -30,14 +30,14 @@ environment_profiles:
           initial_online: [member1]
 ```
 
-这段配置定义了一个环境 Profile。`scope: group` 表示专用缓存随执行批次回收，`scope: case` 表示每个用例单独准备和回收缓存资源。Suite 通过覆盖规则中的 `profiles: [fill]` 选择该组合，客户端使用写时填充预设 `remote-fill-on-write`。实际启动、验证和清理都记录在资源日志中。[环境 Profile 矩阵](../configs/profiles/topologies/distributed-cache.yaml) · [套件选择](../configs/suites/managed/distributed-cache/integration.yaml)
+这段配置定义了一个环境 Profile。`scope: group` 表示专用缓存随执行批次回收，`scope: case` 表示每个用例单独准备和回收缓存资源。Suite 通过覆盖规则中的 `profiles: [fill]` 选择该组合，客户端使用写时填充预设 `remote-fill-on-write`。实际启动、验证和清理都记录在资源日志中。[环境 Profile 矩阵](../configs/profiles/topologies/isolated-cache.yaml) · [套件选择](../configs/suites/cache/fill-policy.yaml)
 
 ## 同一套件复用默认资源
 
-[缓存联测](../configs/suites/managed/distributed-cache/integration.yaml)引用[分布式缓存矩阵](../configs/profiles/topologies/distributed-cache.yaml)。矩阵维护客户端角色和一致性约定。所有组合都绑定同一规格的 `subject`，因此在消费方的 v4 文件顶层声明一次。以下是资源片段。
+[缓存联测](../configs/suites/cache/fill-policy.yaml)引用[分布式缓存矩阵](../configs/profiles/topologies/isolated-cache.yaml)。矩阵维护客户端角色和一致性约定。所有组合都绑定同一规格的 `subject`，因此在消费方的 v4 文件顶层声明一次。以下是资源片段。
 
 ```yaml
-environment_profiles_file: ../../../profiles/topologies/distributed-cache.yaml
+environment_profiles_file: ../../profiles/topologies/isolated-cache.yaml
 group_defaults:
   resources:
     cache:

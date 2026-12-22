@@ -1,6 +1,6 @@
 # 第七批跨客户端元数据与数据联合一致性
 
-[Suite](../../configs/suites/managed/filesystem/publication.yaml) · [模块索引](../generated/module-index.html) · [正式覆盖表](coverage.csv) · [反例测试](../../internal/cases/publication_joint_test.go)
+[Suite](../../configs/suites/filesystem/publication.yaml) · [模块索引](../generated/module-index.html) · [正式覆盖表](coverage.csv) · [反例测试](../../internal/cases/publication_joint_test.go)
 
 ## 选测与执行
 
@@ -8,8 +8,8 @@
 
 ```bash
 runner=bin/dingofs-test-runner
-suite=configs/suites/managed/filesystem/publication.yaml
-env40=configs/environments/40-dingostore.yaml
+suite=configs/suites/filesystem/publication.yaml
+env40=configs/environments/40-dingofs-DingoStore.yaml
 "$runner" cases list --tag joint-publication
 "$runner" plan --dry-run --config "$suite" --suite joint-publication --environment "$env40"
 "$runner" run --config "$suite" --suite joint-publication --environment "$env40" --keep-report

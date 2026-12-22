@@ -1,6 +1,6 @@
 # DingoFSTest 的用例与缓存模式组合评审
 
-2026-12-15 · 以 40 集群的正式配置为主，交叉核对 16 TiKV 的 Attached 和 Managed 计划。本文中的任务数来自离线计划。历史实测单独标注。
+2026-12-15 · 以 40 集群的正式配置为主，交叉核对 16-TiKV 的 Attached 和 Managed 计划。本文中的任务数来自离线计划。历史实测单独标注。
 
 ## 建议保留现有组合方式，改变验收方式
 
@@ -20,7 +20,7 @@
 
 ## 当前组合已经解决了什么
 
-1. **角色可以不对称。** [客户端预设](../configs/profiles/clients/)定义参数，[拓扑](../configs/profiles/topologies/multi-client.yaml)把预设分配给角色，包括无缓存写端搭配远程读端。共享组、独立组及其控制权限也影响测试能力。将这些条件压成一个全局缓存模式会丢失信息。
+1. **角色可以不对称。** [客户端预设](../configs/profiles/clients/)定义参数，[拓扑](../configs/profiles/topologies/dual-client.yaml)把预设分配给角色，包括无缓存写端搭配远程读端。共享组、独立组及其控制权限也影响测试能力。将这些条件压成一个全局缓存模式会丢失信息。
 2. **覆盖范围和资源调度能分别调整。** [覆盖规则](../internal/config/coverage_rules.go#L114)展开候选，[适用性判断](../internal/applicability/cache_read_profile.go#L38)按绑定角色和参数匹配。[会话拆分](../internal/config/setup_suites.go#L264)区分普通复用、全新客户端和独立组联测。批内串行观测仍可能沿用同一个挂载，不能据此假设缓存已冷。
 3. **场景与执行来源分开。** [场景身份](../internal/runner/scenario.go#L112)描述离线测试意图，包含 Case、角色参数、主机共享关系、资源和一致性窗口。[发布清单](../internal/regression/release.go#L34)还冻结来源、分类、定义和契约摘要。场景相同仍可能有不同的前序负载和缓存状态。
 
@@ -60,7 +60,7 @@
 withRoleCache(pairRegistration(RemoteCacheRenameOverwriteAtomicity, "cache.observe"), "client2", "remote-fill")
 ```
 
-六组中，双端无缓存、本地读缓存及两种纯本地写回从入选变为拒绝，另外两组仍入选。40 全量的 274 条 Case、Profile、场景 ID 及顺序与原版一致，3 条执行来源的契约摘要发生变化。16 TiKV 的 58 条 Attached、32 条 Managed 计划与原版一致。原发布摘要按设计拒绝了新契约。落地时应先复核这 3 条来源再更新摘要。
+六组中，双端无缓存、本地读缓存及两种纯本地写回从入选变为拒绝，另外两组仍入选。40 全量的 274 条 Case、Profile、场景 ID 及顺序与原版一致，3 条执行来源的契约摘要发生变化。16-TiKV 的 58 条 Attached、32 条 Managed 计划与原版一致。原发布摘要按设计拒绝了新契约。落地时应先复核这 3 条来源再更新摘要。
 
 原型使用的 `remote-fill` 还要求写时填充和纯远程配置。若要兼容按需填充或分层模式，需按实际断言放宽到读端可走远程路径，并保留运行时命中检查。双端同组只对要求共享关系的专项强制。没有修改正式注册表和发布清单。
 
@@ -74,13 +74,13 @@ withRoleCache(pairRegistration(RemoteCacheRenameOverwriteAtomicity, "cache.obser
 
 ### 3. 多配置回归和单变量诊断回答不同的问题
 
-- [负目录项改名发布](../configs/suites/managed/client/consistency.yaml#L161)的默认读端与 `vfs-dentry-off` 还同时改变了 `cache_store` 和 `enable_stage`。这组配置可发现差异，定位 TTL 应使用 [metadata-single 的单变量校验](../internal/config/profile_coverage_test.go#L13)，再核对节点实际生效参数。
+- [负目录项改名发布](../configs/suites/consistency/namespace.yaml#L161)的默认读端与 `vfs-dentry-off` 还同时改变了 `cache_store` 和 `enable_stage`。这组配置可发现差异，定位 TTL 应使用 [metadata-single 的单变量校验](../internal/config/profile_coverage_test.go#L13)，再核对节点实际生效参数。
 - [本地暂存加远程写回的两个流程](../internal/cases/local_stage_remote_fill_false_writeback.go#L13)在清缓存前分别读取一次和两次。要归因填充开关，应该固定文件大小、预热、读取次数、缓存初态和采样窗口。第二次热读仍有独立覆盖价值。
 - [多客户端契约](../internal/config/load.go#L768)限定为 10 秒最终一致性。`close-to-open` 验证约定边界重开时的结果。[并发改名](../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml#L19)记录中间状态，允许窗口内暂时缺失或内容不一致。若产品另有即时可见、整个并发期间只读到完整版本的要求，需增加对应契约和断言，单列验收。
 
 ## 用实验证据选择覆盖规则
 
-当前 [单端集成](../configs/suites/managed/client/cache.yaml#L13)由 2 个通用 Case 遍历 11 种配置，再按路径选出 11 个专项任务。有 89 项候选在规划期静态排除。临时对照保留通用用例的 `profiles: all`，将专项改成逐项列出匹配的 Profile。随后分别向矩阵加入一项预设，观察两种编写方式的差异。
+当前 [单端集成](../configs/suites/cache/read-path.yaml#L10)由 2 个通用 Case 遍历 11 种配置，再按路径选出 11 个专项任务。有 89 项候选在规划期静态排除。临时对照保留通用用例的 `profiles: all`，将专项改成逐项列出匹配的 Profile。随后分别向矩阵加入一项预设，观察两种编写方式的差异。
 
 | 单端矩阵 | 现有规则的候选 / 入选 | 专项逐项列举的候选 / 入选 | 对新增配置的影响 |
 | --- | ---: | ---: | --- |
@@ -111,8 +111,8 @@ A 与 C、B 与 D 检查多读一次旧句柄产生的影响。A 与 B、C 与 D
 
 ```yaml
 version: 4
-profile_files: [../../../profiles/clients/local.yaml]
-environment_profiles_file: ../../../profiles/topologies/no-cache-clients.yaml
+profile_files: [../../profiles/clients/local.yaml]
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
 suites:
   reopen:
     coverage_rules:
@@ -139,11 +139,11 @@ run: {timeout: 10m, seed: 1, jobs: 1, group_jobs: 1}
 ```bash
 work=$(mktemp -d)
 runner="$work/runner"
-env40=configs/environments/40-dingostore.yaml
+env40=configs/environments/40-dingofs-DingoStore.yaml
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases audit > "$work/cases.json"
-"$runner" plan --dry-run --strict-coverage --config configs/suites/managed/client/cache.yaml \
-  --suite integration --environment "$env40" > "$work/client-cache.json"
+"$runner" plan --dry-run --strict-coverage --config configs/suites/cache/read-path.yaml \
+  --environment "$env40" > "$work/client-cache.json"
 "$runner" plan --dry-run --strict-coverage --run-file configs/runs/regular.yaml \
   --environment "$env40" > "$work/regular.json"
 "$runner" plan --dry-run --run-file configs/runs/full.yaml \
@@ -154,14 +154,14 @@ python3 tools/analyze_scenarios.py duplicates "$work/full.json"
 复现远程改名的静态错配时，在同一终端运行以下最小计划。原版应当输出一个待探测任务。将用例 ID 换为 `data.remote_cache_overwrite_visibility` 后，原版会拒绝该配置。
 
 ```bash
-mkdir -p "$work/configs/suites/managed"
+mkdir -p "$work/configs/suites"
 cp -R configs/profiles "$work/configs/"
-cat > "$work/configs/suites/managed/probe.yaml" <<'YAML'
+cat > "$work/configs/suites/probe.yaml" <<'YAML'
 version: 4
 profile_files:
-  - ../../../profiles/clients/local.yaml
-  - ../../../profiles/clients/remote-shared.yaml
-environment_profiles_file: ../../../profiles/topologies/multi-client.yaml
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
 suites:
   probe:
     coverage_rules:
@@ -169,6 +169,6 @@ suites:
         cases: [meta.remote_cache_rename_overwrite_atomicity]
 run: {timeout: 30m, seed: 1, jobs: 1, group_jobs: 1}
 YAML
-"$runner" plan --dry-run --strict-coverage --config "$work/configs/suites/managed/probe.yaml" \
+"$runner" plan --dry-run --strict-coverage --config "$work/configs/suites/probe.yaml" \
   --suite probe --environment "$env40"
 ```

@@ -2,7 +2,7 @@
 
 > 这是实施前的评审记录。两份试验补丁已合入工作区，保留供查阅，当前配置无需再次应用。最新入口和资源见[生成索引](../generated/suite-index.md)，查询与计划比较见[选择指南](../suite-selection.md)和[对比说明](../scenario-analysis.md#对比两份离线计划)。
 
-2026-12-16 · 正式 Suite v4 · 16 TiKV 与 40 DingoStore 环境 v3 · 离线评审
+2026-12-16 · 正式 Suite v4 · 16 TiKV 与 40-dingofs-DingoStore 环境 v3 · 离线评审
 
 **建议保留按资源管理方式分目录、按验证目标分文件的结构。使用者从 Run 选回归范围，维护者从场景的主要断言找 Suite。** 先把入口、权限和引用关系做成一张自动更新的表，再简化一致性和缓存配置。现有 v4 能支持这两项试验，暂时无需新语法。
 
@@ -25,16 +25,16 @@
 
 | 主要验证目标 | 首选文件 | 容易混淆的边界 |
 |---|---|---|
-| 文件、目录、inode、链接、xattr 或工具兼容性 | [filesystem](../../configs/suites/managed/filesystem/basic-operations.yaml) | 即使需要两三端，主要检查文件语义也放这里。切换子目录挂载或管理文件系统另选下项 |
-| 子目录、配额、目录统计、预热、回收站 | [filesystem-management](../../configs/suites/managed/filesystem/management.yaml) | 区分同机挂载与管理权限。`accounting` 可独立验收目录统计，不受配额能力缺失影响 |
-| 单端缓存命中、暂存、填充、写回路径 | [client-cache](../../configs/suites/managed/client/cache.yaml) | 若要一起创建和回收临时缓存组，优先看缓存联测 |
-| 发布后另一端何时看到哪个版本 | [consistency](../../configs/suites/managed/client/consistency.yaml) | 关闭重开、读端缓存对照、一写两读都归这里。改变读端参数先考虑 Profile |
-| 重启、崩溃、积压后的恢复与持久性 | [recovery](../../configs/suites/managed/client/recovery.yaml) | 区分正常停止、故障后必须恢复、仅作行为观察 |
-| 客户端与临时缓存组的交互 | [cache-integration](../../configs/suites/managed/distributed-cache/integration.yaml) | 客户端和隔离组共同准备与回收。仅操作缓存成员时看下两项 |
-| 缓存成员生命周期、成员关系与信号重启 | [cache-member](../../configs/suites/managed/distributed-cache/member.yaml) | 不挂载客户端，独立成员池，部分用例需要进程故障授权 |
-| 多目录、容量比和磁盘水位 | [cache-capacity](../../configs/suites/managed/distributed-cache/capacity.yaml) | 普通目录测试与需要节点本地特权磁盘夹具的测试分开 |
+| 文件、目录、inode、链接、xattr 或工具兼容性 | [filesystem](../../configs/suites/filesystem/file.yaml) | 即使需要两三端，主要检查文件语义也放这里。切换子目录挂载或管理文件系统另选下项 |
+| 子目录、配额、目录统计、预热、回收站 | [filesystem-management](../../configs/suites/management/dirstat.yaml) | 区分同机挂载与管理权限。`accounting` 可独立验收目录统计，不受配额能力缺失影响 |
+| 单端缓存命中、暂存、填充、写回路径 | [client-cache](../../configs/suites/cache/README.md) | 若要一起创建和回收临时缓存组，优先看缓存联测 |
+| 发布后另一端何时看到哪个版本 | [consistency](../../configs/suites/consistency/close-to-open.yaml) | 关闭重开、读端缓存对照、一写两读都归这里。改变读端参数先考虑 Profile |
+| 重启、崩溃、积压后的恢复与持久性 | [recovery](../../configs/suites/recovery/writeback.yaml) | 区分正常停止、故障后必须恢复、仅作行为观察 |
+| 客户端与临时缓存组的交互 | [cache-integration](../../configs/suites/cache/fill-policy.yaml) | 客户端和隔离组共同准备与回收。仅操作缓存成员时看下两项 |
+| 缓存成员生命周期、成员关系与信号重启 | [cache-member](../../configs/suites/cache/member.yaml) | 不挂载客户端，独立成员池，部分用例需要进程故障授权 |
+| 多目录、容量比和磁盘水位 | [cache-capacity](../../configs/suites/cache/capacity.yaml) | 普通目录测试与需要节点本地特权磁盘夹具的测试分开 |
 
-例如 `data.remote_cache_overwrite_visibility` 在 [consistency](../../configs/suites/managed/client/consistency.yaml#L216) 验证无缓存写端与共享远程读端，在 [cache-integration](../../configs/suites/managed/distributed-cache/integration.yaml#L36) 验证临时组下的双端配置。保留一个 Case 定义以及两个明确的覆盖配对。以 Case 前缀、客户端数量或缓存开关作为目录主轴，都会把其中一个维度重复写进其他层。
+例如 `data.remote_cache_overwrite_visibility` 在 [consistency](../../configs/suites/consistency/namespace.yaml#L216) 验证无缓存写端与共享远程读端，在 [cache-integration](../../configs/suites/cache/fill-policy.yaml#L36) 验证临时组下的双端配置。保留一个 Case 定义以及两个明确的覆盖配对。以 Case 前缀、客户端数量或缓存开关作为目录主轴，都会把其中一个维度重复写进其他层。
 
 ## 2. 按优先级处理的问题
 
@@ -51,10 +51,10 @@
 | 快速验证双端可见性和缓存 | [smoke](../../configs/runs/smoke.yaml) | 14 项、5 批，需要两端和已有共享组。这里只选 consistency 的两个入口 |
 | 做日常回归 | [regular](../../configs/runs/regular.yaml) | 75 项、21 批，需要三个受控客户端、共享组和 tar |
 | 在 40 做标准故障专项 | [cluster40-process-fault](../../configs/runs/cluster40-process-fault.yaml) | 7 项，需 `--allow-process-fault`。其中 5 项经本地客户端路由执行，直接用 40 主环境选 `recovery/fault` 缺少 `client.crash` |
-| 操作缓存成员 | [cache-member/integration](../../configs/suites/managed/distributed-cache/member.yaml#L16) | 8 项中有 4 项涉及进程故障。完整执行需要 `--allow-process-fault` |
-| 验证目录统计或特权水位 | [accounting](../../configs/suites/managed/filesystem/management.yaml#L38) 或 [cluster40-capacity](../../configs/runs/cluster40-capacity.yaml) | 前者 3 项，需 `--allow-filesystem-control`。后者 2 项，需 `--allow-disk-fixture` 并路由到缓存节点 |
+| 操作缓存成员 | [cache-member/integration](../../configs/suites/cache/member.yaml#L16) | 8 项中有 4 项涉及进程故障。完整执行需要 `--allow-process-fault` |
+| 验证目录统计或特权水位 | [accounting](../../configs/suites/management/dirstat.yaml#L38) 或 [cluster40-capacity](../../configs/runs/cluster40-capacity.yaml) | 前者 3 项，需 `--allow-filesystem-control`。后者 2 项，需 `--allow-disk-fixture` 并路由到缓存节点 |
 
-`fault` 也不能代表全部进程故障范围。除了上表的 7 项，发布必测还有 [writeback-recovery](../../configs/suites/managed/distributed-cache/integration.yaml#L58) 的 2 项和成员管理中的 4 项。普通 [缓存联测 integration](../../configs/suites/managed/distributed-cache/integration.yaml#L19) 是 10 项，[独立 CI 同名入口](../../configs/ci/client-cache-integration.yaml#L107) 是 11 项且含故障。建议在入口表标出 CI 的独立分发方式和差集，保留其[自包含预设校验](../../internal/config/isolated_cache_profiles_test.go#L115)。
+`fault` 也不能代表全部进程故障范围。除了上表的 7 项，发布必测还有 [writeback-recovery](../../configs/suites/cache/fill-policy.yaml#L58) 的 2 项和成员管理中的 4 项。普通 [缓存联测 integration](../../configs/suites/cache/fill-policy.yaml#L19) 是 10 项，[独立 CI 同名入口](../../configs/ci/client-cache-integration.yaml#L107) 是 11 项且含故障。建议在入口表标出 CI 的独立分发方式和差集，保留其[自包含预设校验](../../internal/config/isolated_cache_profiles_test.go#L115)。
 
 ### P1　让覆盖和成本变化在合并前可见
 
@@ -63,9 +63,9 @@
 | 修改 | 离线结果 | 建议 |
 |---|---|---|
 | 在[单端矩阵](../../configs/profiles/topologies/single-client.yaml)给 `no-cache` 增加一个同参数、不同名的组合 | `client-cache/integration` 选中 33 → 36 项，仍为 33 个场景。`regular` 严格计划通过，75 → 78 项，场景数仍为 75，初始挂载 32 → 33。`full` 274 → 277 项，`release` 因矩阵摘要不符拒绝 | 对 `profiles: all` 自动显示新旧场景、执行次数、批次、挂载和排除原因的差异。同场景新增来源要解释用途 |
-| 去掉 [filesystem/regression 的 jobs 覆盖](../../configs/suites/managed/filesystem/basic-operations.yaml#L45)，继承文件的 `jobs: 1` | `regular` 第 5 个选择加载失败。其他选择为 `jobs: 2`，[Run v1 要求 jobs 一致](../../internal/config/run_file.go#L109) | 在引用处说明并发约束。报错列出冲突的两个入口、实际值和继承来源。改 Suite 时检查所有引用它的 Run |
+| 去掉 [filesystem/regression 的 jobs 覆盖](../../configs/suites/filesystem/file.yaml#L45)，继承文件的 `jobs: 1` | `regular` 第 5 个选择加载失败。其他选择为 `jobs: 2`，[Run v1 要求 jobs 一致](../../internal/config/run_file.go#L109) | 在引用处说明并发约束。报错列出冲突的两个入口、实际值和继承来源。改 Suite 时检查所有引用它的 Run |
 
-[单端缓存](../../configs/suites/managed/client/cache.yaml#L16) 的 122 个候选中有 89 个按路径静态排除，33 个适用。保留这种有意扩展的矩阵扫描，并保留远程写回的两个 `required_profiles`。固定冒烟组合和故障用例宜显式声明。把 `all` 机械替换成全部名字会使原来允许排除的组合也成为必选，改变[严格覆盖语义](../../internal/config/coverage_rules.go#L114)。
+[单端缓存](../../configs/suites/cache/read-path.yaml) 的 122 个候选中有 89 个按路径静态排除，33 个适用。保留这种有意扩展的矩阵扫描，并保留远程写回的两个 `required_profiles`。固定冒烟组合和故障用例宜显式声明。把 `all` 机械替换成全部名字会使原来允许排除的组合也成为必选，改变[严格覆盖语义](../../internal/config/coverage_rules.go#L114)。
 
 ### P2　合并重复声明时保留独立执行的理由
 
@@ -81,11 +81,11 @@
 
 ### 建议先采用 [一致性配置试验](consistency.patch)
 
-[consistency.yaml](../../configs/suites/managed/client/consistency.yaml#L132) 有 9 个入口、33 条规则、24 个内联组合，承担 full 中 137/274 个执行项。当前读者要翻过 131 行才看到可选 Suite。建议保留同一领域文件，调整内容分布。
+[consistency.yaml](../../configs/suites/consistency/namespace.yaml#L132) 有 9 个入口、33 条规则、24 个内联组合，承担 full 中 137/274 个执行项。当前读者要翻过 131 行才看到可选 Suite。建议保留同一领域文件，调整内容分布。
 
-- 5 个基础组合留在文件内。把 13 个分层对照和 6 个单变量对照集中到一份 `consistency-metadata.yaml`。只让两个元数据入口引用它。`regression` 改用已有 [multi-client.yaml](../../configs/profiles/topologies/multi-client.yaml#L19) 的同名双端组合。
+- 5 个基础组合留在文件内。把 13 个分层对照和 6 个单变量对照集中到一份 `consistency-metadata.yaml`。只让两个元数据入口引用它。`regression` 改用已有 [multi-client.yaml](../../configs/profiles/topologies/dual-client.yaml#L19) 的同名双端组合。
 - 当前多端默认值已是 [`final-consistency` 和 10 秒](../../internal/config/load.go#L802)。试验移除 6 处等值重复声明，在矩阵文件头注明约定，保留[单变量与契约测试](../../internal/config/profile_coverage_test.go#L12)。
-- [cache-smoke](../../configs/suites/managed/client/consistency.yaml#L207) 原来要从 7 条规则和一张 `profile_order` 拼出 4 个组合各跑哪 3 项。改成每个组合一条规则，按首次出现顺序执行。节选如下。
+- [cache-smoke](../../configs/suites/consistency/visibility.yaml#L207) 原来要从 7 条规则和一张 `profile_order` 拼出 4 个组合各跑哪 3 项。改成每个组合一条规则，按首次出现顺序执行。节选如下。
 
 ```yaml
 coverage_rules:
@@ -105,7 +105,7 @@ coverage_rules:
 
 ### 有条件采用 [缓存资源试验](cache-resources.patch)
 
-[distributed-cache.yaml](../../configs/profiles/topologies/distributed-cache.yaml#L6) 的 7 个组合都申请同一个池、相同成员、初始状态和作用域。仓库正式入口里仅 [cache-integration.yaml](../../configs/suites/managed/distributed-cache/integration.yaml#L7) 引用它。试验在该 Suite 文件顶层声明一次 `group_defaults.resources`，矩阵保留各组合差异。两份合计 163 → 117 行，联测 `integration` 仍是 10 项、10 个独立批次。
+[distributed-cache.yaml](../../configs/profiles/topologies/isolated-cache.yaml#L6) 的 7 个组合都申请同一个池、相同成员、初始状态和作用域。仓库正式入口里仅 [cache-integration.yaml](../../configs/suites/cache/fill-policy.yaml#L7) 引用它。试验在该 Suite 文件顶层声明一次 `group_defaults.resources`，矩阵保留各组合差异。两份合计 163 → 117 行，联测 `integration` 仍是 10 项、10 个独立批次。
 
 **采用前需确认外部脚本是否直接引用该矩阵。** 提取后，其他引用方也要提供资源声明。若需要矩阵独立复用，保留当前写法更稳妥。该默认值只填补[整个缺失的 resources 块](../../internal/config/group_defaults.go#L9)，显式块会整个替换，`resources: {}` 可关闭继承。默认声明不会让多个 Group 共用缓存进程。16 Managed 同时有普通客户端、专用缓存组和成员池，继续就地显式声明，避免新组合意外继承隔离池。
 
@@ -118,7 +118,7 @@ coverage_rules:
 
 ### 验证记录
 
-- 评审期间公共环境切换到 v3，取 14:21（北京时间）的工作区副本，以同一版 Runner、相同目录与同一组环境分别展开基线和两份补丁合用的配置。核查 10 份 Suite 索引、35 个独立入口和 11 份 Run。通用 `process-fault` 使用[本机示例](../../examples/joint-cache/environment.yaml)，16 用自身环境，其他 Run 用 40。Run v1/v2 加严格覆盖，v3 走自身编排。按上述条件 11 份 Run 均可离线展开。
+- 评审期间公共环境切换到 v3，取 14:21（北京时间）的工作区副本，以同一版 Runner、相同目录与同一组环境分别展开基线和两份补丁合用的配置。核查 10 份 Suite 索引、35 个独立入口和 11 份 Run。通用 `process-fault` 使用[本机示例](../../configs/environments/dedicated/local-fault.yaml)，16 用自身环境，其他 Run 用 40。Run v1/v2 加严格覆盖，v3 走自身编排。按上述条件 11 份 Run 均可离线展开。
 - 直接用 40 主环境且不额外授权时，两个管理入口要求文件系统控制权限，两个客户端中断入口缺少本地控制能力。补充离线验证后，`accounting` 可规划 3 项，`recovery/fault` 和 `diagnostics` 在本机示例中分别规划 5 和 8 项。`filesystem-management/integration` 仍受配额单位限制。full 通过[分开选择各 Profile](../../configs/runs/full.yaml#L32)保留 7 项能力缺口，release 另排除 8 项观察。
 - 单独核对输入和选择摘要后，比对计划中的任务、顺序、批次、资源和调度参数，结果一致。full 的 33 个选择批次和 release 的 29 个选择批次逐项相同，[发布矩阵摘要](../../internal/regression/release.go#L37)均为 `00fb7b4c…`。两者各有 15 个选择的 `selection_digest` 改变。迁移后应新开运行，旧报告复测和续跑保留原输入。
 - 基线 [离线质量脚本](../../tools/check_regression_quality.py)、配置包测试、试验副本的覆盖文档检查及导出、CLI、回归和 Runner 相关测试通过。额外启用 `profilemigration` 运行 [TestCoverageRulesMigration](../../internal/config/topology_snapshot_test.go#L34) 时，**原始配置已失败**。12 月 14 日快照的容量套件没有当前的 30 分钟预算，缓存联测也没有 `isolated-clients`。建议冻结该次迁移前后的成对样本，当前变更另做前后计划对照，保留历史快照。
@@ -131,9 +131,9 @@ export PATH="$PWD/.tools/go1.24.13/bin:$PATH"
 review_dir=$(mktemp -d)
 runner="$review_dir/runner"
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
-env40=configs/environments/40-dingostore.yaml
+env40=configs/environments/40-dingofs-DingoStore.yaml
 "$runner" plan --dry-run --summary --strict-coverage --run-file configs/runs/regular.yaml --environment "$env40"
-"$runner" plan --dry-run --summary --config configs/suites/managed/consistency.yaml \
+"$runner" plan --dry-run --summary --config configs/suites/consistency.yaml \
   --suite cache-consistency --case data.remote_cache_overwrite_visibility --environment "$env40"
 
 # 保留可供重复来源分析的计划

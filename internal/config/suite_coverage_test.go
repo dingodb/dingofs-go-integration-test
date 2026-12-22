@@ -20,7 +20,7 @@ func TestSuiteCoverageDeterministicAndComplete(t *testing.T) {
 	if err != nil || !bytes.Equal(a, b) {
 		t.Fatalf("nondeterministic output: %v", err)
 	}
-	for _, want := range []string{"| `data.multi_reader_visibility` | 已选择 |", "managed/cluster-specific/16-tikv.yaml/integration--three-clients", "| `client1` | no-cache |", "final-consistency", "## Case 覆盖索引"} {
+	for _, want := range []string{"| `data.multi_reader_visibility` | 已选择 |", "consistency/convergence.yaml/integration--three-clients", "| `client1` | no-cache |", "final-consistency", "## Case 覆盖索引"} {
 		if !strings.Contains(string(a), want) {
 			t.Errorf("missing %q", want)
 		}
@@ -132,7 +132,7 @@ func TestSuiteCoverageRejectsInvalidDocumentWithoutGroups(t *testing.T) {
 
 func TestNormalConsistencyTwentyScenariosSelected(t *testing.T) {
 
-	const env = "../../configs/environments/40-dingostore.yaml"
+	const env = "../../configs/environments/40-dingofs-DingoStore.yaml"
 	scenarios := []struct{ group, id string }{
 		{"triple.local-writeback.all-suffixes", "data.writeback_stale_stage_no_replay"},
 		{"triple.local-writeback.default-suffix", "data.generation_invalidation_matrix"},
@@ -173,8 +173,8 @@ func TestNormalConsistencyTwentyScenariosSelected(t *testing.T) {
 }
 
 func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
-	const suite = "../../configs/suites/managed/filesystem/management.yaml"
-	const env = "../../configs/environments/40-dingostore.yaml"
+	const root = "../../configs/suites/management/"
+	const env = "../../configs/environments/40-dingofs-DingoStore.yaml"
 	groups := []struct {
 		name, contract, readerSubdir string
 		roles                        []string
@@ -189,7 +189,12 @@ func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
 	}
 	seen := map[string]bool{}
 	for _, expected := range groups {
-		cfg, err := LoadSelectionEnvironmentFile(suite, "integration--"+expected.name, "", env)
+		topic, _, _ := strings.Cut(expected.name, "-")
+		suite := "integration"
+		if topic == "dirstat" {
+			suite = "accounting"
+		}
+		cfg, err := LoadSelectionEnvironmentFile(root+topic+".yaml", suite+"--"+expected.name, "", env)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -219,25 +224,33 @@ func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
 	if len(groups) != 6 || len(seen) != 14 {
 		t.Fatalf("groups=%d unique cases=%d", len(groups), len(seen))
 	}
-	cfg, err := LoadSelectionEnvironmentFile(suite, "", "integration", env)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(cfg.Groups) != 6 {
-		t.Fatalf("suite groups=%d", len(cfg.Groups))
-	}
-	for _, group := range cfg.Groups {
-		for _, id := range group.Cases {
-			if !seen[id] {
-				t.Fatalf("unexpected suite case %s", id)
+	total := 0
+	for _, topic := range []string{"subdir", "quota", "dirstat", "warmup", "trash"} {
+		suite := "integration"
+		if topic == "dirstat" {
+			suite = "accounting"
+		}
+		cfg, err := LoadSelectionEnvironmentFile(root+topic+".yaml", "", suite, env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		total += len(cfg.Groups)
+		for _, group := range cfg.Groups {
+			for _, id := range group.Cases {
+				if !seen[id] {
+					t.Fatalf("unexpected suite case %s", id)
+				}
 			}
 		}
+	}
+	if total != len(groups) {
+		t.Fatalf("got %d groups", total)
 	}
 }
 
 func TestInodeMetadataIOOwnsMetadataAndXattrCases(t *testing.T) {
-	const suite = "../../configs/suites/managed/filesystem/basic-operations.yaml"
-	const env = "../../configs/environments/40-dingostore.yaml"
+	const suite = "../../configs/suites/filesystem/file.yaml"
+	const env = "../../configs/environments/40-dingofs-DingoStore.yaml"
 	groups := []struct {
 		name  string
 		cases []string
@@ -289,8 +302,8 @@ func TestInodeMetadataIOOwnsMetadataAndXattrCases(t *testing.T) {
 }
 
 func TestCacheCapacityTopologyGroupsByResourceConfiguration(t *testing.T) {
-	const suite = "../../configs/suites/managed/distributed-cache/capacity.yaml"
-	const env = "../../configs/environments/40-dingostore.yaml"
+	const suite = "../../configs/suites/cache/capacity.yaml"
+	const env = "../../configs/environments/40-dingofs-DingoStore.yaml"
 	scenarios := []struct {
 		group          string
 		cases          []string
@@ -356,7 +369,7 @@ func TestCacheCapacityTopologyGroupsByResourceConfiguration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(cfg.ProfileSources) != 1 || cfg.ProfileSources[0].Path != "../../../profiles/topologies/cache-capacity.yaml" {
+		if len(cfg.ProfileSources) != 1 || cfg.ProfileSources[0].Path != "../../profiles/topologies/cache-capacity.yaml" {
 			t.Fatalf("%s: unexpected capacity profile sources: %v", suiteName, cfg.ProfileSources)
 		}
 		var got []string
@@ -380,10 +393,10 @@ func containsAllIDs(ids, required []string) bool {
 
 func TestReferenceEnvironmentSurvivesSuiteMove(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "renamed.yaml")
-	if err := os.WriteFile(p, []byte("reference_environment: 16-tikv.yaml\n"), 0600); err != nil {
+	if err := os.WriteFile(p, []byte("reference_environment: 16-TiKV.yaml\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if got := FormalSuiteEnvironment(p); got != "configs/environments/16-tikv.yaml" {
+	if got := FormalSuiteEnvironment(p); got != "configs/environments/16-TiKV.yaml" {
 		t.Fatal(got)
 	}
 	if validReferenceEnvironment("../private.yaml") {

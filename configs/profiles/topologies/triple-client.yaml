@@ -1,0 +1,49 @@
+# 三客户端读写。按用例分配一写两读或两写一读，角色编号对应 client1 至 client3。
+version: 1
+environment_profiles:
+  triple.no-cache.stage-off:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: no-cache-stage-off}
+      client3: {profile: no-cache-stage-off}
+  triple.local-writeback.default-suffix:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-default-suffix}
+      client3: {profile: local-writeback-default-suffix}
+  triple.local-read.stage-off:
+    clients:
+      client1: {profile: local-read-cache-stage-off}
+      client2: {profile: local-read-cache-stage-off}
+      client3: {profile: local-read-cache-stage-off}
+  triple.layered-cache:
+    clients:
+      client1: {profile: local-and-remote-cache}
+      client2: {profile: local-and-remote-cache}
+      client3: {profile: local-and-remote-cache}
+  triple.local-writeback.all-suffixes:
+    clients:
+      client1: {profile: local-writeback}
+      client2: {profile: local-writeback}
+      client3: {profile: local-writeback}
+  triple.shared-remote.fill-on-write:
+    clients:
+      client1: {profile: shared-remote-fill-on-write}
+      client2: {profile: shared-remote-fill-on-write}
+      client3: {profile: shared-remote-fill-on-write}
+  # client1 使用写回，client2 关闭缓存和暂存，client3 使用分层缓存。
+  triple.writeback-plain-layered:
+    clients:
+      client1: {profile: local-writeback}
+      client2: {profile: no-cache-stage-off}
+      client3: {profile: local-and-remote-cache}
+  # 仅限制 client1 的写回速率，另两端使用普通写回。
+  triple.local-writeback.writer-rate-limited:
+    clients:
+      client1: {profile: local-writeback-rate-limited}
+      client2: {profile: local-writeback}
+      client3: {profile: local-writeback}
+
+# 已发布的场景名沿用下列别名，新增用例请用右侧名称。
+aliases:
+  three-clients: triple.no-cache.stage-off

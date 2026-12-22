@@ -1,0 +1,21 @@
+# 卸载并重新挂载后核对已写入的文件内容。
+version: 4
+name: remount
+description: 重挂载后的文件内容持久性
+
+client_placement: same-host
+profile_files:
+  - ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
+
+subset: true
+matrix:
+  - profiles: [dual.no-cache.stage-off]
+    cases:
+      - data.remount_persistence
+
+run:
+  group_jobs: 1
+  jobs: 1
+  seed: 1
+  timeout: 10m

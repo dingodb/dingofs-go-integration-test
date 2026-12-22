@@ -17,7 +17,7 @@ func TestMinIOInventoryKeepsExistingFilesystem(t *testing.T) {
 		}
 	}
 	path := modifiedInventory(t, shared40, map[string]any{"minio.s3.credentials_file": "missing-private-file"})
-	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/client/consistency.yaml", "", "smoke", path)
+	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/consistency/namespace.yaml", "", "smoke", path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,10 +135,7 @@ groups:
 
 func TestSharedStorageCatalog(t *testing.T) {
 	dir := t.TempDir()
-	raw, err := os.ReadFile(shared40)
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := expandedFixture(t, shared40)
 	inventory := strings.Replace(string(raw), "storage: minio", "storage: test-store", 1)
 	path := writeEnvFile(t, dir, "cluster.yaml", inventory)
 	reject := func(want string) {
@@ -164,10 +161,7 @@ func TestSharedStorageCatalog(t *testing.T) {
 
 func TestSharedStorageCreate(t *testing.T) {
 	dir := t.TempDir()
-	raw, err := os.ReadFile(shared16)
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := expandedFixture(t, shared16)
 	inventory := strings.Replace(string(raw), "mode: existing\n      name: "+minio16FS, "mode: create\n      name_prefix: test", 1)
 	path := writeEnvFile(t, dir, "cluster.yaml", inventory)
 	writeEnvFile(t, dir, StorageFilename, "minio:\n  s3: {s3_endpoint: 'http://store.test:9000', s3_bucketname: shared, credentials_file: private.yaml}\n")
@@ -179,5 +173,31 @@ func TestSharedStorageCreate(t *testing.T) {
 	s3 := cfg.Groups[0].FilesystemLifecycle.S3
 	if s3 == nil || s3.Bucket != "shared" || s3.SecretKey != "fixture-sk" {
 		t.Fatal("shared storage not bound to creation policy")
+	}
+}
+
+func TestClusterMinIOOverrides(t *testing.T) {
+	dir := t.TempDir()
+	raw := expandedFixture(t, shared16)
+	inventory := strings.Replace(string(raw), "mode: existing\n      name: "+minio16FS, "mode: create\n      name_prefix: test", 1)
+	path := writeEnvFile(t, dir, "cluster.yaml", inventory)
+	writeEnvFile(t, dir, StorageFilename, "minio:\n  s3: {s3_endpoint: 'http://store.test:9000', s3_bucketname: shared, credentials_file: /run/secrets/minio.yaml}\n")
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	local := filepath.Join(dir, "dingofs-test", "credentials", "cluster16")
+	if err := os.MkdirAll(local, 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeEnvFile(t, local, "minio.yaml", "s3_ak: local\ns3_sk: local-key\n")
+	override := t.TempDir()
+	writeEnvFile(t, override, "minio.yaml", "s3_ak: override\ns3_sk: override-key\n")
+	for root, want := range map[string]string{"": "local", override: "override"} {
+		t.Setenv("DINGOFS_CREDENTIALS_DIR", root)
+		cfg, err := LoadSelectionEnvironmentFile(managed16Suite, "", "smoke", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Groups[0].FilesystemLifecycle.S3.AccessKey != want {
+			t.Fatal("wrong credential source")
+		}
 	}
 }

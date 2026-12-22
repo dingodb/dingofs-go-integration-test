@@ -12,14 +12,34 @@ import (
 )
 
 const (
+	store40Target = "40-dingofs-DingoStore"
+	store40ID     = "40-dingofs"
+
 	devEnvironmentDir = "configs/environments"
 	// The previous station default used node16 and the cluster16 MDS.
-	defaultDevTarget = "16-tikv"
+	defaultDevTarget = "16-TiKV"
 )
+
+// Normalize historical names for lookups without rewriting archived runs.
+func canonicalTargetID(id string) string {
+	switch id {
+	case "cluster16", defaultDevTarget:
+		return "16-tikv"
+	case "40-dingostore", "cluster40", store40Target:
+		return store40ID
+	}
+	return id
+}
 
 // Named targets always refer to the shared inventory. Private aliases must
 // never shadow an operator's explicit cluster selection.
 func publicEnvironment(target string) (string, error) {
+	switch canonicalTargetID(target) {
+	case "16-tikv":
+		target = defaultDevTarget
+	case store40ID:
+		target = store40Target
+	}
 	if target == "" {
 		target = defaultDevTarget
 	}
@@ -31,6 +51,17 @@ func publicEnvironment(target string) (string, error) {
 		return "", err
 	}
 	st, err := os.Lstat(path)
+	if os.IsNotExist(err) && target != store40Target && target != defaultDevTarget {
+		// Only the integration directory is public. Never search dedicated/.
+		name := target
+		if prefix, ok := strings.CutSuffix(name, "-tikv"); ok {
+			name = prefix + "-TiKV"
+		} else if !strings.HasSuffix(name, "-TiKV") && !strings.HasSuffix(name, "-DingoStore") {
+			name += "-DingoStore"
+		}
+		path = filepath.Join(filepath.Dir(path), "managed", name+".yaml")
+		st, err = os.Lstat(path)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -45,15 +76,20 @@ func devEnvironments(args []string, out, log io.Writer) int {
 	if len(args) == 2 && args[0] == "show" {
 		names[args[1]] = true
 	} else if len(args) == 0 || len(args) == 1 && args[0] == "list" {
-		entries, err := os.ReadDir(devEnvironmentDir)
-		if err != nil {
-			fmt.Fprintln(log, err)
-			return 2
-		}
-		for _, file := range entries {
-			name, ok := strings.CutSuffix(file.Name(), ".yaml")
-			if file.Name() != config.StorageFilename && ok && file.Type().IsRegular() && targetName.MatchString(name) {
-				names[name] = true
+		for _, dir := range []string{devEnvironmentDir, filepath.Join(devEnvironmentDir, "managed")} {
+			entries, err := os.ReadDir(dir)
+			if os.IsNotExist(err) && dir != devEnvironmentDir {
+				continue
+			}
+			if err != nil {
+				fmt.Fprintln(log, err)
+				return 2
+			}
+			for _, file := range entries {
+				name, ok := strings.CutSuffix(file.Name(), ".yaml")
+				if file.Name() != config.StorageFilename && ok && file.Type().IsRegular() && targetName.MatchString(name) {
+					names[name] = true
+				}
 			}
 		}
 	} else {
@@ -83,7 +119,7 @@ func devEnvironments(args []string, out, log io.Writer) int {
 			code = 2
 			continue
 		}
-		fmt.Fprintf(out, "%s  id=%s  %s  %s\n", name, info.ID, devModeLabel(info), path)
+		fmt.Fprintf(out, "%s  id=%s  %s  %s\n", envStem(path), info.ID, devModeLabel(info), path)
 		if len(args) == 2 {
 			for i, m := range info.Mounts {
 				host := m.Worker

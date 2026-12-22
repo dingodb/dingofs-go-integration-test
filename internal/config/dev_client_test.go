@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const devInventoryFixture = `version: 3
@@ -54,7 +55,7 @@ func TestDevTargetBindsAllRolesAndNoOtherHosts(t *testing.T) {
 	if s.Endpoint.Host != "test@second" || s.Endpoint.Port != 2022 || s.Binary != "/data/work2/client-builds/"+d+"/dingo-client" {
 		t.Fatal("wrong binary or SSH binding")
 	}
-	cfg, err := s.Load("../../configs/suites/managed/client/same-host.yaml", "quick", p, nil)
+	cfg, err := s.Load("../../configs/runs/dev/quick.yaml", "quick", p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,22 +95,29 @@ func TestPublicDevTargetProjectsOnlySelectedService(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, q := range []struct{ execution, service, worker, site, mds string }{
-		{shared40, shared16, "node41", "cluster16", "10.220.32.16:6910"},
-		{shared16, shared40, "node17", "cluster40", "10.220.32.42:26900"},
-		{shared16, shared16, "node16", "cluster16", "10.220.32.16:6910"},
+		{shared40, shared16, "node41", "16-tikv", "10.220.32.16:6910"},
+		{shared16, shared40, "node17", "40-dingofs", "10.220.32.42:26900"},
+		{shared16, shared16, "node16", "16-tikv", "10.220.32.16:6910"},
 	} {
 		target, err := NewDevTargetWithMDS(q.execution, q.service, q.worker, strings.Repeat("b", 64))
 		if err != nil {
 			t.Fatal(err)
 		}
-		cfg, err := target.Load("../../configs/suites/managed/client/same-host.yaml", "full", q.execution, nil)
+		cfg, err := target.Load("../../configs/runs/dev/full.yaml", "full", q.execution, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(cfg.Groups) != 4 || cfg.EnvironmentLock.ID != target.ID || target.Service.ID != q.site {
+		if len(cfg.Groups) != 7 || cfg.EnvironmentLock.ID != target.ID || target.Service.ID != q.site {
 			t.Fatal("wrong scopes")
 		}
 		for _, g := range cfg.Groups {
+			wantHealth, wantStop, wantUnmount := 15*time.Second, 10*time.Second, 2*time.Second
+			if q.execution == shared40 {
+				wantHealth, wantStop, wantUnmount = time.Minute, 30*time.Second, 10*time.Second
+			}
+			if g.Lifecycle.HealthTimeout != wantHealth || g.Lifecycle.StopTimeout != wantStop || g.Lifecycle.UnmountTimeout != wantUnmount {
+				t.Fatalf("Dev lifecycle must come from the execution inventory %s: %+v", q.execution, g.Lifecycle)
+			}
 			if g.MDS[0] != q.mds || g.FilesystemLifecycle.Mode != "create" || g.FilesystemLifecycle.Name != "" || len(g.CacheResources) > 0 || g.ClientBaseConfig != "" {
 				t.Fatal("inherited site settings")
 			}

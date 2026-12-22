@@ -1,0 +1,115 @@
+version: 4
+environment:
+  deployment_ref: "40-dingofs"
+  driver: dingofs
+  cleanup_timeout: 5m
+
+  # 按登录地址和端口匹配私有密码文件，未配置密码时使用 SSH 密钥。
+  ssh_credentials_dir: credentials/40-dingofs
+  hosts:
+    node40: {node: 1}
+    node40-sunjj: {node: 1, user: sunjj}  # 可选登录，独立匹配密码
+    node41: {node: 2}
+    node42: {node: 3}
+
+  # 只借用已核验的常驻挂载，测试结束保留客户端。
+  attached:
+    expected_mount:
+      source: "DingoFS:dingofs-main-auto"
+      root: /
+    clients:
+      client1: {host: node40, mount: /home/dingofs/mount_dingofs, cache_metrics_port: 10800}
+      client2: {host: node41, mount: /home/dingofs/mount_dingofs, cache_metrics_port: 10800}
+
+  # 开发二进制在本环境执行，按 MDS 地址选择建卷资源，不借用已有缓存组。
+  dev:
+    mds_ref: 16-tikv
+    filesystem:
+      mode: create
+    client:
+      hosts: [node40, node41, node42]
+      work_root: /tmp/go-auto/dev/client
+      port_range: [13000, 13050]
+      # 跨集群访问开发 MDS，独立设置客户端就绪和退出等待时间。
+      lifecycle:
+        health_timeout: 60s
+        unmount_timeout: 10s
+        stop_timeout: 30s
+
+    # 仅显式提交开发缓存二进制时启用，临时组随 dev.mds 注册。
+    remote_cache:
+      host: node40
+      listen_ip: 10.220.32.40
+      port: 13051
+      work_root: /tmp/go-auto/dev/cache
+
+  # 集成测试只连接本集群。borrowed 属于下方 MDS，isolated 由任务临时创建。
+  integration:
+    # 仅 --server-inventory 启用服务端核验。这里不允许填写执行命令。
+    # 仅管理已确认释放的新任务。失败缓存及未写回的 stage 数据保留。
+    retention:
+      success_days: 3
+      failure_days: 7
+      clear_success_cache: true
+      automatic: true
+    mds_entry: 3
+    # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
+    storage: minio
+    # 默认由控制机执行卷和缓存组查询。指定 dingo_query_host 时需核对远端路径。
+    dingo_binary: /home/dingofs/.dingo/bin/dingo
+
+    client:
+      hosts: [node40, node41, node42]
+      binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+      base_config: templates/client.conf
+      paths:
+        work_root: /home/dingofs/dingofs-test/work
+        # cache_root、mount_root、log_root 可独立指定，默认使用 work_root。
+      conf: {}  # 仅填写本环境需要调整的原生参数。
+      # overrides:
+      #   node41:
+      #     paths: {cache_root: /data/dingofs-test/client-cache}
+      #     conf: {cache_size_mb: 51200}
+      port_range: [12000, 12100]
+      lifecycle:
+        health_timeout: 60s
+        unmount_timeout: 10s
+        stop_timeout: 30s
+
+    remote_cache:
+      binary: /home/dingofs/.dingo/components/dingo-cache/main/dingo-cache
+      borrowed:
+        group: client-gn-auto
+        members:
+          - "10.220.32.40:50020"
+          - "10.220.32.41:50020"
+          - "10.220.32.42:50022"
+      isolated:
+        conf: {}
+        base_config: templates/remote-cache.conf
+        host: node40
+        listen_ip: 10.220.32.40
+        ports:
+          members: [51231, 51232, 51233]  # 缓存成员测试
+          joint: [51251, 51252]  # 客户端与缓存联合测试
+          capacity: [51241]  # 容量和多目录测试
+        # 沿用已有缓存的组名前缀、节点 ID 和工作根。新集群填写 paths.work_root，省略 existing。
+        existing:
+          members:
+            group_prefix: go-auto-cache-node-20261109
+            work_root: /home/dingofs/dingofs-test/cache-node-validation-20261109/work
+            node_ids: [slot1, slot2, slot3]
+          joint:
+            group_prefix: go-auto-joint-normal
+            nodes:
+              lifecycle-tests-slot1: /home/dingofs/dingofs-test/joint-normal/cache-slot1
+              lifecycle-tests-slot2: /home/dingofs/dingofs-test/joint-normal/cache-slot2
+          capacity:
+            group_prefix: go-auto-cache-capacity-20261111
+            nodes: {capacity-tests-slot1: /home/dingofs/dingofs-test/cache-capacity-20261111/slot1}
+
+  # 节点本地执行。程序路径按节点填写。
+  workers:
+    node40:
+      work_root: /home/dingofs/dingofs-test
+      dingo_binary: /home/dingofs/.dingo/bin/dingo

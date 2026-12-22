@@ -24,9 +24,11 @@
 
 第三行采用原始 CSV 第 3–16、18、22–34、48–49 行，含表头计行。缓存成员和成员故障使用后续完整报告。选样有失败及证据不足，按同来源用例与当前计划对照，有 7 项 Profile 名称、50 项定义摘要、3 项契约摘要变化。不能把三行的差额算成并发收益。正式试验分别计首次全量、补测和诊断耗时。
 
+以下两份补丁保留了历史目录结构，仅用于对应版本的复现。当前 Suite 已拆分，请勿对当前工作区直接应用。
+
 ## 试验一，保留原顺序
 
-[并发参数补丁](../configs/experiments/concurrency/full-01-limits.patch)只修改四个 Suite 自身的上限。表中参数按批间 `group_jobs`、批内 `jobs` 排列。
+[并发参数补丁](../docs/validation/concurrency/full-01-limits.patch)只修改四个 Suite 自身的上限。表中参数按批间 `group_jobs`、批内 `jobs` 排列。
 
 | Suite | 参数变化 | 历史用时 | 回放用时 | 能重叠的部分 |
 | --- | --- | ---: | ---: | --- |
@@ -42,7 +44,7 @@
 
 ## 试验二，重排 50 代缓存失效场景
 
-在试验一副本上应用[长场景调度补丁](../configs/experiments/concurrency/full-02-generation.patch)。原 `cache-consistency` 有 11 个组，7 个独占。只改并发上限时，4 个可跨组并行的组之间都有独占屏障，回放没有收益。
+在试验一副本上应用[长场景调度补丁](../docs/validation/concurrency/full-02-generation.patch)。原 `cache-consistency` 有 11 个组，7 个独占。只改并发上限时，4 个可跨组并行的组之间都有独占屏障，回放没有收益。
 
 保留所有组的成员和组内顺序，将 `data.generation_invalidation_matrix` 的本地写回和分层缓存两个独立会话移至第 8、9 组。原来两组约耗时 604、606 秒。按两个组重叠回放，整个套件从 46 分 38 秒降到约 36 分 35 秒。此估算假设前序负载变化不影响耗时和结果。
 
@@ -80,7 +82,7 @@
 
 ## 离线复核两份补丁
 
-> 这里的补丁记录迁移前的并发试验，复核时请使用当时的配置版本。当前 Managed 入口已经[按功能域整理](../configs/suites/managed/README.md)，并发参数和部分规则也已有变化。当前版本直接使用[离线计划对比](scenario-analysis.md#对比两份离线计划)。
+> 这里的补丁记录迁移前的并发试验，复核时请使用当时的配置版本。当前 Managed 入口已经[按功能域整理](../configs/suites/topics.md)，并发参数和部分规则也已有变化。当前版本直接使用[离线计划对比](scenario-analysis.md#对比两份离线计划)。
 
 在项目根目录用 Bash 执行。只对临时副本打补丁，主环境沿用原路径。命令不访问集群。两份补丁只供试验，正式入口引用相同的 Suite 文件，直接应用到仓库会影响其他回归入口。
 
@@ -92,17 +94,17 @@ go build -buildvcs=false -o "$trial/runner" ./cmd/dingofs-test-runner
 mkdir -p "$trial/configs"/{runs,environments,suites}
 cp -R configs/{profiles,ci} "$trial/configs/"
 cp -R configs/suites/managed "$trial/configs/suites/"
-cp configs/environments/40-dingostore-*.yaml "$trial/configs/environments/"
+cp configs/environments/40-dingofs-DingoStore-*.yaml "$trial/configs/environments/"
 cp configs/runs/{full,release}.yaml "$trial/configs/runs/"
 plan_trial() {
-  "$trial/runner" plan --dry-run --environment configs/environments/40-dingostore.yaml \
+  "$trial/runner" plan --dry-run --environment configs/environments/40-dingofs-DingoStore.yaml \
     --run-file "$trial/configs/runs/$1.yaml" > "$trial/$2.json"
 }
 plan_trial full original
-patch --batch --fuzz=0 -d "$trial" -p1 < configs/experiments/concurrency/full-01-limits.patch
+patch --batch --fuzz=0 -d "$trial" -p1 < docs/validation/concurrency/full-01-limits.patch
 plan_trial full limits
 plan_trial release limits-release
-patch --batch --fuzz=0 -d "$trial" -p1 < configs/experiments/concurrency/full-02-generation.patch
+patch --batch --fuzz=0 -d "$trial" -p1 < docs/validation/concurrency/full-02-generation.patch
 plan_trial full reordered
 python3 - "$trial" <<'PY'
 from pathlib import Path

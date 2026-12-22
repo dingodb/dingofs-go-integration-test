@@ -25,7 +25,7 @@
 ```bash
 runner=./bin/dingofs-test-runner
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
-env40=configs/environments/40-dingostore.yaml
+env40=configs/environments/40-dingofs-DingoStore.yaml
 "$runner" modules list
 "$runner" modules pending
 "$runner" specials list --format json
@@ -44,7 +44,7 @@ env40=configs/environments/40-dingostore.yaml
 
 ```bash
 "$runner" plan --environment "$env40" --domain management \
-  --config configs/suites/managed/filesystem/management.yaml --suite accounting \
+  --config configs/suites/management/dirstat.yaml --suite accounting \
   --allow-filesystem-control --summary
 ```
 
@@ -146,7 +146,7 @@ env40=configs/environments/40-dingostore.yaml
 | [客户端 MDS 适配](../../../dingofs/src/client/vfs/metasystem/mds/metasystem.cc) | 这是客户端代码。Lookup、ReadDir、Open、Rename 分别可能走缓存或 RPC。改 inode 或文件会话时联动 meta-cache、consistency、io、attr，并核对工具受影响的时间属性 |
 | [MDS RPC](../../../dingofs/src/mds/service/mds_service.cc) → [FileSystem](../../../dingofs/src/mds/filesystem/filesystem.cc) → [事务执行](../../../dingofs/src/mds/filesystem/store_operation.cc) | `dingo-mds`。改名事务需同时核对客户端旧名、目录身份、链接与 xattr、跨父统计及配额回滚。联动 [MDS 原生测试](../../../dingofs/test/unit/mds/filesystem/) 和 [集成测试](../../../dingofs/test/integration/mds/) |
 | [缓存层级](../../../dingofs/src/blockcache/tier/tier_cache.cc) 与 [远端访问](../../../dingofs/src/blockcache/remote/remote_cache.cc) | remote 是客户端访问层。改动时选客户端缓存和独立组联测，候选产物是客户端。确认请求真正进入预期路径，区分写穿、回退和命中 |
-| [节点服务](../../../dingofs/src/blockcache/node/service.cc)、[组成员管理](../../../dingofs/src/mds/cachegroup/member_manager.cc) | 前者生成 `dingo-cache`，后者运行在 MDS。读服务改动追加 `node-read`，成员变更评估 [member.yaml 的 integration](../../configs/suites/managed/distributed-cache/member.yaml)，其中故障步骤需显式授权。分别证明目标二进制和实际调用 |
+| [节点服务](../../../dingofs/src/blockcache/node/service.cc)、[组成员管理](../../../dingofs/src/mds/cachegroup/member_manager.cc) | 前者生成 `dingo-cache`，后者运行在 MDS。读服务改动追加 `node-read`，成员变更评估 [member.yaml 的 integration](../../configs/suites/cache/member.yaml)，其中故障步骤需显式授权。分别证明目标二进制和实际调用 |
 | [块存储](../../../dingofs/src/blockcache/store/)、[网络](../../../dingofs/src/blockcache/net/)、[对象](../../../dingofs/src/blockcache/object/) | 客户端和节点可共同依赖。选两个缓存模块，确认实际链接目标。共用协议变化补新旧双端互操作，后端变化联动 [blockaccess](../../../dingofs/src/common/blockaccess/) |
 | [控制与后台](../../../dingofs/src/mds/background/)、[存储](../../../dingofs/src/mds/storage/)、[协调](../../../dingofs/src/mds/coordinator/) | 按实际后端验证分片事务、故障与恢复。专卷检查 GC 未误删活对象及末次引用释放后的回收。管理工具按接口能力验收 |
 | [SDK](../../../dingofs/sdk/) 与 [工具](../../../dingofs/src/tools/) | 分开检查 ABI、调用结果、异常和跨接口数据一致性。挂载读写回归不能单独验证 Python 或 C 绑定 |
@@ -166,30 +166,30 @@ dingofs-test-runner run --smoke --module distributed-cache \
 
 建议的 `distributed-cache` 模块包含 21 个注册用例，开发抽样取其中 6 个场景，分别使用共享组 2 项、独立组 4 项。与通用冒烟合计 **20 个场景**。其中独立组 4 项可用于核对新程序。下方现有的**基础组合**仅追加独立组联合冒烟，合计 **18 项**。两种入口选取的范围不同，不能混用计数。
 
-当前可以直接加载[顺序组合样例](../../configs/experiments/dev-selftest/smoke-distributed-cache.yaml)做离线预览。使用公共 40 环境配置，不指定候选程序，无需连接集群。
+当前可以直接加载[顺序组合样例](../../configs/runs/dev/smoke-distributed-cache.yaml)做离线预览。使用公共 40 环境配置，不指定候选程序，无需连接集群。
 
 ```bash
 go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
 ./bin/dingofs-test-runner plan --dry-run --strict-coverage --summary \
-  --run-file configs/experiments/dev-selftest/smoke-distributed-cache.yaml
+  --run-file configs/runs/dev/smoke-distributed-cache.yaml
 ```
 
 | 分段 | 现有入口 | 场景 | 批次 | 能为本次缓存构建取证 |
 |---|---|---:|---:|---:|
-| 双端基础 | `client/consistency#smoke` | 2 | 1 | 0 |
-| 缓存组合 | `client/consistency#cache-smoke` | 12 | 4 | 0 |
-| 独立节点 | `distributed-cache/integration#smoke` | 4 | 4 | 4 |
+| 双端基础 | `consistency/consistency#smoke` | 2 | 1 | 0 |
+| 缓存组合 | `consistency/consistency#cache-smoke` | 12 | 4 | 0 |
+| 独立节点 | `cache/integration#smoke` | 4 | 4 | 4 |
 | **合计** | **13 个不同用例** | **18** | **9** | **最多 4** |
 
 实测离线结果还包括预计 14 次初始挂载。三段 `jobs` 为 2、2、1，直接拼成 v1 在第三项被拒绝。v2 保留各段并发与资源归属，可以顺序预演。实际执行仍是分段报告，统一验收页需要开发。
 
 - **8 项无远端、6 项借用 shared、4 项管理独立成员。** 候选缓存只适用于后 4 项。仅传缓存构建并只选通用冒烟时，在预览阶段指出零适用项并拒绝签发构建通过结论。
 - **同时传两种程序时分别计数。** 18 个场景都使用受管客户端，4 个场景可验证缓存成员。分别显示目标数、进程身份已核对数、场景已用数和断言通过数，不能相加成 22 个场景。
-- **节点命中另测。** 4 项联合冒烟不能完整验证节点冷热路径。涉及读服务时另加 `distributed-cache/integration#node-read`，核对冷读 miss 与后端 GET、热读 hit 且 GET 无增量。需要该结论时，这一附加项必须满足，不能混入基础 18 项的通过数。
+- **节点命中另测。** 4 项联合冒烟不能完整验证节点冷热路径。涉及读服务时另加 `cache/integration#node-read`，核对冷读 miss 与后端 GET、热读 hit 且 GET 无增量。需要该结论时，这一附加项必须满足，不能混入基础 18 项的通过数。
 
 ### 何时追加独立缓存组的跨端一致性
 
-**基础 18 项中，使用独立成员的 4 项全部是单客户端。** 如果改动会影响跨客户端的缓存失效、覆盖读取或改名后的内容，建议直接选[扩展清单](../../configs/experiments/dev-selftest/smoke-cache-consistency.yaml)。它保留前述三段，另取[同一套件](../../configs/suites/managed/distributed-cache/integration.yaml)的以下三段。两份清单二选一，避免重复执行基础项。
+**基础 18 项中，使用独立成员的 4 项全部是单客户端。** 如果改动会影响跨客户端的缓存失效、覆盖读取或改名后的内容，建议直接选[扩展清单](../../configs/runs/dev/smoke-cache-consistency.yaml)。它保留前述三段，另取[同一套件](../../configs/suites/cache/fill-policy.yaml)的以下三段。两份清单二选一，避免重复执行基础项。
 
 | 追加范围 | 新增场景 | 需要核实的行为 |
 |---|---:|---|
@@ -201,7 +201,7 @@ go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
 
 ```bash
 ./bin/dingofs-test-runner plan --dry-run --strict-coverage --summary \
-  --run-file configs/experiments/dev-selftest/smoke-cache-consistency.yaml
+  --run-file configs/runs/dev/smoke-cache-consistency.yaml
 ```
 
 另外两个[交互示例](preview.html)给出路径联动范围。修改 `src/blockcache/store/disk_cache.cc` 建议联动本地缓存、分布式缓存和磁盘容量，抽样含通用冒烟共 23 项，容量另验。修改 `src/mds/filesystem/renamer.cc` 建议联动目录操作、属性、元数据可见性和配额统计，抽样含通用冒烟共 29 项，含 5 项三端检查。候选 MDS 及实际事务、分片和配额需要另外取证。

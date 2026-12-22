@@ -1,0 +1,69 @@
+# 属性和目录项可见性。metadata-cache 对照缓存层，metadata-single 检查双端变化，diagnostics 单独调整读端参数。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+  - ../../profiles/clients/metadata.yaml
+  - ../../profiles/clients/reader-metadata.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+  - ../../profiles/topologies/metadata-cache.yaml
+
+suites:
+  metadata-cache:
+    description: 元数据缓存配置下的并发写与跨端可见性
+    run: {timeout: 30m, jobs: 1, group_jobs: 2}
+    case_profiles:
+      data.two_writer_truncate_append:
+        - triple.local-writeback.default-suffix
+        - triple.local-writeback.client2-fuse-off
+        - triple.local-writeback.client2-vfs-off
+        - triple.local-writeback.client2-fuse-vfs-off
+        - triple.local-writeback.client2-fuse-attr-off
+        - triple.local-writeback.client2-fuse-entry-off
+        - triple.local-writeback.client2-fuse-readdir-off
+      meta.remote_metadata_matrix:
+        - dual.shared-remote.fill-on-write
+        - dual.shared-remote.reader-fuse-off
+        - dual.shared-remote.reader-vfs-off
+        - dual.shared-remote.reader-fuse-vfs-off
+        - dual.shared-remote.reader-fuse-inode-off
+        - dual.shared-remote.reader-fuse-dentry-off
+
+  # 每次只调整读端的一项元数据缓存设置。
+  metadata-single:
+    description: 双端元数据与负目录项可见性
+    run: {timeout: 30m, jobs: 2, group_jobs: 2}
+    matrix:
+      - profiles:
+          - dual.local-writeback.default-suffix
+          - dual.local-writeback.reader-vfs-dentry-off
+          - dual.local-writeback.reader-vfs-inode-attr-off
+          - dual.local-writeback.reader-fuse-attr-off
+          - dual.local-writeback.reader-fuse-entry-off
+          - dual.local-writeback.reader-fuse-readdir-off
+        cases:
+          - meta.remote_metadata_matrix
+          - meta.negative_dentry_create_publish
+          - meta.negative_dentry_rename_publish
+
+  diagnostics:
+    description: 读端元数据缓存与跨端可见性
+    run: {timeout: 45m, jobs: 1, group_jobs: 1}
+    matrix:
+      - profiles: [dual.no-cache.stage-on, dual.no-cache.on-entry-zero, dual.no-cache.on-dentry-zero]
+        cases:
+          - meta.rename_recreate_old_visibility
+          - meta.batch_namespace_visibility
+          - meta.directory_tree_rename_visibility
+      - profiles: [dual.shared-remote.fill-on-write, dual.shared-remote.fill-entry-zero, dual.shared-remote.fill-dentry-zero]
+        cases: [meta.directory_tree_rename_visibility]
+      - profiles: [dual.no-cache.stage-off, dual.no-cache.off-attr-zero, dual.no-cache.off-inode-zero]
+        cases: [data.write_during_read_consistency, metadata.tar_backup_restore]
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 2

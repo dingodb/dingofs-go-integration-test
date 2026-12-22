@@ -8,6 +8,7 @@ import (
 	"go.yaml.in/yaml/v3"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -15,10 +16,10 @@ import (
 // FormalSuiteEnvironment returns the checked-in environment used to resolve the
 // repository coverage inventory and export an acceptance batch.
 func FormalSuiteEnvironment(source string) string {
-	name := "40-dingostore.yaml"
+	name := "40-dingofs-DingoStore.yaml"
 	// Historical exports can refer to a path relative to a different checkout.
 	if filepath.Base(source) == "16-tikv.yaml" {
-		name = "16-tikv.yaml"
+		name = "16-TiKV.yaml"
 	}
 	if b, err := os.ReadFile(source); err == nil {
 		var header struct {
@@ -44,6 +45,30 @@ func FormalSuiteFiles(root string) ([]string, error) {
 		return nil, err
 	}
 	files = append(files, nested...)
+	// Keep the original v4 input at its original path for replay, without
+	// counting the frozen pilot twice. Older checkouts may only have the pilot.
+	client := filepath.Join(root, "configs", "suites", "managed", "client")
+	if slices.Contains(files, filepath.Join(client, "cross-client-visibility.yaml")) {
+		if i := slices.Index(files, filepath.Join(client, "core-matrix.yaml")); i >= 0 {
+			files = slices.Delete(files, i, i+1)
+		}
+	}
+	// A checkout predating the split still uses the three suites in cache.yaml.
+	// A partial migration must never silently drop a suite or double count it.
+	if i := slices.Index(files, filepath.Join(client, "cache.yaml")); i >= 0 {
+		replacements := []string{"cache-read-path.yaml", "cache-refresh.yaml", "cache-layered-read.yaml"}
+		found := 0
+		for _, name := range replacements {
+			if slices.Contains(files, filepath.Join(client, name)) {
+				found++
+			}
+		}
+		if found == len(replacements) {
+			files = slices.Delete(files, i, i+1)
+		} else if found != 0 {
+			return nil, fmt.Errorf("incomplete client/cache.yaml migration: expected %s", strings.Join(replacements, ", "))
+		}
+	}
 	sort.Strings(files)
 	return files, nil
 }

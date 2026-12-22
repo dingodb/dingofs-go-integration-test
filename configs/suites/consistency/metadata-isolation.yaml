@@ -1,0 +1,27 @@
+# 创建、覆盖、截断和改名后，由独立读端核对结果。
+version: 4
+profile_files:
+- ../../profiles/clients/remote-shared.yaml
+- ../../profiles/clients/remote-isolated.yaml
+environment_profiles_file: ../../profiles/topologies/isolated-cache.yaml
+
+# 每批独立申请并回收缓存成员。
+group_defaults:
+  resources:
+    cache:
+      subject:
+        mode: isolated
+        pool: lifecycle-tests
+        scope: group
+        members: [member1]
+        initial_online: [member1]
+
+suites:
+  remote-metadata:
+    description: 独立缓存组下的跨端属性、目录项与内容可见性
+    run: {timeout: 15m}
+    matrix:
+      - profiles: [dual.isolated-remote.fill-on-write]
+        cases: [meta.remote_metadata_matrix]
+run:
+  timeout: 30m

@@ -1,0 +1,17 @@
+schema_version: 1
+name: db-dingofs-tikv
+lock_key: cluster-172.30.14.15
+control_host: 172.30.14.15
+nodes: [172.30.14.15, 172.30.14.16, 172.30.14.17]
+access_user: dingofs
+deploy_user: dingofs
+python: /usr/bin/python3
+dingo: /home/dingofs/.dingo/bin/dingo
+tool: /home/dingofs/pkg/dingo
+managed_cluster: mds-tikv
+topology: /home/dingofs/deploy/topology-tikv.yaml
+container_engine: auto
+mds_addr: 172.30.14.15:6910,172.30.14.15:6911,172.30.14.15:6912,172.30.14.16:6910,172.30.14.16:6911,172.30.14.16:6912,172.30.14.17:6910,172.30.14.17:6911,172.30.14.17:6912
+filesystem: dingofs-tikv-auto
+supported_components: [dingofs]
+inventory: {topology: true}

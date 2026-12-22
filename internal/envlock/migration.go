@@ -35,9 +35,10 @@ func Migrate(ctx context.Context, old Spec, next Spec) error {
 		return err
 	}
 	var previous State
-	if json.Unmarshal(raw, &previous) != nil || previous.EnvironmentID != old.ID || previous.Version != 1 {
+	if json.Unmarshal(raw, &previous) != nil || previous.EnvironmentID != SiteID(old.ID) || previous.Version != 1 {
 		return errors.New("invalid legacy identity or active shared tasks")
 	}
+	previous.EnvironmentID = old.ID
 	if previous.Status != "migrated" || previous.Reason != next.Location() {
 		previous, err = read(path, old.ID)
 		if err != nil {

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"os"
@@ -103,8 +104,13 @@ func TestRetryManagedExactProfile(t *testing.T) {
 	}
 	before, _ := os.ReadFile(filepath.Join(x.dir, "report.json"))
 	var out, log bytes.Buffer
-	if code := devMain(t.Context(), []string{"rerun", filepath.Join(x.dir, "report.html"), "--dry-run", "--client-binary", "node:/new/client"}, &out, &log); code != 0 {
+	record := &executionRecord{}
+	ctx := context.WithValue(t.Context(), recordKey{}, record)
+	if code := devMain(ctx, []string{"rerun", filepath.Join(x.dir, "report.html"), "--dry-run", "--client-binary", "node:/new/client"}, &out, &log); code != 0 {
 		t.Fatal(code, log.String(), out.String())
+	}
+	if record.Planned != 1 {
+		t.Fatalf("rerun planned %d batches, want only the failed profile", record.Planned)
 	}
 	all := out.String() + log.String()
 	for _, want := range []string{"/new/client", "log_v:2", "1 个测试场景", "data.fsync_visibility"} {

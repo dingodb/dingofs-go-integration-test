@@ -19,20 +19,37 @@ func selectCasesByProfile(suite, configs, defaultProfile *yaml.Node) (*suiteCove
 	if suite.Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("expected a suite mapping")
 	}
-	rules := mappingValue(suite, "coverage_rules")
+	// Keep the field name in diagnostics so users can find the offending row
+	// in either an existing v4 file or a new matrix.
+	field := "matrix"
+	rules := mappingValue(suite, field)
+	legacy := mappingValue(suite, "coverage_rules")
+	if legacy != nil {
+		if rules != nil {
+			return nil, fmt.Errorf("matrix cannot be combined with coverage_rules")
+		}
+		field, rules = "coverage_rules", legacy
+	}
 	byCase := mappingValue(suite, "case_profiles")
 	if byCase != nil && rules != nil {
-		return nil, fmt.Errorf("case_profiles cannot be combined with coverage_rules")
+		return nil, fmt.Errorf("case_profiles cannot be combined with %s", field)
 	}
+	var members *yaml.Node
 	for i := 0; i < len(suite.Content); i += 2 {
 		switch key := suite.Content[i].Value; key {
-		case "case_profiles", "coverage_rules", "environment_profiles_file", "run", "profile_order":
-		case "cases", "run_on_profiles", "coverage", "categories", "tags":
+		case "description", "subset", "case_profiles", "matrix", "coverage_rules", topologyFile, topologyFiles, "profile_scope", "run", "profile_order":
+		case "cases":
+			if field == "matrix" && rules != nil {
+				members = suite.Content[i+1]
+				continue
+			}
+			fallthrough
+		case "run_on_profiles", "coverage", "categories", "tags":
 			if rules != nil || byCase != nil {
-				return nil, fmt.Errorf("coverage_rules or case_profiles cannot be combined with suite field %q", key)
+				return nil, fmt.Errorf("%s or case_profiles cannot be combined with suite field %q", field, key)
 			}
 		default:
-			return nil, fmt.Errorf("unknown suite field %q; use coverage_rules for profile and case selections", key)
+			return nil, fmt.Errorf("unknown suite field %q; use matrix for profile and case selections", key)
 		}
 	}
 	plan := &suiteCoverage{
@@ -65,13 +82,8 @@ func selectCasesByProfile(suite, configs, defaultProfile *yaml.Node) (*suiteCove
 			return nil, err
 		}
 	} else {
-		if rules.Kind != yaml.SequenceNode || len(rules.Content) == 0 {
-			return nil, fmt.Errorf("coverage_rules must be a nonempty list")
-		}
-		for i, rule := range rules.Content {
-			if err := plan.addRule(rule, configs); err != nil {
-				return nil, fmt.Errorf("coverage_rules[%d] (line %d): %w", i, rule.Line, err)
-			}
+		if err := plan.expandMatrix(field, rules, members, configs); err != nil {
+			return nil, err
 		}
 	}
 	// An explicit order must be a permutation, never a filter.
@@ -93,7 +105,44 @@ func selectCasesByProfile(suite, configs, defaultProfile *yaml.Node) (*suiteCove
 	return plan, nil
 }
 
-func (p *suiteCoverage) addRule(rule, configs *yaml.Node) error {
+// A suite may declare its members once. Matrix rows then select all members
+// or an explicit subset. No missing field implicitly broadens the selection.
+func (p *suiteCoverage) expandMatrix(field string, rows, members, configs *yaml.Node) error {
+	if rows.Kind != yaml.SequenceNode || len(rows.Content) == 0 {
+		return fmt.Errorf("%s must be a nonempty list", field)
+	}
+	var selected map[string]bool
+	if members != nil {
+		if members.Kind != yaml.SequenceNode || len(members.Content) == 0 {
+			return fmt.Errorf("suite cases must be a nonempty list of case IDs")
+		}
+		selected = make(map[string]bool, len(members.Content))
+		for _, id := range members.Content {
+			if id.ShortTag() != "!!str" || id.Value == "" {
+				return fmt.Errorf("suite cases: expected a nonempty case ID at line %d", id.Line)
+			}
+			if _, ok := selected[id.Value]; ok {
+				return fmt.Errorf("duplicate suite case %q at line %d", id.Value, id.Line)
+			}
+			selected[id.Value] = false
+		}
+	}
+	for i, row := range rows.Content {
+		if err := p.addRule(row, configs, members, selected); err != nil {
+			return fmt.Errorf("%s[%d] (line %d): %w", field, i, row.Line, err)
+		}
+	}
+	if members != nil {
+		for _, id := range members.Content {
+			if !selected[id.Value] {
+				return fmt.Errorf("suite case %q is not selected by any matrix row", id.Value)
+			}
+		}
+	}
+	return nil
+}
+
+func (p *suiteCoverage) addRule(rule, configs, members *yaml.Node, selected map[string]bool) error {
 	if rule.Kind != yaml.MappingNode {
 		return fmt.Errorf("expected a mapping of profiles and cases")
 	}
@@ -117,19 +166,44 @@ func (p *suiteCoverage) addRule(rule, configs *yaml.Node) error {
 	default:
 		return fmt.Errorf("profiles must be all or a nonempty list of environment profile names")
 	}
+	if members != nil && (mappingValue(rule, "tags") != nil || mappingValue(rule, "categories") != nil) {
+		return fmt.Errorf("use cases: all or a subset of suite cases instead of catalog filters")
+	}
 	list, err := suiteCaseList(rule)
 	if err != nil {
 		return err
 	}
+	if list != nil && list.ShortTag() == "!!str" && list.Value == "all" {
+		if members == nil {
+			return fmt.Errorf("cases: all requires a suite-level cases list and matrix")
+		}
+		list = members
+	}
 	if list == nil || list.Kind != yaml.SequenceNode || len(list.Content) == 0 {
 		return fmt.Errorf("cases must be a nonempty list of case IDs or use matching catalog filters")
+	}
+	if members != nil {
+		for _, id := range list.Content {
+			if _, ok := selected[id.Value]; !ok {
+				return fmt.Errorf("case %q is not declared in suite cases", id.Value)
+			}
+			selected[id.Value] = true
+		}
 	}
 	return p.addCases(list.Content, profiles, mappingValue(rule, "required_profiles"), configs)
 }
 
 func allProfiles(configs *yaml.Node) profileSelection {
 	profiles := profileSelection{all: true}
+	// Compatibility aliases share the definition node. An explicit selection
+	// can still use the old name, but "all" should run the definition once.
+	seen := make(map[*yaml.Node]bool)
 	for i := 0; i < len(configs.Content); i += 2 {
+		spec := configs.Content[i+1]
+		if seen[spec] {
+			continue
+		}
+		seen[spec] = true
 		profiles.names = append(profiles.names, configs.Content[i].Value)
 	}
 	return profiles

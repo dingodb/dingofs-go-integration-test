@@ -1,0 +1,30 @@
+# 分别检查多目录容量分配和磁盘空间不足时的缓存状态。
+version: 4
+environment_profiles_file: ../../profiles/topologies/cache-capacity.yaml
+
+suites:
+  integration:
+    description: 多缓存目录初始化与容量分配
+    matrix:
+      - profiles: [directories]
+        cases:
+          - cache_node.multi_cache_dirs_initialization
+          - cache_node.multi_dir_independent_status
+      - profiles: [capacity]
+        cases:
+          - cache_node.multi_dir_size_ratio_initialization
+          - cache_node.capacity_ratio_configuration
+
+  # 需节点本地磁盘夹具及 --allow-disk-fixture。
+  privileged-integration:
+    description: 磁盘剩余空间阈值与停写行为
+    matrix:
+      - profiles: [threshold-10pct]
+        cases:
+          - cache_node.free_space_threshold_10pct
+      - profiles: [threshold-5pct]
+        cases:
+          - cache_node.free_space_threshold_5pct
+
+run:
+  timeout: 30m

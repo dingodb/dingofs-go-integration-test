@@ -205,3 +205,12 @@ func requiresIsolation(g environment.GroupSpec, c cases.Case) bool {
 	}
 	return false
 }
+
+// OfflineScenarioIDs resolves test-relevant overrides on a freshly loaded
+// inventory. No authorization, environment lock, or host access is involved.
+func OfflineScenarioIDs(cfg *environment.Config) (map[string]map[string]string, error) {
+	if err := resolveOverrides(cfg); err != nil {
+		return nil, err
+	}
+	return plannedScenarioIDs(*cfg), nil
+}

@@ -2,7 +2,7 @@
 
 由 `tools/check_regression_quality.py --write-coverage-audit` 生成。查看[逐用例清单](functional-coverage.csv)、[场景与来源](../scenario-design/coverage.csv)及[补测决策](../functional-coverage-audit.md)。
 
-矩阵 `9ac41a7bded877a673586e79f49277159205d45075e441543164197b8f112b7b`。共 236 条用例，2011 个注册检查项，376 个场景，400 个来源执行项。同一场景跨套件执行时仅来源数和历史结果重复计数。检查项数不代表需求覆盖率。
+矩阵 `13ffb2116886fecbe4cef49eb9bae807aaaeeaed9c0156ef9d41171e68f52406`。共 236 条用例，2011 个注册检查项，376 个场景，400 个来源执行项。同一场景跨套件执行时仅来源数和历史结果重复计数。检查项数不代表需求覆盖率。
 
 检查映射按用例统计，文本预期 13、逐项核对 223。逐项核对要求声明 ID 与编译注册 ID 完全一致。文本预期按原文保留，不假设与运行时检查一一对应。
 

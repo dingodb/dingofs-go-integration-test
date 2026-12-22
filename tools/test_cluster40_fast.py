@@ -79,12 +79,12 @@ class FastPlanTests(unittest.TestCase):
         task = dict(self.batch["tasks"][0], isolation={
             "effects": "namespace-io", "client": "group", "group_access": "resource",
             "cache": "none", "observations": "filesystem", "preconditions": "private-namespace"})
-        return dict(self.batch, config="suites/managed/" + fast.BASIC, suite=suite, tasks=[task])
+        return dict(self.batch, config="suites/" + ("filesystem/namespace.yaml" if suite.startswith("namespace-") else fast.BASIC), suite=suite, tasks=[task])
 
     def test_reorder_and_new_sources(self):
         a, b, c = map(self.ordinary, ("namespace-integrity", "integration", "new"))
         a["tasks"].append(dict(a["tasks"][0], case="future"))
-        other = dict(b, config="suites/managed/other/basic-operations.yaml")
+        other = dict(b, config="suites/other/basic-operations.yaml")
         for batches in ([a, b, c, other], [c, a, other, b]):
             phases, reasons = fast.partition(batches)
             self.assertEqual([b, a], [batches[i] for i in phases["file"]])
@@ -134,7 +134,7 @@ def check_compiled_plan(binary):
     """Exercise the real scheduler without contacting the cluster or copying credentials."""
     from functional_coverage import WEEKEND_MATRIX
     root = fast.ROOT
-    credentials = str(root / "configs/environments/credentials/cluster40")
+    credentials = str(root / "configs/environments/credentials/40-dingofs")
     with tempfile.TemporaryDirectory(dir=root) as tmp, patch.dict(
             os.environ, DINGOFS_CREDENTIALS_DIR=credentials):
         previous = Path.cwd()
@@ -147,13 +147,13 @@ def check_compiled_plan(binary):
                 fast.require(diag["phases"] == expected, "historical queue drift")
             # Mutate only the disposable snapshot. Preserve profiles, add a
             # new unreviewed suite and reorder the original source selection.
-            config = Path("configs/suites/managed") / fast.BASIC
+            config = Path("configs/suites") / "filesystem/namespace.yaml"
             doc = fast.read_yaml(config)
             suites = doc["suites"]
             suites["new-suite"] = copy.deepcopy(suites["namespace-races"])
             fast.write(config, doc)
             full = fast.load("configs/runs/full.yaml")
-            selection = next(s for s in full["selections"] if s["config"].endswith(fast.BASIC))
+            selection = next(s for s in full["selections"] if s["config"].endswith("filesystem/namespace.yaml"))
             selection["suites"].reverse()
             selection["suites"].append("new-suite")
             fast.write("configs/runs/full.yaml", full)

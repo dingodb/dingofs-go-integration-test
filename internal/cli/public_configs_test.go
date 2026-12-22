@@ -28,10 +28,10 @@ func copyPublicConfigs(root string) error {
 func TestCopyPublicConfigsExcludesCredentials(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "configs", "environments")
-	if err := os.MkdirAll(filepath.Join(dir, "credentials", "cluster40"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "credentials", "40-dingofs"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"storage.yaml", "credentials/cluster40/private", "other.password"} {
+	for _, name := range []string{"storage.yaml", "credentials/40-dingofs/private", "other.password"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("fixture"), 0600); err != nil {
 			t.Fatal(err)
 		}

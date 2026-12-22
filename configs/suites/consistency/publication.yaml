@@ -1,0 +1,33 @@
+# 分别检查目录发布后的首次查询、已有目录树替换和热文件重开。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+  - ../../profiles/clients/metadata.yaml
+
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+suites:
+  joint-publication:
+    description: 多端目录发布、文件替换与首读校验
+    case_profiles:
+      meta.publish_add: [triple.no-cache.stage-off]
+      meta.publish_delete: [triple.no-cache.stage-off]
+      meta.publish_edit: [triple.no-cache.stage-off]
+      meta.publish_positive: [dual.no-cache.stage-off]
+      meta.publish_negative: [dual.no-cache.stage-off]
+      meta.publish_first: [triple.no-cache.stage-off]
+      meta.swap_plain: [dual.no-cache.stage-off]
+      meta.swap_local: [dual.local-read.stage-on]
+      meta.swap_layered: [dual.layered-cache]
+      data.hot_replace: [dual.local-writeback.all-suffixes]
+      data.hot_replace_held: [dual.local-writeback.all-suffixes]
+      data.overlap_serial: [triple.no-cache.stage-off]
+      meta.publish_peer_changes: [triple.no-cache.stage-off]
+run:
+  timeout: 60m
+  seed: 20261216
+  jobs: 1
+  group_jobs: 2

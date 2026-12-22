@@ -7,12 +7,13 @@ import (
 )
 
 func TestCrashDiagnosticsAndCombinedSuitesIsolateBoundaries(t *testing.T) {
-	p := filepath.Join("..", "..", "configs", "suites", "managed/client/recovery.yaml")
+	p := filepath.Join("..", "..", "configs", "suites", "recovery/writeback.yaml")
 	for _, tc := range []struct {
 		name                string
 		groups, diagnostics int
 	}{{"diagnostics", 8, 8}, {"fault", 5, 0}} {
-		cfg, e := loadFormalSuite(p, tc.name)
+		file := map[string]string{"fault": "client-crash.yaml", "diagnostics": "crash-diagnostics.yaml"}[tc.name]
+		cfg, e := loadFormalSuite(filepath.Join(filepath.Dir(p), file), tc.name)
 		if e != nil {
 			t.Fatal(e)
 		}

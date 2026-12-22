@@ -21,6 +21,8 @@
 {{if .RetryOf}}<p>复测来源 {{.RetryOf}}，原始结果仍保留。</p>{{end}}</section>
 <div class="stats"><div>执行状态<b>{{.State}}</b></div><div>用例判定<b>{{.Test}}</b></div><div>通过 / 执行项<b>{{.Passed}} / {{.Total}}</b></div><div>{{if .RecoveredAt}}历史资源状态<b>曾隔离 · 已恢复</b>{{else}}资源回收<b>{{.Resources}}</b>{{end}}</div><div>耗时<b>{{.Duration}}</b></div></div>
 <div class="bar"><span>{{range $k,$v:=.Counts}}<span class="badge {{$k}}">{{$k}} {{$v}}</span>{{end}}</span><small>计划批次 {{.Planned}} · 运行记录 {{len .Batches}} · {{if eq .Kind "full-matrix"}}分阶段合并{{else}}退出码 {{.Code}}{{end}}</small></div>
+{{with .RetryHint}}<section><b>失败复测</b> <code>{{.}}</code></section>{{end}}
+{{with .Outside}}<section><details><summary>未覆盖 {{len .}} 项（不计入执行结果）</summary><table><thead><tr><th>模块</th><th>用例</th><th>原因</th></tr></thead><tbody>{{range .}}<tr><td>{{.Module}}</td><td>{{.Case}}</td><td>{{.Reason}}</td></tr>{{end}}</tbody></table></details></section>{{end}}
 {{with .Gate}}<section><h2>发布必测范围核对{{if .Archived}} · 历史冻结清单{{end}}</h2>{{if .Verified}}通过 {{.Passed}} / {{.Required}} · 未达标 {{.Outstanding}} 项（失败 {{.Failed}} · 无结论 {{.Inconclusive}} · 其他 {{.Other}}）<br>范围外仅观察 {{.Observations}} 项、能力缺口 {{.Unsupported}} 项。本轮未执行正式发布验收。{{else}}缺少匹配的冻结清单，无法核对发布必测范围。{{end}}</section>{{end}}
 {{if ne .Verdict "PASS"}}<section><h2>异常与未完成项</h2>{{range .Problems}}<p class="warn">{{.}}</p>{{end}}
 {{range .Final}}{{if bad .Status}}{{template "issue" .}}{{end}}{{else}}{{range .Batches}}{{range .Cases}}{{if bad .Status}}{{template "issue" .}}{{end}}{{end}}{{end}}{{end}}

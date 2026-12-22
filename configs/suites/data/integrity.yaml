@@ -1,0 +1,25 @@
+# 核对跨端文件清单及块边界、扩展区和稀疏区的内容。
+version: 4
+name: integrity
+description: 万文件清单、跨块覆盖、扩展补零与稀疏写
+subset: true
+
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
+
+matrix:
+  - profiles: [dual.no-cache.stage-off]
+    cases: [metadata.cross_client_manifest_10k]
+  - profiles: [dual.no-cache.stage-on]
+    cases:
+      - data.chunk_boundary_partial_overwrite
+      - data.truncate_extend_zero_fill
+      - data.sparse_seek_write
+
+run:
+  seed: 1
+  timeout: 60m
+  jobs: 1
+  group_jobs: 1

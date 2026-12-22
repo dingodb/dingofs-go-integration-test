@@ -59,10 +59,10 @@ class ManagedConcurrencyTest(unittest.TestCase):
             config = root / "configs"
             out = root / "trial"
             files = {
-                "runs/regular.yaml": "version: 1\nselections: [{config: ../suites/managed/client/consistency.yaml, suite: integration}]",
-                "suites/managed/client/consistency.yaml": (
-                    "profile_files: [../../../profiles/clients/sample.yaml]\n"
-                    "suites: {integration: {environment_profiles_file: ../../../profiles/topologies/pair.yaml}}\n"
+                "runs/regular.yaml": "version: 1\nselections: [{config: ../suites/consistency/namespace.yaml, suite: integration}]",
+                "suites/consistency/namespace.yaml": (
+                    "profile_files: [../../profiles/clients/sample.yaml]\n"
+                    "suites: {integration: {environment_profiles_file: ../../profiles/topologies/pair.yaml}}\n"
                     "run: {seed: 1, timeout: 10m}"),
                 "profiles/clients/sample.yaml": "profiles: {}",
                 "profiles/topologies/pair.yaml": "environment_profiles: {}",
@@ -73,9 +73,9 @@ class ManagedConcurrencyTest(unittest.TestCase):
                 (config / name).write_text(contents)
             with patch("run_managed_concurrency.ROOT", root):
                 manifest = selection("regular", out)
-            (config / "suites/managed/client/consistency.yaml").write_text("changed")
+            (config / "suites/consistency/namespace.yaml").write_text("changed")
             self.assertEqual(Path(manifest["selections"][0]["config"]).read_text(),
-                             files["suites/managed/client/consistency.yaml"])
+                             files["suites/consistency/namespace.yaml"])
             for name in files:
                 self.assertEqual((out / "inputs" / name).exists(), not name.startswith("environments/"))
 

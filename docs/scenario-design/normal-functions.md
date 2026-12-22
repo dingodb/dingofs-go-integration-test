@@ -2,7 +2,7 @@
 
 ## 第一批设计
 
-本批使用 [publication.yaml](../../configs/suites/managed/filesystem/publication.yaml) 的两个现有套件，增加 5 条用例、9 个唯一场景、30 个注册检查。沿用普通 Managed 客户端和现有缓存配置。无需故障工具、磁盘夹具或文件系统控制授权。
+本批使用 [publication.yaml](../../configs/suites/filesystem/publication.yaml) 的两个现有套件，增加 5 条用例、9 个唯一场景、30 个注册检查。沿用普通 Managed 客户端和现有缓存配置。无需故障工具、磁盘夹具或文件系统控制授权。
 
 | 设计 | 可直接选测的 Case | 配置 | 能识别的反例 |
 |---|---|---|---|
@@ -17,7 +17,7 @@
 在仓库根目录执行下列预览。显式指定 Case 会展开匹配的配置，重复传入 `--case` 可合并选测。单独验证一个目标时只保留对应参数。需要真实挂载时将 `plan` 改成 `run` 并去掉 `--summary`。
 
 ```bash
-./devtest plan --target 40-dingostore --managed \
+./devtest plan --target 40-dingofs-DingoStore --managed \
   --case fs.open_offsets_eof --case data.rename_held_write \
   --case meta.publish_peer_changes \
   --case data.reopen_sample --case data.reopen_quiet --summary
@@ -36,7 +36,7 @@
 
 ## 第一批 40 环境专项结果
 
-2026-12-21 北京时间 12:01:15 至 12:07:37，[40-dingostore 专项报告](http://10.220.32.16:8890/view/executions/4ec979997590db85dfefacf798d4c7ee)记录 5 条用例、9 个场景全部通过。F06、D10、M06 各通过 1 项。M06 第三端首查旧名返回 ENOENT，新名存在，复查整棵树通过。18 个客户端全部释放，5 份子报告无清理错误，环境恢复 ready。6 分 22 秒包含专项独立准备与清理，不能直接计入全量增量。
+2026-12-21 北京时间 12:01:15 至 12:07:37，[40-dingofs-DingoStore 专项报告](http://10.220.32.16:8890/view/executions/4ec979997590db85dfefacf798d4c7ee)记录 5 条用例、9 个场景全部通过。F06、D10、M06 各通过 1 项。M06 第三端首查旧名返回 ENOENT，新名存在，复查整棵树通过。18 个客户端全部释放，5 份子报告无清理错误，环境恢复 ready。6 分 22 秒包含专项独立准备与清理，不能直接计入全量增量。
 
 D06 的两个用例分别使用独立会话。时间为控制端相对发布点的采样时间，V1 和 V2 分别为完整旧版和完整新版。
 
@@ -67,7 +67,7 @@ M14 运行时间包含助手准备与回收等步骤外开销。对照 12 月 19
 复跑命令如下。
 
 ```bash
-./devtest run --target 40-dingostore --managed --case metadata.cross_client_manifest_10k --case data.writer_return --keep-report
+./devtest run --target 40-dingofs-DingoStore --managed --case metadata.cross_client_manifest_10k --case data.writer_return --keep-report
 ```
 
 ### D21 产品边界与同机独立实验
@@ -93,7 +93,7 @@ DINGOFS_APPEND_A=/mnt/a DINGOFS_APPEND_B=/mnt/b DINGOFS_APPEND_C=/mnt/c \
 上述场景在发布窗口后检查可见结果。D03 检查逻辑空洞，未测物理占用。D04 使用固定偏移，实际分块大小需要结合客户端配置判断。M16 的旧 inode 在整个重建过程中仍有别名持有。
 
 ```bash
-./devtest plan --target 40-dingostore --managed \
+./devtest plan --target 40-dingofs-DingoStore --managed \
   --case data.shrink_sparse_patch --case data.seam_handoff \
   --case data.empty_peer_rewrite --case data.linked_name_reuse --summary
 ```
@@ -142,7 +142,7 @@ DINGOFS_APPEND_A=/mnt/a DINGOFS_APPEND_B=/mnt/b DINGOFS_APPEND_C=/mnt/c \
 复跑命令如下。
 
 ```bash
-./devtest run --target 40-dingostore --managed --keep-report \
+./devtest run --target 40-dingofs-DingoStore --managed --keep-report \
   --case metadata.creation_mask --case metadata.alias_permission --case metadata.replace_permission
 ```
 
@@ -163,7 +163,7 @@ M03 和 D12 验证发布后的名称、身份与内容。D12 的三步改名允�
 专项复跑命令如下。
 
 ```bash
-./devtest run --target 40-dingostore --managed --keep-report \
+./devtest run --target 40-dingofs-DingoStore --managed --keep-report \
   --case data.replace_linked_pair --case data.rotate_then_patch --case data.same_page_writes
 ```
 
@@ -192,7 +192,7 @@ M03 和 D12 验证发布后的名称、身份与内容。D12 的三步改名允�
 D03、M16 均在三端无缓存及三端全后缀本地写回下运行。A 是写端，B 读过中间版本，C 仅在终态首次打开。三端均核对内容、大小和 EOF。这里的首次打开只描述访问顺序，无法推断缓存命中或写回暂存。只有 F15 独占观测客户端计数器，测量窗口不与其他用例并发。
 
 ```bash
-./devtest run --target 40-dingostore --managed \
+./devtest run --target 40-dingofs-DingoStore --managed \
   --case cache.refresh_local_cycles --case data.truncate_patch_cycles \
   --case data.alias_patch_refresh --keep-report
 ```
@@ -223,7 +223,7 @@ A 在同一路径依次写入初版、等长覆盖、缩短为一半、删除后
 两个批次各自在独占窗口借用已有缓存组。判定使用 B 端直接读取前后的客户端指标差值，混入其他读取路径不能通过。这里不统计共享组总容量，不推断服务端物理磁盘访问，也不判断 10 秒发布窗口内的瞬时可见性。
 
 ```bash
-./devtest run --target 40-dingostore --managed \
+./devtest run --target 40-dingofs-DingoStore --managed \
   --case cache.refresh_remote_cycles --case cache.refresh_layered_cycles --keep-report
 ```
 
@@ -250,7 +250,7 @@ A 在用例私有目录内创建 0666 文件与 0777 目录，分别使用 umask
 40 和 41 的 dingofs 账号主组相同，数字 UID/GID 分别为 1005 和 1003。两端只加入自己的主组。因此本次可以验证映射属主访问及特殊权限位，不能区分新对象的 GID 来自父目录还是创建者主组。补充组成员访问及不同父组继承仍需独立测试身份，M26 保留部分覆盖。
 
 ```bash
-./devtest run --target 40-dingostore --managed --keep-report \
+./devtest run --target 40-dingofs-DingoStore --managed --keep-report \
   --case metadata.group_mask --case metadata.setgid_directory
 ```
 
@@ -274,7 +274,7 @@ A 在用例私有目录内创建 0666 文件与 0777 目录，分别使用 umask
 并发项要求至少一轮控制端请求时间区间重叠。事件日志只能证明请求同时在途，无法确定 MDS 内部执行次序。写回配置下检查数据和文件身份，未测量缓存命中率。
 
 ```bash
-./devtest run --target 40-dingostore --managed --keep-report \
+./devtest run --target 40-dingofs-DingoStore --managed --keep-report \
   --case data.shrink_prefix_race --case data.replace_alias_race \
   --case data.recreate_dual_write --case data.sliding_handoff
 ```
@@ -307,7 +307,7 @@ A 在用例私有目录内创建 0666 文件与 0777 目录，分别使用 umask
 | F19 [cache.layered_path_isolation](../../internal/cases/definitions/cache/layered_path_isolation.yaml) | 本地读与常驻远端组 | 两文件首读及左侧更新后首读走远端，右侧未改的复读和左侧新版复读走本地。 |
 
 ```bash
-./devtest run --target 40-dingostore --managed --keep-report \
+./devtest run --target 40-dingofs-DingoStore --managed --keep-report \
   --case cache.remote_lazy_reuse --case cache.remote_node_reuse \
   --case cache.remote_peer_handoff --case cache.remote_path_isolation \
   --case cache.layered_path_isolation
@@ -340,8 +340,8 @@ A 在用例私有目录内创建 0666 文件与 0777 目录，分别使用 umask
 ## 第十一批 · 跨层移动、大小文件换名与跨缓存组隔离
 
 ```bash
-./devtest plan --target 40-dingostore --managed --case data.deep_tree_move --case data.mixed_seam_swap --case cache.remote_group_isolation --summary
-./devtest run --target 40-dingostore --managed --case data.deep_tree_move --case data.mixed_seam_swap --case cache.remote_group_isolation --keep-report
+./devtest plan --target 40-dingofs-DingoStore --managed --case data.deep_tree_move --case data.mixed_seam_swap --case cache.remote_group_isolation --summary
+./devtest run --target 40-dingofs-DingoStore --managed --case data.deep_tree_move --case data.mixed_seam_swap --case cache.remote_group_isolation --keep-report
 ```
 
 | 用例 | 核验内容 | 三端无缓存 | 三端本地写回 |
@@ -378,11 +378,11 @@ F16 · [cache.remote_group_isolation](../../internal/cases/definitions/cache/rem
 ### 复跑新增项
 
 ```bash
-./devtest run --target 40-dingostore --managed --keep-report \
+./devtest run --target 40-dingofs-DingoStore --managed --keep-report \
   --case data.mixed_tail_handoff --case data.sync_rename_close \
   --case data.sparse_double_seam --case data.negative_alias_publish \
   --case data.held_alias_rename
-./devtest run --target 40-dingostore --managed --keep-report \
+./devtest run --target 40-dingofs-DingoStore --managed --keep-report \
   --case cache.layered_peer_handoff --case cache.joint_remote_capacity_cycle
 ```
 
@@ -413,7 +413,7 @@ F16 · [cache.remote_group_isolation](../../internal/cases/definitions/cache/rem
 | D04 [data.chunk_cut_regrow](../../internal/cases/definitions/data/chunk_cut_regrow.yaml) | B、C 预读跨 64 MiB 边界的非零标记。A 截至边界前 1 字节再扩回原长。三端核验前 512 字节保留、后 1026 字节补零、全文件摘要、大小和 EOF。 |
 
 ```bash
-./devtest run --target 40-dingostore --managed --keep-report \
+./devtest run --target 40-dingofs-DingoStore --managed --keep-report \
   --case data.alias_append_after_cut --case data.fdatasync_replace \
   --case data.chunk_cut_regrow
 ```

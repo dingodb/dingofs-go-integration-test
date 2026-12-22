@@ -51,6 +51,23 @@ func inventoryMain(ctx context.Context, action string, args []string, stdout, st
 		return 2
 	}
 	var err error
+	if opts.Config != "" && opts.Suite == "" && runFile == "" {
+		explicit := false
+		f.Visit(func(x *flag.Flag) {
+			if x.Name == "suite" {
+				explicit = true
+			}
+		})
+		if explicit {
+			fmt.Fprintln(stderr, "--suite cannot be empty")
+			return 2
+		}
+		opts.Suite, err = config.SoleSuite(opts.Config)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+	}
 	if runFile != "" {
 		if opts.Config != "" || opts.Suite != "" {
 			fmt.Fprintln(stderr, "--run-file excludes --config and --suite")

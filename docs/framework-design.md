@@ -4,15 +4,17 @@
 
 本文面向编写用例、维护运行器和使用报告做回归验收的工程师。实现基线为 `cecd584`。核对某次运行时，可用报告中的实际观测对照[读写、缓存和恢复的判定依据](#3-读写缓存和恢复的判定依据)。命令速查见[项目 README](../README.md)。
 
+维护执行引擎时，请参阅[第二阶段解耦方案与审计清单](execution-engine-decoupling.md)，了解已完成的 fsync 试点、后续改造顺序和回归验收方法。
+
 ## 1. 从配置到一次可判定的测试
 
-以跨客户端覆盖写为例，`client/consistency.yaml` 的 `close-to-open` 套件让同一条用例在四种缓存配置下回答同一个问题。
+以跨客户端覆盖写为例，`consistency/close-to-open.yaml` 的 `close-to-open` 套件让同一条用例在五种缓存配置下回答同一个问题。
 
 | 对象 | 它决定什么 | 在这套回归中 |
 | --- | --- | --- |
 | Case（用例） | 做哪些操作，怎样算通过 | `data.close_to_open_overwrite_visibility` 让写端覆盖旧版文件，读端在发布后 10 秒边界重新打开，核对新版内容和属性。[用例定义](../internal/cases/definitions/data/close_to_open_overwrite_visibility.yaml) |
-| 客户端配置 | 各个角色使用哪种客户端参数预设 | 例如 `dual.local-read.stage-off` 为两端选择本地读缓存。client1 写入，client2 观察。[客户端配置矩阵](../configs/profiles/topologies/multi-client.yaml) |
-| Suite（套件） | 选哪些 Case 和环境配置 | `close-to-open` 在一条覆盖规则中用 `profiles: [dual.no-cache.stage-on, dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]` 选出四套配置，各运行相同的七个 Case，每个 Case 与配置组合有独立结果。[套件配置](../configs/suites/managed/client/consistency.yaml) |
+| 客户端配置 | 各个角色使用哪种客户端参数预设 | 例如 `dual.local-read.stage-off` 为两端选择本地读缓存。client1 写入，client2 观察。[客户端配置矩阵](../configs/profiles/topologies/dual-client.yaml) |
+| Suite（套件） | 选哪些 Case 和环境配置 | `close-to-open` 在一条覆盖规则中用 `profiles: [dual.no-cache.stage-on, dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix, dual.layered-cache]` 选出五套配置，各运行相同的七个 Case，每个 Case 与配置组合有独立结果。[套件配置](../configs/suites/consistency/close-to-open.yaml) |
 
 运行时，Runner 将选中的 Group 展开为用例实例，再按资源条件调度。
 
@@ -181,13 +183,13 @@ flowchart TB
 
 ## 5. 扩展与验证
 
-[普通用例的两份 YAML 示例](../examples/step-preview/README.md)展示了从草稿到计划的完整步骤。简写在每步用 `checks` 列出中文通过条件。[步骤编译器](../internal/cases/compact.go)分配步骤 ID，并按[检查名称](../internal/cases/compact_checks.go)核对动作所需的系统调用结果和账本检查。草稿校验与内置目录使用同一套校验与绑定逻辑。
+[普通用例的两份 YAML 示例](case-authoring/README.md)展示了从草稿到计划的完整步骤。简写在每步用 `checks` 列出中文通过条件。[步骤编译器](../internal/cases/compact.go)分配步骤 ID，并按[检查名称](../internal/cases/compact_checks.go)核对动作所需的系统调用结果和账本检查。草稿校验与内置目录使用同一套校验与绑定逻辑。
 
 设计新测试时，先写清“谁发布、何时发布、谁观察、什么结果构成失败”。这四个答案能帮助维护者判断需要改哪一层。
 
 | 新需求 | 改动位置 | 应验证的边界 |
 | --- | --- | --- |
-| 用现有动作构造不同的功能用例 | 新增 Case YAML，按实际顺序写动作和检查。将 ID 加入目标 Suite 的 `coverage_rules`。 | 预览展开结果，确认每步的执行端、顺序、参数和检查项。 |
+| 用现有动作构造不同的功能用例 | 新增 Case YAML，按实际顺序写动作和检查。将 ID 加入目标 Suite 的 `cases`，用 [`matrix`](matrix-quickstart.md) 选择配置。 | 预览展开结果，确认每步的执行端、顺序、参数和检查项。 |
 | 在另一种缓存配置下验证同一条读写语义 | 在 Suite 选择对应 Profile 和原 Case。 | 两组应使用相同检查契约，报告中能分辨各自的有效配置和执行结果。 |
 | 相同操作在不同读取时机下有不同验收意义 | 新建 Case，选择对应时机的动作。现有动作无法表达时，再开发 Go 动作并校验采样时机。 | 例如截断重写的[静默读](../internal/cases/definitions/data/truncate_append_visibility.yaml)和[持续读](../internal/cases/definitions/data/truncate_append_continuous_visibility.yaml)应分别保留证据，避免把持续读取产生的缓存状态算作静默等待的结果。 |
 | 需要在 rename 或 unlink 前后使用同一个已打开文件 | 将持有句柄的操作放进 Helper，Case 按步骤调用，再补协议与生命周期测试。 | 即使同一路径后来指向别的 inode，旧句柄仍须操作原对象。应覆盖重复打开、错误释放及取消等失败路径。[已打开文件的协议测试](../internal/executor/held_fd_integration_test.go) |
@@ -199,8 +201,8 @@ flowchart TB
 ```bash
 go run -buildvcs=false ./cmd/dingofs-test-runner cases show data.close_to_open_overwrite_visibility
 go run -buildvcs=false ./cmd/dingofs-test-runner validate \
-  --config configs/suites/managed/client/consistency.yaml \
-  --environment configs/environments/40-dingostore.yaml
+  --config configs/suites/consistency/close-to-open.yaml \
+  --environment configs/environments/40-dingofs-DingoStore.yaml
 go test -count=1 -buildvcs=false \
   -run '^(TestFinalConsistencyQuietRead|TestLedgerVerdicts|TestScheduleCasesExclusiveBarrier|TestExitCode)$' \
   ./internal/cases ./internal/check ./internal/runner ./internal/report

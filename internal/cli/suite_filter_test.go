@@ -13,7 +13,7 @@ import (
 )
 
 func TestSuiteFiltersCombineAndPreserveBatchIdentity(t *testing.T) {
-	args := []string{"plan", "--dry-run", "--config", "../../configs/suites/managed/client/consistency.yaml", "--suite", "close-to-open", "--environment", "../../configs/environments/40-dingostore.yaml", "--tag", "shrink", "--case", "data.close_to_open_shrink_visibility", "--environment-profile", "dual.local-read.stage-off", "--client-profile", "client1=local-read-cache-stage-off", "--client-profile", "client2=local-read-cache-stage-off"}
+	args := []string{"plan", "--dry-run", "--config", "../../configs/suites/consistency/close-to-open.yaml", "--suite", "close-to-open", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml", "--tag", "shrink", "--case", "data.close_to_open_shrink_visibility", "--environment-profile", "dual.local-read.stage-off", "--client-profile", "client1=local-read-cache-stage-off", "--client-profile", "client2=local-read-cache-stage-off"}
 	var out, stderr bytes.Buffer
 	if code := Main(context.Background(), args, &out, &stderr); code != 0 {
 		t.Fatal(code, stderr.String())
@@ -60,7 +60,7 @@ func TestSuiteFiltersRejectEmptyInvalidAndAmbiguousTargets(t *testing.T) {
 }
 
 func TestProfileOnlySelectsCompatibleTasksAndExplainsExclusions(t *testing.T) {
-	base := []string{"plan", "--dry-run", "--config", "../../configs/suites/managed/client/cache.yaml", "--suite", "integration", "--environment", "../../configs/environments/40-dingostore.yaml", "--environment-profile", "single.no-cache.stage-on"}
+	base := []string{"plan", "--dry-run", "--config", "../../configs/suites/cache/read-path.yaml", "--suite", "cache-read-path", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml", "--environment-profile", "single.no-cache.stage-on"}
 	for _, tc := range []struct {
 		caseID         string
 		code, selected int

@@ -81,7 +81,7 @@ func Missing(c cases.Case, g environment.GroupSpec) []string {
 
 func GroupRunnable(g environment.GroupSpec) bool {
 	for _, id := range g.Cases {
-		c, ok := cases.Lookup(id)
+		c, ok := g.LookupCase(id)
 		if ok && len(Missing(c, g)) == 0 {
 			return true
 		}

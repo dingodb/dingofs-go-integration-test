@@ -105,6 +105,7 @@ func importExecutions(log io.Writer) error {
 	owned := map[string]string{}
 	aliases := knownTargets()
 	norm := func(name string) string {
+		name = canonicalTargetID(name)
 		for id, k := range aliases {
 			if k == name {
 				return id

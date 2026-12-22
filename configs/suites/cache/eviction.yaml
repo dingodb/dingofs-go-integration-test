@@ -1,0 +1,28 @@
+# 确认已缓存文件被淘汰后再次回源，随后复读命中。
+version: 4
+name: bounded-capacity
+description: 容量受限时的缓存淘汰与再填充
+
+profile_files:
+- ../../profiles/clients/remote-shared.yaml
+- ../../profiles/clients/remote-isolated.yaml
+environment_profiles_file: ../../profiles/topologies/isolated-cache.yaml
+
+group_defaults:
+  resources:
+    cache:
+      subject:
+        mode: isolated
+        pool: lifecycle-tests
+        scope: group
+        members: [member1]
+        initial_online: [member1]
+
+matrix:
+  - profiles: [single.isolated-remote.capacity-2mib]
+    cases: [cache.joint_remote_capacity_cycle]
+
+run:
+  timeout: 15m
+  jobs: 1
+  group_jobs: 1

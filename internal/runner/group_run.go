@@ -392,7 +392,7 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 			if r.Cases[index+i].Status == report.Skip {
 				continue
 			}
-			testCase, _ := findCase(id)
+			testCase, _ := g.LookupCase(id)
 			tasks = append(tasks, caseTask{Index: i, Case: testCase, InstanceID: ID(), Policy: policyFor(testCase)})
 		}
 		outcomes, peak := scheduleCases(ctx, jobs, tasks, func(caseCtx context.Context, task caseTask) caseOutcome {

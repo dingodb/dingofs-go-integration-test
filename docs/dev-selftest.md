@@ -2,6 +2,75 @@
 
 从项目根目录执行。按改动范围选测用 `./devtest plan` 和 `./devtest run`。单独检查已有挂载或在新卷上快速验证客户端，可继续使用[快速自测](#快速自测)。
 
+## 选择执行入口
+
+同一模块可按三种方式预览，确认计划后将 `plan` 改为 `run` 并去掉 `--summary`。
+
+```bash
+./devtest plan --target 40-dingofs-DingoStore --attached --module io --summary
+./devtest plan --target 40-dingofs-DingoStore --dev --client-binary ./build/dingo-client --module io --summary
+./devtest plan --target 40-dingofs-DingoStore --integration --module io --summary
+```
+
+| 参数 | 资源来源 | 选测范围 |
+|---|---|---|
+| `--attached` | 已有挂载，保留原有客户端和 MDS | [已有挂载组合](../configs/suites/filesystem/existing-mounts.yaml) |
+| `--dev` | 将本地二进制部署到 `dev.client`，连接 `dev.mds`，使用临时卷 | [同机组合](../configs/runs/dev/full.yaml)，可指定一个模块和一个 Case |
+| `--integration` | `integration.client` 与 `integration.mds`，兼容原有 `--managed` | 集成环境的业务选测，完整回归另用 Full 计划 |
+
+三种参数互斥。指定 `--dev` 时必须提供本地客户端文件，预演也会读取文件计算摘要。单独传入 `--client-binary` 不会切换到开发 MDS。模块选测只执行对应入口支持的用例，具体范围以预演为准。
+
+在 16-TiKV 环境中，先用 `./devtest plan --target 16-TiKV --integration --module io --summary` 检查可执行样本。默认模块选测会把需要更多独立主机或缺少共享缓存绑定的样本列入“未覆盖”，并说明具体原因。其余样本可继续执行。显式指定 Case、标签、冒烟测试、严格覆盖或失败重跑时，原请求范围保持不变。完整模块覆盖仍需核对未选中项。
+
+Dev 新建临时卷需要[本机 MinIO 凭据](../configs/environments/README.md)。运行时将 `--client-binary` 指向要验证的本地版本。开发分布式缓存自测还需同时提供 `--cache-binary`，例如 `./devtest plan --target 16-TiKV --dev --client-binary ./build/dingo-client --cache-binary ./build/dingo-cache --module distributed-cache --summary`。
+
+## 查模块、预检和执行
+
+在已配置的 16-TiKV 上，只给环境和模块时默认使用 Integration。指定 `--attached` 可复用现有挂载。提交本地版本到开发 MDS 必须显式指定 `--dev`。
+
+```bash
+# 离线列出 Attached 和 Integration 能选中的用例数及阻断原因
+./devtest modules check --target 16-TiKV
+
+# 同时检查 Dev。缓存文件只用于 distributed-cache，可以省略
+./devtest modules check --target 16-TiKV --client-binary ./build/dingo-client \
+  --cache-binary ./build/dingo-cache --format json
+
+# 三个命令使用相同的选择参数
+./devtest plan --target 16-TiKV --attached --module io --summary
+./devtest preflight --target 16-TiKV --attached --module io
+./devtest run --target 16-TiKV --attached --module io
+
+./devtest preflight --target 16-TiKV --dev --client-binary ./build/dingo-client --module io
+./devtest preflight --target 16-TiKV --integration --module io
+```
+
+`modules check` 从模块目录枚举模块，逐项调用离线计划。JSON 中 `total` 是模块登记用例数，`cases` 是本次选中的去重 ID，`tasks` 为场景数。同一用例可有多个场景。空计划在 `reason` 中说明原因。命令成功只代表查询完成。检查单个模块是否能执行，请看对应的 `tasks` 和在线预检结果。
+
+`preflight` 在离线选例通过后获取环境锁，按入口调用现有在线检查。Attached 验证挂载身份和跨机访问，可能短暂创建探测文件。Dev 会发布或复用提交的二进制，检查工作盘、MDS 和对象存储连通性。Integration 检查受控客户端、配置、卷和场景所需的缓存资源。预检不创建测试卷，不执行用例。它不能验证实际建卷权限、MinIO 持续吞吐量或后续服务稳定性。
+
+模块默认选测允许跳过已知资源缺口，例如主机数量不足、缺少共享缓存绑定或缺少指定的标准缓存池。显式指定用例不会自动改选其他用例。三种模式均可用 `--module io --require-all` 阻止部分覆盖。该选项不与 `--case` 同用。
+
+`./devtest report 执行编号` 和执行级 HTML 报告列出未覆盖项。未覆盖项不计入通过率。已有挂载和集成模式的失败复测使用报告提供的 `./devtest rerun 执行编号`。Dev 断言失败时按报告中的单用例命令复测，会使用当前路径下的二进制重新创建临时卷。
+
+### 16-TiKV 各模块的适用范围
+
+| 模块 | 选择建议 |
+|---|---|
+| `namespace`、`attr`、`meta-cache`、`io`、`consistency` | 三种方式均有样本。跨模式对比用 `--case` 固定用例，再核对拓扑和参数 |
+| `mount`、`client-cache` | 用 Dev 或 Integration，已有挂载无法替换启动配置或主动重挂 |
+| `recovery` | 现有挂载仅覆盖兼容子集，Integration 有写回场景。同机计划中的重挂用例归属 mount。进程故障另走专项 |
+| `distributed-cache` | Dev 同时提交两个二进制。Integration 需核对共享组和指定池，16 的 remote-only-test 不能替代 lifecycle-tests |
+| `cache-member`、`cache-capacity` | 无默认常规样本。核对[缓存专项](../configs/suites/cache/)的成员、独占磁盘及进程控制要求 |
+| `quota-stat`、`trash`、`warmup` | [管理专项](../configs/suites/management/)涉及文件系统控制权限，普通模块选测不会打开该权限 |
+| `tools` | Integration 有应用兼容样本，核对执行节点工具依赖 |
+
+以上为 16-TiKV 的验证记录，实际选择以当前配置运行 `modules check` 为准。详见[集群验证和原始报告](validation-16-tikv-20261222.md)。
+
+### 40-dingofs-DingoStore 的执行位置
+
+`--target 40-dingofs-DingoStore --attached` 复用 node40 和 node41 的已有挂载。`--integration` 使用 40 的 DingoStore 集群，支持三客户端场景。`--dev` 默认在 node40 发布二进制，连接 16 的开发 MDS 创建临时卷，同时使用两个环境的锁。若要验证 DingoStore 后端，请选 Attached 或 Integration。详见[16 和 40 的跨集群验证](validation-40-dingofs-DingoStore-20261222.md)。
+
 ## 按功能选测
 
 执行 `./devtest features` 查看功能名称、用例数、40 全量场景数和常规路由。一个用例可以关联多个功能。功能统计不可相加。详见[逐项索引](generated/feature-index.md)。
@@ -9,12 +78,12 @@
 ```bash
 ./devtest features validate
 ./devtest cases --feature rename
-./devtest cases --target 16-tikv --attached --feature rename
-./devtest plan --target 40-dingostore --managed --feature rename --summary
-./devtest plan --target 40-dingostore --managed --feature overwrite --module client-cache --all-profiles --summary
-./devtest plan --target 40-dingostore --managed --feature overwrite --environment-profile single.local-read.stage-on --summary
-./devtest plan --target 40-dingostore --managed --feature rename --tag concurrency --summary
-./devtest plan --target 40-dingostore --managed --feature cache-node-read --summary
+./devtest cases --target 16-TiKV --attached --feature rename
+./devtest plan --target 40-dingofs-DingoStore --managed --feature rename --summary
+./devtest plan --target 40-dingofs-DingoStore --managed --feature overwrite --module client-cache --all-profiles --summary
+./devtest plan --target 40-dingofs-DingoStore --managed --feature overwrite --environment-profile single.local-read.stage-on --summary
+./devtest plan --target 40-dingofs-DingoStore --managed --feature rename --tag concurrency --summary
+./devtest plan --target 40-dingofs-DingoStore --managed --feature cache-node-read --summary
 ```
 
 检查环境和范围后，将 plan 改为 run 并去掉 --summary。新构建用 `run --client-binary ./build/dingo-client` 或 `run --cache-binary ./build/dingo-cache` 配合功能参数。指定 Cache 构建的功能快测只选启动独立成员的组合。已有挂载不会自动重挂。
@@ -31,12 +100,12 @@
 
 ```bash
 ./devtest environments
-./devtest environments show 16-tikv
+./devtest environments show 16-TiKV
 ./devtest modules
 ./devtest cases --module consistency
-./devtest cases --target 16-tikv --attached --module consistency
-./devtest plan --target 16-tikv --attached --case data.fsync_visibility --summary
-./devtest plan --target 40-dingostore --smoke --module distributed-cache --summary
+./devtest cases --target 16-TiKV --attached --module consistency
+./devtest plan --target 16-TiKV --attached --case data.fsync_visibility --summary
+./devtest plan --target 40-dingofs-DingoStore --smoke --module distributed-cache --summary
 ```
 
 环境只声明一种客户端模式时，`plan` 和 `run` 可自动选择。两种模式均可用时默认 Managed。复用挂载需指定 `--attached` 或 `--mount`。指定程序、启动参数或工作目录也表示请求受控模式。显式挂载不能与这些选项组合。详见[环境查找与权限](../configs/environments/README.md)。
@@ -50,8 +119,8 @@
 ## 环境是否可用
 
 ```bash
-./devtest environments inspect 16-tikv --offline
-./devtest environments inspect 16-tikv --format json
+./devtest environments inspect 16-TiKV --offline
+./devtest environments inspect 16-TiKV --format json
 ```
 
 `--offline` 只读取声明的挂载点、受控主机、缓存组、预期成员和资源池数量。在线模式还会检查[客户端分布式缓存、当前 MDS 和缓存组成员](../configs/environments/README.md#查看已有挂载的分布式缓存)。在线检查读取环境锁状态，配置了已有挂载时按共享锁规则启动探针，核对挂载类型、源、根目录和客户端独立性。双端输出 `same-host` 或 `cross-host`。检查受阻返回 2。`identity-verified` 只确认挂载身份，实际读写权限和数据可见性需运行用例验证。受控资源只列配置，不启动客户端或缓存进程。
@@ -59,8 +128,8 @@
 
 ```bash
 ./devtest environment status
-./devtest environment status --target 16-tikv
-./devtest plan --target 16-tikv --attached --smoke --summary
+./devtest environment status --target 16-TiKV
+./devtest plan --target 16-TiKV --attached --smoke --summary
 ```
 
 状态总览读取公共环境，可用 `--target` 单独查询。预览中的「共享使用」允许兼容的已有挂载自测并行。「独占使用」需要其他任务先结束。自测遇忙默认立即返回，愿意等待时给 run 加 `--lock-wait 30s`。若显示「待恢复」，先查[占用与恢复说明](environment-lock.md)，不要删除状态文件。普通自测无需指定共享或独占模式。
@@ -78,10 +147,10 @@
 
 ### 推荐用法：跨机一写一读
 
-两台机器各自启动客户端并挂载同一个 DingoFS 卷。两个本地挂载路径可以相同。以 [16 环境](../configs/environments/16-tikv.yaml) 为例，`node16` 写入并执行 fsync，`node17` 通过自己的挂载读取同一文件。先检查预览中的方向，再执行。
+两台机器各自启动客户端并挂载同一个 DingoFS 卷。两个本地挂载路径可以相同。以 [16 环境](../configs/environments/16-TiKV.yaml) 为例，`node16` 写入并执行 fsync，`node17` 通过自己的挂载读取同一文件。先检查预览中的方向，再执行。
 
 ```bash
-export DINGOFS_TEST_ENVIRONMENT=configs/environments/16-tikv.yaml
+export DINGOFS_TEST_ENVIRONMENT=configs/environments/16-TiKV.yaml
 ./devtest plan --attached --smoke --summary
 ./devtest run --attached --module consistency --case data.fsync_visibility
 ```
@@ -106,7 +175,7 @@ environment:
 站点先为授权写入的测试卷设置以下环境变量。沿用站点的环境 ID 和实际挂载源。
 
 ```bash
-export DINGOFS_ENVIRONMENT_ID=cluster16
+export DINGOFS_ENVIRONMENT_ID=16-tikv
 export DINGOFS_TEST_MOUNT_SOURCE=DingoFS:example
 # DINGOFS_TEST_MOUNT_ROOT 默认是 /
 ./devtest run --mount /mnt/dingo --smoke
@@ -122,7 +191,7 @@ export DINGOFS_TEST_MOUNT_SOURCE=DingoFS:example
 ### 临时指定挂载或构建
 
 ```bash
-export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingostore.yaml
+export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingofs-DingoStore.yaml
 
 # 在两个本机挂载上检查 fsync 可见性
 ./devtest run --mount /mnt/dingo1 --mount /mnt/dingo2 \
@@ -140,7 +209,7 @@ export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingostore.yaml
 
 **通过清单复用挂载时**，使用 v3 清单。可指定 `--environment FILE` 或通过 `--target NAME` 选择公共环境，两者互斥。省略这两个参数时优先读取 `DINGOFS_TEST_ENVIRONMENT`，未设置时使用 `16-tikv`。省略 `--worker` 表示本机。一个主机别名应用于全部挂载，两个别名按出现顺序对应两个挂载。
 
-- 只选模块时，按[单端](../configs/suites/attached/filesystem.yaml)或[双端](../configs/suites/attached/filesystem.yaml)的 integration 清单选择该模块全部兼容用例，终端列出不支持的用例。只需少数用例时，可重复使用 `--case`。与冒烟重合的用例只执行一次。
+- 只选模块时，按[单端](../configs/suites/filesystem/existing-mounts.yaml)或[双端](../configs/suites/filesystem/existing-mounts.yaml)的 integration 清单选择该模块全部兼容用例，终端列出不支持的用例。只需少数用例时，可重复使用 `--case`。与冒烟重合的用例只执行一次。
 - 显式用例不兼容或所选模块没有可执行用例时，整个请求在启动前退出 2。已有挂载不能与 `--client-binary`、`--cache-binary`、`--client-flag`、`--cache-flag` 或 `--work-root` 同时使用。需要改参数、重挂或重启时，请去掉 `--attached` 或 `--mount`，使用受控客户端。
 - `plan` 离线展示主机、挂载路径及覆盖范围。执行时校验 DingoFS 挂载身份、可写性和双端关系。框架只回收自测资源，保留已有客户端及挂载。已有挂载的结果只代表当前运行环境。
 - 使用 `./devtest` 可确保单独传入挂载点时也启用 DingoFS 检查。通用 Runner 单独使用 `--mount PATH` 的旧版 POSIX 自测入口仍然保留。
@@ -150,7 +219,7 @@ export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingostore.yaml
 使用站点配置的 v2 或 v3 共享环境，按清单选择文件系统和主机。下例使用 40 环境，执行前应确认所选环境可用于开发测试。可用 `--environment FILE` 覆盖环境变量。使用 `./bin/dingofs-test-runner plan` 和 `run` 时参数相同。
 
 ```bash
-export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingostore.yaml
+export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingofs-DingoStore.yaml
 ./bin/dingofs-test-runner modules list
 ./devtest plan --smoke --summary
 
@@ -176,7 +245,7 @@ export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingostore.yaml
 以下示例保留站点客户端，提交本地缓存程序。使用共享清单前，确认协调节点可访问，并确保站点有共享缓存及联合测试的独立缓存池。
 
 ```bash
-./devtest run --environment configs/environments/40-dingostore.yaml \
+./devtest run --environment configs/environments/40-dingofs-DingoStore.yaml \
   --smoke --module distributed-cache \
   --case cache.joint_remote_fill_write_read \
   --cache-binary ./build/dingo-cache --cache-flag log_v=3
@@ -222,7 +291,7 @@ export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingostore.yaml
 ```bash
 client=./build/dingo-client
 cache=./build/dingo-cache
-joint=(./devtest run --managed --target 40-dingostore --case cache.joint_remote_fill_write_read)
+joint=(./devtest run --managed --target 40-dingofs-DingoStore --case cache.joint_remote_fill_write_read)
 "${joint[@]}"
 "${joint[@]}" --client-binary "$client"
 "${joint[@]}" --cache-binary "$cache"
@@ -312,7 +381,7 @@ python3 tools/check_dev_acceptance.py --client-binary "$client" --cache-binary "
 ./devtest --mount /mnt/dingo1 --mount /mnt/dingo2 --case data.fsync_visibility
 ```
 
-- [单挂载](../configs/suites/attached/filesystem.yaml)的 smoke 执行基础读写和覆盖写，integration 共 6 项，增加扩展属性检查。[双挂载](../configs/suites/attached/filesystem.yaml)的 quick 检查覆盖写、fsync、截断、删除重建、改名和关闭后重开，integration 共 52 项。扩展集包含数据量较大的场景，先用离线计划确认范围。
+- [单挂载](../configs/suites/filesystem/existing-mounts.yaml)的 smoke 执行基础读写和覆盖写，integration 共 6 项，增加扩展属性检查。[双挂载](../configs/suites/filesystem/existing-mounts.yaml)的 quick 检查覆盖写、fsync、截断、删除重建、改名和关闭后重开，integration 共 52 项。扩展集包含数据量较大的场景，先用离线计划确认范围。
 - 仅指定 `--case` 时，在所给挂载数量对应的 integration 中精确选例。显式指定套件后只在该套件内选例。拓扑不符、要求重挂或管理客户端的用例在执行前被拒绝。挂载和二进制互斥，`--baseline` 仅适用于二进制。
 - 预检查验真实 DingoFS 挂载、写端的只读标志及环境配置的 `attached.expected_mount`（若有）。普通目录、符号链接、挂载下的子目录和系统根目录均不适用。双端要求挂载源和根相同，同机的挂载 ID 与设备号必须分别不同。
 - 已有挂载无需 MDS 管理工具、建卷凭据和客户端二进制。远程探测会使用 Runner 辅助进程。跨机预检还会在独立目录做小文件访问检查并尝试清理。挂载握手和跨机访问探测每次请求最多等待 60 秒。单机预检不验证对象存储的写入能力。
@@ -320,15 +389,15 @@ python3 tools/check_dev_acceptance.py --client-binary "$client" --cache-binary "
 
 ### 16 与 17 跨机自测
 
-[16 TiKV 环境](../configs/environments/16-tikv.yaml)在 node16、node17 上使用同一个 MinIO 测试卷 `dingofs-devtest16-minio`。两个客户端分别挂在各自主机的 `/home/sunjj/dingofs-tikv-minio`。原 `/home/sunjj/dingofs-tikv` 仍指向旧卷，两个卷的数据独立。
+[16-TiKV 环境](../configs/environments/16-TiKV.yaml)在 node16、node17 上使用同一个 MinIO 测试卷 `dingofs-devtest16-minio`。两个客户端分别挂在各自主机的 `/home/sunjj/dingofs-tikv-minio`。原 `/home/sunjj/dingofs-tikv` 仍指向旧卷，两个卷的数据独立。
 
-在已配置的 16 控制机上运行以下命令。命名环境 `16-tikv` 还会核对预期挂载源 `DingoFS:dingofs-devtest16-minio` 和挂载根 `/`。
+在已配置的 16 控制机上运行以下命令。命名环境 `16-TiKV` 还会核对预期挂载源 `DingoFS:dingofs-devtest16-minio` 和挂载根 `/`。
 
 ```bash
 mnt=/home/sunjj/dingofs-tikv-minio
-./devtest --target 16-tikv --worker node16 --mount "$mnt" --worker node17 --mount "$mnt"
+./devtest --target 16-TiKV --worker node16 --mount "$mnt" --worker node17 --mount "$mnt"
 # 交换写端与读端，复测 fsync
-./devtest --target 16-tikv --worker node17 --mount "$mnt" --worker node16 --mount "$mnt" --case data.fsync_visibility
+./devtest --target 16-TiKV --worker node17 --mount "$mnt" --worker node16 --mount "$mnt" --case data.fsync_visibility
 ```
 
 两端使用普通用户 `sunjj` 和独立端口 `10862`，关闭数据读缓存、写入暂存和写回。客户端配置和启动脚本位于各自机器的 `~/.local/share/dingofs-devtest/minio16/`。主机重启后，确认测试环境空闲、挂载目录为空、端口未被占用，再在缺少挂载的节点执行该目录中的 `./run.sh`。用 `findmnt -rn --mountpoint /home/sunjj/dingofs-tikv-minio -o FSTYPE,SOURCE,FSROOT` 核对挂载身份，再加 `--preflight` 做跨机访问预检。
@@ -337,13 +406,13 @@ mnt=/home/sunjj/dingofs-tikv-minio
 
 Runner 负责分发构建、预检目标、在已有开发 MDS 上创建临时文件系统、挂载、执行和回收。默认执行 quick。
 
-| [自测套件](../configs/suites/managed/client/same-host.yaml) | 目的 | 用例 | 批次 | 预计初始挂载 |
+| [自测套件](../configs/runs/dev/) | 目的 | 用例 | 批次 | 预计初始挂载 |
 | --- | --- | ---: | ---: | ---: |
 | smoke | 挂载、基础读写和覆盖写 | 2 | 1 | 1 |
 | quick | 双端覆盖写、fsync、截断、删除重建、改名、关闭后重开 | 6 | 1 | 2 |
-| standard | quick 加文件语义、元数据、三端收敛和本地读缓存 | 16 | 3 | 6 |
+| standard | quick 加文件语义、元数据、三端收敛和本地读缓存 | 16 | 5 | 10 |
 | recovery | fsync 后重挂本次启动的两个客户端，再核对数据 | 1 | 1 | 2 |
-| full | 上述开发自测用例的并集 | 19 | 4 | 7 |
+| full | 上述开发自测用例的并集 | 19 | 7 | 13 |
 
 初始挂载不包括用例内部的重挂。每批一个新文件系统，各角色使用同一份客户端构建和同一个命名空间，独立进程、挂载、工作目录和端口。批内串行复用挂载，每例数据目录独立。同机多端和 10 秒最终一致性检查不能证明跨主机权限、网络故障恢复或关闭后的立即可见性。发布验收、完整分布式缓存回归和进程故障注入继续走[正式回归入口](full-regression.md)。
 
@@ -357,15 +426,15 @@ Runner 负责分发构建、预检目标、在已有开发 MDS 上创建临时�
 ./devtest ./dingo-client --case data.fsync_visibility
 ./devtest ./dingo-client --suite standard --case xattr.cross_client_visibility
 # 选择同机 full 中的 consistency 用例，在 node41 执行，使用 16 的 MDS
-./devtest ./dingo-client --target 40-dingostore --worker node41 --mds-target 16-tikv --module consistency --dry-run
+./devtest ./dingo-client --target 40-dingofs-DingoStore --worker node41 --mds-target 16-TiKV --module consistency --dry-run
 # 只有候选版本出现经审计的断言失败时，才用对照版本独立复测。
 ./devtest ./dingo-client --baseline /opt/known-good/dingo-client
 ```
 
-开发联合测试使用公共 `managed/distributed-cache/integration.yaml`，默认 `smoke`，可选 `--suite integration`。客户端与一个临时缓存成员在 `dev.remote_cache.host` 上运行。指定其他 worker 会报错。普通开发自测不会自动启用该组。
+开发联合测试使用公共 `cache/fill-policy.yaml`，默认 `smoke`，可选 `--suite integration`。客户端与一个临时缓存成员在 `dev.remote_cache.host` 上运行。指定其他 worker 会报错。普通开发自测不会自动启用该组。
 
 ```bash
-./devtest dev ./dingo-client --target 40-dingostore \
+./devtest dev ./dingo-client --target 40-dingofs-DingoStore \
   --cache-binary ./dingo-cache --module distributed-cache --dry-run
 ```
 
@@ -376,12 +445,12 @@ Runner 负责分发构建、预检目标、在已有开发 MDS 上创建临时�
 ```bash
 go build -buildvcs=false -o bin/devtest-runner ./cmd/dingofs-test-runner
 ./devtest environments
-./devtest environments inspect 40-dingostore --offline
+./devtest environments inspect 40-dingofs-DingoStore --offline
 ```
 
-新版清单按[三个入口](../configs/environments/README.md#三种入口如何选集群)分别设置资源。位置参数提交二进制与 `./devtest dev CLIENT` 等价，默认在 node16 执行。指定 `--target` 后读取该清单中的 `dev.mds` 地址，现有 16 和 40 均指向 16 的 MDS。可用 `--mds-target NAME` 临时覆盖。每批独立建卷。跨站任务按环境 ID 排序申请两边的独占权，任一端不可用则退出。失败后检查两边的状态和本次卷的 FSID。
+新版清单按[三个入口](../configs/environments/README.md#三种入口如何选集群)分别设置资源。位置参数提交二进制与 `./devtest dev CLIENT` 等价，默认在 node16 执行。指定 `--target` 后通过该清单的 `dev.mds_ref` 解析开发 MDS 地址，现有 16 和 40 均指向 16 的 MDS。可用 `--mds-target NAME` 临时覆盖。每批独立建卷。跨站任务按环境 ID 排序申请两边的独占权，任一端不可用则退出。失败后检查两边的状态和本次卷的 FSID。
 
-`./devtest run --target 40-dingostore --client-binary ./dingo-client --smoke` 使用 40 的 MDS 和已有文件系统，沿用正式场景的资源约束。该入口不接受 `--mds-target`。
+`./devtest run --target 40-dingofs-DingoStore --client-binary ./dingo-client --smoke` 使用 40 的 MDS 和已有文件系统，沿用正式场景的资源约束。该入口不接受 `--mds-target`。
 
 ## 构建与结果可信度
 

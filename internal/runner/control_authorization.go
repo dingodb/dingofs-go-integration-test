@@ -26,7 +26,7 @@ func authorizeFilesystemControl(cfg *environment.Config, allow, offline bool) er
 	authorize := func(g *environment.GroupSpec) error {
 		needs := false
 		for _, id := range g.Cases {
-			c, _ := cases.Lookup(id)
+			c, _ := g.LookupCase(id)
 			needs = needs || caseNeedsFilesystemControl(c)
 		}
 		g.MutableTestFilesystem = false
@@ -58,7 +58,7 @@ func authorizeFilesystemControl(cfg *environment.Config, allow, offline bool) er
 			}
 		}
 		for _, id := range g.Cases {
-			c, _ := cases.Lookup(id)
+			c, _ := g.LookupCase(id)
 			for _, capability := range c.Execution.Capabilities {
 				if strings.HasPrefix(capability, "control.") {
 					if err := control.CapabilityError(capability); err != nil {
@@ -91,7 +91,7 @@ func processFaultCases(cfg environment.Config) []string {
 	var ids []string
 	for _, g := range cfg.Groups {
 		for _, id := range g.Cases {
-			if c, ok := cases.Lookup(id); ok && c.Execution.ProcessFault() && len(applicability.Missing(c, g)) == 0 && !slices.Contains(ids, id) {
+			if c, ok := g.LookupCase(id); ok && c.Execution.ProcessFault() && len(applicability.Missing(c, g)) == 0 && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
 		}

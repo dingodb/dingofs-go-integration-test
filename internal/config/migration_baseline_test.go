@@ -47,21 +47,21 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 			want.Cases = append(want.Cases, "data.overwrite_reopen_visibility")
 		}
 		if path == "configs/suites/40-single-client-modes.yaml" {
-			name = "integration--" + historicalSingle[strings.TrimPrefix(name, "cache-mode-")]
+			name = "cache-read-path--" + historicalSingle[strings.TrimPrefix(name, "cache-mode-")]
 			want.ID = name
 		}
-		if path == "examples/local-managed.yaml" {
+		if path == "internal/config/testdata/legacy/local-managed.yaml" {
 			name = "integration--" + name
 			want.ID = name
 		}
-		if path == "examples/negative-dentry-attached.yaml" {
+		if path == "internal/config/testdata/legacy/negative-dentry-attached.yaml" {
 			// Approved example consolidation: preserve the original case alongside the new visibility case.
-			path, name = "examples/writer-reader-attached.yaml", "integration--writer-reader"
+			path, name = "internal/config/testdata/legacy/writer-reader-attached.yaml", "integration--writer-reader"
 			want.ID = name
 			want.Cases = append([]string{"data.overwrite_visibility"}, want.Cases...)
 		}
 		if path == "configs/suites/40-dual-client-modes.yaml" {
-			path = "configs/suites/managed/client/consistency.yaml"
+			path = "configs/suites/consistency/namespace.yaml"
 			name = writerReaderGroupName(name)
 			want.ID = name
 			if name == "cache-smoke--dual.local-read.stage-off" {
@@ -71,7 +71,7 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 		}
 
 		if path == "configs/suites/40-crash-recovery.yaml" {
-			path = "configs/suites/managed/client/recovery.yaml"
+			path = "configs/suites/recovery/writeback.yaml"
 			name = "fault--" + historicalDual[strings.TrimPrefix(name, "crash-recovery-")] + "--data.fsync_crash_recovery"
 			want.ID = name
 		}
@@ -226,7 +226,7 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 			}
 			got.Profiles = ps
 			if (path == "configs/suites/16-tikv.yaml" && name == "integration--cross-client") ||
-				(path == "configs/suites/managed/client/consistency.yaml" && name == "integration--dual.no-cache.stage-on") {
+				(path == "configs/suites/consistency/namespace.yaml" && name == "integration--dual.no-cache.stage-on") {
 				// A shared batch now includes historical selections from multiple sessions.
 				// Preserve the historical task subset; the formal inventory test pins
 				// the full current list and its roles independently.
@@ -252,7 +252,7 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 			// Approved case-level parallelism: audited namespace-only cases may
 			// overlap, while observation/lifecycle cases remain scheduler barriers.
 			want.Jobs = 2
-			path = "configs/suites/managed/client/consistency.yaml"
+			path = "configs/suites/consistency/namespace.yaml"
 			name = crossClientSuiteName(name)
 			for i := range want.Groups {
 				want.Groups[i] = writerReaderGroupName(want.Groups[i])
@@ -260,7 +260,7 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 			want.Groups = appendUnique(nil, want.Groups)
 		}
 		if path == "configs/suites/40-crash-recovery.yaml" {
-			path = "configs/suites/managed/client/recovery.yaml"
+			path = "configs/suites/recovery/writeback.yaml"
 			name = "fault"
 			for i, g := range want.Groups {
 				want.Groups[i] = "fault--" + historicalDual[strings.TrimPrefix(g, "crash-recovery-")] + "--data.fsync_crash_recovery"
@@ -273,11 +273,11 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 			}
 		}
 		if path == "configs/suites/40-single-client-modes.yaml" && (name == "cache-mode-all" || name == "single-client-all") {
-			name = "integration"
+			name = "cache-read-path"
 		}
 		if path == "configs/suites/40-single-client-modes.yaml" {
 			for i, group := range want.Groups {
-				want.Groups[i] = "integration--" + historicalSingle[strings.TrimPrefix(group, "cache-mode-")]
+				want.Groups[i] = "cache-read-path--" + historicalSingle[strings.TrimPrefix(group, "cache-mode-")]
 			}
 			want.Jobs = 2
 		}

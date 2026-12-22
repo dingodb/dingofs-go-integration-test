@@ -12,10 +12,10 @@
 
 | 环境入口 | 客户端与执行位置 | 使用边界 | 全量批次 / 任务 |
 | --- | --- | --- | ---: |
-| [40 主环境](../../configs/environments/40-dingostore.yaml) | 控制机经 SSH 连接 node40、41、42，各一个客户端角色 | 已有文件系统、共享缓存、3 个隔离池按需使用 | 24 / 245 |
-| [40 同机（已合并）](../../configs/environments/40-dingostore.yaml) | 控制机经 SSH 在 node40 管理双端 | 子目录挂载和文件系统管理 | 6 / 14 |
-| [40 本地客户端（已合并）](../../configs/environments/40-dingostore.yaml) | Runner 在 node40 本机管理双端 | 进程中断与恢复，可借用共享组 | 2 / 13 |
-| [40 本地磁盘（已合并）](../../configs/environments/40-dingostore.yaml) | Runner 在 node40 本机管理缓存节点 | 仅容量池与磁盘夹具，无客户端 | 1 / 2 |
+| [40 主环境](../../configs/environments/40-dingofs-DingoStore.yaml) | 控制机经 SSH 连接 node40、41、42，各一个客户端角色 | 已有文件系统、共享缓存、3 个隔离池按需使用 | 24 / 245 |
+| [40 同机（已合并）](../../configs/environments/40-dingofs-DingoStore.yaml) | 控制机经 SSH 在 node40 管理双端 | 子目录挂载和文件系统管理 | 6 / 14 |
+| [40 本地客户端（已合并）](../../configs/environments/40-dingofs-DingoStore.yaml) | Runner 在 node40 本机管理双端 | 进程中断与恢复，可借用共享组 | 2 / 13 |
+| [40 本地磁盘（已合并）](../../configs/environments/40-dingofs-DingoStore.yaml) | Runner 在 node40 本机管理缓存节点 | 仅容量池与磁盘夹具，无客户端 | 1 / 2 |
 | [16 Attached](../../configs/environments/16-tikv.yaml) | node16、17 已有挂载 | 借用挂载，只清理测试数据 | 独立清单 |
 | [16 Managed（已合并）](../../configs/environments/16-tikv.yaml) | 3 个客户端角色都在 node16 | 动态客户端与 2 个隔离池 | 独立清单 |
 
@@ -24,7 +24,7 @@
 - **一处变更多处同步。** 40 的 4 份文件重复环境 ID、驱动、模式和 MDS。前三份的 `filesystem` 和整个 `clients.settings` 解析后完全相同，包含程序路径、基础配置、工作根、端口范围和四个超时。改一次客户端路径需要维护 3 处。
 - **同一物理资源有两份定义。** 共享组成员出现在主环境和本地客户端环境。容量池的节点、地址、端口和工作根出现在主环境和本地磁盘环境。4 份文件共写了 9 次 `dingo_binary`，只有 2 个路径，实际差别是命令在哪台控制机执行。主环境内 5 个缓存节点也使用同一个缓存程序路径。
 - **换主环境容易漏换路由。** `--environment` 替换完整环境。在 v3 全量清单中它指定主环境，其余路由仍读取各自文件。仅调整个人主环境，另外 29 个计划任务仍依赖独立路由定义。尤其要核对同机 SSH 连接信息和节点本地工具路径。[进程故障清单](../../configs/runs/cluster40-process-fault.yaml) 还重复声明了本地执行节点和工作根。
-- **环境事实散落在用例与文档中。** [16 Attached 套件](../../configs/suites/attached/filesystem.yaml) 的两个 Profile 重复了预期挂载源和根目录。[环境说明](../../configs/environments/README.md) 写了 5 份文件，漏了本地双客户端入口，基础配置的引用数也少算了一份。
+- **环境事实散落在用例与文档中。** [16 Attached 套件](../../configs/suites/filesystem/existing-mounts.yaml) 的两个 Profile 重复了预期挂载源和根目录。[环境说明](../../configs/environments/README.md) 写了 5 份文件，漏了本地双客户端入口，基础配置的引用数也少算了一份。
 
 ## 二、离线修改实验与优先级
 
@@ -39,7 +39,7 @@
 | P1 | 新增未使用的主机，SSH 端口为 70000，或新增未使用的 client4，使用相对基础路径和端口 2 | 所选套件通过 | 增加全清单检查，非法定义报错，合法但未引用的资源仅提示 |
 | P1 | 覆盖项使用缺失的 `from_env` 变量，或拼错为 `enable_cachhe` | 变量缺失时 `validate` 通过，离线计划失败。拼错的键两者都通过 | 区分静态语法、变量可用性和目标版本支持性。离线缺少程序模板时明确标为待核实 |
 
-反向也有同类问题。在 [子目录套件](../../configs/suites/managed/filesystem/management.yaml) 的 `subdir-scope.clients.client2` 写入不存在的 `host` 或不合法的 `work_root`，配合同机环境仍能通过校验，这些值在绑定时被环境字段替换。环境实例和套件角色共用 [clientDocument](../../internal/config/load.go#L116)，[bindEnvironment](../../internal/config/environment_file.go#L148) 再按模式选字段。建议拆成两个输入类型，复用规范化后的内部模型。仅对肯定无效的字段报错，混合模式按实际使用者判断，保留[同一环境服务两种模式的示例](../../examples/existing-environment.yaml)。
+反向也有同类问题。在 [子目录套件](../../configs/suites/management/subdir.yaml) 的 `subdir-scope.clients.client2` 写入不存在的 `host` 或不合法的 `work_root`，配合同机环境仍能通过校验，这些值在绑定时被环境字段替换。环境实例和套件角色共用 [clientDocument](../../internal/config/load.go#L116)，[bindEnvironment](../../internal/config/environment_file.go#L148) 再按模式选字段。建议拆成两个输入类型，复用规范化后的内部模型。仅对肯定无效的字段报错，混合模式按实际使用者判断，保留[同一环境服务两种模式的示例](../../internal/cli/testdata/binding/existing-environment.yaml)。
 
 已有的 [严格解码](../../internal/config/unified.go#L19) 能拦截未知键，实验中的未知主机引用、两个专用成员端点重合、无效共享组绑定和反向端口范围也均被拒绝。可在 [普通 MDS 校验](../../internal/config/load.go#L399)、[缓存校验](../../internal/config/cache_resources.go#L85) 之间统一规则。动态端口范围与固定端口交叉时沿用 [运行期排除与租约](../../internal/runner/client_runtime.go#L29)，检查扣除预留后能否满足并发需求，避免把区间交叉一律判为冲突。
 
@@ -124,7 +124,7 @@ views:
 ```bash
 go test -count=1 ./internal/config ./internal/configfile ./internal/regression
 runner=./bin/dingofs-test-runner
-env40=configs/environments/40-dingostore.yaml
+env40=configs/environments/40-dingofs-DingoStore.yaml
 "$runner" validate --run-file configs/runs/16-tikv-regression.yaml
 "$runner" plan --dry-run --strict-coverage --run-file configs/runs/regular.yaml --environment "$env40"
 for name in full release cluster40-process-fault; do

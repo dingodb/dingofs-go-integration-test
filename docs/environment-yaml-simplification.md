@@ -2,14 +2,14 @@
 
 > 本文为早期方案。[易用性复核](environment-yaml-usability-review.md)评估了两种使用方式的维护成本。[最终设计](environment-yaml-final-design.md)保留逐项资源声明，不采用下文第二步的两项简写。
 
-2026-12-16 · 评审稿 · [40 DingoStore](../configs/environments/40-dingostore.yaml) · [16 TiKV](../configs/environments/16-tikv.yaml)
+2026-12-16 · 评审稿 · [40-dingofs-DingoStore](../configs/environments/40-dingofs-DingoStore.yaml) · [16-TiKV](../configs/environments/16-TiKV.yaml)
 
 **建议先省略已有默认值，再为重复最多的两类资源提供简写。** 保留每套集群一份公共清单。新增场景继续由 Suite、Profile 和 Run 选择资源，不新增场景环境文件。本文仅保留早期评估记录。正式 YAML 和 Runner 已升级到 v3。
 
 | 集群 | 现用 | 第一步，兼容现有 Runner | 第二步，需扩展解析器 |
 |---|---:|---:|---:|
-| 40 DingoStore | 60 个值，88 行 | 53 个值，73 行 | 47 个值，65 行 |
-| 16 TiKV | 52 个值，76 行 | 47 个值，64 行 | 38 个值，52 行 |
+| 40-dingofs-DingoStore | 60 个值，88 行 | 53 个值，73 行 | 47 个值，65 行 |
+| 16-TiKV | 52 个值，76 行 | 47 个值，64 行 | 38 个值，52 行 |
 | 合计 | 112 个值，164 行 | 100 个值，137 行 | 85 个值，117 行 |
 
 每个标量值计一次，列表逐项计数，键名不计。行数只统计包含配置的行，受排版影响。两步合计少维护 27 个值，约 24%。其中 12 个来自默认值，12 个来自两个三成员缓存池，3 个来自已有挂载。
@@ -22,7 +22,7 @@
 # 40 集群节选，现有 v2 支持
 version: 2
 environment:
-  id: cluster40
+  id: 40-dingofs
   driver: dingofs
   mds: [10.220.32.42:26900]
   filesystem: {mode: existing, name: dingofs-main-auto}

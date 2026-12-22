@@ -111,7 +111,7 @@ func TestRecoveryValidatesAllHostsBeforeActions(t *testing.T) {
 }
 
 func TestRecoveryAcceptsRegularManagedSelection(t *testing.T) {
-	o, err := defaults(Options{RunFile: "../../configs/runs/regular.yaml", EnvironmentPath: "../../configs/environments/40-dingostore.yaml", StrictCoverage: true, AutoRecover: true})
+	o, err := defaults(Options{RunFile: "../../configs/runs/regular.yaml", EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", StrictCoverage: true, AutoRecover: true})
 	if err != nil {
 		t.Fatal(err)
 	}

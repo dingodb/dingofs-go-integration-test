@@ -75,11 +75,8 @@ func importFull(dir string) error {
 	}
 	// Old rounds may only be checked against a matching reviewed manifest.
 	// Never substitute the current selection, or trust dispositions on their own.
-	if !matrix.ScopeVerified {
-		path := filepath.Join("configs/release-history", plan.MatrixSHA256+".yaml")
-		if policy, err := os.ReadFile(path); err == nil && plan.CheckReleaseScope(policy) == nil {
-			matrix.ScopeVerified, matrix.ArchivedScope = true, true
-		}
+	if !matrix.ScopeVerified && plan.MatchesHistoricalRelease() {
+		matrix.ScopeVerified, matrix.ArchivedScope = true, true
 	}
 	for i, b := range plan.Batches {
 		for _, t := range b.Tasks {

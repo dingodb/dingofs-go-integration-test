@@ -22,23 +22,25 @@
 
 运行 `python3 tools/check_regression_quality.py` 检查计划与清单是否一致。变更审查后用 `--write-resource-audit` 重新生成。新增用例优先明确前置条件、指标作用域、是否需要空缓存和清理失败影响，再决定是否放行。
 
-## 选择与运行
+## 调度规则复核
+
+以下四份固定输入用于框架调度测试和历史对照。日常回归从[正式计划](../configs/runs/README.md)选择。
 
 |入口|适用条件|行为|
 |---|---|---|
-|[ordinary](../examples/scheduling/ordinary.yaml)|经契约审查的普通命名空间用例|同环境、同有效挂载参数、相同候选资源的用例串行共用客户端，其他组可以并行|
-|[dedicated](../examples/scheduling/dedicated.yaml)|两条读取用例验证独立客户端的读路径，允许成员保留数据|本次 Run 创建一个专用组，两个不同客户端依次使用。退出时只清理一次|
-|[global](../examples/scheduling/global.yaml)|同一控制器和环境、相同组内 jobs、兼容准备流程的完整托管 Suite|一把环境锁、一个队列。独占任务之间按 Suite 轮转，长矩阵优先。保留每次引用、独立会话和报告顺序|
-|[baseline](../examples/scheduling/baseline.yaml)|核对同一批 21 项的来源与耗时|原 v3 逐 Suite 执行，批内允许双槽位|
+|[ordinary](../internal/runner/testdata/scheduling/ordinary.yaml)|经契约审查的普通命名空间用例|同环境、同有效挂载参数、相同候选资源的用例串行共用客户端，其他组可以并行|
+|[dedicated](../internal/runner/testdata/scheduling/dedicated.yaml)|两条读取用例验证独立客户端的读路径，允许成员保留数据|本次 Run 创建一个专用组，两个不同客户端依次使用。退出时只清理一次|
+|[global](../internal/runner/testdata/scheduling/global.yaml)|同一控制器和环境、相同组内 jobs、兼容准备流程的完整托管 Suite|一把环境锁、一个队列。独占任务之间按 Suite 轮转，长矩阵优先。保留每次引用、独立会话和报告顺序|
+|[baseline](../internal/runner/testdata/scheduling/baseline.yaml)|核对同一批 21 项的来源与耗时|原 v3 逐 Suite 执行，批内允许双槽位|
 
 使用已配置凭据的 40 环境。以下命令会实际执行 global 专项。另两个试点只需更换 run 文件，需分别运行。
 
 ```bash
 runner=bin/dingofs-test-runner
-envfile=configs/environments/40-dingostore.yaml
-"$runner" plan --dry-run --run-file examples/scheduling/baseline.yaml --environment "$envfile" > baseline.json
-"$runner" plan --dry-run --summary --run-file examples/scheduling/global.yaml --environment "$envfile"
-"$runner" run --keep-report --run-file examples/scheduling/global.yaml --environment "$envfile"
+envfile=configs/environments/40-dingofs-DingoStore.yaml
+"$runner" plan --dry-run --run-file internal/runner/testdata/scheduling/baseline.yaml --environment "$envfile" > baseline.json
+"$runner" plan --dry-run --summary --run-file internal/runner/testdata/scheduling/global.yaml --environment "$envfile"
+go test ./internal/runner -run 'TestReviewed|TestDedicated'
 # 将 RUN_ID 换成命令输出的运行标识
 python3 tools/verify_cache_schedule.py baseline.json output/runs/RUN_ID/report.json
 ```
@@ -66,7 +68,7 @@ python3 tools/verify_cache_schedule.py baseline.json output/runs/RUN_ID/report.j
 
 ## 40 环境试验记录
 
-沿用本次开始时保存的 40-dingostore 环境文件和节点端 client-base.conf。试验期间工作区出现的 builtin:main 配置变更未切换到在线任务。可在本地 `results/policy40/output` 下用运行标识查原始报告。台账含私有连接配置，禁止随报告发布。
+沿用本次开始时保存的 40-dingofs-DingoStore 环境文件和节点端 client-base.conf。试验期间工作区出现的 builtin:main 配置变更未切换到在线任务。可在本地 `results/policy40/output` 下用运行标识查原始报告。台账含私有连接配置，禁止随报告发布。
 
 |范围|结果|运行标识|
 |---|---|---|

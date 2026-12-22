@@ -24,7 +24,7 @@
 - [data-metadata.yaml](../internal/runner/testdata/resource-concurrency/data-metadata.yaml) 将双客户端可见性检查分成数据和元数据两组，每组 3 例，共需 4 个独立端口。
 - `internal/runner/testdata/resource-concurrency/environment.yaml`：动态客户端端口池和独立缓存池测试输入，不是用户环境模板。
 
-这些文件用于 Runner 自动化测试和历史试点复核。用户并发入口使用 `configs/runs/regular.yaml`；动态客户端配置参考 `examples/dynamic-client-ports/`。
+这些文件用于 Runner 自动化测试和历史试点复核。用户并发入口使用 `configs/runs/regular.yaml`；动态客户端配置参考 `configs/environments/README.md`。
 
 ```bash
 ./bin/dingofs-test-runner validate --config internal/runner/testdata/resource-concurrency/clients.yaml --environment internal/runner/testdata/resource-concurrency/environment.yaml
@@ -97,15 +97,15 @@ python3 tools/run_resource_concurrency.py \
 
 ```bash
 ./bin/dingofs-test-runner plan --summary --strict-coverage \
-  --config configs/suites/managed/client/consistency.yaml --suite integration \
-  --environment configs/environments/40-dingostore.yaml
+  --config configs/suites/consistency/namespace.yaml --suite integration \
+  --environment configs/environments/40-dingofs-DingoStore.yaml
 ```
 
 `--summary` 隐含 `--dry-run`，不访问集群，也不申请环境锁。使用 `--run-file configs/runs/regular.yaml` 可以查看整个日常回归。脚本仍用 `plan --dry-run` 获取 JSON。按 `group_id` 关联 `batch_plans`、`group_resources` 和 `Items` 就能查到每批的配置、资源互斥条件与单项策略。只有可执行的任务计入批次。需要步骤说明时使用 `--dry-run --describe`。
 
 一份配置统一选择任务。同一批次内兼容的用例共享客户端，每项用例仍单独创建实例目录、文件句柄和检查记录。不同客户端参数、指定全新客户端的用例、临时缓存联合测试会产生独立批次。借用已有挂载时保留挂载。纯缓存批次按用例创建和回收缓存会话。
 
-以 40 参考环境为例，`client/consistency.yaml` 的 `integration` 有 26 项任务、4 个双端批次，预计 8 次初始挂载。第一批 `dual.no-cache.stage-on` 有 23 项任务，共享一对客户端。20 项可以在 `jobs` 上限内并发。其余 3 项等同批其他任务完成后单独执行。
+以 40 参考环境为例，`consistency/namespace.yaml` 的 `integration` 有 26 项任务、4 个双端批次，预计 8 次初始挂载。第一批 `dual.no-cache.stage-on` 有 23 项任务，共享一对客户端。20 项可以在 `jobs` 上限内并发。其余 3 项等同批其他任务完成后单独执行。
 
 | 用例 | 单独执行的原因 | 对其他批次的影响 |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ python3 tools/run_resource_concurrency.py \
 
 ```bash
 python3 tools/run_managed_concurrency.py --target regular --dry-run \
-  --environment configs/environments/40-dingostore.yaml \
+  --environment configs/environments/40-dingofs-DingoStore.yaml \
   --output output/managed-concurrency/regular-plan-$(date +%Y%m%d-%H%M%S)
 ```
 
@@ -129,7 +129,7 @@ python3 tools/run_managed_concurrency.py --target regular --dry-run \
 
 ```bash
 python3 tools/run_managed_concurrency.py --target consistency \
-  --environment configs/environments/40-dingostore.yaml \
+  --environment configs/environments/40-dingofs-DingoStore.yaml \
   --output output/managed-concurrency/consistency-$(date +%Y%m%d-%H%M%S)
 ```
 

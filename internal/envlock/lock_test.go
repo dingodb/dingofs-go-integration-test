@@ -160,3 +160,33 @@ func TestWaiterAcquiresAfterSafeRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDingoStoreSharesExistingSiteLease(t *testing.T) {
+	for _, ids := range [][2]string{{"cluster40", "40-dingofs"}, {"cluster16", "16-tikv"}, {"16-dingofs", "16-tikv"}, {"79-rocky", "79-rocky-tikv"}, {"db-dingofs", "db-dingofs-tikv"}} {
+		t.Run(ids[0]+"-"+ids[1], func(t *testing.T) {
+			old := Spec{ID: ids[0], Directory: t.TempDir()}
+			current := old
+			current.ID = ids[1]
+			for _, pair := range [][2]Spec{{old, current}, {current, old}} {
+				first, other := pair[0], pair[1]
+				l, err := Acquire(t.Context(), first, Owner{RunID: "original"}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := Acquire(t.Context(), other, Owner{RunID: "second"}, nil); !errors.Is(err, ErrBusy) {
+					t.Fatalf("concurrent access via %s: %v", other.ID, err)
+				}
+				if err := l.Close(false, "test quarantine"); err != nil {
+					t.Fatal(err)
+				}
+				state, err := Status(other)
+				if err != nil || state.EnvironmentID != other.ID || state.Status != "quarantined" {
+					t.Fatal(state, err)
+				}
+				if err := Recover(other, "original", "test verified"); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}

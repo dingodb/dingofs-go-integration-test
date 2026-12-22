@@ -1,0 +1,26 @@
+# fdatasync 后保持文件打开，fsync 后关闭文件，再分别终止写端。
+# 需要 --allow-process-fault。
+version: 4
+name: fault
+description: 同步后写端异常退出的数据完整性
+
+profile_files:
+- ../../profiles/clients/local.yaml
+- ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/dual-client.yaml
+
+matrix:
+  - profiles: [dual.no-cache.stage-off]
+    cases: [data.fdatasync_open_crash_recovery]
+  - profiles:
+      - dual.no-cache.stage-on
+      - dual.local-read.stage-off
+      - dual.shared-remote.fill-on-write
+      - dual.local-writeback.default-suffix
+    cases: [data.fsync_crash_recovery]
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

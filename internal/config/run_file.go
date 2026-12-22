@@ -36,6 +36,11 @@ type runFileDocument struct {
 // LoadRunFile resolves all selections against one explicit environment before
 // the runner acquires its single environment lease. Paths are manifest-relative.
 func LoadRunFile(path, env string) (environment.Config, error) {
+	return loadRunFile(path, env, nil)
+}
+
+// A dev run uses the same projected inventory for every source suite.
+func loadRunFile(path, env string, projected []byte) (environment.Config, error) {
 	var out environment.Config
 	if env == "" {
 		return out, fmt.Errorf("run file requires an explicit environment")
@@ -91,7 +96,7 @@ func LoadRunFile(path, env string) (environment.Config, error) {
 			return out, fmt.Errorf("duplicate suite selection %s", selectionKey)
 		}
 		seen[selectionKey] = true
-		cfg, err := LoadSelectionEnvironmentFile(p, "", selection.Suite, env)
+		cfg, err := loadScoped(p, "", selection.Suite, env, nil, projected, nil, false)
 		if err != nil {
 			return out, fmt.Errorf("selection %d: %w", i+1, err)
 		}
@@ -154,6 +159,7 @@ func LoadRunFile(path, env string) (environment.Config, error) {
 	out.RunType = d.Run.Type
 	out.SuiteSource = report.NewSource(path, raw)
 	out.SuiteName, out.GroupName = "run-file", ""
+	out.SuiteDescription = ""
 	out.OutputDir, out.Timeout, out.Seed, out.GroupJobs = outputDir(d.Run.Output), timeout, d.Run.Seed, d.Run.GroupJobs
 	return out, nil
 }

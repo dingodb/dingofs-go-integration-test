@@ -13,7 +13,7 @@
 
 当前一个纯缓存 Group 接受一个 isolated 请求。成员控制用例自己执行启动，要求 initial_online 为空；普通回归默认借用已有缓存，联合测试则按声明准备专用缓存。变更用例不能通过借用声明获得操作共享实例的权限。
 
-新建共享环境时，可以根据[缓存成员生命周期 Suite](../configs/suites/managed/distributed-cache/member.yaml) 生成[三成员模板](../configs/environments/README.md#新环境如何配置专用缓存)。[旧版单机示例](../examples/cache-members/environment.yaml)保留逐节点写法。模板的地址和路径需要按现场替换。声明资源不会启动实例，只有运行申请该池的 isolated 用例时才启动。
+新建共享环境时，可以根据[缓存成员生命周期 Suite](../configs/suites/cache/member.yaml) 生成[三成员模板](../configs/environments/README.md#新环境如何配置专用缓存)。模板的地址和路径需要按现场替换。声明资源不会启动实例，只有运行申请该池的 isolated 用例时才启动。
 
 ## 运行与证据
 
@@ -39,12 +39,12 @@
 
 容量与空间阈值测试使用 `disk_layout` 和受控磁盘 fixture；客户端与缓存联合场景使用专用实例及客户端会话绑定。具体可用用例以当前用例目录为准，不通过临时脚本操作共享服务。容量和联合测试的现有独占规则保持不变。
 
-## 40 DingoStore 正式环境
+## 40-dingofs-DingoStore 正式环境
 
 缓存成员 Suite 可直接选择统一环境：
 
 ```bash
-./bin/dingofs-test-runner validate --config configs/suites/managed/distributed-cache/member.yaml --environment configs/environments/40-dingostore.yaml
+./bin/dingofs-test-runner validate --config configs/suites/cache/member.yaml --environment configs/environments/40-dingofs-DingoStore.yaml
 ```
 
 40 集群的 `remote_cache.borrowed` 借用常驻组 `client-gn-auto`。专用池 `member-tests` 在 node40 上使用 51231 至 51233 三个独立端口。迁移段 `isolated.existing.members.node_ids` 保留原有 slot1 至 slot3 的身份与目录。容量专项通过 Worker 在节点上执行。资源并发规则见[资源配置与并发](resource-concurrency.md)。

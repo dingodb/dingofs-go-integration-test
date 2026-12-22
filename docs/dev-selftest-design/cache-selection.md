@@ -21,7 +21,7 @@
 | 层次 | 维护什么 | 项目落点 |
 |---|---|---|
 | 行为与约束 | Case ID、断言、角色、缓存路径、观测及控制能力 | [ExecutionRequirements](../../internal/cases/execution.go)、[适用性检查](../../internal/applicability/cache_read_profile.go) |
-| 挂载配方 | 每个角色的生效参数、角色关系、共享或隔离资源、可组合用例 | [客户端参数及组合](../../configs/profiles/README.md)、[Suite](../../configs/suites/managed/client/cache.yaml) |
+| 挂载配方 | 每个角色的生效参数、角色关系、共享或隔离资源、可组合用例 | [客户端参数及组合](../../configs/profiles/README.md)、[Suite](../../configs/suites/cache/read-path.yaml) |
 | 环境事实 | 可启动的主机和程序、已有挂载、组绑定、池、端口、身份和权限 | [环境配置](../../configs/environments/README.md)、[模式读取](../../internal/config/dev_modes.go) |
 | 自测意图 | 模块归属、改动目标、必测和可选场景、构建要求、预算 | 复用[模块](../../configs/modules.yaml)和[现有路由](../../internal/testscope/catalog.go)，补充目标定义 |
 
@@ -29,7 +29,7 @@
 
 ## 三、当前已配置的模式到用例映射
 
-在 40-dingostore 上逐项预览 managed/client/cache.yaml 的 integration。下表每行均另含 fs.smoke 和 data.overwrite。表内省略组合名前缀 `single.` 和专项用例名前缀 `cache.`。这是此套件的覆盖范围，其他套件可提供更多场景。
+在 40-dingofs-DingoStore 上逐项预览 cache/read-path.yaml。下表每行均另含 fs.smoke 和 data.overwrite。表内省略组合名前缀 `single.` 和专项用例名前缀 `cache.`。这是此套件的覆盖范围，其他套件可提供更多场景。
 
 | 单端组合 | 缓存专项 |
 |---|---|
@@ -66,7 +66,7 @@
 | [已有挂载选择](../../internal/cli/attached.go) | 16 Attached 选 consistency 得 17 个场景。单挂载点选 cache.local_disk_read 被拒绝。当前以挂载数和已发布的 Attached 套件为入口，不能据此推断缓存已生效 |
 | 40 与 16 Managed 选 distributed-cache | 40 得 6 个场景。16 的计划引用 lifecycle-tests，环境 joint 声明 remote-only-test，另缺 shared 绑定。应先确认池用途和权限，再调整绑定。不能凭同为单成员自动替换 |
 | [能力匹配](../../internal/applicability/match.go)与[配置加载](../../internal/config/load.go) | 已有角色、控制能力、缓存参数和同组检查。离线按配置判断，在线仍要验证挂载及指标 |
-| 工作区入口 | 首次预览时 ./devtest 调用的已有二进制查找 configs/devtest/attached-dual.yaml。当前源码引用 configs/suites/attached/filesystem.yaml，临时构建和随后复查的 ./devtest 均预览成功 |
+| 工作区入口 | 首次预览时 ./devtest 调用的已有二进制查找 configs/devtest/attached-dual.yaml。当前源码引用 configs/suites/filesystem/existing-mounts.yaml，临时构建和随后复查的 ./devtest 均预览成功 |
 
 ## 五、建议的计划生成与验收规则
 
@@ -91,12 +91,12 @@
 ```bash
 runner=$(mktemp -d)/runner
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
-"$runner" devtest plan --target 16-tikv --attached --module consistency --summary
-"$runner" devtest plan --target 40-dingostore --managed --module client-cache --summary
-"$runner" devtest plan --target 40-dingostore --managed --case cache.refresh_local_overwrite --summary
-"$runner" plan --environment configs/environments/40-dingostore.yaml \
-  --config configs/suites/managed/client/cache.yaml --suite integration \
+"$runner" devtest plan --target 16-TiKV --attached --module consistency --summary
+"$runner" devtest plan --target 40-dingofs-DingoStore --managed --module client-cache --summary
+"$runner" devtest plan --target 40-dingofs-DingoStore --managed --case cache.refresh_local_overwrite --summary
+"$runner" plan --environment configs/environments/40-dingofs-DingoStore.yaml \
+  --config configs/suites/cache/read-path.yaml \
   --environment-profile single.local-read.stage-on --summary
 # 以下预期因当前资源绑定缺口而阻断
-"$runner" devtest plan --target 16-tikv --managed --module distributed-cache --summary
+"$runner" devtest plan --target 16-TiKV --managed --module distributed-cache --summary
 ```

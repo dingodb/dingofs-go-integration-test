@@ -6,6 +6,6 @@ routes:
     resources:
       isolated_pools: [capacity-tests]
 selections:
-  - config: ../suites/managed/distributed-cache/capacity.yaml
+  - config: ../suites/cache/capacity.yaml
     suites: [privileged-integration]
     route: local-disk

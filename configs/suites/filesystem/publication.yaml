@@ -1,0 +1,39 @@
+# 目录时间戳校验需在客户端安装 rsync 和 python3。
+# 分层缓存配置需共享远程缓存组。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+  - ../../profiles/clients/metadata.yaml
+
+environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+  - ../../profiles/topologies/metadata-cache.yaml
+
+suites:
+  integration:
+    description: 文件操作错误码、同名重建与目录发布
+    case_profiles:
+      fs.failed_operations_preserve_state: [single.no-cache.stage-off]
+      metadata.rsync_directory_mtime: [single.no-cache.stage-off]
+      meta.directory_publish_participant: [dual.no-cache.stage-off, dual.no-cache.stage-off-reader-fuse-metadata-off]
+      data.unlink_recreate_immediate:
+        - dual.no-cache.stage-off
+        - dual.local-read.stage-off
+        - dual.local-writeback.all-suffixes
+        - dual.shared-remote.fill-on-write
+      meta.warm_tree_replacement: [dual.no-cache.stage-off, dual.layered-cache]
+      meta.directory_publish_cold: [triple.no-cache.stage-off]
+      # 独立读端在发布后首次读取清单。
+      data.manifest_first_read: [triple.no-cache.stage-off]
+      fs.open_offsets_eof: [single.no-cache.stage-off]
+      data.rename_held_write: [dual.no-cache.stage-off]
+      data.reopen_sample: [dual.no-cache.stage-off, dual.local-read.stage-off, dual.shared-remote.fill-on-write]
+      data.reopen_quiet: [dual.no-cache.stage-off, dual.local-read.stage-off, dual.shared-remote.fill-on-write]
+run:
+  timeout: 60m
+  seed: 20261216
+  jobs: 1
+  group_jobs: 2

@@ -1,0 +1,21 @@
+# 首次读取填充本地磁盘缓存，复读命中本地缓存。
+version: 4
+name: local-read
+description: 同机客户端本地磁盘命中
+
+client_placement: same-host
+profile_files:
+  - ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+
+subset: true
+matrix:
+  - profiles: [single.local-read.stage-on]
+    cases:
+      - cache.local_disk_read
+
+run:
+  group_jobs: 1
+  jobs: 1
+  seed: 1
+  timeout: 10m

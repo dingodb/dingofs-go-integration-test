@@ -58,17 +58,14 @@ func TestCoordinatorBeforeProjectionAndLocalDefault(t *testing.T) {
 func TestClusterCredentialDirectory(t *testing.T) {
 	t.Setenv("DINGOFS_CREDENTIALS_DIR", "")
 	dir := t.TempDir()
-	raw, err := os.ReadFile(shared40)
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := expandedFixture(t, shared40)
 	inv := writeEnvFile(t, dir, "test.yaml", string(raw))
 	catalog, err := os.ReadFile(filepath.Join(filepath.Dir(shared40), StorageFilename))
 	if err != nil {
 		t.Fatal(err)
 	}
 	writeEnvFile(t, dir, StorageFilename, string(catalog))
-	private := filepath.Join(dir, "credentials", "cluster40")
+	private := filepath.Join(dir, "credentials", "40-dingofs")
 	if err := os.MkdirAll(private, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +88,7 @@ func TestClusterCredentialDirectory(t *testing.T) {
 	}
 	hosts := map[string]hostDocument{"node40": {Address: "dingofs@10.220.32.40", SSHPort: new(int)}}
 	*hosts["node40"].SSHPort = 2222
-	if err := bindClusterCredentials(hosts, inv, "credentials/cluster40"); err != nil || hosts["node40"].SSHPasswordFile != "" {
+	if err := bindClusterCredentials(hosts, inv, "credentials/40-dingofs"); err != nil || hosts["node40"].SSHPasswordFile != "" {
 		t.Fatal("port mismatch")
 	}
 	if err := bindClusterCredentials(hosts, inv, "../outside"); err == nil {
@@ -111,16 +108,13 @@ func TestClusterCredentialDirectory(t *testing.T) {
 func TestSameIPLoginRoles(t *testing.T) {
 	t.Setenv("DINGOFS_CREDENTIALS_DIR", "")
 	dir := t.TempDir()
-	raw, err := os.ReadFile(shared40)
-	if err != nil {
-		t.Fatal(err)
-	}
+	raw := expandedFixture(t, shared40)
 	catalog, err := os.ReadFile(filepath.Join(filepath.Dir(shared40), StorageFilename))
 	if err != nil {
 		t.Fatal(err)
 	}
 	writeEnvFile(t, dir, StorageFilename, string(catalog))
-	private := filepath.Join(dir, "credentials", "cluster40")
+	private := filepath.Join(dir, "credentials", "40-dingofs")
 	if err := os.MkdirAll(private, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +130,7 @@ func TestSameIPLoginRoles(t *testing.T) {
 	}
 	selected := strings.Replace(string(raw), "    dingo_binary:", "    dingo_query_host: node40-sunjj\n    dingo_binary:", 1)
 	writeEnvFile(t, dir, "test.yaml", selected)
-	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/managed/client/consistency.yaml", "", "smoke", inv)
+	cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/consistency/namespace.yaml", "", "smoke", inv)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-const poolSuite = "../../configs/suites/managed/distributed-cache/member.yaml"
+const poolSuite = "../../configs/suites/cache/member.yaml"
 const examplePool = `version: 3
 environment:
   id: sample

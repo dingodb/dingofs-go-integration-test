@@ -1,0 +1,19 @@
+version: 4
+environment:
+  deployment_ref: "79-rocky"
+  driver: dingofs
+  cleanup_timeout: 5m
+  hosts:
+    node79: {node: 1}
+    node98: {node: 2}
+    node36: {node: 3}
+  integration:
+    dingo_query_host: node79
+    dingo_binary: /usr/bin/dingo
+    client:
+      hosts: [node79, node98, node36]
+      binary: /home/rocky/.dingo/components/dingo-client/main/dingo-client
+      paths: {work_root: /tmp/go-auto/managed/79-rocky/client}
+      conf: {}
+      port_range: [53000, 53050]
+      lifecycle: {health_timeout: 60s}

@@ -29,7 +29,7 @@ func TestDevInspectAndCompatibleCases(t *testing.T) {
 	devQuery(t, "cases --target 16-tikv --module consistency", 0)
 	for _, q := range []struct{ args, mode string }{
 		{"--target 16-tikv --attached", "attached"},
-		{"--target 40-dingostore --managed", "managed"},
+		{"--target 40-dingofs-DingoStore --managed", "managed"},
 		{"--mount node40:/one --mount node41:/two", "attached"},
 	} {
 		raw := devQuery(t, "cases list "+q.args+" --module consistency --format json", 0)

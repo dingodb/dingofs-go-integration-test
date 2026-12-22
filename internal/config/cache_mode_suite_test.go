@@ -25,10 +25,10 @@ func TestFortyCacheModeSuitesMatchReferenceConfMatrix(t *testing.T) {
 		{"single.shared-remote.fill-on-write", "none", "client-gn-auto", false, true, true, false},
 		{"single.shared-remote.writeback-fill-on", "none", "client-gn-auto", false, true, true, true},
 	}
-	path := filepath.Join("..", "..", "configs", "suites", "managed/client/cache.yaml")
+	path := filepath.Join("..", "..", "configs", "suites", "cache/read-path.yaml")
 	for _, tc := range modes {
 		t.Run(tc.name, func(t *testing.T) {
-			batch := "integration--" + tc.name
+			batch := "cache-read-path--" + tc.name
 			cfg, err := loadFormalGroup(path, batch)
 			if err != nil {
 				t.Fatal(err)
@@ -89,55 +89,55 @@ func TestFortyCacheModeSuitesMatchReferenceConfMatrix(t *testing.T) {
 }
 
 func TestFortyCacheModeAllKeepsOneSessionPerProfile(t *testing.T) {
-	path := filepath.Join("..", "..", "configs", "suites", "managed/client/cache.yaml")
-	cfg, err := loadFormalSuite(path, "integration")
+	path := filepath.Join("..", "..", "configs", "suites", "cache/read-path.yaml")
+	cfg, err := loadFormalSuite(path, "cache-read-path")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.SuiteName != "integration" || len(cfg.Groups) != 11 || len(cfg.Required) != 11 {
+	if cfg.SuiteName != "cache-read-path" || len(cfg.Groups) != 11 || len(cfg.Required) != 11 {
 		t.Fatalf("wrong aggregate suite: %+v", cfg)
 	}
 	for _, group := range cfg.Groups {
 		want := []string{"fs.smoke", "data.overwrite"}
-		if group.ID == "integration--single.shared-remote.fill-on-write" {
+		if group.ID == "cache-read-path--single.shared-remote.fill-on-write" {
 			want = append(want, "cache.remote_read")
 		}
-		if group.ID == "integration--single.shared-remote.fill-on-read" {
+		if group.ID == "cache-read-path--single.shared-remote.fill-on-read" {
 			want = append(want, "cache.remote_read_fill_false")
 		}
-		if group.ID == "integration--single.no-cache.stage-on" {
+		if group.ID == "cache-read-path--single.no-cache.stage-on" {
 			want = append(want, "cache.no_cache_read")
 		}
-		if group.ID == "integration--single.shared-remote.writeback-fill-off" || group.ID == "integration--single.shared-remote.writeback-fill-on" {
+		if group.ID == "cache-read-path--single.shared-remote.writeback-fill-off" || group.ID == "cache-read-path--single.shared-remote.writeback-fill-on" {
 			want = append(want, "cache.remote_writeback_read")
 		}
-		if group.ID == "integration--single.local-read.stage-on" {
+		if group.ID == "cache-read-path--single.local-read.stage-on" {
 			want = append(want, "cache.local_disk_read")
 		}
-		if group.ID == "integration--single.local-writeback.all-suffixes" {
+		if group.ID == "cache-read-path--single.local-writeback.all-suffixes" {
 			want = append(want, "cache.local_disk_writeback_read")
 		}
-		if group.ID == "integration--single.local-stage-shared-remote.fill-on-read" {
+		if group.ID == "cache-read-path--single.local-stage-shared-remote.fill-on-read" {
 			want = append(want, "cache.local_stage_remote_fill_false_cto_read")
 		}
-		if group.ID == "integration--single.local-stage-shared-remote.fill-on-write" {
+		if group.ID == "cache-read-path--single.local-stage-shared-remote.fill-on-write" {
 			want = append(want, "cache.local_stage_remote_fill_true_cto_read")
 		}
-		if group.ID == "integration--single.local-stage-shared-remote.writeback-fill-off" {
+		if group.ID == "cache-read-path--single.local-stage-shared-remote.writeback-fill-off" {
 			want = append(want, "cache.local_stage_remote_fill_false_writeback_read")
 		}
-		if group.ID == "integration--single.local-stage-shared-remote.writeback-fill-on" {
+		if group.ID == "cache-read-path--single.local-stage-shared-remote.writeback-fill-on" {
 			want = append(want, "cache.local_stage_remote_fill_true_writeback_read")
 		}
-		if len(group.Clients) != 1 || group.ID != "integration--"+cfg.GroupSources[group.ID].EnvironmentProfile || !reflect.DeepEqual(group.Cases, want) || !reflect.DeepEqual(cfg.Required[group.ID], group.Cases) {
+		if len(group.Clients) != 1 || group.ID != "cache-read-path--"+cfg.GroupSources[group.ID].EnvironmentProfile || !reflect.DeepEqual(group.Cases, want) || !reflect.DeepEqual(cfg.Required[group.ID], group.Cases) {
 			t.Fatalf("wrong group lifecycle input: %+v", group)
 		}
 	}
 }
 
 func TestCacheCoverageUsesEffectiveProfileAndExplainsExclusions(t *testing.T) {
-	path := "../../configs/suites/managed/client/cache.yaml"
-	cfg, err := loadFormalSuite(path, "integration")
+	path := "../../configs/suites/cache/read-path.yaml"
+	cfg, err := loadFormalSuite(path, "cache-read-path")
 	if err != nil {
 		t.Fatal(err)
 	}

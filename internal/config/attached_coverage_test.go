@@ -14,7 +14,7 @@ import (
 )
 
 func TestAttached16SelectsRunnableCasesForItsDeclaredContracts(t *testing.T) {
-	const path = "../../configs/suites/attached/filesystem.yaml"
+	const path = "../../configs/suites/filesystem/existing-mounts.yaml"
 	cfg, err := loadFormalSuite(path, "integration")
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestAttached16SelectsRunnableCasesForItsDeclaredContracts(t *testing.T) {
 }
 
 func TestAttached16LargeMetadataGroupHasCleanupBudget(t *testing.T) {
-	cfg, err := loadFormalGroup("../../configs/suites/attached/filesystem.yaml", "integration--cross-client")
+	cfg, err := loadFormalGroup("../../configs/suites/filesystem/existing-mounts.yaml", "integration--cross-client")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,14 +84,26 @@ func TestTikvSuiteMigrationCoverage(t *testing.T) {
 		if len(list.Suites) != wantSuites || len(list.Suites["smoke"]) == 0 || len(list.Suites["integration"]) == 0 {
 			t.Fatalf("%s: unexpected public selections, got %v", mode, list.Suites)
 		}
-		cfg, err := loadFormalSuite(path, "integration")
+		var got []string
+		seq, _, err := LoadRunSequence("../../configs/runs/16-tikv-regression.yaml")
 		if err != nil {
 			t.Fatal(err)
 		}
-		var got []string
-		for _, g := range cfg.Groups {
-			for _, id := range g.Cases {
-				got = append(got, id+"@"+cfg.GroupSources[g.ID].EnvironmentProfile)
+		for _, selection := range seq {
+			if (selection.Config == attached16Suite) != (mode == "attached") {
+				continue
+			}
+			cfg, err := LoadSelectionEnvironmentFile(selection.Config, "", selection.Suite, selection.Environment)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, g := range cfg.Groups {
+				for _, id := range g.Cases {
+					if len(selection.Cases) > 0 && !slices.Contains(selection.Cases, id) {
+						continue
+					}
+					got = append(got, id+"@"+cfg.GroupSources[g.ID].EnvironmentProfile)
+				}
 			}
 		}
 		slices.Sort(got)
@@ -112,7 +124,7 @@ func TestTikvSuiteMigrationCoverage(t *testing.T) {
 }
 
 func TestAttached16CrossNodeSuiteUsesFinalTenSecondBoundary(t *testing.T) {
-	const path = "../../configs/suites/attached/filesystem.yaml"
+	const path = "../../configs/suites/filesystem/existing-mounts.yaml"
 	cfg, err := loadFormalGroup(path, "integration--cross-client")
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +141,7 @@ func TestAttached16CrossNodeSuiteUsesFinalTenSecondBoundary(t *testing.T) {
 
 		}
 	}
-	managed, err := loadFormalSuite("../../configs/suites/managed/client/consistency.yaml", "close-to-open")
+	managed, err := loadFormalSuite("../../configs/suites/consistency/close-to-open.yaml", "close-to-open")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +157,7 @@ func TestAttached16CrossNodeSuiteUsesFinalTenSecondBoundary(t *testing.T) {
 func TestAttached16RemoteCacheObservationSuite(t *testing.T) {
 	cfg, err := LoadSelectionEnvironmentFile(
 		"testdata/16-tikv-remote-cache-observation.yaml", "", "integration",
-		"../../configs/environments/16-tikv.yaml",
+		"../../configs/environments/16-TiKV.yaml",
 	)
 	if err != nil {
 		t.Fatal(err)

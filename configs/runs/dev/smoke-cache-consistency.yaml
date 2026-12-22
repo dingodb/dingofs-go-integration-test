@@ -1,0 +1,17 @@
+# 40 环境开发自测扩展组合，前 3 段复用基础组合，后 3 段覆盖节点冷热与双端一致性。
+# 未指定候选构建，实际运行将按站点配置启动独立成员。独立运行，不随正式回归自动执行。
+version: 2
+environment: ../../environments/40-dingofs-DingoStore.yaml
+selections:
+  - config: ../../suites/consistency/namespace.yaml
+    suite: smoke
+  - config: ../../suites/consistency/visibility.yaml
+    suite: cache-smoke
+  - config: ../../suites/cache/fill-policy.yaml
+    suite: smoke
+  - config: ../../suites/cache/fill-policy.yaml
+    suite: node-read
+  - config: ../../suites/cache/fill-policy.yaml
+    suite: isolated-clients
+  - config: ../../suites/consistency/metadata-isolation.yaml
+    suite: remote-metadata

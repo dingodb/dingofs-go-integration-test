@@ -1,0 +1,22 @@
+# 单挂载点的文件创建、读写与覆盖。
+version: 4
+name: smoke
+description: 同机单端文件创建与覆盖
+
+client_placement: same-host
+profile_files:
+  - ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+
+subset: true
+matrix:
+  - profiles: [single.no-cache.stage-off]
+    cases:
+      - fs.smoke
+      - data.overwrite
+
+run:
+  group_jobs: 1
+  jobs: 1
+  seed: 1
+  timeout: 10m

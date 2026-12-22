@@ -46,7 +46,7 @@ func endpoint(h hostDocument) executor.RemoteEndpoint {
 // Resolve before suite filters and private mount projection. Never send a
 // password from a differently addressed host to a pinned coordinator.
 func bindCoordinator(e *environmentDocument) {
-	pin, pinned := routes[e.ID]
+	pin, pinned := routes[envlock.SiteID(e.ID)]
 	if !pinned {
 		if e.Lock != nil && e.Lock.Directory != "" || os.Getenv("DINGOFS_ENV_LOCK_DIR") != "" {
 			return
@@ -168,7 +168,7 @@ func DirectAccess(id, dir string, mounts []DevMount) envlock.Spec {
 // A worker already running inside a controller lease uses its local guard.
 func ResolveID(s envlock.Spec) envlock.Spec {
 	if s.Remote == nil {
-		if _, ok := routes[s.ID]; ok {
+		if _, ok := routes[envlock.SiteID(s.ID)]; ok {
 			e := &environmentDocument{ID: s.ID, Lock: &s}
 			bindCoordinator(e)
 		}

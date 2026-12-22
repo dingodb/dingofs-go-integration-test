@@ -1,0 +1,11 @@
+plan,cases,unique_scenarios,tasks,batches,planned_initial_mounts,cache_targets,baseline_matches,baseline
+smoke,9,14,14,5,10,,,
+regular,42,75,75,21,32,,,
+full,236,376,400,44,282,,,
+release,227,361,385,40,266,,,
+cache/pr,2,2,2,1,2,8,6,smoke.yaml
+cache/daily,9,36,36,5,10,46,10,regular.yaml
+cache/full,20,55,55,10,25,101,46,full.yaml
+cache/release,20,55,55,10,25,101,46,release.yaml
+cache/all,20,101,101,12,29,101,0,none
+visibility,5,26,26,6,12,,,

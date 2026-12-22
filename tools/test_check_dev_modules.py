@@ -9,6 +9,30 @@ import check_scenario_design as design
 
 
 class CatalogChecks(unittest.TestCase):
+    def test_suite_topics_keep_controls_and_disambiguate_fault(self):
+        labels = ["recovery/recovery#fault", "cache/integration#fault"]
+        suites = [dict(config="configs/suites/" + key.split("#")[0] + ".yaml",
+                       suite="fault", tasks=1, environment="env.yaml",
+                       observations=0, unsupported=0) for key in labels]
+        suites[0].update(topic="recovery", goal="同步后中断")
+        suites[1].update(topic="cache", goal="成员中断")
+        matches = [dict(s, case="data.overwrite", profile="shared", runs=None) for s in suites]
+
+        def generate():
+            return catalog.suite_topics(suites, matches,
+                                        [{"Case": "data.overwrite", "名称": "覆盖写"}],
+                                        [{"Case": "data.overwrite", "用例定义": "case.yaml"}])
+
+        topics, subsets = generate()
+        self.assertEqual(subsets, [])
+        self.assertEqual(topics[0]["suites"][0]["config"], suites[1]["config"])
+        self.assertEqual(topics[0]["suites"][0]["rows"][0][0], "data.overwrite")
+        del suites[0]["topic"]
+        self.assertEqual(generate()[1][0]["key"], labels[0])
+        suites.append(suites[0])
+        with self.assertRaisesRegex(ValueError, "重复"):
+            generate()
+
     def test_runtime_route_identity(self):
         a = ("case", "local", "v1-local")
         b = ("case", "layered", "v1-layered")
@@ -57,7 +81,7 @@ class CatalogChecks(unittest.TestCase):
             for i in (1, 2):
                 (top / f"{i}.yaml").write_text(f"environment_profiles: { { 'same': {'count': i} } }")
             with self.assertRaisesRegex(ValueError, "同名 Profile"):
-                catalog.publication_matrix(Path(d))
+                catalog.check_topologies(Path(d))
 
     def test_case_profiles_and_duplicate_membership(self):
         modules = [{"模块标识": "io", "功能域": "数据读写与一致性", "测试模块": "基础与边界读写",

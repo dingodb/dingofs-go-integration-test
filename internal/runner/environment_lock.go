@@ -93,7 +93,7 @@ func acquireEnvironment(ctx context.Context, cfg environment.Config, o Options, 
 		}
 		return &environmentLease{Lease: l}, nil
 	}
-	if o.DevTarget == nil || o.DevTarget.Service == nil || o.DevTarget.Service.ID == s.ID {
+	if o.DevTarget == nil || o.DevTarget.Service == nil || envlock.SiteID(o.DevTarget.Service.ID) == envlock.SiteID(s.ID) {
 		l, err := envlock.AcquireWithRecovery(ctx, s, owner, notify, verify)
 		if err != nil {
 			return nil, err
@@ -106,7 +106,7 @@ func acquireEnvironment(ctx context.Context, cfg environment.Config, o Options, 
 func acquirePair(ctx context.Context, execution, service envlock.Spec, owner envlock.Owner, notify func(envlock.State)) (*environmentLease, error) {
 	service.WaitTimeout = execution.WaitTimeout
 	first, second := execution, service
-	if first.ID > second.ID {
+	if envlock.SiteID(first.ID) > envlock.SiteID(second.ID) {
 		first, second = second, first
 	}
 	a, err := envlock.Acquire(ctx, first, owner, notify)

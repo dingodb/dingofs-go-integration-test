@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	attached16Suite = "../../configs/suites/attached/filesystem.yaml"
-	managed16Suite  = "../../configs/suites/managed/cluster-specific/16-tikv.yaml"
+	attached16Suite = "../../configs/suites/filesystem/existing-mounts.yaml"
+	managed16Suite  = "../../configs/suites/cache/member-lifecycle.yaml"
 )
 
 func modifiedInventory(t *testing.T, path string, edits map[string]any) string {
@@ -97,7 +97,7 @@ func TestV3SelectionNeverChangesMode(t *testing.T) {
 func TestV3PortBudgetIncludesBorrowedEndpoints(t *testing.T) {
 	for _, hi := range []int{minio16Port + 1, minio16Port + 2} {
 		path := modifiedInventory(t, shared16, map[string]any{"managed.port_range": []int{minio16Port - 1, hi}})
-		cfg, err := LoadSelectionEnvironmentFile(managed16Suite, "", "integration", path)
+		cfg, err := LoadSelectionEnvironmentFile("../../configs/suites/consistency/convergence.yaml", "", "integration", path)
 		if hi == minio16Port+1 {
 			if err == nil || !strings.Contains(err.Error(), "requires 3 ports, 2 available") {
 				t.Fatal(err)

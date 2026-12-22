@@ -119,6 +119,7 @@ type PlanReport struct {
 	UpgradeRequested           bool                               `json:"upgrade_requested,omitempty"`
 	Items                      []PlanItem
 	SuiteName                  string                `json:"suite_name,omitempty"`
+	SuiteDescription           string                `json:"suite_description,omitempty"`
 	SelectionScope             string                `json:"selection_scope,omitempty"`
 	SelectedGroup              string                `json:"selected_group,omitempty"`
 	CacheGroups                []cachegroup.Evidence `json:"cache_groups,omitempty"`
@@ -336,9 +337,17 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 		result.GroupJobs = 1
 	}
 	result.SuiteName = cfg.SuiteName
+	result.SuiteDescription = cfg.SuiteDescription
 	result.SelectionScope, result.SelectedGroup = resolvedSelectionScope(o, cfg)
 	result.SuiteFilters = o.selectedSuiteFilters()
 	result.UpgradeRequested = o.Upgrade
+	if cfg.Preparation != nil && cfg.Preparation.Server != nil {
+		policy := "verify-exact"
+		if o.Upgrade {
+			policy = "upgrade"
+		}
+		result.Preparation = &preparation.Evidence{Spec: *cfg.Preparation, Status: "NOT_PROBED", Policy: policy}
+	}
 	result.ProcessFaultCases = processFaultCases(cfg)
 	gaps := missingSuiteCoverage(cfg, o.StrictCoverage)
 	if o.DryRun || len(gaps) > 0 {
@@ -363,11 +372,11 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	}
 	for _, g := range skipped {
 		for _, id := range g.Cases {
-			c, _ := cases.Lookup(id)
+			c, _ := g.LookupCase(id)
 			item := setupPlanItem(cfg, g, id, "SKIP")
 			item.Missing = applicability.Missing(c, g)
 			if o.Describe {
-				item.describe()
+				item.describe(g)
 			}
 			result.Items = append(result.Items, item)
 		}
@@ -375,7 +384,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 			item := setupPlanItem(cfg, g, id, "MISSING")
 			item.Missing = []string{"required case not selected"}
 			if o.Describe {
-				item.describe()
+				item.describe(g)
 			}
 			result.Items = append(result.Items, item)
 			result.Errors = append(result.Errors, fmt.Sprintf("group %s required case %s not selected", g.ID, id))
@@ -415,7 +424,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	defer cancel()
 	var preparationErr error
 	if cfg.Preparation != nil {
-		e, err := preparation.Execute(ctx, *cfg.Preparation, false)
+		e, err := preparation.Preview(ctx, *cfg.Preparation, o.Upgrade)
 		result.Preparation = &e
 		preparationErr = err
 		if err != nil {
@@ -434,7 +443,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 					item.Missing = []string{preparationErr.Error()}
 				}
 				if o.Describe {
-					item.describe()
+					item.describe(g)
 				}
 				result.Items = append(result.Items, item)
 			}
@@ -551,13 +560,13 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 		for _, id := range g.Cases {
 			item := setupPlanItem(cfg, g, id, "READY")
 			if o.Describe {
-				item.describe()
+				item.describe(g)
 			}
 			if problem != nil {
 				item.Applicability = "BLOCKED"
 				item.Missing = []string{problem.Error()}
 			}
-			c, _ := cases.Lookup(id)
+			c, _ := g.LookupCase(id)
 			if missing := applicability.Missing(c, g); len(missing) > 0 {
 				item.Applicability = "SKIP"
 				item.Missing = missing
@@ -568,7 +577,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 			item := setupPlanItem(cfg, g, id, "MISSING")
 			item.Missing = []string{"required case not selected"}
 			if o.Describe {
-				item.describe()
+				item.describe(g)
 			}
 			result.Items = append(result.Items, item)
 			missing := fmt.Errorf("group %s required case %s not selected", g.ID, id)
@@ -603,7 +612,7 @@ func exclusionPlanItem(cfg environment.Config, g environment.GroupSpec, e enviro
 		item.Suite, item.EnvironmentProfile = e.Sources[0].Suite, e.Sources[0].EnvironmentProfile
 	}
 	if describe {
-		item.describe()
+		item.describe(g)
 	}
 	return item
 }
@@ -627,7 +636,7 @@ func setupPlanItem(cfg environment.Config, g environment.GroupSpec, id, status s
 			}
 		}
 	}
-	if c, ok := cases.Lookup(id); ok {
+	if c, ok := g.LookupCase(id); ok {
 		policy := policyFor(c)
 		item.CaseConcurrency = &policy
 		item.Isolation = scenarioIsolation(g, c, parallelJointBatch(cfg))
@@ -640,8 +649,8 @@ func setupPlanItem(cfg environment.Config, g environment.GroupSpec, id, status s
 	return item
 }
 
-func (p *PlanItem) describe() {
-	if testCase, ok := cases.Lookup(p.CaseID); ok {
+func (p *PlanItem) describe(g environment.GroupSpec) {
+	if testCase, ok := g.LookupCase(p.CaseID); ok {
 		d := testCase.Definition
 		p.Name = d.Name
 		p.Description = strings.Join(strings.Fields(d.Description), " ")

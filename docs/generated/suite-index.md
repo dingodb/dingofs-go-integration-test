@@ -2,7 +2,7 @@
 
 > 由 `go run ./cmd/dingofs-test-runner-suite-doc` 生成。用 `--check` 检查是否过期。只做离线解析，执行前仍需核实环境、能力和权限。
 
-共 53 个正式 Suite、11 份 Run。按目标选择见[选择指南](../suite-selection.md)，逐项配置见[覆盖清单](suite-coverage.md)。可用 `suites find --case ID` 查询某个用例实际进入哪些 Run。
+共 66 个正式 Suite、13 份常规 Run，另有 5 份矩阵 Run。按目标选择见[选择指南](../suite-selection.md)，逐项配置见[覆盖清单](suite-coverage.md)。可用 `suites find --case ID` 查询某个用例进入哪些常规 Run。
 
 ## Run
 
@@ -10,102 +10,139 @@
 
 | Run | 参考环境 | Case / 场景 / 任务 | 批次 / 初始挂载 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
-| [16-tikv-regression](../../configs/runs/16-tikv-regression.yaml) v2 | [16-tikv](../../configs/environments/16-tikv.yaml) | 90 / 90 / 90 | 24 / 26 | 0 / 0 | 3 | `pool=member-tests`<br>`pool=remote-only-test`<br>`same-host` | `--allow-process-fault` |
-| [cache-consistency](../../configs/runs/cache-consistency.yaml) v1 | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 24 / 40 / 40 | 14 / 35 | 0 / 0 | 3 | `shared` | — |
-| [cache-observation-regression](../../configs/runs/cache-observation-regression.yaml) v1 | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 3 / 3 / 3 | 3 / 7 | 0 / 0 | 3 | `pool=lifecycle-tests` | — |
-| [cluster40-capacity](../../configs/runs/cluster40-capacity.yaml) v3 | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 2 / 2 / 2 | 1 / 0 | 0 / 0 | 0 | `local-disk`<br>`pool=capacity-tests` | `--allow-disk-fixture` |
-| [cluster40-diagnostics](../../configs/runs/cluster40-diagnostics.yaml) v3 | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 2 / 8 / 8 | 1 / 16 | 8 / 0 | 2 | `local-writer`<br>`shared` | `--allow-process-fault` |
-| [cluster40-process-fault](../../configs/runs/cluster40-process-fault.yaml) v3 | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 4 / 7 / 7 | 2 / 13 | 0 / 0 | 2 | `local-writer`<br>`pool=lifecycle-tests`<br>`shared` | `--allow-process-fault` |
-| [full](../../configs/runs/full.yaml) v3 | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 236 / 376 / 400 | 44 / 282 | 8 / 7 | 3 | `dedicated-fs`<br>`local-disk`<br>`local-writer`<br>`pool=capacity-tests`<br>`pool=lifecycle-tests`<br>`pool=member-tests`<br>`rsync`<br>`same-host`<br>`shared`<br>`tar` | `--allow-disk-fixture`<br>`--allow-filesystem-control`<br>`--allow-process-fault` |
-| [process-fault](../../configs/runs/process-fault.yaml) v1 | [examples/joint-cache/environment](../../examples/joint-cache/environment.yaml) | 4 / 7 / 7 | 7 / 13 | 0 / 0 | 2 | `local-writer`<br>`pool=lifecycle-tests`<br>`shared` | `--allow-process-fault` |
-| [regular](../../configs/runs/regular.yaml) v1 | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 42 / 75 / 75 | 21 / 32 | 0 / 0 | 3 | `shared`<br>`tar` | — |
-| [release](../../configs/runs/release.yaml) v3 | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 227 / 361 / 385 | 40 / 266 | 0 / 0 | 3 | `dedicated-fs`<br>`local-disk`<br>`local-writer`<br>`pool=capacity-tests`<br>`pool=lifecycle-tests`<br>`pool=member-tests`<br>`rsync`<br>`same-host`<br>`shared`<br>`tar` | `--allow-disk-fixture`<br>`--allow-filesystem-control`<br>`--allow-process-fault` |
-| [smoke](../../configs/runs/smoke.yaml) v1 | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 9 / 14 / 14 | 5 / 10 | 0 / 0 | 2 | `shared` | — |
+| [16-tikv-regression](../../configs/runs/16-tikv-regression.yaml) v2 | [16-TiKV](../../configs/environments/16-TiKV.yaml) | 90 / 90 / 90 | 24 / 26 | 0 / 0 | 3 | `pool=member-tests`<br>`pool=remote-only-test`<br>`same-host` | `--allow-process-fault` |
+| [cache-consistency](../../configs/runs/cache-consistency.yaml) v1 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 24 / 40 / 40 | 14 / 35 | 0 / 0 | 3 | `shared` | — |
+| [cache-observation-regression](../../configs/runs/cache-observation-regression.yaml) v1 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 3 / 3 / 3 | 3 / 7 | 0 / 0 | 3 | `pool=lifecycle-tests` | — |
+| [client-baseline](../../configs/runs/client-baseline.yaml) v1 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 13 / 15 / 15 | 8 / 15 | 0 / 0 | 2 | `shared`<br>`tar` | — |
+| [client-supplement](../../configs/runs/client-supplement.yaml) v1 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 5 / 6 / 6 | 5 / 9 | 0 / 0 | 2 | `shared` | — |
+| [cluster40-capacity](../../configs/runs/cluster40-capacity.yaml) v3 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 2 / 2 | 1 / 0 | 0 / 0 | 0 | `local-disk`<br>`pool=capacity-tests` | `--allow-disk-fixture` |
+| [cluster40-diagnostics](../../configs/runs/cluster40-diagnostics.yaml) v3 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 8 / 8 | 1 / 16 | 8 / 0 | 2 | `local-writer`<br>`shared` | `--allow-process-fault` |
+| [cluster40-process-fault](../../configs/runs/cluster40-process-fault.yaml) v3 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 4 / 7 / 7 | 2 / 13 | 0 / 0 | 2 | `local-writer`<br>`pool=lifecycle-tests`<br>`shared` | `--allow-process-fault` |
+| [full](../../configs/runs/full.yaml) v3 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 236 / 376 / 400 | 47 / 282 | 8 / 7 | 3 | `dedicated-fs`<br>`local-disk`<br>`local-writer`<br>`pool=capacity-tests`<br>`pool=lifecycle-tests`<br>`pool=member-tests`<br>`rsync`<br>`same-host`<br>`shared`<br>`tar` | `--allow-disk-fixture`<br>`--allow-filesystem-control`<br>`--allow-process-fault` |
+| [process-fault](../../configs/runs/process-fault.yaml) v1 | [dedicated/local-fault](../../configs/environments/dedicated/local-fault.yaml) | 4 / 7 / 7 | 7 / 13 | 0 / 0 | 2 | `local-writer`<br>`pool=lifecycle-tests`<br>`shared` | `--allow-process-fault` |
+| [regular](../../configs/runs/regular.yaml) v1 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 42 / 75 / 75 | 21 / 32 | 0 / 0 | 3 | `shared`<br>`tar` | — |
+| [release](../../configs/runs/release.yaml) v3 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 227 / 361 / 385 | 43 / 266 | 0 / 0 | 3 | `dedicated-fs`<br>`local-disk`<br>`local-writer`<br>`pool=capacity-tests`<br>`pool=lifecycle-tests`<br>`pool=member-tests`<br>`rsync`<br>`same-host`<br>`shared`<br>`tar` | `--allow-disk-fixture`<br>`--allow-filesystem-control`<br>`--allow-process-fault` |
+| [smoke](../../configs/runs/smoke.yaml) v1 | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 9 / 14 / 14 | 5 / 10 | 0 / 0 | 2 | `shared` | — |
 
 `shared` 表示已有共享缓存，`pool=` 标明需要的隔离池。`local-writer` 需要本机控制写端，`local-disk` 需要节点本地磁盘夹具。通用 `process-fault` 借用本机示例离线解析。40 集群用 `cluster40-process-fault` 路由到本地写端。`same-host` 要求多端同机，`dedicated-fs` 要求专用测试文件系统。详见[资源使用策略](../resource-usage.md)。
+
+## 矩阵 Run
+
+v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统计，不计入常规 Run 或发布门槛。详见[缓存补测指南](../../configs/runs/cache/README.md)。
+
+| Run | 参考环境 | 基线 | 目标 / 已有 | 本次用例 / 任务 | 批次 / 初始挂载 | 资源与工具 | 执行授权 |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| [cache/all](../../configs/runs/cache/all.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 无 | 101 / 0 | 20 / 101 | 12 / 29 | `shared` | — |
+| [cache/daily](../../configs/runs/cache/daily.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | [regular](../../configs/runs/regular.yaml) | 46 / 10 | 9 / 36 | 5 / 10 | `shared` | — |
+| [cache/full](../../configs/runs/cache/full.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | [full](../../configs/runs/full.yaml) | 101 / 46 | 20 / 55 | 10 / 25 | `shared` | — |
+| [cache/pr](../../configs/runs/cache/pr.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | [smoke](../../configs/runs/smoke.yaml) | 8 / 6 | 2 / 2 | 1 / 2 | `shared` | — |
+| [cache/release](../../configs/runs/cache/release.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | [release](../../configs/runs/release.yaml) | 101 / 46 | 20 / 55 | 10 / 25 | `shared` | — |
 
 ## Suite
 
 按参考环境过滤不适用组合，保留尚需执行授权、节点路由或能力支持的任务。Run 栏表示至少选中一项，部分入口仅选特定 Profile 或用例。`release` 按冻结清单排除观察项和能力缺口。
 
 
-### attached
+### application
 
 | 配置与 Suite | 参考环境 | Group / 任务 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 | Run |
 | --- | --- | ---: | ---: | ---: | --- | --- | --- |
-| [attached/filesystem#integration](../../configs/suites/attached/filesystem.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 2 / 58 | 0 / 0 | 2 | — | — | `16-tikv-regression` |
-| [attached/filesystem#quick](../../configs/suites/attached/filesystem.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 1 / 6 | 0 / 0 | 2 | — | — | — |
-| [attached/filesystem#smoke](../../configs/suites/attached/filesystem.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 1 / 2 | 0 / 0 | 1 | — | — | — |
+| [application/tools#tools](../../configs/suites/application/tools.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 3 | 0 / 0 | 2 | `rsync`<br>`tar` | — | `full`<br>`release` |
 
-### managed/client
+### cache
 
 | 配置与 Suite | 参考环境 | Group / 任务 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 | Run |
 | --- | --- | ---: | ---: | ---: | --- | --- | --- |
-| [managed/client/cache#cache-refresh](../../configs/suites/managed/client/cache.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 5 / 16 | 0 / 0 | 2 | `shared` | — | `full`<br>`release` |
-| [managed/client/cache#integration](../../configs/suites/managed/client/cache.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 11 / 33 | 0 / 0 | 1 | `shared` | — | `full`<br>`regular`<br>`release` |
-| [managed/client/cache#local-remote-cache](../../configs/suites/managed/client/cache.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 1 | 0 / 0 | 1 | `shared` | — | `full`<br>`release` |
-| [managed/client/consistency#cache-consistency](../../configs/suites/managed/client/consistency.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 11 / 37 | 0 / 0 | 3 | `shared` | — | `cache-consistency`<br>`full`<br>`release` |
-| [managed/client/consistency#cache-smoke](../../configs/suites/managed/client/consistency.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 4 / 12 | 0 / 0 | 2 | `shared` | — | `full`<br>`regular`<br>`release`<br>`smoke` |
-| [managed/client/consistency#close-to-open](../../configs/suites/managed/client/consistency.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 4 / 28 | 0 / 0 | 2 | `shared` | — | `full`<br>`release` |
-| [managed/client/consistency#data-transitions](../../configs/suites/managed/client/consistency.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 3 / 47 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
-| [managed/client/consistency#integration](../../configs/suites/managed/client/consistency.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 4 / 26 | 0 / 0 | 2 | — | — | `full`<br>`regular`<br>`release` |
-| [managed/client/consistency#metadata-cache](../../configs/suites/managed/client/consistency.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 13 / 13 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
-| [managed/client/consistency#metadata-single](../../configs/suites/managed/client/consistency.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 6 / 18 | 0 / 0 | 2 | — | — | `full`<br>`release` |
-| [managed/client/consistency#multi-reader](../../configs/suites/managed/client/consistency.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 1 | 0 / 0 | 3 | — | — | `full`<br>`regular`<br>`release` |
-| [managed/client/consistency#regression](../../configs/suites/managed/client/consistency.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 1 | 0 / 0 | 2 | `shared` | — | `regular` |
-| [managed/client/consistency#smoke](../../configs/suites/managed/client/consistency.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 2 | 0 / 0 | 2 | — | — | `full`<br>`release`<br>`smoke` |
-| [managed/client/core-matrix#core-matrix](../../configs/suites/managed/client/core-matrix.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 6 / 26 | 0 / 0 | 2 | `shared` | — | — |
-| [managed/client/recovery#diagnostics](../../configs/suites/managed/client/recovery.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 8 / 8 | 8 / 0 | 2 | `local-writer`<br>`shared` | `--allow-process-fault` | `cluster40-diagnostics`<br>`full` |
-| [managed/client/recovery#fault](../../configs/suites/managed/client/recovery.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 5 / 5 | 0 / 0 | 2 | `local-writer`<br>`shared` | `--allow-process-fault` | `cluster40-process-fault`<br>`full`<br>`process-fault`<br>`release` |
-| [managed/client/recovery#integration](../../configs/suites/managed/client/recovery.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 3 / 3 | 0 / 0 | 3 | — | — | `cache-consistency`<br>`full`<br>`release` |
-| [managed/client/recovery#writeback-limited](../../configs/suites/managed/client/recovery.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 2 / 2 | 0 / 0 | 3 | — | — | `cache-observation-regression`<br>`full`<br>`release` |
-| [managed/client/same-host#full](../../configs/suites/managed/client/same-host.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 4 / 19 | 0 / 0 | 3 | `same-host` | — | — |
-| [managed/client/same-host#quick](../../configs/suites/managed/client/same-host.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 6 | 0 / 0 | 2 | `same-host` | — | — |
-| [managed/client/same-host#recovery](../../configs/suites/managed/client/same-host.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 1 | 0 / 0 | 2 | `same-host` | — | — |
-| [managed/client/same-host#smoke](../../configs/suites/managed/client/same-host.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 2 | 0 / 0 | 1 | — | — | — |
-| [managed/client/same-host#standard](../../configs/suites/managed/client/same-host.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 3 / 16 | 0 / 0 | 3 | `same-host` | — | — |
+| [cache/capacity#integration](../../configs/suites/cache/capacity.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 4 | 0 / 0 | 0 | `pool=capacity-tests` | — | `full`<br>`release` |
+| [cache/capacity#privileged-integration](../../configs/suites/cache/capacity.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 2 | 0 / 0 | 0 | `local-disk`<br>`pool=capacity-tests` | `--allow-disk-fixture` | `cluster40-capacity`<br>`full`<br>`release` |
+| [cache/eviction#bounded-capacity](../../configs/suites/cache/eviction.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 0 | 1 | `pool=lifecycle-tests` | — | `full`<br>`release` |
+| [cache/fallback#fault](../../configs/suites/cache/fallback.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 2 | 0 / 0 | 2 | `pool=lifecycle-tests` | `--allow-process-fault` | `cluster40-process-fault`<br>`full`<br>`process-fault`<br>`release` |
+| [cache/fill-policy#integration](../../configs/suites/cache/fill-policy.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 10 / 10 | 0 / 0 | 1 | `pool=lifecycle-tests` | — | `full`<br>`release` |
+| [cache/fill-policy#isolated-clients](../../configs/suites/cache/fill-policy.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 7 / 7 | 0 / 0 | 2 | `pool=lifecycle-tests` | — | `full`<br>`release` |
+| [cache/fill-policy#node-read](../../configs/suites/cache/fill-policy.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 0 | 1 | `pool=lifecycle-tests` | — | `full`<br>`release` |
+| [cache/fill-policy#smoke](../../configs/suites/cache/fill-policy.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 4 / 4 | 0 / 0 | 1 | `pool=lifecycle-tests` | — | `full`<br>`release` |
+| [cache/invalidation#cache-refresh](../../configs/suites/cache/invalidation.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 5 / 16 | 0 / 0 | 2 | `shared` | — | `full`<br>`release` |
+| [cache/isolation#peer-cache](../../configs/suites/cache/isolation.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 4 / 4 | 0 / 0 | 2 | `pool=lifecycle-tests` | — | `full`<br>`release` |
+| [cache/layered#cache-layered-read](../../configs/suites/cache/layered.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 0 | 1 | `shared` | — | `client-baseline`<br>`client-supplement`<br>`full`<br>`release` |
+| [cache/local-hit#local-read](../../configs/suites/cache/local-hit.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 0 | 1 | — | — | — |
+| [cache/member-lifecycle#integration](../../configs/suites/cache/member-lifecycle.yaml) | [16-TiKV](../../configs/environments/16-TiKV.yaml) | 19 / 26 | 0 / 0 | 2 | `pool=member-tests`<br>`pool=remote-only-test`<br>`same-host` | `--allow-process-fault` | `16-tikv-regression` |
+| [cache/member-lifecycle#smoke](../../configs/suites/cache/member-lifecycle.yaml) | [16-TiKV](../../configs/environments/16-TiKV.yaml) | 1 / 1 | 0 / 0 | 1 | — | — | — |
+| [cache/member#integration](../../configs/suites/cache/member.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 8 | 0 / 0 | 0 | `pool=member-tests` | `--allow-process-fault` | `full`<br>`release` |
+| [cache/read-path#cache-read-path](../../configs/suites/cache/read-path.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 11 / 33 | 0 / 0 | 1 | `shared` | — | `full`<br>`regular`<br>`release` |
 
-### managed/cluster-specific
+### consistency
 
 | 配置与 Suite | 参考环境 | Group / 任务 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 | Run |
 | --- | --- | ---: | ---: | ---: | --- | --- | --- |
-| [managed/cluster-specific/16-tikv#integration](../../configs/suites/managed/cluster-specific/16-tikv.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 22 / 32 | 0 / 0 | 3 | `pool=member-tests`<br>`pool=remote-only-test`<br>`same-host` | `--allow-process-fault` | `16-tikv-regression` |
-| [managed/cluster-specific/16-tikv#smoke](../../configs/suites/managed/cluster-specific/16-tikv.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 1 / 1 | 0 / 0 | 1 | — | — | — |
+| [consistency/close-to-open#close-to-open](../../configs/suites/consistency/close-to-open.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 5 / 35 | 0 / 0 | 2 | `shared` | — | `full`<br>`release` |
+| [consistency/concurrent#continuous](../../configs/suites/consistency/concurrent.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 0 | 2 | — | — | `full`<br>`release` |
+| [consistency/convergence#integration](../../configs/suites/consistency/convergence.yaml) | [16-TiKV](../../configs/environments/16-TiKV.yaml) | 1 / 3 | 0 / 0 | 3 | `same-host` | — | `16-tikv-regression` |
+| [consistency/links-and-attributes#convergence](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 2 | 0 / 0 | 3 | `same-host` | — | — |
+| [consistency/links-and-attributes#links](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 4 | 0 / 0 | 2 | `same-host` | — | — |
+| [consistency/links-and-attributes#metadata](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 3 | 0 / 0 | 2 | `same-host` | — | — |
+| [consistency/links-and-attributes#quick](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 6 | 0 / 0 | 2 | `same-host` | — | — |
+| [consistency/metadata-isolation#remote-metadata](../../configs/suites/consistency/metadata-isolation.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 0 | 2 | `pool=lifecycle-tests` | — | `cache-observation-regression`<br>`full`<br>`release` |
+| [consistency/metadata#diagnostics](../../configs/suites/consistency/metadata.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 9 / 18 | 0 / 0 | 2 | `shared`<br>`tar` | — | — |
+| [consistency/metadata#metadata-cache](../../configs/suites/consistency/metadata.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 13 / 13 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
+| [consistency/metadata#metadata-single](../../configs/suites/consistency/metadata.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 6 / 18 | 0 / 0 | 2 | — | — | `full`<br>`release` |
+| [consistency/multi-reader#multi-reader](../../configs/suites/consistency/multi-reader.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 0 | 3 | — | — | `full`<br>`regular`<br>`release` |
+| [consistency/namespace#integration](../../configs/suites/consistency/namespace.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 4 / 26 | 0 / 0 | 2 | — | — | `full`<br>`regular`<br>`release` |
+| [consistency/namespace#smoke](../../configs/suites/consistency/namespace.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 2 | 0 / 0 | 2 | — | — | `full`<br>`release`<br>`smoke` |
+| [consistency/publication#joint-publication](../../configs/suites/consistency/publication.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 5 / 13 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
+| [consistency/visibility#cache-baseline](../../configs/suites/consistency/visibility.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 4 / 10 | 0 / 0 | 2 | `shared` | — | — |
+| [consistency/visibility#cache-consistency](../../configs/suites/consistency/visibility.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 11 / 37 | 0 / 0 | 3 | `shared` | — | `cache-consistency`<br>`full`<br>`release` |
+| [consistency/visibility#cache-smoke](../../configs/suites/consistency/visibility.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 4 / 12 | 0 / 0 | 2 | `shared` | — | `full`<br>`regular`<br>`release`<br>`smoke` |
+| [consistency/visibility#cross-client-visibility](../../configs/suites/consistency/visibility.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 6 / 26 | 0 / 0 | 2 | `shared` | — | — |
+| [consistency/visibility#regression](../../configs/suites/consistency/visibility.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 0 | 2 | `shared` | — | `regular` |
+| [consistency/visibility#reopen-and-manifest](../../configs/suites/consistency/visibility.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 2 | 0 / 0 | 2 | — | — | `client-supplement` |
+| [consistency/visibility#visibility](../../configs/suites/consistency/visibility.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 3 / 7 | 0 / 0 | 2 | `shared`<br>`tar` | — | `client-baseline` |
 
-### managed/distributed-cache
+### data
 
 | 配置与 Suite | 参考环境 | Group / 任务 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 | Run |
 | --- | --- | ---: | ---: | ---: | --- | --- | --- |
-| [managed/distributed-cache/capacity#integration](../../configs/suites/managed/distributed-cache/capacity.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 2 / 4 | 0 / 0 | 0 | `pool=capacity-tests` | — | `full`<br>`release` |
-| [managed/distributed-cache/capacity#privileged-integration](../../configs/suites/managed/distributed-cache/capacity.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 2 / 2 | 0 / 0 | 0 | `local-disk`<br>`pool=capacity-tests` | `--allow-disk-fixture` | `cluster40-capacity`<br>`full`<br>`release` |
-| [managed/distributed-cache/integration#bounded-capacity](../../configs/suites/managed/distributed-cache/integration.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 1 | 0 / 0 | 1 | `pool=lifecycle-tests` | — | `full`<br>`release` |
-| [managed/distributed-cache/integration#fault](../../configs/suites/managed/distributed-cache/integration.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 2 / 2 | 0 / 0 | 2 | `pool=lifecycle-tests` | `--allow-process-fault` | `cluster40-process-fault`<br>`full`<br>`process-fault`<br>`release` |
-| [managed/distributed-cache/integration#integration](../../configs/suites/managed/distributed-cache/integration.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 10 / 10 | 0 / 0 | 1 | `pool=lifecycle-tests` | — | `full`<br>`release` |
-| [managed/distributed-cache/integration#isolated-clients](../../configs/suites/managed/distributed-cache/integration.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 7 / 7 | 0 / 0 | 2 | `pool=lifecycle-tests` | — | `full`<br>`release` |
-| [managed/distributed-cache/integration#node-read](../../configs/suites/managed/distributed-cache/integration.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 1 | 0 / 0 | 1 | `pool=lifecycle-tests` | — | `full`<br>`release` |
-| [managed/distributed-cache/integration#peer-cache](../../configs/suites/managed/distributed-cache/integration.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 4 / 4 | 0 / 0 | 2 | `pool=lifecycle-tests` | — | `full`<br>`release` |
-| [managed/distributed-cache/integration#remote-metadata](../../configs/suites/managed/distributed-cache/integration.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 1 | 0 / 0 | 2 | `pool=lifecycle-tests` | — | `cache-observation-regression`<br>`full`<br>`release` |
-| [managed/distributed-cache/integration#smoke](../../configs/suites/managed/distributed-cache/integration.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 4 / 4 | 0 / 0 | 1 | `pool=lifecycle-tests` | — | `full`<br>`release` |
-| [managed/distributed-cache/integration#writeback-recovery](../../configs/suites/managed/distributed-cache/integration.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 2 / 2 | 0 / 0 | 1 | `pool=lifecycle-tests` | `--allow-process-fault` | `full`<br>`release` |
-| [managed/distributed-cache/member#integration](../../configs/suites/managed/distributed-cache/member.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 8 | 0 / 0 | 0 | `pool=member-tests` | `--allow-process-fault` | `full`<br>`release` |
+| [data/concurrent-io#data-transitions](../../configs/suites/data/concurrent-io.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 3 / 47 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
+| [data/integrity#integrity](../../configs/suites/data/integrity.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 4 | 0 / 0 | 2 | — | — | `client-baseline` |
+| [data/overwrite#smoke](../../configs/suites/data/overwrite.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 2 | 0 / 0 | 1 | — | — | — |
+| [data/read-write#cache-file-io](../../configs/suites/data/read-write.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 10 / 40 | 0 / 0 | 3 | `shared` | — | — |
 
-### managed/filesystem
+### filesystem
 
 | 配置与 Suite | 参考环境 | Group / 任务 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 | Run |
 | --- | --- | ---: | ---: | ---: | --- | --- | --- |
-| [managed/filesystem/basic-operations#continuous](../../configs/suites/managed/filesystem/basic-operations.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 1 | 0 / 0 | 2 | — | — | `full`<br>`release` |
-| [managed/filesystem/basic-operations#integration](../../configs/suites/managed/filesystem/basic-operations.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 3 / 26 | 0 / 0 | 3 | — | — | `full`<br>`release` |
-| [managed/filesystem/basic-operations#metadata-boundaries](../../configs/suites/managed/filesystem/basic-operations.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 2 / 4 | 0 / 0 | 2 | — | — | `full`<br>`release` |
-| [managed/filesystem/basic-operations#metadata-p0](../../configs/suites/managed/filesystem/basic-operations.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 2 / 9 | 0 / 0 | 2 | — | — | `full`<br>`release` |
-| [managed/filesystem/basic-operations#namespace-integrity](../../configs/suites/managed/filesystem/basic-operations.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 3 / 3 | 0 / 0 | 3 | — | — | `full`<br>`release` |
-| [managed/filesystem/basic-operations#namespace-parallel](../../configs/suites/managed/filesystem/basic-operations.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 7 | 0 / 0 | 3 | — | — | `full`<br>`release` |
-| [managed/filesystem/basic-operations#namespace-races](../../configs/suites/managed/filesystem/basic-operations.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 2 | 0 / 0 | 3 | — | — | `full`<br>`release` |
-| [managed/filesystem/basic-operations#regression](../../configs/suites/managed/filesystem/basic-operations.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 2 | 0 / 0 | 2 | `tar` | — | `regular` |
-| [managed/filesystem/basic-operations#tools](../../configs/suites/managed/filesystem/basic-operations.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 3 | 0 / 0 | 2 | `rsync`<br>`tar` | — | `full`<br>`release` |
-| [managed/filesystem/management#accounting](../../configs/suites/managed/filesystem/management.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 1 / 3 | 0 / 0 | 1 | `dedicated-fs` | `--allow-filesystem-control` | `full`<br>`release` |
-| [managed/filesystem/management#integration](../../configs/suites/managed/filesystem/management.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 6 / 14 | 0 / 7 | 2 | `dedicated-fs`<br>`same-host` | `--allow-filesystem-control` | `full`<br>`release` |
-| [managed/filesystem/publication#integration](../../configs/suites/managed/filesystem/publication.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 14 / 20 | 0 / 0 | 3 | `rsync`<br>`shared` | — | `full`<br>`release` |
-| [managed/filesystem/publication#joint-publication](../../configs/suites/managed/filesystem/publication.yaml) | [40-dingostore](../../configs/environments/40-dingostore.yaml) | 5 / 13 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
+| [filesystem/attribute#metadata-boundaries](../../configs/suites/filesystem/attribute.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 4 | 0 / 0 | 2 | — | — | `full`<br>`release` |
+| [filesystem/existing-mounts#integration](../../configs/suites/filesystem/existing-mounts.yaml) | [16-TiKV](../../configs/environments/16-TiKV.yaml) | 2 / 58 | 0 / 0 | 2 | — | — | `16-tikv-regression` |
+| [filesystem/existing-mounts#quick](../../configs/suites/filesystem/existing-mounts.yaml) | [16-TiKV](../../configs/environments/16-TiKV.yaml) | 1 / 6 | 0 / 0 | 2 | — | — | — |
+| [filesystem/existing-mounts#smoke](../../configs/suites/filesystem/existing-mounts.yaml) | [16-TiKV](../../configs/environments/16-TiKV.yaml) | 1 / 2 | 0 / 0 | 1 | — | — | — |
+| [filesystem/file#integration](../../configs/suites/filesystem/file.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 3 / 26 | 0 / 0 | 3 | — | — | `full`<br>`release` |
+| [filesystem/file#regression](../../configs/suites/filesystem/file.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 2 | 0 / 0 | 2 | `tar` | — | `regular` |
+| [filesystem/namespace#namespace-integrity](../../configs/suites/filesystem/namespace.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 3 / 3 | 0 / 0 | 3 | — | — | `full`<br>`release` |
+| [filesystem/namespace#namespace-parallel](../../configs/suites/filesystem/namespace.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 7 | 0 / 0 | 3 | — | — | `full`<br>`release` |
+| [filesystem/namespace#namespace-races](../../configs/suites/filesystem/namespace.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 2 | 0 / 0 | 3 | — | — | `full`<br>`release` |
+| [filesystem/permission#metadata-p0](../../configs/suites/filesystem/permission.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 9 | 0 / 0 | 2 | — | — | `full`<br>`release` |
+| [filesystem/publication#integration](../../configs/suites/filesystem/publication.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 14 / 20 | 0 / 0 | 3 | `rsync`<br>`shared` | — | `full`<br>`release` |
+
+### management
+
+| 配置与 Suite | 参考环境 | Group / 任务 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 | Run |
+| --- | --- | ---: | ---: | ---: | --- | --- | --- |
+| [management/dirstat#accounting](../../configs/suites/management/dirstat.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 3 | 0 / 0 | 1 | `dedicated-fs` | `--allow-filesystem-control` | `full`<br>`release` |
+| [management/quota#integration](../../configs/suites/management/quota.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 5 | 0 / 5 | 1 | `dedicated-fs` | `--allow-filesystem-control` | `full` |
+| [management/subdir#integration](../../configs/suites/management/subdir.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 4 | 0 / 0 | 2 | `same-host` | — | `16-tikv-regression`<br>`full`<br>`release` |
+| [management/trash#integration](../../configs/suites/management/trash.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 1 | 1 | `dedicated-fs` | `--allow-filesystem-control` | `full` |
+| [management/warmup#integration](../../configs/suites/management/warmup.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 1 | 1 | `dedicated-fs` | `--allow-filesystem-control` | `full` |
+
+### recovery
+
+| 配置与 Suite | 参考环境 | Group / 任务 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 | Run |
+| --- | --- | ---: | ---: | ---: | --- | --- | --- |
+| [recovery/cache-restart#writeback-recovery](../../configs/suites/recovery/cache-restart.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 2 | 0 / 0 | 1 | `pool=lifecycle-tests` | `--allow-process-fault` | `full`<br>`release` |
+| [recovery/client-crash#fault](../../configs/suites/recovery/client-crash.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 5 / 5 | 0 / 0 | 2 | `local-writer`<br>`shared` | `--allow-process-fault` | `cluster40-process-fault`<br>`full`<br>`process-fault`<br>`release` |
+| [recovery/crash-diagnostics#diagnostics](../../configs/suites/recovery/crash-diagnostics.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 8 / 8 | 8 / 0 | 2 | `local-writer`<br>`shared` | `--allow-process-fault` | `cluster40-diagnostics`<br>`full` |
+| [recovery/remount#remount](../../configs/suites/recovery/remount.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 1 / 1 | 0 / 0 | 2 | `same-host` | — | — |
+| [recovery/writeback#integration](../../configs/suites/recovery/writeback.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 3 / 3 | 0 / 0 | 3 | — | — | `cache-consistency`<br>`full`<br>`release` |
+| [recovery/writeback#recovery](../../configs/suites/recovery/writeback.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 3 / 3 | 0 / 0 | 2 | — | — | `client-baseline`<br>`client-supplement` |
+| [recovery/writeback#writeback-limited](../../configs/suites/recovery/writeback.yaml) | [40-dingofs-DingoStore](../../configs/environments/40-dingofs-DingoStore.yaml) | 2 / 2 | 0 / 0 | 3 | — | — | `cache-observation-regression`<br>`full`<br>`release` |
 
 ## 独立 CI 包
 

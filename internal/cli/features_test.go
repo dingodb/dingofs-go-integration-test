@@ -13,7 +13,7 @@ import (
 func TestFeatureSelection(t *testing.T) {
 	attachedWorkspace(t)
 	plan := func(args string) *requestCoverage {
-		raw := devQuery(t, "plan --target 40-dingostore --managed "+args, 0)
+		raw := devQuery(t, "plan --target 40-dingofs-DingoStore --managed "+args, 0)
 		var p struct {
 			Request *requestCoverage `json:"request_coverage"`
 		}
@@ -46,9 +46,9 @@ func TestFeatureSelection(t *testing.T) {
 		t.Fatal(q.Required)
 	}
 	for _, args := range []string{"--feature unknown", "--feature rename --case data.overwrite", "--feature rename --feature quota --smoke", "--feature rename --require-all", "--feature rename --environment-profile invalid", "--feature rename --all-profiles --environment-profile a", "--all-profiles", "--feature writeback --run-file configs/runs/full.yaml", "--feature cache-member --smoke"} {
-		devQuery(t, "plan --managed --target 40-dingostore "+args, 2)
+		devQuery(t, "plan --managed --target 40-dingofs-DingoStore "+args, 2)
 	}
-	devQuery(t, "run --target 40-dingostore --managed --feature writeback --allow-process-fault", 2)
+	devQuery(t, "run --target 40-dingofs-DingoStore --managed --feature writeback --allow-process-fault", 2)
 }
 func TestFeatureQueries(t *testing.T) {
 	attachedWorkspace(t)

@@ -25,11 +25,11 @@ func selectRows(rows []executionSummary, id, run, target string, all bool) ([]ex
 		return nil, fmt.Errorf("无效的环境名")
 	}
 	if target != "" {
-		target = targetID(target)
+		target = canonicalTargetID(targetID(target))
 	}
 	var out []executionSummary
 	for _, r := range rows {
-		if target != "" && !slices.Contains(r.Targets, target) {
+		if target != "" && !slices.ContainsFunc(r.Targets, func(id string) bool { return canonicalTargetID(id) == target }) {
 			continue
 		}
 		if id != "" && !strings.HasPrefix(r.ID, id) {
@@ -206,6 +206,14 @@ func (x executionRecord) show(caseID string, failed bool, format string, out io.
 		}{x.executionSummary, tasks, x.Problems})
 	}
 	fmt.Fprintf(out, "%s · %s · %s · %s\n执行 %s  通过 %d/%d  资源 %s  耗时 %s\n报告 %s\n", x.Time(), strings.Join(x.Targets, ","), x.Name, x.Verdict, x.ID, x.Passed(), x.Total(), x.Resources, x.Duration(), x.Page)
+	if x.RetryHint != "" {
+		fmt.Fprintln(out, x.RetryHint)
+	}
+	if !failed && caseID == "" {
+		for _, g := range x.Outside {
+			fmt.Fprintf(out, "未覆盖 %s · %s · %s\n", g.Module, g.Case, g.Reason)
+		}
+	}
 	for _, msg := range x.Problems {
 		fmt.Fprintln(out, "提示", msg)
 	}

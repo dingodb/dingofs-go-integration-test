@@ -40,6 +40,7 @@ type cacheLayoutDocument struct {
 	IsolatedPools  map[string]isolatedPoolDocument `yaml:"isolated_pools"`
 }
 type environmentFileDocument struct {
+	deployment  *preparation.Deployment
 	queryHost   string
 	dev         *devInventory
 	scenarios   bool
@@ -453,7 +454,13 @@ type SessionListing struct {
 	Cases              []string `json:"cases"`
 }
 
+type SuiteInfo struct {
+	Description string
+	Subset      bool
+}
+
 type Listing struct {
+	Info            map[string]SuiteInfo        `json:"-"`
 	ConfigVersion   int                         `json:"-"`
 	ClientPlacement string                      `json:"-"`
 	Selections      map[string][]SessionListing `json:"selections,omitempty"`
@@ -462,7 +469,7 @@ type Listing struct {
 }
 
 func ListFile(path string) (Listing, error) {
-	out := Listing{Selections: map[string][]SessionListing{}, Groups: map[string][]string{}, Suites: map[string][]string{}}
+	out := Listing{Info: map[string]SuiteInfo{}, Selections: map[string][]SessionListing{}, Groups: map[string][]string{}, Suites: map[string][]string{}}
 	f, err := os.Open(path)
 	if err != nil {
 		return out, err
@@ -498,6 +505,8 @@ func ListFile(path string) (Listing, error) {
 				return out, fmt.Errorf("invalid suite group %s", g)
 			}
 			seen[g] = true
+			origin := doc.setupNames[g]
+			out.Info[name] = SuiteInfo{Description: origin.description, Subset: origin.subset}
 			out.Selections[name] = append(out.Selections[name], SessionListing{EnvironmentProfile: doc.setupNames[g].name, Session: g, Cases: out.Groups[g]})
 		}
 		out.Suites[name] = s.Groups

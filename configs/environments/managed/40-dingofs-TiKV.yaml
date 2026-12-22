@@ -1,0 +1,19 @@
+version: 4
+environment:
+  deployment_ref: "40-dingofs-tikv"
+  driver: dingofs
+  cleanup_timeout: 5m
+  hosts:
+    node40: {node: 1}
+    node41: {node: 2}
+    node42: {node: 3}
+  integration:
+    dingo_query_host: node40
+    dingo_binary: /home/dingofs/pkg/dingo
+    client:
+      hosts: [node40, node41, node42]
+      binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
+      paths: {work_root: /tmp/go-auto/managed/40-dingofs-tikv/client}
+      conf: {}
+      port_range: [53000, 53050]
+      lifecycle: {health_timeout: 60s}

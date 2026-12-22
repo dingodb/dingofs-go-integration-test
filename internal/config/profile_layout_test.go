@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -35,10 +34,12 @@ func TestProfileLibrariesAndSuiteDescriptions(t *testing.T) {
 	}
 	for _, file := range paths {
 		var doc struct {
-			Files  []string `yaml:"profile_files"`
-			Matrix string   `yaml:"environment_profiles_file"`
-			Suites map[string]struct {
-				Matrix string `yaml:"environment_profiles_file"`
+			Files    []string `yaml:"profile_files"`
+			Matrix   string   `yaml:"environment_profiles_file"`
+			Matrices []string `yaml:"environment_profiles_files"`
+			Suites   map[string]struct {
+				Matrix   string   `yaml:"environment_profiles_file"`
+				Matrices []string `yaml:"environment_profiles_files"`
 			} `yaml:"suites"`
 		}
 		if err := yaml.Unmarshal(read(file), &doc); err != nil {
@@ -55,9 +56,15 @@ func TestProfileLibrariesAndSuiteDescriptions(t *testing.T) {
 			record("clients", ref)
 		}
 		for _, suite := range doc.Suites {
+			for _, ref := range suite.Matrices {
+				record("topologies", ref)
+			}
 			if suite.Matrix != "" {
 				record("topologies", suite.Matrix)
 			}
+		}
+		for _, ref := range doc.Matrices {
+			record("topologies", ref)
 		}
 		if doc.Matrix != "" {
 			record("topologies", doc.Matrix)
@@ -86,8 +93,11 @@ func TestPublicTopologyNames(t *testing.T) {
 	}
 	clientName := regexp.MustCompile(`^(single|dual|triple)(\.[a-z0-9]+(-[a-z0-9]+)*){1,2}$`)
 	cacheName := regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
+	// Existing control and isolated layouts keep their published IDs. Pin
+	// their arity as well, so new client profiles still require a prefix.
+	legacy := map[string]int{"single-client": 1, "dual-client": 2, "cross-client": 2, "subdir-scope": 2, "subdir-nested": 2, "quota-control": 1, "dirstat-control": 1, "warmup-control": 1, "trash-control": 1, "remote-reader": 1, "remote-writer-reader": 2, "local-disk-cache-cto": 1, "local-disk-cache-writeback": 1, "local-stage-remote-fill-false-cto": 1, "local-stage-remote-fill-true-cto": 1, "no-cache": 1, "remote-only-fill-false-cto": 1, "joint-fill": 1, "joint-lazy": 1, "three-clients": 3}
 	count := map[string]int{"single": 1, "dual": 2, "triple": 3}
-	seen := map[string]groupDocument{}
+	seen := map[string]string{}
 	for _, file := range files {
 		raw, err := os.ReadFile(file)
 		if err != nil {
@@ -106,13 +116,17 @@ func TestPublicTopologyNames(t *testing.T) {
 				if !cacheName.MatchString(name) {
 					t.Errorf("%s: unexpected cache layout name %q", file, name)
 				}
+			} else if n, ok := legacy[name]; ok {
+				if len(profile.Clients) != n {
+					t.Errorf("%s: %s requires %d clients", file, name, n)
+				}
 			} else if !clientName.MatchString(name) || count[prefix] != len(profile.Clients) {
 				t.Errorf("%s: unexpected topology name %q for %d clients", file, name, len(profile.Clients))
 			}
-			if prior, ok := seen[name]; ok && !reflect.DeepEqual(prior, profile) {
-				t.Errorf("%s: %q conflicts with another public matrix", file, name)
+			if prior, ok := seen[name]; ok {
+				t.Errorf("%s: %q already defined in %s", file, name, prior)
 			}
-			seen[name] = profile
+			seen[name] = file
 		}
 	}
 }
@@ -120,26 +134,27 @@ func TestPublicTopologyNames(t *testing.T) {
 // A shared matrix can grow without changing the existing suites' coverage.
 func TestSharedTopologySelectionBoundaries(t *testing.T) {
 	sharedMatrix := map[string]string{
-		"filesystem/basic-operations": "no-cache-clients",
-		"client/consistency":          "multi-client",
-		"client/recovery":             "multi-client",
+		"filesystem/file": "dual-client",
+		"application/tools":           "dual-client",
+		"consistency/close-to-open":   "dual-client",
+		"recovery/client-crash":       "dual-client", "recovery/crash-diagnostics": "dual-client",
 	}
 	for _, s := range []struct {
 		file, suite string
 		profiles    []string
 	}{
-		{"filesystem/basic-operations", "tools", []string{"dual.no-cache.stage-off"}},
-		{"client/consistency", "close-to-open", []string{"dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix"}},
+		{"application/tools", "tools", []string{"dual.no-cache.stage-off"}},
+		{"consistency/close-to-open", "close-to-open", []string{"dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix", "dual.layered-cache"}},
 		// The two diagnostics require separate client sessions for each profile.
-		{"client/recovery", "diagnostics", []string{"dual.no-cache.stage-on", "dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix", "dual.local-writeback.default-suffix"}},
-		{"client/recovery", "fault", []string{"dual.no-cache.stage-off", "dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix"}},
-		{"filesystem/basic-operations", "integration", []string{"dual.no-cache.stage-off", "triple.no-cache.stage-off", "single.no-cache.stage-off"}},
+		{"recovery/crash-diagnostics", "diagnostics", []string{"dual.no-cache.stage-on", "dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix", "dual.local-writeback.default-suffix"}},
+		{"recovery/client-crash", "fault", []string{"dual.no-cache.stage-off", "dual.no-cache.stage-on", "dual.local-read.stage-off", "dual.shared-remote.fill-on-write", "dual.local-writeback.default-suffix"}},
+		{"filesystem/file", "integration", []string{"dual.no-cache.stage-off", "triple.no-cache.stage-off", "single.no-cache.stage-off"}},
 	} {
-		cfg, err := loadFormalSuite("../../configs/suites/managed/"+s.file+".yaml", s.suite)
+		cfg, err := loadFormalSuite("../../configs/suites/"+s.file+".yaml", s.suite)
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := "../../../profiles/topologies/" + sharedMatrix[s.file] + ".yaml"
+		want := "../../profiles/topologies/" + sharedMatrix[s.file] + ".yaml"
 		found := false
 		for _, source := range cfg.ProfileSources {
 			if source.Path == want {

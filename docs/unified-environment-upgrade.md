@@ -1,5 +1,7 @@
 # 已有环境、统一升级与客户端挂载
 
+40 集群可选用 [v4 服务端版本核验与 MDS 升级](server-preparation.md)。普通回归默认复用现有服务端。
+
 框架面向已经部署的 DingoFS 环境。环境包含服务端、分布式缓存和客户端；升级时统一管理这些组件的目标版本组合。Attached / Managed 仅决定测试阶段客户端的所有权。框架不创建、销毁、降级或回收集群。
 
 ## 不升级：开发自测与日常回归
@@ -7,33 +9,34 @@
 ```bash
 dingofs-test-runner run --mount /mnt/dingofs --case data.overwrite
 
-dingofs-test-runner validate --config examples/environment-suite.yaml --environment examples/existing-environment.yaml
-dingofs-test suites list --describe --config examples/environment-suite.yaml
-dingofs-test suites list --config examples/environment-suite.yaml
-
-dingofs-test-runner run --config examples/environment-suite.yaml --environment examples/existing-environment.yaml --suite attached
-dingofs-test-runner run --config examples/environment-suite.yaml --environment examples/existing-environment.yaml --suite managed
+env_file=configs/environments/40-dingofs-DingoStore.yaml
+dingofs-test-runner validate --environment "$env_file"
+dingofs-test-runner suites list --config configs/suites/filesystem/existing-mounts.yaml
+dingofs-test-runner plan --summary --environment "$env_file" --case data.overwrite --profile single-client
+dingofs-test-runner plan --summary --environment "$env_file" --case data.overwrite --profile single.no-cache.stage-off
 ```
 
 先修改环境示例里的路径和集群信息。`--mount --case` 仅支持已有单客户端能够执行的用例；双端或生命周期用例需要配置 Group。省略 --case 保持 fs.smoke。validate 只检查配置，不运行 helper、不连接 MDS、不调用升级工具；groups/suites list 只解析结构和成员关系，不要求环境绑定完整。
 
 `--environment FILE` 支持仓库外个人文件，相对路径以当前工作目录解析。它在加载旧 environment_file 之前替换环境和 cache_groups，所以旧引用不存在也不会阻止切换。新通用套件可以不内联环境，但执行和 validate 必须提供 --environment。已有配置及旧引用规则不变。
 
-本页的升级示例沿用版本 1 的环境文件。日常集群使用 [v3 公共清单](../configs/environments/README.md)，升级清单仍需单独提供 `preparation`。版本 1 的 `clients.instances` 保存具体端点；Group 使用相同的 `client1/client2/client3` 名称选择客户端，不接受 `binding`。Attached 的 mount/host/helper/SSH 字段来自环境，Profile 由 Group 为各客户端指定。Group.mode 覆盖环境默认 mode，每个 Group 只采用一种模式。有 preparation 时，同一客户端对应的 running/prepared 状态必须满足所选模式；升级示例因此单独使用 Attached Suite。
+本页的升级示例沿用版本 1 的环境文件。日常集群使用 [v4 公共清单](../configs/environments/README.md)，服务端升级见上方 v4 文档。下方 `preparation` 仅适用于旧版清单。版本 1 的 `clients.instances` 保存具体端点；Group 使用相同的 `client1/client2/client3` 名称选择客户端，不接受 `binding`。Attached 的 mount/host/helper/SSH 字段来自环境，Profile 由 Group 为各客户端指定。Group.mode 覆盖环境默认 mode，每个 Group 只采用一种模式。有 preparation 时，同一客户端对应的 running/prepared 状态必须满足所选模式；升级示例因此单独使用 Attached Suite。
 
 当前 Managed 支持本机与 SSH 远端生命周期管理，远端需要与控制端协议一致的 helper；Attached 继续用于已有挂载。环境绑定的 dummy_server_port 可由顺序执行的多个 Group 复用，同组不能冲突；组清理失败或隔离后不继续后续组。旧 Group 内直接声明端口的全局唯一要求保持不变。
 
 ## 可选统一升级
 
 ```bash
+# env_file 需指向声明了 preparation 的私有清单，挂载和组件标识必须与现场相符
+env_file=/path/to/upgrade-environment.yaml
 # 离线检查，包括升级清单与客户端位置绑定
-dingofs-test-runner validate --config examples/upgrade-suite.yaml --environment examples/upgrade-environment.yaml
+dingofs-test-runner validate --config configs/suites/filesystem/existing-mounts.yaml --environment "$env_file"
 
 # 只读 inspect；不会升级，挂载检查标记为 PENDING_UPGRADE
-dingofs-test-runner plan --config examples/upgrade-suite.yaml --environment examples/upgrade-environment.yaml --suite smoke --upgrade
+dingofs-test-runner plan --config configs/suites/filesystem/existing-mounts.yaml --environment "$env_file" --suite smoke --upgrade
 
 # 显式执行升级并运行测试
-dingofs-test-runner run --config examples/upgrade-suite.yaml --environment examples/upgrade-environment.yaml --suite smoke --upgrade
+dingofs-test-runner run --config configs/suites/filesystem/existing-mounts.yaml --environment "$env_file" --suite smoke --upgrade
 ```
 
 upgrade-environment.yaml 是接口示例，适配器程序不会由框架自动安装；可使用仓库内 `tools/dingofs_environment_adapter.py` 包装已有探测和升级命令，也可自行实现下述协议。不能直接将不支持 JSON 协议的 dingo 命令作为 adapter。没有 preparation 的旧环境不探测组件版本，也不能使用 --upgrade。

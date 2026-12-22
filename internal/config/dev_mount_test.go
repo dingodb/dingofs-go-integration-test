@@ -12,8 +12,8 @@ import (
 	"dingofs-test/internal/drivers/posix"
 )
 
-const devSingle = "../../configs/suites/attached/filesystem.yaml"
-const devDual = "../../configs/suites/attached/filesystem.yaml"
+const devSingle = "../../configs/suites/filesystem/existing-mounts.yaml"
+const devDual = "../../configs/suites/filesystem/existing-mounts.yaml"
 
 func TestDevMountProjection(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "inventory.yaml")
@@ -65,7 +65,7 @@ func TestDevMountProjection(t *testing.T) {
 }
 
 func TestDevMountValidation(t *testing.T) {
-	p := "../../examples/dev-selftest-attached.yaml"
+	p := "testdata/legacy/dev-selftest-attached.yaml"
 	for _, mounts := range [][]DevMount{
 		nil, {{Path: "relative"}}, {{Path: "/"}}, {{Path: "/a/../b"}}, {{Path: "/x\ny"}},
 		{{Path: "/x"}, {Path: "/x"}}, {{Path: "/a"}, {Path: "/b"}, {Path: "/c"}},
@@ -75,7 +75,7 @@ func TestDevMountValidation(t *testing.T) {
 			t.Errorf("accepted %q", mounts)
 		}
 	}
-	p = "../../configs/environments/16-tikv.yaml"
+	p = "../../configs/environments/16-TiKV.yaml"
 	target, err := NewDevMountTarget(p, []DevMount{{Path: "/mnt/new"}})
 	if err != nil {
 		t.Fatal(err)
@@ -100,14 +100,14 @@ func TestDevMountValidation(t *testing.T) {
 }
 
 func TestDevMountCoverageMatchesPublishedSuites(t *testing.T) {
-	full, err := LoadSelectionEnvironmentFile("../../configs/suites/attached/filesystem.yaml", "", "integration", "../../configs/environments/16-tikv.yaml")
+	full, err := LoadSelectionEnvironmentFile("../../configs/suites/filesystem/existing-mounts.yaml", "", "integration", "../../configs/environments/16-TiKV.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(full.Groups) != 2 || full.Groups[1].TestSubdir != "dingofs-test-qa" || !full.Groups[1].CrossHostPermissionsExplicit {
 		t.Fatal("formal integration lost cross-host controls")
 	}
-	inventory := "../../examples/dev-selftest.yaml"
+	inventory := "testdata/legacy/dev-selftest.yaml"
 	binary, err := NewDevTarget(inventory, "", strings.Repeat("a", 64))
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func TestDevMountCoverageMatchesPublishedSuites(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		short, err := binary.Load("../../configs/suites/managed/client/same-host.yaml", tc.fast, inventory, nil)
+		short, err := binary.Load("../../configs/runs/dev/"+tc.fast+".yaml", tc.fast, inventory, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -188,7 +188,7 @@ devtest:
 }
 
 func TestStandaloneDevPairInventory(t *testing.T) {
-	if err := ValidateInventory("../../examples/dev-selftest-attached.yaml"); err != nil {
+	if err := ValidateInventory("testdata/legacy/dev-selftest-attached.yaml"); err != nil {
 		t.Fatal(err)
 	}
 }

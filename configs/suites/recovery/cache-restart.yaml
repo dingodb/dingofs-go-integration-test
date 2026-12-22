@@ -1,0 +1,29 @@
+# 分别在上传完成前后中断成员，重启后检查上传状态和新挂载读取结果。
+# 需要 --allow-process-fault。
+version: 4
+name: writeback-recovery
+description: 缓存成员重启后的写回恢复
+
+profile_files:
+- ../../profiles/clients/remote-shared.yaml
+- ../../profiles/clients/remote-isolated.yaml
+environment_profiles_file: ../../profiles/topologies/isolated-cache.yaml
+
+group_defaults:
+  resources:
+    cache:
+      subject:
+        mode: isolated
+        pool: lifecycle-tests
+        scope: group
+        members: [member1]
+        initial_online: [member1]
+
+matrix:
+  - profiles: [single.isolated-remote.writeback]
+    cases:
+      - cache.joint_remote_writeback_pending_restart
+      - cache.joint_remote_writeback_flushed_restart
+
+run:
+  timeout: 30m

@@ -13,7 +13,7 @@ import (
 )
 
 func TestMultiFileRunSchedulesIndependentGroupsTogether(t *testing.T) {
-	cfg, err := configuration(Options{RunFile: "../../configs/runs/regular.yaml", EnvironmentPath: "../../configs/environments/40-dingostore.yaml"})
+	cfg, err := configuration(Options{RunFile: "../../configs/runs/regular.yaml", EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml"})
 	if err != nil {
 		t.Fatal(err)
 	}

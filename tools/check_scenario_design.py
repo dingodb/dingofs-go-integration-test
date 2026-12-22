@@ -73,7 +73,7 @@ def coverage(runner, owners):
 
     def plan(name, *opts):
         return query("plan", "--dry-run", "--run-file", f"configs/runs/{name}.yaml",
-                     "--environment", "configs/environments/40-dingostore.yaml", *opts)
+                     "--environment", "configs/environments/40-dingofs-DingoStore.yaml", *opts)
 
     audit = query("cases", "audit")
     cases = {c["case_id"]: c for c in audit["cases"]}

@@ -1,0 +1,48 @@
+# 按配置选择适用的缓存用例，通用读写用例只校验功能。
+version: 4
+name: cache-read-path
+description: 单端缓存填充、命中与写回后的读取
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+# 限定 all 的候选范围，避免自动引入新增配置。
+profile_scope:
+  - single.no-cache.stage-on
+  - single.local-read.stage-on
+  - single.local-writeback.all-suffixes
+  - single.local-stage-shared-remote.fill-on-read
+  - single.local-stage-shared-remote.writeback-fill-off
+  - single.local-stage-shared-remote.fill-on-write
+  - single.local-stage-shared-remote.writeback-fill-on
+  - single.shared-remote.fill-on-read
+  - single.shared-remote.writeback-fill-off
+  - single.shared-remote.fill-on-write
+  - single.shared-remote.writeback-fill-on
+
+matrix:
+  - profiles: all
+    cases:
+      - fs.smoke
+      - data.overwrite
+      - cache.no_cache_read
+      - cache.local_disk_read
+      - cache.local_disk_writeback_read
+      - cache.local_stage_remote_fill_false_cto_read
+      - cache.local_stage_remote_fill_false_writeback_read
+      - cache.local_stage_remote_fill_true_cto_read
+      - cache.local_stage_remote_fill_true_writeback_read
+      - cache.remote_read_fill_false
+  - profiles: all
+    required_profiles:
+      - single.shared-remote.writeback-fill-off
+      - single.shared-remote.writeback-fill-on
+    cases: [cache.remote_writeback_read]
+  - profiles: [single.shared-remote.fill-on-write]
+    cases: [cache.remote_read]
+
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 2
+  group_jobs: 2

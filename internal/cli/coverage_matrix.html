@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DingoFS · 测试覆盖矩阵</title>
+<style>
+:root{font:15px/1.55 system-ui,sans-serif;color:#18344b;background:#f2f6f9;--line:#d6e1e8;--muted:#516779}
+*{box-sizing:border-box}body,h1,p{margin:0}header{background:#102d43;color:white;border-bottom:4px solid #17ac94}
+main,.head{max-width:1500px;margin:auto;padding:22px 3vw}.head{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+h1{font-size:22px}.head p{color:#c4d7e4;font-size:14px}small{color:var(--muted)}
+.filters,.legend{display:flex;gap:12px;flex-wrap:wrap;align-items:end}label{display:grid;gap:5px;flex:1;min-width:150px;color:var(--muted);font-size:13px}
+label:first-child{flex:1.7;min-width:min(260px,100%)}button,select,input{font:inherit;color:#173951;border:1px solid #b8cbd9;border-radius:7px;padding:8px 10px;background:white;min-width:0;height:40px}
+select,button{cursor:pointer}button{background:#143e58;color:white;border:0;padding:0 17px}button:hover{background:#275a78}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0}
+article,.box{background:#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden}article{padding:15px 18px}
+article strong{display:block;font-size:25px;line-height:1.5;font-variant-numeric:tabular-nums}
+.bar{display:flex;background:#e3ebf1;height:7px;margin:6px 0 9px;border-radius:6px;overflow:hidden}
+.bar i{background:#356bb5}.bar i+i{background:#079278}
+.legend{padding:14px 16px;align-items:center;font-size:13px;gap:8px 18px}.legend strong{font-size:15px;margin-right:auto}
+.scroll{overflow:auto;max-height:62vh}table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap;font-size:13px}
+th,td{padding:10px 13px;border-top:1px solid #e4ecf2;text-align:left}
+th{background:#eaf1f6;color:#355268;position:sticky;top:0;z-index:2}
+td:nth-child(n+3):nth-child(-n+6),th:nth-child(n+3):nth-child(-n+6){text-align:center}
+tbody tr:hover{background:#f5fafb}td:first-child,td:nth-child(2),code{font:13px/1.5 ui-monospace,monospace}
+mark{display:inline-block;background:#eff3f6;color:#647988;border-radius:5px;padding:2px 7px;font-weight:600;min-width:31px;text-align:center}
+.base{background:#e5efff;color:#275693}.extra{background:#d7f6ef;color:#006450}.gap{background:#fff0d6;color:#8b4c02}
+summary{cursor:pointer;font-weight:600}details div{white-space:normal;max-width:415px;overflow-wrap:anywhere;line-height:1.8;margin-top:7px}
+footer{padding:14px 3px;color:var(--muted);font-size:13px}
+@media(max-width:800px){#stats{grid-template-columns:1fr 1fr;gap:9px}article{padding:11px}article strong{font-size:20px}.head{gap:4px}label{min-width:42%}.legend strong{width:100%}main{padding-top:14px}.scroll{max-height:72vh}}
+</style>
+<header><div class="head"><h1>DingoFS · 测试覆盖矩阵</h1><p>离线计划　按场景 ID 去重，合并基线和补测。执行结果请查看实跑报告。</p></div></header>
+<main>
+<div class="filters">
+<label>搜索用例或场景 ID<input type="search" id="search" placeholder="例如 data.overwrite_visibility"></label>
+<label>范围<select id="scope"><option value="">全部场景</option><option value="cache">缓存矩阵</option></select></label>
+<label>模块<select id="module"><option value="">全部模块</option></select></label>
+<label>Suite<select id="suite"><option value="">全部套件</option></select></label>
+<label>Profile<select id="profile"><option value="">全部配置</option></select></label>
+<label>选测情况<select id="condition"><option value="">全部状态</option></select></label>
+<button type="button" id="reset">重置</button>
+</div>
+<div id="stats"></div>
+<section class="box">
+<div class="legend"><strong id="total" aria-live="polite"></strong><span><mark class="base">B</mark> 基线</span><span><mark class="extra">+</mark> 补测</span><span>O 观察</span><span>U 能力缺口</span><span>— 未选中</span><span>×N 重复次数</span><span>* 基线另选</span></div>
+<div class="scroll"><table><thead><tr><th>用例 · 展开查看来源</th><th>配置</th><th>PR</th><th>日常</th><th>全量</th><th>发布前</th><th>模块</th><th>矩阵来源</th></tr></thead><tbody id="body"></tbody></table></div>
+</section>
+<footer>卡片分母为当前筛选出的场景数。分子只计入必测项。观察和能力缺口单列。星号表示基线选中了该档缓存目标之外的场景。相同场景的多个配置名称并列显示。</footer>
+</main>
+<script>
+'use strict';
+const data={{.}};
+const $=id=>document.getElementById(id);
+const tiers={pr:'PR',daily:'日常',full:'全量',release:'发布前'};
+for(const [id,key] of [['module','module'],['suite','suites'],['profile','profiles']]){
+  for(const name of [...new Set(data.flatMap(r=>r[key]))].sort()) $(id).add(new Option(name,name));
+}
+for(const [key,name] of Object.entries(tiers)){
+  for(const [type,label] of [['gap','未列为必测'],['repeat','重复执行'],['extra','需要补测']])
+    $('condition').add(new Option(name+' · '+label,key+'/'+type));
+}
+function make(tag,text,cls){
+  const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls) el.className=cls;return el;
+}
+function render(){
+  const term=$('search').value.trim().toLowerCase(),[key,type]=$('condition').value.split('/');
+  const rows=data.filter(r=>{
+    if($('scope').value&&!r.cache_source)return false;
+    if(term&&!(r.case+' '+r.scenario_id).toLowerCase().includes(term))return false;
+    if($('module').value&&r.module!==$('module').value)return false;
+    if($('suite').value&&!r.suites.includes($('suite').value))return false;
+    if($('profile').value&&!r.profiles.includes($('profile').value))return false;
+    if(!key)return true;
+    const c=r.plans[key], n=c.baseline+c.supplement;
+    return type==='gap'? n===0:type==='repeat'?n>1:c.supplement>0;
+  });
+  $('total').textContent=new Set(rows.map(x=>x.case)).size+' 个用例 · '+rows.length+' 个场景';
+  $('stats').replaceChildren();
+  for(const [k,label] of Object.entries(tiers)){
+    const cells=rows.map(x=>x.plans[k]),base=cells.filter(c=>c.baseline).length,extra=cells.filter(c=>c.supplement).length;
+    const a=make('article'),bar=make('div',null,'bar');
+    for(const n of [base,extra]){const i=make('i');i.style.width=(100*n/(rows.length||1))+'%';bar.append(i)}
+    a.append(make('b',label+'必测'),make('strong',(base+extra)+' / '+rows.length),bar,make('small','基线 '+base+'　补测 '+extra));
+    $('stats').append(a);
+  }
+  const content=document.createDocumentFragment();
+  for(const r of rows){
+    const tr=make('tr'),td=make('td'),details=make('details'),info=make('div');
+    for(const s of r.suites)info.append(make('p',s));
+    info.append(make('code',r.scenario_id));
+    details.append(make('summary',r.case),info);td.append(details);tr.append(td,make('td',r.profiles.join(', ')));
+    for(const k of Object.keys(tiers)){
+      const c=r.plans[k],v=make('td');
+      for(const [field,label,css] of [['baseline','B','base'],['supplement','+','extra'],['observations','O','gap'],['unsupported','U','gap']]){
+        const n=c[field];if(!n)continue;
+        v.append(make('mark',label+(n>1?'×'+n:'')+(field==='baseline'&&r.cache_source&&!c.target?'*':''),css));
+      }
+      if(!v.childNodes.length)v.textContent='—';
+      tr.append(v);
+    }
+    tr.append(make('td',r.module),make('td',r.cache_source||'—'));content.append(tr);
+  }
+  if(!rows.length){const tr=make('tr'),td=make('td','没有匹配的场景，可重置筛选。');td.colSpan=8;tr.append(td);content.append(tr)}
+  $('body').replaceChildren(content);document.querySelector('.scroll').scrollTop=0;
+}
+document.querySelector('.filters').addEventListener('input',render);
+$('reset').onclick=()=>{for(const el of document.querySelectorAll('input,select'))el.value='';render()};
+render();
+</script>
+</html>

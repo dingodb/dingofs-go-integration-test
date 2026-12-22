@@ -46,7 +46,7 @@ func TestRunSequencePreflightsLaterDiskFixtureBeforeAnyBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "run.yaml")
-	raw := fmt.Sprintf("version: 2\nselections:\n  - {config: %s/suites/managed/client/consistency.yaml, environment: %s/environments/40-dingostore.yaml, suite: smoke}\n  - {config: %s/suites/managed/distributed-cache/capacity.yaml, environment: %s/environments/40-dingostore.yaml, suite: privileged-integration}\n", root, root, root, root)
+	raw := fmt.Sprintf("version: 2\nselections:\n  - {config: %s/suites/consistency/namespace.yaml, environment: %s/environments/40-dingofs-DingoStore.yaml, suite: smoke}\n  - {config: %s/suites/cache/capacity.yaml, environment: %s/environments/40-dingofs-DingoStore.yaml, suite: privileged-integration}\n", root, root, root, root)
 	if err = os.WriteFile(path, []byte(raw), 0600); err != nil {
 		t.Fatal(err)
 	}

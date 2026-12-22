@@ -34,8 +34,8 @@ func TestUnifiedAttachedPlans(t *testing.T) {
 		hosts string
 		ids   string
 	}{
-		{"devtest plan --attached --environment configs/environments/16-tikv.yaml --smoke", 6, "node16 node17", "data.fsync_visibility"},
-		{"plan --attached --environment configs/environments/16-tikv.yaml --module consistency --case data.fsync_visibility --case data.append_visibility", 2, "node16 node17", "data.fsync_visibility data.append_visibility"},
+		{"devtest plan --attached --environment configs/environments/16-TiKV.yaml --smoke", 6, "node16 node17", "data.fsync_visibility"},
+		{"plan --attached --environment configs/environments/16-TiKV.yaml --module consistency --case data.fsync_visibility --case data.append_visibility", 2, "node16 node17", "data.fsync_visibility data.append_visibility"},
 		{"devtest plan --mount /m", 2, "local", "fs.smoke data.overwrite"},
 		{"devtest plan --mount /m --worker node40 --smoke", 2, "node40", "fs.smoke"},
 		{"devtest plan --mount /m --module attr --case xattr.lifecycle_matrix --case xattr.large_value_boundary", 2, "local", "xattr.lifecycle_matrix xattr.large_value_boundary"},
@@ -144,7 +144,7 @@ func TestUnifiedAttachedPrivateInventory(t *testing.T) {
 		t.Fatal(err)
 	}
 	attachedWorkspace(t)
-	data, err := os.ReadFile(filepath.Join(root, "examples/dev-selftest-attached.yaml"))
+	data, err := os.ReadFile(filepath.Join(root, "internal/config/testdata/legacy/dev-selftest-attached.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

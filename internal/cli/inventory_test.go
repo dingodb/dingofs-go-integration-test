@@ -53,7 +53,7 @@ func TestInventoryCommands(t *testing.T) {
 }
 
 func TestInventoryDiffAndPlanExposeChangesWithoutCredentials(t *testing.T) {
-	const input = "../../configs/environments/40-dingostore.yaml"
+	const input = "../../configs/environments/40-dingofs-DingoStore.yaml"
 	dir := t.TempDir()
 	secret := filepath.Join(dir, "controller-credential-reference")
 	if err := os.WriteFile(filepath.Join(dir, "sshpass"), []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
@@ -92,7 +92,7 @@ func TestInventoryDiffAndPlanExposeChangesWithoutCredentials(t *testing.T) {
 	if !strings.Contains(diff, "integration.client.hosts[0]") || !strings.Contains(diff, "ssh_password_file") {
 		t.Fatal(diff)
 	}
-	base := []string{"plan", "--config", "../../configs/suites/managed/client/consistency.yaml", "--suite", "smoke", "--environment", path}
+	base := []string{"plan", "--config", "../../configs/suites/consistency/namespace.yaml", "--suite", "smoke", "--environment", path}
 	summary := runInventoryCLI(t, true, append(base, "--summary")...)
 	if !strings.Contains(summary, "client1 → node41") || !strings.Contains(summary, "client2 → node40") || !strings.Contains(summary, "扣除预留后") {
 		t.Fatal(summary)
@@ -109,7 +109,7 @@ func TestInventoryDiffAndPlanExposeChangesWithoutCredentials(t *testing.T) {
 }
 
 func TestInventoryInitCacheDefaultsAndPreview(t *testing.T) {
-	const suite = "../../configs/suites/managed/distributed-cache/member.yaml"
+	const suite = "../../configs/suites/cache/member.yaml"
 	path := filepath.Join(t.TempDir(), "cache.yaml")
 	runInventoryCLI(t, true, "environment", "init", "--id", "lab", "--mode", "cache", "--output", path)
 	b, err := os.ReadFile(path)
@@ -131,12 +131,12 @@ func TestInventoryInitCacheDefaultsAndPreview(t *testing.T) {
 }
 
 func TestInventoryInitDerivesSuiteRequirements(t *testing.T) {
-	const root = "../../configs/suites/managed/"
+	const root = "../../configs/suites/"
 	for _, tt := range []struct{ config, suite, required string }{
-		{"distributed-cache/integration", "smoke", "joint:"},
-		{"distributed-cache/capacity", "privileged-integration", "workers:"},
-		{"cluster-specific/16-tikv", "integration", "joint:"},
-		{"client/consistency", "smoke", "node2"},
+		{"cache/fill-policy", "smoke", "joint:"},
+		{"cache/capacity", "privileged-integration", "workers:"},
+		{"cache/member-lifecycle", "integration", "joint:"},
+		{"consistency/namespace", "smoke", "node2"},
 	} {
 		out := filepath.Join(t.TempDir(), "env.yaml")
 		runInventoryCLI(t, true, "environment", "init", "--id", "demo", "--config", root+tt.config+".yaml", "--suite", tt.suite, "--output", out)
@@ -146,7 +146,7 @@ func TestInventoryInitDerivesSuiteRequirements(t *testing.T) {
 		}
 	}
 	out := filepath.Join(t.TempDir(), "lab.yaml")
-	args := []string{"environment", "init", "--id", "lab", "--config", root + "distributed-cache/member.yaml", "--suite", "integration", "--output", out}
+	args := []string{"environment", "init", "--id", "lab", "--config", root + "cache/member.yaml", "--suite", "integration", "--output", out}
 	for _, extra := range [][]string{{"--cache-ports", "51001"}, {"--cache-ports", "51001,51001,51002"}, {"--cache-ip", "node1"}, {"--cache-work-root", "../unsafe"}, {"--cache-ports", "51001,51002,x"}} {
 		runInventoryCLI(t, false, append(args, extra...)...)
 		if _, err := os.Stat(out); !os.IsNotExist(err) {
@@ -219,7 +219,7 @@ func TestInventoryRunMissingResources(t *testing.T) {
 		run    string
 		expect bool
 	}{{"process-fault", true}, {"cluster40-process-fault", false}} {
-		info := runInventoryCLI(t, true, "environment", "inspect", "--summary", "--environment", "../../configs/environments/40-dingostore.yaml", "--run-file", runs+tc.run+".yaml")
+		info := runInventoryCLI(t, true, "environment", "inspect", "--summary", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml", "--run-file", runs+tc.run+".yaml")
 		if strings.Contains(info, "client.crash") != tc.expect {
 			t.Fatal(info)
 		}
@@ -235,10 +235,17 @@ func TestInventoryRunRejectsConflicts(t *testing.T) {
 			t.Fatal("invalid template published")
 		}
 	}
-	runInventoryCLI(t, false, "environment", "inspect", "--environment", "../../configs/environments/40-dingostore.yaml", "--config", "missing-suite")
+	runInventoryCLI(t, false, "environment", "inspect", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml", "--config", "missing-suite")
 }
 
 func copyStorageCatalog(t *testing.T, src, dst string) {
+	presets, err := filepath.Abs(filepath.Join(filepath.Dir(src), "..", "deployments"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(presets, filepath.Join(filepath.Dir(dst), "..", "deployments")); err != nil {
+		t.Fatal(err)
+	}
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(filepath.Dir(src), "storage.yaml"))
 	if err != nil {

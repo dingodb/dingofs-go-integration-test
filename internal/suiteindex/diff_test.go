@@ -21,7 +21,7 @@ func TestDiffCountsDuplicatesAndOrder(t *testing.T) {
 	}
 	after.tasks = []task{a, a, b}
 	after.schedule = []schedule{{jobs: 2}}
-	after.exclusions = []string{"excluded"}
+	after.exclusions = []exclusion{{detail: "excluded"}}
 	d = compare(before, after)
 	if len(d.Removed)+len(d.Added) != 0 || !d.Reordered || !d.ScheduleChanged || !d.ExclusionsChanged {
 		t.Fatal(d)
@@ -52,7 +52,7 @@ func TestDiffManagedSuiteMoves(t *testing.T) {
 	}
 	original := sample("filesystem", "one")
 	previous := sample("filesystem/semantics", "one")
-	current := sample("filesystem/basic-operations", "one")
+	current := sample("filesystem/file", "one")
 	for _, pair := range [][2]plan{{original, previous}, {original, current}, {previous, current}, {current, previous}} {
 		d := compare(pair[0], pair[1])
 		if len(d.MovedConfigs) != 1 || d.ScheduleChanged || len(d.Added)+len(d.Removed) != 0 {
@@ -74,7 +74,7 @@ func TestReadSavedPlans(t *testing.T) {
 	v3 := regression.Plan{
 		MatrixSHA256: "matrix", Unique: 1, Scenarios: 1, Tasks: 1,
 		Batches: []regression.Batch{{
-			Config: "/old/configs/suites/managed/a.yaml", Suite: "smoke", InitialMounts: 2,
+			Config: "/old/configs/suites/a.yaml", Suite: "smoke", InitialMounts: 2,
 			Tasks: []regression.Task{{TaskRef: runner.TaskRef{Case: "c", Group: "g"}, ScenarioID: "s", Disposition: "required"}},
 		}},
 	}
@@ -88,7 +88,7 @@ func TestReadSavedPlans(t *testing.T) {
 		if err != nil || p.counts.Cases != 1 || p.counts.Tasks != 1 || p.counts.Mounts != 2 || p.counts.Scenarios != 1 {
 			t.Fatal(p, err)
 		}
-		if p.counts.Excluded == nil && p.tasks[0].sources[0].config != "configs/suites/managed/a.yaml" {
+		if p.counts.Excluded == nil && p.tasks[0].sources[0].config != "configs/suites/a.yaml" {
 			t.Fatal("checkout leaked into diff")
 		}
 	}
@@ -102,5 +102,79 @@ func TestReadSavedPlans(t *testing.T) {
 		if _, err := readPlan(raw); err == nil {
 			t.Errorf("accepted invalid plan %s", raw)
 		}
+	}
+}
+
+func TestVisibilityRenamePreservesRealDifferences(t *testing.T) {
+	sample := func(file, name, profile string) plan {
+		s := source{file, name, profile}
+		g := name + "--" + profile
+		return plan{tasks: []task{{id: "data.overwrite_visibility", scenario: "one", group: g, sources: []source{s}}},
+			schedule: []schedule{{selection: s, batch: runner.BatchPlan{GroupID: g}}}}
+	}
+	a := sample(pilotConfig, "core-matrix", "dual")
+	b := sample(visibilityConfig, "cross-client-visibility", "dual")
+	for _, d := range []Diff{compare(a, b), compare(b, a)} {
+		if len(d.MovedConfigs) != 1 || len(d.Added)+len(d.Removed) != 0 || d.ScheduleChanged || d.Reordered {
+			t.Fatal(d)
+		}
+	}
+	c := sample(visibilityConfig, "cross-client-visibility", "other")
+	if d := compare(a, c); len(d.Added) != 1 || len(d.Removed) != 1 || !d.ScheduleChanged {
+		t.Fatal(d)
+	}
+	b.schedule[0].batch.Jobs++
+	if !compare(a, b).ScheduleChanged {
+		t.Fatal("rename hid scheduling change")
+	}
+}
+
+func TestMatrixMovesPreserveScenarioChanges(t *testing.T) {
+	sample := func(file, scenario string) plan {
+		return plan{tasks: []task{{id: "data.overwrite_visibility", scenario: scenario, sources: []source{{configName(file), "cache-pr", "dual.layered-cache"}}}}}
+	}
+	for old, current := range movedCachePlans {
+		a := sample("/old/"+old, "one")
+		b := sample("/new/"+current, "one")
+		for _, d := range []Diff{compare(a, b), compare(b, a)} {
+			if len(d.MovedConfigs) != 1 || len(d.Added)+len(d.Removed) != 0 || d.Reordered || d.ScheduleChanged {
+				t.Fatal(d)
+			}
+		}
+		d := compare(a, sample(current, "two"))
+		if len(d.Added) != 1 || len(d.Removed) != 1 {
+			t.Fatalf("move hid scenario drift: %+v", d)
+		}
+	}
+	a := sample(previousCache+"pr.yaml", "one")
+	b := sample("configs/runs/cache/pr.yaml", "one")
+	if d := compare(a, b); len(d.MovedConfigs) != 0 || len(d.Added) != 1 || len(d.Removed) != 1 {
+		t.Fatalf("merged snapshot and Run: %+v", d)
+	}
+}
+
+func TestDiffClientCacheSplit(t *testing.T) {
+	var before, after plan
+	add := func(p *plan, file, suite string) {
+		s := source{file, suite, "profile"}
+		group := suite + "--profile"
+		p.tasks = append(p.tasks, task{id: "read", scenario: "one", sources: []source{s}, group: group})
+		p.schedule = append(p.schedule, schedule{selection: s, batch: runner.BatchPlan{GroupID: group}})
+		p.exclusions = append(p.exclusions, exclusion{s, "unsupported combination"})
+	}
+	for old, name := range cacheSplit {
+		add(&before, legacyClientCache, old)
+		add(&after, cacheFile(name), name)
+	}
+	for _, d := range []Diff{compare(before, after), compare(after, before)} {
+		if len(d.MovedConfigs) != 3 || len(d.Removed)+len(d.Added) != 0 || d.Reordered || d.ScheduleChanged || d.ExclusionsChanged {
+			t.Fatal(d)
+		}
+	}
+	after.exclusions[0].detail = "different"
+	after.schedule[0].batch.Jobs++
+	after.tasks[0].scenario = "two"
+	if d := compare(before, after); !d.ExclusionsChanged || !d.ScheduleChanged || len(d.Added) != 1 || len(d.Removed) != 1 {
+		t.Fatalf("split hid actual changes: %+v", d)
 	}
 }

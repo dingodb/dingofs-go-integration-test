@@ -15,8 +15,8 @@
 
 | 配置 | 套件 | 同时运行的组数上限 | 每组并发用例上限 |
 | --- | --- | ---: | ---: |
-| [client/cache.yaml](../configs/suites/managed/client/cache.yaml) | `integration` | 2 | 2 |
-| [client/consistency.yaml](../configs/suites/managed/client/consistency.yaml) | `close-to-open`、`metadata-cache` | 2 | 1 |
+| [cache/read-path.yaml](../configs/suites/cache/read-path.yaml) | `cache-read-path` | 2 | 2 |
+| [consistency/close-to-open.yaml](../configs/suites/consistency/close-to-open.yaml) | `close-to-open`、`metadata-cache` | 2 | 1 |
 | 同上 | `cache-smoke`、`cache-consistency`、`metadata-single` | 2 | 2 |
 
 跨组放行的发布可见性和元数据矩阵用例仍在各自会话内单独执行。调度器校验用例版本及契约摘要，限定使用已有文件系统、动态端口和独立客户端的 Managed 组。`close-to-open` 是套件名，若环境契约为严格的 `close-to-open`，仍然全局独占。
@@ -27,7 +27,7 @@
 
 ## 配置
 
-完整示例见[动态客户端环境](../examples/dynamic-client-ports/environment.yaml)和[并发 Suite](../examples/dynamic-client-ports/suite.yaml)。需替换文件系统、地址及程序路径；示例尚未进行集群验收。
+完整示例见[动态客户端环境](../configs/environments/40-dingofs-DingoStore.yaml)和[并发 Suite](../configs/suites/consistency/namespace.yaml)。需替换文件系统、地址及程序路径；示例尚未进行集群验收。
 
 以下是环境中的客户端配置片段：
 
@@ -56,7 +56,7 @@ environment_profiles:
       client2: {profile: baseline}
 suites:
   integration:
-    coverage_rules:
+    matrix:
       - profiles: all
         cases: [data.overwrite_visibility, data.truncate_visibility]
 run:

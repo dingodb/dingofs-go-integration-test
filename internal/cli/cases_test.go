@@ -216,7 +216,7 @@ func TestCasesValidate(t *testing.T) {
 	}
 }
 
-const overwriteDraft = "../../examples/step-preview/overwrite_visibility.yaml"
+const overwriteDraft = "../cases/definitions/data/overwrite_visibility.yaml"
 
 func TestCasesFileMatchesCatalog(t *testing.T) {
 	for _, d := range cases.Definitions() {

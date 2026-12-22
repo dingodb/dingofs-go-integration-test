@@ -1,6 +1,6 @@
 # Managed 客户端动态端口
 
-公共环境在 `managed.port_range` 声明动态端口。以下为 v3 片段，完整示例见 [16 双模式清单](../configs/environments/16-tikv.yaml)。
+公共环境在 `managed.port_range` 声明动态端口。以下为 v3 片段，完整示例见 [16 双模式清单](../configs/environments/16-TiKV.yaml)。
 
 ```yaml
 version: 3
@@ -15,12 +15,12 @@ environment:
 
 同一主机上已有挂载的指标端口和 SSH 端口需要预留。已知的 MDS 与缓存端点也会从候选范围扣除。独立环境校验拒绝没有可用端口的主机，套件校验进一步核算各组在同一主机上的角色数。多个并行组最终以运行时租约为准。
 
-省略 `dummy_server_port` 的 managed 客户端在 Group 执行时获得范围内的端口，不需要为并发组各写一套 alpha/beta。套件仍明确指定角色及 Profile。完整示例位于 `examples/dynamic-client-ports/`，其中两个双客户端组允许并发：
+省略 `dummy_server_port` 的 managed 客户端在 Group 执行时获得范围内的端口，不需要为并发组各写一套 alpha/beta。套件仍明确指定角色及 Profile。参考 [40 环境](../configs/environments/40-dingofs-DingoStore.yaml) 与[双端一致性 Suite](../configs/suites/consistency/namespace.yaml)，先做离线预演。
 
 ```bash
-./bin/dingofs-test-runner validate --config examples/dynamic-client-ports/suite.yaml --environment examples/dynamic-client-ports/environment.yaml
-./bin/dingofs-test-runner plan --config examples/dynamic-client-ports/suite.yaml --environment examples/dynamic-client-ports/environment.yaml --suite integration
-./bin/dingofs-test-runner run --config examples/dynamic-client-ports/suite.yaml --environment examples/dynamic-client-ports/environment.yaml --suite integration
+./bin/dingofs-test-runner validate --config configs/suites/consistency/namespace.yaml --environment configs/environments/40-dingofs-DingoStore.yaml
+./bin/dingofs-test-runner plan --summary --config configs/suites/consistency/namespace.yaml --environment configs/environments/40-dingofs-DingoStore.yaml --suite integration
+./bin/dingofs-test-runner run --config configs/suites/consistency/namespace.yaml --environment configs/environments/40-dingofs-DingoStore.yaml --suite integration
 ```
 
 运行前替换示例资源并核对协调节点。这些命令不是现场验收结果。

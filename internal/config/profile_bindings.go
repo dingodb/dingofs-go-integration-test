@@ -37,7 +37,7 @@ func resolveProfileCacheGroup(name string, p profileDocument, cfg document, used
 			var ok bool
 			group, ok = cfg.CacheGroupBindings[*p.CacheGroupRef]
 			if !ok {
-				return "", fmt.Errorf("profile %q requires cache_group_bindings[%q] in the environment", name, *p.CacheGroupRef)
+				return "", ResourceGap{fmt.Errorf("profile %q requires cache_group_bindings[%q] in the environment", name, *p.CacheGroupRef)}
 			}
 		}
 	}

@@ -8,6 +8,7 @@ must stay in their process group; detached/remote jobs require site-side cleanup
 """
 import argparse
 import fcntl
+import hashlib
 import json
 import math
 import os
@@ -208,6 +209,7 @@ def cancelled(signum, frame):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--inventory', required=True)
+    parser.add_argument('--sha256', help='inventory digest pinned by the runner')
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, cancelled)
     signal.signal(signal.SIGINT, cancelled)
@@ -215,6 +217,8 @@ def main():
         with open(args.inventory, 'rb') as source:
             raw = source.read(LIMIT+1)
         require(len(raw) <= LIMIT, 'inventory exceeds 1 MiB')
+        if args.sha256 is not None:
+            require(hashlib.sha256(raw).hexdigest() == args.sha256, 'inventory changed since planning')
         inv = decode(raw)
         specs = inventory_valid(inv)
         raw = sys.stdin.buffer.read(LIMIT+1)

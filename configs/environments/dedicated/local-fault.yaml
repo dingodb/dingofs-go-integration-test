@@ -1,0 +1,41 @@
+# 职责：为客户端与临时缓存组联合测试提供独立故障环境模板。
+# 配套入口：configs/ci/client-cache-integration.yaml 或 configs/runs/process-fault.yaml。
+# 通用故障 Run 离线索引使用本清单。真实执行需要本机写端和独占的缓存节点。
+# 占位配置：替换路径、文件系统和 MDS；同一真实环境必须与其他任务使用相同 id。
+environment:
+  id: example-dingofs
+  mode: managed
+  driver: dingofs
+  filesystem:
+    mode: existing
+    name: testfs
+    timeout: 60s
+  mds: [127.0.0.1:6700]
+  dingo_binary: /opt/dingofs/dingo
+  clients:
+    settings:
+      binary: /opt/dingofs/dingo-client
+      work_root: /var/tmp/go-auto-joint/client
+      runtime:
+        ports:
+          range: [52001, 52010]
+    instances: {client1: {}, client2: {}}
+  remote_cache:
+    # 崩溃恢复的 remote-shared 组合需要一个已有组。测试只观察该组。
+    # 故障用例只控制下方 lifecycle-tests 中本次创建的临时成员。
+    bindings: {shared: example-shared}
+    borrowed_groups:
+      example-shared:
+        dingo_binary: /opt/dingofs/dingo
+        expected_members: ["127.0.0.1:51021"]
+    isolated_pools:
+      lifecycle-tests:
+        cluster_id: example-dingofs
+        dingo_binary: /opt/dingofs/dingo
+        group_prefix: go-auto-joint
+        nodes:
+          slot1:
+            binary: /opt/dingofs/dingo-cache
+            work_root: /var/tmp/go-auto-joint/cache-slot1
+            listen_ip: 127.0.0.1
+            listen_port: 51020

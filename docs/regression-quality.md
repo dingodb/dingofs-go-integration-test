@@ -76,7 +76,7 @@ python3 tools/analyze_regression_stability.py --runner "$runner" --plan regular-
 
 ```bash
 runner=./bin/dingofs-test-runner
-env40=configs/environments/40-dingostore.yaml
+env40=configs/environments/40-dingofs-DingoStore.yaml
 "$runner" cases audit
 "$runner" plan --summary --strict-coverage --run-file configs/runs/regular.yaml --environment "$env40"
 "$runner" plan --summary --run-file configs/runs/release.yaml --environment "$env40"

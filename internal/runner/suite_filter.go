@@ -10,6 +10,9 @@ import (
 	"dingofs-test/internal/report"
 )
 
+// NoMatchingTasks identifies a valid filter with an empty selection.
+type NoMatchingTasks struct{ error }
+
 func (o Options) hasSuiteFilters() bool {
 	return len(o.BusinessCases) > 0 || o.Tag != "" || o.EnvironmentProfile != "" || len(o.ClientProfiles) != 0
 }
@@ -101,7 +104,7 @@ func filterSuiteTasks(cfg *environment.Config, o Options) error {
 	}
 	cfg.Groups = selected
 	if len(selected) == 0 {
-		return fmt.Errorf("suite %q has no tasks matching case=%q tag=%q environment-profile=%q client-profiles=%v", cfg.SuiteName, o.CaseName, o.Tag, o.EnvironmentProfile, o.ClientProfiles)
+		return NoMatchingTasks{fmt.Errorf("suite %q has no tasks matching case=%q tag=%q environment-profile=%q client-profiles=%v", cfg.SuiteName, o.CaseName, o.Tag, o.EnvironmentProfile, o.ClientProfiles)}
 	}
 	return nil
 }

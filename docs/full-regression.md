@@ -9,7 +9,7 @@
 ```bash
 runner=./bin/dingofs-test-runner
 full=configs/runs/full.yaml
-env40=configs/environments/40-dingostore.yaml
+env40=configs/environments/40-dingofs-DingoStore.yaml
 "$runner" validate --run-file "$full" --environment "$env40"
 "$runner" plan --run-file "$full" --environment "$env40" --summary
 ```
