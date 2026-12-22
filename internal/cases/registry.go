@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 
 	"dingofs-test/internal/cachepath"
@@ -22,6 +23,7 @@ var definitionFiles embed.FS
 
 var registrations = map[string]Registration{
 	"cache.layered_read":                           cacheReadRegistration(layeredRead, "layered-fill-cto"),
+	"cache.joint_remote_capacity_cycle":            jointNormalRegistration("capacity_cycle", cachepath.JointLazyCTO),
 	"cache.joint_remote_node_read":                 jointNormalRegistration("node_read", cachepath.JointLazyCTO),
 	"cache.joint_remote_writeback_pending_restart": withMemberFault(jointNormalRegistration("writeback_pending_restart", cachepath.JointWriteback), "member1"),
 	"cache.joint_remote_writeback_flushed_restart": withMemberFault(jointNormalRegistration("writeback_flushed_restart", cachepath.JointWriteback), "member1"),
@@ -150,10 +152,15 @@ func mustLoadCatalog() []Case {
 }
 
 func LoadCatalog(fsys fs.FS, registered map[string]Registration) ([]Case, error) {
+	return loadCatalog(fsys, registered, false)
+}
+
+func loadCatalog(fsys fs.FS, registered map[string]Registration, faults bool) ([]Case, error) {
 	paths, err := fs.Glob(fsys, "definitions/*/*.yaml")
 	if err != nil {
 		return nil, fmt.Errorf("list case definitions: %w", err)
 	}
+	paths = slices.DeleteFunc(paths, func(path string) bool { return strings.HasPrefix(path, "definitions/fault/") != faults })
 	if len(paths) == 0 {
 		return nil, fmt.Errorf("no case definitions found")
 	}
@@ -168,6 +175,9 @@ func LoadCatalog(fsys fs.FS, registered map[string]Registration) ([]Case, error)
 		definition, err := parseDefinition(fsys, path, data)
 		if err != nil {
 			return nil, err
+		}
+		if (definition.Category == FaultCategory) != faults {
+			return nil, fmt.Errorf("%s: fault cases must use category fault and live in definitions/fault/", path)
 		}
 		if previous, duplicate := seen[definition.ID]; duplicate {
 			return nil, fmt.Errorf("duplicate case id %q in %s and %s", definition.ID, previous, path)
@@ -207,12 +217,18 @@ func CompileDefinition(name string, data []byte) (Case, error) {
 func (c Case) Reusable() bool {
 	_, native := workflows[c.ID]
 	_, member := memberRecipes[c.ID]
-	return c.Definition.Version == 2 && !native && !member
+	return c.Definition.Version == 2 && c.Definition.Category != FaultCategory && !native && !member
 }
 
 func compileCase(definition CaseDefinition, data []byte, registered map[string]Registration) (Case, error) {
 	registration, ok := registered[definition.ID]
-	if definition.Version == 2 {
+	if definition.Category == FaultCategory {
+		// External operations require the dedicated runner's lock and recovery context.
+		registration = pairRegistration(func(context.Context, *CaseContext) error { return fmt.Errorf("external faults require fault run") })
+		if definition.Parameters["source"] == "" && definition.Parameters["plan_file"] != MetadataFaultPlan {
+			registration = sharedRemoteRegistration(registration, "remote-fill")
+		}
+	} else if definition.Version == 2 {
 		if _, native := workflows[definition.ID]; native {
 			if !ok || registration.Handler == nil {
 				return Case{}, fmt.Errorf("case %s missing registered execution requirements", definition.ID)
@@ -263,7 +279,7 @@ func (r Registration) contractDigest(d CaseDefinition, required []string) (strin
 		}{Version: d.Version, ID: d.ID, Parameters: d.Parameters, Execution: r.Execution}
 		for _, step := range d.Steps {
 			revision := operations[step.Operation].revision
-			if _, ok := workflows[d.ID]; ok {
+			if _, ok := workflows[d.ID]; ok || d.Category == FaultCategory {
 				revision = int(r.BehaviorRevision) + 1
 			}
 			if _, ok := memberRecipes[d.ID]; ok || publicationKind(d) != "" || isOverwritePlan(d) {

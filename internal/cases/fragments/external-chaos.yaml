@@ -1,0 +1,40 @@
+steps:
+  - id: precheck
+    operation: 校验故障前基线
+    description: 核对环境和目标，准备两个独立挂载。写端同步 4 MiB 基准文件，读端核对长度和 SHA-256。
+    checks: [{id: baseline, expect: 预检通过，读端基准数据完整。}]
+  - id: inject
+    after: precheck
+    operation: 注入外部故障
+    description: 记录注入意图，调用指定场景，保存执行 ID 并开始续租。
+    checks: [{id: injected, expect: 执行归属本次运行且已激活。}]
+  - id: before
+    after: inject
+    operation: 确认故障生效
+    description: 查询实际故障状态，缩容场景另核对剩余两名在线成员。
+    checks: [{id: active-before, expect: 业务开始前故障处于 active 状态。}]
+  - id: workload
+    after: before
+    operation: 验证故障期间跨端读写
+    description: 同步写入 1 MiB，截断至 256 KiB，再改名。读端逐次校验内容及旧名消失。
+    checks: [{id: cross-client, expect: 各次读取的长度和摘要均正确，改名后仅新名可见。}]
+  - id: after
+    after: workload
+    operation: 复查故障状态
+    description: 再次查询同一执行的实际故障状态。
+    checks: [{id: active-after, expect: 业务完成时故障仍处于 active 状态。}]
+  - id: recover
+    after: after
+    operation: 恢复外部故障
+    description: 停止续租，以原运行和执行 ID 恢复并重新预检。业务失败时也尝试恢复。
+    checks: [{id: recovered, expect: 工具确认恢复且预检通过，使用缓存时三个成员均在线。}]
+  - id: verify
+    after: recover
+    operation: 校验恢复后数据
+    description: 独立读端复读基准文件与改名文件，再核对恢复后的新写入。
+    checks: [{id: persistence, expect: 已同步的数据和新写入均完整。}]
+  - id: cleanup
+    after: verify
+    operation: 清理独立客户端
+    description: 回收本次运行拥有的测试文件和客户端。
+    checks: [{id: released, expect: 两端资源均已安全释放。}]

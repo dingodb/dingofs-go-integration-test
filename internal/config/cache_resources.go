@@ -60,6 +60,7 @@ type cacheDiskDirectoryDocument struct {
 	CapacityBytes int64 `yaml:"capacity_bytes"`
 }
 type cacheDiskLayoutDocument struct {
+	CacheSizeMiB   int                          `yaml:"cache_size_mib"`
 	Directories    []cacheDiskDirectoryDocument `yaml:"directories"`
 	FreeSpaceRatio float64                      `yaml:"free_space_ratio"`
 	Fixture        bool                         `yaml:"fixture"`
@@ -252,6 +253,13 @@ func validateCacheRequests(g groupDocument, d document, pools map[string]cachegr
 		req := cachegroup.Request{Mode: r.Mode, Binding: r.Binding, Pool: r.Pool, Scope: r.Scope, Members: slices.Clone(r.Members), InitialOnline: slices.Clone(r.InitialOnline)}
 		for i, directory := range r.DiskLayout.Directories {
 			req.DiskLayout.Directories = append(req.DiskLayout.Directories, cachegroup.DiskDirectory{Index: i, CapacityBytes: directory.CapacityBytes})
+		}
+		limited := len(g.Cases) == 1 && g.Cases[0] == "cache.joint_remote_capacity_cycle"
+		if r.DiskLayout.CacheSizeMiB != 0 || limited {
+			if !limited || r.DiskLayout.CacheSizeMiB != 2 || r.Mode != "isolated" || r.Scope != "group" || len(r.Members) != 1 || len(g.Clients) != 1 {
+				return nil, fmt.Errorf("capacity cycle requires one owned member, one client and a 2 MiB bounded cache")
+			}
+			req.DiskLayout.CacheSizeMiB = r.DiskLayout.CacheSizeMiB
 		}
 		req.DiskLayout.FreeSpaceRatio, req.DiskLayout.Fixture = r.DiskLayout.FreeSpaceRatio, r.DiskLayout.Fixture
 		result := cachegroup.Resource{Request: req}

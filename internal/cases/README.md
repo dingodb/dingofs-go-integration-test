@@ -4,7 +4,9 @@
 
 [新增普通用例只需两份 YAML](#新增用例的接入约定) · [跨端覆盖写六步与失败示例](../../examples/step-preview/README.md)
 
-**v2 用例按 `steps` 展开后的顺序执行。** `operation` 写业务动作，`actor` 指明执行的客户端。简写的每一步都要填写 `checks`，用固定中文短句列出通过条件。框架分配步骤 ID，并核对这些条件与实际动作的检查是否一致。仓库中的 192 个定义均已采用 v2。普通读写直接组合动作；需要跨步骤保存句柄、基线或故障回调的用例按 YAML 顺序驱动相应的 Go 阶段。每次运行独立保存状态。[用例迁移清单](../../docs/case-migration-inventory.md)。其中并发定位写是一个业务步骤，运行时展开为八个带客户端、块号和偏移的分支。[读写片段](fragments/write-read.yaml) · [并发用例](definitions/data/disjoint_pwrite.yaml)
+[96 条故障用例](definitions/fault/)保留原编号。6 条 Go 用例使用[共享步骤片段](fragments/external-chaos.yaml)。其余 90 条 v2 定义由 `tools/sync_fault_cases.py` 生成，记录原 YAML 相对路径和摘要、展开的步骤、检查点、环境契约及故障配置。用 `cases list --category fault` 查询，使用 `cases show TC-FAULT-EXTERNAL-CHAOS-001` 展开步骤。普通 Suite 和回归选测只读取常规目录，外部故障使用[独立 Suite](../../configs/specials/fault/suite.yaml)，由 [fault run](../../docs/fault-testing.md) 单独授权执行，检查结果写入 `fault.json` 和批次 HTML 报告。
+
+**v2 用例按 `steps` 展开后的顺序执行。** `operation` 写业务动作，`actor` 指明执行的客户端。简写的每一步都要填写 `checks`，用固定中文短句列出通过条件。框架分配步骤 ID，并核对这些条件与实际动作的检查是否一致。新用例采用 v2。普通读写直接组合动作；需要跨步骤保存句柄、基线或故障回调的用例按 YAML 顺序驱动相应的 Go 阶段。每次运行独立保存状态。[用例迁移清单](../../docs/case-migration-inventory.md)。其中并发定位写是一个业务步骤，运行时展开为八个带客户端、块号和偏移的分支。[读写片段](fragments/write-read.yaml) · [并发用例](definitions/data/disjoint_pwrite.yaml)
 
 两个动作失败后需要排查不同原因时，分别给它们一个步骤 ID。比如覆盖写后重新打开的用例把“打开路径”和“校验新版”分开。路径不存在时，报告在 `reopen-after-window` 记录打开失败，`verify-v2` 显示 `NOT_RUN`。打开成功但读到旧内容时，可以在 `verify-v2` 查看 `reopen-content` 的首个差异。不同 Suite 或 Profile 选取同一个 Case 时，报告沿用这些步骤 ID。[覆盖写后重新打开的用例 YAML](definitions/data/overwrite_reopen_visibility.yaml)
 
@@ -22,7 +24,7 @@
 
 没有可调参数的用例省略 `parameters`；`cases show` 会显示“无可调参数”。
 
-仓库中的用例 YAML 省略 `tags`、`cache_layers` 和 `limitations`。目录和 CLI 通过用例 ID 保留既有查询标签。测试结论的适用边界可在用例说明中写明。
+普通用例 YAML 省略 `tags`、`cache_layers` 和 `limitations`。目录和 CLI 通过用例 ID 保留既有查询标签。测试结论的适用边界可在用例说明中写明。
 
 在[四种写入模式的跨端读回用例](definitions/io/random_sequential_pattern_matrix.yaml)中，作者只配置文件大小。写入模式固定为顺序、逆序、随机和重叠。报告按读端和模式展示实际读回的字节数、SHA-256 及其期望值。例如 `client2/overlap` 失败时，可以直接区分短读与等长内容损坏。原有的 `--tag multi-client`、`io`、`random`、`integrity` 查询仍可找到此用例。
 

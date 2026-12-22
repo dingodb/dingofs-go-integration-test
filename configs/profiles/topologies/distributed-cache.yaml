@@ -9,6 +9,18 @@ environment_profiles:
   single.isolated-remote.fill-on-read:
     clients:
       client1: {profile: remote-fill-on-read}
+  single.isolated-remote.capacity-2mib:
+    clients:
+      client1: {profile: remote-fill-on-read}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          scope: group
+          pool: lifecycle-tests
+          members: [member1]
+          initial_online: [member1]
+          disk_layout: {cache_size_mib: 2}
   single.isolated-remote.writeback:
     clients:
       client1: {profile: remote-writeback}

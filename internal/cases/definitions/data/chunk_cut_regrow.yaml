@@ -1,0 +1,31 @@
+version: 2
+id: data.chunk_cut_regrow
+features:
+- chunk-boundary
+- truncate
+- sparse-file
+name: 预热跨 64 MiB 数据后截短再扩展
+description: A 跨 64 MiB 写入非零标记，B、C 预读。A 截至边界前 1 字节再扩回原长。三端全文件摘要、保护字节、长度和 EOF 正确，保留标记前 512 字节，其余 1026 字节补零。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 1 份 8192 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 跨 64 MiB 写入非零标记，B、C 预读。A 截至边界前 1 字节再扩回原长。
+  checks:
+  - id: mutation
+    expect: 两端预读到完整标记，两次截断及 stat 均正确。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。三端全文件摘要、保护字节、长度和 EOF 正确，保留标记前 512 字节，其余 1026 字节补零。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

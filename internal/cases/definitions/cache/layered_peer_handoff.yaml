@@ -50,12 +50,12 @@ steps:
     expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
 - id: a-after-warm
   operation: a-after-warm
-  description: A 从本地缓存复读同一版本。
+  description: A 复读局部写入后的完整版本，核验本地与远端读取量。
   checks:
   - id: a-after-warm/content
     expect: 读取长度和每个字节均符合当前文件的预期版本。
   - id: a-after-warm/path
-    expect: 本地读取量覆盖载荷，无远端读取或对象回源。
+    expect: 本地读取至少 4096 字节，允许剩余字节从共享组命中，总读取量覆盖载荷，无未命中或客户端对象回源。
 - id: a-rewrite
   operation: a-rewrite
   description: A 等长覆盖并等待发布。

@@ -70,9 +70,9 @@ M14 运行时间包含助手准备与回收等步骤外开销。对照 12 月 19
 ./devtest run --target 40-dingostore --managed --case metadata.cross_client_manifest_10k --case data.writer_return --keep-report
 ```
 
-### D21 独立实验
+### D21 产品边界与同机独立实验
 
-跨端 O_APPEND 原子性仍需确认目标版本的产品约定。实验仅通过本地校验和竞态检测，未进入开发自测或发布必测。使用同一主机上同一文件系统的三个独立 DingoFS 挂载，前两端每轮各用一次 write 追加一条 64 字节记录，共 64 轮。第三端在关闭后等待 10 秒检查记录总量、内容和各写端内部顺序。未观察到写调用时间区间重叠时标记跳过。调用重叠不能证明服务端同时处理。
+当前不支持两个客户端跨机器并发 O_APPEND 追加同一个文件。该场景从正常补测清单移除。同机三挂载实验不验证跨机器语义。实验仅通过本地校验和竞态检测，未进入开发自测或发布必测。使用同一主机上同一文件系统的三个独立 DingoFS 挂载，前两端每轮各用一次 write 追加一条 64 字节记录，共 64 轮。第三端在关闭后等待 10 秒检查记录总量、内容和各写端内部顺序。未观察到写调用时间区间重叠时标记跳过。调用重叠不能证明服务端同时处理。
 
 ```bash
 DINGOFS_APPEND_A=/mnt/a DINGOFS_APPEND_B=/mnt/b DINGOFS_APPEND_C=/mnt/c \
@@ -120,7 +120,7 @@ DINGOFS_APPEND_A=/mnt/a DINGOFS_APPEND_B=/mnt/b DINGOFS_APPEND_C=/mnt/c \
 [设计清单](scenarios.csv)的 88 组中 80 组已有实现，47 个 P0 组均有实现。第三批扩大了已有组的边界验证，未增加设计组数量。剩余 8 组分开跟踪。
 
 - F12、F13、F14 需要配额控制、回收条目精确恢复和预热完成证据。
-- F21、D21 需确认跨挂载锁和原子追加约定。M26 需要独立身份、测试组和可控 umask。
+- F21 需确认跨挂载锁约定。D21 跨机器并发追加不支持。M26 需要独立身份、测试组和可控 umask。
 - D24 保持观察，D30 列入独立异常专项。两者均未进入本轮普通挂载测试。
 
 ## 第四批创建权限与跨端身份映射
@@ -360,3 +360,62 @@ F16 · [cache.remote_group_isolation](../../internal/cases/definitions/cache/rem
 - 缓存批次 138.34 秒，用例本身 22.44 秒。其余时间包括资源准备、回收和调度。当前验证方向为共享组写填充到独占组读，未验证反向、跨组淘汰和容量隔离。
 
 十一批通过记录按场景 ID、定义摘要和契约摘要复核，累计 36 条用例、57 个唯一场景、353 项运行时检查。当前开发入口可选 198 条用例、329 条路由，日常 75 项、冒烟 14 项。本次仅执行新增场景。
+
+## 第十二批 · 七个核心方向的正常链路
+
+本批从已有断言中找缺口，给混合挂载和缓存容量增加专项，沿用同一个文件系统。未扩大跨缓存组矩阵、日常和冒烟范围。
+
+| 方向 | 既有验证 | 本批新增断言 |
+|---|---|---|
+| 多客户端一致性 | D14 同模式双写交接 | [data.mixed_tail_handoff](../../internal/cases/definitions/data/mixed_tail_handoff.yaml) 由无缓存端扩尾，再由写回端跨原 EOF 局部改写，三端均须保留两侧新数据 |
+| 写回生命周期 | D07 同步后保持打开 | [data.sync_rename_close](../../internal/cases/definitions/data/sync_rename_close.yaml) 在 fsync 后、close 前由 B 读取并记录 inode，关闭改名后三端核对身份和字节。观察关闭后的行为，未单独跟踪 FUSE flush 回调 |
+| 多级缓存 | F19 同一写端连续发布 | [cache.layered_peer_handoff](../../internal/cases/definitions/cache/layered_peer_handoff.yaml) 双端交换读写角色，核对三代远端读和复读的本地与远端字节 |
+| 大文件 | D04 单一边界覆盖及截短 | [data.sparse_double_seam](../../internal/cases/definitions/data/sparse_double_seam.yaml) 在 64 MiB、4 MiB 前 255 字节逆序写入 513 字节，三端校验完整 SHA-256、空洞补零、边界保护字节及 EOF。偏移固定，未自动探测集群块大小 |
+| 元数据缓存 | M01 创建与改名发布 | [data.negative_alias_publish](../../internal/cases/definitions/data/negative_alias_publish.yaml) 先查别名不存在并预热原名、目录和权限，再建立硬链接并经别名将权限从 0664 改为 0644，核对目录集合、inode、链接数和两名权限 |
+| 分布式缓存 | S03 多目录配置、F18 冷热读 | [cache.joint_remote_capacity_cycle](../../internal/cases/definitions/cache/joint_remote_capacity_cycle.yaml) 验证独占节点实际容量、逐个入缓存、受限占用和淘汰后的回源及再命中 |
+| 文件系统语义 | M16 硬链接和同名重建 | [data.held_alias_rename](../../internal/cases/definitions/data/held_alias_rename.yaml) 持有 FD，删除原名并改名剩余别名，再经原 FD 跨页写，关闭后仅新路径保留原 inode 和更新 |
+
+### 复跑新增项
+
+```bash
+./devtest run --target 40-dingostore --managed --keep-report \
+  --case data.mixed_tail_handoff --case data.sync_rename_close \
+  --case data.sparse_double_seam --case data.negative_alias_publish \
+  --case data.held_alias_rename
+./devtest run --target 40-dingostore --managed --keep-report \
+  --case cache.layered_peer_handoff --case cache.joint_remote_capacity_cycle
+```
+
+### 40 环境证据
+
+[首轮报告](http://10.220.32.16:8890/view/executions/6e7a19158bd89a25a6f5722b956fc5f6)中三端混合挂载 5 项全部通过，A 本地全后缀写回、B 无缓存、C 本地读加共享远端。五项依次为 42.8、34.9、48.6、38.3、25.1 秒。首轮另有一条双端分层用例首次复读失败，磁盘异步填充尚未完成。改为仅轮询计数，实际复读仍只执行一次。
+
+[第二轮报告](http://10.220.32.16:8890/view/executions/03dc29eddf6154fffeec67a83a8338d9)中等待局部覆盖后的整文件填充超时。核查两个客户端的退出记录、进程与挂载后按运行 ID 恢复环境。局部覆盖只有 4096 字节，因此复读要求本地读取至少 4096 字节，剩余允许共享组命中，合计覆盖载荷。客户端计数只能验证字节总量，无法把某个计数归属到具体偏移。内容另做逐字节比对。
+
+[缓存专项复测](http://10.220.32.16:8890/view/executions/4aedea1f673047c1be4320ccb4d0f8bb)中分层交接通过。三代首读均为远端 64 KiB。初版和整文件重写后的复读均为本地 64 KiB，局部写后的复读为本地 4 KiB 加共享组 60 KiB。六次读取均未发生客户端对象 GET。
+
+同一轮的容量初测使用 512 KiB 文件，第二次读取仍有节点回源。与节点报告的 `main-1c98d6ee1` 对应的代码在 `src/cache/local/disk_cache_manager.h` 设置 32 个分片，`disk_cache_manager.cc` 按分片执行容量清理。2 MiB 对应的分片预算只有 64 KiB，因此将单文件缩小到 32 KiB，保留超过总容量的压力要求。
+
+[容量专项复测](http://10.220.32.16:8890/view/executions/b3dc9852f01366efec43079c99ea46a1)使用 72 个 32 KiB 的不同文件。运行时容量为 2,097,152 字节。冷读和紧接着的热读逐个验证，累计读入 2.25 MiB 后，独占成员的使用量为 1,605,632 字节。再次探测之前已热的文件，观察到未命中回源，再读命中且无回源。该结论适用于当前配置，未推断特定淘汰算法、顺序或瞬时容量峰值。未改变共享组的配置或数据清理策略。
+
+最终 146 个节点读取窗口全部通过。最后一次回源为 1 次 GET、32,768 字节，随后 1 次命中、0 次 GET。容量专项墙钟用时 4 分 05.848 秒，用例执行 112.55 秒，临时组释放成功。该用例进入发布必测，未加入默认开发抽样。
+
+按当前矩阵的场景 ID、定义摘要和契约摘要核对各轮通过记录，本批 7 条用例、7 个场景、50 项运行时检查通过，对应 6 次挂载均已释放。含失败和评估超时的尝试保留在原始报告中。十二批累计 43 条用例、64 个场景、403 项运行时检查。开发入口可选 205 条用例、336 条路由。本次未做全量回归。
+
+## 第十三批 · 单写端追加、同步替换和跨 Chunk 截短
+
+三项共用 `triple.writeback-plain-layered`。node40 的 A 使用本地写回，是唯一写端。node41 的 B 无数据缓存，node42 的 C 使用分层缓存。只按发布窗口后的读取结果判定，不推断缓存命中率或故障后持久性。
+
+| 设计与用例 | 操作和判据 |
+|---|---|
+| D02 [data.alias_append_after_cut](../../internal/cases/definitions/data/alias_append_after_cut.yaml) | 截至 4095 字节后仅 A 经别名、原名、别名依次打开、追加、关闭。EOF 应依次为 4098、8195、8452。三端重开两条路径，核对内容、原 inode 和 2 个链接。跨机器并发追加 D21 排除在外。 |
+| D07 [data.fdatasync_replace](../../internal/cases/definitions/data/fdatasync_replace.yaml) | A 写临时文件并 fdatasync，保持打开时 B 核对新旧文件。A 关闭后改名覆盖，三端确认临时名消失，目标指向新 inode 且只保留新内容。 |
+| D04 [data.chunk_cut_regrow](../../internal/cases/definitions/data/chunk_cut_regrow.yaml) | B、C 预读跨 64 MiB 边界的非零标记。A 截至边界前 1 字节再扩回原长。三端核验前 512 字节保留、后 1026 字节补零、全文件摘要、大小和 EOF。 |
+
+```bash
+./devtest run --target 40-dingostore --managed --keep-report \
+  --case data.alias_append_after_cut --case data.fdatasync_replace \
+  --case data.chunk_cut_regrow
+```
+
+[40 环境专项报告](http://10.220.32.16:8890/view/executions/e2f1d5c64e12d90a571880b779e15d49)记录本批 3 项全部通过，12 项检查通过，总耗时 2 分 26.683 秒。各用例按上表顺序耗时 25.16、35.11、40.15 秒。3 个客户端均已释放，环境锁已归还。十三批累计核对 46 条用例、67 个场景和 415 项运行时检查，逐项核对了当前矩阵中的场景 ID、定义摘要和契约摘要。仅统计专项通过记录。

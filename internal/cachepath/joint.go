@@ -16,11 +16,12 @@ const (
 type JointPhase string
 
 const (
-	JointWrite      JointPhase = "write"
-	JointOriginRead JointPhase = "origin-read"
-	JointLocalRead  JointPhase = "local-read"
-	JointRead       JointPhase = "read"
-	JointHitRead    JointPhase = "hit-read"
+	JointWrite       JointPhase = "write"
+	JointOriginRead  JointPhase = "origin-read"
+	JointPatchedRead JointPhase = "patched-read"
+	JointLocalRead   JointPhase = "local-read"
+	JointRead        JointPhase = "read"
+	JointHitRead     JointPhase = "hit-read"
 )
 
 type JointSnapshot struct {
@@ -94,6 +95,9 @@ func EvaluateJointPhase(mode JointMode, phase JointPhase, before, after JointSna
 		}
 	case JointOriginRead:
 		valid = (mode == JointLocalCTO || mode == JointLocalWriteback) && o.GetBytes > 0 && r.LocalBytes == 0 && r.RemoteBytes == 0
+	case JointPatchedRead:
+		// The new 4 KiB extent is cacheable independently of the old suffix.
+		valid = mode == JointLayeredCTO && r.LocalBytes >= 4096 && r.Misses == 0 && (r.RemoteBytes == 0 || r.Hits > 0) && o.GetBytes == 0
 	case JointLocalRead:
 		valid = (mode == JointLayeredCTO || mode == JointLocalCTO || mode == JointLocalWriteback) && r.LocalBytes > 0 && r.RemoteBytes == 0 && o.GetBytes == 0
 	case JointRead, JointHitRead:

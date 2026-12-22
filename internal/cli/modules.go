@@ -28,7 +28,7 @@ const moduleUsage = `       dingofs-test-runner features [list|validate] [--form
        Repeat --case to select exact IDs within the requested modules or domains. --smoke stays complete.
        Relative binaries are local builds. Absolute paths are on nodes. Use local:/PATH for local absolute paths.
        Domains: filesystem, data, cache, management, application. Repeat --domain or --module for a union.
-       --special fault|performance|stability are reserved and cannot execute.
+       Use fault list|plan|run for external faults. Ordinary runs do not accept --special.
 `
 
 func modulesMain(args []string, out, log io.Writer) int {

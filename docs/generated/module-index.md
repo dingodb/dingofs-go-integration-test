@@ -2,7 +2,7 @@
 
 由 `tools/check_dev_modules.py --write` 生成。[交互查询](module-index.html) · [执行权限与资源](suite-index.md) · [模块配置](../../configs/modules.yaml)
 
-共 15 个模块、232 个用例。40 环境 Full 包含 372 个唯一场景。下表按正式 Suite 展开 571 个实例，包含 16 环境及重复入口。默认列仅标记模块日常抽样的实际入口。
+共 15 个模块、236 个用例。40 环境 Full 包含 376 个唯一场景。下表按正式 Suite 展开 575 个实例，包含 16 环境及重复入口。默认列仅标记模块日常抽样的实际入口。
 
 | 功能域 | 模块 | 标识 | 用例 | 默认场景 | Full 必测 / 观察 / 受阻 |
 |---|---|---|---:|---:|---|
@@ -10,13 +10,13 @@
 | 文件系统接口与元数据 | [文件与目录操作](#namespace) | `namespace` | 41 | 19 | 52 / 0 / 0 |
 | 文件系统接口与元数据 | [属性、权限与扩展属性](#attr) | `attr` | 20 | 4 | 20 / 0 / 0 |
 | 文件系统接口与元数据 | [元数据一致性与缓存可见性](#meta-cache) | `meta-cache` | 22 | 7 | 51 / 0 / 0 |
-| 数据读写与一致性 | [基础与边界读写](#io) | `io` | 20 | 3 | 53 / 0 / 0 |
-| 数据读写与一致性 | [多端数据一致性](#consistency) | `consistency` | 41 | 7 | 91 / 0 / 0 |
+| 数据读写与一致性 | [基础与边界读写](#io) | `io` | 21 | 3 | 54 / 0 / 0 |
+| 数据读写与一致性 | [多端数据一致性](#consistency) | `consistency` | 43 | 7 | 93 / 0 / 0 |
 | 数据读写与一致性 | [写回、持久化与客户端恢复](#recovery) | `recovery` | 12 | 2 | 15 / 8 / 0 |
 | 缓存系统 | [客户端本地缓存](#client-cache) | `client-cache` | 8 | 3 | 8 / 0 / 0 |
 | 缓存系统 | [分布式与分层缓存](#distributed-cache) | `distributed-cache` | 33 | 6 | 39 / 0 / 0 |
 | 缓存系统 | [缓存节点与成员管理](#cache-member) | `cache-member` | 10 | 0 | 10 / 0 / 0 |
-| 缓存系统 | [缓存容量与磁盘](#cache-capacity) | `cache-capacity` | 6 | 0 | 6 / 0 / 0 |
+| 缓存系统 | [缓存容量与磁盘](#cache-capacity) | `cache-capacity` | 7 | 0 | 7 / 0 / 0 |
 | 文件系统管理 | [配额与目录统计](#quota-stat) | `quota-stat` | 8 | 0 | 3 / 0 / 5 |
 | 文件系统管理 | [回收站](#trash) | `trash` | 1 | 0 | 0 / 0 / 1 |
 | 文件系统管理 | [预热](#warmup) | `warmup` | 1 | 0 | 0 / 0 / 1 |
@@ -265,6 +265,7 @@
 | 用例与定义 | Suite 入口 | Profile | 默认 | Full | Run |
 |---|---|---|---|---|---|
 | [`data.chunk_boundary_partial_overwrite`](../../internal/cases/definitions/data/chunk_boundary_partial_overwrite.yaml) 64 MiB chunk 边界局部覆盖与截断 | [managed/client/consistency.yaml#integration](../../configs/suites/managed/client/consistency.yaml) | `dual.no-cache.stage-on` | 是 | 必测 | full, regular, release |
+| [`data.chunk_cut_regrow`](../../internal/cases/definitions/data/chunk_cut_regrow.yaml) 预热跨 64 MiB 数据后截短再扩展 | [managed/client/consistency.yaml#data-transitions](../../configs/suites/managed/client/consistency.yaml) | `triple.writeback-plain-layered` | — | 必测 | full, release |
 | [`data.disjoint_pwrite`](../../internal/cases/definitions/data/disjoint_pwrite.yaml) 双客户端不重叠定位写 | [attached/filesystem.yaml#integration](../../configs/suites/attached/filesystem.yaml) | `cross-client` | — | — | 16-tikv-regression |
 | [`data.disjoint_pwrite`](../../internal/cases/definitions/data/disjoint_pwrite.yaml) 双客户端不重叠定位写 | [managed/client/consistency.yaml#cache-consistency](../../configs/suites/managed/client/consistency.yaml) | `dual.local-read.stage-off` | — | 必测 | cache-consistency, full, release |
 | [`data.disjoint_pwrite`](../../internal/cases/definitions/data/disjoint_pwrite.yaml) 双客户端不重叠定位写 | [managed/client/consistency.yaml#cache-consistency](../../configs/suites/managed/client/consistency.yaml) | `dual.shared-remote.fill-on-write` | — | 必测 | cache-consistency, full, release |
@@ -343,6 +344,7 @@
 |---|---|---|---|---|---|
 | [`cache.remote_peer_handoff`](../../internal/cases/definitions/cache/remote_peer_handoff.yaml) 双端交替写与对端远端缓存刷新 | [managed/client/cache.yaml#cache-refresh](../../configs/suites/managed/client/cache.yaml) | `dual.shared-remote.fill-on-write` | — | 必测 | full, release |
 | [`cache.remote_peer_handoff`](../../internal/cases/definitions/cache/remote_peer_handoff.yaml) 双端交替写与对端远端缓存刷新 | [managed/distributed-cache/integration.yaml#peer-cache](../../configs/suites/managed/distributed-cache/integration.yaml) | `dual.isolated-remote.fill-on-write` | — | 必测 | full, release |
+| [`data.alias_append_after_cut`](../../internal/cases/definitions/data/alias_append_after_cut.yaml) 单写端截短后经硬链接交替追加 | [managed/client/consistency.yaml#data-transitions](../../configs/suites/managed/client/consistency.yaml) | `triple.writeback-plain-layered` | — | 必测 | full, release |
 | [`data.append_visibility`](../../internal/cases/definitions/data/append_visibility.yaml) 跨客户端追加写入可见性 | [attached/filesystem.yaml#integration](../../configs/suites/attached/filesystem.yaml) | `cross-client` | — | — | 16-tikv-regression |
 | [`data.append_visibility`](../../internal/cases/definitions/data/append_visibility.yaml) 跨客户端追加写入可见性 | [managed/client/consistency.yaml#integration](../../configs/suites/managed/client/consistency.yaml) | `dual.no-cache.stage-on` | — | 必测 | full, regular, release |
 | [`data.append_visibility`](../../internal/cases/definitions/data/append_visibility.yaml) 跨客户端追加写入可见性 | [managed/client/same-host.yaml#full](../../configs/suites/managed/client/same-host.yaml) | `dual.no-cache.stage-off` | — | — | — |
@@ -392,6 +394,7 @@
 | [`data.close_to_open_visibility`](../../internal/cases/definitions/data/close_to_open_visibility.yaml) fsync 并关闭文件后的跨客户端可见性 | [managed/client/same-host.yaml#standard](../../configs/suites/managed/client/same-host.yaml) | `dual.no-cache.stage-off` | — | — | — |
 | [`data.empty_peer_rewrite`](../../internal/cases/definitions/data/empty_peer_rewrite.yaml) 清零后由预读端短写发布 | [managed/client/consistency.yaml#data-transitions](../../configs/suites/managed/client/consistency.yaml) | `triple.no-cache.stage-off` | — | 必测 | full, release |
 | [`data.empty_peer_rewrite`](../../internal/cases/definitions/data/empty_peer_rewrite.yaml) 清零后由预读端短写发布 | [managed/client/consistency.yaml#data-transitions](../../configs/suites/managed/client/consistency.yaml) | `triple.local-writeback.all-suffixes` | — | 必测 | full, release |
+| [`data.fdatasync_replace`](../../internal/cases/definitions/data/fdatasync_replace.yaml) fdatasync 保持打开后关闭并替换已预读目标 | [managed/client/consistency.yaml#data-transitions](../../configs/suites/managed/client/consistency.yaml) | `triple.writeback-plain-layered` | — | 必测 | full, release |
 | [`data.fsync_two_readers`](../../internal/cases/definitions/data/fsync_two_readers.yaml) 同步未关闭时两端反复重开 | [managed/client/consistency.yaml#data-transitions](../../configs/suites/managed/client/consistency.yaml) | `triple.no-cache.stage-off` | 是 | 必测 | full, release |
 | [`data.fsync_visibility`](../../internal/cases/definitions/data/fsync_visibility.yaml) fsync 后跨客户端可见性 | [attached/filesystem.yaml#integration](../../configs/suites/attached/filesystem.yaml) | `cross-client` | — | — | 16-tikv-regression |
 | [`data.fsync_visibility`](../../internal/cases/definitions/data/fsync_visibility.yaml) fsync 后跨客户端可见性 | [attached/filesystem.yaml#quick](../../configs/suites/attached/filesystem.yaml) | `dual-client` | — | — | — |
@@ -667,6 +670,7 @@
 
 | 用例与定义 | Suite 入口 | Profile | 默认 | Full | Run |
 |---|---|---|---|---|---|
+| [`cache.joint_remote_capacity_cycle`](../../internal/cases/definitions/cache/joint_remote_capacity_cycle.yaml) 独占缓存容量压力下的淘汰与再填充 | [managed/distributed-cache/integration.yaml#bounded-capacity](../../configs/suites/managed/distributed-cache/integration.yaml) | `single.isolated-remote.capacity-2mib` | — | 必测 | full, release |
 | [`cache_node.capacity_ratio_configuration`](../../internal/cases/definitions/cache_node/capacity_ratio_configuration.yaml) 缓存容量比例配置 | [managed/distributed-cache/capacity.yaml#integration](../../configs/suites/managed/distributed-cache/capacity.yaml) | `capacity` | — | 必测 | full, release |
 | [`cache_node.free_space_threshold_10pct`](../../internal/cases/definitions/cache_node/free_space_threshold_10pct.yaml) 缓存磁盘 10% 空闲水位 | [managed/distributed-cache/capacity.yaml#privileged-integration](../../configs/suites/managed/distributed-cache/capacity.yaml) | `threshold-10pct` | — | 必测 | cluster40-capacity, full, release |
 | [`cache_node.free_space_threshold_5pct`](../../internal/cases/definitions/cache_node/free_space_threshold_5pct.yaml) 缓存磁盘 5% 空闲水位 | [managed/distributed-cache/capacity.yaml#privileged-integration](../../configs/suites/managed/distributed-cache/capacity.yaml) | `threshold-5pct` | — | 必测 | cluster40-capacity, full, release |

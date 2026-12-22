@@ -15,7 +15,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-const casesUsage = `       dingofs-test-runner cases list|audit
+const casesUsage = `       dingofs-test-runner cases list [--category fault] | cases audit
        dingofs-test-runner cases validate [--file PATH]
        dingofs-test-runner cases show ID [--format text|yaml|json]
        dingofs-test-runner cases show --file PATH [--format text|yaml|json]
@@ -80,16 +80,18 @@ func casesList(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
-	definitions := cases.Definitions()
-	filtered := definitions[:0]
-	for _, definition := range definitions {
+	catalog := append(cases.Catalog(), cases.FaultCatalog()...)
+	sort.Slice(catalog, func(i, j int) bool { return catalog[i].ID < catalog[j].ID })
+	filtered := catalog[:0]
+	for _, item := range catalog {
+		definition := item.Definition
 		if len(ids) > 0 && !hasValue(ids, definition.ID) {
 			continue
 		}
 		if tag != "" && !hasValue(cases.QueryTags(definition), tag) || category != "" && definition.Category != category || level != "" && definition.RunLevel != level {
 			continue
 		}
-		filtered = append(filtered, definition)
+		filtered = append(filtered, item)
 	}
 	if len(business.features) > 0 && format == "table" {
 		c, err := testscope.Load()
@@ -98,7 +100,8 @@ func casesList(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		fmt.Fprintln(stdout, "ID  MODULE  常规/全量场景  FEATURES  NAME")
-		for _, d := range filtered {
+		for _, item := range filtered {
+			d := item.Definition
 			_, module := testscope.Ownership(d.ID)
 			n := countsForCase(c, d.ID)
 			fmt.Fprintf(stdout, "%s  %s  %d/%d  %s  %s\n", d.ID, module, n.ordinary, n.total, strings.Join(d.Features, ","), d.Name)
@@ -110,7 +113,8 @@ func casesList(args []string, stdout, stderr io.Writer) int {
 
 func caseDefinitionCommand(action string, args []string, stdout, stderr io.Writer) int {
 	if action == "validate" && len(args) == 0 {
-		fmt.Fprintf(stdout, "%d case definitions valid\n", len(cases.Definitions()))
+		ordinary, faults := len(cases.Definitions()), len(cases.FaultCatalog())
+		fmt.Fprintf(stdout, "%d case definitions valid (%d ordinary, %d faults)\n", ordinary+faults, ordinary, faults)
 		return 0
 	}
 	if duplicateOption(args, "file", "format") {
@@ -193,19 +197,32 @@ func loadCaseDefinition(id, path string) (cases.Case, error) {
 	if c, ok := cases.Lookup(id); ok {
 		return c, nil
 	}
+	for _, c := range cases.FaultCatalog() {
+		if c.ID == id {
+			return c, nil
+		}
+	}
 	if nearest := nearestCase(id); nearest != "" {
 		return cases.Case{}, fmt.Errorf("unknown case %q; did you mean %q?", id, nearest)
 	}
 	return cases.Case{}, fmt.Errorf("unknown case %q", id)
 }
 
-func encodeDefinitions(w io.Writer, format string, definitions []cases.CaseDefinition) int {
+func encodeDefinitions(w io.Writer, format string, catalog []cases.Case) int {
 	switch format {
 	case "json":
-		if err := json.NewEncoder(w).Encode(definitionViews(definitions)); err != nil {
+		views := make([]caseDefinitionView, len(catalog))
+		for i, c := range catalog {
+			views[i] = definitionView(c.Definition, c.Execution)
+		}
+		if err := json.NewEncoder(w).Encode(views); err != nil {
 			return 2
 		}
 	case "yaml":
+		definitions := make([]cases.CaseDefinition, len(catalog))
+		for i, c := range catalog {
+			definitions[i] = c.Definition
+		}
 		data, err := yaml.Marshal(definitions)
 		if err != nil {
 			return 2
@@ -213,8 +230,8 @@ func encodeDefinitions(w io.Writer, format string, definitions []cases.CaseDefin
 		fmt.Fprint(w, string(data))
 	default:
 		fmt.Fprintln(w, "ID  NAME  CATEGORY  RUN LEVEL  ROLES")
-		for _, definition := range definitions {
-			execution, _ := cases.ExecutionFor(definition.ID)
+		for _, c := range catalog {
+			definition, execution := c.Definition, c.Execution
 			roles := execution.RequiredRoles()
 			if execution.Clients.Mode == cases.WriterReaders {
 				roles = append(roles, fmt.Sprintf("all configured readers (minimum %d)", execution.Clients.MinReaders))
@@ -414,12 +431,4 @@ type caseDefinitionView struct {
 func definitionView(d cases.CaseDefinition, e cases.ExecutionRequirements) caseDefinitionView {
 	d.Tags = cases.QueryTags(d)
 	return caseDefinitionView{d, e}
-}
-func definitionViews(ds []cases.CaseDefinition) []caseDefinitionView {
-	out := make([]caseDefinitionView, len(ds))
-	for i, d := range ds {
-		e, _ := cases.ExecutionFor(d.ID)
-		out[i] = definitionView(d, e)
-	}
-	return out
 }

@@ -60,7 +60,7 @@ func waitRefreshQuiet(ctx context.Context, c *CaseContext) (cachepath.JointSnaps
 
 func (p invalidationPlan) measure(ctx context.Context, c *CaseContext, key string, mode cachepath.JointMode, phase cachepath.JointPhase, data []byte, action func() error) error {
 	quiet := jointQuiet
-	if phase == cachepath.JointLocalRead {
+	if phase == cachepath.JointPatchedRead || phase == cachepath.JointLocalRead {
 		quiet = waitRefreshQuiet
 	}
 	before, e := quiet(ctx, c)

@@ -72,11 +72,21 @@ func (s *Session) onlineMDS(ctx context.Context) ([]string, error) {
 }
 
 func (s *Session) queryID(ctx context.Context, endpoint string, id uint32) (uint32, error) {
+	return s.queryIdentity(ctx, endpoint, id, "", "")
+}
+
+func (s *Session) queryIdentity(ctx context.Context, endpoint string, id uint32, expectedS3, expectedBucket string) (uint32, error) {
 	var result struct {
 		FS struct {
 			ID      uint32 `json:"fs_id"`
 			Name    string `json:"fs_name"`
 			Deleted bool   `json:"is_deleted"`
+			Extra   struct {
+				S3 struct {
+					Endpoint string `json:"endpoint"`
+					Bucket   string `json:"bucketname"`
+				} `json:"s3_info"`
+			} `json:"extra"`
 		} `json:"fs_info"`
 	}
 	flag, value := "--fsname", s.Evidence.Name
@@ -88,6 +98,9 @@ func (s *Session) queryID(ctx context.Context, endpoint string, id uint32) (uint
 	}
 	if result.FS.ID == 0 || result.FS.Deleted || result.FS.Name != s.Evidence.Name || (id != 0 && result.FS.ID != id) {
 		return 0, fmt.Errorf("unexpected filesystem identity at MDS %s", endpoint)
+	}
+	if expectedS3 != "" && (result.FS.Extra.S3.Endpoint != expectedS3 || result.FS.Extra.S3.Bucket != expectedBucket) {
+		return 0, fmt.Errorf("unexpected filesystem object storage endpoint or bucket at MDS %s", endpoint)
 	}
 	return result.FS.ID, nil
 }
@@ -133,4 +146,10 @@ func (s *Session) waitForMDS(ctx context.Context) error {
 func QueryOnlineMDS(ctx context.Context, ep executor.RemoteEndpoint, binary, mds string) ([]string, error) {
 	s := Session{spec: Spec{DingoBinary: binary, QueryEndpoint: ep}, Evidence: Evidence{MDS: mds}, command: executor.Command}
 	return s.onlineMDS(ctx)
+}
+
+// QueryFilesystemID verifies a live named filesystem without exposing credentials.
+func QueryFilesystemID(ctx context.Context, ep executor.RemoteEndpoint, binary, mds, name, expectedS3, expectedBucket string) (uint32, error) {
+	s := Session{spec: Spec{DingoBinary: binary, QueryEndpoint: ep}, Evidence: Evidence{Name: name}, command: executor.Command}
+	return s.queryIdentity(ctx, mds, 0, expectedS3, expectedBucket)
 }

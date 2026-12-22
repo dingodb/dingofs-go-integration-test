@@ -26,7 +26,7 @@ selections:
   - config: ../suites/managed/client/recovery.yaml
     suites: [integration, writeback-limited]
   - config: ../suites/managed/distributed-cache/integration.yaml
-    suites: [integration, node-read, remote-metadata, isolated-clients, peer-cache, smoke]
+    suites: [integration, node-read, remote-metadata, isolated-clients, peer-cache, smoke, bounded-capacity]
   - config: ../suites/managed/distributed-cache/capacity.yaml
     suites: [integration]
   # 按拓扑拆分，单项能力缺失不影响同一套件的其他组合。

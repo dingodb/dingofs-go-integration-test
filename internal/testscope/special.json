@@ -2,8 +2,8 @@
   {
     "id": "fault",
     "name": "故障恢复测试",
-    "status": "planned",
-    "scope": "组件中断、恢复确认与业务校验，预留入口不授予故障注入权限"
+    "status": "available",
+    "scope": "使用 fault list、fault plan 和 fault run 在 env_79_dingofs 独立执行，真实注入需单独授权"
   },
   {
     "id": "performance",

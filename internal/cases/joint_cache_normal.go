@@ -103,7 +103,7 @@ func jointRecord(ctx context.Context, c *CaseContext, checkID string, mode cache
 			if mode == cachepath.JointWriteback && (e.WriteDelta.RemotePutBytes < payloadBytes || e.ObjectDelta.PutBytes != 0 || e.WriteDelta.RemoteCacheBytes != 0) {
 				e.Status, e.Reason = cachepath.Fail, "remote staging does not exclusively cover payload"
 			}
-		case cachepath.JointLocalRead, cachepath.JointRead, cachepath.JointHitRead:
+		case cachepath.JointPatchedRead, cachepath.JointLocalRead, cachepath.JointRead, cachepath.JointHitRead:
 			if e.ReadDelta.RemoteBytes+e.ReadDelta.LocalBytes < payloadBytes {
 				e.Status, e.Reason = cachepath.Fail, "measured read bytes do not cover payload"
 			}
@@ -288,7 +288,7 @@ func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mod
 	}
 	var diagnosticBytes uint64
 	switch scenario {
-	case "node_read", "writeback_pending_restart", "writeback_flushed_restart":
+	case "node_read", "capacity_cycle", "writeback_pending_restart", "writeback_flushed_restart":
 		diagnosticBytes = uint64(len(expected))
 	}
 	if err = jointRecord(ctx, c, "write-path", mode, cachepath.JointWrite, before, after, diagnosticBytes); err != nil {
@@ -324,9 +324,14 @@ func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mod
 		return c.Checks.Bool(key+"-path", true, true)
 	}
 	switch scenario {
-	case "node_read":
+	case "node_read", "capacity_cycle":
 		if err = measureNodeReads(c, begin, read, uint64(len(expected))); err != nil {
 			return err
+		}
+		if scenario == "capacity_cycle" {
+			if err = capacityCycle(c, begin, name, expected); err != nil {
+				return err
+			}
 		}
 		cleanup, e := begin("删除缓存用例文件")
 		if e != nil {

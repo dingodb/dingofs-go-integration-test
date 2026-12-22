@@ -19,6 +19,9 @@ func validateCacheParameters(d CaseDefinition) (bool, error) {
 		if err != nil || size <= 0 || size > 16<<20 {
 			return true, fmt.Errorf("joint payload must be positive and at most 16MiB")
 		}
+		if d.ID == "cache.joint_remote_capacity_cycle" && (size != 32<<10 || d.Parameters["filename"] != "payload") {
+			return true, fmt.Errorf("capacity cycle requires payload at 32KiB")
+		}
 		if strings.HasSuffix(d.ID, "direct_read") && size != 1<<20+1 {
 			return true, fmt.Errorf("direct read requires 1MiB+1")
 		}

@@ -23,7 +23,7 @@ const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --attach
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
 		fmt.Fprint(stdout, usage)
-		fmt.Fprint(stdout, moduleUsage)
+		fmt.Fprint(stdout, faultUsage, moduleUsage)
 		fmt.Fprint(stdout, indexUsage)
 		fmt.Fprint(stdout, devUsage)
 		fmt.Fprintln(stdout, "Multi-suite: dingofs-test-runner run|plan|validate --run-file FILE [--environment FILE]")
@@ -32,6 +32,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if args[0] == "version" || args[0] == "--version" {
 		fmt.Fprintf(stdout, "dingofs-test-runner dev (protocol %d)\n", executor.Protocol)
 		return 0
+	}
+	if args[0] == "fault" {
+		return faultMain(ctx, args[1:], stdout, stderr)
 	}
 	if args[0] == "devtest" {
 		return devMain(ctx, args[1:], stdout, stderr)
@@ -83,7 +86,10 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 	development.bind(f)
 	smoke := f.Bool("smoke", false, "include general smoke")
 	f.Func("special", "reserved special test", func(value string) error {
-		if oneOf(value, "fault", "performance", "stability") {
+		if value == "fault" {
+			return fmt.Errorf("use the independent fault plan or fault run command")
+		}
+		if oneOf(value, "performance", "stability") {
 			return fmt.Errorf("%s is planned, not executable", value)
 		}
 		return fmt.Errorf("unknown special %q", value)

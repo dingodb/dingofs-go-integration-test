@@ -1,0 +1,15 @@
+version: 2
+id: TC-FAULT-EXTERNAL-CHAOS-001
+name: 缓存首成员缩容与重入
+description: 停止首个远程缓存成员，确认在线成员从三降到二，跨端读写保持一致，恢复后核对原三成员身份。
+category: fault
+run_level: regression
+tags: [external-chaos, cache]
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/templates/remote_cache_restart.yaml
+  scene_name: remote_cache_shrink_1
+  risk_level: low
+steps:
+  - id: fault
+    include: external-chaos

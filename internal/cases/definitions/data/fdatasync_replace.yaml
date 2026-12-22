@@ -1,0 +1,31 @@
+version: 2
+id: data.fdatasync_replace
+features:
+- rename
+- close-to-open
+- open-fd
+name: fdatasync 保持打开后关闭并替换已预读目标
+description: A 对新文件写 4097 字节并 fdatasync，保持打开。B 同时核对原目标和新文件，A 关闭后以新文件改名覆盖原目标。三端目标保持同步文件的 inode 和 4097 字节内容，临时名消失，无旧尾部。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 1 份 8192 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: A 对新文件写 4097 字节并 fdatasync，保持打开。B 同时核对原目标和新文件，A 关闭后以新文件改名覆盖原目标。
+  checks:
+  - id: mutation
+    expect: 关闭前新旧内容正确、inode 不同，关闭与替换成功。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。三端目标保持同步文件的 inode 和 4097 字节内容，临时名消失，无旧尾部。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

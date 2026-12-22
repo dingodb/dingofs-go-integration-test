@@ -1,0 +1,15 @@
+version: 2
+id: TC-FAULT-EXTERNAL-CHAOS-003
+name: 单向网络延迟
+description: 向第一台主机发往第二台主机的链路注入 20 ms 延迟，验证跨客户端文件内容和改名可见性。
+category: fault
+run_level: regression
+tags: [external-chaos, network]
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/dingofs/network_delay_smoke.yaml
+  scene_name: host1_to_host2_one_way_delay
+  risk_level: low
+steps:
+  - id: fault
+    include: external-chaos

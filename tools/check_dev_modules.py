@@ -214,6 +214,8 @@ def collect(runner, modules):
             records.append(dict(group=r["设计编号"], case=r["Case"], profile=r["Profile"],
                                 cache=kind, clients=clients, sources=picks[sid]))
     definitions = json.loads(subprocess.check_output([runner, "cases", "list", "--format", "json"], cwd=ROOT))
+    # External chaos is visible in cases list but has no ordinary module route.
+    definitions = [d for d in definitions if d["category"] != "fault"]
     selections = []
     for sid, (config, suite) in routes.items():
         r = by_id[sid]
@@ -392,7 +394,8 @@ def main():
     special = [dict(id=f.parent.name, **read_yaml(f))
                for f in sorted((ROOT / "configs/specials").glob("*/index.yaml"))]
     require({s["id"] for s in special} == {"fault", "performance", "stability"}
-            and len(special) == 3 and all(s["status"] == "planned" for s in special), "专项入口异常")
+            and len(special) == 3 and all(s["status"] == ("available" if s["id"] == "fault" else "planned")
+                                          for s in special), "专项入口异常")
     excluded = feature_routes(rows(DESIGN / "module-policy.csv"), cases, selections, full)
     registry_data = json.dumps(dict(modules=registry, selections=selections, aliases=aliases, excluded=excluded), ensure_ascii=False, indent=2) + "\n"
     payload = json.dumps(dict(tags=tags, special=special, pending=pending, cases=cases, modules=modules, rules=rules, items=items), ensure_ascii=False,

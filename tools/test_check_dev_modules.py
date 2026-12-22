@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import check_dev_modules as catalog
+import check_scenario_design as design
 
 
 class CatalogChecks(unittest.TestCase):
@@ -21,14 +22,14 @@ class CatalogChecks(unittest.TestCase):
         self.assertEqual(len(aliases), 5)
         cases = catalog.rows(catalog.DESIGN / "case-modules.csv")
         self.assertEqual(len(modules), 15)
-        self.assertEqual(len({r["Case"] for r in cases}), 232)
+        self.assertEqual(len({r["Case"] for r in cases}), 236)
         self.assertEqual(Counter(r["功能域"] for r in cases),
-                         {"文件系统接口与元数据": 88, "数据读写与一致性": 73, "缓存系统": 57,
+                         {"文件系统接口与元数据": 88, "数据读写与一致性": 76, "缓存系统": 58,
                           "文件系统管理": 10, "应用兼容": 4})
         self.assertEqual(Counter(r["模块标识"] for r in cases if r["来源"] == "新增"),
-                         {"client-cache":5, "distributed-cache":12, "namespace": 23, "attr": 7, "io": 12, "recovery": 2, "consistency": 17, "meta-cache": 17, "tools": 1})
+                         {"client-cache":5, "cache-capacity":1, "distributed-cache":12, "namespace": 23, "attr": 7, "io": 13, "recovery": 2, "consistency": 19, "meta-cache": 17, "tools": 1})
         self.assertEqual([sum(int(r[k]) for r in cases) for k in ("必测场景", "观察场景", "受阻场景")],
-                         [357, 8, 7])
+                         [361, 8, 7])
         self.assertIn("meta-cache", next(r["联动模块"].split() for r in rules
                                          if "src/mds/filesystem/renamer.cc" in r["路径"].split()))
 
@@ -40,6 +41,14 @@ class CatalogChecks(unittest.TestCase):
                 catalog.ownership(path, [])
         with self.assertRaisesRegex(ValueError, "缺少抽样策略"):
             catalog.ownership(catalog.ROOT / "configs/modules.yaml", [])
+
+    def test_serial_append_and_unsupported_cross_host_append(self):
+        groups, owners = design.register()
+        unsupported = next(r for r in groups if r["设计编号"] == "D21")
+        self.assertEqual(unsupported["实现状态"], "产品不支持")
+        self.assertFalse(unsupported["现有Case"].strip())
+        self.assertIsNone(design.DISPOSITIONS[unsupported["实现状态"]])
+        self.assertEqual(owners["data.alias_append_after_cut"]["设计编号"], "D02")
 
     def test_profile_conflict(self):
         with TemporaryDirectory() as d:

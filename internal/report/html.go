@@ -34,9 +34,9 @@ type taskView struct {
 	Known  []IssueMatch
 }
 
-var evidenceFile = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*-(resources\.json|events\.json|steps\.jsonl|phases\.jsonl)$`)
+var evidenceFile = regexp.MustCompile(`^(?:[A-Za-z0-9_][A-Za-z0-9_.-]*-(resources\.json|events\.json|steps\.jsonl|phases\.jsonl)|(?:[A-Z2-7]{26}/)?fault\.json)$`)
 
-// Archived reports are untrusted. Only link sibling journal files, never
+// Archived reports are untrusted. Only link sibling journals or fault journals in a run ID subdirectory. Never
 // turn arbitrary URLs or original absolute paths into clickable links.
 func journals(c CaseResult, g GroupResult) []string {
 	var files []string

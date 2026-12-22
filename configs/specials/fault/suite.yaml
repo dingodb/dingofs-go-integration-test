@@ -1,0 +1,11 @@
+version: 1
+name: env79-external-chaos
+environment: env_79_dingofs
+# 按顺序串行执行。任一用例失败或清理未确认时停止。
+cases:
+  - TC-FAULT-EXTERNAL-CHAOS-001
+  - TC-FAULT-EXTERNAL-CHAOS-003
+  - TC-FAULT-EXTERNAL-CHAOS-004
+  - TC-FAULT-EXTERNAL-CHAOS-014
+  - TC-FAULT-EXTERNAL-CHAOS-015
+  - TC-FAULT-EXTERNAL-CHAOS-016

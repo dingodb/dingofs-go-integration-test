@@ -187,13 +187,17 @@ func ValidateDefinition(d CaseDefinition) error {
 	if d.Version != 1 && d.Version != 2 {
 		return fmt.Errorf("version must be 1 or 2")
 	}
-	if !definitionID.MatchString(d.ID) {
+	if d.Category == FaultCategory {
+		if d.Version != 2 || !faultID.MatchString(d.ID) {
+			return fmt.Errorf("fault requires version 2 and a supported fault ID")
+		}
+	} else if !definitionID.MatchString(d.ID) {
 		return fmt.Errorf("invalid case id %q", d.ID)
 	}
 	if strings.TrimSpace(d.Name) == "" || strings.TrimSpace(d.Description) == "" {
 		return fmt.Errorf("name and description are required")
 	}
-	if !contains([]string{"filesystem-function", "data-consistency", "metadata-consistency", "cache", "cache-node"}, d.Category) {
+	if !contains([]string{"filesystem-function", "data-consistency", "metadata-consistency", "cache", "cache-node", FaultCategory}, d.Category) {
 		return fmt.Errorf("unsupported category %q", d.Category)
 	}
 	if !contains([]string{"smoke", "regression", "nightly"}, d.RunLevel) {

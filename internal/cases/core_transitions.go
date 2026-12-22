@@ -111,26 +111,31 @@ func sparseDoubleSeam(ctx context.Context, t *transitionRun) error {
 		}
 		copy(want[off:], patch)
 	}
+	t.expectSparseImage(f.name, want, block-256, chunk-256)
+	return nil
+}
+
+func (t *transitionRun) expectSparseImage(name string, want []byte, guards ...int) {
 	digest := fmt.Sprintf("%x", sha256.Sum256(want))
 	t.files = nil
 	t.verifyAttrs = func(ctx context.Context, p transitionClient) error {
-		hash, n, op, e := p.DigestFile(ctx, f.name)
+		hash, n, op, e := p.DigestFile(ctx, name)
 		if e = operation("digest", op, e); e != nil {
 			return e
 		}
 		if hash != digest || n != int64(len(want)) {
 			return fmt.Errorf("sparse digest or length mismatch: %s/%d", hash, n)
 		}
-		m, op, e := p.Stat(ctx, f.name)
+		m, op, e := p.Stat(ctx, name)
 		if e = operation("stat sparse", op, e); e != nil {
 			return e
 		}
 		if m.Size != n {
 			return fmt.Errorf("stat size %d expected %d", m.Size, n)
 		}
-		for _, off := range []int{block - 256, chunk - 256, len(want)} {
+		for _, off := range append(guards, len(want)) {
 			expected := want[off:min(off+515, len(want))]
-			got, r, e := p.ReadAt(ctx, f.name, int64(off), 515)
+			got, r, e := p.ReadAt(ctx, name, int64(off), 515)
 			if e = exactTransfer("guard", r, e, len(expected)); e != nil {
 				return e
 			}
@@ -140,7 +145,6 @@ func sparseDoubleSeam(ctx context.Context, t *transitionRun) error {
 		}
 		return nil
 	}
-	return nil
 }
 
 func negativeAliasPublish(ctx context.Context, t *transitionRun) error {

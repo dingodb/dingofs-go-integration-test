@@ -265,6 +265,12 @@ func nodeFlags(r NodeResource, mds []string) (map[string]string, *configfile.Sna
 		base = &s
 	}
 	owned := map[string]string{"id": r.MemberID, "group_name": r.GroupName, "listen_ip": r.Node.ListenIP, "listen_port": strconv.Itoa(r.Node.ListenPort), "mds_addrs": strings.Join(mds, ","), "cache_dir": cacheDirFlag(r), "log_dir": filepath.Join(r.runtimeBase("log"), "log"), "daemonize": "false"}
+	if size := r.DiskLayout.CacheSizeMiB; size != 0 {
+		if size != 2 || r.DiskLayout.Fixture || len(r.DiskLayout.Directories) > 0 || r.OverrideFlags["cache_size_mb"] != "" {
+			return nil, nil, fmt.Errorf("invalid bounded cache layout or conflicting capacity override")
+		}
+		owned["cache_size_mb"] = strconv.Itoa(size)
+	}
 	flags, _ = configfile.MergeFlags(flags, owned, r.OverrideFlags)
 	return flags, base, nil
 }
@@ -282,7 +288,7 @@ func renderNodeFlags(flags map[string]string) []byte {
 }
 
 func allowedCacheVar(name string) bool {
-	return name == "dingofs_disk_cache_0_cache_full" || name == "dingofs_disk_cache_1_cache_full"
+	return name == "dingofs_disk_cache_0_capacity" || name == "dingofs_disk_cache_0_cache_full" || name == "dingofs_disk_cache_1_cache_full"
 }
 func allowedCacheLogMarker(marker string) bool {
 	return marker == "stop(cache=Y" || marker == "stop(cache=Y,stage=Y)" || marker == "90.00" || marker == "95.00"
@@ -296,6 +302,13 @@ func parseCacheVar(data []byte, name string) (string, error) {
 		key, value, ok := strings.Cut(line, ":")
 		if ok && strings.TrimSpace(key) == name {
 			value = strings.TrimSpace(value)
+			if name == "dingofs_disk_cache_0_capacity" {
+				n, err := strconv.ParseUint(value, 10, 64)
+				if err != nil || n == 0 {
+					return "", fmt.Errorf("invalid disk capacity %q", value)
+				}
+				return strconv.FormatUint(n, 10), nil
+			}
 			if value == "0" || value == "1" {
 				return value, nil
 			}

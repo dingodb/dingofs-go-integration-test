@@ -20,6 +20,14 @@ func init() {
 		workflowStep{"核验冷读未命中和节点回源", []string{"cold-content", "cold-path", "cold-node"}},
 		workflowStep{"核验热读命中和节点零回源", []string{"warm-content", "warm-path", "warm-node"}}, cleanup),
 		func(c *CaseContext) workflowRun { return jointNormalWorkflow(c, "node_read", cachepath.JointLazyCTO) })
+	registerWorkflow("cache.joint_remote_capacity_cycle", []string{"joint-cache", "remote-cache", "node-read", "path-evidence"}, append(start,
+		workflowStep{"核验冷读未命中和节点回源", []string{"cold-content", "cold-path", "cold-node"}},
+		workflowStep{"核验热读命中和节点零回源", []string{"warm-content", "warm-path", "warm-node"}},
+		workflowStep{"独占节点容量与填充压力", []string{"capacity", "admitted", "bounded"}},
+		workflowStep{"淘汰后回源及再命中", []string{"refetched"}}, cleanup),
+		func(c *CaseContext) workflowRun {
+			return jointNormalWorkflow(c, "capacity_cycle", cachepath.JointLazyCTO)
+		})
 	for _, scenario := range []string{"writeback_pending_restart", "writeback_flushed_restart"} {
 		steps := append([]workflowStep(nil), start...)
 		if scenario == "writeback_flushed_restart" {

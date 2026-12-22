@@ -181,7 +181,7 @@ func endpointFor(g environment.GroupSpec, c environment.ClientSpec) executor.Rem
 	if helper == "" {
 		helper = g.RemoteHelper
 	}
-	return executor.RemoteEndpoint{Host: c.Host, Helper: helper, Port: c.SSHPort, ConnectTimeout: c.SSHConnectTimeout, PasswordFile: c.SSHPasswordFile, Password: c.SSHPassword}
+	return executor.RemoteEndpoint{IdentityFile: c.SSHIdentityFile, KnownHostsFile: c.SSHKnownHostsFile, Host: c.Host, Helper: helper, Port: c.SSHPort, ConnectTimeout: c.SSHConnectTimeout, PasswordFile: c.SSHPasswordFile, Password: c.SSHPassword}
 }
 func ProbeBinaryOnEndpoint(ctx context.Context, localHelper string, endpoint executor.RemoteEndpoint, binary string) (Evidence, error) {
 	if endpoint.Host == "" {

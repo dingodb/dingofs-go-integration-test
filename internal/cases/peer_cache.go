@@ -36,7 +36,10 @@ func waitPeerDiskFill(ctx context.Context, c *CaseContext, first cachepath.Joint
 			return nil
 		}
 		if e = jointPause(ctx, 100*time.Millisecond); e != nil {
-			return fmt.Errorf("local fill incomplete: %d of %d bytes: %w", current.Write.CacheBytes-first.Write.CacheBytes, size, e)
+			if ctx.Err() != nil && e == context.DeadlineExceeded {
+				return fmt.Errorf("local fill incomplete: %d of %d bytes", current.Write.CacheBytes-first.Write.CacheBytes, size)
+			}
+			return e
 		}
 	}
 }
@@ -90,12 +93,16 @@ func registerPeerCache(id, profile string, sequence []peerCacheStep) {
 						return err
 					}
 				}
-				if id == "cache.layered_peer_handoff" && s.phase == cachepath.JointLocalRead {
+				if id == "cache.layered_peer_handoff" && (s.phase == cachepath.JointLocalRead || s.phase == cachepath.JointPatchedRead) {
 					phases := *c.JointPhases
 					if len(phases) == 0 || phases[len(phases)-1].Phase != cachepath.JointHitRead {
 						return fmt.Errorf("missing preceding remote read for %s", s.key)
 					}
-					if e = waitPeerDiskFill(ctx, view, phases[len(phases)-1].Before, uint64(len(data))); e != nil {
+					size := uint64(len(data))
+					if s.phase == cachepath.JointPatchedRead {
+						size = 4096
+					}
+					if e = waitPeerDiskFill(ctx, view, phases[len(phases)-1].Before, size); e != nil {
 						return e
 					}
 				}
@@ -159,7 +166,7 @@ func init() {
 	registerLazyPeer("cache.remote_group_isolation", true)
 	registerPeerCache("cache.layered_peer_handoff", "layered-fill-cto", []peerCacheStep{
 		{key: "a-initial"}, {key: "b-before", peer: true, phase: hit}, {key: "b-before-warm", peer: true, phase: cachepath.JointLocalRead},
-		{key: "b-patch", peer: true}, {key: "a-after", phase: hit}, {key: "a-after-warm", phase: cachepath.JointLocalRead},
+		{key: "b-patch", peer: true}, {key: "a-after", phase: hit}, {key: "a-after-warm", phase: cachepath.JointPatchedRead},
 		{key: "a-rewrite"}, {key: "b-final", peer: true, phase: hit}, {key: "b-final-warm", peer: true, phase: cachepath.JointLocalRead},
 	})
 	registerPeerCache("cache.remote_peer_handoff", "remote-fill-cto", []peerCacheStep{

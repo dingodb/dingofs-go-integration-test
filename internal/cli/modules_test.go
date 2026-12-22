@@ -35,7 +35,7 @@ func TestBusinessCatalog(t *testing.T) {
 	if len(seen) != len(cases.Definitions()) {
 		t.Fatal("incomplete catalog")
 	}
-	for domain, n := range map[string]int{"filesystem": 88, "data": 73, "cache": 57, "management": 10, "application": 4, "文件系统接口与元数据": 88} {
+	for domain, n := range map[string]int{"filesystem": 88, "data": 76, "cache": 58, "management": 10, "application": 4, "文件系统接口与元数据": 88} {
 		buf.Reset()
 		if Main(t.Context(), []string{"cases", "list", "--domain", domain, "--format", "json"}, &buf, &buf) != 0 {
 			t.Fatal(buf.String())
@@ -61,7 +61,11 @@ func TestReservedBusinessScopes(t *testing.T) {
 			t.Fatal(err, len(entries))
 		}
 		for _, e := range entries {
-			if e.Status != "planned" {
+			want := "planned"
+			if e.ID == "fault" {
+				want = "available"
+			}
+			if e.Status != want {
 				t.Fatal(e)
 			}
 			for _, command := range []string{"run", "plan"} {

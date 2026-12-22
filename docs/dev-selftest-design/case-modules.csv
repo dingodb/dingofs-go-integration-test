@@ -88,6 +88,7 @@
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.unlink_open_race,跨端并发打开与删除的合法结果,M27,新增,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.warm_tree_replacement,已预热目录树的同名替换,M08,新增,2,0,0
 数据读写与一致性,基础与边界读写,io,data.chunk_boundary_partial_overwrite,64 MiB chunk 边界局部覆盖与截断,D04,d3e4251,1,0,0
+数据读写与一致性,基础与边界读写,io,data.chunk_cut_regrow,预热跨 64 MiB 数据后截短再扩展,D04,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,data.disjoint_pwrite,双客户端不重叠定位写,D19,d3e4251,4,0,0
 数据读写与一致性,基础与边界读写,io,data.manifest_first_read,深树遍历后的大清单首次读取,D29,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,data.mixed_seam_swap,大小文件交换路径后跨块覆盖,D04,新增,2,0,0
@@ -108,6 +109,7 @@
 数据读写与一致性,基础与边界读写,io,io.block_size_integrity_matrix,块大小完整性矩阵,F05,d3e4251,1,0,0
 数据读写与一致性,基础与边界读写,io,io.random_sequential_pattern_matrix,跨客户端校验四种写入模式的文件长度和内容,F05,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,cache.remote_peer_handoff,双端交替写与对端远端缓存刷新,D15,新增,2,0,0
+数据读写与一致性,多端数据一致性,consistency,data.alias_append_after_cut,单写端截短后经硬链接交替追加,D02,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.append_visibility,跨客户端追加写入可见性,D02,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.chunk_cache_matrix,64MiB 边界缓存失效矩阵,D12,d3e4251,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_append_visibility,追加数据后重新打开的跨客户端可见性,D05,d3e4251,4,0,0
@@ -117,6 +119,7 @@
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_shrink_visibility,缩小文件后重新打开的跨客户端可见性,D05,d3e4251,4,0,0
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_visibility,fsync 并关闭文件后的跨客户端可见性,D05,d3e4251,4,0,0
 数据读写与一致性,多端数据一致性,consistency,data.empty_peer_rewrite,清零后由预读端短写发布,D14,新增,2,0,0
+数据读写与一致性,多端数据一致性,consistency,data.fdatasync_replace,fdatasync 保持打开后关闭并替换已预读目标,D07,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.fsync_two_readers,同步未关闭时两端反复重开,D07,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.fsync_visibility,fsync 后跨客户端可见性,D07,d3e4251,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.generation_invalidation_matrix,50 代版本缓存失效,D13,d3e4251,2,0,0
@@ -211,6 +214,7 @@
 缓存系统,缓存节点与成员管理,cache-member,cache_node.sigkill_restart,缓存成员异常退出后恢复,S02,d3e4251,1,0,0
 缓存系统,缓存节点与成员管理,cache-member,cache_node.sigterm_restart,缓存成员正常停止后恢复,S02,d3e4251,1,0,0
 缓存系统,缓存节点与成员管理,cache-member,cache_node.start_conf,配置文件启动缓存成员,S01,d3e4251,1,0,0
+缓存系统,缓存容量与磁盘,cache-capacity,cache.joint_remote_capacity_cycle,独占缓存容量压力下的淘汰与再填充,S03,新增,1,0,0
 缓存系统,缓存容量与磁盘,cache-capacity,cache_node.capacity_ratio_configuration,缓存容量比例配置,S03,d3e4251,1,0,0
 缓存系统,缓存容量与磁盘,cache-capacity,cache_node.free_space_threshold_10pct,缓存磁盘 10% 空闲水位,S04,d3e4251,1,0,0
 缓存系统,缓存容量与磁盘,cache-capacity,cache_node.free_space_threshold_5pct,缓存磁盘 5% 空闲水位,S04,d3e4251,1,0,0

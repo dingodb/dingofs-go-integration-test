@@ -21,6 +21,10 @@ func TestFunctionalCases(t *testing.T) {
 		clients int
 	}{
 		{"metadata.cross_client_manifest_10k", 2}, {"data.writer_return", 3},
+		{"data.alias_append_after_cut", 3},
+		{"data.fdatasync_replace", 3},
+		{"data.chunk_cut_regrow", 3},
+
 		{"data.mixed_tail_handoff", 3},
 		{"data.sync_rename_close", 3},
 		{"data.sparse_double_seam", 3},

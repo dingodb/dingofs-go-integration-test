@@ -40,6 +40,10 @@ func TestJointVerifyReferenceMatrix(t *testing.T) {
 		change func(*JointSnapshot)
 		want   Status
 	}{
+		{"patch local with remote suffix", JointLayeredCTO, JointPatchedRead, func(s *JointSnapshot) { s.Read.Counters = Counters{LocalBytes: 4096, RemoteBytes: 61440, Hits: 1} }, Pass},
+		{"patch all remote", JointLayeredCTO, JointPatchedRead, func(s *JointSnapshot) { s.Read.Counters = Counters{RemoteBytes: 65536, Hits: 1} }, Fail},
+		{"patch short local", JointLayeredCTO, JointPatchedRead, func(s *JointSnapshot) { s.Read.Counters = Counters{LocalBytes: 4095, RemoteBytes: 61441, Hits: 1} }, Fail},
+		{"patch origin", JointLayeredCTO, JointPatchedRead, func(s *JointSnapshot) { s.Read.Counters.LocalBytes = 65536; s.Object.GetBytes = 1 }, Fail},
 		{"fill write", JointFillCTO, JointWrite, func(s *JointSnapshot) { s.Write.RemoteCacheBytes = 64; s.Object.PutBytes = 64 }, Pass},
 		{"lazy write", JointLazyCTO, JointWrite, func(s *JointSnapshot) { s.Object.PutBytes = 64 }, Pass},
 		{"stage write", JointWriteback, JointWrite, func(s *JointSnapshot) { s.Write.RemotePutBytes = 64 }, Pass},

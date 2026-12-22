@@ -16,12 +16,13 @@ import (
 )
 
 type ClientSpec struct {
-	Workspace     configfile.Workspace `json:",omitzero"`
-	Paths         configfile.Paths     `json:",omitzero" yaml:"-"`
-	RuntimeSHA256 string               `json:"runtime_sha256,omitempty"`
-	BinarySHA256  string               `json:"binary_sha256,omitempty"`
-	Overrides     configfile.Overrides `json:"-"`
-	OverrideFlags map[string]string    `json:"-"`
+	SSHIdentityFile, SSHKnownHostsFile string               `json:"-" yaml:"-"`
+	Workspace                          configfile.Workspace `json:",omitzero"`
+	Paths                              configfile.Paths     `json:",omitzero" yaml:"-"`
+	RuntimeSHA256                      string               `json:"runtime_sha256,omitempty"`
+	BinarySHA256                       string               `json:"binary_sha256,omitempty"`
+	Overrides                          configfile.Overrides `json:"-"`
+	OverrideFlags                      map[string]string    `json:"-"`
 	// SubdirSource is populated only by Session from its ready, owned resources.
 	SubdirSource                                              *Resource `json:",omitempty"`
 	ReservedPorts                                             []int     `json:"-"`

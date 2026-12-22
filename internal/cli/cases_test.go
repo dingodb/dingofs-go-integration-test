@@ -211,7 +211,7 @@ func TestCasesValidate(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
 	code, output := runCLI("cases", "validate")
-	if code != 0 || !strings.Contains(output, fmt.Sprintf("%d case definitions valid", len(cases.Catalog()))) {
+	if code != 0 || !strings.Contains(output, fmt.Sprintf("%d case definitions valid", len(cases.Catalog())+len(cases.FaultCatalog()))) {
 		t.Fatalf("code=%d output=%q", code, output)
 	}
 }

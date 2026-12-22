@@ -1,0 +1,15 @@
+version: 2
+id: TC-FAULT-EXTERNAL-CHAOS-004
+name: 单向网络丢包
+description: 向第一台主机发往第二台主机的链路注入 5% 丢包，验证跨客户端文件内容和改名可见性。
+category: fault
+run_level: regression
+tags: [external-chaos, network]
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/dingofs/network_loss_smoke.yaml
+  scene_name: host1_to_host2_one_way_loss
+  risk_level: low
+steps:
+  - id: fault
+    include: external-chaos

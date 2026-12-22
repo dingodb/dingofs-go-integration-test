@@ -1,0 +1,44 @@
+# 独立故障域。顺序对应外部工具的 host1、host2、host3。
+id: env_79_dingofs
+contract: dingostore_external_chaos_v1
+cluster: rocky-main
+ssh_user: rocky
+# 现有测试卷使用 MDS 保存的 MinIO 凭据，以下信息仅用于核对目标。
+filesystem: dingofs-minio-79-auto
+minio:
+  s3:
+    s3_endpoint: 'http://172.30.14.126:9198'
+    s3_bucketname: 'dingofs'
+dingo: /usr/bin/dingo
+client_binary: /home/rocky/.dingo/components/dingo-client/main/dingo-client
+client_config: /home/rocky/pkg/v52/dingo-client.conf
+work_root: /home/rocky/go-auto/fault
+cache_group: test_v52
+nodes:
+  - host: 10.220.70.79
+    mds: 10.225.10.248:6900
+    client_port: 11079
+    cache_port: 29000
+    member: 83487f42-1b91-4e01-9ad0-a603ef998dfd
+  - host: 10.220.70.98
+    mds: 10.225.10.124:6900
+    client_port: 11098
+    cache_port: 29000
+    member: f8543ab1-e622-4acd-aba9-51a5a84b3783
+  - host: 10.220.70.36
+    mds: 10.225.10.170:6900
+    client_port: 11036
+    cache_port: 29000
+    member: 27d45f5a-f78b-41a3-a37d-171eecb3a03b
+# 工具路径由 DINGOFS_CHAOS_TOOL_PATH 或 --chaos-tool-path 指定。
+# 共用原项目的集群锁，检查原有 state 及其子目录。
+# runtime 相对本文件，保存 Go 执行历史和恢复标记，不随报告清理。
+chaos:
+  environment: config/environments/cluster_10_220_70_79_dingofs.yaml
+  catalog: config/catalog
+  state: var/executions/cluster_10_220_70_79
+  runtime: ../../../.runtime/fault/cluster_10_220_70_79
+  lock: var/locks/cluster_10_220_70_79_external_chaos.lock
+  timeout: 600s
+  lease: 120s
+  heartbeat: 30s

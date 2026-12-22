@@ -143,6 +143,9 @@ func instantiateStep(step StepDefinition, generation int) StepDefinition {
 }
 
 func validateExecutable(d CaseDefinition) error {
+	if d.Category == FaultCategory {
+		return validateFault(d)
+	}
 	if w, ok := workflows[d.ID]; ok {
 		return w.validate(d)
 	}

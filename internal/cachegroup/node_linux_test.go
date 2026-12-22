@@ -265,3 +265,35 @@ func TestSplitCacheLifecycle(t *testing.T) {
 		t.Fatal("logs lost")
 	}
 }
+
+func TestBoundedCapacityMetric(t *testing.T) {
+	const name = "dingofs_disk_cache_0_capacity"
+	if !allowedCacheVar(name) {
+		t.Fatal("missing bounded member capacity")
+	}
+	if got, e := parseCacheVar([]byte(name+" : 2097152\n"), name); e != nil || got != "2097152" {
+		t.Fatalf("%q %v", got, e)
+	}
+	for _, v := range []string{"0", "-1", "2 MiB", "unknown", "18446744073709551616"} {
+		if _, e := parseCacheVar([]byte(name+": "+v), name); e == nil {
+			t.Fatalf("accepted %q", v)
+		}
+	}
+}
+
+func TestBoundedCacheFlags(t *testing.T) {
+	r := NodeResource{DiskLayout: DiskLayout{CacheSizeMiB: 2}}
+	flags, _, e := nodeFlags(r, nil)
+	if e != nil || flags["cache_size_mb"] != "2" {
+		t.Fatalf("capacity=%s err=%v", flags["cache_size_mb"], e)
+	}
+	for _, bad := range []NodeResource{
+		{DiskLayout: DiskLayout{CacheSizeMiB: -1}},
+		{DiskLayout: DiskLayout{CacheSizeMiB: 2, Fixture: true}},
+		{DiskLayout: r.DiskLayout, OverrideFlags: map[string]string{"cache_size_mb": "16"}},
+	} {
+		if _, _, e = nodeFlags(bad, nil); e == nil {
+			t.Fatal("invalid or conflicting capacity accepted")
+		}
+	}
+}

@@ -70,10 +70,11 @@ func StartOn(ctx context.Context, localHelper, remoteHelper, host string, spec S
 }
 
 type RemoteEndpoint struct {
-	Host, Helper, PasswordFile string
-	Password                   string `json:"-"`
-	Port                       int
-	ConnectTimeout             time.Duration
+	IdentityFile, KnownHostsFile string `json:"-" yaml:"-"`
+	Host, Helper, PasswordFile   string
+	Password                     string `json:"-"`
+	Port                         int
+	ConnectTimeout               time.Duration
 }
 
 func StartOnEndpoint(ctx context.Context, localHelper string, endpoint RemoteEndpoint, spec StartSpec) (*Supervisor, error) {
@@ -117,6 +118,18 @@ func SSHCommand(endpoint RemoteEndpoint, entrypoint string) (*exec.Cmd, error) {
 		return nil, fmt.Errorf("configure only one of ssh_password and ssh_password_file")
 	}
 	args := []string{"-T", "-o", "BatchMode=yes", "-o", fmt.Sprintf("ConnectTimeout=%d", int(connectTimeout/time.Second))}
+	if endpoint.IdentityFile != "" {
+		if !filepath.IsAbs(endpoint.IdentityFile) {
+			return nil, fmt.Errorf("SSH identity requires an absolute path")
+		}
+		args = append(args, "-i", endpoint.IdentityFile, "-o", "IdentitiesOnly=yes")
+	}
+	if endpoint.KnownHostsFile != "" {
+		if !filepath.IsAbs(endpoint.KnownHostsFile) || !sshBinaryPattern.MatchString(endpoint.KnownHostsFile) {
+			return nil, fmt.Errorf("invalid SSH known hosts path")
+		}
+		args = append(args, "-o", "UserKnownHostsFile="+endpoint.KnownHostsFile, "-o", "StrictHostKeyChecking=yes")
+	}
 	if endpoint.PasswordFile != "" || endpoint.Password != "" {
 		if endpoint.PasswordFile != "" {
 			if err := validateSSHPasswordFile(endpoint.PasswordFile); err != nil {

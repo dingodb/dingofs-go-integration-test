@@ -78,6 +78,11 @@ suites:
     coverage_rules:
       - profiles: [single.isolated-remote.fill-on-read]
         cases: [cache.joint_remote_node_read]
+  bounded-capacity:
+    run: {timeout: 15m, jobs: 1, group_jobs: 1}
+    coverage_rules:
+      - profiles: [single.isolated-remote.capacity-2mib]
+        cases: [cache.joint_remote_capacity_cycle]
   # 独立入口，保留原 fault 清单。两例分别申请独立的 member1。
   writeback-recovery:
     coverage_rules:

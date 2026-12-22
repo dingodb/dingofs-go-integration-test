@@ -1,0 +1,143 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"dingofs-test/internal/fault/external"
+)
+
+const faultUsage = `       dingofs-test-runner fault list [filters]
+       dingofs-test-runner fault plan|precheck --environment FILE [filters]
+       dingofs-test-runner fault status|baseline --environment FILE
+       dingofs-test-runner fault run --environment FILE (--case ID | --suite FILE) [filters] --allow-external-fault [--allow-high-risk] [--output DIR]
+       dingofs-test-runner fault recover --environment FILE --case ID --run-id ID --allow-external-fault [--allow-high-risk]
+       filters: [--suite FILE] [--case ID ...] [--category TAG] [--run-level LEVEL]
+       external tool: --chaos-tool-path DIR or DINGOFS_CHAOS_TOOL_PATH
+       reference workflows: DINGOFS_FAULT_REFERENCE_PATH (default ../auto/dingofs-integration-test)
+`
+
+func faultMain(ctx context.Context, args []string, out, log io.Writer) int {
+	if len(args) == 0 || !oneOf(args[0], "list", "plan", "precheck", "status", "baseline", "run", "recover") {
+		fmt.Fprint(log, faultUsage)
+		return 2
+	}
+	op := args[0]
+	f := flag.NewFlagSet("fault "+op, flag.ContinueOnError)
+	f.SetOutput(log)
+	var sel external.Selection
+	var path, root, output, run string
+	var allow, high bool
+	if op != "list" {
+		f.StringVar(&path, "environment", "", "dedicated env79 fault inventory")
+		f.StringVar(&root, "chaos-tool-path", os.Getenv("DINGOFS_CHAOS_TOOL_PATH"), "external dingofs-chaos-tool checkout")
+	}
+	if op != "status" && op != "baseline" {
+		f.Func("case", "external fault ID", func(id string) error { sel.IDs = append(sel.IDs, id); return nil })
+		if op != "recover" {
+			f.StringVar(&sel.Suite, "suite", "", "fault suite YAML")
+			f.StringVar(&sel.Category, "category", "", "fault category or tag")
+			f.StringVar(&sel.RunLevel, "run-level", "", "fault run level")
+		}
+	}
+	if op == "run" || op == "recover" {
+		f.BoolVar(&allow, "allow-external-fault", false, "authorize external fault operation")
+		f.BoolVar(&high, "allow-high-risk", false, "authorize high-risk scenes")
+	}
+	if op == "recover" {
+		f.StringVar(&run, "run-id", "", "original owner run ID")
+	}
+	if op == "run" || op == "baseline" {
+		f.StringVar(&output, "output", "output/fault", "fault evidence directory")
+	}
+	if f.Parse(args[1:]) != nil || f.NArg() != 0 || op != "list" && path == "" ||
+		op == "recover" && (!allow || run == "" || len(sel.IDs) != 1) ||
+		op == "run" && (!allow || len(sel.IDs) == 0 && sel.Suite == "") ||
+		(op == "run" || op == "baseline") && output == "" {
+		fmt.Fprint(log, faultUsage)
+		return 2
+	}
+	if op == "list" {
+		_, items, err := sel.Select()
+		if err != nil {
+			fmt.Fprintln(log, err)
+			return 2
+		}
+		for _, c := range items {
+			if c.Reference != nil {
+				c.Scene = c.Reference.Mode + " " + c.Reference.Source + " " + c.Reference.Bindings
+			}
+			fmt.Fprintf(out, "%s\t%s\t%s\thigh_risk=%t\t%s\t%v\n", c.ID, c.Name, c.Scene, c.HighRisk, c.RunLevel, c.Tags)
+		}
+		return 0
+	}
+	if op == "status" {
+		state, err := external.Status(ctx, path, root)
+		return faultResult(out, log, state, err)
+	}
+	if op == "baseline" {
+		sel.IDs = []string{"TC-FAULT-EXTERNAL-CHAOS-001"}
+	}
+	plans, err := sel.Preview(ctx, path, root)
+	if err != nil {
+		fmt.Fprintln(log, err)
+		return 2
+	}
+	if op == "run" || op == "recover" {
+		for _, p := range plans {
+			if p.HighRisk && !high {
+				fmt.Fprintln(log, p.ID, "also requires --allow-high-risk")
+				return 2
+			}
+		}
+	}
+	var data any
+	switch op {
+	case "plan":
+		data = plans
+	case "precheck":
+		data, err = external.Precheck(ctx, plans)
+	case "recover":
+		err = plans[0].Recover(ctx, run, allow, high)
+		if err == nil {
+			fmt.Fprintln(out, "recovered", run)
+		}
+	case "run", "baseline":
+		var dir string
+		if op == "baseline" {
+			dir, err = plans[0].Baseline(ctx, output)
+		} else {
+			dir, err = external.Run(ctx, plans, output, allow, high)
+		}
+		if dir != "" {
+			for _, name := range []string{"fault.json", "report.html"} {
+				file := filepath.Join(dir, name)
+				if _, e := os.Stat(file); e == nil {
+					fmt.Fprintln(out, file)
+				}
+			}
+		}
+	}
+	return faultResult(out, log, data, err)
+}
+
+func faultResult(out, log io.Writer, data any, err error) int {
+	if data != nil {
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		if e := enc.Encode(data); e != nil {
+			fmt.Fprintln(log, e)
+			return 1
+		}
+	}
+	if err != nil {
+		fmt.Fprintln(log, err)
+		return 1
+	}
+	return 0
+}

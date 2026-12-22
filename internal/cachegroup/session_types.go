@@ -59,6 +59,7 @@ type DiskDirectory struct {
 	Path          string
 }
 type DiskLayout struct {
+	CacheSizeMiB   int `json:",omitempty"`
 	Directories    []DiskDirectory
 	FreeSpaceRatio float64
 	Fixture        bool

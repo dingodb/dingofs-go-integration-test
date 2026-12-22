@@ -6,6 +6,7 @@
 
 | ID | 名称 | Run level | 客户端要求 | 能力要求 | Tags | 定义 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `cache.joint_remote_capacity_cycle` | 独占缓存容量压力下的淘汰与再填充 | regression | client1 | cache.observe, cache.member.observe, cache.member.control | joint-cache, remote-cache, node-read, path-evidence | [YAML](../../internal/cases/definitions/cache/joint_remote_capacity_cycle.yaml) |
 | `cache.joint_remote_delete_recreate` | 远端删除重建隔离 | regression | client1 | cache.observe, cache.member.observe, cache.member.control | joint-cache, normal, remote-cache, path-evidence | [YAML](../../internal/cases/definitions/cache/joint_remote_delete_recreate.yaml) |
 | `cache.joint_remote_direct_read` | 远端边界直接读取 | regression | client1 | cache.observe, cache.member.observe, cache.member.control | joint-cache, normal, remote-cache, path-evidence | [YAML](../../internal/cases/definitions/cache/joint_remote_direct_read.yaml) |
 | `cache.joint_remote_fill_write_read` | 远端填充读写 | regression | client1 | cache.observe, cache.member.observe, cache.member.control | joint-cache, normal, remote-cache, path-evidence | [YAML](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) |
@@ -75,10 +76,12 @@
 
 | ID | 名称 | Run level | 客户端要求 | 能力要求 | Tags | 定义 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `data.alias_append_after_cut` | 单写端截短后经硬链接交替追加 | regression | client1, client2, client3（至少 2 个 reader，使用全部已配置 reader）；独立挂载；同一文件系统 |  | multi-client, data, data-transitions | [YAML](../../internal/cases/definitions/data/alias_append_after_cut.yaml) |
 | `data.alias_patch_refresh` | 硬链接双路径交替局部覆盖 | regression | client1, client2, client3（至少 2 个 reader，使用全部已配置 reader）；独立挂载；同一文件系统 |  | multi-client, data, data-transitions | [YAML](../../internal/cases/definitions/data/alias_patch_refresh.yaml) |
 | `data.append_visibility` | 跨客户端追加写入可见性 | regression | client1, client2；独立挂载；同一文件系统 |  | multi-client, append, content, metadata | [YAML](../../internal/cases/definitions/data/append_visibility.yaml) |
 | `data.chunk_boundary_partial_overwrite` | 64 MiB chunk 边界局部覆盖与截断 | regression | client1, client2；独立挂载；同一文件系统 | client.remount | multi-client, chunk-boundary, pwrite, truncate, remount | [YAML](../../internal/cases/definitions/data/chunk_boundary_partial_overwrite.yaml) |
 | `data.chunk_cache_matrix` | 64MiB 边界缓存失效矩阵 | nightly | client1, client2, client3（至少 2 个 reader，使用全部已配置 reader）；独立挂载；同一文件系统 |  | multi-client, chunk-boundary, pwrite, truncate, cache-invalidation | [YAML](../../internal/cases/definitions/data/chunk_cache_matrix.yaml) |
+| `data.chunk_cut_regrow` | 预热跨 64 MiB 数据后截短再扩展 | regression | client1, client2, client3（至少 2 个 reader，使用全部已配置 reader）；独立挂载；同一文件系统 |  | multi-client, data, data-transitions | [YAML](../../internal/cases/definitions/data/chunk_cut_regrow.yaml) |
 | `data.close_only_crash_diagnostic` | close-only writer 崩溃恢复诊断 | regression | client1, client2；独立挂载；同一文件系统 | client.remount, client.crash | multi-client, crash, diagnostic | [YAML](../../internal/cases/definitions/data/close_only_crash_diagnostic.yaml) |
 | `data.close_to_open_append_visibility` | 追加数据后重新打开的跨客户端可见性 | regression | client1, client2；独立挂载；同一文件系统 |  | multi-client, final-consistency, append, fsync, metadata | [YAML](../../internal/cases/definitions/data/close_to_open_append_visibility.yaml) |
 | `data.close_to_open_chunk_visibility` | 跨块定位覆盖后重新打开的跨客户端可见性 | regression | client1, client2；独立挂载；同一文件系统 |  | multi-client, final-consistency, chunk, fsync, metadata | [YAML](../../internal/cases/definitions/data/close_to_open_chunk_visibility.yaml) |
@@ -90,6 +93,7 @@
 | `data.disjoint_pwrite` | 双客户端不重叠定位写 | regression | client1, client2；独立挂载；同一文件系统 |  | multi-client, pwrite, concurrency | [YAML](../../internal/cases/definitions/data/disjoint_pwrite.yaml) |
 | `data.empty_peer_rewrite` | 清零后由预读端短写发布 | regression | client1, client2, client3（至少 2 个 reader，使用全部已配置 reader）；独立挂载；同一文件系统 |  | multi-client, data, data-transitions | [YAML](../../internal/cases/definitions/data/empty_peer_rewrite.yaml) |
 | `data.fdatasync_open_crash_recovery` | fdatasync 后打开 FD 时 writer 崩溃持久性 | regression | client1, client2；独立挂载；同一文件系统 | client.remount, client.crash | multi-client, fdatasync, crash, durability | [YAML](../../internal/cases/definitions/data/fdatasync_open_crash_recovery.yaml) |
+| `data.fdatasync_replace` | fdatasync 保持打开后关闭并替换已预读目标 | regression | client1, client2, client3（至少 2 个 reader，使用全部已配置 reader）；独立挂载；同一文件系统 |  | multi-client, data, data-transitions | [YAML](../../internal/cases/definitions/data/fdatasync_replace.yaml) |
 | `data.fsync_crash_recovery` | fsync 已确认数据的 writer 崩溃恢复 | regression | client1, client2；独立挂载；同一文件系统 | client.remount, client.crash | multi-client, fsync, crash, persistence | [YAML](../../internal/cases/definitions/data/fsync_crash_recovery.yaml) |
 | `data.fsync_two_readers` | 同步未关闭时两端反复重开 | regression | client1, client2, client3（至少 2 个 reader，使用全部已配置 reader）；独立挂载；同一文件系统 |  | multi-client, data, data-transitions | [YAML](../../internal/cases/definitions/data/fsync_two_readers.yaml) |
 | `data.fsync_visibility` | fsync 后跨客户端可见性 | regression | client1, client2；独立挂载；同一文件系统 |  | multi-client, fsync, visibility, open-fd | [YAML](../../internal/cases/definitions/data/fsync_visibility.yaml) |

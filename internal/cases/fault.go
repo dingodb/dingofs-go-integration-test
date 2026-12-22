@@ -1,0 +1,119 @@
+package cases
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+)
+
+const FaultCategory = "fault"
+const MetadataFaultPlan = "config/plans/dingofs/metadata_single_instance_process_fault.yaml"
+
+// Keep legacy IDs for the external tool and existing run histories. Ordinary
+// definitions still require the dotted, lower-case ID format.
+var faultID = regexp.MustCompile(`^(TC-FAULT-[A-Z0-9]+(-[A-Z0-9]+)+|FAULT-EXTERNAL-CHAOS-ALIAS-[0-9]{2})$`)
+
+// The YAML owns the individual case bindings. These constraints limit them to
+// the reviewed fault targets and prevent downgrading a high-risk plan.
+var faultPlans = map[string]struct {
+	risk   string
+	scenes *regexp.Regexp
+}{
+	"config/plans/templates/remote_cache_restart.yaml": {"low", regexp.MustCompile(`^remote_cache_shrink_1$`)},
+	"config/plans/dingofs/network_delay_smoke.yaml":    {"low", regexp.MustCompile(`^host1_to_host2_one_way_delay$`)},
+	"config/plans/dingofs/network_loss_smoke.yaml":     {"low", regexp.MustCompile(`^host1_to_host2_one_way_loss$`)},
+	MetadataFaultPlan: {"high", regexp.MustCompile(`^metadata_host40_single_(mds|coordinator|store)_sigkill$`)},
+}
+
+var faultWorkflow = caseWorkflow{steps: []workflowStep{
+	{"校验故障前基线", []string{"baseline"}},
+	{"注入外部故障", []string{"injected"}},
+	{"确认故障生效", []string{"active-before"}},
+	{"验证故障期间跨端读写", []string{"cross-client"}},
+	{"复查故障状态", []string{"active-after"}},
+	{"恢复外部故障", []string{"recovered"}},
+	{"校验恢复后数据", []string{"persistence"}},
+	{"清理独立客户端", []string{"released"}},
+}}
+
+var referenceSource = regexp.MustCompile(`^([a-z0-9_]+/){1,2}[A-Za-z0-9_-]+[.]yaml$`)
+var sourceDigest = regexp.MustCompile(`^[a-f0-9]{64}$`)
+var referenceOp = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+var referenceScene = regexp.MustCompile(`^config/plans/[a-z0-9_]+/[A-Za-z0-9_-]+[.]yaml#[A-Za-z0-9_-]+$`)
+
+func validateReferenceFault(d CaseDefinition) error {
+	keys := []string{"source", "source_sha256", "environment_contract", "filesystem_profile", "chaos_profile", "risk_level", "mode"}
+	p := d.Parameters
+	if bindings, ok := p["bindings"]; ok {
+		keys = append(keys, "bindings")
+		for _, b := range strings.Split(bindings, " | ") {
+			if !referenceScene.MatchString(b) {
+				return fmt.Errorf("%s: invalid fault binding %q", d.ID, b)
+			}
+		}
+	}
+	if err := validateParameterKeys(d, keys...); err != nil {
+		return err
+	}
+	if !referenceSource.MatchString(p["source"]) || !sourceDigest.MatchString(p["source_sha256"]) || p["risk_level"] != "high" ||
+		!slices.Contains([]string{"reference", "validation"}, p["mode"]) || (p["mode"] == "validation") != slices.Contains(d.Tags, "manual") ||
+		strings.HasPrefix(p["source"], "external_chaos/") != slices.Contains(d.Tags, "external-chaos") {
+		return fmt.Errorf("%s: invalid reference fault contract", d.ID)
+	}
+	prev := ""
+	for i, step := range d.Steps {
+		id := fmt.Sprintf("s%02d", i+1)
+		if step.ID != id || step.After != prev || step.Actor != "" || step.Generation != 0 || step.Boundary != "" || !referenceOp.MatchString(step.Operation) ||
+			!slices.Equal(step.Checks, []string{id + "-" + strings.ReplaceAll(step.Operation, "_", "-")}) {
+			return fmt.Errorf("%s: invalid reference step %s", d.ID, step.ID)
+		}
+		prev = id
+	}
+	return nil
+}
+
+func validateFault(d CaseDefinition) error {
+	if d.Parameters["source"] != "" {
+		return validateReferenceFault(d)
+	}
+	if err := validateParameterKeys(d, "environment_contract", "plan_file", "scene_name", "risk_level"); err != nil {
+		return err
+	}
+	p := d.Parameters
+	rule, ok := faultPlans[p["plan_file"]]
+	if !ok || !rule.scenes.MatchString(p["scene_name"]) || rule.risk != p["risk_level"] || p["environment_contract"] != "dingostore_external_chaos_v1" {
+		return fmt.Errorf("%s: unsupported external fault plan, scene, risk or environment contract", d.ID)
+	}
+	if err := faultWorkflow.validate(d); err != nil {
+		return err
+	}
+	previous := ""
+	for _, step := range d.Steps {
+		if step.Actor != "" || step.After != previous {
+			return fmt.Errorf("fault step %s must be coordinated after %q", step.ID, previous)
+		}
+		previous = step.ID
+	}
+	return nil
+}
+
+var embeddedFaults = sync.OnceValue(func() []Case {
+	catalog, err := loadCatalog(definitionFiles, nil, true)
+	if err != nil {
+		panic("invalid embedded fault catalog: " + err.Error())
+	}
+	return catalog
+})
+
+// FaultCatalog is visible for inspection and the dedicated fault command only.
+// Ordinary Lookup, suite selection and require_all_cases never use it.
+func FaultCatalog() []Case {
+	catalog := embeddedFaults()
+	out := make([]Case, len(catalog))
+	for i, c := range catalog {
+		out[i] = cloneCase(c)
+	}
+	return out
+}

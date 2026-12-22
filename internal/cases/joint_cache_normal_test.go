@@ -54,7 +54,7 @@ func (f *jointNormalClient) Rename(ctx context.Context, a, b string) (executor.O
 func jointSuccessContext(t *testing.T, id string, l *check.Ledger) *CaseContext {
 	t.Helper()
 	mode := cachepath.JointFillCTO
-	if strings.HasSuffix(id, "lazy_fill_read") || strings.HasSuffix(id, "node_read") {
+	if id == "cache.joint_remote_capacity_cycle" || strings.HasSuffix(id, "lazy_fill_read") || strings.HasSuffix(id, "node_read") {
 		mode = cachepath.JointLazyCTO
 	}
 	if strings.Contains(id, "joint_remote_writeback_") {
@@ -67,6 +67,9 @@ func jointSuccessContext(t *testing.T, id string, l *check.Ledger) *CaseContext 
 	var usage []cachegroup.DiskUsageSnapshot
 	bindings := []report.CacheBindingEvidence{{ExpectedGroup: "fixture", RenderedGroup: "fixture", MountID: 1}}
 	var selected cachegroup.Controller = control
+	if id == "cache.joint_remote_capacity_cycle" {
+		selected = &capacityFixture{jointNormalController: control}
+	}
 	if mode == cachepath.JointWriteback {
 		selected = &flushFixture{jointNormalController: control}
 	}
@@ -130,6 +133,16 @@ func TestJointNormalYAMLParametersAndVerifiedBytes(t *testing.T) {
 			}
 			changed := strings.ReplaceAll(string(raw), "filename: payload", "filename: custom.bin")
 			changed = strings.ReplaceAll(changed, "version_size: 64KiB", "version_size: 8KiB")
+			// The capacity fixture has a fixed seed file and pressure model.
+			// Reject overrides independently before exercising the original YAML.
+			if scenario == "capacity_cycle" {
+				for _, invalid := range []string{changed, strings.Replace(string(raw), "version_size: 32KiB", "version_size: 8KiB", 1)} {
+					if _, err := CompileDefinition(path, []byte(invalid)); err == nil || !strings.Contains(err.Error(), "capacity cycle requires payload at 32KiB") {
+						t.Fatalf("expected fixed capacity parameters, got %v", err)
+					}
+				}
+				changed = string(raw)
+			}
 			catalog, err := LoadCatalog(fstest.MapFS{path: &fstest.MapFile{Data: []byte(changed)}}, map[string]Registration{original.ID: registrations[original.ID]})
 			if err != nil {
 				t.Fatal(err)
@@ -140,13 +153,25 @@ func TestJointNormalYAMLParametersAndVerifiedBytes(t *testing.T) {
 			if err != nil && scenario != "writeback_flush" {
 				t.Fatal(err)
 			}
-			for _, name := range c.Client.(*jointNormalClient).names {
-				if name != "custom.bin" {
+			for i, name := range c.Client.(*jointNormalClient).names {
+				expected := "custom.bin"
+				if scenario == "capacity_cycle" {
+					expected = "payload"
+					if i > 0 {
+						expected = fmt.Sprintf("candidate-%d", i)
+					}
+				}
+				if name != expected {
 					t.Fatalf("parameter ignored: %s", name)
 				}
 			}
 			want := int64(2 * 8192)
 			switch scenario {
+			case "capacity_cycle":
+				want = 2 * (32 << 10)
+				if got := len(*c.NodeReads); got != 2*72+2 {
+					t.Fatalf("expected cold and warm reads plus refetch and hit, got %d", got)
+				}
 			case "direct_read":
 				want = 2 * (1<<20 + 1)
 			case "repeated_hit":

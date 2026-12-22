@@ -1,0 +1,15 @@
+version: 2
+id: TC-FAULT-EXTERNAL-CHAOS-016
+name: 单 Store 中断
+description: 终止首台主机上的一个 Store 实例，在其余两台主机上使用无缓存客户端验证数据和命名空间可用性，恢复后复读。
+category: fault
+run_level: nightly
+tags: [external-chaos, store]
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/dingofs/metadata_single_instance_process_fault.yaml
+  scene_name: metadata_host40_single_store_sigkill
+  risk_level: high
+steps:
+  - id: fault
+    include: external-chaos

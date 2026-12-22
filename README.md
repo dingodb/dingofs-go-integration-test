@@ -14,6 +14,7 @@ DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模�
 | 测试一个模块 | [模块索引](docs/generated/module-index.md) · [选测与完整验收](docs/functional-test-workflow.md#单项功能与模块选测) | 快速检查用 `--module`。完整验收按目标套件核对必测场景和未覆盖项 |
 | 验证多组件协作 | [日常集成](configs/runs/regular.yaml) · [集成测试指南](docs/functional-test-workflow.md) | 核对跨客户端可见性、缓存路径和资源回收 |
 | 全量回归与发布验收 | [全量回归](docs/full-regression.md) · [发布必测](docs/regression-quality.md) | 按固定清单审计覆盖和结果 |
+| 独立环境故障注入 | [env_79 故障专项](docs/fault-testing.md) · [独立 YAML](configs/specials/fault/env_79_dingofs.yaml) | 用 `cases list --category fault` 查看 [96 项 YAML 用例](internal/cases/definitions/fault/)，用[六项套件](configs/specials/fault/suite.yaml)复测或用[完整清单](configs/specials/fault/all.yaml)离线核对。`fault precheck` 检查环境，`fault baseline` 验证双端读写，`fault run` 需单独授权 |
 | 开发自测 | [开发自测指南](docs/dev-selftest.md) | 用 `./devtest` 选择改动范围，按需指定挂载、程序和参数 |
 
 已有挂载和受控启动两种模式都适用于测试人员和开发人员。需要验证新二进制或启动参数时，选择受控启动。只需在已有客户端上复现读写问题时，可复用挂载。
@@ -86,7 +87,7 @@ Suite 的 `coverage_rules` 把环境组合（`profiles`）与用例（`cases`）
 
 [元数据 P0 的运行方法、身份要求和验收边界](docs/scenario-design/metadata-p0.md)
 
-40 环境的全量计划包含 226 个测试用例、366 个测试场景。发布必测单独统计 217 个用例、351 个场景。[单跑发布与一致性测试](configs/suites/managed/README.md#发布与一致性测试) · [如何读场景统计](docs/reporting.md#测试用例与测试场景) · [分析重复来源和多轮变化](docs/scenario-analysis.md)
+40 环境的全量计划包含 236 个测试用例、376 个测试场景。发布必测单独统计 227 个用例、361 个场景。[单跑发布与一致性测试](configs/suites/managed/README.md#发布与一致性测试) · [如何读场景统计](docs/reporting.md#测试用例与测试场景) · [分析重复来源和多轮变化](docs/scenario-analysis.md)
 
 正式 Suite 采用 v4。新增用例时，在 `case_profiles` 中列出配对，或在覆盖范围相同的规则中追加 ID。`profiles: [single.isolated-remote.fill-on-read]` 只选择读时填充组合，`profiles: all` 遍历当前矩阵。`profile_files` 引用[客户端参数库](configs/profiles/README.md)，`environment_profiles_file` 引用公共组合，也可用 `environment_profiles` 内联专项角色和资源。物理主机、二进制、端口及缓存池由 `--environment` 指定。[Suite 配置与旧版迁移](configs/suites/README.md#按-profile-生成任务) · [选择指南](docs/suite-selection.md)
 

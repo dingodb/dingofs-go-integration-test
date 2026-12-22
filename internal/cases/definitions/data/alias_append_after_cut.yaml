@@ -1,0 +1,31 @@
+version: 2
+id: data.alias_append_after_cut
+features:
+- append
+- hardlink
+- truncate
+name: 单写端截短后经硬链接交替追加
+description: 仅 A 写入，建立硬链接并截到 4095 字节，再通过别名、原名、别名串行追加 3、4097、257 字节，每次关闭。三端两名均指向原 inode，链接数为 2，前缀及三段追加记录逐字节正确。
+category: data-consistency
+run_level: regression
+steps:
+- id: baseline
+  operation: 建立基线并预读
+  description: 创建 1 份 8192 字节基线，等待一致性窗口后由 B 逐字节核对。
+  checks:
+  - id: baseline
+    expect: 预读内容和文件大小均符合基线。
+- id: change
+  operation: 执行变更并检查操作结果
+  description: 仅 A 写入，建立硬链接并截到 4095 字节，再通过别名、原名、别名串行追加 3、4097、257 字节，每次关闭。
+  checks:
+  - id: mutation
+    expect: 每次追加长度正确且原名 EOF 依次为 4098、8195、8452。
+- id: reopen
+  operation: 跨端重新打开并比对完整内容
+  description: 发布窗口到期后 A、B、C 分别重开并核对完整内容、大小和 EOF。三端两名均指向原 inode，链接数为 2，前缀及三段追加记录逐字节正确。
+  checks:
+  - id: participant
+    expect: 第一端和第二端全量内容和大小正确。
+  - id: observer
+    expect: 第三端全量内容和大小正确。

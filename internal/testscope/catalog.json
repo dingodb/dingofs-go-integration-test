@@ -122,6 +122,7 @@
       "id": "io",
       "cases": [
         "data.chunk_boundary_partial_overwrite",
+        "data.chunk_cut_regrow",
         "data.disjoint_pwrite",
         "data.manifest_first_read",
         "data.mixed_seam_swap",
@@ -149,6 +150,7 @@
       "id": "consistency",
       "cases": [
         "cache.remote_peer_handoff",
+        "data.alias_append_after_cut",
         "data.append_visibility",
         "data.chunk_cache_matrix",
         "data.close_to_open_append_visibility",
@@ -158,6 +160,7 @@
         "data.close_to_open_shrink_visibility",
         "data.close_to_open_visibility",
         "data.empty_peer_rewrite",
+        "data.fdatasync_replace",
         "data.fsync_two_readers",
         "data.fsync_visibility",
         "data.generation_invalidation_matrix",
@@ -287,6 +290,7 @@
       "name": "缓存容量与磁盘",
       "id": "cache-capacity",
       "cases": [
+        "cache.joint_remote_capacity_cycle",
         "cache_node.capacity_ratio_configuration",
         "cache_node.free_space_threshold_10pct",
         "cache_node.free_space_threshold_5pct",
@@ -1903,6 +1907,30 @@
     },
     {
       "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.writeback-plain-layered",
+      "case": "data.alias_append_after_cut",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.writeback-plain-layered",
+      "case": "data.fdatasync_replace",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
+      "suite": "data-transitions",
+      "profile": "triple.writeback-plain-layered",
+      "case": "data.chunk_cut_regrow",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/managed/client/consistency.yaml",
       "suite": "multi-reader",
       "profile": "triple.no-cache.stage-off",
       "case": "data.multi_reader_visibility",
@@ -2746,6 +2774,15 @@
       "suite": "peer-cache",
       "profile": "dual.isolated-remote.fill-on-write",
       "case": "cache.remote_path_isolation",
+      "smoke": false,
+      "sample": false,
+      "isolated": true
+    },
+    {
+      "config": "configs/suites/managed/distributed-cache/integration.yaml",
+      "suite": "bounded-capacity",
+      "profile": "single.isolated-remote.capacity-2mib",
+      "case": "cache.joint_remote_capacity_cycle",
       "smoke": false,
       "sample": false,
       "isolated": true

@@ -1,0 +1,84 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"strings"
+	"testing"
+
+	"dingofs-test/internal/cases"
+	"dingofs-test/internal/fault/external"
+)
+
+func TestFaultCommandsIsolated(t *testing.T) {
+	var out bytes.Buffer
+	if Main(t.Context(), []string{"fault", "list"}, &out, &out) != 0 {
+		t.Fatal(out.String())
+	}
+	for _, c := range external.AllCases() {
+		if _, ok := cases.Lookup(c.ID); ok || !strings.Contains(out.String(), c.ID) {
+			t.Fatal(c.ID)
+		}
+	}
+	for _, args := range []string{
+		"fault run --environment missing --case TC-FAULT-EXTERNAL-CHAOS-001",
+		"fault run --environment missing --allow-external-fault",
+		"fault plan --environment missing --allow-external-fault",
+		"fault run --environment missing --case TC-FAULT-EXTERNAL-CHAOS-001 --allow-process-fault",
+		"run --special fault",
+		"run --allow-external-fault",
+	} {
+		if code := Main(t.Context(), strings.Fields(args), io.Discard, io.Discard); code != 2 {
+			t.Fatalf("%s: code %d", args, code)
+		}
+	}
+}
+
+func TestFaultYAMLCommands(t *testing.T) {
+	code, output := runCLI("cases", "list", "--category", "fault", "--format", "json")
+	var listed []caseDefinitionView
+	if code != 0 || json.Unmarshal([]byte(output), &listed) != nil || len(listed) != 96 {
+		t.Fatal(output)
+	}
+	for i, c := range external.AllCases() {
+		d := listed[i]
+		if c.ID != d.ID || d.Parameters["scene_name"] != c.Scene || d.Parameters["plan_file"] != c.Plan || c.HighRisk != (d.Parameters["risk_level"] == "high") || d.Execution.Clients.Mode != cases.WriterReader {
+			t.Fatal(d.ID)
+		}
+		code, output = runCLI("cases", "show", c.ID, "--format", "yaml")
+		draft, err := cases.CompileDefinition("export.yaml", []byte(output))
+		if code != 0 || err != nil || draft.ContractDigest != c.ContractDigest {
+			t.Fatal(c.ID, err)
+		}
+	}
+	code, output = runCLI("cases", "validate", "--file", "../cases/definitions/fault/metadata_single_mds_sigkill_availability.yaml")
+	if code != 0 || !strings.Contains(output, "8 steps, 8 checks") {
+		t.Fatal(output)
+	}
+	code, output = runCLI("cases", "list", "--tag", "external-chaos", "--run-level", "nightly", "--format", "json")
+	if code != 0 || json.Unmarshal([]byte(output), &listed) != nil || len(listed) != 45 {
+		t.Fatal(output)
+	}
+}
+
+func TestFaultSuiteCLI(t *testing.T) {
+	suite := "../../configs/specials/fault/suite.yaml"
+	code, out := runCLI("fault", "list", "--suite", suite, "--category", "network", "--run-level", "regression")
+	if code != 0 || strings.Count(out, "TC-FAULT-") != 2 || !strings.Contains(out, "CHAOS-003") || !strings.Contains(out, "CHAOS-004") {
+		t.Fatal(out)
+	}
+	for _, args := range []string{
+		"fault list --suite " + suite + " --category network --case TC-FAULT-EXTERNAL-CHAOS-001",
+		"fault precheck --environment missing --allow-external-fault",
+		"fault recover --environment missing --run-id r --case TC-FAULT-EXTERNAL-CHAOS-001",
+		"fault recover --environment missing --allow-external-fault --case TC-FAULT-EXTERNAL-CHAOS-001",
+		"fault run --environment missing --suite " + suite,
+		"fault baseline --environment missing --allow-external-fault",
+		"fault status --environment missing --allow-high-risk",
+	} {
+		if code, _ := runCLI(strings.Fields(args)...); code != 2 {
+			t.Fatalf("%s: %d", args, code)
+		}
+	}
+}

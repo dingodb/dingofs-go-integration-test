@@ -1,8 +1,158 @@
-# 独立故障测试方案
+# env_79 独立故障测试
 
-**采用独立故障环境、独立故障用例、独立 dingofs-chaos-tool。** Go 工程保留文件系统业务断言和证据汇总。外部工具拥有故障动作和恢复状态。开发自测、日常、40 快速全量和现有发布验收默认不发现外部故障用例。
+[环境配置](../configs/specials/fault/env_79_dingofs.yaml)沿用参考工程 `conf/env/env_79_dingofs.yaml` 的节点、MDS 和缓存组。当前使用已有自动化卷 `dingofs-minio-79-auto`，S3 端点为 `http://172.30.14.126:9198`，桶为 `dingofs`。Go Runner 负责挂载、业务断言、恢复编排和证据记录，独立检出的 `dingofs-chaos-tool` 负责注入、状态、租约和恢复。普通 `run`、`plan`、开发自测和发布回归不选取这些用例。`--allow-process-fault` 仅适用于原有受控进程故障。
 
-当前交付为边界设计和[外部用例静态清单](generated/external-chaos-inventory.csv)。尚未配置独立集群或接通在线执行。下文的故障入口和验收规则供实施时使用。
+## 用例定义
+
+[96 个 v2 YAML](../internal/cases/definitions/fault/)与普通用例共用解析器、片段展开、步骤检查和契约摘要。`cases list` 可查看全部定义，`cases list --category fault` 只列出故障用例。六条 Go 用例的 `parameters` 声明环境契约、Plan、Scene 和风险级别。[共享片段](../internal/cases/fragments/external-chaos.yaml)定义 8 个步骤，对应预检、注入、两次故障状态检查、跨端业务验证、恢复、复读和清理。业务失败可跳过后续读写，仍会尝试恢复和清理。`fault.json` 中的 `Events` 按步骤 ID 关联证据，`Checks` 记录判定，缺少必需检查时不能通过。
+
+修改源文件后重新构建 Runner。使用 `cases validate --file` 可以离线校验草稿，草稿不会注册为可执行故障。普通 `cases audit` 和发布覆盖统计的范围仍是普通执行目录。
+
+## 离线查看
+
+在项目根目录执行。清单查询不需要外部仓库。计划校验需要 Git、Python 3、安装了工具依赖的 Python 环境和工具源码。适配器核对工具提交 `7cd7814fad6c9c53d3982cf6bfeb5debecb5127f`、受版本管理的配置和脚本、协议 v2 及目标映射，并执行 `validate` 和 `dry-run`。这一步不登录集群。
+
+```bash
+runner=./bin/dingofs-test-runner
+go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
+"$runner" cases list --category fault
+"$runner" cases show TC-FAULT-EXTERNAL-CHAOS-001 --format yaml
+"$runner" cases validate --file internal/cases/definitions/fault/remote_cache_cache1_io_recovery.yaml
+"$runner" fault list
+export DINGOFS_CHAOS_TOOL_PATH=../dingofs-chaos-tool
+env79=configs/specials/fault/env_79_dingofs.yaml
+suite=configs/specials/fault/suite.yaml
+"$runner" fault list --suite "$suite" --category network
+"$runner" fault plan --environment "$env79" --suite "$suite" --run-level regression
+"$runner" fault plan --environment "$env79"
+"$runner" fault plan --environment "$env79" --case TC-FAULT-EXTERNAL-CHAOS-014
+```
+
+可用 `--chaos-tool-path DIR` 覆盖环境变量。以下 6 项沿用参考项目的 ID 和 Plan/Scene，采用统一的 Go 跨端业务检查。[外部故障清单](generated/external-chaos-inventory.csv)的其余 59 条和原项目的 31 条内部故障用例使用参考执行器。
+
+| 用例 ID 后缀 | 目标 | 写端 / 读端 | 额外检查 |
+|---|---|---|---|
+| 001 | 停止并恢复 cache1 | 79 / 98 | 按成员 ID、端点和在线状态确认 3 → 2 → 3 |
+| 003 | 单向延迟 20 ms | 79 / 98 | 79 到 10.225.10.124，确认故障窗口内业务完成 |
+| 004 | 单向丢包 5% | 79 / 98 | 同一链路，恢复后确认三成员在线 |
+| 014 | 单 MDS SIGKILL | 98 / 36 | 无缓存，恢复后复查服务 |
+| 015 | 单 Coordinator SIGKILL | 98 / 36 | 无缓存，恢复后复查服务 |
+| 016 | 单 Store SIGKILL | 98 / 36 | 无缓存，恢复后复查服务 |
+
+### 001 缓存启动参数
+
+固定版本的 chaos-tool 在恢复时把 `--daemonize true` 作为两个参数传给 dingo-cache，env_79 的客户端会拒绝独立的 `true`。Go 适配器为 `remote_cache_shrink_1` 和 `remote_cache_shrink_2` 生成临时 Catalog，核对原脚本 SHA-256 后将该参数合并为 `--daemonize=true`。注入内部的失败回滚和独立恢复均使用此适配。工具仓库保持原样。升级外部工具时需重新核对该兼容处理。`fault plan` 中的 `CacheDaemonizeFlag` 可用于检查生效参数。
+
+在项目根目录执行以下测试可使用外部脚本验证恢复命令及重复恢复。测试使用模拟进程和模拟 SSH 调用，不连接集群。
+
+```bash
+DINGOFS_CHAOS_TOOL_PATH=../dingofs-chaos-tool go test ./internal/fault/external -run TestFaultCacheRecoveryCommand -v
+```
+
+### 网络故障与恢复
+
+env79 的 chaosd v1.5.0 按原始时间单位处理延迟。临时清单仅将核对过地址的 `chaos_agent_1` 的时间倍率设为 1，避免 20 ms 被放大成 20 s。工具在注入后校验失败时可能已撤销延迟、未写入 UID，仍留下分类规则。恢复时先核对脚本摘要，再用本次执行 UUID 查询同一主机上的 chaosd 记录。仅在 UUID、network 类型、动作和状态均匹配时执行对应恢复及残留检查。005 解除分区后还会核对本次 UUID 对应的 OUTPUT 链和 ipset。仅当该链已无跳转引用、仅含本次设备和集合的一条 DROP 规则、集合也没有其他引用时才清理。发现额外引用时阻断并保留恢复标记。原始工具配置不变。
+
+### 完整故障目录
+
+[all.yaml](../configs/specials/fault/all.yaml) 包含参考工程 `testcases/fault_test_cases` 下 96 条用例。四个 common 文件只作为共享步骤展开。无筛选条件的 `fault list` 展示全部，`fault plan` 默认只校验原六条。用以下命令离线校验全目录，或按 ID 查看双缓存用例。
+
+```bash
+export DINGOFS_FAULT_REFERENCE_PATH=../auto/dingofs-integration-test
+all=configs/specials/fault/all.yaml
+"$runner" fault plan --environment "$env79" --suite "$all"
+"$runner" cases show TC-FAULT-EXTERNAL-CHAOS-002 --format yaml
+python3 -B tools/sync_fault_cases.py --legacy "$DINGOFS_FAULT_REFERENCE_PATH" --chaos-tool "$DINGOFS_CHAOS_TOOL_PATH"
+```
+
+新增的 90 个 YAML 保留步骤顺序、逐步检查、来源摘要、配置名称及所有 Plan/Scene 组合。生成脚本默认比对内容，复核变更后用 `--write` 同步。加载执行计划需安装参考工程的 Python 依赖，检出 `0b6204d87de15086e92bc9e9309d4f609ba04abd`。Go 校验版本和工作区，Python 校验源文件 SHA-256、原始参数、验证规则、操作序列和场景引用。执行时由原项目的 FaultTestExecutor 处理原有业务、预期错误和清理，Go 持有集群锁，使用独立挂载目录和同一份执行状态。仅当执行器返回 PASS、所有声明的步骤依次成功、清理和恢复均确认时才判通过。KNOWN_BUG、跳过、步骤缺失和清理失败均不能通过。
+
+新增用例执行时均要求 `--allow-external-fault` 和 `--allow-high-risk`。先查看计划中的 `Blocked`。env79 排除整机重启、4 条 TiKV 和原项目禁跑的 S3 用例 `TC-FAULT-BACKEND-FAULT-03`，最多可执行 90 条。整机重启在 Go 入口和参考执行器内均被阻止。任一受限用例会在预检或实跑前阻断整批。空白限制字段仅代表通过静态校验，仍需对应的故障窗口及现场预检。双缓存恢复按相反顺序核对各场景的执行归属。缺少资源清理证据时保留 pending 标记。
+
+S3 场景按配置选择 env79 已有隔离卷。运行前在三个 MDS 上核对卷 ID、端点和桶，不创建新卷。代理卷使用 `10.225.10.248:18084`，管理接口只在持锁期间经 SSH 转发至本机回环端口 18085，要求上游为 `http://172.30.14.126:9198` 且注入前无活动规则。仅 DNS 场景使用专用域名。错误凭据和不存在的桶各使用独立卷。凭据保留在存储端。
+
+### 串行执行与续跑
+
+在仓库根目录按下文设置 SSH、外部工具及参考工程路径并编译 Runner。用 `python3 tools/env79_campaign.py --since "$START"` 汇总本次窗口，START 为含时区的 ISO 8601 时间。报告保存在 `output/fault/env79-campaign.md`。指定 `--execute --until "$END"` 后才会依次执行未通过或尚未执行的用例。可重复指定 `--case ID` 限定范围。每次重新启动都会核对完整清单、环境和存储信息，跳过最新实跑已通过且完成清理的用例。
+
+脚本在结束时间前 45 分钟停止派发。创建 `output/fault/env79.stop` 可让队列在当前用例清理完成后暂停。若发现未恢复记录、待核对标记或缺少本次执行日志会停止，核实归属和恢复状态后再续跑。请勿直接移除待恢复标记。
+
+### env79 专项参数和复测差异
+
+- 跑全目录时，计划检查会拒绝整机重启。禁止把 `all.yaml` 用作直接实跑清单。串行工具只允许已核对的用例 ID。其默认行为是跳过已通过项，需要复核时可另加 `--repeat ID`，重复项必须在选定范围内。
+- MDS、Coordinator、Store 实例滚动场景通过 chaos-tool 的 `run` 启动。执行前做计划校验、试运行和 9 个服务实例状态核对，结束后要求选中场景的全部 3 步成功、工作负载通过且实例恢复。运行记录写到临时工作区，不写入外部项目。
+- 辅助地址用例的挂载点、客户端和 TCP 连接按本轮目录、PID、源和目标地址及端口核对。06 的临时服务端口使用 22598。07 的 7 轮业务最长 360 秒，独立自动恢复定时器设置为 420 秒，保留原采样和主动恢复。
+- 缓存负载分布 002、005 在 .98 原盘空间低于 10% 时只为 test_v52 的 cache2 使用同机独立临时缓存目录。保留原成员 ID 和空间阈值，结束后核查原目录，再清理临时目录。
+- 只有本地 Stage 临时路径丢失 002、003 的专项复测支持 `DINGOFS_FAULT_STAGE_RETRY_1S=1`。它把临时客户端的上传重试间隔改为 1 秒。未设置时使用客户端默认值，报告按次标识差异。
+- 针对 Coordinator 切换时元数据请求约 40 秒后才返回的现场现象，EXTERNAL-CHAOS-011 可通过 `DINGOFS_FAULT_RPC_60S=1` 对照测试 60 秒客户端元数据 RPC 超时。只改变隔离客户端参数，另行记录默认 10 秒配置下的异常。
+- 对旧 S3 重试参数，通过现场客户端帮助信息核对支持的名称后映射到 put/get，保留重试次数和用例检查。新版客户端使用内置退避，记录在 `reference-steps.jsonl`。
+
+## 选测、预检和无故障基线
+
+[独立 Suite](../configs/specials/fault/suite.yaml) 按 `cases` 的声明顺序串行执行。先校验全部引用，再取 `--case`、`--category` 和 `--run-level` 的交集。`--case` 可重复指定不同 ID。类别可使用 `cache`、`network`、`mds`、`coordinator`、`store`。前三条用例属于 `regression`，后三条属于 `nightly`。未知或重复 ID、显式 ID 被过滤、空选集及 YAML 未知字段均报错。Suite 不包含授权选项。
+
+Go 客户端和 chaos-tool 可共用原项目的 SSH 密钥路径。Go 端默认使用系统 SSH 配置。若主机指纹保存在独立文件中，设置 `DINGOFS_SSH_KNOWN_HOSTS_FILE` 为该文件的绝对路径，Go 端会严格核对。不要将私钥或 S3 凭据写入仓库。
+
+```bash
+export DINGOFS_SSH_IDENTITY_FILE="$HOME/.ssh/rocky_70"
+# 已在本机保存专用主机指纹时启用，其他控制机仍可使用默认 known_hosts。
+if [ -f "$PWD/configs/environments/credentials/env79/known_hosts" ]; then
+  export DINGOFS_SSH_KNOWN_HOSTS_FILE="$PWD/configs/environments/credentials/env79/known_hosts"
+fi
+"$runner" fault status --environment "$env79"
+"$runner" fault precheck --environment "$env79" --suite "$suite"
+"$runner" fault baseline --environment "$env79"
+```
+
+- `status` 读取工具共享目录、各配置子目录以及 Go 运行目录的执行记录，列出未恢复项和 pending 日志。`ExecutionState` 是本次配置用于保存和恢复执行的目录。它不发起恢复，也不刷新租约。
+- `precheck` 持有共享集群锁，检查遗留状态、三台机器的 SSH、dingo、客户端程序和配置、FUSE 权限。通过 36 查询每个 MDS 的在线列表、卷 ID 和存储绑定。选中缓存或网络用例时，核对缓存组原三成员的身份、端点、状态和权重。对静态目标调用工具预检。034 的目标成员在执行时创建，先列在 `Deferred` 中。实际执行时，必须用刚创建的独立成员 UUID 通过 `chaos_precheck`，再对同一 UUID 注入 SIGSTOP。预检命令不挂载或注入。`ChaosReady` 仅表示工具预检成功，整体以命令退出码为准。
+- `minio.s3` 中的端点和桶必须与卷实际绑定一致。客户端使用 MDS 为已有卷保存的凭据，不建卷、不修改凭据。三台机器都用 curl 对桶发起无凭据 HEAD 请求，HTTP 401 或 403 表示服务可达，写权限由基线验证。保留原域名组合 `dingofs-main-auto` 与 `http://s3.aurora.zetyun.cn:18082`，仅显式切换卷和端点时使用。不会在 IP 不通时回退。
+- `baseline` 持有同一把锁并核对环境，在 79 和 98 上创建独立挂载，执行同步写入、跨端摘要校验、截断、改名、复读和清理。它会写入本次独有的测试数据，不调用注入和恢复操作，结果单独记为 `env79-baseline`。
+
+### 双缓存、网络分区和独立缓存暂停
+
+002 依次停止 cache1、cache2，仅保留 cache3 做跨端一致性验证，按 cache2、cache1 的顺序恢复。005 检查单向分区期间的元数据请求和恢复后的读写。034 暂停测试专用的单成员缓存组，原用例为降级直读保留 315 秒保护时间。可用以下命令离线查看三条计划。
+
+```bash
+"$runner" fault plan --environment "$env79" --suite "$all"   --case TC-FAULT-EXTERNAL-CHAOS-002 --case TC-FAULT-EXTERNAL-CHAOS-005   --case TC-FAULT-EXTERNAL-CHAOS-034
+```
+
+每个运行在不同主机挂载到相同的 `<work_root>/<run-id>/mount` 路径，便于读端按源客户端路径复读。卷内业务数据和清理范围使用 `go-auto-fault-<run-id>` 子目录，端口有占用时停止挂载。报告目录的 `reference-steps.jsonl` 按时间记录执行进度。故障期间使用 `fault status` 核对运行归属。
+
+## 现场条件与运行
+
+- 仅在专用故障窗口运行。确认控制机和恢复通道在故障范围外，`rocky-main`、`dingofs-minio-79-auto`、`test_v52` 和三个节点均无其他业务占用。缓存和网络测试要求三成员预先在线。工具中的旧目标名 `metadata_host_40` 在此环境指向 79。
+- 控制机需能以 `rocky` 免交互 SSH 到 `10.220.70.79/98/36`，三端均需有 curl 和可用的 FUSE 设备。
+- 节点使用现有卷和远端基础配置，Runner 在 `/home/rocky/go-auto/fault` 下创建本次专属挂载，不操作已有挂载。各节点的固定端口为 11079、11098、11036。当前受控驱动只接受一个 MDS 发现地址，两个客户端都从写端所在节点的内网 MDS 发现服务。三条内网地址均与外部工具核对。
+- 所有控制任务应使用同一控制机和同一个 chaos-tool 检出目录，共用原项目的集群锁文件。锁文件已存在时允许工具仓库只读。所有 Go 任务应共用同一份环境文件和运行目录。执行前检查工具默认目录、各故障配置子目录及 Go 运行目录的遗留记录。执行必须显式提供 `--case` 或 `--suite`。先核对整批授权和预检结果，整批持锁。每次只注入一条用例，任何失败都阻止后续用例。
+
+**下列命令会在现场注入故障。** 缓存和网络用例需要 `--allow-external-fault`，三个单实例中断用例还需要 `--allow-high-risk`。
+
+```bash
+"$runner" fault run --environment "$env79" --case TC-FAULT-EXTERNAL-CHAOS-001 --allow-external-fault
+"$runner" fault run --environment "$env79" --suite "$suite" --run-level regression --allow-external-fault
+"$runner" fault run --environment "$env79" --case TC-FAULT-EXTERNAL-CHAOS-014 --allow-external-fault --allow-high-risk
+```
+
+## 判定与恢复
+
+以下流程适用于六条 Go 用例。注入前写入并同步 4 MiB 基准文件，读端核对长度和 SHA-256。注入后先确认实际状态为 `active`，再写入并同步 1 MiB 文件，截断到 256 KiB，改名并检查旧名消失，每步由读端核对内容。业务完成后再次确认故障仍生效。恢复时用相同 owner run ID 和 execution ID 调用 `recover` 并重新预检。恢复后复读基准和改名文件，再做一次新文件跨端读写。任何阶段失败都不会判通过。网络场景检查工具状态和窗口内的业务结果，不统计指定链路实际命中的数据包数。
+
+默认在 `output/fault/<批次 ID>/` 生成 `report.html`、`report.json`、`summary.json` 和 `junit.xml`，可用 `--output` 指定父目录。HTML 按 YAML 步骤展示耗时、检查和失败原因。单条执行在同目录保存 `fault.json`，批量执行按各自的 `OwnerRunID` 分子目录保存。报告包含工具提交、计划摘要、目标、阶段时间、校验结果、缓存快照和双端操作记录。同目录的 `*-resources.json` 记录受控资源。缓存缩容步骤列出各次观测的在线成员数和地址，`CacheSample` 指向 `fault.json` 中对应的快照，编号从 1 开始。
+
+`chaos.runtime` 相对环境文件解析，默认指向本项目 `.runtime/fault/cluster_10_220_70_79`。执行状态和租约由 chaos-tool 写入其中的 `executions/` 子目录，和 `--output` 指定的报告目录分开。工具仓库的 `var/executions/cluster_10_220_70_79` 及其子目录用 `list-executions` 只读检查。任一目录有未恢复或无法确认的记录，或任一侧有 pending 标记，都会阻止执行。旧版省略 `runtime` 的配置仍使用工具仓库保存状态，需要写权限。
+
+业务失败或收到中断时仍会尝试恢复。注入响应丢失时只按本次 owner、运行 ID、场景查找唯一执行记录，禁止重注入。恢复或资源清理未确认时，Go 入口保留运行目录下的 `cluster_10_220_70_79_external_chaos.lock.pending` 并阻止下一次执行。旧 Python 入口不会检查 Go 运行目录。中断后应同时暂停旧入口，保留运行目录、原报告和环境配置，直至恢复完成。
+
+中断后先确认原进程已退出。在 `status` 中核对 `PendingCase` 和 `OwnerRunID`，批量执行时使用出错子目录的 ID。下面的恢复示例需先将 `owner_run_id` 设置为原运行 ID，高风险场景另加 `--allow-high-risk`。
+
+```bash
+"$runner" fault status --environment "$env79"
+"$runner" fault recover --environment "$env79" --case TC-FAULT-EXTERNAL-CHAOS-001 \
+  --run-id "$owner_run_id" --allow-external-fault
+```
+
+恢复命令持有集群锁，核对 pending 日志、卷和存储、工具版本、计划与用例摘要。只处理匹配本次 owner、运行 ID 和场景的唯一执行，并核对已有 execution ID。恢复后重新预检并按需复核缓存成员，写入 `recovery.json`。原始测试结果保持不变。若缺少客户端清理成功的记录，仍保留 pending 标记。由维护者核对资源日志、挂载及进程归属后处理，禁止删除集群锁或清空历史记录。
 
 ## 先按影响范围分流
 
@@ -34,22 +184,22 @@
 
 对 D30 这类确认边界场景，先记录请求 ID、应用返回、服务端提交证据和故障时刻。仅证明 MDS 曾经退出，无法证明故障发生在提交与响应之间。没有精确触发证据时保留观察结论。
 
-## 首批试点
+## 后续现场验收与扩展计划
 
 | 顺序 | 原用例 ID | 专项验收重点 |
 |---|---|---|
-| 1 | TC-FAULT-EXTERNAL-CHAOS-001 | 在专用三成员缓存组内从三成员变为两成员再恢复。先跑无故障对照，验证故障生效、跨端读写、成员重入、摘要和资源释放 |
+| 1 | TC-FAULT-EXTERNAL-CHAOS-001 | 2026-12-21 在 env79 复测通过。在专用三成员缓存组内从三成员变为两成员再恢复。先跑无故障对照，验证故障生效、跨端读写、成员重入、摘要和资源释放 |
 | 2 | TC-FAULT-CACHE-FAULT-03 | 复用同一故障能力，增加持续读与等长新版本发布。各阶段均有有效读取，内容只能是完整旧版或新版，看到新版后不能回退 |
 | 3 | TC-FAULT-DUR-DIR-01-EXT | 文件同步和父目录同步已确认后，验证单 MDS 故障恢复后的创建、改名与删除。旧模板绑定原主机，先在外部工具中复核专用目标 |
 | 4 | TC-FAULT-EXTERNAL-CHAOS-017 | 专用 S3 代理下验证 PUT SlowDown 的错误传播、跨端复读与重挂结果。与已有写回 EIO 失败分开报告 |
 
 缓存组可在**同一故障用例**的多个客户端间共享，禁止与普通全量或另一条故障用例共用观测窗口。验证用量还需记录成员身份、基线、增量及其他流量。故障切换期间成员集合变化，按成员和阶段分别比对。没有可靠归因时不得凭集群总量判定。
 
-首次在线验收需同时覆盖正常完成、业务失败仍能恢复、控制端中断可追踪、恢复未确认能阻断下一条。单独报告故障专项耗时及故障窗口命中率。正常功能补测后的 390 项全量按新矩阵单独计时，与原 335 项对照时分开列出新增场景。
+首次在线验收需同时覆盖正常完成、业务失败仍能恢复、控制端中断可追踪、恢复未确认能阻断下一条。单独报告故障专项耗时及故障窗口命中率。正常功能补测后的 400 项全量按新矩阵单独计时，与原 335 项对照时分开列出新增场景。
 
 ## 原项目资产核对
 
-基于 dingofs-integration-test 的 `0b6204d` 和 dingofs-chaos-tool 的 `v5.2 / 7cd7814`。参考前者的 `testcases/fault_test_cases/external_chaos/`、`src/fault_test/chaos_client.py` 和 `docs/chaos/`。仅统计 external_chaos，未将原项目其余原生故障脚本、准备和恢复片段算入。
+基于 dingofs-integration-test 的 `0b6204d` 和 dingofs-chaos-tool 的 `v5.2 / 7cd7814`。参考前者的 `testcases/fault_test_cases/external_chaos/`、`src/fault_test/chaos_client.py` 和 `docs/chaos/`。以下 CSV 仅统计 external_chaos。完整用例目录另含缓存集群 5 条、客户端缓存 4 条、一致性 14 条、持久性 2 条、独立缓存组 4 条和 MDS 控制面 2 条。
 
 - 共 65 条，含 DingoStore 元数据 21、S3 21、MDS 控制面 7、缓存 5、TiKV 4、客户端网络 3、本地磁盘 3、主机 1。
 - 环境契约分别为 dingostore_external_chaos_v1 共 54 条、env79_mds_alias_v1 共 7 条、tikv_external_chaos_v1 共 4 条。部分用例另有限定环境，不能仅按契约数量判断可执行范围。

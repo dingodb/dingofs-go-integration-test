@@ -71,7 +71,7 @@ func (f *transitionFixture) TruncateSync(ctx context.Context, p string, n int64)
 }
 
 func (f *transitionFixture) ReadAt(ctx context.Context, p string, o int64, n int) ([]byte, executor.OpResult, error) {
-	if f.id != "data.sparse_double_seam" && f.id != "data.overlap_ranges" {
+	if f.id != "data.chunk_cut_regrow" && f.id != "data.sparse_double_seam" && f.id != "data.overlap_ranges" {
 		if e := f.syncPeer.syncRace(ctx); e != nil {
 			return nil, executor.OpResult{}, e
 		}
@@ -81,6 +81,9 @@ func (f *transitionFixture) ReadAt(ctx context.Context, p string, o int64, n int
 		b = b[:len(b)-1]
 		r.Bytes--
 	}
+	if f.fault == "stale-tail" && o == (64<<20)-2 && len(b) > 1 {
+		b[1] = 0xbd
+	}
 	if f.fault == "torn" && len(b) > 0 {
 		b[0] = 0xff
 		b[len(b)-1] = 0xff
@@ -89,7 +92,7 @@ func (f *transitionFixture) ReadAt(ctx context.Context, p string, o int64, n int
 }
 
 func (f *transitionFixture) RenameReplace(ctx context.Context, a, b string) (executor.OpResult, error) {
-	if f.id != "data.replace_linked_pair" {
+	if f.id != "data.replace_linked_pair" && f.id != "data.fdatasync_replace" {
 		if e := f.syncPeer.syncRace(ctx); e != nil {
 			return executor.OpResult{}, e
 		}
@@ -148,6 +151,18 @@ func (f *transitionFixture) WriteHeldAt(ctx context.Context, off int64, data []b
 	}
 	return f.heldLocal.WriteHeldAt(ctx, off, data)
 }
+func (f *transitionFixture) AppendFile(ctx context.Context, name string, data []byte) (executor.OpResult, error) {
+	if f.fault == "skip-append" {
+		return executor.OpResult{Bytes: int64(len(data))}, nil
+	}
+	return (appendLocal{treeLocal{localMetadata{f.localClient}}}).AppendFile(ctx, name, data)
+}
+func (f *transitionFixture) WriteFileDataSyncOpen(ctx context.Context, name string, data []byte) (executor.OpResult, error) {
+	w := &heldDataSyncClient{localClient: f.localClient}
+	r, e := w.WriteFileDataSyncOpen(ctx, name, data)
+	f.SyncClient.(*heldSyncClient).file = w.file
+	return r, e
+}
 func TestTransitionFalsePass(t *testing.T) {
 	for _, s := range []struct{ id, role, fault, key, detail string }{
 		{"overlap_ranges", "client1", "torn", "mutation", "unknown byte"},
@@ -191,6 +206,13 @@ func TestTransitionFalsePass(t *testing.T) {
 		{"sparse_double_seam", "client3", "short", "observer", "guard"},
 		{"negative_alias_publish", "client3", "stale-mode", "observer", "mode"},
 		{"held_alias_rename", "client3", "tail", "observer", "offset"},
+		{"alias_append_after_cut", "client1", "skip-append", "mutation", "append 1 EOF"},
+		{"alias_append_after_cut", "client3", "tail", "observer", "offset"},
+		{"fdatasync_replace", "client3", "copy", "observer", "inode/links"},
+		{"fdatasync_replace", "client3", "tail", "observer", "offset"},
+		{"chunk_cut_regrow", "client3", "stale-tail", "observer", "guard at"},
+		{"chunk_cut_regrow", "client1", "drop", "mutation", "preheat"},
+		{"chunk_cut_regrow", "client3", "short", "mutation", "preheat"},
 		{"writer_return", "client2", "drop", "mutation", "generation 2"},
 		{"replace_held_updates", "client1", "tail", "mutation", "new path"},
 		{"recreate_held_updates", "client1", "tail", "mutation", "new path"},

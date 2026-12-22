@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "docs/scenario-design"
 DOMAINS = {"F": "功能", "D": "数据一致性", "M": "元数据一致性", "S": "缓存基础设施"}
 DISPOSITIONS = {"已有": "required", "部分": "required", "待适配": "unsupported",
-                "仅观察": "observation", "待新增": None}
+                "仅观察": "observation", "待新增": None, "产品不支持": None}
 FIELDS = ("设计编号 领域 优先级 实现状态 场景目标 客户端拓扑 缓存与前提 检查时机 关键步骤 预期结果 "
           "验证边界或待补能力 现有Case 旧P0来源").split()
 
