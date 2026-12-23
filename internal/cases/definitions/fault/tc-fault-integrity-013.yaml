@@ -1,0 +1,17 @@
+version: 2
+id: TC-FAULT-INTEGRITY-013
+name: MDS 滚动重启期间双客户端覆盖竞争、截断及硬链接校验
+description: MDS 滚动重启期间双客户端覆盖竞争、截断及硬链接校验
+category: fault
+run_level: nightly
+tags:
+- external-chaos
+- metadata-dingostore
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/dingofs/metadata_rolling_restart.yaml
+  scene_name: metadata_rolling_mds_restart
+  risk_level: high
+steps:
+- id: fault
+  include: integrity

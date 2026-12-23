@@ -71,6 +71,7 @@ func readManagedFrame(r io.Reader, v any) error {
 
 type remoteManaged struct {
 	healthTimeout time.Duration
+	stopTimeout   time.Duration
 	mu            sync.Mutex
 	cmd           *exec.Cmd
 	in            io.WriteCloser
@@ -110,8 +111,8 @@ func openManaged(ctx context.Context, endpoint executor.RemoteEndpoint) (*remote
 }
 func (s *remoteManaged) close() { s.in.Close(); s.out.Close(); s.cmd.Process.Kill() }
 func managedRequestLimit(op string) time.Duration {
-	if op == "ready" {
-		return 10 * time.Minute // Maximum allowed lifecycle.health_timeout.
+	if op == "ready" || op == "stop" {
+		return 10 * time.Minute // Maximum configured lifecycle timeout.
 	}
 	return time.Minute
 }
@@ -125,6 +126,12 @@ func (s *remoteManaged) call(ctx context.Context, r managedRequest) (managedResp
 	}
 	budget := time.Minute
 	var replyGrace time.Duration
+	// FUSE shutdown can wait for inflight block transfers. Respect an
+	// explicitly extended stop budget without extending the caller deadline.
+	if r.Op == "stop" && s.stopTimeout > budget {
+		budget = min(s.stopTimeout, managedRequestLimit(r.Op))
+		replyGrace = 5 * time.Second
+	}
 	if r.Op == "ready" {
 		if s.healthTimeout > 0 {
 			budget = min(s.healthTimeout, managedRequestLimit(r.Op))
@@ -201,6 +208,7 @@ func (d *Driver) startRemote(ctx context.Context, g environment.GroupSpec, c env
 		return environment.Resource{}, e
 	}
 	s.healthTimeout = g.Lifecycle.WithDefaults().HealthTimeout
+	s.stopTimeout = g.Lifecycle.WithDefaults().StopTimeout
 	r, e := s.call(ctx, managedRequest{OverrideFlags: c.OverrideFlags, Op: "start", Group: g, Client: c})
 	r.Resource.Host = c.Host
 	if r.Resource.ID != "" {

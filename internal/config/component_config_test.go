@@ -10,7 +10,7 @@ import (
 
 func TestCluster40ManagedBaseConfig(t *testing.T) {
 	dir := filepath.Join("..", "..", "configs", "environments")
-	doc, _, err := readEnvironment(filepath.Join(dir, "40-dingofs-DingoStore.yaml"))
+	doc, _, err := readEnvironment(filepath.Join(dir, "40-dingofs.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestCacheEndpointOverridesValidation(t *testing.T) {
 }
 
 func TestBuiltinInventoryLayers(t *testing.T) {
-	data, err := os.ReadFile("../../configs/environments/40-dingofs-DingoStore.yaml")
+	data, err := os.ReadFile("../../configs/environments/40-dingofs.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ import (
 
 func TestExternalFaultDefinitions(t *testing.T) {
 	catalog := FaultCatalog()
-	if len(catalog) != 96 {
+	if len(catalog) != 109 {
 		t.Fatalf("got %d fault cases", len(catalog))
 	}
 	for _, c := range catalog {

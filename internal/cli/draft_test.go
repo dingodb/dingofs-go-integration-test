@@ -12,7 +12,7 @@ import (
 )
 
 const draftExample = "../../docs/case-authoring/repeated_read.yaml"
-const draftEnv = "../../configs/environments/40-dingofs-DingoStore.yaml"
+const draftEnv = "../../configs/environments/40-dingofs.yaml"
 
 // Keep the tests valid if the example is promoted to the embedded catalog.
 func draftFile(t *testing.T, size string) string {

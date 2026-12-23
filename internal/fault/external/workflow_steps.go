@@ -1,0 +1,344 @@
+package external
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"dingofs-test/internal/executor"
+)
+
+//go:embed workflow_host.py
+var hostDriver []byte
+
+//go:embed workflow_io.py
+var ioDriver []byte
+
+func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes) (attributes, error) {
+	if role != "fs1" && role != "fs2" && role != "fs3" {
+		return nil, fmt.Errorf("unknown client %s", role)
+	}
+	e := f.c.env
+	n := e.Nodes[role[2]-'1']
+	ep := e.endpoint(n.Host)
+	ssh, err := executor.SSHCommand(ep, "--internal-helper")
+	if err != nil {
+		return nil, err
+	}
+	request := attributes{"id": f.j.Plan.ID, "run": f.c.run, "role": role, "op": op, "params": args, "verify": verify, "fs": f.j.Plan.Filesystem, "nodes": e.Nodes, "client_binary": e.ClientBinary, "client_config": e.ClientConfig, "cache_group": e.CacheGroup, "dingo": e.Dingo}
+	data, err := json.Marshal(request)
+	if err != nil {
+		return nil, err
+	}
+	duration := args.number("timeout", 600)
+	bounded, stop := context.WithTimeout(ctx, time.Duration(duration+45)*time.Second)
+	defer stop()
+	cmd := exec.CommandContext(bounded, ssh.Path, append(ssh.Args[1:len(ssh.Args)-2], "/usr/bin/python3", "-")...)
+	cmd.Env = ssh.Env
+	cmd.WaitDelay = 3 * time.Second
+	cmd.Stdin = bytes.NewReader(bytes.Join([][]byte{hostDriver, ioDriver, []byte("entry(" + strconv.Quote(string(data)) + ")")}, []byte("\n")))
+	raw, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("%s %s remote execution: %w", role, op, err)
+	}
+	var result attributes
+	if json.Unmarshal(raw, &result) != nil || result["ok"] != true {
+		return nil, fmt.Errorf("%s %s: %s", role, op, result.str("error"))
+	}
+	return result, nil
+}
+
+func roles(a attributes) []string {
+	if list, ok := a["clients"].([]any); ok {
+		out := []string{}
+		for _, r := range list {
+			out = append(out, fmt.Sprint(r))
+		}
+		return out
+	}
+	if r := a.str("client"); r != "" {
+		return []string{r}
+	}
+	return []string{"fs1"}
+}
+func (f *flow) rpc(ctx context.Context, r, op string, a, v attributes) (attributes, error) {
+	f.opened[r] = true
+	return f.remote(ctx, r, op, a, v)
+}
+func (f *flow) restoreManaged(ctx context.Context, alias string) error {
+	role, op := alias, "restart"
+	if alias == "cache" {
+		role = "fs1"
+		op = "restart_cache"
+	}
+	res, err := f.rpc(ctx, role, op, nil, nil)
+	if err == nil {
+		if alias == "cache" {
+			res["stopped"] = true
+		}
+		f.fixtures[alias] = res
+	}
+	return err
+}
+func (f *flow) process(ctx context.Context, role, binding string) error {
+	info := f.fixtures[role]
+	if info == nil {
+		return fmt.Errorf("missing managed process %s", role)
+	}
+	target, alias := "managed_client", role
+	if role == "cache" {
+		target = "managed_cache"
+	}
+	if strings.HasSuffix(binding, "#disconnect_alias") {
+		alias = "socket"
+	}
+	if err := f.inject(ctx, alias, binding, "", target, info.obj("target")); err != nil {
+		return err
+	}
+	if err := f.status(ctx, alias, 0); err != nil {
+		return err
+	}
+	if alias == "socket" {
+		return f.recover(ctx, alias)
+	}
+	return nil
+}
+func (f *flow) nativeVars(a attributes) string {
+	vars := a.obj("vars")
+	if vars.str("CACHE_MEMBER_ID") != "" {
+		return "CACHE_MEMBER_ID=" + f.fixtures["cache"].obj("target").str("memberid")
+	}
+	if vars.str("DISK_PATH") != "" {
+		d := f.fixtures["disk"]
+		val := "DISK_PATH=" + d.str("mount") + ",ALLOWED_ROOT=" + d.str("root")
+		if vars.str("DM_NAME") != "" {
+			val += ",DM_NAME=" + d.str("dm")
+		}
+		return val
+	}
+	return ""
+}
+func (f *flow) restoreSet(ctx context.Context, prefix string) error {
+	for i := len(f.j.Actions) - 1; i >= 0; i-- {
+		a := f.j.Actions[i]
+		if strings.HasPrefix(a.Alias, prefix) && f.active[a.Alias] != nil {
+			if err := f.recover(ctx, a.Alias); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+func (f *flow) step(ctx context.Context, s instruction) error {
+	s.Parameter = maps.Clone(s.Parameter)
+	op, a, v := s.Operation, s.Parameter, s.Verify
+	role := roles(a)[0]
+	alias := a.str("alias")
+	links := injectionSteps(s)
+	switch op {
+	case "chaos_precheck":
+		tool, err := f.toolFor(links[0])
+		if err != nil {
+			return err
+		}
+		tool.variables = f.nativeVars(a)
+		return tool.precheck(ctx)
+	case "chaos_inject":
+		return f.inject(ctx, alias, links[0], f.nativeVars(a), "", nil)
+	case "chaos_status":
+		return f.status(ctx, alias, v.number("min_hits", 0))
+	case "chaos_recover":
+		return f.recover(ctx, alias)
+	case "stop_cache":
+		alias = "shrink-" + a.str("cache")
+		if err := f.inject(ctx, alias, links[0], "", "", nil); err != nil {
+			return err
+		}
+		return f.status(ctx, alias, 0)
+	case "restore_cache_cluster":
+		if err := f.restoreSet(ctx, "shrink-"); err != nil {
+			return err
+		}
+	case "set_cache_weight":
+		alias = "weight-" + a.str("cache")
+		if f.active[alias] != nil {
+			if err := f.recover(ctx, alias); err != nil {
+				return err
+			}
+		}
+		res, err := f.rpc(ctx, "fs1", "weight", a, nil)
+		if err != nil {
+			return err
+		}
+		if res.str("weight") == a.str("weight") {
+			return nil
+		}
+		if err = f.inject(ctx, alias, links[0], "CACHE_WEIGHT="+a.str("weight"), "", nil); err != nil {
+			return err
+		}
+		return f.status(ctx, alias, 0)
+	case "mount_client", "mount_clients", "start_isolated_cache":
+		for _, r := range roles(a) {
+			name := r
+			if op == "start_isolated_cache" {
+				name = "cache"
+			}
+			if f.active[name] != nil {
+				if err := f.restoreManaged(ctx, name); err != nil {
+					return err
+				}
+				if err := f.recover(ctx, name); err != nil {
+					return err
+				}
+				continue
+			}
+			res, err := f.rpc(ctx, r, op, a, v)
+			if err != nil {
+				return err
+			}
+			f.fixtures[name] = res
+		}
+		return nil
+	case "stop_isolated_cache":
+		binding := dingofsPlans + "managed_cache.yaml#managed_cache_sigterm"
+		if f.fixtures["cache"] != nil && f.fixtures["cache"]["stopped"] == nil {
+			for _, b := range f.j.Plan.Workflow.Bindings {
+				if b == binding {
+					if err := f.process(ctx, "cache", binding); err != nil {
+						return err
+					}
+					f.fixtures["cache"]["stopped"] = true
+					return nil
+				}
+			}
+		}
+	case "stop_and_umount_clients", "verify_clients", "verify_thp_mode":
+		list := roles(a)
+		if op == "verify_thp_mode" {
+			list = []string{"fs1", "fs2", "fs3"}
+		}
+		for _, r := range list {
+			if _, err := f.rpc(ctx, r, op, a, v); err != nil {
+				return err
+			}
+		}
+		return nil
+	case "setup_test_disk":
+		res, err := f.rpc(ctx, role, op, a, v)
+		f.fixtures["disk"] = res
+		return err
+	case "cleanup_test_disk":
+		if f.active["path"] != nil {
+			if err := f.recover(ctx, "path"); err != nil {
+				return err
+			}
+		}
+	case "kill_client", "disconnect_client_endpoint_connection":
+		return f.process(ctx, role, links[0])
+	case "restart_mds":
+		return f.restart(ctx, a, links[0])
+	case "wait_mds_available", "wait_metadata_cluster_ready", "restore_mds_cluster":
+		return f.waitRoles(ctx, a)
+	case "chaos_metadata_operation_recovers":
+		return f.pending(ctx, s)
+	case "chaos_run_during_dfs", "chaos_inject_during_dfs", "dur_mds_single_file_history",
+		"fault_path_loss_during_write", "kill_client_during_write", "kill_isolated_cache_during_eviction_write":
+		return f.concurrent(ctx, s)
+	case "fault_corrupt_local_cache_read":
+		target, err := f.rpc(ctx, role, "locate_cache_block", a, nil)
+		if err != nil {
+			return err
+		}
+		delete(target, "ok")
+		if err := f.inject(ctx, "block", links[0], "", "managed_block", target); err != nil {
+			return err
+		}
+		if err := f.status(ctx, "block", 0); err != nil {
+			return err
+		}
+		return errors.Join(f.io(ctx, role, op, a, v), f.recover(ctx, "block"))
+	case "capture_cache_usage":
+		r, err := f.rpc(ctx, role, op, a, v)
+		if err != nil {
+			return err
+		}
+		f.fixtures["snapshot-"+a.str("snapshot")] = r
+		return nil
+	case "verify_cache_usage_delta":
+		a["baseline"] = f.fixtures["snapshot-"+a.str("before")]
+	}
+	if strings.HasPrefix(op, "fault_mds_restart_during_") {
+		return f.concurrent(ctx, s)
+	}
+	if strings.HasPrefix(op, "dfs_") || op == "s3_fsync_failure_visibility_before_close" {
+		return f.multi(ctx, op, a, v)
+	}
+	return f.io(ctx, role, op, a, v)
+}
+func (f *flow) io(ctx context.Context, r, op string, a, v attributes) error {
+	key := a.str("checksum_key")
+	if key == "" {
+		key = a.str("filename")
+	}
+	if a != nil {
+		if digest := f.checks[key]; digest != "" {
+			a["expected"] = digest
+		}
+	}
+	res, err := f.rpc(ctx, r, op, a, v)
+	if err != nil {
+		return err
+	}
+	if (op == "dd_read_with_verify" || op == "dd_write_with_verify" || op == "fault_corrupt_local_cache_read") && (len(res.str("sha256")) != 64 || res.number("size", 0) <= 0) {
+		return fmt.Errorf("missing checksum evidence %s", key)
+	}
+	if sha := res.str("sha256"); sha != "" {
+		if op == "dd_read_with_verify" || op == "fault_corrupt_local_cache_read" || op == "s3_io_verify_error_or_valid_data" {
+			f.j.Reads = append(f.j.Reads, readCheck{key, f.checks[key], sha, int64(res.number("size", 0)), int64(res.number("size", 0))})
+			if sha != f.checks[key] {
+				return fmt.Errorf("checksum mismatch %s", key)
+			}
+		} else {
+			f.checks[key] = sha
+		}
+	}
+	return nil
+}
+func (f *flow) restart(ctx context.Context, a attributes, binding string) error {
+	name := a.str("mds")
+	if name == "" {
+		name = "mds2"
+	}
+	if name != "mds1" && name != "mds2" && name != "mds3" {
+		return fmt.Errorf("unexpected MDS selector")
+	}
+	return f.once(ctx, binding, "MDS_TARGET_HOST=dingo-sunxiao-"+name[3:], 1, 600)
+}
+func (f *flow) waitRoles(ctx context.Context, a attributes) error {
+	wait, stop := context.WithTimeout(ctx, time.Duration(a.number("timeout", 180))*time.Second)
+	defer stop()
+	consecutive := 0
+	for {
+		if err := f.c.env.checkMetadataRoles(wait); err == nil {
+			consecutive++
+		} else {
+			consecutive = 0
+		}
+		if consecutive >= a.number("consecutive_successes", 1) {
+			return nil
+		}
+		select {
+		case <-wait.Done():
+			return wait.Err()
+		case <-time.After(time.Duration(a.number("interval", 3)) * time.Second):
+		}
+	}
+}

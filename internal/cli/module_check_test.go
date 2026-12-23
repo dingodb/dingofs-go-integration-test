@@ -77,7 +77,7 @@ func TestModuleSelectionGuards(t *testing.T) {
 }
 func TestPreflightNeverDispatches(t *testing.T) {
 	moduleWorkspace(t)
-	o := runner.Options{EnvironmentPath: "configs/environments/16-TiKV.yaml", HelperPath: "/bin/false"}
+	o := runner.Options{EnvironmentPath: "configs/environments/16-tikv.yaml", HelperPath: "/bin/false"}
 	steps, err := businessSequence(businessFlags{caseIDs: []string{"data.fsync_visibility"}, standalone: true}, false, "", o.EnvironmentPath, io.Discard)
 	if err != nil {
 		t.Fatal(err)

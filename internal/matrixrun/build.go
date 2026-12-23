@@ -10,6 +10,7 @@ import (
 	"dingofs-test/internal/config"
 	"dingofs-test/internal/regression"
 	"dingofs-test/internal/report"
+	"dingofs-test/internal/runadapt"
 	"dingofs-test/internal/runner"
 	"go.yaml.in/yaml/v3"
 )
@@ -21,6 +22,7 @@ type Scenario struct {
 }
 
 type Coverage struct {
+	Gaps          []runadapt.Gap `json:"gaps,omitempty"`
 	baselineItems []baselineItem
 	sourceOf      map[Pair]config.MatrixSource
 	// Index only the sources and tasks remaining after baseline subtraction.
@@ -31,6 +33,11 @@ type Coverage struct {
 	Mounts          int                   `json:"baseline_mounts"`
 	Targets         []Scenario            `json:"targets"`
 	Covered         int                   `json:"covered"`
+}
+
+// SourceFor identifies the original suite before the selected pairs are merged.
+func (c *Coverage) SourceFor(pair Pair) config.MatrixSource {
+	return c.sourceOf[pair]
 }
 
 type baselineItem struct {

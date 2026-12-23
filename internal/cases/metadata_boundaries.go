@@ -280,6 +280,11 @@ func directoryAccessCycle(_ context.Context, c *CaseContext, begin workflowBegin
 		a, b := w.ProcessIdentity(), r.ProcessIdentity()
 		valid := owner.IsDir && m.IsDir && m.Inode == owner.Inode && m.Inode != 0 && m.Mode == stage.mode && a.UID > 0 && b.UID > 0 && a.UID != b.UID && a.GID != b.GID && int(owner.UID) == a.UID && int(m.UID) != b.UID && int(m.GID) != b.GID && !slices.Contains(b.Groups, int(m.GID))
 		if stage.key == "grant" {
+			if owner.IsDir && m.IsDir && m.Mode == stage.mode {
+				if err := mappedPermissionOwner(a, b, owner, m); err != nil {
+					return err
+				}
+			}
 			if e = c.Checks.Bool("other", true, valid); e != nil {
 				return e
 			}

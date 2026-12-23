@@ -23,8 +23,8 @@
 |---|---:|---:|---:|---:|
 | --module client-cache | 3 | 3 | 3 | 3 |
 | [invalidation.yaml](../configs/suites/cache/invalidation.yaml) | 8 | 8 | 4 | 8 |
-| [cache-consistency](../configs/runs/cache-consistency.yaml) | 24 | 40 | 14 | 35 |
-| [regular](../configs/runs/regular.yaml) | 42 | 75 | 21 | 32 |
+| [cache-consistency](../configs/runs/cache/consistency.yaml) | 24 | 40 | 14 | 35 |
+| [regular](../configs/runs/regular.yaml) | 48 | 81 | 23 | 35 |
 
 模块当前默认取日常样本。cache-refresh 横跨本地、写回、共享远程和分层路径，八项中只有四项归 client-cache。cache-consistency 引用 consistency 和 recovery 两份配置。不同入口范围有交叉，不能按数量推断包含关系。计划应支持按场景比较新增、遗漏、参数差异和重复来源。
 

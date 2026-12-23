@@ -55,7 +55,7 @@ func TestDevTargetBindsAllRolesAndNoOtherHosts(t *testing.T) {
 	if s.Endpoint.Host != "test@second" || s.Endpoint.Port != 2022 || s.Binary != "/data/work2/client-builds/"+d+"/dingo-client" {
 		t.Fatal("wrong binary or SSH binding")
 	}
-	cfg, err := s.Load("../../configs/runs/dev/quick.yaml", "quick", p, nil)
+	cfg, err := s.Load("../../configs/runs/selftest/quick.yaml", "quick", p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestPublicDevTargetProjectsOnlySelectedService(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cfg, err := target.Load("../../configs/runs/dev/full.yaml", "full", q.execution, nil)
+		cfg, err := target.Load("../../configs/runs/selftest/full.yaml", "full", q.execution, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

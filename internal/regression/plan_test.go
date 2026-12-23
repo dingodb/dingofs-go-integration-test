@@ -56,7 +56,7 @@ func checkPlanSources(t *testing.T, p Plan) map[string]int {
 }
 
 func TestFullPlan(t *testing.T) {
-	p, err := Build(context.Background(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingofs-DingoStore.yaml")
+	p, err := Build(context.Background(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingofs.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestFullPlan(t *testing.T) {
 }
 
 func TestWorkerInputs(t *testing.T) {
-	p, err := Build(t.Context(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingofs-DingoStore.yaml")
+	p, err := Build(t.Context(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingofs.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestWorkerInputs(t *testing.T) {
 		}
 		dir := t.TempDir()
 		for name, data := range w.Files {
-			if bytes.Contains(data, []byte("ssh_password")) || strings.Contains(name, "40-dingofs-DingoStore.yaml") {
+			if bytes.Contains(data, []byte("ssh_password")) || strings.Contains(name, "40-dingofs.yaml") {
 				t.Fatal("controller inventory forwarded")
 			}
 			dest := filepath.Join(dir, name)
@@ -156,7 +156,7 @@ func TestPermissionFollowsBoundDiskFixture(t *testing.T) {
 	if err = os.WriteFile(path, []byte(suite), 0600); err != nil {
 		t.Fatal(err)
 	}
-	b := Batch{Config: path, Suite: "privileged-integration", Profile: "threshold-10pct", target: route{Environment: "../../configs/environments/40-dingofs-DingoStore.yaml"}}
+	b := Batch{Config: path, Suite: "privileged-integration", Profile: "threshold-10pct", target: route{Environment: "../../configs/environments/40-dingofs.yaml"}}
 	if err = b.compile(t.Context()); err == nil || !strings.Contains(err.Error(), "node-local") {
 		t.Fatal("a non-local disk fixture must not be dispatched", err)
 	}
@@ -173,9 +173,12 @@ func TestPermissionFollowsBoundDiskFixture(t *testing.T) {
 }
 
 func TestSharedRoutePlans(t *testing.T) {
-	full, err := Build(t.Context(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingofs-DingoStore.yaml")
+	full, err := Build(t.Context(), "../../configs/runs/full.yaml", "../../configs/environments/40-dingofs.yaml")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if full.annotations == nil || filepath.Base(full.annotations.Source.Path) != "cluster40-known-issues.yaml" {
+		t.Fatal("missing inventory report context")
 	}
 	for path := range full.Hashes {
 		if filepath.Base(filepath.Dir(path)) == "environments" && path != full.Environment {
@@ -186,12 +189,15 @@ func TestSharedRoutePlans(t *testing.T) {
 		entry, route, suite string
 		count               int
 	}{
-		{"cluster40-capacity", "local-disk", "privileged-integration", 2},
-		{"cluster40-diagnostics", "local-clients", "diagnostics", 8},
+		{"cache/capacity", "local-disk", "privileged-integration", 2},
+		{"fault/diagnostics", "local-clients", "diagnostics", 8},
 	} {
 		plan, err := Build(t.Context(), "../../configs/runs/"+tc.entry+".yaml", full.Environment)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if plan.annotations != nil {
+			t.Fatal("standalone plan inherited full context")
 		}
 		if len(plan.Batches) != 1 || plan.Tasks != tc.count {
 			t.Fatalf("%s: invalid task count", tc.entry)

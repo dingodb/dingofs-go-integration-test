@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os/exec"
 	"slices"
+	"strings"
 	"time"
 
 	"dingofs-test/internal/filesystem"
@@ -37,6 +38,10 @@ func (e environment) profiles() map[string]storageProfile {
 	return nil
 }
 func (p Plan) storage() (storageProfile, bool) {
+	if p.s3Integrity() {
+		v, ok := p.env.profiles()["s3_fault"]
+		return v, ok
+	}
 	if p.Reference == nil {
 		return storageProfile{}, false
 	}
@@ -64,7 +69,7 @@ func (p Plan) verifyStorage(ctx context.Context) error {
 // exists only under the cluster lock. Data goes directly via the test volume.
 func openControl(ctx context.Context, plans []Plan, recovering bool) (func(), error) {
 	need := slices.ContainsFunc(plans, func(p Plan) bool {
-		return p.Reference != nil && p.Reference.FilesystemProfile == "s3_fault" && p.Blocked == ""
+		return (p.s3Integrity() || p.Reference != nil && p.Reference.FilesystemProfile == "s3_fault") && p.Blocked == ""
 	})
 	if !need {
 		return func() {}, nil
@@ -103,15 +108,22 @@ func openControl(ctx context.Context, plans []Plan, recovering bool) (func(), er
 				continue
 			}
 			var health struct {
-				Status    string
-				Upstreams []string
-				Rule      any
+				IntegrityVersion int `json:"integrity_version"`
+				Status           string
+				Upstreams        []string
+				Rule             any
 			}
 			err = json.NewDecoder(res.Body).Decode(&health)
 			res.Body.Close()
 			if err != nil || res.StatusCode != 200 || health.Status != "ok" || !slices.Equal(health.Upstreams, []string{minio79}) || (!recovering && health.Rule != nil) {
 				stop()
 				return nil, fmt.Errorf("unexpected MinIO upstream, unavailable proxy or existing rule")
+			}
+			if !recovering && health.IntegrityVersion != 1 && slices.ContainsFunc(plans, func(p Plan) bool {
+				return strings.HasPrefix(p.ID, "TC-FAULT-INTEGRITY-") && (p.s3Integrity() || p.Reference != nil && p.Reference.FilesystemProfile == "s3_fault")
+			}) {
+				stop()
+				return nil, fmt.Errorf("env79 S3 proxy requires integrity_version=1")
 			}
 			return stop, nil
 		}

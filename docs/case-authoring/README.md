@@ -28,7 +28,7 @@ draft=docs/case-authoring/repeated_read.yaml
 ```bash
 runner=./bin/dingofs-test-runner
 draft=docs/case-authoring/repeated_read.yaml
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 profile=single.no-cache.stage-off
 "$runner" cases plan --file "$draft" --profile "$profile" --environment "$env_file" --summary
 ```
@@ -65,7 +65,7 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases show data.repeated_read
 "$runner" plan --dry-run --strict-coverage --describe \
   --config configs/suites/filesystem/repeated-read.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
+  --environment configs/environments/40-dingofs.yaml
 ```
 
 计划应选中 1 个用例、1 个场景、1 个执行项。新用例默认独占执行。要用已有挂载实测该单端用例，参见[单挂载说明](../../docs/functional-test-workflow.md#开发单挂载)，指定 `--case data.repeated_read`。报告中的 `step_executions` 记录每步状态、耗时、检查结果和关联的 Helper 调用。

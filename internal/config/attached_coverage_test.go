@@ -85,7 +85,7 @@ func TestTikvSuiteMigrationCoverage(t *testing.T) {
 			t.Fatalf("%s: unexpected public selections, got %v", mode, list.Suites)
 		}
 		var got []string
-		seq, _, err := LoadRunSequence("../../configs/runs/16-tikv-regression.yaml")
+		seq, _, err := LoadRunSequence("../../configs/runs/client/integration.yaml")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -157,7 +157,7 @@ func TestAttached16CrossNodeSuiteUsesFinalTenSecondBoundary(t *testing.T) {
 func TestAttached16RemoteCacheObservationSuite(t *testing.T) {
 	cfg, err := LoadSelectionEnvironmentFile(
 		"testdata/16-tikv-remote-cache-observation.yaml", "", "integration",
-		"../../configs/environments/16-TiKV.yaml",
+		"../../configs/environments/16-tikv.yaml",
 	)
 	if err != nil {
 		t.Fatal(err)

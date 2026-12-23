@@ -8,7 +8,7 @@ import (
 )
 
 func TestConsistencySuiteBoundary(t *testing.T) {
-	env := "../../configs/environments/40-dingofs-DingoStore.yaml"
+	env := "../../configs/environments/40-dingofs.yaml"
 	cfg, err := LoadRunFile("../../configs/runs/regular.yaml", env)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestCacheConsistencySelectionsAndSessionBoundaries(t *testing.T) {
 		if suite == "smoke" {
 			cfg, err = loadFormalSuite("../../configs/suites/consistency/visibility.yaml", "cache-smoke")
 		} else {
-			cfg, err = LoadRunFile("../../configs/runs/cache-consistency.yaml", formalTestEnvironment(path))
+			cfg, err = LoadRunFile("../../configs/runs/cache/consistency.yaml", formalTestEnvironment(path))
 		}
 		if err != nil {
 			t.Fatal(err)

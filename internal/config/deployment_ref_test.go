@@ -20,14 +20,7 @@ func TestDeploymentReferences(t *testing.T) {
 		for _, id := range ids {
 			t.Run(id, func(t *testing.T) {
 				dir := filepath.Dir(shared40)
-				if id != "16-tikv" && id != "40-dingofs" {
-					dir = filepath.Join(dir, "managed")
-				}
-				name := id + "-DingoStore"
-				if prefix, ok := strings.CutSuffix(id, "-tikv"); ok {
-					name = prefix + "-TiKV"
-				}
-				path := filepath.Join(dir, name+".yaml")
+				path := filepath.Join(dir, id+".yaml")
 				doc, _, err := readEnvironment(path)
 				if err != nil {
 					t.Fatal(err)
@@ -48,15 +41,15 @@ func TestDeploymentReferences(t *testing.T) {
 
 func TestDeploymentSourceAndConflicts(t *testing.T) {
 	root := t.TempDir()
-	dir := filepath.Join(root, "environments", "managed")
+	dir := filepath.Join(root, "environments")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(filepath.Join(root, "deployments"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	const name = "79-rocky-DingoStore.yaml"
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(shared40), "managed", name))
+	const name = "79-rocky.yaml"
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(shared40), name))
 	if err != nil {
 		t.Fatal(err)
 	}

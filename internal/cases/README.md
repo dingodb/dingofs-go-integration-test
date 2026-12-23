@@ -121,7 +121,7 @@ draft=docs/case-authoring/repeated_read.yaml
 "$runner" cases show --file "$draft" --format yaml
 ```
 
-用 `cases plan --file "$draft" --profile single.no-cache.stage-off --environment configs/environments/40-dingofs-DingoStore.yaml --summary` 离线查看单个场景。需要实际运行时，按[草稿调试说明](../../docs/case-authoring/README.md#直接调试草稿)执行。草稿只在本次命令中可见。
+用 `cases plan --file "$draft" --profile single.no-cache.stage-off --environment configs/environments/40-dingofs.yaml --summary` 离线查看单个场景。需要实际运行时，按[草稿调试说明](../../docs/case-authoring/README.md#直接调试草稿)执行。草稿只在本次命令中可见。
 
 正式 Case 随二进制构建。把文件放入 `internal/cases/definitions/<分类>/` 后需要重新构建 Runner，再用 `plan --dry-run --describe` 核对选择。只调整 Suite 时直接读取新配置。全量和发布必测还有[范围审核](../../docs/regression-quality.md)。
 

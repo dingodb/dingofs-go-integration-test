@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	shared40      = "../../configs/environments/40-dingofs-DingoStore.yaml"
-	shared16      = "../../configs/environments/16-TiKV.yaml"
+	shared40      = "../../configs/environments/40-dingofs.yaml"
+	shared16      = "../../configs/environments/16-tikv.yaml"
 	minio16FS     = "dingofs-devtest16-minio"
 	minio16Mount  = "/home/sunjj/dingofs-tikv-minio"
 	minio16Config = "/home/sunjj/.local/share/dingofs-devtest/minio16/client.conf"
@@ -265,12 +265,21 @@ func TestWorkerProjectionIsLocalAndRestricted(t *testing.T) {
 }
 
 func TestRunSequenceSharedEnvironment(t *testing.T) {
-	seq, ids, err := LoadRunSequence("../../configs/runs/16-tikv-regression.yaml")
+	seq, ids, err := LoadRunSequence("../../configs/runs/client/integration.yaml")
 	if err != nil || len(seq) != 4 || seq[0].Environment != shared16 || seq[1].Environment != shared16 || len(ids) != 90 {
 		t.Fatal("16 regression scope", err)
 	}
 	bad := writeEnvFile(t, t.TempDir(), "run.yaml", "version: 2\nenvironment: common.yaml\nselections: [{config: suite.yaml, suite: smoke, environment: other.yaml}]\n")
 	if _, _, err := LoadRunSequence(bad); err == nil || !strings.Contains(err.Error(), "cannot override") {
 		t.Fatal("ambiguous inventory", err)
+	}
+}
+
+func TestInvalidWorkerBindings(t *testing.T) {
+	for _, invalid := range []map[string]string{{"client-control": "node41"}, {"bad role": "node40"}} {
+		env := modifiedInventory(t, shared40, map[string]any{"worker_bindings": invalid})
+		if _, err := ReadRoutingInventory(env); err == nil || !strings.Contains(err.Error(), "worker_bindings") {
+			t.Errorf("invalid binding %v: %v", invalid, err)
+		}
 	}
 }

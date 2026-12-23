@@ -97,7 +97,7 @@ cp -R configs/suites/managed "$trial/configs/suites/"
 cp configs/environments/40-dingofs-DingoStore-*.yaml "$trial/configs/environments/"
 cp configs/runs/{full,release}.yaml "$trial/configs/runs/"
 plan_trial() {
-  "$trial/runner" plan --dry-run --environment configs/environments/40-dingofs-DingoStore.yaml \
+  "$trial/runner" plan --dry-run --environment configs/environments/40-dingofs.yaml \
     --run-file "$trial/configs/runs/$1.yaml" > "$trial/$2.json"
 }
 plan_trial full original

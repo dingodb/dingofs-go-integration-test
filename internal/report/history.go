@@ -21,6 +21,7 @@ const historyGenerator = "dingofs-test-runner-report/v1"
 
 type History struct {
 	ExecutionIndex bool `json:"-"`
+	DailyLink      bool `json:"-"`
 	reviews        []review
 	Generator      string        `json:"generator"`
 	GeneratedAt    time.Time     `json:"generated_at"`
@@ -337,7 +338,7 @@ func ScanHistory(root string, now time.Time) (History, error) {
 			return fmt.Errorf("history root must be a directory")
 		}
 		if d.IsDir() {
-			if path != root && strings.HasPrefix(d.Name(), ".") {
+			if path != root && (strings.HasPrefix(d.Name(), ".") || path == filepath.Join(root, "devtest") || path == filepath.Join(root, "full-matrix")) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -463,17 +464,27 @@ var historyTemplate = template.Must(template.New("history").Funcs(portalAssets()
 }).Parse(historyPage))
 
 func (h History) Write(dir string) error {
+	return h.WriteWithDaily(dir, false)
+}
+
+// WriteWithDaily exports notification drafts only on explicit request.
+func (h History) WriteWithDaily(dir string, dailyRequested bool) error {
+	h.DailyLink = dailyRequested
 	// The first publication must not take over an unrelated web root.
 	var prior struct {
 		Generator string `json:"generator"`
 	}
 	daily := filepath.Join(dir, "daily")
-	if fi, err := os.Lstat(daily); err == nil && !fi.IsDir() {
-		return fmt.Errorf("unsafe daily directory %s", daily)
-	} else if err != nil && !os.IsNotExist(err) {
-		return err
+	names := []string{"history.json", "index.html"}
+	if dailyRequested {
+		if fi, err := os.Lstat(daily); err == nil && !fi.IsDir() {
+			return fmt.Errorf("unsafe daily directory %s", daily)
+		} else if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		names = append(names, "daily/daily.md", "daily/daily.eml", "daily/wecom.json")
 	}
-	for _, name := range []string{"history.json", "index.html", "daily/daily.md", "daily/daily.eml", "daily/wecom.json"} {
+	for _, name := range names {
 		path := filepath.Join(dir, name)
 		fi, err := os.Lstat(path)
 		if os.IsNotExist(err) {
@@ -509,19 +520,18 @@ func (h History) Write(dir string) error {
 	if err != nil {
 		return err
 	}
-	if err = os.Mkdir(daily, 0700); err != nil && !os.IsExist(err) {
-		return err
-	}
 	if err = AtomicWrite(dir, "history.json", append(data, '\n')); err != nil {
 		return err
 	}
-	if err = h.writeDaily(daily); err != nil {
-		return err
+	if dailyRequested {
+		if err = os.Mkdir(daily, 0700); err != nil && !os.IsExist(err) {
+			return err
+		}
+		if err = h.writeDaily(daily); err != nil {
+			return err
+		}
 	}
-	if err = AtomicWrite(dir, "index.html", b.Bytes()); err != nil {
-		return err
-	}
-	return h.writeAliases(dir)
+	return AtomicWrite(dir, "index.html", b.Bytes())
 }
 
 // Link a retry to its actual predecessor even if both were moved since execution.

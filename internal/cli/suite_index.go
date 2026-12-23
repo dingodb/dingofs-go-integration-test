@@ -135,12 +135,7 @@ func indexMain(ctx context.Context, args []string, out, log io.Writer) int {
 		}
 		switch command {
 		case "runs list":
-			matrices, err := suiteindex.LoadMatrixRuns(ctx, root)
-			if err != nil {
-				fmt.Fprintln(log, err)
-				return 2
-			}
-			result = append(x.Runs, matrices...)
+			result = append(append(x.Runs, x.DevRuns...), x.CacheMatrices...)
 		case "suites find":
 			var matches []suiteindex.Match
 			for _, key := range ids {

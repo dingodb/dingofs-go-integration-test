@@ -51,7 +51,7 @@ func TestRegressionAttemptKindInReport(t *testing.T) {
 
 func TestManagedRunArchiveAtValidation(t *testing.T) {
 	const input = "../../configs/runs/smoke.yaml"
-	cfg, err := config.LoadRunFile(input, "../../configs/environments/40-dingofs-DingoStore.yaml")
+	cfg, err := config.LoadRunFile(input, "../../configs/environments/40-dingofs.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestManagedRunArchiveAtValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for kind, want := range map[string]int{"suites": 2, "cases": 9, "profiles": len(cfg.ProfileSources)} {
+	for kind, want := range map[string]int{"suites": 2, "cases": 11, "profiles": len(cfg.ProfileSources)} {
 		entries, err := os.ReadDir(filepath.Join(dir, "configs", kind))
 		if err != nil || len(entries) == 0 || len(entries) > want || kind != "profiles" && len(entries) != want {
 			t.Fatalf("invalid %s count %d: %v", kind, len(entries), err)

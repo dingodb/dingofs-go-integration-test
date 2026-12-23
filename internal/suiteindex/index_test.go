@@ -25,8 +25,31 @@ func TestFormalIndex(t *testing.T) {
 		}
 	}
 	runs := map[string]Run{}
-	for _, r := range x.Runs {
+	if len(x.DevRuns) != 7 || len(x.Runs) != 13 {
+		t.Fatalf("unexpected regular/dev runs: %d/%d", len(x.Runs), len(x.DevRuns))
+	}
+	for _, r := range append(append(x.Runs, x.DevRuns...), x.CacheMatrices...) {
+		if _, ok := runs[r.Name]; ok || r.File != "configs/runs/"+r.Name+".yaml" {
+			t.Fatalf("invalid or duplicate run %s", r.Name)
+		}
+
 		runs[r.Name] = r
+	}
+	if runs["fault/process-fault"].Version != 1 || runs["fault/worker-process-fault"].Version != 3 || runs["cache/consistency"].Version != 1 || runs["cache/observation"].Version != 1 {
+		t.Fatal("missing nested manifests")
+	}
+	supplement := runs["client/supplement"]
+	if supplement.Matrix == nil || supplement.Matrix.Targets != 15 || supplement.Matrix.Covered != 11 || supplement.Tasks != 4 {
+		t.Fatalf("wrong supplement: %+v", supplement)
+	}
+	for id, want := range map[string]bool{"cache.layered_read": false, "data.overwrite_reopen_visibility": false, "metadata.cross_client_manifest_10k": true} {
+		found := false
+		for _, match := range x.Find(id) {
+			found = found || slices.Contains(match.Runs, "client/supplement")
+		}
+		if found != want {
+			t.Fatalf("wrong supplement membership for %s: %v", id, found)
+		}
 	}
 	daily := runs["regular"]
 	if daily.Clients != 3 || !slices.Contains(daily.Resources, "tar") || !slices.Contains(daily.Suites, "consistency/visibility#regression") || len(daily.Permissions) != 0 {
@@ -40,7 +63,7 @@ func TestFormalIndex(t *testing.T) {
 	if runs["full"].Unsupported == 0 || runs["full"].Observations == 0 || runs["release"].Unsupported != 0 || runs["release"].Observations != 0 {
 		t.Fatal("lost release exclusions")
 	}
-	if len(runs["16-tikv-regression"].Suites) != 4 {
+	if len(runs["client/integration"].Suites) != 4 {
 		t.Fatal("attached/managed files collapsed")
 	}
 	check := func(id, file, suite, profile string, want ...string) {
@@ -110,7 +133,8 @@ func TestFormalIndex(t *testing.T) {
 }
 
 func TestMatrixRunIndex(t *testing.T) {
-	rows, err := LoadMatrixRuns(t.Context(), "../..")
+	x, err := Load(t.Context(), "../..")
+	rows := x.CacheMatrices
 	if err != nil {
 		t.Fatal(err)
 	}

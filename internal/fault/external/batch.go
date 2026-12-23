@@ -50,7 +50,15 @@ func runBatch(ctx context.Context, plans []Plan, out string, baseline bool) (str
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
-	r := report.Report{SchemaVersion: 3, RunID: batch, SuiteName: first.Suite, SelectionScope: "fault", StartedAt: time.Now().UTC(), GroupJobs: 1, Environment: map[string]string{"id": first.Environment, "filesystem": first.env.Filesystem}}
+	var filesystems []string
+	seen := make(map[string]bool)
+	for _, p := range plans {
+		if !seen[p.Filesystem] {
+			filesystems = append(filesystems, p.Filesystem)
+			seen[p.Filesystem] = true
+		}
+	}
+	r := report.Report{SchemaVersion: 3, RunID: batch, SuiteName: first.Suite, SelectionScope: "fault", StartedAt: time.Now().UTC(), GroupJobs: 1, Environment: map[string]string{"id": first.Environment, "filesystem": strings.Join(filesystems, ", ")}}
 	for _, p := range plans {
 		run, sub := batch, dir
 		if len(plans) > 1 {
@@ -157,6 +165,9 @@ func (j *journal) appendReport(r *report.Report, single bool) {
 				step.Detail = e.Error
 			}
 			actual := step.Status
+			if p.s3Integrity() && e.Check == "active-after" {
+				actual = fmt.Sprintf("%s · 代理命中 %d 次 · 重试 %d 次", actual, j.ProxyHits, j.ProxyRetries)
+			}
 			if e.CacheSample > 0 && e.CacheSample <= len(j.Cache) {
 				snap := j.Cache[e.CacheSample-1]
 				var online []string
@@ -172,7 +183,10 @@ func (j *journal) appendReport(r *report.Report, single bool) {
 				step.Path = p.Filesystem + " · " + p.Writer + " → " + p.Reader
 			}
 			if e.Check == "injected" || e.Check == "recovered" {
-				step.Path = p.Scene + " · " + p.Target + " · " + j.ExecutionID
+				step.Path = p.Scene + " · " + p.Target
+				if j.ExecutionID != "" {
+					step.Path += " · " + j.ExecutionID
+				}
 			}
 		}
 		c.StepExecutions = append(c.StepExecutions, step)

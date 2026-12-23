@@ -36,7 +36,7 @@ runner=./bin/dingofs-test-runner
 
 ```bash
 runner=./bin/dingofs-test-runner
-plan_args=(plan --dry-run --strict-coverage --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs-DingoStore.yaml)
+plan_args=(plan --dry-run --strict-coverage --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs.yaml)
 "$runner" "${plan_args[@]}" > before.json
 # 修改配置后再执行下面两行
 "$runner" "${plan_args[@]}" > after.json
@@ -55,7 +55,7 @@ plan_args=(plan --dry-run --strict-coverage --run-file configs/runs/regular.yaml
 
 ```bash
 runner=./bin/dingofs-test-runner
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 plans=$(mktemp -d)
 "$runner" plan --dry-run --strict-coverage --environment "$env_file" \
   --config configs/suites/consistency/visibility.yaml --suite cross-client-visibility > "$plans/suite.json"
@@ -73,7 +73,7 @@ python3 tools/analyze_scenarios.py coverage "$plans/suite.json" "$plans/run.json
 ```bash
 ./bin/dingofs-test-runner plan --dry-run \
   --run-file configs/runs/full.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml > full-plan.json
+  --environment configs/environments/40-dingofs.yaml > full-plan.json
 python3 tools/analyze_scenarios.py duplicates full-plan.json
 python3 tools/analyze_scenarios.py duplicates full-plan.json --json > duplicates.json
 ```

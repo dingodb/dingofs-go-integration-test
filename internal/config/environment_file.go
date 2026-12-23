@@ -40,16 +40,18 @@ type cacheLayoutDocument struct {
 	IsolatedPools  map[string]isolatedPoolDocument `yaml:"isolated_pools"`
 }
 type environmentFileDocument struct {
-	deployment  *preparation.Deployment
-	queryHost   string
-	dev         *devInventory
-	scenarios   bool
-	devPair     []DevMount
-	origin      *yaml.Node
-	minio       *minioV3
-	attached    map[string]clientDocument
-	Version     *int                 `yaml:"version"`
-	Environment *environmentDocument `yaml:"environment"`
+	workerBindings map[string]string
+	reportContext  string
+	deployment     *preparation.Deployment
+	queryHost      string
+	dev            *devInventory
+	scenarios      bool
+	devPair        []DevMount
+	origin         *yaml.Node
+	minio          *minioV3
+	attached       map[string]clientDocument
+	Version        *int                 `yaml:"version"`
+	Environment    *environmentDocument `yaml:"environment"`
 
 	CacheNodes         map[string]cacheNodeDocument  `yaml:"-"`
 	CachePools         map[string]cachePoolDocument  `yaml:"-"`

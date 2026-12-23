@@ -9,7 +9,7 @@
 ```bash
 dingofs-test-runner run --mount /mnt/dingofs --case data.overwrite
 
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 dingofs-test-runner validate --environment "$env_file"
 dingofs-test-runner suites list --config configs/suites/filesystem/existing-mounts.yaml
 dingofs-test-runner plan --summary --environment "$env_file" --case data.overwrite --profile single-client

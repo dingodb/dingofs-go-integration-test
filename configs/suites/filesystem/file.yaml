@@ -15,6 +15,7 @@ suites:
       - profiles: [dual.no-cache.stage-off]
         cases:
           - data.write_during_read_consistency
+          - data.overwrite_reopen_visibility
           - data.rename_open_fd_persistence
           - data.truncate_open_fd_visibility
           - data.hardlink_open_fd_lifecycle
@@ -51,12 +52,19 @@ suites:
 
   # 旧句柄读取仅供诊断，重开后须读到新版。归档恢复需 tar。
   regression:
-    description: 写入期间读取与归档恢复回归
+    description: 跨端重开、链接、扩展属性、目录移动与归档恢复
     subset: true
     run: {jobs: 2}
     matrix:
       - profiles: [dual.no-cache.stage-off]
-        cases: [data.write_during_read_consistency, metadata.tar_backup_restore]
+        cases:
+          - data.write_during_read_consistency
+          - metadata.tar_backup_restore
+          - data.overwrite_reopen_visibility
+          - data.hardlink_inode_coherence
+          - xattr.cross_client_visibility
+      - profiles: [triple.no-cache.stage-off]
+        cases: [meta.cross_parent_subtree]
 
 run:
   timeout: 180m

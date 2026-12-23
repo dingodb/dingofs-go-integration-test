@@ -336,7 +336,7 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 
 func businessCommand(ctx context.Context, command string, b businessFlags, smoke bool, o runner.Options, summary bool, out, log io.Writer) int {
 	if o.EnvironmentPath == "" {
-		o.EnvironmentPath = os.Getenv("DINGOFS_TEST_ENVIRONMENT")
+		o.EnvironmentPath = config.ResolveInventoryPath(os.Getenv("DINGOFS_TEST_ENVIRONMENT"))
 	}
 	if len(b.features) > 0 && o.EnvironmentPath != "" {
 		b.checkRoute = offlineRouteCheck(ctx, o)

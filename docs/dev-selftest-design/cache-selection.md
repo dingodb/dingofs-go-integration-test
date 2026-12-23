@@ -91,12 +91,12 @@
 ```bash
 runner=$(mktemp -d)/runner
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
-"$runner" devtest plan --target 16-TiKV --attached --module consistency --summary
-"$runner" devtest plan --target 40-dingofs-DingoStore --managed --module client-cache --summary
-"$runner" devtest plan --target 40-dingofs-DingoStore --managed --case cache.refresh_local_overwrite --summary
-"$runner" plan --environment configs/environments/40-dingofs-DingoStore.yaml \
+"$runner" devtest plan --target 16-tikv --attached --module consistency --summary
+"$runner" devtest plan --target 40-dingofs --managed --module client-cache --summary
+"$runner" devtest plan --target 40-dingofs --managed --case cache.refresh_local_overwrite --summary
+"$runner" plan --environment configs/environments/40-dingofs.yaml \
   --config configs/suites/cache/read-path.yaml \
   --environment-profile single.local-read.stage-on --summary
 # 以下预期因当前资源绑定缺口而阻断
-"$runner" devtest plan --target 16-TiKV --managed --module distributed-cache --summary
+"$runner" devtest plan --target 16-tikv --managed --module distributed-cache --summary
 ```

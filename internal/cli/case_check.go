@@ -100,7 +100,7 @@ func checkCaseIntegration(ctx context.Context, args []string, out, log io.Writer
 		}
 	}
 	// Full and release are reviewed against the same reference environment as suites list.
-	env := filepath.Join(dir, "configs/environments/40-dingofs-DingoStore.yaml")
+	env := filepath.Join(dir, "configs/environments/40-dingofs.yaml")
 	var dispositions []string
 	for _, name := range []string{"full", "release"} {
 		p, err := regression.Build(ctx, filepath.Join(dir, "configs/runs", name+".yaml"), env)

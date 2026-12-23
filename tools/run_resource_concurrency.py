@@ -264,7 +264,7 @@ def run(args, output, state):
             if not dry_run and dependency_hashes({"suite": config, "inventory": environment}) != dependencies:
                 raise ValueError("component binary or base configuration changed")
             selected = copy.deepcopy(config)
-            selected.setdefault("run", {}).update(group_jobs=jobs, jobs=1, output=str(trial / "results"))
+            selected.setdefault("run", {}).update(group_jobs=jobs, jobs=1, output=str(trial / "output" / "runs"))
             path = trial / "suite.yaml"
             path.write_text(yaml.safe_dump(selected, sort_keys=False))
             common = ["--config", str(path), "--environment", str(environment_path), "--suite", args.suite,
@@ -302,7 +302,7 @@ def run(args, output, state):
                 raise
             if inspect:
                 check_resources(environment, trial / "after.json")
-            paths = list((trial / "results").glob("*/report.json"))
+            paths = list((trial / "output" / "runs").glob("*/report.json"))
             if len(paths) != 1: raise ValueError("expected exactly one run report")
             report = json.loads(paths[0].read_text())
             signature = report_signature(report)

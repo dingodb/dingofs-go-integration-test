@@ -1,0 +1,11 @@
+# 只执行客户端基线中尚未被日常回归选中的场景。
+version: 4
+name: client-supplement
+description: 客户端基线相对日常回归的差集
+baseline: ../regular.yaml
+selections_from: baseline.yaml
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

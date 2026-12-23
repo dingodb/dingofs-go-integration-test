@@ -1,19 +1,18 @@
-# 40 集群全量回归。路径相对本文件，主环境由 --environment 指定。
+# 全量回归。路径相对本文件，主环境由 --environment 指定。
 # 多个套件按顺序运行，每个套件继续使用原有生命周期和并发策略。
 version: 3
-report_context: ../ci/cluster40-known-issues.yaml
 require_all_cases: true
 startup_retries: 1
 routes:
   same-host:
     use_main: true  # 同机要求由套件的 client_placement 声明。
   local-clients:
-    controller: node40
+    worker: client-control
     resources:
       clients: [client1, client2]
       borrowed_bindings: [shared]
   local-disk:
-    controller: node40
+    worker: disk-control
     resources:
       isolated_pools: [capacity-tests]
 selections:

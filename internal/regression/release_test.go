@@ -14,7 +14,7 @@ import (
 )
 
 func TestReleaseIsFrozenSubsetOfFull(t *testing.T) {
-	const environment = "../../configs/environments/40-dingofs-DingoStore.yaml"
+	const environment = "../../configs/environments/40-dingofs.yaml"
 	full, err := Build(t.Context(), "../../configs/runs/full.yaml", environment)
 	if err != nil {
 		t.Fatal(err)

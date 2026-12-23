@@ -22,7 +22,7 @@ func (d devOptions) devBuildCommand(ctx context.Context, f *flag.FlagSet, b busi
 	var invalid string
 	f.Visit(func(opt *flag.Flag) {
 		switch opt.Name {
-		case "dev", "require-all", "client-binary", "summary", "dry-run", "case", "module", "worker", "smoke", "lock-wait":
+		case "run", "dev", "require-all", "client-binary", "summary", "dry-run", "case", "module", "worker", "smoke", "lock-wait":
 		case "suite", "target", "cache-binary":
 			if strings.TrimSpace(opt.Value.String()) == "" || smoke && opt.Name == "suite" || opt.Name == "cache-binary" && d.cacheBuild == "" {
 				invalid = opt.Name
@@ -35,7 +35,7 @@ func (d devOptions) devBuildCommand(ctx context.Context, f *flag.FlagSet, b busi
 		fmt.Fprintf(log, "invalid option --%s for --dev\n", invalid)
 		return 2
 	}
-	if b.requireAll && (len(b.modules) != 1 || len(b.caseIDs) != 0) {
+	if d.runScope == nil && b.requireAll && (len(b.modules) != 1 || len(b.caseIDs) != 0) {
 		fmt.Fprintln(log, "--require-all requires one module without --case")
 		return 2
 	}

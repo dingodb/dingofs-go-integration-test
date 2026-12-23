@@ -17,7 +17,7 @@ func TestManagedSuitesUseRemoteRuntimeClients(t *testing.T) {
 			continue
 		}
 		portMin, portMax := 12000, 12100
-		if filepath.Base(FormalSuiteEnvironment(file)) == "16-TiKV.yaml" {
+		if filepath.Base(FormalSuiteEnvironment(file)) == "16-tikv.yaml" {
 			portMin, portMax = 51400, 51428
 		}
 		doc, err := ListFile(file)

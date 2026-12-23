@@ -19,6 +19,7 @@ type InventoryScope struct {
 
 type InventorySuite struct{ Config, Suite, Profile, Controller string }
 type InventoryRoute struct {
+	Worker     string
 	Controller string
 	Resources  WorkerResources
 }
@@ -56,8 +57,15 @@ func ReadSerialInventoryScope(path string) (InventoryScope, error) {
 			return scope, err
 		}
 		for _, s := range m.Selections {
-			if err = add(s.Config, s.Suite); err != nil {
-				return scope, err
+			profiles := s.Profiles
+			if profiles == nil {
+				profiles = []string{""}
+			}
+			for _, profile := range profiles {
+				if err = add(s.Config, s.Suite); err != nil {
+					return scope, err
+				}
+				scope.Suites[len(scope.Suites)-1].Profile = profile
 			}
 		}
 	case 2:
@@ -66,7 +74,7 @@ func ReadSerialInventoryScope(path string) (InventoryScope, error) {
 			return scope, err
 		}
 		for _, s := range m.Selections {
-			if (s.Environment == "") == (m.Environment == "") {
+			if (s.Environment == "") == (m.Environment == "" && m.DefaultEnvironment == "") || (m.Environment != "" && m.DefaultEnvironment != "") {
 				return scope, fmt.Errorf("each v2 selection requires exactly one environment")
 			}
 			if err = add(s.Config, s.Suite); err != nil {

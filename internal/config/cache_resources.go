@@ -176,7 +176,7 @@ func validateCachePools(nodes map[string]cacheNodeDocument, pools map[string]cac
 		}
 		if n.Host != "" {
 			// Reuse transport validation, without starting a command.
-			if _, err := executor.SSHCommand(executor.RemoteEndpoint{Host: n.Host, Helper: n.RemoteHelper, Port: port, ConnectTimeout: timeout, PasswordFile: n.SSHPasswordFile, Password: n.SSHPassword}, "--internal-config-file"); err != nil {
+			if err := executor.ValidateSSHCommand(executor.RemoteEndpoint{Host: n.Host, Helper: n.RemoteHelper, Port: port, ConnectTimeout: timeout, PasswordFile: n.SSHPasswordFile, Password: n.SSHPassword}, "--internal-config-file"); err != nil {
 				return nil, fmt.Errorf("cache node %s: %w", id, err)
 			}
 		} else if n.RemoteHelper != "" || n.SSHPort != nil || n.SSHConnectTimeout != "" || n.SSHPasswordFile != "" || n.SSHPassword != "" {

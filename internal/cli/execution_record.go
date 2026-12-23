@@ -19,9 +19,13 @@ import (
 // Execution pages are projections. Only the original RunID directory is
 // authoritative for recovery, replays and the acceptance ledger.
 type executionSummary struct {
+	Progress  *executionProgress    `json:"progress,omitempty"`
 	ID        string                `json:"execution_id"`
 	Name      string                `json:"name"`
 	Kind      string                `json:"kind"`
+	Type      string                `json:"type"`
+	Scope     string                `json:"scope"`
+	Pairs     [][2]string           `json:"case_profiles,omitempty"`
 	UID       int                   `json:"uid"`
 	Targets   []string              `json:"targets"`
 	Started   time.Time             `json:"started_at"`
@@ -38,6 +42,7 @@ type executionSummary struct {
 	Imported  bool                  `json:"imported,omitempty"`
 }
 type executionRecord struct {
+	Adaptation      *runCoverage       `json:"adaptation,omitempty"`
 	FollowupSources map[string]string  `json:"followup_sources,omitempty"`
 	Gate            *report.MatrixGate `json:"gate,omitempty"`
 	RecoveredAt     *time.Time         `json:"recovered_at,omitempty"`
@@ -58,6 +63,8 @@ type executionBatch struct {
 	Retention                                                   []string
 }
 type taskRecord struct {
+	ScenarioID                                                                                    string `json:"scenario_id,omitempty"`
+	Executed                                                                                      bool   `json:"executed,omitempty"`
 	ID, Instance, Session, Profile, Group, Step, Actor, Check, Reason, Expected, Actual, Previous string
 	Status                                                                                        report.Status
 	Clients                                                                                       []int
@@ -259,6 +266,8 @@ func (x *executionRecord) conclude(code int) {
 		x.Verdict = "ERROR"
 	case code == 1 || x.Test == "FAIL":
 		x.Verdict = "FAIL"
+	case x.Adaptation != nil && len(x.Adaptation.Gaps) > 0 && code == 0 && !incomplete && len(x.Problems) == 0 && x.Counts[report.Pass] > 0:
+		x.Verdict = "PARTIAL"
 	case code != 0 || incomplete || x.Counts[report.Pass] == 0 || len(x.Problems) > 0:
 		x.Verdict = "INCOMPLETE"
 	}
@@ -370,7 +379,7 @@ func (x *executionRecord) regressionSummary(s regression.Summary, p regression.P
 		}
 	}
 	for _, t := range s.Tasks {
-		row := taskRecord{ID: t.Case, Group: t.Group, Profile: t.Profile, Status: t.Verdict, Reason: diagnosticText(t.Reason)}
+		row := taskRecord{ScenarioID: t.ScenarioID, Executed: t.Executed, ID: t.Case, Group: t.Group, Profile: t.Profile, Status: t.Verdict, Reason: diagnosticText(t.Reason)}
 		if t.Attempts > 1 {
 			row.Previous = string(t.First)
 		}

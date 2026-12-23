@@ -68,6 +68,7 @@ func inventoryMain(ctx context.Context, action string, args []string, stdout, st
 			return 2
 		}
 	}
+	runFile = resolveRunPath(runFile)
 	if runFile != "" {
 		if opts.Config != "" || opts.Suite != "" {
 			fmt.Fprintln(stderr, "--run-file excludes --config and --suite")
@@ -96,7 +97,7 @@ func inventoryMain(ctx context.Context, action string, args []string, stdout, st
 		}
 	case "diff":
 		var changes []string
-		changes, err = config.DiffInventories(path, other)
+		changes, err = config.DiffInventories(path, config.ResolveInventoryPath(other))
 		if err == nil {
 			err = enc.Encode(changes)
 		}

@@ -1,0 +1,563 @@
+"""Isolated per-host fixtures for the Go workflow controller.
+
+Input is a single embedded operation sent over the existing SSH transport.
+The controller never supplies shell text. Faults are external tool executions.
+"""
+import errno
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import time
+import urllib.request
+import uuid
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def run(*cmd, timeout=30, check=True):
+    result = subprocess.run(list(map(str, cmd)), stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+    if check:
+        require(result.returncode == 0, "command failed: " + str(cmd[0]))
+    return result.stdout.decode(errors="replace")
+
+
+def wait(test, seconds=60):
+    deadline = time.monotonic() + seconds
+    while not test():
+        if time.monotonic() >= deadline:
+            raise TimeoutError("condition deadline")
+        time.sleep(.2)
+
+
+def save(name, data):
+    path = root / name
+    tmp = path.with_suffix(".new")
+    tmp.write_text(json.dumps(data))
+    tmp.replace(path)
+
+
+def load(name):
+    return json.loads((root / name).read_text())
+
+
+def identity(pid):
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        if fields[0] != "Z":
+            return int(fields[19])
+    except (FileNotFoundError, ProcessLookupError):
+        pass
+
+
+def running(item):
+    return identity(item["pid"]) == item["start_ticks"]
+
+
+def mounted():
+    for row in Path("/proc/self/mountinfo").read_text().splitlines():
+        fields = row.split()
+        if fields[4] == str(mount):
+            require(fields[fields.index("-") + 2] == "DingoFS:" + req["fs"],
+                    "foreign mount")
+            return fields[0]
+    return ""
+
+
+def check_mount():
+    item = load("client")
+    require(running(item) and mounted() == item.get("mount_id") and item.get("mount_id"),
+            "managed client unavailable")
+
+
+def stop(kind):
+    if not (root / kind).exists():
+        if kind == "client":
+            require(not mounted(), "unexpected mount")
+        return
+    info = load(kind)
+    if kind in ("client","negative") and mounted():
+        require(mounted() == info.get("mount_id"), "mount ownership changed")
+        run(shutil.which("fusermount3") or "fusermount", "-u", mount)
+        wait(lambda: not mounted(), 15)
+    if running(info):
+        fd = os.pidfd_open(info["pid"])
+        try:
+            cmdline = Path(f"/proc/{info['pid']}/cmdline").read_bytes().split(b"\0")
+            require(running(info) and os.fsencode(root / (kind + ".conf")) in cmdline,
+                    "process identity changed")
+            signal.pidfd_send_signal(fd, signal.SIGTERM)
+        finally:
+            os.close(fd)
+        wait(lambda: not running(info), 30)
+
+
+def flags(base, overrides, output):
+    rows = {}
+    for line in Path(base).read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, sep, value = line.partition("=")
+        require(sep and re.fullmatch(r"--[a-zA-Z0-9_.-]+", key), "invalid base config")
+        rows[key] = value
+    rows.update(overrides)
+    output.write_text("".join(f"{k}={str(v).lower() if isinstance(v,bool) else v}\n"
+                              for k, v in rows.items()))
+
+
+def start(kind, args, restart=False, negative=False):
+    client = kind == "client"
+    if restart:
+        require(not running(load(kind)), "original process still running")
+    stop(kind)
+    conf = root / ("negative.conf" if negative else kind + ".conf")
+    logs = root / "logs"
+    logs.mkdir(exist_ok=True)
+    if restart:
+        old = load(kind)
+        binary, tail, attrs, port = old["binary"], old["tail"], old["attrs"], old["port"]
+    else:
+        opts = args.get("override_args", {}).copy()
+        opts.update(args.get("per_client_override_args", {}).get(role, {}))
+        opts.update({"--log_dir": str(logs), "--daemonize": False})
+        if client:
+            binary = req["client_binary"]
+            port = node["ClientPort"]
+            opts["--vfs_dummy_server_port"] = port
+            if req["id"].startswith("TC-FAULT-CACHE-CLUSTER-SMOKE-"):
+                opts["--cache_group"] = group
+            if args.get("disk_resource"):
+                dirs = []
+                for i in range(args.get("cache_dir_count", 1)):
+                    path = disk / f"data{i}"
+                    require(os.path.ismount(disk), "missing disk")
+                    path.mkdir(exist_ok=True)
+                    dirs.append(str(path) + ":" + str(args["cache_dir_size_mb"]))
+                opts["--cache_dir"] = ",".join(dirs)
+            else:
+                path = root / "client-data"
+                if args.get("cleanup_cache_dirs") and path.exists():
+                    shutil.rmtree(path)
+                path.mkdir(exist_ok=True)
+                opts["--cache_dir"] = str(path)
+            for old, new in (("upload", "put"), ("download", "get")):
+                key = "--storage_" + old + "_max_tries"
+                if key in opts:
+                    helptext = subprocess.run([binary, "--help"], capture_output=True,
+                                              timeout=15)
+                    known = set(re.findall(rb"--[a-z_]+(?==)", helptext.stdout + helptext.stderr))
+                    target = "--storage_" + new + "_max_tries"
+                    if key.encode() not in known and target.encode() in known:
+                        opts[target] = opts.pop(key)
+                        opts.pop("--storage_" + old + "_retry_backoff_base_ms", None)
+            mds = args.get("mds_addr") or ",".join(n["MDS"] for n in nodes)
+            tail = ["mds://" + mds + "/" + req["fs"], str(mount)]
+            attrs = {"mount_path": str(mount)}
+            flags(req["client_config"], opts, conf)
+        else:
+            port = int(args.get("listen_port", isolated_port))
+            binary = str(Path(req["client_binary"]).parents[2] / "dingo-cache/main/dingo-cache")
+            data = root / "cache-data"
+            data.mkdir(exist_ok=True)
+            tail = ["--id=" + member] if req["id"] == "TC-FAULT-EXTERNAL-CHAOS-034" else []
+            opts.update({"--id": member, "--listen_ip": node["Host"], "--listen_port": port,
+                         "--cache_dir": str(data), "--group_name": group,
+                         "--mds_addrs": ",".join(n["MDS"] for n in nodes)})
+            attrs = dict(group_name=group, memberid=member, cache_dir=str(data))
+            flags("/home/rocky/pkg/v52/dingo-cache.conf", opts, conf)
+    require(not client or not mounted(), "existing mount")
+    with socket.socket() as probe:
+        probe.bind(("", port))
+    output = root / ("negative.out" if negative else kind + ".out")
+    with open(output, "wb" if negative else "ab") as log:
+        proc = subprocess.Popen([binary, "--conf", str(conf), "--daemonize=false"] + tail,
+                                cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                start_new_session=True)
+    ticks = identity(proc.pid)
+    require(ticks, "service failed at startup")
+    info = dict(pid=proc.pid, start_ticks=ticks, attrs=attrs, binary=binary, tail=tail, port=port)
+    save("negative" if negative else kind, info)
+    def ready():
+        if proc.poll() is not None:
+            if negative:
+                return True
+            raise RuntimeError("managed service exited")
+        if client:
+            return mounted()
+        return any(m["member_id"] == member and m["state"] == 1 for m in members(group))
+    wait(ready, args.get("mount_ready_timeout", 90))
+    if client and mounted():
+        info["mount_id"] = mounted()
+        save("negative" if negative else kind, info)
+    if negative:
+        if proc.poll() is None or mounted():
+            raise RuntimeError("unexpected mount success")
+        message = output.read_text(errors="replace").lower()
+        require(proc.returncode > 0 and re.search(
+            r"(mds|rpc|connect).*(timeout|timed out|refused|unreachable|failed)", message),
+            "missing MDS connection failure evidence")
+        return {}
+    if client:
+        check_mount()
+        base.mkdir(exist_ok=True)
+    target = dict(attrs, pid=proc.pid, start_ticks=ticks, config_path=str(conf),
+                  host=node["Host"], run_root=str(root))
+    return dict(target=target, path_root=str(root), path=attrs.get("cache_dir", ""))
+
+
+def sudo(*argv):
+    return run("sudo", "-n", *argv, timeout=45).strip()
+
+
+def make_disk(a):
+    size = int(a["size_mb"])
+    require(128 <= size <= 1024, "disk size")
+    parent = disk.parent.parent
+    parent.mkdir(mode=0o700, exist_ok=True)
+    require(parent.resolve() == parent and parent.stat().st_uid == os.getuid()
+            and not parent.stat().st_mode & 0o022, "unsafe disk directory")
+    disk.parent.mkdir(mode=0o700)
+    disk.mkdir(mode=0o700)
+    image = disk.parent / "disk.img"
+    with image.open("xb") as stream:
+        stream.truncate(size << 20)
+    record = dict(image=str(image), root=str(disk.parent), mount=str(disk), dm="")
+    dev = sudo("losetup", "--find", "--show", image)
+    require(re.fullmatch(r"/dev/loop[0-9]+", dev), "not a loop device")
+    record["loop"] = dev
+    save("disk", record)
+    if a.get("device_mapper"):
+        dm = "dingofs-test-" + hashlib.sha256(req["run"].encode()).hexdigest()[:16]
+        sudo("dmsetup", "create", dm, "--table", f"0 {size * 2048} linear {dev} 0")
+        record["dm"] = dm
+        dev = "/dev/mapper/" + dm
+        save("disk", record)
+    require(sudo("losetup", "-n", "-O", "BACK-FILE", record["loop"]) == str(image),
+            "invalid disk backing")
+    if record["dm"]:
+        device = os.stat(record["loop"]).st_rdev
+        table = sudo("dmsetup", "table", record["dm"]).split()
+        require(table == ["0", str(size * 2048), "linear",
+                          f"{os.major(device)}:{os.minor(device)}", "0"]
+                and os.stat(dev).st_rdev == os.makedev(*map(int, sudo(
+                    "dmsetup", "info", "-c", "--noheadings", "--separator", ":",
+                    "-o", "major,minor", record["dm"]).split(":"))), "invalid disk mapping")
+    sudo("mkfs.ext4", "-q", dev)
+    sudo("mount", "-o", "nodev,nosuid,noexec", dev, disk)
+    sudo("chown", str(os.getuid()), disk)
+    return dict(record, path_root=str(disk.parent), path=str(disk / "data0"),
+                block=dict(host=node["Host"], run_root=str(disk.parent),
+                           cache_dir=str(disk / "data0/cache")))
+
+
+def drop_disk():
+    if not (root / "disk").exists():
+        require(not disk.parent.exists(), "untracked test disk")
+        return
+    rec = load("disk")
+    loop = rec["loop"]
+    require(sudo("losetup", "-n", "-O", "BACK-FILE", loop) == rec["image"], "disk replaced")
+    if rec["dm"]:
+        table = sudo("dmsetup", "table", rec["dm"]).split()
+        device = os.stat(loop).st_rdev
+        require(table[2:4] == ["linear", f"{os.major(device)}:{os.minor(device)}"],
+                "mapper not restored")
+    if os.path.ismount(disk):
+        expected = "/dev/mapper/" + rec["dm"] if rec["dm"] else loop
+        require(run("findmnt", "-n", "-o", "SOURCE", "--target", disk).strip() == expected,
+                "disk identity changed")
+        sudo("umount", disk)
+    if rec["dm"]:
+        sudo("dmsetup", "remove", rec["dm"])
+    sudo("losetup", "-d", loop)
+    shutil.rmtree(disk.parent)
+    (root / "disk").unlink()
+
+
+def members(name):
+    output = run(req["dingo"], "cache", "member", "list", "--mdsaddr", node["MDS"],
+                 "--format", "json")
+    doc = json.loads(output)
+    require(doc["error"]["code"] == 0, "member list failed")
+    return [m for m in doc["result"]["members"] if name is None or m.get("group_name") == name]
+
+
+def metrics(ip, port, pattern):
+    url = f"http://{ip}:{port}/vars/{pattern}?console=1"
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url, timeout=5) as res:
+        return res.read().decode()
+
+
+def sizes(isolated=False, selected=None):
+    peers = [(node["Host"], load("cache")["port"])] if isolated else [
+        (n["Host"], n["CachePort"]) for n in nodes]
+    result = {}
+    for i, (host, port) in enumerate(peers, 1):
+        if selected and "cache" + str(i) not in selected:
+            continue
+        values = re.findall(r"used_bytes[^:\n]*:\s*(\d+)", metrics(host, port, "*used_bytes*"))
+        require(values, "missing usage evidence")
+        result["cache" + str(i)] = sum(map(int, values))
+    return result
+
+
+def isolated_cleanup():
+    stop("cache")
+    if not (root / "cache").exists():
+        return
+    saved = load("cache")
+    require(saved["attrs"]["memberid"] == member and saved["attrs"]["group_name"] == group,
+            "wrong isolated identity")
+    def lookup():
+        rows = members(None)
+        require(not any(m.get("group_name") == group and m["member_id"] != member for m in rows),
+                "foreign cache member")
+        hits = [m for m in rows if m["member_id"] == member]
+        if not hits:
+            return None
+        m = hits[0]
+        require(len(hits) == 1 and m["ip"] == node["Host"] and m["port"] == saved["port"]
+                and m.get("group_name", "") in ("", group), "cache identity mismatch")
+        return m
+    def offline():
+        m = lookup()
+        return not m or m["state"] == 3
+    wait(offline, 180)
+    for action in ("unlock", "leave", "delete"):
+        m = lookup()
+        if not m:
+            return
+        require(m["state"] == 3 and not running(saved), "cache still active")
+        if action == "unlock" and m.get("locked", False) is False:
+            continue
+        if action == "leave" and not m.get("group_name"):
+            continue
+        args = ["--memberid", member, "--ip", node["Host"], "--port", str(saved["port"])]
+        if action == "leave":
+            args += ["--group", group]
+        if action == "delete":
+            require(m.get("locked", False) is False and not m.get("group_name"), "member not released")
+            args = [member]
+        reply = json.loads(run(req["dingo"], "cache", "member", action, *args,
+                              "--noconfirm", "--mdsaddr", node["MDS"], "--format", "json"))
+        require(reply["error"]["code"] == 0, "cache cleanup " + action)
+    wait(lambda: lookup() is None, 60)
+
+
+def cache_step(op, a, v):
+    isolated = (root / "cache").exists()
+    name = group if isolated else req["cache_group"]
+    timeout = a.get("timeout", 120)
+    if op == "stop_isolated_cache":
+        stop("cache")
+    elif op == "cleanup_isolated_cache_members":
+        isolated_cleanup()
+    elif op == "verify_cache_eviction":
+        wait(lambda: any(b"Delete block file success for cache full" in p.read_bytes()
+                         for p in (root / "logs").rglob("*") if p.is_file()), timeout)
+    elif op == "weight":
+        peer = nodes[int(a["cache"][-1]) - 1]
+        rows = [m for m in members(name) if m["member_id"] == peer["Member"]
+                and m["ip"] == peer["Host"] and m["port"] == peer["CachePort"]]
+        require(len(rows) == 1 and rows[0]["state"] == 1, "unavailable weight target")
+        return {"weight": rows[0]["weight"]}
+    elif op in ("wait_cache_members_online", "verify_cache_member", "start_cache",
+                "restore_cache_cluster"):
+        def ready():
+            rows = members(name)
+            ids = [member] if isolated else [n["Member"] for n in nodes]
+            if any(m["member_id"] not in ids and m["state"] == 1 for m in rows):
+                raise RuntimeError("unexpected online member")
+            rows = [m for m in rows if m["member_id"] in ids]
+            count = sum(m["state"] == 1 for m in rows)
+            if "total_count" in v and len(rows) != int(v["total_count"]):
+                return False
+            if "member_weight" in v:
+                return cache_step("weight", a, {})["weight"] == v["member_weight"]
+            if op == "start_cache":
+                return any(m["member_id"] == ids[int(a["cache"][-1])-1]
+                           and m["state"] == 1 for m in rows)
+            return count == int(v.get("online_count", a.get("online_count", len(ids))))
+        wait(ready, timeout)
+    elif op == "capture_cache_usage":
+        return sizes(isolated, a.get("caches"))
+    elif op == "verify_cache_usage_delta":
+        def matches():
+            now = sizes(isolated, a.get("caches"))
+            names = a.get("caches", [a["cache"]] if "cache" in a else list(now))
+            deltas = {k: now[k] - a["baseline"][k] for k in names}
+            deltas["total"] = sum(deltas.values())
+            for key, value in v.items():
+                label, condition = key.split("_delta_")
+                if (deltas[label] > size(value)) != (condition == "gt"):
+                    return False
+            return True
+        wait(matches, timeout)
+    elif op == "verify_cache_weight_ratio":
+        def matches():
+            usage = sizes()
+            weights = [cache_step("weight", {"cache": k}, {})["weight"] for k in usage]
+            if not sum(usage.values()) or not sum(weights):
+                return False
+            return all(abs(n/sum(usage.values()) - w/sum(weights)) <= a["tolerance"]
+                       for n, w in zip(usage.values(), weights))
+        wait(matches, timeout)
+    elif op == "clear_remote_cache_via_api":
+        # Never evict unrelated data to manufacture an empty starting point.
+        wait(lambda: max(sizes().values()) <= 1048576, timeout)
+    else:
+        raise ValueError("unsupported cache operation")
+    return {}
+
+
+def verify_connections(a):
+    check_mount()
+    pid = load("client")["pid"]
+    endpoints = a.get("endpoints", [a.get("endpoint")])
+    def connected():
+        raw = run("ss", "-Hntp4", "state", "established")
+        found = any(f"pid={pid}," in line and any(ep in line.split() for ep in endpoints)
+                    for line in raw.splitlines())
+        return found == a.get("connected", True)
+    wait(connected, a.get("timeout", 15))
+
+
+def cleanup():
+    if (root / "negative").exists() and running(load("negative")):
+        stop("negative")
+    if (root / "client").exists() and mounted():
+        check_mount()
+        if base.exists():
+            shutil.rmtree(base)
+    stop("client")
+    isolated_cleanup()
+    drop_disk()
+    require(not mounted() and not any(
+        row.split()[4].startswith(str(root) + "/")
+        for row in Path("/proc/self/mountinfo").read_text().splitlines()), "residual mount")
+    shutil.rmtree(root)
+
+
+def dispatch(op, a, v):
+    if op == "cleanup":
+        cleanup()
+    elif op == "set_isolated_client_mounts":
+        require(role in a["mount_paths"] or a["mount_paths"], "missing isolated mount")
+        require(not mounted(), "unexpected existing mount")
+    elif op in ("start_isolated_cache", "restart_cache"):
+        return start("cache", a, op == "restart_cache")
+    elif op in ("mount_client", "mount_clients", "restart", "mount_client_expect_fail"):
+        return start("client", a, op == "restart", op == "mount_client_expect_fail")
+    elif op in ("stop_and_umount", "stop_and_umount_clients"):
+        if a.get("remove_data") and mounted() and running(load("client")):
+            check_mount()
+            if base.exists():
+                shutil.rmtree(base)
+        stop("client")
+    elif op in ("verify_mount", "verify_clients"):
+        check_mount()
+        base.stat()
+    elif op == "verify_client_exited":
+        wait(lambda: not running(load("client")), a.get("timeout", 30))
+        if a.get("require_unmount"):
+            wait(lambda: not mounted(), a["timeout"])
+    elif op.startswith("verify_client_"):
+        verify_connections(a)
+    elif op == "verify_thp_mode":
+        mode = Path("/sys/kernel/mm/transparent_hugepage/enabled").read_text()
+        require(any(f"[{k}]" in mode for k in a["allowed_modes"]), "unexpected THP mode")
+    elif op == "verify_mds_unavailable":
+        text = run(req["dingo"], "cluster", "status", "-sv", timeout=a.get("status_timeout", 30))
+        rows = [line.split() for line in text.splitlines()
+                if len(line.split()) >= 6 and line.split()[1] == "mds"]
+        require(len(rows) == 3 and all(x[5] != "Up" for x in rows), "MDS outage not confirmed")
+    elif op == "setup_test_disk":
+        return make_disk(a)
+    elif op == "locate_cache_block":
+        check_mount()
+        require(os.path.ismount(disk), "test disk lost")
+        data_dir = disk / ("data" + str(int(a["cache_index"])))
+        candidates = [x for x in [data_dir / "cache", *data_dir.glob("*/cache")]
+                      if x.is_dir() and x.resolve() == x]
+        require(len(candidates) == 1, "missing or ambiguous cache directory")
+        return dict(host=node["Host"], run_root=str(disk.parent), cache_dir=str(candidates[0]))
+    elif op == "cleanup_test_disk":
+        drop_disk()
+    elif op == "check_test_disk_usage":
+        require(os.path.ismount(disk), "test disk lost")
+        stats = shutil.disk_usage(disk)
+        require(stats.free / stats.total <= v["available_ratio_max"], "disk not full")
+    elif op == "verify_local_disk_cache_status":
+        def disk_ok():
+            text = metrics(node["Host"], node["ClientPort"], "*disk_cache_*")
+            states = {index: state.upper() for index, state in re.findall(
+                r'disk_cache_(\d+)_running_status\s*:\s*"?([A-Za-z]+)', text)}
+            return (len(states) == a["expected_count"]
+                    and all(states.get(str(i)) == "UP" for i in a.get("up_indexes", []))
+                    and all(str(i) in states and states[str(i)] != "UP"
+                            for i in a.get("down_indexes", [])))
+        wait(disk_ok, a.get("timeout", 120))
+    elif op in ("wait_cache_members_online", "verify_cache_member", "start_cache",
+                "restore_cache_cluster", "capture_cache_usage", "verify_cache_usage_delta",
+                "verify_cache_weight_ratio", "verify_cache_eviction", "stop_isolated_cache",
+                "cleanup_isolated_cache_members", "clear_remote_cache_via_api", "weight"):
+        return cache_step(op, a, v)
+    elif op in ("wait_boundary", "release_boundary"):
+        gate = root / a["barrier"]
+        if op == "wait_boundary":
+            wait(gate.exists, a["timeout"])
+        else:
+            gate.with_suffix(".release").touch(exist_ok=False)
+    else:
+        return workload(op, a, v)
+    return {}
+
+
+def entry(raw):
+    global req, root, mount, base, disk, group, member, isolated_port, nodes, node, role
+    try:
+        os.umask(0o077)
+        req = json.loads(raw)
+        signal.alarm(int((req["params"] or {}).get("timeout", 600)) + 35)
+        role = req["role"]
+        token = req["run"]
+        require(re.fullmatch("[A-Z2-7]{26}", token), "invalid run identity")
+        nodes = req["nodes"]
+        node = nodes[int(role[-1])-1]
+        group = "go-fault-" + token.lower()
+        member = str(uuid.uuid5(uuid.NAMESPACE_DNS, group))
+        isolated_port = 20000 + int(member[:4], 16) % 8000
+        root = Path("/tmp/dingofs-" + token)
+        disk = Path("/tmp/dingofs-client-disk-tests") / token / "mount"
+        mount = root / "mount"
+        base = mount / ("go-auto-fault-" + token)
+        if req["op"] == "cleanup" and not root.exists():
+            require(not mounted() and not disk.parent.exists(), "untracked resources")
+            print(json.dumps(dict(ok=True)))
+            return
+        if not root.exists():
+            root.mkdir(mode=0o700)
+            (root / "owner").write_text(token)
+            mount.mkdir()
+        require(root.resolve() == root and root.stat().st_uid == os.getuid()
+                and (root / "owner").read_text() == token, "invalid run directory")
+        args = req["params"] or {}
+        for key, val in dict(cache_group=req["cache_group"], isolated_cache_group=group,
+                             isolated_cache_port=str(isolated_port),
+                             isolated_cache_member_id=member, client_mount_parent=str(root),
+                             run_id=token).items():
+            args = json.loads(json.dumps(args).replace("$" + "{" + key + "}", val))
+        result = dispatch(req["op"], args, req["verify"] or {})
+        print(json.dumps(dict(result or {}, ok=True)))
+    except Exception as exc:
+        print(json.dumps(dict(ok=False, error=type(exc).__name__ + ": " + str(exc)[:200])))

@@ -51,6 +51,27 @@ def inventory(legacy, tool):
             变更缓存=case.get("cache_mutating", ""),
             静态检查="配置异常" if profile else "引用存在",
             Plan及Scene=" | ".join(refs), 来源=source.relative_to(legacy).as_posix())
+    # The Go definitions own the integrity cases, including migrated legacy IDs.
+    root = Path(__file__).resolve().parents[1]
+    suite = root / "configs/specials/fault/suites/data-integrity.yaml"
+    for cid in yaml.safe_load(suite.read_text())["cases"]:
+        path = root / "internal/cases/definitions/fault" / (cid.lower() + ".yaml")
+        item = yaml.safe_load(path.read_text())
+        params = item["parameters"]
+        plan, scene = params["plan_file"], params["scene_name"]
+        location = (tool / plan).resolve(strict=True)
+        check(plans in location.parents and item["id"] == cid, f"invalid integrity case {cid}")
+        records = yaml.safe_load(location.read_text())["plan"]
+        check(sum(r["scene"]["name"] == scene for r in records) == 1, f"invalid scene {scene}")
+        ref = plan + "#" + scene
+        if cid in cases:
+            check(cases[cid]["Plan及Scene"] == ref, f"changed scene {cid}")
+        profile = "s3_fault" if "s3" in item["tags"] else "default"
+        cases[cid] = dict(
+            分类="s3" if profile == "s3_fault" else "metadata_dingostore", Case=cid, 名称=item["name"],
+            环境契约=params["environment_contract"], 指定环境="", 兼容环境="",
+            文件系统配置=profile, 故障配置=profile, 原用例仅手工="", 原用例允许真实执行="",
+            变更缓存="", 静态检查="引用存在", Plan及Scene=ref, 来源=path.relative_to(root).as_posix())
     check(cases, f"{base} 未找到外部故障用例")
     return list(cases.values())
 

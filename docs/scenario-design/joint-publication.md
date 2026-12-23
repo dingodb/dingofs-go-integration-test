@@ -9,7 +9,7 @@
 ```bash
 runner=bin/dingofs-test-runner
 suite=configs/suites/filesystem/publication.yaml
-env40=configs/environments/40-dingofs-DingoStore.yaml
+env40=configs/environments/40-dingofs.yaml
 "$runner" cases list --tag joint-publication
 "$runner" plan --dry-run --config "$suite" --suite joint-publication --environment "$env40"
 "$runner" run --config "$suite" --suite joint-publication --environment "$env40" --keep-report

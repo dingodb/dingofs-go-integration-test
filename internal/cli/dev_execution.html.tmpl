@@ -14,7 +14,7 @@
 <nav><a href="#scope">执行范围</a><a href="#builds">程序与参数</a><a href="#runs">用例与步骤</a><a href="#cleanup">工作目录</a></nav>
 <section id="scope"><b>{{.Environment}}</b> · {{range .Scope}}{{.}} {{end}}<p>执行 {{len .Batches}} / {{len .Planned}} 组 {{range $key,$n:=.Statuses}} · {{$key}} {{$n}}{{end}}</p>
 {{with .RetryHint}}<p><code>{{.}}</code></p>{{end}}
-{{if .RetryOf}}<p>重跑自 <a href="../{{.RetryOf}}/report.html">{{.RetryOf}}</a> · 仅包含原报告中明确失败的场景</p>
+{{if .RetryOf}}<p>重跑自 <a href="{{if .RetryPage}}{{.RetryPage}}{{else}}../{{.RetryOf}}/report.html{{end}}">{{.RetryOf}}</a> · 仅包含原报告中明确失败的场景</p>
 {{range .PreviousBuilds}}<p>原运行 · {{.Host}} / {{.Component}} · SHA-256 <code>{{.SHA256}}</code></p>{{end}}
 {{range .Checks}}<p>本次运行 · {{.Host}} / {{.Component}} · SHA-256 <code>{{.Actual}}</code></p>{{end}}
 {{with .Request}}<table><tr><th>用例 / 配置</th><th>原结果</th><th>本次结果</th></tr>{{range .Required}}<tr><td>{{.Case}} / {{.Profile}}</td><td>FAIL</td><td>{{.Status}}</td></tr>{{end}}</table>{{end}}{{end}}

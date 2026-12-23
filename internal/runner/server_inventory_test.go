@@ -33,7 +33,7 @@ func TestServerInventorySmoke(t *testing.T) {
 		}
 		return p
 	}
-	opts := Options{DryRun: true, EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", RunFile: "../../configs/runs/smoke.yaml"}
+	opts := Options{DryRun: true, EnvironmentPath: "../../configs/environments/40-dingofs.yaml", RunFile: "../../configs/runs/smoke.yaml"}
 	plain, err := Plan(context.Background(), opts)
 	if err != nil || plain.Preparation != nil {
 		t.Fatal(err)

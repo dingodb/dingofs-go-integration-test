@@ -81,7 +81,7 @@ func TestDryRunSequenceCountsUniqueCasesAndSeparateInitializations(t *testing.T)
 }
 
 func TestOfflineLifecycleSummary(t *testing.T) {
-	const env = "../../configs/environments/40-dingofs-DingoStore.yaml"
+	const env = "../../configs/environments/40-dingofs.yaml"
 	locks := filepath.Join(t.TempDir(), "unused")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", locks)
 	tests := []struct {
@@ -89,14 +89,14 @@ func TestOfflineLifecycleSummary(t *testing.T) {
 		expected []string
 	}{
 		{[]string{"--run-file", "../../configs/runs/regular.yaml", "--environment", env},
-			[]string{"21 个批次，选中 75 项，不适用 89 项", "初始挂载 32 次", "dual.no-cache.stage-on · 23 项（允许并发 20，批次内独占 3", "meta.readdir_pagination_large_dir · 大目录元数据负载", "资源互斥 · cache-group:"}},
+			[]string{"23 个批次，选中 81 项，不适用 89 项", "初始挂载 35 次", "dual.no-cache.stage-on · 23 项（允许并发 20，批次内独占 3", "meta.readdir_pagination_large_dir · 大目录元数据负载", "资源互斥 · cache-group:"}},
 		{[]string{"--config", "../../configs/suites/consistency/namespace.yaml", "--suite", "integration", "--environment", env},
 			[]string{"4 个批次，选中 26 项", "初始挂载 8 次", "批内复用客户端 · 2 个客户端", "client2=vfs-dentry-off"}},
 		{[]string{"--config", "../../configs/suites/cache/fill-policy.yaml", "--suite", "integration", "--environment", env},
 			[]string{"10 个批次，选中 10 项", "临时分布式缓存，独立会话", "同时 2 个批次", "lifecycle-tests-slot1", "lifecycle-tests-slot2"}},
 		{[]string{"--config", "../../configs/suites/recovery/writeback.yaml", "--suite", "integration", "--environment", env},
 			[]string{"本次批次串行（group_jobs=1）"}},
-		{[]string{"--run-file", "../../configs/runs/16-tikv-regression.yaml"},
+		{[]string{"--run-file", "../../configs/runs/client/integration.yaml"},
 			[]string{"环境 1/", "环境 2/", "借用", "全部环境"}},
 	}
 	for _, tt := range tests {
@@ -135,7 +135,7 @@ func TestMatrixSummaryDistinguishesSelectedSkippedAndAbsent(t *testing.T) {
 }
 
 func TestVisibilityPreviewAndFilters(t *testing.T) {
-	args := []string{"plan", "--config", "../../configs/suites/consistency/visibility.yaml", "--suite", "cross-client-visibility", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml"}
+	args := []string{"plan", "--config", "../../configs/suites/consistency/visibility.yaml", "--suite", "cross-client-visibility", "--environment", "../../configs/environments/40-dingofs.yaml"}
 	p, _ := testSelection(t, 0, append(args, "--dry-run", "--strict-coverage")...)
 	var layered []string
 	for _, item := range p.Items {
@@ -166,13 +166,13 @@ func TestVisibilityPreviewAndFilters(t *testing.T) {
 func TestSingleSuiteCLISelection(t *testing.T) {
 	const dir = "../../configs/suites/managed/client/"
 	const name = "cross-client-visibility"
-	args := []string{"plan", "--dry-run", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml", "--config", dir + name + ".yaml"}
+	args := []string{"plan", "--dry-run", "--environment", "../../configs/environments/40-dingofs.yaml", "--config", dir + name + ".yaml"}
 	got, _ := testSelection(t, 0, args...)
 	explicit, _ := testSelection(t, 0, append(args, "--suite", name)...)
 	if got.SuiteName != name || got.SuiteDescription == "" || !reflect.DeepEqual(got, explicit) {
 		t.Fatal("implicit and explicit selection differ")
 	}
-	old, _ := testSelection(t, 0, "plan", "--dry-run", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml", "--config", dir+"core-matrix.yaml", "--suite", "core-matrix")
+	old, _ := testSelection(t, 0, "plan", "--dry-run", "--environment", "../../configs/environments/40-dingofs.yaml", "--config", dir+"core-matrix.yaml", "--suite", "core-matrix")
 	if !reflect.DeepEqual(old, explicit) {
 		t.Fatal("legacy entry is not selectable")
 	}

@@ -14,7 +14,7 @@ import (
 )
 
 const matrixRoot = "../../configs/runs/cache/"
-const matrixEnv = "../../configs/environments/40-dingofs-DingoStore.yaml"
+const matrixEnv = "../../configs/environments/40-dingofs.yaml"
 
 func TestMatrixRunCommands(t *testing.T) {
 	locks := filepath.Join(t.TempDir(), "locks")

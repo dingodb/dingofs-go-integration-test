@@ -14,7 +14,6 @@ import (
 	"syscall"
 	"time"
 
-	"dingofs-test/internal/config"
 	"dingofs-test/internal/report"
 	"dingofs-test/internal/runner"
 )
@@ -108,37 +107,30 @@ func (s executionSummary) Dir() string {
 }
 
 func targetID(name string) string {
-	if p, err := publicEnvironment(name); err == nil {
-		if m, err := config.ReadDevModes(p); err == nil && m.ID != "" {
-			return m.ID
-		}
+	if _, info, err := publicInventory(name); err == nil && info.ID != "" {
+		return info.ID
 	}
-	return name
+	return canonicalTargetID(name)
 }
 func knownTargets() map[string]string {
 	targets := map[string]string{}
-	files, _ := filepath.Glob(devEnvironmentDir + "/*.yaml")
-	managed, _ := filepath.Glob(devEnvironmentDir + "/managed/*.yaml")
-	for _, p := range append(files, managed...) {
-		if filepath.Base(p) == config.StorageFilename {
-			continue
-		}
-		name := envStem(p)
-		if targetName.MatchString(name) {
-			targets[targetID(name)] = name
-		}
+	names, _ := publicNames()
+	for _, name := range names {
+		targets[targetID(name)] = name
 	}
 	return targets
 }
 
 // The active marker is locked for the lifetime of the controller. A leftover
 // marker after a crash is never proof that a process is still running.
-func beginExecution(ctx context.Context, id, kind, name, target string, start time.Time, log io.Writer) (context.Context, func(*int)) {
+func beginExecution(ctx context.Context, id, kind, name, target string, start time.Time, log io.Writer, typ, scope string) (context.Context, func(*int)) {
 	if id == "" {
 		id = runner.ID()
 	}
 	x := &executionRecord{executionSummary: freshSummary(id, kind, start)}
 	x.Name = name
+	x.Type, x.Scope = typ, scope
+	x.classify()
 	if targetName.MatchString(target) {
 		x.target(targetID(target))
 	}
@@ -189,6 +181,14 @@ func beginExecution(ctx context.Context, id, kind, name, target string, start ti
 		if x.Name == "" {
 			x.Name = kind
 		}
+		if scope := runCoverageFor(ctx); scope != nil {
+			x.Adaptation = scope
+			x.Name = envStem(scope.Source)
+			for _, g := range scope.Gaps {
+				x.Outside = append(x.Outside, scopeGap{Module: g.Suite, Case: g.Case, Reason: g.Profile + " · " + g.Reason})
+			}
+			fmt.Fprintf(log, "实际执行 %d/%d · 目标覆盖率 %.2f%% · 通过 %d 项 · 环境缺口 %d 项\n", scope.Executed, scope.Target, scope.Ratio(), scope.Passed, len(scope.Gaps))
+		}
 		x.conclude(*code)
 		if err := publishExecution(x); err != nil {
 			fmt.Fprintln(log, "执行报告生成失败，原始批次结果保留", err)
@@ -222,9 +222,15 @@ func activeExecutions() ([]executionSummary, error) {
 		}
 		err = syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB)
 		f.Close()
+		if s.Type == "" || s.Scope == "" {
+			old := executionRecord{executionSummary: s}
+			old.classify()
+			s = old.executionSummary
+		}
 		s.State = "UNFINISHED"
 		if errors.Is(err, syscall.EWOULDBLOCK) {
 			s.State = "RUNNING"
+			s.Progress = liveProgress(s)
 		}
 		s.Verdict = s.State
 		rows = append(rows, s)
@@ -244,6 +250,13 @@ func executionList() ([]executionSummary, error) {
 		}
 		if !clientRunID.MatchString(s.ID) || s.Page != filepath.Join(filepath.Dir(p), "report.html") {
 			return nil, fmt.Errorf("执行索引无效 %s", p)
+		}
+		if s.Type == "" || s.Scope == "" {
+			x, err := loadExecution(s)
+			if err != nil {
+				return nil, err
+			}
+			s = x.executionSummary
 		}
 		rows = append(rows, s)
 	}
@@ -281,6 +294,7 @@ func (x *executionRecord) write() error {
 	if !clientRunID.MatchString(x.ID) {
 		return fmt.Errorf("无效执行编号")
 	}
+	x.classify()
 	dir := x.Dir()
 	if err := privateTree(dir); err != nil {
 		return err
@@ -335,6 +349,9 @@ func writeExecutionIndex() error {
 			}
 		}
 	}
+	if err := retireLatestAliases(names, written); err != nil {
+		return err
+	}
 	var buf bytes.Buffer
 	if err = executionTemplate.ExecuteTemplate(&buf, "list", rows); err != nil {
 		return err
@@ -342,14 +359,47 @@ func writeExecutionIndex() error {
 	if err := report.AtomicWrite(executionRoot, "index.html", buf.Bytes()); err != nil {
 		return err
 	}
-	// Keep the existing report center and its historical statistics intact.
-	// A new workspace needs the initial offline entry before its first rebuild.
-	if _, err := os.Lstat("output/index.html"); os.IsNotExist(err) {
-		h, err := report.ScanHistory("output", time.Now())
-		if err != nil {
-			return err
-		}
-		return h.Write("output")
+	h, err := report.ScanHistory("output", time.Now())
+	if err != nil {
+		return err
 	}
-	return nil
+	return h.Write("output")
+}
+
+// Live observations are kept separate from the final verdict and pass count.
+type executionProgress struct {
+	Unit     string   `json:"unit"`
+	Recorded int      `json:"recorded"`
+	Total    int      `json:"total"`
+	Running  []string `json:"running,omitempty"`
+}
+
+func liveProgress(s executionSummary) *executionProgress {
+	if s.Kind == "devtest" {
+		path := filepath.Join(devReportRoot, s.ID, "report.json")
+		var checkpoint struct {
+			ID      string
+			Planned []json.RawMessage
+			Batches []json.RawMessage
+		}
+		if archivedPathAllowed(path) && readRecord(path, &checkpoint) == nil && checkpoint.ID == s.ID && len(checkpoint.Planned) > 0 {
+			return &executionProgress{Unit: "batch", Recorded: len(checkpoint.Batches), Total: len(checkpoint.Planned)}
+		}
+		return nil
+	}
+	path := filepath.Join("output/runs", s.ID, "progress.json")
+	var index clientProgress
+	if !archivedPathAllowed(path) || readRecord(path, &index) != nil || index.Run != s.ID || len(index.Tasks) == 0 {
+		return nil
+	}
+	p := &executionProgress{Unit: "task", Total: len(index.Tasks)}
+	for _, task := range index.Tasks {
+		switch task.State {
+		case "recorded", "skipped":
+			p.Recorded++
+		case "running":
+			p.Running = append(p.Running, strings.TrimSpace(task.Case+" "+task.Profile))
+		}
+	}
+	return p
 }

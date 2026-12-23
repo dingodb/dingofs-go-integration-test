@@ -15,6 +15,7 @@ func main() {
 	preview := flag.String("preview", "", "serve --history DIR on a private IP:port using a new random read-only link")
 	serve := flag.String("serve", "", "serve --history DIR read-only at a loopback address, e.g. 127.0.0.1:8890")
 	lookup := flag.String("lookup", "", "print the report.json path for a unique name, label or RunID prefix under --history DIR")
+	daily := flag.Bool("daily", false, "export daily drafts with --history DIR")
 	history := flag.String("history", "", "index report.json files below a results directory")
 	input := flag.String("input", "", "saved report.json")
 	output := flag.String("output", "", "output file (default stdout)")
@@ -26,6 +27,10 @@ func main() {
 			os.Exit(2)
 		}
 	})
+	if *daily && (*history == "" || *preview != "" || *serve != "" || *lookup != "") {
+		fmt.Fprintln(os.Stderr, "--daily requires --history DIR without lookup or serving")
+		os.Exit(2)
+	}
 	if *preview != "" && (*serve != "" || *lookup != "" || *history == "") {
 		fmt.Fprintln(os.Stderr, "--preview requires --history DIR without --serve or --lookup")
 		os.Exit(2)
@@ -65,7 +70,7 @@ func main() {
 		}
 		h, err := report.ScanHistory(*history, time.Now())
 		if err == nil {
-			err = h.Write(*history)
+			err = h.WriteWithDaily(*history, *daily)
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)

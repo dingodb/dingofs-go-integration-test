@@ -40,7 +40,7 @@ cp -r docs/validation/concurrency "$work/configs/validation/"
 for file in configs/runs/regular.yaml "$work/configs/validation/concurrency/regular-3.yaml"
 do
   "$work/runner" plan --dry-run --strict-coverage --run-file "$file" \
-    --environment configs/environments/40-dingofs-DingoStore.yaml > "$work/$(basename "$file").json"
+    --environment configs/environments/40-dingofs.yaml > "$work/$(basename "$file").json"
 done
 python3 - "$work" <<'PY'
 from collections import Counter

@@ -1,6 +1,6 @@
 # 复用已有挂载，跨主机配置使用独立子目录和指定的目录、文件权限。
 version: 4
-reference_environment: 16-TiKV.yaml
+reference_environment: 16-tikv.yaml
 
 environment_profiles_file: ../../profiles/topologies/existing-mounts.yaml
 

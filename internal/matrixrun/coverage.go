@@ -103,7 +103,7 @@ func (t table) designs(ctx context.Context, root, env string) error {
 		}
 		ref := config.FormalSuiteEnvironment(file)
 		inventory := filepath.Join(root, ref)
-		if ref == "configs/environments/40-dingofs-DingoStore.yaml" {
+		if ref == "configs/environments/40-dingofs.yaml" {
 			inventory = env
 		}
 		list, err := config.ListFile(file)
@@ -184,7 +184,7 @@ func Matrix(ctx context.Context, root, env string, q Query) ([]*Row, error) {
 		return nil, err
 	}
 	if env == "" {
-		env = filepath.Join(root, "configs/environments/40-dingofs-DingoStore.yaml")
+		env = filepath.Join(root, "configs/environments/40-dingofs.yaml")
 	}
 	t := table{}
 	if err := t.designs(ctx, root, env); err != nil {

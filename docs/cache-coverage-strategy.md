@@ -16,10 +16,10 @@ Test Plan 统一用 [Run 文件](../configs/runs/cache/)表达。Go Runner 从�
 
 | 用途 | 现有基线 | 目标内已有 | 单独追加 | 合计执行项 | 预计初始挂载 |
 |---|---|---:|---|---:|---:|
-| PR 快检 | [smoke](../configs/runs/smoke.yaml) | 6 / 8 | [pr.yaml](../configs/runs/cache/pr.yaml) 2 项 | 14 → 16 | 10 → 12 |
-| 日常回归 | [regular](../configs/runs/regular.yaml) | 10 / 46 | [daily.yaml](../configs/runs/cache/daily.yaml) 36 项 | 75 → 111 | 32 → 42 |
-| 全量审计 | [full](../configs/runs/full.yaml) | 46 / 101 | [full.yaml](../configs/runs/cache/full.yaml) 55 项 | 400 → 455 | 282 → 307 |
-| 发布前补测 | [release](../configs/runs/release.yaml) | 46 / 101 | [release.yaml](../configs/runs/cache/release.yaml) 55 项 | 385 → 440 | 266 → 291 |
+| PR 快检 | [smoke](../configs/runs/smoke.yaml) | 6 / 8 | [pr.yaml](../configs/runs/cache/pr.yaml) 2 项 | 16 → 18 | 10 → 12 |
+| 日常回归 | [regular](../configs/runs/regular.yaml) | 10 / 46 | [daily.yaml](../configs/runs/cache/daily.yaml) 36 项 | 81 → 117 | 35 → 45 |
+| 全量审计 | [full](../configs/runs/full.yaml) | 46 / 101 | [full.yaml](../configs/runs/cache/full.yaml) 55 项 | 401 → 456 | 282 → 307 |
+| 发布前补测 | [release](../configs/runs/release.yaml) | 46 / 101 | [release.yaml](../configs/runs/cache/release.yaml) 55 项 | 386 → 441 | 266 → 291 |
 
 四档补测各有一份 Run，复用已有用例和客户端参数。每份只包含对应基线缺少的场景。单独运行 `cache/all` 会执行全部 101 项，分为 7 批双端和 5 批三端，预计初始挂载 29 次。它与基线有意重叠，适合独立验证缓存矩阵。已有 full 与 release 的 24 次额外选择涉及隔离或并发约束，详见[会话评审](suite-responsibilities.md#为什么不合并重复场景)。
 
@@ -96,7 +96,7 @@ PR 新增的两项共用分层缓存配置，分别检查覆盖写和关闭重�
 | 读取是否命中本地或远程，清理后有没有回到远程 | [单端读路径](../configs/suites/cache/read-path.yaml)和[分层回读](../configs/suites/cache/layered.yaml) | 路径计数、填充、清理前后读回，以及用例规定的命中证据 |
 | 读端是否刷新、跨目录或节点是否串数据 | [双端缓存刷新](../configs/suites/cache/invalidation.yaml) | 版本变化、路径隔离、缓存命中及回源情况 |
 | 写回积压或重启后是否重放旧数据 | [writeback.yaml](../configs/suites/recovery/writeback.yaml) 的 `integration` 和 `writeback-limited` | 暂存、重放、重启与读回结果 |
-| 同步后进程中断是否丢数据 | [进程故障计划](../configs/runs/cluster40-process-fault.yaml) | 独立资源、进程控制、重新挂载和持久性证据。未同步观察单列在 [diagnostics](../configs/runs/cluster40-diagnostics.yaml) |
+| 同步后进程中断是否丢数据 | [进程故障计划](../configs/runs/fault/worker-process-fault.yaml) | 独立资源、进程控制、重新挂载和持久性证据。未同步观察单列在 [diagnostics](../configs/runs/fault/diagnostics.yaml) |
 
 基础功能和专项可以复用同一份 Profile。必须观察缓存计数、清理缓存、重启进程时，单独维护对应断言和资源生命周期。四档补测均不主动清缓存、不注入故障。
 
@@ -111,7 +111,7 @@ python3 tools/check_cache_coverage.py
 # 单独预览日常补测。换成 pr.yaml、full.yaml 或 release.yaml 可看其他档。
 ./bin/dingofs-test-runner plan --summary --strict-coverage \
   --run-file configs/runs/cache/daily.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
+  --environment configs/environments/40-dingofs.yaml
 ```
 
 摘要表中的 `B` 表示基线已选，`+` 表示本次补测。`plan`、`validate` 和 `run` 共用 Go 选测逻辑。[核对工具](../tools/check_cache_coverage.py)负责跨档汇总和覆盖表导出。

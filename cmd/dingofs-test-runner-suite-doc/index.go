@@ -35,23 +35,20 @@ func renderIndex(root string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	matrices, err := suiteindex.LoadMatrixRuns(context.Background(), root)
-	if err != nil {
-		return nil, err
-	}
+	matrices := x.CacheMatrices
 	var b bytes.Buffer
 	fmt.Fprint(&b, "# Suite 与 Run 入口索引\n\n")
 	fmt.Fprint(&b, "> 由 `go run ./cmd/dingofs-test-runner-suite-doc` 生成。用 `--check` 检查是否过期。只做离线解析，执行前仍需核实环境、能力和权限。\n\n")
-	fmt.Fprintf(&b, "共 %d 个正式 Suite、%d 份常规 Run，另有 %d 份矩阵 Run。按目标选择见[选择指南](../suite-selection.md)，逐项配置见[覆盖清单](suite-coverage.md)。可用 `suites find --case ID` 查询某个用例进入哪些常规 Run。\n\n", len(x.Suites), len(x.Runs), len(matrices))
+	fmt.Fprintf(&b, "共 %d 个正式 Suite、%d 份常规 Run，%d 份开发自测 Run 和 %d 份缓存矩阵 Run。按目标选择见[选择指南](../suite-selection.md)，逐项配置见[覆盖清单](suite-coverage.md)。可用 `suites find --case ID` 查询某个用例进入哪些常规 Run。\n\n", len(x.Suites), len(x.Runs), len(x.DevRuns), len(matrices))
 	fmt.Fprint(&b, "## Run\n\n")
 	fmt.Fprint(&b, "任务含重复执行、观察和能力缺口。观察项和暂不支持项单独计数。v1、v2 的批次按执行 Group 统计，v3 按编排选择统计，一个选择可含多个 Group。初始挂载为预估的 Managed 挂载次数。客户端数为单个 Group 的最大值，并发时还需按计划核对资源。\n\n")
 	fmt.Fprint(&b, "| Run | 参考环境 | Case / 场景 / 任务 | 批次 / 初始挂载 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 |\n| --- | --- | ---: | ---: | ---: | ---: | --- | --- |\n")
-	for _, r := range x.Runs {
+	for _, r := range append(x.Runs, x.DevRuns...) {
 		fmt.Fprintf(&b, "| [%s](../../%s) v%d | %s | %d / %d / %d | %d / %d | %d / %d | %d | %s | %s |\n", r.Name, r.File, r.Version, paths(r.Environments), r.Cases, r.Scenarios, r.Tasks, r.Batches, r.Mounts, r.Observations, r.Unsupported, r.Clients, codeList(r.Resources), codeList(r.Permissions))
 	}
-	fmt.Fprint(&b, "\n`shared` 表示已有共享缓存，`pool=` 标明需要的隔离池。`local-writer` 需要本机控制写端，`local-disk` 需要节点本地磁盘夹具。通用 `process-fault` 借用本机示例离线解析。40 集群用 `cluster40-process-fault` 路由到本地写端。`same-host` 要求多端同机，`dedicated-fs` 要求专用测试文件系统。详见[资源使用策略](../resource-usage.md)。\n\n")
+	fmt.Fprint(&b, "\n`shared` 表示已有共享缓存，`pool=` 标明需要的隔离池。`local-writer` 需要本机控制写端，`local-disk` 需要节点本地磁盘夹具。通用 `fault/process-fault` 借用本机示例离线解析。40 集群用 `fault/worker-process-fault` 路由到本地写端。`same-host` 要求多端同机，`dedicated-fs` 要求专用测试文件系统。详见[资源使用策略](../resource-usage.md)。\n\n")
 	if len(matrices) > 0 {
-		fmt.Fprint(&b, "## 矩阵 Run\n\n")
+		fmt.Fprint(&b, "## 缓存矩阵 Run\n\n")
 		fmt.Fprint(&b, "v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统计，不计入常规 Run 或发布门槛。详见[缓存补测指南](../../configs/runs/cache/README.md)。\n\n")
 		fmt.Fprint(&b, "| Run | 参考环境 | 基线 | 目标 / 已有 | 本次用例 / 任务 | 批次 / 初始挂载 | 资源与工具 | 执行授权 |\n| --- | --- | --- | ---: | ---: | ---: | --- | --- |\n")
 		for _, r := range matrices {

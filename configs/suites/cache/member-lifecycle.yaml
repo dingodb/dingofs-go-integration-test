@@ -2,7 +2,7 @@
 # 单测成员的加入、退出或权重时使用 member.yaml。
 # 成员中断测试需要 --allow-process-fault。
 version: 4
-reference_environment: 16-TiKV.yaml
+reference_environment: 16-tikv.yaml
 client_placement: same-host
 profile_files:
 - ../../profiles/clients/local.yaml

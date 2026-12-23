@@ -23,6 +23,12 @@ type execution struct {
 	Owner, Scene, Status string
 }
 type response struct {
+	Tasks []struct {
+		State struct {
+			Hits    int `json:"hit_count"`
+			Retries int `json:"retry_count"`
+		}
+	}
 	execution
 	Count      *int `json:"count"`
 	Protocol   int  `json:"protocol_version"`
@@ -33,6 +39,8 @@ type response struct {
 
 type client struct {
 	root, run, id string
+	inventory     string
+	variables     string
 	scenario      Case
 	env           environment
 	invoke        func(context.Context, ...string) ([]byte, error)
@@ -66,13 +74,18 @@ func (c *client) call(ctx context.Context, action string, extra ...string) (resp
 	switch action {
 	case "validate", "dry-run", "precheck", "inject":
 		storage := strings.HasPrefix(c.scenario.Plan, "config/plans/dingofs/s3_")
-		if c.env.identity != "" || network || storage {
+		if c.inventory != "" {
+			cfg.Environment = c.inventory
+		} else if c.env.identity != "" || network || storage {
 			path, err := c.env.identityInventory(c.root, network, storage, c.scenario.ID)
 			if err != nil {
 				return response{}, err
 			}
 			defer os.Remove(path)
 			cfg.Environment = path
+		}
+		if c.variables != "" {
+			args = append(args, "--vars", c.variables)
 		}
 		args = append(args, "--environment-file", cfg.Environment, "--plan-file", c.scenario.Plan)
 		if action == "validate" || action == "dry-run" {

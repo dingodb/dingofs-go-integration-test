@@ -19,6 +19,13 @@ suites:
           - meta.rename_visibility
           - data.fsync_visibility
 
+  smoke-io:
+    description: 改名、同步写、追加和截断后的跨端读取
+    subset: true
+    matrix:
+      - profiles: [dual.no-cache.stage-on]
+        cases: [meta.rename_visibility, data.fsync_visibility, data.append_visibility, data.truncate_visibility]
+
   integration:
     description: 跨客户端文件读写与目录变更可见性
     matrix:

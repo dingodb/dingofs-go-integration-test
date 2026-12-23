@@ -53,7 +53,7 @@ func TestInventoryCommands(t *testing.T) {
 }
 
 func TestInventoryDiffAndPlanExposeChangesWithoutCredentials(t *testing.T) {
-	const input = "../../configs/environments/40-dingofs-DingoStore.yaml"
+	const input = "../../configs/environments/40-dingofs.yaml"
 	dir := t.TempDir()
 	secret := filepath.Join(dir, "controller-credential-reference")
 	if err := os.WriteFile(filepath.Join(dir, "sshpass"), []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
@@ -169,8 +169,8 @@ func TestInventoryRunTemplates(t *testing.T) {
 		expected []string
 	}{
 		{"smoke", []string{"borrowed:", "members: [\"192.0.2.20:50020\"", "node2"}},
-		{"16-tikv-regression", []string{"attached:", "\n    client:", "\n      isolated:", "members: [51381, 51382, 51383]", "joint: [51384]"}},
-		{"cluster40-capacity", []string{"capacity: [51381]", "workers:", "node40"}},
+		{"client/integration", []string{"attached:", "\n    client:", "\n      isolated:", "members: [51381, 51382, 51383]", "joint: [51384]"}},
+		{"cache/capacity", []string{"capacity: [51381]", "workers:", "disk-control"}},
 		{"full", []string{"members: [51381, 51382, 51383]", "joint: [51384]", "capacity: [51385]", "workers:", "borrowed:"}},
 		{"release", []string{"capacity: [51385]", "borrowed:", "workers:"}},
 	} {
@@ -206,7 +206,7 @@ func TestInventoryRunMissingResources(t *testing.T) {
 	runInventoryCLI(t, true, "environment", "init", "--mode", "cache", "--id", "lab", "--output", out)
 	args := []string{"environment", "inspect", "--environment", out, "--run-file", runs + "full.yaml"}
 	summary := runInventoryCLI(t, true, append(args, "--summary")...)
-	for _, msg := range []string{"integration.remote_cache.isolated.ports.capacity", "integration.remote_cache.isolated.ports.joint", "workers.node40", "shared", "动态客户端需要 3 台主机"} {
+	for _, msg := range []string{"integration.remote_cache.isolated.ports.capacity", "integration.remote_cache.isolated.ports.joint", "worker_bindings.client-control", "worker_bindings.disk-control", "shared", "动态客户端需要 3 台主机"} {
 		if !strings.Contains(summary, msg) {
 			t.Error(msg, summary)
 		}
@@ -218,8 +218,8 @@ func TestInventoryRunMissingResources(t *testing.T) {
 	for _, tc := range []struct {
 		run    string
 		expect bool
-	}{{"process-fault", true}, {"cluster40-process-fault", false}} {
-		info := runInventoryCLI(t, true, "environment", "inspect", "--summary", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml", "--run-file", runs+tc.run+".yaml")
+	}{{"fault/process-fault", true}, {"fault/worker-process-fault", false}} {
+		info := runInventoryCLI(t, true, "environment", "inspect", "--summary", "--environment", "../../configs/environments/40-dingofs.yaml", "--run-file", runs+tc.run+".yaml")
 		if strings.Contains(info, "client.crash") != tc.expect {
 			t.Fatal(info)
 		}
@@ -229,13 +229,13 @@ func TestInventoryRunMissingResources(t *testing.T) {
 func TestInventoryRunRejectsConflicts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "not-written.yaml")
 	args := []string{"environment", "init", "--id", "demo", "--run-file", "../../configs/runs/full.yaml", "--output", path}
-	for _, extra := range [][]string{{"--config", "other", "--suite", "smoke"}, {"--cache-host", "other"}, {"--cache-ports", "51381,51382"}, {"--mode", "attached"}} {
+	for _, extra := range [][]string{{"--config", "other", "--suite", "smoke"}, {"--cache-host", "invalid/host"}, {"--cache-ports", "51381,51382"}, {"--mode", "attached"}} {
 		runInventoryCLI(t, false, append(args, extra...)...)
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Fatal("invalid template published")
 		}
 	}
-	runInventoryCLI(t, false, "environment", "inspect", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml", "--config", "missing-suite")
+	runInventoryCLI(t, false, "environment", "inspect", "--environment", "../../configs/environments/40-dingofs.yaml", "--config", "missing-suite")
 }
 
 func copyStorageCatalog(t *testing.T, src, dst string) {
@@ -253,5 +253,24 @@ func copyStorageCatalog(t *testing.T, src, dst string) {
 	}
 	if err := os.WriteFile(filepath.Join(filepath.Dir(dst), "storage.yaml"), data, 0600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestInventoryLogicalWorkerTemplate(t *testing.T) {
+	env := filepath.Join(t.TempDir(), "new.yaml")
+	run := "../../configs/runs/full.yaml"
+	runInventoryCLI(t, true, "environment", "init", "--id", "demo", "--run-file", run, "--output", env, "--cache-host", "newhost")
+	raw, err := os.ReadFile(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range []string{"client-control", "disk-control"} {
+		if !strings.Contains(string(raw), `"`+role+`": "newhost"`) {
+			t.Fatalf("missing %s alias", role)
+		}
+	}
+	summary := runInventoryCLI(t, true, "environment", "inspect", "--environment", env, "--run-file", run, "--summary")
+	if !strings.Contains(summary, "数量与归属检查通过") {
+		t.Fatal(summary)
 	}
 }

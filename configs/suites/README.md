@@ -51,7 +51,7 @@ R=./bin/dingofs-test-runner
 
 通用 Managed 场景按测试目标选取，可配对满足其资源要求的环境。按目标查[选择指南](../../docs/suite-selection.md)，按资源、权限和 Run 查[自动生成的入口索引](../../docs/generated/suite-index.md)。[旧入口迁移](topics.md#旧入口迁移)
 
-开发自测与集成入口共用[已有挂载](filesystem/existing-mounts.yaml)和[同机受控客户端](../runs/dev/)。借用挂载按角色数筛选已有用例，保留自己的权限和目录。正式跨机验收继续使用 `cross-client` 的目录与权限约束。同机套件的 `full` 仅覆盖同机客户端，发布验收仍使用 [正式全量矩阵](../runs/full.yaml)。
+开发自测与集成入口共用[已有挂载](filesystem/existing-mounts.yaml)和[同机受控客户端](../runs/selftest/)。借用挂载按角色数筛选已有用例，保留自己的权限和目录。正式跨机验收继续使用 `cross-client` 的目录与权限约束。同机套件的 `full` 仅覆盖同机客户端，发布验收仍使用 [正式全量矩阵](../runs/full.yaml)。
 
 [逐入口职责表](../../docs/suite-responsibilities.md#逐入口职责)说明已有套件的用途、Run 引用和拆分建议。按场景 ID 对比单套件与发布回归可用 [coverage 命令](../../docs/scenario-analysis.md#核对单套件与回归计划的交集)。
 
@@ -113,7 +113,7 @@ suites:
 go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
 ./bin/dingofs-test-runner plan --summary --strict-coverage \
   --config configs/suites/consistency/visibility.yaml --suite cross-client-visibility \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
+  --environment configs/environments/40-dingofs.yaml
 ./bin/dingofs-test-runner suites find --case data.overwrite_visibility
 python3 tools/check_regression_quality.py
 ```
@@ -177,7 +177,7 @@ suites:
 `suites list --config FILE --describe` 查看环境绑定前的候选。执行以下命令可根据实际环境离线查看适用任务、排除原因以及预计挂载数。
 
 ```bash
-./bin/dingofs-test-runner plan --dry-run --config configs/suites/cache/read-path.yaml --environment configs/environments/40-dingofs-DingoStore.yaml
+./bin/dingofs-test-runner plan --dry-run --config configs/suites/cache/read-path.yaml --environment configs/environments/40-dingofs.yaml
 ```
 
 跨客户端 `smoke` 在 `dual.no-cache.stage-on` 上运行 2 个用例。`integration` 在 4 套配置中运行 26 个实例，分为 4 个批次，预计 8 次初始挂载。普通用例复用同配置会话，需独立客户端生命周期的 Case 在自己的定义中声明 `fresh_client_session: true`。按单个测试点复测时，可使用 `--suite integration --case data.remount_persistence`。
@@ -197,16 +197,16 @@ matrix:
 
 只有上例的两个写回配置都被选中并通过，才能满足这项目标。声明重复或不存在的配置会在加载时报错。严格模式拒绝按用例、标签、Profile 和失败报告缩小选择。单项调试仍可用普通 `--case`。
 
-## 16-TiKV 专用入口
+## 16-tikv 专用入口
 
 各 Suite 的用例实例数见[生成的覆盖清单](../../docs/generated/suite-coverage.md)。
 
 | 模式 | Suite 文件 | 环境文件 | 在 `--suite integration` 中筛选 |
 | --- | --- | --- | --- |
-| Attached | [filesystem/existing-mounts.yaml](filesystem/existing-mounts.yaml) | [16-TiKV.yaml](../environments/16-TiKV.yaml) | `--environment-profile single-client` 选 6 项，`--environment-profile cross-client` 选 52 项 |
-| Managed | [16-tikv-regression.yaml](../runs/16-tikv-regression.yaml) | [16-TiKV.yaml](../environments/16-TiKV.yaml) | `--environment-profile three-clients` 选三端验证，`--environment-profile cache-members` 选缓存成员操作 |
+| Attached | [filesystem/existing-mounts.yaml](filesystem/existing-mounts.yaml) | [16-tikv.yaml](../environments/16-tikv.yaml) | `--environment-profile single-client` 选 6 项，`--environment-profile cross-client` 选 52 项 |
+| Managed | [client/integration.yaml](../runs/client/integration.yaml) | [16-tikv.yaml](../environments/16-tikv.yaml) | `--environment-profile three-clients` 选三端验证，`--environment-profile cache-members` 选缓存成员操作 |
 
-两种模式都保留 `smoke` 和 `integration`。直接运行用 `--config` 和 `--environment` 指定同一行的两个文件。连跑两种模式时使用 [16-TiKV 回归清单](../runs/16-tikv-regression.yaml)。筛选后的计划只代表所选范围。
+两种模式都保留 `smoke` 和 `integration`。直接运行用 `--config` 和 `--environment` 指定同一行的两个文件。连跑两种模式时使用 [16-tikv 回归清单](../runs/client/integration.yaml)。筛选后的计划只代表所选范围。
 
 ### 16 集群的归类规则
 
@@ -247,11 +247,11 @@ matrix:
 | 剩余空间阈值 10% | `privileged-integration` | `threshold-10pct` |
 | 剩余空间阈值 5% | `privileged-integration` | `threshold-5pct` |
 
-每条用例独立申请和回收一个缓存成员。只有两项水位测试需要节点本地磁盘夹具，实际执行时传入 `--allow-disk-fixture`。40 集群使用 [40 容量清单](../runs/cluster40-capacity.yaml) 和 `--environment configs/environments/40-dingofs-DingoStore.yaml`，由 `local-disk` 路由交给缓存节点执行。
+每条用例独立申请和回收一个缓存成员。只有两项水位测试需要节点本地磁盘夹具，实际执行时传入 `--allow-disk-fixture`。40 集群使用 [40 容量清单](../runs/cache/capacity.yaml) 和 `--environment configs/environments/40-dingofs.yaml`，由 `local-disk` 路由交给缓存节点执行。
 
 `filesystem/file.yaml --suite integration` 覆盖 inode、基本 I/O、目录清单、链接和 xattr。[管理目录](management/) 按子目录、配额、目录统计、预热和回收站分文件，目录统计选择 `dirstat.yaml` 的 `accounting`。控制类用例在测试专用文件系统中执行，需要显式传入 `--allow-filesystem-control`。当前 `dingo quota` 只接受整数 GiB，容量边界用例需要 4–8 KiB。`integration` 的严格离线计划会报告该限制，目录统计可单独使用 `accounting`。
 
-[consistency/namespace.yaml](consistency/namespace.yaml) 的 `integration` 测双端基础可见性，[multi-reader](consistency/multi-reader.yaml) 对比两个读端，[cache-smoke](consistency/visibility.yaml) 在四种缓存组合上运行 12 个任务。`cache-consistency` 包含 37 个任务。加上 [recovery/writeback.yaml](recovery/writeback.yaml) 的 `integration` 即为[缓存一致性完整清单](../runs/cache-consistency.yaml)的 40 个任务。日常运行范围见 [regular.yaml](../runs/regular.yaml)。
+[consistency/namespace.yaml](consistency/namespace.yaml) 的 `integration` 测双端基础可见性，[multi-reader](consistency/multi-reader.yaml) 对比两个读端，[cache-smoke](consistency/visibility.yaml) 在四种缓存组合上运行 12 个任务。`cache-consistency` 包含 37 个任务。加上 [recovery/writeback.yaml](recovery/writeback.yaml) 的 `integration` 即为[缓存一致性完整清单](../runs/cache/consistency.yaml)的 40 个任务。日常运行范围见 [regular.yaml](../runs/regular.yaml)。
 
 同名 Case 在不同 Profile、客户端拓扑或一致性契约下属于不同覆盖，不能仅按 Case ID 去重。历史覆盖测试逐组核对迁移后的有效配置。
 
@@ -262,9 +262,9 @@ matrix:
 目录用于分类；常规 Managed Profile 继承环境的 `environment.mode: managed`，无需逐个声明。已有 Attached 套件和混合模式 Profile 仍可显式设置 `mode`，其优先级高于环境默认。Managed 套件应配对 Managed 环境，目录名本身不强制模式。使用 `--config` 直接校验、预检或执行正式 Suite 时，须传入 `--environment`。环境需提供所选配置要求的客户端及缓存组绑定。
 
 ```bash
-./bin/dingofs-test-runner validate --config configs/suites/consistency/namespace.yaml --environment configs/environments/40-dingofs-DingoStore.yaml
-./bin/dingofs-test-runner plan --config configs/suites/consistency/namespace.yaml --environment configs/environments/40-dingofs-DingoStore.yaml --suite smoke
-./bin/dingofs-test-runner validate --config configs/suites/filesystem/existing-mounts.yaml --environment configs/environments/16-TiKV.yaml
+./bin/dingofs-test-runner validate --config configs/suites/consistency/namespace.yaml --environment configs/environments/40-dingofs.yaml
+./bin/dingofs-test-runner plan --config configs/suites/consistency/namespace.yaml --environment configs/environments/40-dingofs.yaml --suite smoke
+./bin/dingofs-test-runner validate --config configs/suites/filesystem/existing-mounts.yaml --environment configs/environments/16-tikv.yaml
 ```
 
 `--environment` 的相对路径基于命令执行目录；`profile_files` 的相对路径基于 Suite 文件所在目录。覆盖清单生成器使用仓库内代表环境离线展开配置，仅用于文档，不提供执行时的默认环境。历史验收记录和输入快照保留原路径。
@@ -288,7 +288,7 @@ go run ./cmd/dingofs-test-runner-acceptance-ledger \
 
 账本从注册目录排除带 `diagnostic` 标签的用例。复用证据要求用例 ID、定义版本一致且报告携带原始定义摘要。有契约摘要时按执行契约匹配。迁移前缺少契约摘要的旧报告，仅当旧 YAML 摘要和当前执行契约分别匹配冻结的 130 条记录中同一用例的两个摘要时可复用。行为修订号、参数、必需检查或执行要求改变后应重跑。此前已启用契约的 `io.random_sequential_pattern_matrix` 仍须提供契约摘要。
 
-同一集群共用一份[环境清单](../environments/README.md)。管理类 Suite 声明同机要求。需要本地进程的诊断使用[节点诊断清单](../runs/cluster40-diagnostics.yaml)。管理操作每次显式授权。CI 使用运行时生成的环境。
+同一集群共用一份[环境清单](../environments/README.md)。管理类 Suite 声明同机要求。需要本地进程的诊断使用[节点诊断清单](../runs/fault/diagnostics.yaml)。管理操作每次显式授权。CI 使用运行时生成的环境。
 
 
 

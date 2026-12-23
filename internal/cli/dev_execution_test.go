@@ -27,7 +27,7 @@ func TestDevBlockedReport(t *testing.T) {
 	if code != 2 {
 		t.Fatal(log.String())
 	}
-	files, _ := filepath.Glob("results/devtest/*/report.html")
+	files, _ := filepath.Glob("output/devtest/*/report.html")
 	if len(files) != 1 {
 		t.Fatal(files, log.String())
 	}
@@ -146,7 +146,7 @@ func TestDevCheckpointSurvivesKilledProcess(t *testing.T) {
 	if out, err := child.CombinedOutput(); err == nil || child.ProcessState == nil || child.ProcessState.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
 		t.Fatalf("%v %s", err, out)
 	}
-	files, _ := filepath.Glob("results/devtest/*/report.json")
+	files, _ := filepath.Glob("output/devtest/*/report.json")
 	if len(files) != 1 {
 		t.Fatal(files)
 	}

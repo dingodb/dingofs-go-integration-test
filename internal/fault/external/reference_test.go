@@ -15,7 +15,7 @@ import (
 
 func TestFaultExtendedSuite(t *testing.T) {
 	_, all, err := (Selection{Suite: suiteDir + "all.yaml"}).Select()
-	if err != nil || len(all) != 96 {
+	if err != nil || len(all) != 109 {
 		t.Fatal(len(all), err)
 	}
 	native := Cases()
@@ -29,6 +29,9 @@ func TestFaultExtendedSuite(t *testing.T) {
 			if c.ID != native[i].ID || c.Reference != nil {
 				t.Fatal(c.ID)
 			}
+			continue
+		}
+		if c.integrity() && c.HighRisk && c.Reference == nil {
 			continue
 		}
 		if !c.HighRisk || c.Reference == nil {
@@ -46,7 +49,7 @@ func TestFaultExtendedSuite(t *testing.T) {
 			t.Fatalf("allowed blocked %s", c.ID)
 		}
 	}
-	if external != 65 || disabled != 3 {
+	if external != 78 || disabled != 3 {
 		t.Fatal(external, disabled)
 	}
 }
@@ -295,18 +298,18 @@ func TestFaultStorageProfiles(t *testing.T) {
 	for _, item := range AllCases() {
 		p := Plan{Case: item, env: e}
 		profile, ok := p.storage()
-		if !ok || item.Reference.Mode == "validation" {
+		if !ok || item.Reference != nil && item.Reference.Mode == "validation" {
 			continue
 		}
 		allowed++
 		if profile.ID == 0 || profile.Name == e.Filesystem || !strings.HasPrefix(profile.Name, "dingofs-minio-79-") {
 			t.Fatal(item.ID)
 		}
-		if item.Reference.FilesystemProfile == "s3_fault" && (profile.Endpoint != "http://10.225.10.248:18084" || profile.Bucket != "dingofs") {
+		if (item.s3Integrity() || item.Reference.FilesystemProfile == "s3_fault") && (profile.Endpoint != "http://10.225.10.248:18084" || profile.Bucket != "dingofs") {
 			t.Fatal("unexpected S3 proxy")
 		}
 	}
-	if allowed != 20 {
+	if allowed != 32 {
 		t.Fatal(allowed)
 	}
 	e.Minio.S3.Endpoint = "http://s3.aurora.zetyun.cn:18082"

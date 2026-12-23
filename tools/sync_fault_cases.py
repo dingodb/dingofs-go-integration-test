@@ -66,12 +66,17 @@ def main():
     base = args.legacy.resolve() / "testcases/fault_test_cases"
     refs = {r["Case"]: r["Plan及Scene"] for r in inventory(args.legacy, args.chaos_tool)}
     native = yaml.safe_load((SUITES / "native.yaml").read_text())["cases"]
-    files, levels = {}, {}
+    integrity = yaml.safe_load((SUITES / "data-integrity.yaml").read_text())["cases"]
+    files = {}
+    levels = {cid: yaml.safe_load((DEFINITIONS / (cid.lower()+".yaml")).read_text())["run_level"]
+              for cid in integrity}
     for path in sorted(base.rglob("*.yaml")):
         if path.parent == base / "common":
             continue
         data = yaml.safe_load(path.read_text())
         cid = data["case_id"]
+        if cid in integrity:
+            continue
         if cid in levels:
             raise ValueError(cid)
         if cid in native:
@@ -103,7 +108,7 @@ def main():
             raise SystemExit(f"fault catalog drift: {dest}")
     if len(list(DEFINITIONS.glob("*.yaml"))) != len(ids):
         raise ValueError("unexpected fault definition count")
-    print(f"{len(ids)} cases, {len(refs)} external, {len(native)} native")
+    print(f"{len(ids)} cases, {len(refs)} external, {len(native)+len(integrity)} native")
 
 
 if __name__ == "__main__":

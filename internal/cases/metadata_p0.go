@@ -193,6 +193,17 @@ type identityClient interface {
 	ProcessIdentity() executor.ProcessIdentity
 }
 
+// A mount can map the same account to different numeric IDs. Only classify
+// a confirmed collision on the same object as an unmet test prerequisite.
+// Unexpected ownership changes between distinct users remain test failures.
+func mappedPermissionOwner(writer, reader executor.ProcessIdentity, local, peer executor.FileMetadata) error {
+	if writer.User != "" && writer.User == reader.User &&
+		local.Inode != 0 && local.Inode == peer.Inode && int(local.UID) == writer.UID && int(peer.UID) == reader.UID {
+		return &InconclusiveError{Reason: fmt.Sprintf("permission prerequisite: reader is the mapped owner (writer uid=%d, reader uid=%d, inode=%d, owner on reader=%d:%d). Use a different non-root account outside the owning group", writer.UID, reader.UID, peer.Inode, peer.UID, peer.GID)}
+	}
+	return nil
+}
+
 func accessRevocation(_ context.Context, c *CaseContext, begin workflowBegin) error {
 	w, ok := c.Client.(interface {
 		identityClient
@@ -244,6 +255,11 @@ func accessRevocation(_ context.Context, c *CaseContext, begin workflowBegin) er
 		// UID mapping is per mount. Different local UIDs can still refer to
 		// the same account. Enforce the "other" class in the reader's view.
 		if stage.key == "granted" {
+			if current.Mode == uint32(stage.mode) && current.Size == m.Size {
+				if err := mappedPermissionOwner(a, b, m, current); err != nil {
+					return err
+				}
+			}
 			readerOwner = current
 			distinct = distinct && int(current.UID) != b.UID && int(current.GID) != b.GID && !slices.Contains(b.Groups, int(current.GID))
 			if err = c.Checks.Bool("users", true, distinct); err != nil {

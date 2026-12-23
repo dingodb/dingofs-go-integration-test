@@ -502,13 +502,6 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 	if err = report.WriteJSON(output, r); err != nil {
 		return fatal(err)
 	}
-	// Explicit custom output paths may belong to another application's workspace.
-	// Only the default layout owns the sibling by-name directory.
-	if common, e := filepath.Abs(config.DefaultOutputDir); e == nil && common == base {
-		if e = r.WriteAlias(filepath.Dir(base), output); e != nil && o.LockNotify != nil {
-			o.LockNotify(fmt.Sprintf("warning: cannot index run by name: %v", e))
-		}
-	}
 	if o.OnRunNamed != nil {
 		o.OnRunNamed(r.RunName, r.ExecutionID)
 	}

@@ -37,7 +37,10 @@ func regressionCommand(ctx context.Context, command string, f *flag.FlagSet, o r
 		case summary:
 			err = p.Summary(out)
 		default:
-			err = json.NewEncoder(out).Encode(p)
+			err = json.NewEncoder(out).Encode(struct {
+				regression.Plan
+				Adaptation *runCoverage `json:"adaptation,omitempty"`
+			}{p, runCoverageFor(ctx)})
 		}
 	}
 	if err != nil {
@@ -50,14 +53,22 @@ func regressionCommand(ctx context.Context, command string, f *flag.FlagSet, o r
 func executeRegression(ctx context.Context, q regression.Request, out, log io.Writer) int {
 	var finish func(*int)
 	q.OnControllerStart = func(id string, start time.Time) {
-		ctx, finish = beginExecution(ctx, id, "regression", envStem(q.Options.RunFile), envStem(q.Options.EnvironmentPath), start, log)
+		ctx, finish = beginExecution(ctx, id, "regression", envStem(q.Options.RunFile), envStem(q.Options.EnvironmentPath), start, log, "regression", "run")
 	}
 	q.OnControllerResult = func(s regression.Summary, p regression.Plan, a []regression.Attempt, dir string) {
 		recording(ctx).regressionSummary(s, p, a, dir)
+		if scope := runCoverageFor(ctx); scope != nil {
+			scope.Executed = s.ExecutedTasks
+			for _, t := range s.Tasks {
+				if t.Executed && t.Verdict == "PASS" {
+					scope.Passed++
+				}
+			}
+		}
 	}
 	code, err := regression.Execute(ctx, q, out, log)
 	if finish == nil && q.Resume == "" {
-		ctx, finish = beginExecution(ctx, "", "regression", envStem(q.Options.RunFile), envStem(q.Options.EnvironmentPath), time.Now().UTC(), log)
+		ctx, finish = beginExecution(ctx, "", "regression", envStem(q.Options.RunFile), envStem(q.Options.EnvironmentPath), time.Now().UTC(), log, "regression", "run")
 	}
 	if finish != nil {
 		if err != nil {

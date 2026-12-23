@@ -83,9 +83,9 @@ func TestDevEnvironmentAccessPlans(t *testing.T) {
 	attachedWorkspace(t)
 	for _, q := range []struct{ args, want string }{
 		{"devtest plan --mount /m --smoke --summary", "共享使用"},
-		{"devtest plan --attached --environment configs/environments/16-TiKV.yaml --smoke --summary", "共享使用"},
-		{"devtest plan --attached --environment configs/environments/16-TiKV.yaml --case data.append_visibility --summary", "独占使用"},
-		{"plan --dry-run --run-file configs/runs/16-tikv-regression.yaml --summary", "独占使用"},
+		{"devtest plan --attached --environment configs/environments/16-tikv.yaml --smoke --summary", "共享使用"},
+		{"devtest plan --attached --environment configs/environments/16-tikv.yaml --case data.append_visibility --summary", "独占使用"},
+		{"plan --dry-run --run-file configs/runs/client/integration.yaml --summary", "独占使用"},
 	} {
 		var buf bytes.Buffer
 		if code := Main(t.Context(), strings.Fields(q.args), &buf, &buf); code != 0 || !strings.Contains(buf.String(), q.want) {

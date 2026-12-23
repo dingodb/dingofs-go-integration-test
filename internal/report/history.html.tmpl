@@ -21,7 +21,7 @@ html:not(.portal-loading) #portal-status,.portal-loading #original,.portal-loadi
 <div id="portal-status" role="status">正在加载报告中心…</div>
 {{if .ExecutionIndex}}<a id="execution-list" href="executions/index.html">按执行查看 · 最近任务和测试现场</a>{{end}}<div id="portal"></div><main id="original">
 <header><div><small>DingoFS　/　测试质量</small><h1>回归历史</h1></div>
-<div class="bar"><small>{{when .GeneratedAt}} UTC</small><a href="daily/daily.md">当日日报</a><a href="history.json">统计数据</a></div></header>
+<div class="bar"><small>{{when .GeneratedAt}} UTC</small>{{if .DailyLink}}<a href="daily/daily.md">当日日报</a>{{end}}<a href="history.json">统计数据</a></div></header>
 {{if .Archives}}<details><summary>历史归档 · {{len .Archives}} 批，未计入当前统计</summary>
 {{range .Archives}}<div class="row"><a href="./.archive/{{.}}/index.html">{{.}}</a></div>{{end}}</details>{{end}}
 <div class="grid">

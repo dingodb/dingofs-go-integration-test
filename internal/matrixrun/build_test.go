@@ -98,7 +98,7 @@ func TestMatrixRunPreAcquire(t *testing.T) {
 	ctx := context.Background()
 	stop := errors.New("stop before lease")
 	o := runner.Options{RunFile: filepath.Join(root, "runs/cache/pr.yaml"),
-		EnvironmentPath: filepath.Join(root, "environments/40-dingofs-DingoStore.yaml"),
+		EnvironmentPath: filepath.Join(root, "environments/40-dingofs.yaml"),
 		BeforeAcquire:   func(string, string) error { return stop }}
 	coverage, err := Resolve(ctx, &o)
 	if err != nil {

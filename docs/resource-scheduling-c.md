@@ -37,7 +37,7 @@
 
 ```bash
 runner=bin/dingofs-test-runner
-envfile=configs/environments/40-dingofs-DingoStore.yaml
+envfile=configs/environments/40-dingofs.yaml
 "$runner" plan --dry-run --run-file internal/runner/testdata/scheduling/baseline.yaml --environment "$envfile" > baseline.json
 "$runner" plan --dry-run --summary --run-file internal/runner/testdata/scheduling/global.yaml --environment "$envfile"
 go test ./internal/runner -run 'TestReviewed|TestDedicated'

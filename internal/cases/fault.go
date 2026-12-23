@@ -27,6 +27,31 @@ var faultPlans = map[string]struct {
 	MetadataFaultPlan: {"high", regexp.MustCompile(`^metadata_host40_single_(mds|coordinator|store)_sigkill$`)},
 }
 
+const IntegrityS3Plan = "config/plans/dingofs/s3_proxy_fault.yaml"
+const IntegrityRollingPlan = "config/plans/dingofs/metadata_rolling_restart.yaml"
+
+var integrityScenes = map[string]string{
+	"TC-FAULT-EXTERNAL-CHAOS-020": "s3_get_stall",
+	"TC-FAULT-EXTERNAL-CHAOS-024": "s3_get_internal_error",
+	"TC-FAULT-EXTERNAL-CHAOS-025": "s3_get_service_unavailable",
+	"TC-FAULT-EXTERNAL-CHAOS-037": "s3_put_success_response_drop_once",
+	"TC-FAULT-EXTERNAL-CHAOS-026": "s3_put_internal_error_after_first",
+	"TC-FAULT-EXTERNAL-CHAOS-028": "s3_put_internal_error",
+	"TC-FAULT-INTEGRITY-001":      "s3_get_delay_response_once",
+	"TC-FAULT-INTEGRITY-002":      "s3_get_delay_response_twice",
+	"TC-FAULT-INTEGRITY-003":      "s3_get_short_one",
+	"TC-FAULT-INTEGRITY-004":      "s3_get_short_half",
+	"TC-FAULT-INTEGRITY-005":      "s3_get_corrupt_first",
+	"TC-FAULT-INTEGRITY-006":      "s3_get_corrupt_last",
+	"TC-FAULT-INTEGRITY-007":      "s3_get_corrupt_random",
+	"TC-FAULT-INTEGRITY-008":      "s3_get_corrupt_full",
+	"TC-FAULT-INTEGRITY-009":      "s3_get_corrupt_middle",
+	"TC-FAULT-INTEGRITY-010":      "s3_put_drop_stage",
+	"TC-FAULT-INTEGRITY-011":      "s3_put_drop_repeat",
+	"TC-FAULT-INTEGRITY-012":      "s3_put_drop_distinct",
+	"TC-FAULT-INTEGRITY-013":      "metadata_rolling_mds_restart",
+}
+
 var faultWorkflow = caseWorkflow{steps: []workflowStep{
 	{"校验故障前基线", []string{"baseline"}},
 	{"注入外部故障", []string{"injected"}},
@@ -83,7 +108,15 @@ func validateFault(d CaseDefinition) error {
 	}
 	p := d.Parameters
 	rule, ok := faultPlans[p["plan_file"]]
-	if !ok || !rule.scenes.MatchString(p["scene_name"]) || rule.risk != p["risk_level"] || p["environment_contract"] != "dingostore_external_chaos_v1" {
+	valid := ok && rule.scenes.MatchString(p["scene_name"]) && rule.risk == p["risk_level"]
+	if scene, managed := integrityScenes[d.ID]; managed {
+		plan := IntegrityS3Plan
+		if scene == "metadata_rolling_mds_restart" {
+			plan = IntegrityRollingPlan
+		}
+		valid = p["plan_file"] == plan && p["scene_name"] == scene && p["risk_level"] == "high"
+	}
+	if !valid || p["environment_contract"] != "dingostore_external_chaos_v1" {
 		return fmt.Errorf("%s: unsupported external fault plan, scene, risk or environment contract", d.ID)
 	}
 	if err := faultWorkflow.validate(d); err != nil {

@@ -17,6 +17,50 @@ def ledger_row(path="output/runs/old/report.json", status="PASS"):
 
 
 class ArchiveTests(unittest.TestCase):
+    @patch.object(ar, "rebuild", return_value=[])
+    @patch.object(ar, "ledger", side_effect=lambda: ledger_row())
+    def test_controller_archived_as_one_unit(self, ledger, rebuild):
+        eid = "a" * 32
+        runs = [self.run_dir(), self.run_dir()]
+        for batch, path in enumerate(runs, 1):
+            for name in ("manifest.json", "summary.json", "report.json"):
+                data = ar.load(path / name)
+                (path / name).unlink()
+                ar.save(path / name, dict(data, execution_id=eid, batch=batch, batch_count=2))
+        folder = self.root / "executions/2026-01-01" / ("dev-" + eid)
+        checkpoint = self.root / "devtest" / eid
+        folder.mkdir(parents=True)
+        checkpoint.mkdir(parents=True)
+        end = (NOW - dt.timedelta(days=20)).isoformat()
+        row = dict(kind="devtest", execution_id=eid, run_ids=[p.name for p in runs],
+                   planned_batches=2, exit_code=0, verdict="PASS", execution_state="COMPLETED",
+                   resource_state="RELEASED", finished_at=end,
+                   report=str(folder.relative_to(self.root.parent) / "report.html"))
+        ar.save(folder / "summary.json", row)
+        ar.save(folder / "execution.json", dict(row, source=f"output/devtest/{eid}/report.html"))
+        ar.save(checkpoint / "report.json", dict(ID=eid, State="PASS", Finished=end))
+        paths = [str(p.relative_to(self.root)) for p in runs + [folder, checkpoint]]
+        self.assertCountEqual(ar.execute(self.root, NOW)["paths"], paths)
+        manifest = runs[1] / "manifest.json"
+        before = ar.load(manifest)
+        manifest.unlink()
+        ar.save(manifest, dict(before, keep_report=True))
+        self.assertEqual(ar.execute(self.root, NOW)["paths"], [])
+        manifest.unlink()
+        ar.save(manifest, before)
+        latest = self.root / "latest"
+        latest.mkdir()
+        shortcut = latest / "test.html"
+        shortcut.write_text(f'<a id="next" href="./../{folder.relative_to(self.root)}/report.html">'
+                            'location.replace(document.getElementById("next").href)')
+        archive = Path(ar.execute(self.root, NOW, apply=True)["archive"])
+        self.assertFalse(shortcut.exists())
+        restore = self.root.parent / "restore"
+        ar.verify(archive, restore)
+        for p in paths:
+            self.assertFalse((self.root / p).exists())
+            self.assertTrue((restore / p).is_dir())
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -132,7 +176,7 @@ class ArchiveTests(unittest.TestCase):
             ar.execute(self.root, NOW)
 
     @patch.object(ar, "rebuild", return_value=[])
-    def test_verify_restore_aliases_and_corruption(self, rebuild):
+    def test_restore_preserves_legacy_links_and_detects_corruption(self, rebuild):
         path = self.run_dir()
         relative = path.relative_to(self.root)
         alias = self.root / "by-name/dev/day/run"
@@ -149,7 +193,7 @@ class ArchiveTests(unittest.TestCase):
             batch = Path(ar.execute(self.root, NOW, apply=True)["archive"])
         rebuild.assert_called_once()
         self.assertFalse(path.exists())
-        self.assertFalse(alias.is_symlink())
+        self.assertTrue(alias.is_symlink())
         self.assertTrue(other.is_symlink())
         evidence = batch / "evidence" / relative
         self.assertTrue((evidence / "report.json").exists())

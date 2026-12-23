@@ -8,7 +8,7 @@ import (
 )
 
 func TestRunFileCLIValidationAndConflicts(t *testing.T) {
-	base := []string{"validate", "--run-file", "../../configs/runs/regular.yaml", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml"}
+	base := []string{"validate", "--run-file", "../../configs/runs/regular.yaml", "--environment", "../../configs/environments/40-dingofs.yaml"}
 	var output bytes.Buffer
 	if code := Main(context.Background(), base, &output, &output); code != 0 || !strings.Contains(output.String(), "VALID") {
 		t.Fatalf("code=%d %s", code, &output)
@@ -27,7 +27,7 @@ func TestRunFileCLIValidationAndConflicts(t *testing.T) {
 
 func TestCluster16RunFileUsesPerSelectionEnvironment(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := Main(context.Background(), []string{"validate", "--run-file", "../../configs/runs/16-tikv-regression.yaml"}, &stdout, &stderr)
+	code := Main(context.Background(), []string{"validate", "--run-file", "../../configs/runs/client/integration.yaml"}, &stdout, &stderr)
 	if code != 0 || !strings.Contains(stdout.String(), "4 batches, 90 unique cases") {
 		t.Fatalf("code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}

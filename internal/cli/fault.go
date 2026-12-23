@@ -34,6 +34,9 @@ func faultMain(ctx context.Context, args []string, out, log io.Writer) int {
 	var path, root, output, run string
 	var allow, high bool
 	if op != "list" {
+		if op != "status" && op != "baseline" {
+			f.BoolVar(&sel.WorkflowGo, "workflow-go", false, "use embedded Go workflows for historical cases")
+		}
 		f.StringVar(&path, "environment", "", "dedicated env79 fault inventory")
 		f.StringVar(&root, "chaos-tool-path", os.Getenv("DINGOFS_CHAOS_TOOL_PATH"), "external dingofs-chaos-tool checkout")
 	}
@@ -96,33 +99,39 @@ func faultMain(ctx context.Context, args []string, out, log io.Writer) int {
 			}
 		}
 	}
+	if op == "plan" {
+		return faultResult(out, log, plans, nil)
+	}
 	var data any
-	switch op {
-	case "plan":
-		data = plans
-	case "precheck":
-		data, err = external.Precheck(ctx, plans)
-	case "recover":
-		err = plans[0].Recover(ctx, run, allow, high)
-		if err == nil {
-			fmt.Fprintln(out, "recovered", run)
-		}
-	case "run", "baseline":
-		var dir string
-		if op == "baseline" {
-			dir, err = plans[0].Baseline(ctx, output)
-		} else {
-			dir, err = external.Run(ctx, plans, output, allow, high)
-		}
-		if dir != "" {
-			for _, name := range []string{"fault.json", "report.html"} {
-				file := filepath.Join(dir, name)
-				if _, e := os.Stat(file); e == nil {
-					fmt.Fprintln(out, file)
+	status := func(ctx context.Context) (external.State, error) { return external.Status(ctx, path, root) }
+	err = withFaultSite(ctx, faultSiteSpec(), op, run, status, func(ctx context.Context) error {
+		var err error
+		switch op {
+		case "precheck":
+			data, err = external.Precheck(ctx, plans)
+		case "recover":
+			err = plans[0].Recover(ctx, run, allow, high)
+			if err == nil {
+				fmt.Fprintln(out, "recovered", run)
+			}
+		case "run", "baseline":
+			var dir string
+			if op == "baseline" {
+				dir, err = plans[0].Baseline(ctx, output)
+			} else {
+				dir, err = external.Run(ctx, plans, output, allow, high)
+			}
+			if dir != "" {
+				for _, name := range []string{"fault.json", "report.html"} {
+					file := filepath.Join(dir, name)
+					if _, e := os.Stat(file); e == nil {
+						fmt.Fprintln(out, file)
+					}
 				}
 			}
 		}
-	}
+		return err
+	})
 	return faultResult(out, log, data, err)
 }
 

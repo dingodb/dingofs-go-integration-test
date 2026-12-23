@@ -20,8 +20,8 @@ import (
 // concatenation of controller snapshots, decides which phase owns each item.
 func importFull(dir string) error {
 	dir = filepath.Clean(dir)
-	if !strings.HasPrefix(dir, "results/") || !archivedPathAllowed(dir) || !targetName.MatchString(filepath.Base(dir)) {
-		return fmt.Errorf("请指定 results 下的全量回归目录")
+	if (!strings.HasPrefix(dir, "results/") && !strings.HasPrefix(dir, "output/full-matrix/")) || !archivedPathAllowed(dir) || !targetName.MatchString(filepath.Base(dir)) {
+		return fmt.Errorf("请指定 output/full-matrix 或历史 results 下的全量回归目录")
 	}
 	var plan regression.Plan
 	if err := readRecord(filepath.Join(dir, "all.json"), &plan); err != nil {
@@ -79,9 +79,21 @@ func importFull(dir string) error {
 		matrix.ScopeVerified, matrix.ArchivedScope = true, true
 	}
 	for i, b := range plan.Batches {
+		// Match the producer's path relative to configs, including suite subdirectories.
+		source := b.Config
+		if matrix.ArchivedScope && rows[1][1] == filepath.Base(plan.Batches[0].Config) {
+			// Historical ledgers from before the suite split used basenames.
+			source = filepath.Base(source)
+		} else if filepath.IsAbs(source) {
+			var err error
+			source, err = filepath.Rel(filepath.Dir(filepath.Dir(plan.RunFile)), source)
+			if err != nil || !filepath.IsLocal(source) {
+				return fmt.Errorf("第 %d 批的配置路径无效", i+1)
+			}
+		}
 		for _, t := range b.Tasks {
 			n := len(matrix.Items) + 1
-			key := []string{strconv.Itoa(i + 1), filepath.Base(b.Config), b.Suite, t.Group, t.Profile, t.Case, t.ScenarioID}
+			key := []string{strconv.Itoa(i + 1), filepath.ToSlash(source), b.Suite, t.Group, t.Profile, t.Case, t.ScenarioID}
 			if n >= len(rows) || !slices.Equal(rows[n][:7], key) || t.ScenarioID == "" {
 				return fmt.Errorf("第 %d 项与全量计划不匹配", n)
 			}
@@ -190,7 +202,7 @@ func importFull(dir string) error {
 		if t.Run == "" && (t.Status != report.Blocked || *t.LedgerExecuted) {
 			return fmt.Errorf("缺少 %s 的执行证据", t.ID)
 		}
-		item := taskRecord{ID: t.ID, Group: t.Group, Profile: t.Profile, Status: t.Status, Reason: t.Detail}
+		item := taskRecord{ScenarioID: t.ScenarioID, Executed: t.LedgerExecuted != nil && *t.LedgerExecuted, ID: t.ID, Group: t.Group, Profile: t.Profile, Status: t.Status, Reason: t.Detail}
 		for _, b := range x.Batches {
 			if b.ID == t.Run {
 				c := b.Cases[t.Number-1]

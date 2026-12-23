@@ -19,6 +19,7 @@ import (
 )
 
 type clientQuery struct {
+	taskProfile                       string // task-level Profile, independent of the per-client preset
 	run, output, caseID, role, format string
 	last, history, conf, logs         bool
 }
@@ -138,6 +139,8 @@ func (q clientQuery) find() (string, error) {
 type clientProgress struct {
 	Run   string `json:"run_id"`
 	Tasks []struct {
+		State    string    `json:"state"`
+		Profile  string    `json:"environment_profile"`
 		Group    string    `json:"group_id"`
 		Case     string    `json:"case_id"`
 		Instance string    `json:"instance_id"`

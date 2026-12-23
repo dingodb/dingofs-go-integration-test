@@ -67,13 +67,20 @@ def selected(plan, full):
     return chosen
 
 
+def check_tiers(smoke, regular, released, pairs):
+    for name, tasks, parent in (("smoke", smoke, regular), ("regular", regular, released)):
+        missing = sorted(pairs[sid] for sid in tasks if sid not in parent)
+        if not tasks or missing:
+            raise ValueError(f"{name} 为空或上一级未覆盖这些场景 {missing}")
+
+
 def coverage(runner, owners):
     def query(*args):
         return json.loads(subprocess.check_output([runner, *args], cwd=ROOT))
 
     def plan(name, *opts):
         return query("plan", "--dry-run", "--run-file", f"configs/runs/{name}.yaml",
-                     "--environment", "configs/environments/40-dingofs-DingoStore.yaml", *opts)
+                     "--environment", "configs/environments/40-dingofs.yaml", *opts)
 
     audit = query("cases", "audit")
     cases = {c["case_id"]: c for c in audit["cases"]}
@@ -102,6 +109,18 @@ def coverage(runner, owners):
         raise ValueError("release 与 full 的必测集合或执行次数不一致")
     smoke = selected(plan("smoke", "--strict-coverage"), pairs)
     regular = selected(plan("regular", "--strict-coverage"), pairs)
+    check_tiers(smoke, regular, released, pairs)
+    baseline = selected(plan("client/baseline", "--strict-coverage"), pairs)
+    supplement = selected(plan("client/supplement", "--strict-coverage"), pairs)
+    if supplement != baseline - regular:
+        raise ValueError("客户端补测与基线减日常的场景差集不符")
+    def selected_dev(report):
+        return {item["scenario_id"] for item in report["Items"] if item["Applicability"] != "SKIP"}
+
+    dev = {name: selected_dev(plan(f"dev/{name}", "--strict-coverage"))
+           for name in ("smoke", "quick", "standard", "recovery", "full")}
+    if not dev["quick"] <= dev["standard"] or dev["full"] != dev["standard"] | dev["smoke"] | dev["recovery"]:
+        raise ValueError("同机自测 quick、standard 或 full 范围漂移")
 
     output = io.StringIO()
     writer = csv.writer(output, lineterminator="\n")

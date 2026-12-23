@@ -29,6 +29,7 @@ type mountInspection struct {
 }
 
 type inspection struct {
+	Workers        int               `json:"workers"`
 	OnlineMDS      []string          `json:"online_mds,omitempty"`
 	MDSNote        string            `json:"mds_note,omitempty"`
 	QueryHost      string            `json:"dingo_query_host,omitempty"`
@@ -72,7 +73,7 @@ func inspectDev(ctx context.Context, args []string, out, log io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
-	r := inspection{QueryHost: m.QueryHost, DevCacheHost: m.DevCacheHost, DevMDS: m.DevMDS, DevHosts: m.DevHosts, IntegrationMDS: m.IntegrationMDS, Environment: m.ID, Managed: m.Managed, Borrowed: m.BorrowedGroups, Pools: m.IsolatedPools, Lock: "unchecked", Status: "declared"}
+	r := inspection{Workers: m.Workers, QueryHost: m.QueryHost, DevCacheHost: m.DevCacheHost, DevMDS: m.DevMDS, DevHosts: m.DevHosts, IntegrationMDS: m.IntegrationMDS, Environment: m.ID, Managed: m.Managed, Borrowed: m.BorrowedGroups, Pools: m.IsolatedPools, Lock: "unchecked", Status: "declared"}
 	for i, c := range m.Mounts {
 		h := c.Worker
 		if h == "" {
@@ -119,7 +120,7 @@ func inspectDev(ctx context.Context, args []string, out, log io.Writer) int {
 			fmt.Fprintf(out, "dev_cache=isolated-on-demand host=%s\n", r.DevCacheHost)
 		}
 		if len(r.IntegrationMDS) > 0 {
-			fmt.Fprintf(out, "integration_mds=%v managed_hosts=%v borrowed_cache_groups=%d isolated_cache_pools=%d\n", r.IntegrationMDS, r.Managed, r.Borrowed, r.Pools)
+			fmt.Fprintf(out, "integration_mds=%v managed_hosts=%v borrowed_cache_groups=%d isolated_cache_pools=%d workers=%d\n", r.IntegrationMDS, r.Managed, r.Borrowed, r.Pools, r.Workers)
 		}
 		fmt.Fprintf(out, "attached=%d status=%s topology=%s\n", len(r.Mounts), r.Status, r.Topology)
 		for _, c := range r.Mounts {

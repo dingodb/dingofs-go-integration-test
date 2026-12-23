@@ -2,7 +2,7 @@
 
 16 与 40 共用 [filesystem.yaml](existing-mounts.yaml)。40 使用 node40、node41 的 `/home/dingofs/mount_dingofs`。以下以 16 为例。
 
-`client1` 使用 node16 的已有挂载，`client2` 使用 node17 的已有挂载。单端组合只用 node16，跨机组合通过两个独立挂载验证同一文件系统。[环境配置](../../environments/16-TiKV.yaml) · [套件配置](existing-mounts.yaml)
+`client1` 使用 node16 的已有挂载，`client2` 使用 node17 的已有挂载。单端组合只用 node16，跨机组合通过两个独立挂载验证同一文件系统。[环境配置](../../environments/16-tikv.yaml) · [套件配置](existing-mounts.yaml)
 
 ## 1. 选择套件
 
@@ -19,7 +19,7 @@
 
 单独复测双端写入用 `--suite integration --case data.disjoint_pwrite`。截断后追加的可见性检查可分别用 `--case data.truncate_append_visibility` 和 `--case data.truncate_append_continuous_visibility`，复用 `integration` 的双端挂载。只查扩展属性用 `--suite integration --tag xattr`。需要完整验收时，使用 `--suite integration --strict-coverage`，去掉筛选参数。
 
-远程缓存读写由 [Managed 16-TiKV](../../runs/16-tikv-regression.yaml) 的 `integration` 覆盖，使用 [Managed 环境](../../environments/16-TiKV.yaml)。可分别按 `--case cache.remote_read` 和 `--case data.remote_cache_overwrite_visibility` 复测。已有挂载的指标端口和用例适用性由[缓存观测测试夹具](../../../internal/config/testdata/16-tikv-remote-cache-observation.yaml)离线验证。
+远程缓存读写由 [Managed 16-tikv](../../runs/client/integration.yaml) 的 `integration` 覆盖，使用 [Managed 环境](../../environments/16-tikv.yaml)。可分别按 `--case cache.remote_read` 和 `--case data.remote_cache_overwrite_visibility` 复测。已有挂载的指标端口和用例适用性由[缓存观测测试夹具](../../../internal/config/testdata/16-tikv-remote-cache-observation.yaml)离线验证。
 
 ## 2. 预检并运行
 
@@ -30,7 +30,7 @@
 ```bash
 runner=./bin/dingofs-test-runner
 config=configs/suites/filesystem/existing-mounts.yaml
-env_file=configs/environments/16-TiKV.yaml
+env_file=configs/environments/16-tikv.yaml
 case_id=xattr.cross_client_visibility
 
 "$runner" validate --config "$config" --environment "$env_file"

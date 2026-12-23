@@ -22,7 +22,7 @@ func TestFaultRolling(t *testing.T) {
 			t.Fatal("unexpected non-lifecycle case")
 		}
 	}
-	if count != 5 {
+	if count != 6 {
 		t.Fatal(count)
 	}
 	raw := "cluster name : rocky-main\n"

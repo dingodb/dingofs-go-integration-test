@@ -100,12 +100,42 @@ func attachedCommand(ctx context.Context, command string, d devOptions, b busine
 	if err != nil {
 		return blocked(err)
 	}
+	var gaps []scopeGap
+	if d.runScope != nil {
+		fast := "quick"
+		if count == 1 {
+			fast = "smoke"
+		}
+		routes, e := attachedRoutes(path, "integration", fast, count, false)
+		if e != nil {
+			return blocked(e)
+		}
+		available := map[string]bool{}
+		for _, r := range routes {
+			available[r.Case] = true
+		}
+		b.caseIDs, gaps, e = d.runScope.coverage("attached", available, b.requireAll, log)
+		if e != nil {
+			if x := recording(ctx); x != nil {
+				x.Outside = append(x.Outside, gaps...)
+			}
+			return blocked(e)
+		}
+	}
 	steps, err := attachedSequence(b, smoke, o.Tag, path, o.SuiteName, o.EnvironmentPath, count, log)
 	if err != nil {
 		if x := currentExecution(ctx); x != nil {
 			x.Request = freezeRequest(steps)
 		}
 		return blocked(err)
+	}
+	if d.runScope != nil {
+		steps[0].outside = append(steps[0].outside, gaps...)
+		for _, s := range steps {
+			for _, id := range s.ids {
+				s.reasons[id] = append(s.reasons[id], "attached/"+d.runScope.name)
+			}
+		}
 	}
 	o.Tag = ""
 	o.DryRun = command == "plan"
@@ -130,7 +160,7 @@ func resolveBorrowed(d devOptions, o *runner.Options) (string, int, error) {
 		return "", 0, fmt.Errorf("--target and --environment are mutually exclusive")
 	}
 	if d.target == "" && o.EnvironmentPath == "" {
-		o.EnvironmentPath = os.Getenv("DINGOFS_TEST_ENVIRONMENT")
+		o.EnvironmentPath = config.ResolveInventoryPath(os.Getenv("DINGOFS_TEST_ENVIRONMENT"))
 	}
 	if d.mount != "" {
 		qualified := !strings.HasPrefix(d.mount, "/")

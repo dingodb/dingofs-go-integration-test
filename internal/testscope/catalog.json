@@ -345,7 +345,7 @@
   "selections": [
     {
       "config": "configs/suites/consistency/namespace.yaml",
-      "suite": "smoke",
+      "suite": "smoke-io",
       "profile": "dual.no-cache.stage-on",
       "case": "meta.rename_visibility",
       "smoke": true,
@@ -354,11 +354,29 @@
     },
     {
       "config": "configs/suites/consistency/namespace.yaml",
-      "suite": "smoke",
+      "suite": "smoke-io",
       "profile": "dual.no-cache.stage-on",
       "case": "data.fsync_visibility",
       "smoke": true,
       "sample": true,
+      "quick": 1
+    },
+    {
+      "config": "configs/suites/consistency/namespace.yaml",
+      "suite": "smoke-io",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.append_visibility",
+      "smoke": true,
+      "sample": false,
+      "quick": 1
+    },
+    {
+      "config": "configs/suites/consistency/namespace.yaml",
+      "suite": "smoke-io",
+      "profile": "dual.no-cache.stage-on",
+      "case": "data.truncate_visibility",
+      "smoke": true,
+      "sample": false,
       "quick": 1
     },
     {
@@ -502,6 +520,14 @@
       "case": "data.write_during_read_consistency",
       "smoke": false,
       "sample": true
+    },
+    {
+      "config": "configs/suites/filesystem/file.yaml",
+      "suite": "integration",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.overwrite_reopen_visibility",
+      "smoke": false,
+      "sample": false
     },
     {
       "config": "configs/suites/filesystem/file.yaml",
@@ -1363,15 +1389,6 @@
       "config": "configs/suites/consistency/namespace.yaml",
       "suite": "integration",
       "profile": "dual.no-cache.stage-on",
-      "case": "data.truncate_visibility",
-      "smoke": false,
-      "sample": false,
-      "quick": 1
-    },
-    {
-      "config": "configs/suites/consistency/namespace.yaml",
-      "suite": "integration",
-      "profile": "dual.no-cache.stage-on",
       "case": "data.truncate_extend_zero_fill",
       "smoke": false,
       "sample": true
@@ -1450,15 +1467,6 @@
       "case": "meta.directory_tree_rename_visibility",
       "smoke": false,
       "sample": true
-    },
-    {
-      "config": "configs/suites/consistency/namespace.yaml",
-      "suite": "integration",
-      "profile": "dual.no-cache.stage-on",
-      "case": "data.append_visibility",
-      "smoke": false,
-      "sample": false,
-      "quick": 1
     },
     {
       "config": "configs/suites/consistency/namespace.yaml",

@@ -61,5 +61,5 @@ func draftCommand(ctx context.Context, args []string, out, log io.Writer) int {
 		return 2
 	}
 	bindProgress(&o, log)
-	return executeSelection(ctx, args[0], o, summary, nil, out, log)
+	return executeSelection(ctx, args[0], "devtest", o, summary, nil, out, log)
 }

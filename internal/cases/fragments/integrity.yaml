@@ -1,0 +1,56 @@
+steps:
+- id: precheck
+  operation: 校验故障前基线
+  description: 建立双端基线并准备目标数据
+  checks:
+  - id: baseline
+    expect: 独立挂载读回长度及 SHA256 一致
+- id: inject
+  after: precheck
+  operation: 注入外部故障
+  description: 按指定场景请求 chaos-tool 执行
+  checks:
+  - id: injected
+    expect: 生命周期执行归属正确或滚动任务已启动
+- id: before
+  after: inject
+  operation: 确认故障生效
+  description: 确认外部故障状态
+  checks:
+  - id: active-before
+    expect: 规则活动或滚动命令运行中
+- id: workload
+  after: before
+  operation: 验证故障期间跨端读写
+  description: 按用例执行读写校验或双端命名空间竞争
+  checks:
+  - id: cross-client
+    expect: 成功数据逐字节或摘要一致，错误符合预期
+- id: after
+  after: workload
+  operation: 复查故障状态
+  description: 检查代理命中与重试或滚动执行摘要
+  checks:
+  - id: active-after
+    expect: 达到场景要求的命中和重试次数或滚动步骤均完成
+- id: recover
+  after: after
+  operation: 恢复外部故障
+  description: 恢复外部规则或确认滚动后角色健康
+  checks:
+  - id: recovered
+    expect: 恢复成功且无遗留故障
+- id: verify
+  after: recover
+  operation: 校验恢复后数据
+  description: 复读基准、目标数据并验证新写入
+  checks:
+  - id: persistence
+    expect: 独立客户端校验成功
+- id: cleanup
+  after: verify
+  operation: 清理独立客户端
+  description: 释放本次独立客户端
+  checks:
+  - id: released
+    expect: 无残留资源

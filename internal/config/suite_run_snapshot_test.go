@@ -32,8 +32,8 @@ func snapshotWithRuns(t *testing.T, snapshot string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seq = bytes.ReplaceAll(seq, []byte("../environments/16-tikv-managed.yaml"), []byte("../environments/16-TiKV.yaml"))
-	seq = bytes.ReplaceAll(seq, []byte("../environments/16-tikv.yaml"), []byte("../environments/16-TiKV.yaml"))
+	seq = bytes.ReplaceAll(seq, []byte("../environments/16-tikv-managed.yaml"), []byte("../environments/16-tikv.yaml"))
+	seq = bytes.ReplaceAll(seq, []byte("../environments/16-tikv.yaml"), []byte("../environments/16-tikv.yaml"))
 	if err := os.WriteFile(seqPath, seq, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func checkRunMigration(t *testing.T, old, current string, renames topologyRename
 			}
 			return configs
 		}
-		env := filepath.Join(envDir, "40-dingofs-DingoStore.yaml")
+		env := filepath.Join(envDir, "40-dingofs.yaml")
 		if file == "process-fault.yaml" {
 			env = filepath.Join(repo, "configs/environments/dedicated/local-fault.yaml")
 		}

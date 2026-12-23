@@ -8,8 +8,8 @@
 
 | 目标 | 环境与 Run | 重点核对 |
 |---|---|---|
-| 开发自测、已有挂载的跨机可见性 | [16 串行回归](../configs/runs/16-tikv-regression.yaml) 自带环境 | 先借用 node16、17 上的挂载，再在 node16 启动动态客户端。只想测已有挂载时选 [Attached 套件](../configs/suites/filesystem/existing-mounts.yaml) |
-| 变更后快速验证 | [40](../configs/environments/40-dingofs-DingoStore.yaml) + [smoke](../configs/runs/smoke.yaml) | 确认目标卷、角色和缓存策略 |
+| 开发自测、已有挂载的跨机可见性 | [16 串行回归](../configs/runs/client/integration.yaml) 自带环境 | 先借用 node16、17 上的挂载，再在 node16 启动动态客户端。只想测已有挂载时选 [Attached 套件](../configs/suites/filesystem/existing-mounts.yaml) |
+| 变更后快速验证 | [40](../configs/environments/40-dingofs.yaml) + [smoke](../configs/runs/smoke.yaml) | 确认目标卷、角色和缓存策略 |
 | 日常回归 | 40 + [regular](../configs/runs/regular.yaml) | 三台受控客户端主机、共享缓存组和 tar 工具 |
 | 覆盖审计、专项排查 | 40 + [full](../configs/runs/full.yaml) | 查看诊断项、能力缺口、节点路由及专项授权 |
 | 发布必测 | 40 + [release](../configs/runs/release.yaml) | 校验与 full 的矩阵摘要，必测全部通过且回收确认。另列诊断与能力缺口 |
@@ -18,12 +18,12 @@
 
 ```bash
 r=./bin/dingofs-test-runner
-env40=configs/environments/40-dingofs-DingoStore.yaml
+env40=configs/environments/40-dingofs.yaml
 run=configs/runs/regular.yaml
 "$r" validate --environment "$env40"
 "$r" environment inspect --summary --environment "$env40" --run-file "$run"
 "$r" plan --dry-run --summary --environment "$env40" --run-file "$run"
-"$r" plan --dry-run --summary --run-file configs/runs/16-tikv-regression.yaml
+"$r" plan --dry-run --summary --run-file configs/runs/client/integration.yaml
 ```
 
 看到资源缺失时先核对入口。缺程序或权限找环境维护者，未知用例先核对 Runner 与源码版本。保留原始报错和运行 ID，避免通过降低客户端数量、替换测试模式或跳过场景来获取通过结果。
@@ -86,7 +86,7 @@ run=configs/runs/regular.yaml
 ```bash
 set -euo pipefail
 r=./bin/dingofs-test-runner
-e=configs/environments/40-dingofs-DingoStore.yaml
+e=configs/environments/40-dingofs.yaml
 run=configs/runs/full.yaml
 "$r" validate --environment "$e"
 "$r" environment inspect --environment "$e" --run-file "$run" |

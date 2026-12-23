@@ -1,0 +1,516 @@
+"""POSIX probes executed on an isolated mount, with no fault injection commands."""
+
+
+def size(value):
+    if isinstance(value, int):
+        return value
+    m = re.fullmatch(r"(\d+)([KMG]?)B?", str(value).upper())
+    return int(m[1]) * 1024 ** ("", "K", "M", "G").index(m[2])
+
+
+def payload(name, n):
+    return hashlib.shake_256((req["run"] + str(name)).encode()).digest(n)
+
+
+def location(directory, relative):
+    name = Path(relative)
+    require(not name.is_absolute() and ".." not in name.parts and name.parts, "invalid data path")
+    return directory / name
+
+
+def write(path, data, mode="wb"):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    with path.open(mode) as f:
+        require(f.write(data) == len(data), "short write")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def publish(path, data):
+    tmp = path.with_name(path.name + ".pending")
+    write(tmp, data)
+    tmp.replace(path)
+
+
+def same(path, data):
+    require(path.read_bytes() == data, "wrong content or length")
+
+
+def marker(a, hold=True):
+    if "barrier" not in a or role != a["leader"]:
+        return
+    gate = root / a["barrier"]
+    gate.touch()
+    if hold:
+        wait(gate.with_suffix(".release").exists, a.get("timeout", 900))
+
+
+def probe_stats(fn, metrics_required):
+    if not metrics_required:
+        return fn()
+    args = [req["dingo"], "fs", "stats", str(mount), "-c", "6", "-i", "1s", "--schema", "ufbor", "-v"]
+    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(1.1)
+        data = fn()
+        lines = proc.communicate(timeout=15)[0].decode().splitlines()
+        require(proc.returncode == 0, "missing IO stats")
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=5)
+    columns = ("cpu mem rbuf wbuf fuse_ops latency fuse_read fuse_write blockcache_load "
+               "blockcache_stage blockcache_cache object_get gets get_lat object_put puts "
+               "put_lat remotecache_load remotecache_stage remotecache_cache hit").split()
+    rows = [x.replace("|", " ").split() for x in lines if re.match(r"^\s*\|?\s*\d", x)]
+    rows = [row for row in rows if len(row) >= len(columns)]
+    require(rows, "no stats samples")
+    for key, value in metrics_required.items():
+        observations = [float(row[columns.index(key)].rstrip("KMG%")) for row in rows]
+        require(value in ("=0", ">0") and (max(observations) > 0) == (value == ">0"),
+                "failed metric " + key)
+    return data
+
+
+def data_io(op, path, a, v):
+    if op.startswith("fio"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if op == "fio_verify_optional_after_crash" and (not path.exists() or path.stat().st_size == 0):
+            return {}
+        writing = op == "fio_write"
+        cmd = ["fio", "--name=fault", "--filename=" + str(path), "--size=" + a["size"],
+               "--bs=" + a["bs"], "--rw=" + a["rw"], "--verify=" + a["verify_data"],
+               "--verify_fatal=1", "--output-format=json", "--ioengine=sync",
+               "--end_fsync=" + str(int(a.get("end_fsync", writing))),
+               "--do_verify=" + str(int(not writing))]
+        if not writing:
+            cmd.extend(["--verify_only=1", "--allow_file_create=0"])
+        job = json.loads(run(*cmd, timeout=570))["jobs"][0]
+        report = job["write" if writing else "read"]
+        require(not job["error"] and report["io_bytes"] == size(a["size"]) and
+                report["bw"] >= v.get("bw_mb_min", 0) * 1024, "fio verification")
+        return {}
+    block = size(a.get("bs", "1M"))
+    def transfer():
+        if op == "dd_write_with_verify":
+            path.parent.mkdir(parents=True, exist_ok=True)
+            digest = hashlib.sha256()
+            with path.open("wb") as out:
+                for i in range(a["count"]):
+                    data = payload(str(path.name) + str(i), block)
+                    require(out.write(data) == block, "short write")
+                    digest.update(data)
+                out.flush()
+                os.fdatasync(out.fileno())
+            return dict(sha256=digest.hexdigest(), size=block*a["count"])
+        if a.get("direct"):
+            proc = subprocess.Popen(["dd", "if=" + str(path), "iflag=direct",
+                                     "bs=" + str(block), "status=none"], stdout=subprocess.PIPE)
+            stream = proc.stdout
+        else:
+            proc = None
+            stream = path.open("rb")
+        digest = hashlib.sha256()
+        n = 0
+        with stream:
+            for data in iter(lambda: stream.read(block), b""):
+                digest.update(data)
+                n += len(data)
+        require(not proc or proc.wait() == 0, "direct read failed")
+        require(n and digest.hexdigest() == a.get("expected"), "read checksum mismatch")
+        return dict(sha256=digest.hexdigest(), size=n)
+    return probe_stats(transfer, v)
+
+
+def expected_failure(path, a, v, allow_valid=False):
+    if a["operation"] != "read":
+        path.parent.mkdir(parents=True, exist_ok=True)
+    require(path.parent.is_dir(), "missing storage test parent")
+    time.sleep(a.get("delay_s", 0))
+    allowed = {int(x) for x in str(a.get("allowed_errno", v.get("errno", 5))).split(",")}
+    start_at = time.monotonic()
+    result = {}
+    try:
+        if a["operation"] == "read":
+            data = path.read_bytes()
+            if allow_valid:
+                require(hashlib.sha256(data).hexdigest() == a["expected"], "silent corruption")
+                result = dict(sha256=a["expected"], size=len(data))
+            else:
+                require(a.get("allow_empty_file") and not data, "unexpected visible data")
+        else:
+            data = payload(path.name, size(a["size"]))
+            if a["operation"] == "atomic_publish":
+                publish(path, data)
+            else:
+                write(path, data, "ab" if a["operation"] == "append" else "wb")
+            raise RuntimeError("operation unexpectedly succeeded")
+    except OSError as exc:
+        require(exc.errno in allowed, "unexpected storage errno " + str(exc.errno))
+        result["errno"] = exc.errno
+    require(time.monotonic() - start_at <= min(a["deadline_s"], v.get("max_elapsed_s",
+            a.get("max_elapsed_s", a["deadline_s"]))), "error deadline")
+    return result
+
+
+def interrupted(op, path, a):
+    n = a.get("block_size", 1048576)
+    count = a.get("total_blocks") or size(a["size"]) // n
+    path.parent.mkdir(exist_ok=True, parents=True)
+    digest = hashlib.sha256()
+    hit = False
+    try:
+        with path.open("wb", buffering=0) as stream:
+            for i in range(count):
+                data = payload(i, n)
+                require(stream.write(data) == n, "short interrupted write")
+                digest.update(data)
+                if (a.get("phase", "during_write") == "during_write" and
+                        i+1 == a.get("trigger_blocks", size(a.get("trigger_after", "8M"))//n)):
+                    hit = True
+                    marker(a)
+                    if op == "kill_client_during_write":
+                        raise RuntimeError("killed client still completing writes")
+                time.sleep(a.get("delay_ms", 0)/1000)
+            if a.get("phase") == "before_fsync":
+                hit = True
+                marker(a)
+            os.fsync(stream.fileno())
+            if a.get("phase") == "after_fsync":
+                hit = True
+                marker(a)
+    except OSError as exc:
+        if op == "kill_client_during_write" and hit and exc.errno in (5, 107, 103, 9):
+            return {}
+        raise
+    require(hit and op != "kill_client_during_write", "write missed trigger")
+    return dict(sha256=digest.hexdigest(), size=count*n)
+
+
+def directory_boundary(a, folder):
+    expected = payload(a["seed"], a["payload_size"])
+    path = folder / "final"
+    if a["action"] == "prepare":
+        publish(path, expected)
+        write(folder / "removed", b"obsolete")
+        (folder / "removed").unlink()
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    same(path, expected)
+    require(not (folder / "removed").exists() and not (folder / "final.pending").exists(),
+            "directory rollback")
+
+
+def disk_boundary(a, folder):
+    path = folder / "published"
+    data = payload("disk", a["payload_mb"] << 20)
+    if a["action"] == "attempt":
+        try:
+            publish(path, data)
+        except OSError as exc:
+            require(exc.errno in (5, 28, 30) and not path.exists(), "unexpected disk failure")
+            save("publish", {"published": False})
+        else:
+            save("publish", {"published": True})
+    if load("publish")["published"]:
+        same(path, data)
+    else:
+        require(not path.exists(), "failed publication visible")
+
+
+def workload(op, a, v):
+    if op == "s3_mount_or_io_expect_error":
+        start("client", a)
+    check_mount()
+    if op in ("cleanup_dfs_scenario", "cleanup_client_data"):
+        if base.exists():
+            shutil.rmtree(base)
+        return {}
+    if op in ("metadata_probe", "metadata_retry"):
+        path = base / "recovery-probe"
+        if a.get("operation") == "stat":
+            base.stat()
+        elif op == "metadata_retry" and path.exists():
+            same(path, b"proof")
+        else:
+            write(path, b"proof", "xb")
+        return {}
+    if op == "dur_disk_verify_fault_evidence":
+        def log_match():
+            return any(re.search(a["error_pattern"], path.read_text(errors="replace"))
+                       for path in (root / "logs").rglob("*") if path.is_file())
+        wait(log_match, a["timeout"])
+        return {}
+    folder = location(base, a.get("scenario_root", "files"))
+    path = location(folder, a.get("filename", "target"))
+    if op in ("dd_read_with_verify", "dd_write_with_verify", "fio_write", "fio_read",
+              "fio_verify_optional_after_crash", "fault_corrupt_local_cache_read"):
+        return data_io(op, path, a, v)
+    if op in ("s3_mount_or_io_expect_error", "s3_io_expect_error", "s3_io_verify_error_or_valid_data"):
+        return expected_failure(path, a, v, op == "s3_io_verify_error_or_valid_data")
+    if op == "verify_file_absent":
+        require(not path.exists(), "failed file is visible")
+    elif op == "verify_interrupted_write":
+        n = path.stat().st_size
+        require(a["min_size"] <= n <= a["max_size"], "wrong interrupted length")
+        with path.open("rb") as src:
+            for i in range((n + 1048575)//1048576):
+                data = src.read(1048576)
+                require(data == payload(i, len(data)), "torn prefix")
+    elif op in ("kill_client_during_write", "kill_isolated_cache_during_eviction_write",
+                "fault_path_loss_during_write"):
+        return interrupted(op, path, a)
+    elif op == "dur_dir_fsync_boundary":
+        directory_boundary(a, folder)
+    elif op == "dur_disk_atomic_publish":
+        disk_boundary(a, folder)
+    else:
+        multi(op, a, folder, path)
+    return {}
+
+
+def multi(op, a, folder, path):
+    cohort = a["cohort"]
+    leader = cohort[0] == role
+    phase = a.get("phase")
+    control = folder / (".sync-" + a["token"])
+    control.mkdir(exist_ok=True, parents=True)
+    deadline = time.monotonic() + a.get("timeout", 300)
+
+    def barrier(tag):
+        (control / (tag + role)).touch()
+        wait(lambda: all((control / (tag + r)).exists() for r in cohort),
+             max(1, deadline-time.monotonic()))
+
+    def sync(tag, produce, check):
+        if leader:
+            produce()
+        barrier(tag)
+        if not leader:
+            check()
+        barrier(tag + "done")
+
+    def checkpoint():
+        marker(a, False)
+
+    released_at = None
+
+    def unfinished():
+        nonlocal released_at
+        if "barrier" not in a:
+            return False
+        require(time.monotonic() < deadline, "fault window deadline")
+        if leader and (root / (a["barrier"] + ".release")).exists():
+            if released_at is None:
+                released_at = time.monotonic()
+            if time.monotonic() - released_at >= a.get("min_fault_seconds", 0):
+                (control / "released").touch()
+        return not (control / "released").exists()
+
+    if op == "dfs_small_file_storm":
+        checkpoint()
+        rounds = 0
+        while rounds < a["rounds"] or unfinished():
+            for i in range(a["file_count"]):
+                f = folder / ("small-" + str(i))
+                data = payload((rounds, i), 4096)
+                publish(f, data)
+                same(f, data)
+                f.unlink()
+            rounds += 1
+    elif op == "s3_fsync_failure_visibility_before_close":
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if leader:
+            with path.open("wb", buffering=0) as stream:
+                try:
+                    stream.write(payload("failed", size(a["size"])))
+                    os.fsync(stream.fileno())
+                except OSError as exc:
+                    require(exc.errno == errno.EIO, "unexpected fsync errno")
+                else:
+                    raise RuntimeError("fsync succeeded unexpectedly")
+                barrier("open")
+                barrier("checked")
+        else:
+            barrier("open")
+            try:
+                require(not path.read_bytes(), "failed data visible before close")
+            except OSError as exc:
+                require(exc.errno in (2, 5), "unexpected reader errno")
+            barrier("checked")
+    elif op == "dfs_negative_dentry_recovery_after_remount":
+        if phase == "prime":
+            require(not path.exists(), "negative lookup failed")
+        elif phase == "publish":
+            publish(path, b"new")
+        else:
+            same(path, b"new")
+    elif op == "dfs_kill9_namespace_recovery":
+        for index in range(a["file_count"]):
+            file = folder / str(index)
+            data = payload(index, 4096)
+            if phase == "prepare":
+                publish(file, data)
+                if index % 3 == 0:
+                    file.unlink()
+            if index % 3 == 0:
+                require(not file.exists(), "unlinked file reappeared")
+            else:
+                same(file, data)
+                require(file.stat().st_nlink == 1, "wrong link count")
+    elif op in ("dfs_remote_cache_recover_stale_pollution", "dfs_cache_rebalance_update_consistency"):
+        n = size(a["size"])
+        version = 1 if phase in ("warm_v1", "start", "mark_shrunk") else 2
+        value = payload(version, n)
+        if leader and phase in ("warm_v1", "start", "offline_update_v2", "publish_v2"):
+            publish(path, value)
+        barrier("published")
+        for _ in range(a.get("post_recover_reads", a.get("min_reads", 3))):
+            same(path, value)
+    elif op in ("dfs_metadata_convergence", "dfs_cross_client_cache_invalidation",
+                "dfs_directory_entry_convergence"):
+        n = size(a.get("initial_size", a.get("size", "4K")))
+        value = payload("base", n)
+        sync("prime", lambda: publish(path, value), lambda: same(path, value))
+        changed = payload("changed", n)
+        sync("rewrite", lambda: write(path, changed), lambda: same(path, changed))
+        length = size(a.get("truncate_size", n//2))
+        sync("truncate", lambda: os.truncate(path, length),
+             lambda: same(path, changed[:length]))
+        if "xattr_name" in a:
+            key, val = a["xattr_name"], a["xattr_value"].encode()
+            def set_meta():
+                path.chmod(int(str(a["mode"]), 8))
+                os.setxattr(path, key, val)
+            def verify_meta():
+                require(os.getxattr(path, key) == val and
+                        path.stat().st_mode & 0o777 == int(str(a["mode"]), 8), "stale attributes")
+            sync("attributes", set_meta, verify_meta)
+        if op == "dfs_directory_entry_convergence":
+            renamed = path.with_suffix(".renamed")
+            sync("rename", lambda: path.rename(renamed),
+                 lambda: require(renamed.exists() and not path.exists(), "stale name"))
+            sync("delete", renamed.unlink, lambda: require(not renamed.exists(), "stale dentry"))
+    elif op in ("dfs_single_file_linearizable_history", "dur_mds_single_file_history"):
+        for round_id in range(a["rounds"]):
+            for i in range(8):
+                tag = f"phase-{round_id}-{i}-"
+                data = payload((a["seed"], round_id, i), 4096)
+                if role == cohort[i % 2]:
+                    publish(path, data)
+                barrier(tag + "write")
+                same(path, data)
+                barrier(tag + "read")
+                if i+1 == a.get("restart_after_phase"):
+                    marker(a)
+                    barrier(tag + "restart")
+    elif op == "dfs_exclusive_create_mkdir_atomicity":
+        for i in range(a["attempts_per_client"]):
+            for typ in ("file", "directory"):
+                name = folder / (typ + str(i))
+                barrier(name.name)
+                try:
+                    if typ == "file":
+                        write(name, role.encode(), "xb")
+                    else:
+                        name.mkdir()
+                    (control / (name.name + ".won." + role)).touch()
+                except FileExistsError:
+                    pass
+                barrier(name.name + ".end")
+                wins = list(control.glob(name.name + ".won.*"))
+                require(len(wins) == 1, "exclusive race must have one winner")
+                if typ == "file":
+                    same(name, wins[0].name.split(".")[-1].encode())
+    elif op == "dfs_rename_unlink_race_consistency":
+        for i in range(a["iterations"]):
+            name = folder / str(i)
+            dest = name.with_suffix(".dest")
+            if leader:
+                write(name, b"x")
+            barrier(str(i))
+            try:
+                name.rename(dest) if leader else name.unlink()
+                (control / f"{i}.won.{role}").touch()
+            except FileNotFoundError:
+                pass
+            barrier(str(i) + ".end")
+            winners = list(control.glob(f"{i}.won.*"))
+            require(len(winners) == 1 and not name.exists() and
+                    dest.exists() == winners[0].name.endswith(cohort[0]), "rename-unlink race")
+    elif op.endswith("large_dir_readdir_stat"):
+        directory = folder / "large"
+        expected = {str(i) for i in range(a["file_count"])}
+        if leader:
+            directory.mkdir()
+            for name in expected:
+                write(directory / name, b"x")
+        barrier("ready")
+        checkpoint()
+        started = time.monotonic()
+        while unfinished() or time.monotonic() - started < a["reader_seconds"]:
+            entries = list(directory.iterdir())
+            require(len(entries) == len(expected) and {x.name for x in entries} == expected
+                    and all(x.stat().st_size == 1 for x in entries), "inconsistent directory")
+    elif op.endswith(("unlink_response_idempotency", "create_rename_response_idempotency")):
+        unlink = op.endswith("unlink_response_idempotency")
+        if unlink:
+            from concurrent.futures import ThreadPoolExecutor
+            def prepare(i):
+                write(folder / str(i), b"victim", "xb")
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                list(pool.map(prepare, range(a["iterations"])))
+        checkpoint()
+        i = 0
+        while i < a["iterations"] or unfinished():
+            src = folder / str(i)
+            if unlink:
+                if i >= a["iterations"]:
+                    write(src, b"victim", "xb")
+                src.unlink()
+            else:
+                dest = src.with_suffix(".renamed")
+                write(src, b"new", "xb")
+                src.rename(dest)
+                same(dest, b"new")
+            require(not src.exists(), "unexpected source")
+            time.sleep(.01)
+            i += 1
+    elif op.endswith("negative_dentry_rename_publish"):
+        require(not path.exists(), "expected negative dentry")
+        barrier("negative")
+        checkpoint()
+        if leader:
+            while unfinished():
+                publish(path, b"v2")
+            publish(path, b"v2")
+        barrier("published")
+        same(path, b"v2")
+    elif op in ("dfs_rename_atomicity", "dfs_rename_namespace_atomicity",
+                "fault_mds_restart_during_rename_overwrite_atomicity"):
+        n = size(a.get("payload_size", "64K"))
+        values = [payload(i, n) for i in range(2)]
+        if leader:
+            publish(path, values[0])
+        barrier("ready")
+        checkpoint()
+        if leader:
+            index = 0
+            while index < a["iterations"] or unfinished():
+                index += 1
+                publish(path, values[index % 2])
+            publish(path, values[1])
+            (control / "complete").touch()
+        else:
+            started = time.monotonic()
+            while (not (control / "complete").exists()
+                   or time.monotonic() - started < a.get("reader_seconds", 0)):
+                require(time.monotonic() < deadline, "rename timeout")
+                require(path.read_bytes() in values, "torn rename content")
+        barrier("done")
+        same(path, values[1])
+    else:
+        raise RuntimeError("unknown operation " + op)

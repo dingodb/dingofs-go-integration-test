@@ -70,8 +70,7 @@ func TestRunIndexLookupAndManifest(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, r := range h.Runs {
-			alias := filepath.Join(root, "by-name", "smoke", "2026-12-15", r.RunName)
-			if path, err := filepath.EvalSymlinks(alias); err != nil || path != filepath.Join(root, r.ID) {
+			if path, err := FindRun(root, r.RunName); err != nil || path != filepath.Join(root, r.ID, "report.json") {
 				t.Fatal(path, err)
 			}
 		}
@@ -117,21 +116,7 @@ clients:
 	}
 }
 
-func TestAliasesRejectUntrustedPaths(t *testing.T) {
-	root := t.TempDir()
-	outside := t.TempDir()
-	if err := os.Symlink(outside, filepath.Join(root, "by-name")); err != nil {
-		t.Fatal(err)
-	}
-	r := HistoryRun{RunInfo: RunInfo{RunType: "dev", RunEnvironment: "lab", RunLabel: "abc"}, ID: strings.Repeat("a", 32), Start: time.Now(), reportPath: "run/report.json"}
-	r.RunName = r.Name(r.Start, r.ID[:8])
-	if err := (History{Runs: []HistoryRun{r}}).writeAliases(root); err == nil {
-		t.Fatal("followed index symlink")
-	}
-	files, err := os.ReadDir(outside)
-	if err != nil || len(files) != 0 {
-		t.Fatal(err, files)
-	}
+func TestRejectInvalidRunLabels(t *testing.T) {
 	for _, name := range []string{"", "..", "./a", "/absolute", "a b", "a\nx", strings.Repeat("a", 65)} {
 		if ValidLabel(name) {
 			t.Fatal("accepted", name)

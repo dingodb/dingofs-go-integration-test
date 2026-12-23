@@ -71,7 +71,7 @@ def prepare(args, output):
     for jobs in (1, 2):
         trial = output / f"groups-{jobs}"
         trial.mkdir()
-        manifest["run"].update(group_jobs=jobs, output=str(trial / "results"))
+        manifest["run"].update(group_jobs=jobs, output=str(trial / "output" / "runs"))
         path = trial / "run.yaml"
         path.write_text(yaml.safe_dump(manifest, sort_keys=False))
         common = ["--strict-coverage", "--run-file", str(path), "--environment", str(args.environment),
@@ -277,7 +277,7 @@ def verify(report, plan):
 
 
 def verify_trial(trial, plan):
-    reports = list((trial / "results").glob("*/report.json"))
+    reports = list((trial / "output" / "runs").glob("*/report.json"))
     if len(reports) != 1:
         raise ValueError(f"expected one report under {trial}")
     result = json.loads(reports[0].read_text())

@@ -5,6 +5,7 @@ import (
 	"context"
 	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/drivers/posix"
+	"dingofs-test/internal/sshcredentials"
 	"dingofs-test/internal/steptrace"
 	"errors"
 	"fmt"
@@ -94,6 +95,17 @@ func StartOnEndpoint(ctx context.Context, localHelper string, endpoint RemoteEnd
 
 // SSHCommand constructs a validated, noninteractive remote internal command.
 func SSHCommand(endpoint RemoteEndpoint, entrypoint string) (*exec.Cmd, error) {
+	return sshCommand(endpoint, entrypoint, true)
+}
+
+// ValidateSSHCommand checks declared transport fields without loading the
+// controller's private SSH catalog when expanding offline inventories.
+func ValidateSSHCommand(endpoint RemoteEndpoint, entrypoint string) error {
+	_, err := sshCommand(endpoint, entrypoint, false)
+	return err
+}
+
+func sshCommand(endpoint RemoteEndpoint, entrypoint string, resolve bool) (*exec.Cmd, error) {
 	if endpoint.Helper == "" {
 		endpoint.Helper = "/automatic-helper"
 	}
@@ -113,6 +125,15 @@ func SSHCommand(endpoint RemoteEndpoint, entrypoint string) (*exec.Cmd, error) {
 	}
 	if port < 1 || port > 65535 || connectTimeout < time.Second || connectTimeout > 60*time.Second || connectTimeout%time.Second != 0 {
 		return nil, fmt.Errorf("invalid SSH port or connection timeout")
+	}
+	// Resolve on a local copy. No secrets or key paths enter the endpoint
+	// stored in plans, worker snapshots, recovery data or execution reports.
+	if resolve && endpoint.Password == "" && endpoint.PasswordFile == "" && endpoint.IdentityFile == "" {
+		var err error
+		endpoint.Password, endpoint.IdentityFile, err = sshcredentials.Lookup(endpoint.Host, port)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if endpoint.Password != "" && endpoint.PasswordFile != "" {
 		return nil, fmt.Errorf("configure only one of ssh_password and ssh_password_file")
@@ -369,7 +390,7 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 				if event.Unknown {
 					err = fmt.Errorf("%w: %w", ErrMutationUnknown, err)
 				}
-			case "tree_write", "manifest_write", "pagination_write", "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "masked_entries", "rename_nonempty":
+			case "integrity_mutation", "tree_write", "manifest_write", "pagination_write", "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "masked_entries", "rename_nonempty":
 				event.Unknown = true
 			case "rsync_incremental":
 				event.Unknown = f.Pattern == "write"
@@ -462,7 +483,7 @@ func (s *Supervisor) WriteFileSyncOpen(ctx context.Context, p string, b []byte) 
 func (s *Supervisor) WriteSeededSyncOpen(ctx context.Context, path string, seed uint64, size int) (OpResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !posix.SafeRelativePath(path) || size <= 0 || size > maxSeededFileSize {
+	if !posix.SafeRelativePath(path) || !s.spec.validSeededSize(path, int64(size)) {
 		return OpResult{}, fmt.Errorf("invalid seeded write path or size")
 	}
 	r, err := s.exchange(ctx, frame{header: header{Op: "write_seeded_sync_open"}, Path: path, Seed: seed, Size: int64(size)})
@@ -1181,4 +1202,12 @@ func (s *Supervisor) AcceptPublication(ctx context.Context, change posix.Publica
 	defer s.mu.Unlock()
 	r, e := s.exchange(ctx, frame{header: header{Op: "accept_publication"}, PublicationChange: &change})
 	return r.Result, e
+}
+
+// IntegrityMutation coordinates two peers in the dedicated fault namespace.
+func (s *Supervisor) IntegrityMutation(ctx context.Context, action string, x, y, t uint64) (OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.exchange(ctx, frame{header: header{Op: "integrity_mutation"}, Path: action, IntegrityInodes: &[3]uint64{x, y, t}})
+	return r.Result, err
 }

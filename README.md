@@ -6,20 +6,47 @@
 
 DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模块测试、跨组件集成测试和发布回归。开发人员可以用 `./devtest` 快速验证代码改动。两个入口共用用例、套件、参数预设和执行引擎。
 
-## 只跑一个用例
+远程登录可在本机的 `configs/credentials/ssh.yaml` 中统一配置。用 `./devtest credentials check --target 40-dingofs` 离线查看各节点的认证来源。详见[控制机 SSH 登录配置](configs/credentials/README.md)。
 
-在仓库根目录执行。先查看可选 Profile，再预览本地读缓存下的 CTO 用例。无需指定 Suite 或 Run。
+## 选择测试范围
+
+[环境清单](configs/environments/README.md)与[部署清单](configs/deployments/)按部署 ID 同名配对。用 `./devtest environments list` 查看可选模式和资源。`40-dingofs` 和 `40` 是不同部署，使用前请核对目标。
+
+[Run 与模式选择指南](configs/runs/README.md#先预览测试范围)说明不同环境的可执行项、缺口和正式验收要求。
+
+```bash
+./devtest plan --target 16-tikv --attached --run smoke --summary
+./devtest plan --target 16-tikv --dev --client-binary ./build/dingo-client --run smoke --summary
+./devtest plan --target 16-tikv --integration --run smoke --summary
+```
+
+在仓库根目录构建一次 Runner。以下命令先离线预览，确认目标和用例后，把 `plan` 改为 `run` 并去掉 `--summary`。
 
 ```bash
 go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
-runner=./bin/dingofs-test-runner
-env_file=configs/environments/40-dingofs-DingoStore.yaml
-"$runner" cases profiles data.close_to_open_visibility
-"$runner" plan --environment "$env_file" --case data.close_to_open_visibility \
-  --profile dual.local-read.stage-off --summary
+./devtest environments
+./devtest cases list
+./devtest cases profiles data.overwrite_visibility
+
+target=40-dingofs
+./devtest plan --target "$target" --case data.fsync_visibility --summary
+./devtest plan --target "$target" --case data.overwrite_visibility --profile dual.no-cache.stage-off --summary
+./devtest plan --target "$target" --case data.overwrite_visibility --all-profiles --summary
+./devtest plan --target "$target" --suite consistency/namespace#smoke --summary
+./devtest plan --target "$target" --run smoke --summary
 ```
 
-只有一个场景时可省略 `--profile`。多个场景时需明确选择一个 Profile，或用 `--all-profiles` 覆盖全部不同场景。[执行命令、去重与权限说明](docs/functional-test-workflow.md#按用例直接执行)
+| 选择方式 | 实际执行范围 |
+|---|---|
+| `--case ID` | 开发自测，使用模块配置中为这个用例安排的场景，可能有多个 |
+| `--case ID --profile NAME` | 从 Suite 索引选择指定配置的一个集成场景 |
+| `--case ID --all-profiles` | 在目标环境中解析各 Suite 的候选项，按场景去重 |
+| `--suite 目录/文件#名称` | 对应 `configs/suites/目录/文件.yaml` 中的指定套件。省略名称时选唯一套件，多个套件时优先选 `integration`，其余情况列出选项 |
+| `--run 名称` | 对应 `configs/runs/名称.yaml`，支持子目录。v2 的 default_environment 可由 --target 覆盖，固定环境不可覆盖 |
+
+`--target NAME` 和 `--environment FILE` 二选一。未指定时使用 `DINGOFS_TEST_ENVIRONMENT`，再回退到 `16-tikv`。上例的 Smoke 依赖共享缓存，使用 40 集群。选择缺少所需资源的环境会提示原因，程序不会自动换集群。原有 Runner 命令仍可使用，详见[按用例直接执行](docs/functional-test-workflow.md#按用例直接执行)。
+
+[查看统一报告](docs/reporting.md)可用 `./devtest history` 和 `./devtest report ID --failed`。有重跑记录的开发自测可先用 `./devtest rerun ID --dry-run` 检查原失败场景。
 
 ## 第一次添加用例或查看覆盖
 
@@ -29,7 +56,7 @@ env_file=configs/environments/40-dingofs-DingoStore.yaml
 go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
 ./bin/dingofs-test-runner plan --summary --strict-coverage \
   --config configs/suites/consistency/visibility.yaml --suite cross-client-visibility \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
+  --environment configs/environments/40-dingofs.yaml
 ```
 
 开发普通用例时可以先写[一份 YAML 草稿](docs/case-authoring/README.md#直接调试草稿)，修改后直接预览。下面的命令只生成离线计划。
@@ -38,7 +65,7 @@ go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
 ./bin/dingofs-test-runner cases plan --summary \
   --file docs/case-authoring/repeated_read.yaml \
   --profile single.no-cache.stage-off \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
+  --environment configs/environments/40-dingofs.yaml
 ```
 
 用 `cases run` 指定相同的文件、配置和环境即可实际运行。正式接入时用 `cases check --file PATH` 同时检查注册、模块、Suite、全量和发布范围。
@@ -56,7 +83,7 @@ go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
 ```bash
 ./bin/dingofs-test-runner plan --summary \
   --run-file configs/runs/cache/daily.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
+  --environment configs/environments/40-dingofs.yaml
 ```
 
 ## 跑完测试看哪里
@@ -86,7 +113,7 @@ go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
 
 [按功能选测](docs/dev-selftest.md#按功能选测) · [功能、用例与挂载组合索引](docs/generated/feature-index.md)
 
-在已构建的工作区运行 `./devtest features` 查看横跨模块的功能。用 `./devtest cases --feature rename` 查找用例，或用 `./devtest plan --target 40-dingofs-DingoStore --managed --feature rename --summary` 预览快测。加 `--all-profiles` 展开常规组合，专项仍按套件独立执行。
+在已构建的工作区运行 `./devtest features` 查看横跨模块的功能。用 `./devtest cases --feature rename` 查找用例，或用 `./devtest plan --target 40-dingofs --managed --feature rename --summary` 预览快测。加 `--all-profiles` 展开常规组合，专项仍按套件独立执行。
 
 ## 构建与查看用例
 
@@ -99,7 +126,7 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" modules list
 "$runner" cases list --domain filesystem
 "$runner" suites find --module namespace
-"$runner" plan --environment configs/environments/40-dingofs-DingoStore.yaml --smoke --module namespace --summary
+"$runner" plan --environment configs/environments/40-dingofs.yaml --smoke --module namespace --summary
 "$runner" cases audit
 "$runner" cases show fs.smoke
 "$runner" cases show data.overwrite_visibility
@@ -146,26 +173,26 @@ Suite 的 `matrix` 把用例与环境组合（`profiles`）配对。已有 `cove
 
 [元数据 P0 的运行方法、身份要求和验收边界](docs/scenario-design/metadata-p0.md)
 
-40 环境的全量计划包含 236 个测试用例、376 个测试场景。发布必测单独统计 227 个用例、361 个场景。[单跑发布与一致性测试](configs/suites/topics.md#发布与一致性测试) · [如何读场景统计](docs/reporting.md#测试用例与测试场景) · [分析重复来源和多轮变化](docs/scenario-analysis.md)
+40 环境的全量计划包含 236 个测试用例、377 个测试场景。发布必测单独统计 227 个用例、362 个场景。[单跑发布与一致性测试](configs/suites/topics.md#发布与一致性测试) · [如何读场景统计](docs/reporting.md#测试用例与测试场景) · [分析重复来源和多轮变化](docs/scenario-analysis.md)
 
 正式 Suite 采用 v4。新增用例时，在 `case_profiles` 中列出配对，或在覆盖范围相同的规则中追加 ID。`profiles: [single.isolated-remote.fill-on-read]` 只选择读时填充组合，`profiles: all` 遍历当前矩阵。`profile_files` 引用[客户端参数库](configs/profiles/README.md)，`environment_profiles_file` 引用公共组合，也可用 `environment_profiles` 内联专项角色和资源。物理主机、二进制、端口及缓存池由 `--environment` 指定。[Suite 配置与旧版迁移](configs/suites/README.md#按-profile-生成任务) · [选择指南](docs/suite-selection.md)
 
 ### 开发自测、回归与故障授权
 
 用 `./devtest clients --last` 查看最近一次运行的客户端。用 `./devtest clients --run <RunID前缀> --case <用例ID> --conf` 查找实际启动配置、挂载点、缓存与日志路径。详见[从用例定位客户端](configs/environments/README.md#从用例定位客户端)。
-运行目录按时间、场景、角色和启动序号组织。使用 `./devtest cleanup --target 40-dingofs-DingoStore --host node40` 预览到期资源。详见[动态客户端目录和保留策略](configs/environments/README.md#动态客户端目录和保留策略)。
+运行目录按时间、场景、角色和启动序号组织。使用 `./devtest cleanup --target 40-dingofs --host node40` 预览到期资源。详见[动态客户端目录和保留策略](configs/environments/README.md#动态客户端目录和保留策略)。
 
-在已配置的控制机上，开发自测统一使用 `./devtest`。修复代码后可用 [`./devtest rerun ID` 只重跑失败场景](docs/dev-selftest.md#只重跑失败场景)。执行报告中的「查看原始总报告」链接保留[开发选测详情](docs/dev-selftest.md#核验程序版本参数和结果) `results/devtest/<execution_id>/report.html`，可按场景核对程序和启动参数。使用 `--attached` 复用环境中的写端和读端，或用 `--mount` 临时指定已有挂载。用 `./devtest environments` 查看[环境和模式](configs/environments/README.md)。混合环境默认 Managed，已有挂载显式加 `--attached`。[如何选择两种模式](docs/dev-selftest.md#选择已有挂载或受控客户端)。重复传入 `--case` 可[按模块指定一个或多个用例](docs/dev-selftest.md#按模块指定用例)。[开发自测参数及路径规则](docs/dev-selftest.md#冒烟与模块组合)
+在已配置的控制机上，开发自测统一使用 `./devtest`。修复代码后可用 [`./devtest rerun ID` 只重跑失败场景](docs/dev-selftest.md#只重跑失败场景)。执行报告中的「查看原始总报告」链接保留[开发选测详情](docs/dev-selftest.md#核验程序版本参数和结果) `output/devtest/<execution_id>/report.html`，可按场景核对程序和启动参数。使用 `--attached` 复用环境中的写端和读端，或用 `--mount` 临时指定已有挂载。用 `./devtest environments` 查看[环境和模式](configs/environments/README.md)。混合环境默认 Managed，已有挂载显式加 `--attached`。[如何选择两种模式](docs/dev-selftest.md#选择已有挂载或受控客户端)。重复传入 `--case` 可[按模块指定一个或多个用例](docs/dev-selftest.md#按模块指定用例)。[开发自测参数及路径规则](docs/dev-selftest.md#冒烟与模块组合)
 
 ```bash
-export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingofs-DingoStore.yaml
+export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingofs.yaml
 ./devtest environments
-./devtest environments inspect 16-TiKV --offline
-./devtest cases --target 16-TiKV --attached --module consistency
+./devtest environments inspect 16-tikv --offline
+./devtest cases --target 16-tikv --attached --module consistency
 ./devtest cases --module consistency
-./devtest plan --attached --target 16-TiKV --smoke --summary
-./devtest plan --dev --target 40-dingofs-DingoStore --client-binary ./build/dingo-client --module io --summary
-./devtest plan --integration --target 40-dingofs-DingoStore --module io --summary
+./devtest plan --attached --target 16-tikv --smoke --summary
+./devtest plan --dev --target 40-dingofs --client-binary ./build/dingo-client --module io --summary
+./devtest plan --integration --target 40-dingofs --module io --summary
 ./devtest plan --mount /mnt/dingo1 --mount /mnt/dingo2 --module consistency --case data.fsync_visibility --summary
 ./devtest plan --smoke --module distributed-cache --summary
 ./devtest run --smoke --module distributed-cache \
@@ -180,7 +207,7 @@ export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingofs-DingoStore.yaml
 ./devtest --worker node16 --mount /mnt/dingofs
 ./devtest --mount /mnt/dingo1 --mount /mnt/dingo2
 ./devtest ./dingo-client
-./devtest dev ./dingo-client --target 40-dingofs-DingoStore --module consistency --dry-run
+./devtest dev ./dingo-client --target 40-dingofs --module consistency --dry-run
 ```
 
 已有挂载由提供方管理，运行结束后保留原客户端和挂载。查看[开发自测](docs/dev-selftest.md)了解跨机测试、环境模板、单例复测和结果审计。
@@ -200,10 +227,10 @@ export DINGOFS_TEST_ENVIRONMENT=configs/environments/40-dingofs-DingoStore.yaml
 ```bash
 runner=./bin/dingofs-test-runner
 "$runner" plan --dry-run --strict-coverage --run-file configs/runs/smoke.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
+  --environment configs/environments/40-dingofs.yaml
 "$runner" plan --dry-run --strict-coverage --run-file configs/runs/regular.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
-"$runner" plan --dry-run --strict-coverage --run-file configs/runs/process-fault.yaml \
+  --environment configs/environments/40-dingofs.yaml
+"$runner" plan --dry-run --strict-coverage --run-file configs/runs/fault/process-fault.yaml \
   --environment configs/environments/dedicated/local-fault.yaml
 ```
 
@@ -229,12 +256,12 @@ DINGOFS_ENVIRONMENT_ID=40-dingofs \
   --mount /mnt/dingofs --case fs.smoke
 ```
 
-16-TiKV 的 `integration` 套件中，`cross-client` 环境组合使用 node16、node17 上同一文件系统的两个独立挂载。环境文件已配置环境 ID `16-tikv`。核对主机和挂载路径后即可运行。[Attached 套件说明](configs/suites/filesystem/existing-mounts.md)
+16-tikv 的 `integration` 套件中，`cross-client` 环境组合使用 node16、node17 上同一文件系统的两个独立挂载。环境文件已配置环境 ID `16-tikv`。核对主机和挂载路径后即可运行。[Attached 套件说明](configs/suites/filesystem/existing-mounts.md)
 
 ```bash
 runner=./bin/dingofs-test-runner
 config=configs/suites/filesystem/existing-mounts.yaml
-env_file=configs/environments/16-TiKV.yaml
+env_file=configs/environments/16-tikv.yaml
 suite=integration
 
 "$runner" validate --config "$config" --environment "$env_file"
@@ -249,7 +276,7 @@ suite=integration
 ```bash
 runner=./bin/dingofs-test-runner
 config=configs/suites/consistency/namespace.yaml
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 suite=integration
 
 "$runner" suites list --config "$config"
@@ -261,7 +288,7 @@ suite=integration
 
 在上述跨客户端套件中，将 `suite` 设为 `smoke` 执行两个冒烟用例，设为 `integration` 执行四种客户端组合下的 26 个用例实例，其中包含重挂载。追加 `--case data.remount_persistence` 可单独选择该用例。单 Suite 也可按 `--tag`、`--environment-profile` 和 `--client-profile client2=预设名` 组合筛选。[Suite 编写说明](configs/suites/README.md)
 
-在一个 Run 中执行 40 集群日常回归，可直接传 `--run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs-DingoStore.yaml` 给 `plan --dry-run`、`plan` 或 `run`。同一用例从多份 Suite 选入兼容环境时，任务只运行一次，报告记录全部来源。
+在一个 Run 中执行 40 集群日常回归，可直接传 `--run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs.yaml` 给 `plan --dry-run`、`plan` 或 `run`。同一用例从多份 Suite 选入兼容环境时，任务只运行一次，报告记录全部来源。
 
 合并前可在仓库根目录运行 `python3 tools/check_regression_quality.py`，离线核对检查契约、历史失败组合、磁盘授权和发布清单。40 环境的日常回归包含 tar 恢复检查，需要客户端具备 tar。共享配置默认使用 SSH 密钥。
 
@@ -273,11 +300,11 @@ suite=integration
 
 `run` 创建报告目录后显示 RunID 和目录的绝对路径，普通运行结束时给出 `report.json` 的路径。v2 run-file 的每个批次都有自己的目录。
 
-开发自测、冒烟、集成和故障测试共用 `output/runs/`。每次运行只保存一份原始结果。通过 `output/by-name/` 按类型、北京时间日期和名称查找同一份结果。
+开发自测、冒烟、集成和故障测试共用 `output/runs/`。每次运行只保存一份原始结果。在 `output/executions/index.html` 按执行类型、日期或名称查找记录，展开批次查看原始报告。
 
 ```text
 output/runs/<RunID>/report.json
-output/by-name/<类型>/<日期>/<运行名称>/report.json
+output/executions/<日期>/<执行目录>/report.html
 ```
 
 单挂载可用 `--output DIR` 自定义存放位置。自定义输出直接写入 `DIR/<RunID>/`。正式验收时，在集成回归命令后追加 `--run-type integration --run-name release-5.0-acceptance --keep-report`。首页选择“长期保留”可查找这些记录。运行类型和保留标记不影响执行权限或判定标准。

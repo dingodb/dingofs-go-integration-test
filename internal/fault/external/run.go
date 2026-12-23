@@ -27,13 +27,16 @@ type event struct {
 
 type journal struct {
 	StartedAt, FinishedAt                  time.Time
-	ReferenceReleased                      bool        `json:",omitempty"`
-	Inspection                             *Inspection `json:",omitempty"`
+	WorkflowReleased                       bool          `json:",omitempty"`
+	Actions                                []faultAction `json:",omitempty"`
+	ReferenceReleased                      bool          `json:",omitempty"`
+	Inspection                             *Inspection   `json:",omitempty"`
 	Group                                  report.GroupResult
 	Plan                                   Plan
 	OwnerRunID, ExecutionID, Status, Error string
 	Events                                 []event
 	Cache                                  []cachegroup.Snapshot
+	ProxyHits, ProxyRetries                int
 	Reads                                  []readCheck
 	Writer, Reader                         []executor.Event
 	Checks                                 []report.CheckResult
@@ -167,6 +170,9 @@ func (j *journal) execute(ctx context.Context, c *client) (err error) {
 	if err = c.precheckPlan(ctx, j.Plan); err != nil {
 		return err
 	}
+	if j.Plan.Workflow != nil {
+		return j.runWorkflow(ctx, c, marker)
+	}
 	if j.Plan.Reference != nil {
 		return j.runReference(ctx, c, marker)
 	}
@@ -177,7 +183,7 @@ func (j *journal) execute(ctx context.Context, c *client) (err error) {
 }
 
 func (j *journal) clients(ctx context.Context, c *client, marker string) (err error) {
-	var w workload
+	w := workload{record: j}
 	defer func() {
 		intent := j.record("cleanup", "intent", nil)
 		cleanup := w.close()
@@ -192,7 +198,7 @@ func (j *journal) clients(ctx context.Context, c *client, marker string) (err er
 			j.Writer = w.writer.Events()
 		}
 		if w.reader != nil {
-			j.Reader = w.reader.Events()
+			j.Reader = append(j.Reader, w.reader.Events()...)
 		}
 		err = errors.Join(err, intent, cleanup, j.record("cleanup", "result", cleanup))
 		if marker != "" && cleanup == nil && !errors.Is(err, fault.ErrRecovery) {
@@ -224,6 +230,9 @@ func (j *journal) clients(ctx context.Context, c *client, marker string) (err er
 			}
 		}
 		return nil
+	}
+	if j.Plan.rolling() {
+		return j.runRolling(ctx, c, &w)
 	}
 	return j.scenario(ctx, c, &w)
 }
@@ -276,6 +285,9 @@ func (j *journal) scenario(ctx context.Context, c *client, w *workload) error {
 			return j.waitCache(ctx, false)
 		},
 		Verify: w.verifyRecovery,
+	}
+	if j.Plan.s3Integrity() {
+		j.s3Scenario(&s, c, w)
 	}
 	return errors.Join(s.Run(ctx), context.Cause(ctx))
 }

@@ -68,7 +68,7 @@ func validateMemberConfigs(docs map[string]configFileDocument, expected map[stri
 			}
 		}
 		if s.Host != "" {
-			if _, e := executor.SSHCommand(endpoint, "--internal-config-file"); e != nil {
+			if e := executor.ValidateSSHCommand(endpoint, "--internal-config-file"); e != nil {
 				return nil, e
 			}
 		} else if s.RemoteHelper != "" || s.SSHPort != nil || s.SSHConnectTimeout != "" || s.SSHPasswordFile != "" || s.SSHPassword != "" {

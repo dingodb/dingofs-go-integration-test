@@ -27,7 +27,7 @@
 
 ## 配置
 
-完整示例见[动态客户端环境](../configs/environments/40-dingofs-DingoStore.yaml)和[并发 Suite](../configs/suites/consistency/namespace.yaml)。需替换文件系统、地址及程序路径；示例尚未进行集群验收。
+完整示例见[动态客户端环境](../configs/environments/40-dingofs.yaml)和[并发 Suite](../configs/suites/consistency/namespace.yaml)。需替换文件系统、地址及程序路径；示例尚未进行集群验收。
 
 以下是环境中的客户端配置片段：
 

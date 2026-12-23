@@ -79,7 +79,7 @@
 ```bash
 runner=./bin/dingofs-test-runner
 config=configs/suites/consistency/visibility.yaml
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 "$runner" validate --config "$config" --environment "$env_file"
 "$runner" plan --dry-run --strict-coverage --config "$config" \
   --environment "$env_file" --suite cache-baseline

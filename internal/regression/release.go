@@ -37,7 +37,7 @@ type ReleaseScope struct {
 func (p Plan) matrixDigest() string {
 	var rows [][]string
 	for _, b := range p.Batches {
-		path, err := filepath.Rel(filepath.Dir(p.RunFile), b.Config)
+		path, err := filepath.Rel(runRoot(p.RunFile), b.Config)
 		if err != nil {
 			path = b.Config
 		}

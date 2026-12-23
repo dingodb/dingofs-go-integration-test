@@ -50,6 +50,7 @@ func configurationMain(ctx context.Context, args []string, stdout, stderr io.Wri
 		}
 		return 2
 	}
+	*runFile = resolveRunPath(*runFile)
 	if *runFile != "" {
 		if command != "validate" || *path != "" || f.NArg() != 0 {
 			fmt.Fprintln(stderr, "validate --run-file excludes --config")
@@ -68,8 +69,8 @@ func configurationMain(ctx context.Context, args []string, stdout, stderr io.Wri
 			fmt.Fprint(stdout, "VALID (offline) ", matrixRunSummary(coverage))
 			return 0
 		}
-		if *external == "" {
-			selections, cases, err := config.LoadRunSequence(*runFile)
+		if *external == "" || config.RunFileVersion(*runFile) == 2 {
+			selections, cases, err := config.LoadRunSequenceFor(*runFile, *external)
 			if err != nil {
 				fmt.Fprintln(stderr, err)
 				return 2

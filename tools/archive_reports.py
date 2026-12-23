@@ -17,11 +17,11 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 REPO = Path(__file__).resolve().parents[1]
 DAYS = {"dev": 7, "smoke": 30, "integration": 90, "fault": 180}
-PINNED = {"environment-locks", "git-bundles", "by-name", "daily", "40-step-acceptance",
+PINNED = {"devtest", "executions", "regressions", "full-matrix", "latest", "environment-locks", "git-bundles", "by-name", "daily", "40-step-acceptance",
           "acceptance", "execution-verification"}
 RUN_ID = re.compile(r"[0-9a-f]{32}")
 TARBALL = "historical-results.tar.gz"
@@ -122,7 +122,7 @@ def report_dirs(root):
                 yield path
 
 
-def eligible(path, now, days):
+def eligible(path, now, days, owner=None):
     """Select a whole completed run. A timestamp on the directory is not evidence."""
     if not RUN_ID.fullmatch(path.name):
         return "legacy-or-unknown"
@@ -138,10 +138,14 @@ def eligible(path, now, days):
     # A mismatched or malformed retention flag must never cause evidence loss.
     if any(x.get("keep_report", False) is not False for x in (r, s)):
         return "keep-report"
-    if any(x.get("batch_count") or x.get("batch") for x in (m, r, s)):
+    if owner:
+        if (any(x.get("batch_count", 1) != len(owner["run_ids"]) for x in (m, r, s))
+                or any(x.get("batch", 1) != owner["run_ids"].index(path.name) + 1 for x in (m, r, s))):
+            return "incomplete-batch-set"
+    elif any(x.get("batch_count") or x.get("batch") for x in (m, r, s)):
         return "multi-batch"
     if (not all(value == path.name for value in (m.get("run_id"), r.get("RunID"), s.get("run_id")))
-            or any(x.get("execution_id") != path.name for x in (m, r, s))):
+            or any(x.get("execution_id") != (owner["execution_id"] if owner else path.name) for x in (m, r, s))):
         return "identity-mismatch"
     count = len(r.get("Cases") or [])
     lock = r.get("environment_lock") or {}
@@ -162,6 +166,8 @@ def eligible(path, now, days):
                   for k in ("started_at", "finished_at"))
     if not start.tzinfo or not end.tzinfo or start > end or end > now:
         return "unfinished-or-inconsistent"
+    if owner:
+        end = max(end, dt.datetime.fromisoformat(owner["finished_at"].replace("Z", "+00:00")))
     if now - end < dt.timedelta(days=days[kind]):
         return "within-retention"
     return ""
@@ -183,6 +189,57 @@ def legacy_paths(root, path):
     return result
 
 
+def execution_groups(root):
+    """Do not let the single-run policy split a controller or shared evidence."""
+    base = root / "executions"
+    require(not base.is_symlink(), "Linked execution index")
+    groups, owners = [], collections.Counter()
+    for summary in sorted(base.glob("*/*/summary.json")):
+        require(summary.resolve(strict=True) == summary, "Linked execution summary")
+        row = load(summary)
+        ids = row.get("run_ids") or []
+        require(isinstance(ids, list) and all(isinstance(x, str) and RUN_ID.fullmatch(x) for x in ids),
+                f"Invalid RunID list: {summary}")
+        owners.update(ids)
+        groups.append((summary.parent, row))
+    return groups, owners
+
+
+def execution_paths(root, folder, row, runs, owners, now, days):
+    eid, ids = row["execution_id"], row.get("run_ids") or []
+    if (not RUN_ID.fullmatch(eid) or not folder.name.endswith(eid) or row.get("imported")
+            or row.get("kind") not in ("suite", "dev", "devtest") or row.get("exit_code") != 0
+            or row.get("verdict") != "PASS" or row.get("execution_state") != "COMPLETED"
+            or row.get("resource_state") != "RELEASED" or not row.get("finished_at")
+            or not ids or len(ids) != row.get("planned_batches")
+            or any(owners[id_] != 1 or id_ not in runs for id_ in ids)
+            or (root / ".index/active" / (eid + ".json")).exists()):
+        return [], "protected-execution"
+    detail = load(folder / "execution.json")
+    if (any(detail.get(k) != row.get(k) for k in ("execution_id", "run_ids", "kind", "planned_batches",
+                                                 "execution_state", "exit_code", "report")) or detail.get("retry_of")
+            or detail.get("verdict") != "PASS" or detail.get("finished_at") != row["finished_at"]
+            or detail.get("resource_state") != "RELEASED" or detail.get("imported")
+            or row.get("report") != str(folder.relative_to(root.parent) / "report.html")):
+        return [], "inconsistent-execution"
+    paths = [folder]
+    if row["kind"] == "devtest":
+        checkpoint = root / "devtest" / eid
+        if (checkpoint.resolve() != checkpoint or detail.get("source") != str(checkpoint.relative_to(root.parent) / "report.html")
+                or (root / "devtest/.rerun" / (eid + ".json")).exists()):
+            return [], "protected-checkpoint"
+        dev = load(checkpoint / "report.json")
+        if dev.get("ID") != eid or dev.get("State") != "PASS" or not dev.get("Finished") or dev.get("RetryOf"):
+            return [], "incomplete-checkpoint"
+        paths.append(checkpoint)
+    for rid in ids:
+        reason = eligible(runs[rid], now, days, row)
+        if reason:
+            return [], reason
+        paths.append(runs[rid])
+    return paths, ""
+
+
 def select(root, legacy, now, days):
     check_locks(root)
     kept = collections.Counter()
@@ -190,9 +247,23 @@ def select(root, legacy, now, days):
     if legacy:
         selected = legacy_paths(root, legacy)
     else:
-        for path in report_dirs(root):
+        groups, owners = execution_groups(root)
+        runs = {p.name: p for p in report_dirs(root)}
+        for folder, row in groups:
+            try:
+                paths, reason = execution_paths(root, folder, row, runs, owners, now, days)
+            except (OSError, ValueError, TypeError, AttributeError, KeyError):
+                paths, reason = [], "invalid-execution"
+            if reason:
+                kept[reason] += 1
+            selected.extend(paths)
+        for rid, path in runs.items():
+            if rid in owners:
+                continue
             try:
                 reason = eligible(path, now, days)
+                if (root / ".index/active" / (rid + ".json")).exists():
+                    reason = "active"
             except (OSError, ValueError, TypeError, AttributeError, KeyError):
                 reason = "invalid"
             if reason:
@@ -237,6 +308,8 @@ def inventory(root, names, legacy):
             continue
         if path.name == "manifest.json" and legacy:
             raise ValueError(f"Named execution found in legacy migration: {rel}")
+        if not legacy and Path(rel).parts[0] in ("devtest", "executions"):
+            continue
         if path.name != "report.json":
             continue
         r = load(path)
@@ -254,7 +327,7 @@ def inventory(root, names, legacy):
     for rel, info in entries.items():
         p = Path(rel)
         info["keep"] = not info["dir"] and (
-            p.name in {"report.json", "report.md", "report.html", "junit.xml", "summary.json",
+            p.parts[0] in ("devtest", "executions") or p.name in {"report.json", "report.md", "report.html", "junit.xml", "summary.json",
                        "manifest.json", "diagnostics.json", "command.txt"}
             or "configs" in p.parts
             or p.name.endswith("-resources.json") or "cache-sessions" in p.parts
@@ -376,6 +449,9 @@ def write_index(folder, reports):
         label = escape(run["run_name"] or run["suite"] or "")
         rows.append(f'<tr><td><a href="evidence/{quote(path)}">{escape(path)}</a><br>{"　".join(links)}</td>'
                     f'<td>{label}<br>{escape(run["run_id"])}</td><td>{escape(status)}{extra}</td></tr>')
+    for path in sorted((folder / "evidence/executions").glob("*/*/report.html")):
+        rel = path.relative_to(folder).as_posix()
+        rows.append(f'<tr><td colspan="3"><a href="{quote(rel)}">执行报告 · {escape(path.parent.name)}</a></td></tr>')
     page = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DingoFS · 历史归档</title>
@@ -432,22 +508,21 @@ def unchanged(root, names, entries):
     require(not remaining, "Source files disappeared")
 
 
-def remove_aliases(root, names):
-    base = root / "by-name"
-    if not base.is_dir() or base.is_symlink():
-        return
-    moved = {root / name for name in names}
-    for kind in children(base):
-        if not kind.is_dir() or kind.is_symlink():
-            continue
-        for day in children(kind):
-            if not day.is_dir() or day.is_symlink():
+def remove_stale_latest(root, names):
+    # Rebuild rewrites shortcuts with a surviving target. Only remove generated
+    # shortcuts still pointing at this batch when no execution remains.
+    latest = root / "latest"
+    moved_pages = {root / name / "report.html" for name in names if name.startswith("executions/")}
+    if moved_pages and latest.is_dir() and not latest.is_symlink():
+        for shortcut in latest.glob("*.html"):
+            if shortcut.is_symlink() or not shortcut.is_file():
                 continue
-            for link in children(day):
-                if link.is_symlink():
-                    target = Path(os.path.abspath(day / os.readlink(link)))
-                    if target in moved and not os.path.lexists(target):
-                        link.unlink()
+            page = shortcut.read_bytes()
+            link = re.search(rb'<a id="next" href="([^"]+)">', page)
+            if link and b'location.replace(document.getElementById("next").href)' in page:
+                target = Path(os.path.normpath(latest / unquote(link[1])))
+                if target in moved_pages:
+                    shortcut.unlink()
 
 
 def prune(evidence, entries):
@@ -465,6 +540,9 @@ def prune(evidence, entries):
 
 
 def rebuild(root):
+    if root == REPO / "output" and (root / "executions").exists():
+        subprocess.run([str(REPO / "bin/dingofs-test-runner"), "devtest", "history", "--refresh-index"],
+                       cwd=REPO, stdout=subprocess.DEVNULL, check=True)
     run_tool("report", "--history", root)
     return load(root / "history.json").get("runs") or []
 
@@ -522,7 +600,7 @@ def archive(root, manifest, name):
             rebuild(root)
         raise
     # After this point the verified tar and the complete evidence set are committed.
-    remove_aliases(root, names)
+    remove_stale_latest(root, names)
     prune(evidence, entries)
     return {"archive": str(folder), "compressed_bytes": (folder / TARBALL).stat().st_size,
             "active_reports": len(runs), "ledger": audit_result}

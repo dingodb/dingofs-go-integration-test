@@ -91,17 +91,17 @@
 [实验入口](../tools/cluster40_fast.py)使用 Linux、Go 1.24、Python 3.10 以上及 PyYAML，在仓库根目录执行。默认只生成计划。使用新的输出目录，操作前确认当前 40 环境的凭据、节点角色、客户端二进制和专用端口仍符合本轮配置。实验通过环境变量引用原凭据目录。原始报告只保留在本机 results 下。
 
 ```bash
-mkdir -p results
-go build -buildvcs=false -o results/cluster40-runner ./cmd/dingofs-test-runner
-python3 tools/cluster40_fast.py results/plan-$(date +%Y%m%d-%H%M%S) \
-  --runner results/cluster40-runner
+mkdir -p bin output/full-matrix
+go build -buildvcs=false -o bin/cluster40-runner ./cmd/dingofs-test-runner
+python3 tools/cluster40_fast.py output/full-matrix/plan-$(date +%Y%m%d-%H%M%S) \
+  --runner bin/cluster40-runner
 ```
 
 下面的命令会实际挂载、注入进程故障、执行文件系统控制和磁盘夹具。仅在获准使用的测试环境执行。使用专属目录，默认 full 和 devtest 入口保持原样。
 
 ```bash
-out=results/cluster40-$(date +%Y%m%d-%H%M%S)
-python3 -u tools/cluster40_fast.py "$out" --runner results/cluster40-runner \
+out=output/full-matrix/cluster40-$(date +%Y%m%d-%H%M%S)
+python3 -u tools/cluster40_fast.py "$out" --runner bin/cluster40-runner \
   --execute --allow-process-fault --allow-filesystem-control --allow-disk-fixture
 ```
 

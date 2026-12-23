@@ -11,9 +11,9 @@
 | 开发单挂载自测 | `--mount PATH --suite smoke` | 在同一个已有挂载上运行 `fs.smoke` 和 `data.overwrite`。验证基本读写和覆盖后的字节内容 |
 | 已有双端回归 | [16-TiKV Attached](../configs/suites/filesystem/existing-mounts.md) 的 `--suite integration --environment-profile cross-client` | 两个独立挂载上的可见性和文件系统语义。环境配置须匹配实际挂载 |
 | 双端基础冒烟 | [跨客户端一致性](../configs/suites/consistency/namespace.yaml) 的 `smoke` | 无数据读缓存，保留 stage，检查 rename 和 fsync 可见性。只需两端 |
-| 双端缓存冒烟 | [smoke.yaml](../configs/runs/smoke.yaml) | 40 参考环境选中 9 个用例、14 个场景、5 批次，预计初始挂载 10 次。包含无缓存、本地读、远程读端、共享远程和写回 |
-| 日常集成 | [regular.yaml](../configs/runs/regular.yaml) | 40 参考环境选中 42 个用例、75 个场景、21 批次。包含单端缓存路径、跨端可见性、重挂和多读端检查 |
-| 受控故障 | [process-fault.yaml](../configs/runs/process-fault.yaml) | 使用独立资源和显式授权。检查持久化、成员中断与恢复。普通冒烟不需要故障授权 |
+| 双端缓存冒烟 | [smoke.yaml](../configs/runs/smoke.yaml) | 40 参考环境选中 11 个用例、16 个场景、5 批次，预计初始挂载 10 次。包含无缓存、本地读、远程读端、共享远程和写回 |
+| 日常集成 | [regular.yaml](../configs/runs/regular.yaml) | 40 参考环境选中 48 个用例、81 个场景、23 批次。包含单端缓存路径、跨端可见性、重挂和多读端检查 |
+| 受控故障 | [process-fault.yaml](../configs/runs/fault/process-fault.yaml) | 使用独立资源和显式授权。检查持久化、成员中断与恢复。普通冒烟不需要故障授权 |
 
 ### 按用例直接执行
 
@@ -21,7 +21,7 @@
 
 ```bash
 runner=./bin/dingofs-test-runner
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 id=data.close_to_open_visibility
 
 # 只有一个场景时，直接按 ID 选中
@@ -55,7 +55,7 @@ id=data.close_to_open_visibility
 
 ```bash
 runner=./bin/dingofs-test-runner
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 "$runner" cases show data.fsync_visibility
 "$runner" plan --environment "$env_file" --module consistency --case data.fsync_visibility --summary
 "$runner" plan --environment "$env_file" --module consistency --case data.fsync_visibility --case data.overwrite_visibility --summary
@@ -81,11 +81,11 @@ DINGOFS_ENVIRONMENT_ID=40-dingofs \
 
 ### Managed 冒烟和日常集成
 
-以下命令复用已有 Suite 和 Profile。使用 [40 参考环境](../configs/environments/40-dingofs-DingoStore.yaml) 前确认客户端程序、端口范围、已有文件系统和 `shared` 缓存组。完整回归另需第三个客户端。缺少共享缓存组时，可以单独执行双端基础冒烟。
+以下命令复用已有 Suite 和 Profile。使用 [40 参考环境](../configs/environments/40-dingofs.yaml) 前确认客户端程序、端口范围、已有文件系统和 `shared` 缓存组。完整回归另需第三个客户端。缺少共享缓存组时，可以单独执行双端基础冒烟。
 
 ```bash
 runner=./bin/dingofs-test-runner
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 run_file=configs/runs/smoke.yaml
 "$runner" plan --dry-run --strict-coverage --run-file "$run_file" --environment "$env_file"
   "$runner" run --strict-coverage --run-file "$run_file" --environment "$env_file"
@@ -97,7 +97,7 @@ run_file=configs/runs/smoke.yaml
 
 [测试报告与失败定位](reporting.md) 说明如何配置构建信息与已知缺陷、生成跨运行首页和日报，以及导出 Allure 结果。
 
-默认结果位于 `output/runs/<RunID>/`，对应的 `output/by-name/<类型>/<日期>/<运行名称>` 为相对符号链接。以 RunID 为单位归档整个输出目录。保留原始进程退出码、Runner 构建、环境与 Suite 的版本信息。日志可能含路径、主机名或配置内容，请按环境权限保存。多环境清单还需保留标准输出的批次 JSON 和每批的报告目录，核对已返回的批次数与 `selected_batches` 是否一致。
+默认结果位于 `output/runs/<RunID>/`。用 `./devtest report --run <RunID>` 查看所属执行。以 RunID 为单位归档整个输出目录。保留原始进程退出码、Runner 构建、环境与 Suite 的版本信息。日志可能含路径、主机名或配置内容，请按环境权限保存。多环境清单还需保留标准输出的批次 JSON 和每批的报告目录，核对已返回的批次数与 `selected_batches` 是否一致。
 
 | 文件 | 作用 |
 |---|---|

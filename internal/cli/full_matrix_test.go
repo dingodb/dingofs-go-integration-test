@@ -13,8 +13,13 @@ import (
 )
 
 func TestImportFullMatrix(t *testing.T) {
+	for _, base := range []string{"results/round", "output/full-matrix/round"} {
+		t.Run(base, func(t *testing.T) { testImportFullMatrix(t, base) })
+	}
+}
+
+func testImportFullMatrix(t *testing.T, base string) {
 	t.Chdir(t.TempDir())
-	const base = "results/round"
 	write := func(path, body string) {
 		t.Helper()
 		path = filepath.Join(base, path)
@@ -27,8 +32,8 @@ func TestImportFullMatrix(t *testing.T) {
 	}
 	write("full.start", "2026-12-19T08:11:07+08:00")
 	write("full.end", "2026-12-19T10:35:42+08:00")
-	write("all.json", `{"environment_id":"cluster40","matrix_sha256":"`+strings.Repeat("1", 64)+`","tasks":2,"batches":[{"config":"src.yaml","suite":"test","tasks":[{"case":"read","profile":"cold","group":"g","scenario_id":"one"},{"case":"quota","profile":"cold","group":"g","scenario_id":"two"}]}]}`)
-	const ledger = "\ufeffbatch,source,suite,group,profile,case,scenario_id,phase,status,executed,reason\n1,src.yaml,test,g,cold,read,one,tail,FAIL,True,mismatch\n1,src.yaml,test,g,cold,quota,two,tail,BLOCKED,False,unsupported\n"
+	write("all.json", `{"run_file":"/archive/configs/runs/all.yaml","environment_id":"cluster40","matrix_sha256":"`+strings.Repeat("1", 64)+`","tasks":2,"batches":[{"config":"/archive/configs/suites/io/src.yaml","suite":"test","tasks":[{"case":"read","profile":"cold","group":"g","scenario_id":"one"},{"case":"quota","profile":"cold","group":"g","scenario_id":"two"}]}]}`)
+	const ledger = "\ufeffbatch,source,suite,group,profile,case,scenario_id,phase,status,executed,reason\n1,suites/io/src.yaml,test,g,cold,read,one,tail,FAIL,True,mismatch\n1,suites/io/src.yaml,test,g,cold,quota,two,tail,BLOCKED,False,unsupported\n"
 	write("comparison.csv", ledger)
 	id, run := strings.Repeat("a", 32), strings.Repeat("b", 32)
 	start := time.Date(2026, 12, 19, 1, 0, 0, 0, time.UTC)
@@ -54,7 +59,7 @@ func TestImportFullMatrix(t *testing.T) {
 		}
 	}
 	rows, err := executionList()
-	if err != nil || len(rows) != 1 || rows[0].Total() != 2 || rows[0].Verdict != "FAIL" {
+	if err != nil || len(rows) != 1 || rows[0].Type != "regression" || rows[0].Scope != "run" || rows[0].Total() != 2 || rows[0].Verdict != "FAIL" {
 		t.Fatal(rows, err)
 	}
 	h, err := report.ScanHistory("output", time.Now())
@@ -72,7 +77,7 @@ func TestImportFullMatrix(t *testing.T) {
 			t.Fatalf("worker %s: %d", path, w.Code)
 		}
 	}
-	for _, bad := range []string{strings.Replace(ledger, "True", "False", 1), strings.Replace(ledger, "FAIL", "PASS", 1), strings.Replace(ledger, "one", "two", 1), strings.TrimSuffix(ledger, "1,src.yaml,test,g,cold,quota,two,tail,BLOCKED,False,unsupported\n")} {
+	for _, bad := range []string{strings.Replace(ledger, "suites/io/", "suites/other/", 1), strings.Replace(ledger, "True", "False", 1), strings.Replace(ledger, "FAIL", "PASS", 1), strings.Replace(ledger, "one", "two", 1), strings.TrimSuffix(ledger, "1,suites/io/src.yaml,test,g,cold,quota,two,tail,BLOCKED,False,unsupported\n")} {
 		write("comparison.csv", bad)
 		if importFull(base) == nil {
 			t.Fatal("accepted conflicting or incomplete ledger")

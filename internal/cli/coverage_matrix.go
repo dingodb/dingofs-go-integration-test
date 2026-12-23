@@ -34,7 +34,7 @@ func coverageMain(ctx context.Context, args []string, out, log io.Writer) int {
 	f := flag.NewFlagSet("coverage matrix", flag.ContinueOnError)
 	f.SetOutput(log)
 	root := f.String("root", ".", "repository root")
-	env := f.String("environment", "", "integration environment (default configs/environments/40-dingofs-DingoStore.yaml)")
+	env := f.String("environment", "", "integration environment (default configs/environments/40-dingofs.yaml)")
 	format := f.String("format", "text", "text, json, csv, markdown or html")
 	scope := f.String("scope", "all", "all formal designs and planned scenarios, or cache for the cache/all target")
 	f.StringVar(&q.Case, "case", "", "exact case ID")

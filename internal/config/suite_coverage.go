@@ -16,17 +16,17 @@ import (
 // FormalSuiteEnvironment returns the checked-in environment used to resolve the
 // repository coverage inventory and export an acceptance batch.
 func FormalSuiteEnvironment(source string) string {
-	name := "40-dingofs-DingoStore.yaml"
+	name := "40-dingofs.yaml"
 	// Historical exports can refer to a path relative to a different checkout.
-	if filepath.Base(source) == "16-tikv.yaml" {
-		name = "16-TiKV.yaml"
+	if filepath.Base(source) == "16-tikv.yaml" || filepath.Base(source) == "16-TiKV.yaml" {
+		name = "16-tikv.yaml"
 	}
 	if b, err := os.ReadFile(source); err == nil {
 		var header struct {
 			Reference string `yaml:"reference_environment"`
 		}
 		if yaml.Unmarshal(b, &header) == nil && validReferenceEnvironment(header.Reference) {
-			name = header.Reference
+			name = InventoryID(strings.TrimSuffix(header.Reference, ".yaml")) + ".yaml"
 		}
 	}
 	return filepath.ToSlash(filepath.Join("configs", "environments", name))

@@ -29,6 +29,7 @@ def main():
     parser.add_argument("--write-resource-audit", action="store_true", help="更新资源隔离审计表")
     parser.add_argument("--write-coverage-audit", action="store_true", help="更新逐用例审计和覆盖汇总")
     args = parser.parse_args()
+    run(sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_check_scenario_design.py")
     run(sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", "test_functional_coverage.py")
     run(sys.executable, "-m", "unittest", "discover", "-s", "tools",
         "-p", "test_analyze*.py")
@@ -68,19 +69,20 @@ def main():
         run(sys.executable, "tools/test_cluster40_fast.py", "--runner", binary)
         run(sys.executable, "tools/check_scenario_design.py", "--runner", binary)
         run(sys.executable, "tools/check_dev_modules.py", "--runner", binary)
-        for inventory in ("16-TiKV", "40-dingofs-DingoStore"):
+        for inventory in ("16-tikv", "40-dingofs"):
             run(binary, "validate", "--environment", f"configs/environments/{inventory}.yaml")
-        run(binary, "validate", "--run-file", "configs/runs/16-tikv-regression.yaml", capture=True)
+        run(binary, "validate", "--run-file", "configs/runs/client/integration.yaml", capture=True)
         reports = {"cases": json.loads(run(binary, "cases", "audit", capture=True))}
         for name in ("regular", "full", "release", "cluster40-process-fault"):
+            manifest = "fault/worker-process-fault" if name == "cluster40-process-fault" else name
             flags = ["--strict-coverage"] if name == "regular" else []
             reports[name] = json.loads(run(
-                binary, "plan", "--dry-run", "--run-file", f"configs/runs/{name}.yaml",
-                "--environment", "configs/environments/40-dingofs-DingoStore.yaml", *flags, capture=True))
+                binary, "plan", "--dry-run", "--run-file", f"configs/runs/{manifest}.yaml",
+                "--environment", "configs/environments/40-dingofs.yaml", *flags, capture=True))
         reports["cross-client-visibility"] = json.loads(run(
             binary, "plan", "--dry-run", "--strict-coverage",
             "--config", "configs/suites/consistency/visibility.yaml", "--suite", "cross-client-visibility",
-            "--environment", "configs/environments/40-dingofs-DingoStore.yaml", capture=True))
+            "--environment", "configs/environments/40-dingofs.yaml", capture=True))
     full, required = reports["full"], reports["release"]
     scope = required["release"]
     if (full["matrix_sha256"] != required["matrix_sha256"] or

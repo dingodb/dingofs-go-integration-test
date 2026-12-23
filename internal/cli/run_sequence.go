@@ -4,8 +4,10 @@ import (
 	"context"
 	"dingofs-test/internal/config"
 	"dingofs-test/internal/report"
+	"dingofs-test/internal/runadapt"
 	"dingofs-test/internal/runner"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -13,8 +15,103 @@ import (
 	"strings"
 )
 
+type projectedSequenceKey struct{}
+
+// The default inventory validates the complete target only. All selected
+// batches bind the requested inventory, including existing mounts.
+func adaptSequence(ctx context.Context, command string, o runner.Options, text bool, out, log io.Writer) (context.Context, bool) {
+	steps, p, err := projectSequence(ctx, o)
+	if err != nil {
+		fmt.Fprintln(log, err)
+		return ctx, false
+	}
+	if p == nil {
+		return ctx, true
+	}
+	next, ok := applyProjection(ctx, &o, p, command, text, out, log)
+	if !ok {
+		return ctx, false
+	}
+	return context.WithValue(next, projectedSequenceKey{}, steps), true
+}
+
+func projectSequence(ctx context.Context, o runner.Options) ([]sequenceStep, *runadapt.Plan, error) {
+	target, _, err := config.LoadRunSequence(o.RunFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !target[0].Replaceable {
+		return nil, nil, fmt.Errorf("cannot override a fixed environment in a version 2 run")
+	}
+	env, err := filepath.Abs(o.EnvironmentPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	original, err := filepath.Abs(target[0].Environment)
+	if err != nil || env == original {
+		return nil, nil, err
+	}
+	p := &runadapt.Plan{RunFile: o.RunFile}
+	var kept []sequenceStep
+	for i, s := range target {
+		step := sequenceStep{RunSequenceSelection: s}
+		opts := step.options(o)
+		opts.DryRun = true
+		ref, e := runner.Plan(ctx, opts)
+		if e != nil {
+			return nil, nil, fmt.Errorf("reference selection %d: %w", i+1, e)
+		}
+		ids := sequenceIDs(ref)
+		if len(ids) == 0 || slices.Contains(ids, "") {
+			return nil, nil, fmt.Errorf("reference selection %d has no executable scenarios", i+1)
+		}
+		p.Target += len(ids)
+		opts.EnvironmentPath = env
+		actual, e := runner.Plan(ctx, opts)
+		if e != nil {
+			if !errors.As(e, &config.ResourceGap{}) {
+				return nil, nil, fmt.Errorf("selection %d: %w", i+1, e)
+			}
+			for _, item := range ref.Items {
+				if item.Applicability == "SKIP" {
+					continue
+				}
+				p.Gaps = append(p.Gaps, runadapt.Gap{
+					Task: runadapt.Task{
+						Case: item.CaseID, Profile: item.EnvironmentProfile, ScenarioID: item.ScenarioID,
+						Suite: s.Suite, Config: s.Config, Route: "main",
+					},
+					Reason: fmt.Sprintf("整批未选中（selection %d）: %v", i+1, e),
+				})
+			}
+			continue
+		}
+		if !slices.Equal(ids, sequenceIDs(actual)) {
+			return nil, nil, fmt.Errorf("selection %d scenario identity changed", i+1)
+		}
+		step.Environment = env
+		step.expected = ids
+		kept = append(kept, step)
+		p.Selected += len(ids)
+	}
+	return kept, p, nil
+}
+
+func sequenceIDs(plan runner.PlanReport) []string {
+	var ids []string
+	for _, x := range plan.Items {
+		if x.Applicability != "SKIP" {
+			ids = append(ids, x.ScenarioID)
+		}
+	}
+	return ids
+}
+
 func runBatches(ctx context.Context, command string, options runner.Options, stdout, stderr io.Writer, textSummary bool, execute func(context.Context, runner.Options) (report.Report, error)) int {
-	selections, _, err := config.LoadRunSequence(options.RunFile)
+	if steps, ok := ctx.Value(projectedSequenceKey{}).([]sequenceStep); ok {
+		return executeSequence(ctx, command, options, steps, stdout, stderr, textSummary, execute)
+	}
+	selections, _, err := config.LoadRunSequenceFor(options.RunFile, options.EnvironmentPath)
 	if err != nil {
 		if x := recording(ctx); x != nil {
 			x.problem(err.Error())
@@ -31,6 +128,7 @@ func runBatches(ctx context.Context, command string, options runner.Options, std
 
 type sequenceStep struct {
 	config.RunSequenceSelection
+	expected []string
 	reasons  map[string][]string
 	outside  []scopeGap
 	profile  string
@@ -58,6 +156,9 @@ func (s sequenceStep) options(o runner.Options) runner.Options {
 
 // A changed suite must not silently drop a requested case or widen the selection.
 func (s sequenceStep) verify(plan runner.PlanReport) error {
+	if len(s.expected) > 0 && !slices.Equal(s.expected, sequenceIDs(plan)) {
+		return fmt.Errorf("selection %s#%s changed after projection", s.Config, s.Suite)
+	}
 	if len(s.ids) == 0 {
 		return nil
 	}
@@ -91,6 +192,9 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 	if previous != nil {
 		if x != nil {
 			x.RetryOf = previous.ID
+			if previous.reportRoot == legacyDevRoot {
+				x.RetryPage, _ = filepath.Rel(x.dir, filepath.Join(legacyDevRoot, previous.ID, "report.html"))
+			}
 			x.PreviousBuilds = previous.previousBuilds
 		}
 		selections, err = previous.filter(options, selections)
@@ -303,28 +407,39 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			o.SequenceSource = selection.ManifestSource
 			o.TaskID = fmt.Sprintf("%s/%d", label, i+1)
 			fmt.Fprintf(stderr, "running selection %d/%d: %s\n", i+1, len(selections), selection.Config)
-			report, runErr := execute(ctx, o)
-			if direct && runErr == nil {
-				runErr = request.reconcile(i+1, report.Cases)
+			batchReport, runErr := execute(ctx, o)
+			if a := runCoverageFor(ctx); a != nil {
+				for _, c := range batchReport.Cases {
+					if c.Executed() {
+						a.Executed++
+						if c.Status == report.Pass {
+							a.Passed++
+						}
+					}
+				}
 			}
-			record.capture(report, runErr)
+
+			if direct && runErr == nil {
+				runErr = request.reconcile(i+1, batchReport.Cases)
+			}
+			record.capture(batchReport, runErr)
 			err = runErr
-			result.SuiteComplete = &report.SuiteComplete
-			result.ExitCode = report.ExitCode()
+			result.SuiteComplete = &batchReport.SuiteComplete
+			result.ExitCode = batchReport.ExitCode()
 			if o.DevTarget != nil && o.DevTarget.Attached() {
-				result.ExitCode = devResult(report, runErr, len(selection.ids), false, stderr, stderr)
+				result.ExitCode = devResult(batchReport, runErr, len(selection.ids), false, stderr, stderr)
 			}
 			if err != nil && result.ExitCode == 0 {
 				result.ExitCode = 2
 			}
-			if output := report.Environment["output"]; output != "" {
-				result.Report = filepath.Join(output, "report.json")
+			if output := batchReport.Environment["output"]; output != "" {
+				result.Report = filepath.Join(output, "batchReport.json")
 				result.Summary = filepath.Join(output, "summary.json")
-				result.HTML = filepath.Join(output, "report.html")
+				result.HTML = filepath.Join(output, "batchReport.html")
 			}
 			if x != nil {
 				x.problem(runErr)
-				if e := x.record(report, o); e != nil {
+				if e := x.record(batchReport, o); e != nil {
 					x.problem(e)
 					fmt.Fprintln(stderr, e)
 					result.ExitCode = 2
@@ -334,10 +449,10 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 					result.ExitCode = 2
 				}
 			}
-			summary := report.Summary()
-			result.RunName = report.RunName
-			fmt.Fprintf(stderr, "run_name=%s %s\n", report.RunName, summary.Line())
-			result.RunID, result.Verdict, result.Statuses = report.RunID, summary.Verdict, summary.Statuses
+			summary := batchReport.Summary()
+			result.RunName = batchReport.RunName
+			fmt.Fprintf(stderr, "run_name=%s %s\n", batchReport.RunName, summary.Line())
+			result.RunID, result.Verdict, result.Statuses = batchReport.RunID, summary.Verdict, summary.Statuses
 			if (x != nil || o.DevTarget != nil && o.DevTarget.Attached()) && result.ExitCode != 0 && result.Verdict == "PASS" {
 				result.Verdict = "INCOMPLETE"
 			}
@@ -387,7 +502,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 	}
 	var complete *bool
 	if command == "run" {
-		ok := code == 0 && len(results) == len(selections)
+		ok := code == 0 && len(results) == len(selections) && runCoverageFor(ctx) == nil
 		for _, result := range results {
 			ok = ok && result.SuiteComplete != nil && *result.SuiteComplete
 		}
@@ -457,6 +572,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		html = filepath.Join(record.Dir(), "report.html")
 	}
 	if err := json.NewEncoder(stdout).Encode(struct {
+		Adaptation    *runCoverage          `json:"adaptation,omitempty"`
 		Request       *requestCoverage      `json:"request_coverage,omitempty"`
 		HTML          string                `json:"execution_html,omitempty"`
 		SuiteComplete *bool                 `json:"suite_complete,omitempty"`
@@ -464,7 +580,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		DryRun        *runner.DryRunSummary `json:"dry_run,omitempty"`
 		Selected      int                   `json:"selected_batches"`
 		ExecutionID   string                `json:"execution_id,omitempty"`
-	}{request, html, complete, results, summary, len(selections), options.ExecutionID}); err != nil {
+	}{runCoverageFor(ctx), request, html, complete, results, summary, len(selections), options.ExecutionID}); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}

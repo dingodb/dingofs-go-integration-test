@@ -15,7 +15,7 @@ import (
 
 func loadSchedule(t *testing.T, name string) environment.Config {
 	t.Helper()
-	cfg, err := config.LoadRunFile("testdata/scheduling/"+name+".yaml", "../../configs/environments/40-dingofs-DingoStore.yaml")
+	cfg, err := config.LoadRunFile("testdata/scheduling/"+name+".yaml", "../../configs/environments/40-dingofs.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestDedicatedCleanupOnce(t *testing.T) {
 
 func TestReviewedPlanScopes(t *testing.T) {
 	for _, name := range []string{"ordinary", "dedicated", "global"} {
-		p, err := Plan(context.Background(), Options{RunFile: "testdata/scheduling/" + name + ".yaml", EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", DryRun: true})
+		p, err := Plan(context.Background(), Options{RunFile: "testdata/scheduling/" + name + ".yaml", EnvironmentPath: "../../configs/environments/40-dingofs.yaml", DryRun: true})
 		if err != nil {
 			t.Fatal(err)
 		}

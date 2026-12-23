@@ -112,7 +112,7 @@ suites:
 func TestFaultPlanAndMissingRunAuthorization(t *testing.T) {
 	locks := filepath.Join(t.TempDir(), "locks")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", locks)
-	args := []string{"--run-file", "../../configs/runs/process-fault.yaml", "--environment", "../../configs/environments/dedicated/local-fault.yaml", "--strict-coverage"}
+	args := []string{"--run-file", "../../configs/runs/fault/process-fault.yaml", "--environment", "../../configs/environments/dedicated/local-fault.yaml", "--strict-coverage"}
 	plan, _ := testSelection(t, 0, append([]string{"plan", "--dry-run"}, args...)...)
 	if !plan.StrictCoverage || len(plan.ProcessFaultCases) != 4 || plan.DryRun.SelectedTasks != 7 || plan.DryRun.Batches != 7 {
 		t.Fatalf("tasks=%+v faults=%v", plan.DryRun, plan.ProcessFaultCases)
@@ -124,7 +124,7 @@ func TestFaultPlanAndMissingRunAuthorization(t *testing.T) {
 	if _, err := os.Stat(locks); !os.IsNotExist(err) {
 		t.Fatalf("unauthorized run touched environment: %v", err)
 	}
-	args[3] = "../../configs/environments/40-dingofs-DingoStore.yaml"
+	args[3] = "../../configs/environments/40-dingofs.yaml"
 	_, msg = testSelection(t, 2, append([]string{"plan", "--dry-run"}, args...)...)
 	if !strings.Contains(msg, "client.crash") {
 		t.Fatal(msg)
@@ -161,12 +161,12 @@ func TestFaultAuthorizationCheckedBeforeStartingFirstSelection(t *testing.T) {
 }
 
 func TestCompleteRegressionPlansUseTheirDeclaredResources(t *testing.T) {
-	regular, _ := testSelection(t, 0, "plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/regular.yaml", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml")
-	if s := regular.DryRun; s == nil || s.SelectedTasks != 75 || s.Batches != 21 || s.EstimatedInitialMounts != 32 || s.InapplicableTasks != 89 || len(regular.ProcessFaultCases) > 0 {
+	regular, _ := testSelection(t, 0, "plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/regular.yaml", "--environment", "../../configs/environments/40-dingofs.yaml")
+	if s := regular.DryRun; s == nil || s.SelectedTasks != 81 || s.Batches != 23 || s.EstimatedInitialMounts != 35 || s.InapplicableTasks != 89 || len(regular.ProcessFaultCases) > 0 {
 		t.Fatalf("unexpected daily plan: %+v, faults %v", s, regular.ProcessFaultCases)
 	}
 	var stdout, stderr bytes.Buffer
-	args := []string{"plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/16-tikv-regression.yaml"}
+	args := []string{"plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/client/integration.yaml"}
 	if code := Main(context.Background(), args, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s", code, &stderr)
 	}
@@ -207,19 +207,19 @@ func TestDeveloperSmokeSelection(t *testing.T) {
 }
 
 func TestManagedSmokeRun(t *testing.T) {
-	p, _ := testSelection(t, 0, "plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/smoke.yaml", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml")
-	if p.DryRun.SelectedTasks != 14 || p.DryRun.UniqueCases != 9 || p.DryRun.Batches != 5 || p.DryRun.EstimatedInitialMounts != 10 || len(p.ProcessFaultCases) > 0 {
+	p, _ := testSelection(t, 0, "plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/smoke.yaml", "--environment", "../../configs/environments/40-dingofs.yaml")
+	if p.DryRun.SelectedTasks != 16 || p.DryRun.UniqueCases != 11 || p.DryRun.Batches != 5 || p.DryRun.EstimatedInitialMounts != 10 || len(p.ProcessFaultCases) > 0 {
 		t.Fatalf("unexpected managed smoke plan: %+v", p.DryRun)
 	}
 	for _, item := range p.Items {
-		if item.Suite != "smoke" && item.Suite != "cache-smoke" {
+		if item.Suite != "smoke-io" && item.Suite != "cache-smoke" {
 			t.Fatalf("unexpected selection %+v", item)
 		}
 	}
 }
 
 func TestCoverageRulesKeepIsolatedSessionsWhenFiltering(t *testing.T) {
-	base := []string{"plan", "--dry-run", "--config", "../../configs/suites/cache/fill-policy.yaml", "--suite", "integration", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml"}
+	base := []string{"plan", "--dry-run", "--config", "../../configs/suites/cache/fill-policy.yaml", "--suite", "integration", "--environment", "../../configs/environments/40-dingofs.yaml"}
 	for _, tt := range []struct {
 		profile string
 		count   int

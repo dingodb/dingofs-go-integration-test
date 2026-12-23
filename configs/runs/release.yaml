@@ -4,7 +4,7 @@
 version: 3
 release:
   source: full.yaml
-  matrix_sha256: 13ffb2116886fecbe4cef49eb9bae807aaaeeaed9c0156ef9d41171e68f52406
+  matrix_sha256: 3589d6af8a1408f1571ab9f82bdd6ad7320e6d6a66bafe97455d179a3a92b4b9
   observations:
     - data.close_only_crash_diagnostic
     - data.open_unsynced_crash_diagnostic

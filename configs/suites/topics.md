@@ -16,7 +16,7 @@
 
 例如“本地缓存下覆盖写”可以有三个不同的验证目标。查覆盖后的内容选 data，查另一端能否看到新版本选 consistency，查旧版本失效后新版本是否命中本地缓存选 cache。三类测试共享[客户端预设和拓扑](../profiles/README.md)，各自通过 matrix 选择组合。
 
-[同机自测](../runs/dev/)和 [16-TiKV 专用计划](../runs/16-tikv-regression.yaml)属于跨功能的环境入口，仍由框架管理资源。复用已有挂载时选择 [attached](filesystem/existing-mounts.yaml)。
+[同机自测](../runs/selftest/)和 [16-tikv 专用计划](../runs/client/integration.yaml)属于跨功能的环境入口，仍由框架管理资源。复用已有挂载时选择 [attached](filesystem/existing-mounts.yaml)。
 
 **新增用例按核心断言归类。** 例如 `cache.remote_read` 在 `cache/read-path.yaml` 中使用已有共享组，在 `cache/fill-policy.yaml` 中验证独立创建的缓存组。只调整客户端参数或角色搭配时改 [Profile](../profiles/README.md)，机器和资源库存放在[环境清单](../environments/README.md)。新增集群优先复用通用 Suite 和 Run。
 
@@ -27,7 +27,7 @@
 ## 客户端问题排查
 
 - 对照缓存模式下的文件内容与可见性，选择 [cache-baseline](consistency/visibility.yaml)。排查改名或旧路径可见性，选择 [metadata.yaml](consistency/metadata.yaml) 的 `diagnostics`。两者都是一致性测试，分别展开 10 和 18 个场景。
-- 跨功能排查用 [client-baseline](../runs/client-baseline.yaml)，组合[双端可见性](consistency/visibility.yaml)、[数据完整性](data/integrity.yaml)、[写回重放](recovery/writeback.yaml)和[分层缓存读取](cache/layered.yaml)。已经跑过 regular 时选 [client-supplement](../runs/client-supplement.yaml)。
+- 跨功能排查用 [client/baseline](../runs/client/baseline.yaml)，组合[双端可见性](consistency/visibility.yaml)、[数据完整性](data/integrity.yaml)、[写回重放](recovery/writeback.yaml)和[分层缓存读取](cache/layered.yaml)。已经跑过 regular 时选 [client/supplement](../runs/client/supplement.yaml)。
 
 ## 发布与一致性测试
 
@@ -36,7 +36,7 @@
 ```bash
 runner=./bin/dingofs-test-runner
 suite=configs/suites/filesystem/publication.yaml
-env40=configs/environments/40-dingofs-DingoStore.yaml
+env40=configs/environments/40-dingofs.yaml
 "$runner" plan --config "$suite" --suite integration --environment "$env40" --dry-run --strict-coverage --summary
 "$runner" run --config "$suite" --suite integration --environment "$env40" --strict-coverage
 ```
@@ -68,10 +68,10 @@ runner=./bin/dingofs-test-runner
 "$runner" suites list --topic consistency
 "$runner" suites list --topic cache
 config=configs/suites/consistency/namespace.yaml
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 "$runner" suites list --describe --config "$config"
 "$runner" plan --dry-run --strict-coverage --config "$config" --suite integration --environment "$env_file"
-"$runner" plan --dry-run --strict-coverage --run-file configs/runs/cache-consistency.yaml --environment "$env_file"
+"$runner" plan --dry-run --strict-coverage --run-file configs/runs/cache/consistency.yaml --environment "$env_file"
 ```
 
 ## 旧入口迁移
@@ -91,7 +91,7 @@ env_file=configs/environments/40-dingofs-DingoStore.yaml
 | cache/peer-cache、session-read、isolated-paths | [isolation](cache/isolation.yaml)、[local-hit](cache/local-hit.yaml)、[member-lifecycle](cache/member-lifecycle.yaml) |
 | cache/writeback-recovery、recovery/diagnostics | [cache-restart](recovery/cache-restart.yaml)、[crash-diagnostics](recovery/crash-diagnostics.yaml) |
 | recovery/recovery、writeback-limited、writeback-replay | [writeback](recovery/writeback.yaml) 的 integration、writeback-limited、recovery |
-| management/subdir-mapping | [16 TiKV Run](../runs/16-tikv-regression.yaml) 从 [subdir](management/subdir.yaml) 选择三项。直接运行完整 Suite 会额外执行重挂。 |
+| management/subdir-mapping | [16 TiKV Run](../runs/client/integration.yaml) 从 [subdir](management/subdir.yaml) 选择三项。直接运行完整 Suite 会额外执行重挂。 |
 
 ### 更早的目录迁移
 
@@ -111,7 +111,7 @@ env_file=configs/environments/40-dingofs-DingoStore.yaml
 | `cache-integration.yaml` | [cache/fill-policy.yaml](cache/fill-policy.yaml) |
 | `cache-member.yaml` | [cache/member.yaml](cache/member.yaml) |
 | `cache-capacity.yaml` | [cache/capacity.yaml](cache/capacity.yaml) |
-| `16-tikv.yaml` | [cluster-specific/16-tikv.yaml](../runs/16-tikv-regression.yaml) |
+| `16-tikv.yaml` | [cluster-specific/16-tikv.yaml](../runs/client/integration.yaml) |
 
 `suites list --topic` 按测试目标筛选。`--domain` 保持旧版筛选范围，以兼容迁移前的脚本。
 
@@ -150,9 +150,9 @@ env_file=configs/environments/40-dingofs-DingoStore.yaml
 | `multi-reader-visibility` | `consistency/multi-reader` 的 `multi-reader` |
 | `strict-close-to-open` | `consistency/close-to-open` 的 `close-to-open`，包含原 `reopen` |
 | `cache-isolation` | `consistency/metadata` 的 `metadata-cache`，按上表用 `--case` 选择写回或远程 |
-| `cache-consistency` | `smoke` 改用 `consistency/visibility` 的 `cache-smoke`。完整 `integration` 改用 `--run-file configs/runs/cache-consistency.yaml`，含 37 项缓存一致性和 3 项常规写回恢复 |
+| `cache-consistency` | `smoke` 改用 `consistency/visibility` 的 `cache-smoke`。完整 `integration` 改用 `--run-file configs/runs/cache/consistency.yaml`，含 37 项缓存一致性和 3 项常规写回恢复 |
 | `crash-boundaries` | `recovery/client-crash` 的 `fault` 覆盖同步写，`recovery/crash-diagnostics` 的 `diagnostics` 覆盖未同步写 |
-| `cache-observation-regression` | `--run-file configs/runs/cache-observation-regression.yaml`，含 `recovery/writeback` 的 `writeback-limited` 和 `cache/integration` 的 `remote-metadata` |
+| `cache/observation` | `--run-file configs/runs/cache/observation.yaml`，含 `recovery/writeback` 的 `writeback-limited` 和 `cache/integration` 的 `remote-metadata` |
 | `cache-client-lifecycle` | `cache/fill-policy` |
 | `cache-member-lifecycle` | `cache/member` |
 | `cache-capacity-topology` | `cache/capacity` |

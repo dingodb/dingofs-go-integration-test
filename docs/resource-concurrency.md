@@ -98,7 +98,7 @@ python3 tools/run_resource_concurrency.py \
 ```bash
 ./bin/dingofs-test-runner plan --summary --strict-coverage \
   --config configs/suites/consistency/namespace.yaml --suite integration \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
+  --environment configs/environments/40-dingofs.yaml
 ```
 
 `--summary` 隐含 `--dry-run`，不访问集群，也不申请环境锁。使用 `--run-file configs/runs/regular.yaml` 可以查看整个日常回归。脚本仍用 `plan --dry-run` 获取 JSON。按 `group_id` 关联 `batch_plans`、`group_resources` 和 `Items` 就能查到每批的配置、资源互斥条件与单项策略。只有可执行的任务计入批次。需要步骤说明时使用 `--dry-run --describe`。
@@ -117,11 +117,11 @@ python3 tools/run_resource_concurrency.py \
 
 ### 对比两次运行
 
-`tools/run_managed_concurrency.py` 支持两个目标。默认的 `consistency` 只选双端一致性集成套件。`regular` 复用日常清单，在 40 参考环境中选中 75 项任务，另外核对 89 项静态排除。脚本在新输出目录的 `inputs/` 保存本次选中的套件和引用的 Profile 文件，两份清单引用相同的快照路径，防止编辑源文件影响第二轮。环境文件只在原路径读取，脚本核对文件摘要，不复制 SSH 凭据。两轮环境、用例、Profile、种子、超时和批内 `jobs=2` 保持一致，依次使用 `group_jobs=1` 和 `group_jobs=2`。
+`tools/run_managed_concurrency.py` 支持两个目标。默认的 `consistency` 只选双端一致性集成套件。`regular` 复用日常清单，在 40 参考环境中选中 81 项任务，另外核对 89 项静态排除。脚本在新输出目录的 `inputs/` 保存本次选中的套件和引用的 Profile 文件，两份清单引用相同的快照路径，防止编辑源文件影响第二轮。环境文件只在原路径读取，脚本核对文件摘要，不复制 SSH 凭据。两轮环境、用例、Profile、种子、超时和批内 `jobs=2` 保持一致，依次使用 `group_jobs=1` 和 `group_jobs=2`。
 
 ```bash
 python3 tools/run_managed_concurrency.py --target regular --dry-run \
-  --environment configs/environments/40-dingofs-DingoStore.yaml \
+  --environment configs/environments/40-dingofs.yaml \
   --output output/managed-concurrency/regular-plan-$(date +%Y%m%d-%H%M%S)
 ```
 
@@ -129,7 +129,7 @@ python3 tools/run_managed_concurrency.py --target regular --dry-run \
 
 ```bash
 python3 tools/run_managed_concurrency.py --target consistency \
-  --environment configs/environments/40-dingofs-DingoStore.yaml \
+  --environment configs/environments/40-dingofs.yaml \
   --output output/managed-concurrency/consistency-$(date +%Y%m%d-%H%M%S)
 ```
 

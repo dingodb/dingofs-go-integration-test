@@ -44,7 +44,7 @@
 缓存成员 Suite 可直接选择统一环境：
 
 ```bash
-./bin/dingofs-test-runner validate --config configs/suites/cache/member.yaml --environment configs/environments/40-dingofs-DingoStore.yaml
+./bin/dingofs-test-runner validate --config configs/suites/cache/member.yaml --environment configs/environments/40-dingofs.yaml
 ```
 
 40 集群的 `remote_cache.borrowed` 借用常驻组 `client-gn-auto`。专用池 `member-tests` 在 node40 上使用 51231 至 51233 三个独立端口。迁移段 `isolated.existing.members.node_ids` 保留原有 slot1 至 slot3 的身份与目录。容量专项通过 Worker 在节点上执行。资源并发规则见[资源配置与并发](resource-concurrency.md)。

@@ -26,7 +26,7 @@
 ```bash
 ./bin/dingofs-test-runner plan --dry-run --strict-coverage \
   --config configs/suites/consistency/namespace.yaml \
-  --suite metadata-single --environment configs/environments/40-dingofs-DingoStore.yaml
+  --suite metadata-single --environment configs/environments/40-dingofs.yaml
 ```
 
 按预设查正式 Suite 和 Case，见[自动生成的覆盖矩阵](../../../docs/generated/suite-coverage.md#客户端预设与-case-覆盖矩阵)。修改参数或 Case 后执行 `go run ./cmd/dingofs-test-runner-suite-doc`，加 `--check` 可检查文档是否同步。
@@ -183,7 +183,7 @@ CTO（Close-to-Open）关注写端关闭后，另一客户端重新打开文件�
 ```bash
 ./bin/dingofs-test-runner plan --dry-run \
   --config configs/suites/consistency/namespace.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml \
+  --environment configs/environments/40-dingofs.yaml \
   --suite close-to-open --case data.close_to_open_visibility \
   --environment-profile dual.shared-remote.fill-on-write
 ```

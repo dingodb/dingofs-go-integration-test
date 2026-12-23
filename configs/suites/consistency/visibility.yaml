@@ -7,16 +7,21 @@ profile_files:
   - ../../profiles/clients/remote-shared.yaml
   - ../../profiles/clients/metadata.yaml
 environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
   - ../../profiles/topologies/dual-client.yaml
   - ../../profiles/topologies/triple-client.yaml
 
 suites:
   regression:
-    description: 目录树改名后的远程可见性
+    description: 目录树改名与分层缓存读取和失效回归
     subset: true
     matrix:
       - profiles: [dual.shared-remote.fill-on-write]
         cases: [meta.directory_tree_rename_visibility]
+      - profiles: [single.layered-cache]
+        cases: [cache.layered_read]
+      - profiles: [dual.layered-cache]
+        cases: [cache.refresh_layered_cycles]
 
   cache-smoke:
     description: 本地、远程和写回模式下的可见性抽样

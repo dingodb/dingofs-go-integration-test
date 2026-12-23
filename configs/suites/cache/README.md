@@ -37,7 +37,7 @@
 ```bash
 runner=./bin/dingofs-test-runner
 client=configs/suites/cache
-env40=configs/environments/40-dingofs-DingoStore.yaml
+env40=configs/environments/40-dingofs.yaml
 
 # 查看三个专项及其资源要求
 "$runner" suites list --domain cache

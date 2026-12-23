@@ -2,7 +2,7 @@
 
 > 本文为早期方案。[易用性复核](environment-yaml-usability-review.md)评估了两种使用方式的维护成本。[最终设计](environment-yaml-final-design.md)保留逐项资源声明，不采用下文第二步的两项简写。
 
-2026-12-16 · 评审稿 · [40-dingofs-DingoStore](../configs/environments/40-dingofs-DingoStore.yaml) · [16-TiKV](../configs/environments/16-TiKV.yaml)
+2026-12-16 · 评审稿 · [40-dingofs-DingoStore](../configs/environments/40-dingofs.yaml) · [16-TiKV](../configs/environments/16-tikv.yaml)
 
 **建议先省略已有默认值，再为重复最多的两类资源提供简写。** 保留每套集群一份公共清单。新增场景继续由 Suite、Profile 和 Run 选择资源，不新增场景环境文件。本文仅保留早期评估记录。正式 YAML 和 Runner 已升级到 v3。
 

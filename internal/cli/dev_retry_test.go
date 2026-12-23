@@ -219,3 +219,71 @@ func TestRetryMultipleProfilesAndComponents(t *testing.T) {
 		t.Fatal(all)
 	}
 }
+
+func TestLegacyDevHistoryAndRetry(t *testing.T) {
+	attachedWorkspace(t)
+	x := retryFixture(t, false)
+	if err := os.MkdirAll("results", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(devReportRoot, legacyDevRoot); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadRetry(x.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := importExecutions(io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := queryExecution(x.ID, "", ""); err != nil || got.Type != "devtest" {
+		t.Fatal(err, got.Type)
+	}
+	var out, log bytes.Buffer
+	if code := devMain(t.Context(), []string{"rerun", x.ID[:8], "--dry-run", "--client-binary", "node:/new/client"}, &out, &log); code != 0 {
+		t.Fatal(code, log.String())
+	}
+	if code := devMain(t.Context(), []string{"rerun", filepath.Join(legacyDevRoot, x.ID, "report.html"), "--dry-run", "--client-binary", "node:/new/client"}, &out, &log); code != 0 {
+		t.Fatal(code, log.String())
+	}
+}
+
+func TestRetryRenamedPublicInventory(t *testing.T) {
+	attachedWorkspace(t)
+	current, err := publicEnvironment(defaultDevTarget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest, err := fileFingerprint(current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(devEnvironmentDir, "16-TiKV.yaml")
+	recipe := retryRecipe{Environment: old, Inventory: "changed"}
+	if err := recipe.resolveInventory(); err == nil || recipe.Environment != old {
+		t.Fatal("accepted changed inventory")
+	}
+	recipe.Inventory = digest
+	if err := recipe.resolveInventory(); err != nil || recipe.Environment != current {
+		t.Fatal(err, recipe.Environment)
+	}
+}
+
+func TestRerunBeforeInventoryRename(t *testing.T) {
+	attachedWorkspace(t)
+	x := retryFixture(t, true)
+	// Recreate the two local records written by the previous runner.
+	for _, path := range []string{filepath.Join(devReportRoot, x.ID, "report.json"), filepath.Join(retryDir, x.ID+".json")} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := bytes.ReplaceAll(data, []byte("environments/40-dingofs.yaml"), []byte("environments/40-dingofs-DingoStore.yaml"))
+		if bytes.Equal(data, old) {
+			t.Fatalf("no environment reference in %s", path)
+		}
+		if err = os.WriteFile(path, old, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	devQuery(t, "rerun "+x.ID+" --dry-run", 0)
+}

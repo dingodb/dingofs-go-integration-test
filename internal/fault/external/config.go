@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	revision     = "7cd7814fad6c9c53d3982cf6bfeb5debecb5127f"
+	revision     = "55dbe90e2d708eb6c14e67bb4c0c7f1496c96b78"
 	metadataPlan = cases.MetadataFaultPlan
 )
 
@@ -34,7 +34,7 @@ type Case struct {
 
 // Cases returns the original Go suite in ID order.
 func Cases() []Case {
-	return slices.DeleteFunc(AllCases(), func(c Case) bool { return c.Reference != nil })
+	return slices.DeleteFunc(AllCases(), func(c Case) bool { return c.Reference != nil || c.integrity() })
 }
 
 func AllCases() []Case {
@@ -169,12 +169,14 @@ func (e environment) identityInventory(root string, network, storage bool, caseI
 		targets, _ := inventory["targets"].(map[string]any)
 		alias, _ := targets["mds_alias_249"].(map[string]any)
 		if alias["host"] != "10.220.70.79" || alias["allowed_host"] != "10.220.70.79" ||
-			alias["address"] != "10.225.10.249" || alias["prefix"] != 24 || alias["interface"] != "eth0" || alias["recovery_seconds"] != 300 {
+			alias["address"] != "10.225.10.249" || alias["prefix"] != 24 || alias["interface"] != "eth0" || (alias["recovery_seconds"] != 300 && alias["recovery_seconds"] != 600) {
 			return "", fmt.Errorf("unexpected env79 alias recovery target")
 		}
 		// The 7-round workload can last 360s, followed by a status probe
 		// and one write. Keep the independent timer active through both.
-		alias["recovery_seconds"] = 420
+		if alias["recovery_seconds"] == 300 {
+			alias["recovery_seconds"] = 420
+		}
 	}
 	if storage && e.Minio.S3.Endpoint == minio79 {
 		targets, _ := inventory["targets"].(map[string]any)
@@ -256,7 +258,9 @@ type Plan struct {
 	Filesystem, S3Endpoint, S3Bucket string
 	Case
 	Environment, Revision, PlanSHA256, Target, Writer, Reader, State string
-	Blocked                                                          string `json:",omitempty"`
+	Blocked                                                          string        `json:",omitempty"`
+	Workflow                                                         *WorkflowPlan `json:",omitempty"`
+	workflow                                                         *workflow
 	referenceRoot                                                    string
 	env                                                              environment
 	root                                                             string
@@ -273,7 +277,7 @@ func (s Selection) Preview(ctx context.Context, path, root string) ([]Plan, erro
 	}
 	var plans []Plan
 	for _, c := range selected {
-		if c.Reference != nil && s.Suite == "" && len(s.IDs) == 0 && s.Category == "" && s.RunLevel == "" {
+		if (c.Reference != nil || c.integrity()) && s.Suite == "" && len(s.IDs) == 0 && s.Category == "" && s.RunLevel == "" {
 			continue
 		}
 		if c.Reference == nil && c.EnvironmentContract != e.Contract {
@@ -294,7 +298,12 @@ func (s Selection) Preview(ctx context.Context, path, root string) ([]Plan, erro
 		return nil, err
 	}
 	root = tool.root
-	if err = prepareReferences(ctx, plans, root); err != nil {
+	if s.WorkflowGo {
+		err = prepareWorkflows(plans, root)
+	} else {
+		err = prepareReferences(ctx, plans, root)
+	}
+	if err != nil {
 		return nil, err
 	}
 	for i := range plans {
@@ -302,6 +311,20 @@ func (s Selection) Preview(ctx context.Context, path, root string) ([]Plan, erro
 		p.root = root
 		if p.Reference != nil {
 			continue
+		}
+		if p.s3Integrity() {
+			profile, ok := p.storage()
+			if !ok {
+				return nil, fmt.Errorf("%s requires isolated MinIO proxy", p.ID)
+			}
+			p.Filesystem, p.S3Endpoint, p.S3Bucket = profile.Name, profile.Endpoint, profile.Bucket
+			p.Target = profile.Endpoint
+		} else if p.rolling() {
+			var endpoints []string
+			for _, n := range e.Nodes {
+				endpoints = append(endpoints, n.MDS)
+			}
+			p.Target = strings.Join(endpoints, ", ")
 		}
 		if p.Scene == "remote_cache_shrink_1" {
 			p.CacheDaemonizeFlag = cacheDaemonizeFlag

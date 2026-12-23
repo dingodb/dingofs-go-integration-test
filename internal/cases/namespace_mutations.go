@@ -409,6 +409,11 @@ func deniedMutations(_ context.Context, c *CaseContext, begin workflowBegin) err
 	}
 	a, b := w.ProcessIdentity(), r.ProcessIdentity()
 	leaf := expectedLeaf{m.Inode, data}
+	if owner.Mode == 0644 && peer.Mode == 0644 {
+		if err := mappedPermissionOwner(a, b, owner, peer); err != nil {
+			return err
+		}
+	}
 	distinct := a.UID > 0 && b.UID > 0 && a.UID != b.UID && a.GID != b.GID && int(owner.UID) == a.UID && int(peer.UID) != b.UID && int(peer.GID) != b.GID && !slices.Contains(b.Groups, int(peer.GID))
 	if e = errors.Join(c.Checks.Bool("identity", true, distinct && owner.Mode == 0644 && peer.Mode == 0644), leaf.verify(ctx, r, path)); e != nil {
 		return e

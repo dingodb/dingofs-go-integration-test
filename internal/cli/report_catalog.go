@@ -16,6 +16,8 @@ type catalogBatch struct {
 	Unavailable                                   string `json:",omitempty"`
 }
 type catalogEntry struct {
+	Type, Scope                                string
+	Pairs                                      [][2]string
 	Millis                                     int64
 	ID, Name, Kind, Started, Duration, Verdict string
 	Targets                                    []string
@@ -76,7 +78,7 @@ func resolveBatch(exec string, b executionBatch) batchEvidence {
 }
 
 func catalogSummary(s executionSummary, names map[string]string) catalogEntry {
-	e := catalogEntry{ID: s.ID, Name: s.Name, Kind: s.Kind, Started: s.Time(), Duration: s.Duration(), Verdict: s.Verdict, Passed: s.Passed(), Total: s.Total()}
+	e := catalogEntry{Type: s.Type, Scope: s.Scope, Pairs: s.Pairs, ID: s.ID, Name: s.Name, Kind: s.Kind, Started: s.Time(), Duration: s.Duration(), Verdict: s.Verdict, Passed: s.Passed(), Total: s.Total()}
 	if !s.Started.IsZero() && s.Finished.After(s.Started) {
 		e.Millis = s.Finished.Sub(s.Started).Milliseconds()
 	}

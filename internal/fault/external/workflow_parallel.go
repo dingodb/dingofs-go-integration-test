@@ -1,0 +1,229 @@
+package external
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"strings"
+	"time"
+)
+
+func (f *flow) pending(ctx context.Context, s instruction) error {
+	a := s.Parameter
+	alias := a.str("alias")
+	if a["inject"] != false {
+		if err := f.inject(ctx, alias, injectionSteps(s)[0], "", "", nil); err != nil {
+			return err
+		}
+	}
+	if err := f.status(ctx, alias, 0); err != nil {
+		return err
+	}
+	role := roles(a)[0]
+	f.opened[role] = true
+	done := make(chan error, 1)
+	opctx, stop := context.WithCancel(ctx)
+	exited := make(chan struct{})
+	defer func() { stop(); <-exited }()
+	go func() { defer close(exited); _, err := f.remote(opctx, role, "metadata_probe", a, nil); done <- err }()
+	var result error
+	finished := false
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case result = <-done:
+		finished = true
+	case <-time.After(time.Duration(a.number("pending_seconds", 60)) * time.Second):
+	}
+	if err := f.recover(ctx, alias); err != nil {
+		return err
+	}
+	if finished && result == nil && a["allow_success_during_fault"] != true {
+		return fmt.Errorf("metadata operation unexpectedly completed during fault")
+	}
+	recovery, end := context.WithTimeout(ctx, time.Duration(a.number("recovery_timeout", 180))*time.Second)
+	defer end()
+	if !finished {
+		select {
+		case result = <-done:
+		case <-recovery.Done():
+			return recovery.Err()
+		}
+	}
+	if result != nil && a["allow_retry_after_recovery"] == true {
+		_, result = f.remote(recovery, role, "metadata_retry", a, nil)
+	}
+	return result
+}
+
+func (f *flow) multi(ctx context.Context, op string, a, v attributes) error {
+	list := roles(a)
+	if a.str("writer_client") != "" {
+		list = []string{a.str("writer_client")}
+	}
+	if a.str("reader_client") != "" {
+		list = append(list, a.str("reader_client"))
+	}
+	if a.str("verifier_client") != "" {
+		list = append(list, a.str("verifier_client"))
+	}
+	if rs, ok := a["reader_clients"].([]any); ok {
+		for _, r := range rs {
+			list = append(list, fmt.Sprint(r))
+		}
+	}
+	if len(list) == 0 {
+		return fmt.Errorf("no actors for %s", op)
+	}
+	child, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan error, len(list))
+	seen := map[string]bool{}
+	token := fmt.Sprint(time.Now().UnixNano())
+	for _, r := range list {
+		if seen[r] {
+			continue
+		}
+		seen[r] = true
+		args := maps.Clone(a)
+		args["cohort"] = list
+		args["token"] = token
+		go func() { _, err := f.remote(child, r, op, args, v); done <- err }()
+	}
+	var err error
+	for range seen {
+		if e := <-done; e != nil {
+			err = errors.Join(err, e)
+			cancel()
+		}
+	}
+	return err
+}
+
+// A local marker on the actor host proves that the workload reached its
+// boundary (e.g. the eighth MiB) before the controller submits the fault.
+func (f *flow) concurrent(ctx context.Context, s instruction) error {
+	op, a := s.Operation, s.Parameter
+	links := injectionSteps(s)
+	workload, args := op, maps.Clone(a)
+	restart := a.obj("restart")
+	if op == "chaos_run_during_dfs" || op == "chaos_inject_during_dfs" {
+		workload, args = a.str("workload_step"), maps.Clone(a.obj("workload"))
+	} else if strings.HasPrefix(op, "fault_mds_restart_during_") {
+		for _, k := range []string{"rename", "readdir", "negative_dentry", "unlink", "workload"} {
+			if sub := a.obj(k); sub != nil {
+				args = maps.Clone(sub)
+				break
+			}
+		}
+	} else if op == "dur_mds_single_file_history" {
+		restart = a
+	}
+	role := roles(args)[0]
+	if args.str("writer_client") != "" {
+		role = args.str("writer_client")
+	}
+	token := fmt.Sprint(time.Now().UnixNano())
+	args["barrier"] = token
+	args["leader"] = role
+	args["min_fault_seconds"] = a.number("min_fault_seconds", 0)
+	f.opened[role] = true
+	child, cancel := context.WithCancel(ctx)
+	exited := make(chan struct{})
+	defer func() { cancel(); <-exited }()
+	done := make(chan error, 1)
+	var reply attributes
+	go func() {
+		defer close(exited)
+		var err error
+		if op == "kill_client_during_write" || op == "kill_isolated_cache_during_eviction_write" || op == "fault_path_loss_during_write" {
+			reply, err = f.remote(child, role, op, args, nil)
+		} else {
+			err = f.multi(child, workload, args, nil)
+		}
+		done <- err
+	}()
+	gateTimeout := 90
+	if op == "fault_mds_restart_during_unlink_response_idempotency" {
+		// The historical case prepares all victims before starting the restart timer.
+		gateTimeout = args.number("timeout", 300)
+	}
+	gate := attributes{"barrier": token, "timeout": float64(gateTimeout)}
+	if _, err := f.remote(child, role, "wait_boundary", gate, nil); err != nil {
+		return err
+	}
+	delay := a.number("restart_delay_s", a.number("chaos_delay_s", 0))
+	select {
+	case err := <-done:
+		return errors.Join(err, fmt.Errorf("workload ended before injection"))
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(time.Duration(delay) * time.Second):
+	}
+	var err error
+	start := time.Now()
+	switch op {
+	case "chaos_run_during_dfs":
+		err = f.once(ctx, links[0], "", 3, a.number("timeout", 900))
+	case "chaos_inject_during_dfs":
+		nested := a.obj("inject")
+		err = f.inject(ctx, nested.str("alias"), links[0], "", "", nil)
+		if err == nil {
+			err = f.process(ctx, role, links[1])
+		}
+	case "kill_client_during_write":
+		err = f.process(ctx, role, links[0])
+	case "kill_isolated_cache_during_eviction_write":
+		err = f.process(ctx, "cache", links[0])
+	case "fault_path_loss_during_write":
+		info := f.fixtures["disk"]
+		if a.str("target_kind") == "remote" {
+			info = f.fixtures["cache"]
+		}
+		vars := "FAULT_ROOT=" + info.str("path_root") + ",FAULT_PATH=" + info.str("path")
+		err = f.inject(ctx, "path", links[0], vars, "", nil)
+		if err == nil {
+			err = f.status(ctx, "path", 0)
+		}
+	default:
+		err = f.restart(ctx, restart, links[0])
+	}
+	if err != nil {
+		return err
+	}
+	if _, err = f.remote(child, role, "release_boundary", gate, nil); err != nil {
+		return err
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case err = <-done:
+			if err != nil {
+				return err
+			}
+			if time.Since(start) < time.Duration(a.number("min_fault_seconds", 0))*time.Second {
+				return fmt.Errorf("insufficient fault overlap")
+			}
+			if sha := reply.str("sha256"); sha != "" {
+				f.checks[a.str("checksum_key")] = sha
+			}
+			if op == "fault_path_loss_during_write" && a.str("target_kind") == "remote" {
+				return f.recover(ctx, "path")
+			}
+			return nil
+		case <-time.After(time.Duration(a.number("sample_interval_s", 10)) * time.Second):
+			if monitor := a.obj("monitor_chaos"); monitor != nil {
+				if err = f.status(ctx, monitor.str("alias"), 0); err != nil {
+					return err
+				}
+				for key, probe := range map[string]string{"monitor_absent": "verify_client_endpoint_connection", "monitor_present": "verify_client_any_endpoint_connection"} {
+					if _, err = f.remote(child, role, probe, a.obj(key), nil); err != nil {
+						return err
+					}
+				}
+			}
+		}
+	}
+}

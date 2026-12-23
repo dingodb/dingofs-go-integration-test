@@ -9,19 +9,53 @@
 <nav><b>DINGOFS　/　执行记录</b><span>时间采用 UTC+8 · 按结束时间排序</span></nav>
 <h1>测试执行 <small>{{len .}} 条</small></h1>
 <div class="bar"><input type="search" id="q" placeholder="搜索集群、任务、日期或执行编号"><select id="v"><option value="">所有结果</option><option>PASS</option><option>FAIL</option><option>ERROR</option><option>INCOMPLETE</option><option>CANCELLED</option><option>UNFINISHED</option></select><span id="num"></span></div>
+<div class="bar" style="margin-top:12px">
+<select id="type" aria-label="Type"><option value="">全部类型</option></select>
+<select id="scope" aria-label="Scope"><option value="">全部范围</option></select>
+<select id="case" aria-label="Case" style="max-width:100%"><option value="">全部 Case</option></select>
+<select id="profile" aria-label="Profile" style="max-width:100%"><option value="">全部 Profile</option></select>
+<button id="clear" type="button">重置</button></div>
 <section class="scroll"><table><thead><tr><th>开始时间</th><th>任务 / 执行编号</th><th>环境</th><th>结果</th><th>通过 / 总项</th><th>耗时</th></tr></thead><tbody>
-{{range .}}<tr data-verdict="{{.Verdict}}" data-id="{{.ID}}"><td>{{.Time}}</td><td><a href="{{link "output/executions" .Page}}">{{.Name}}</a><br><small>{{.Short}} · {{.Kind}}{{if .Imported}} · 历史{{end}}</small></td><td>{{join .Targets " / "}}</td><td><span class="badge {{.Verdict}}">{{.Verdict}}</span></td><td>{{.Passed}} / {{.Total}}</td><td>{{.Duration}}</td></tr>{{end}}
+{{range .}}<tr data-type="{{.Type}}" data-scope="{{.Scope}}" data-pairs="{{.PairJSON}}" data-verdict="{{.Verdict}}" data-id="{{.ID}}"><td>{{.Time}}</td><td><a href="{{link "output/executions" .Page}}">{{.Name}}</a><br><small>{{.Short}} · {{.Type}} / {{.Scope}}{{if .Imported}} · 历史{{end}}</small></td><td>{{join .Targets " / "}}</td><td><span class="badge {{.Verdict}}">{{.Verdict}}</span></td><td>{{.Passed}} / {{.Total}}</td><td>{{.Duration}}</td></tr>{{end}}
 </tbody></table></section>
-<script>const q=document.querySelector('#q'),v=document.querySelector('#v'),rows=[...document.querySelectorAll('tbody tr')];function filter(){let n=0;for(const r of rows){r.hidden=!!(v.value&&r.dataset.verdict!==v.value)||!(r.textContent+r.dataset.id).toLowerCase().includes(q.value.toLowerCase().trim());if(!r.hidden)n++}document.querySelector('#num').textContent=n+' 条'}q.oninput=v.onchange=filter;filter()</script></main></html>{{end}}
+<script>
+const field=id=>document.getElementById(id);
+const controls=['q','v','type','scope','case','profile'].map(field);
+const [q,v,typ,scope,caseID,profile]=controls;
+const rows=Array.from(document.querySelectorAll('tbody tr'));
+for(const row of rows)row.pairs=JSON.parse(row.dataset.pairs)||[];
+function choices(control,values){
+  for(const value of [...new Set(values.filter(Boolean))].sort())control.add(new Option(value,value));
+}
+choices(typ,rows.map(r=>r.dataset.type));
+choices(scope,rows.map(r=>r.dataset.scope));
+choices(caseID,rows.flatMap(r=>r.pairs.map(p=>p[0])));
+choices(profile,rows.flatMap(r=>r.pairs.map(p=>p[1])));
+function filter(){
+  let n=0;
+  for(const r of rows){
+    r.hidden=!!((v.value&&r.dataset.verdict!==v.value)||
+      (typ.value&&r.dataset.type!==typ.value)||(scope.value&&r.dataset.scope!==scope.value)||
+      ((caseID.value||profile.value)&&!r.pairs.some(([id,p])=>(!caseID.value||caseID.value===id)&&(!profile.value||profile.value===p)))||
+      !(r.textContent+r.dataset.id).toLowerCase().includes(q.value.toLowerCase().trim()));
+    if(!r.hidden)n++;
+  }
+  field('num').textContent=n+' 条';
+}
+controls.forEach(c=>c.oninput=filter);
+field('clear').onclick=()=>{controls.forEach(c=>c.value='');filter()};
+filter();
+</script></main></html>{{end}}
 {{define "issue"}}<p class="warn"><b>{{.Status}} · {{.ID}}</b> {{.Profile}} {{.Actor}} {{.Step}} {{.Check}}<br>{{.Reason}}{{if or .Expected .Actual}}<br>预期 {{.Expected}}　实际 {{.Actual}}{{end}}</p>{{end}}
 {{define "report"}}{{template "header" .Name}}
 <nav><b>DINGOFS　/　执行报告</b><a href="../../index.html">全部执行</a></nav>
-<section class="hero"><div class="bar"><small>{{.Time}}　·　{{join .Targets " / "}}　·　{{.Kind}}</small><span class="badge {{.Verdict}}">{{.Verdict}}</span></div>
+<section class="hero"><div class="bar"><small>{{.Time}}　·　{{join .Targets " / "}}　·　{{.Type}} / {{.Scope}}</small><span class="badge {{.Verdict}}">{{.Verdict}}</span></div>
 <h1>{{.Name}}</h1><code>{{.ID}}</code>{{if and online (eq .Kind "full-matrix")}}　<a href="/view/#compare?scope=review%3A{{.ID}}">历史结果对比</a>{{end}}{{with link .Dir .Source}}　<a href="{{.}}">查看原始总报告</a>{{end}}
 {{if .RetryOf}}<p>复测来源 {{.RetryOf}}，原始结果仍保留。</p>{{end}}</section>
 <div class="stats"><div>执行状态<b>{{.State}}</b></div><div>用例判定<b>{{.Test}}</b></div><div>通过 / 执行项<b>{{.Passed}} / {{.Total}}</b></div><div>{{if .RecoveredAt}}历史资源状态<b>曾隔离 · 已恢复</b>{{else}}资源回收<b>{{.Resources}}</b>{{end}}</div><div>耗时<b>{{.Duration}}</b></div></div>
 <div class="bar"><span>{{range $k,$v:=.Counts}}<span class="badge {{$k}}">{{$k}} {{$v}}</span>{{end}}</span><small>计划批次 {{.Planned}} · 运行记录 {{len .Batches}} · {{if eq .Kind "full-matrix"}}分阶段合并{{else}}退出码 {{.Code}}{{end}}</small></div>
 {{with .RetryHint}}<section><b>失败复测</b> <code>{{.}}</code></section>{{end}}
+{{with .Adaptation}}<section>目标 {{.Target}} 项 · 选中 {{.Selected}} 项 · 实际执行 {{.Executed}} 项 · 目标覆盖率 {{printf "%.2f" .Ratio}}% · 环境缺口 {{len .Gaps}} 项 · 选中项中已知能力缺口 {{.Unsupported}} 项</section>{{end}}
 {{with .Outside}}<section><details><summary>未覆盖 {{len .}} 项（不计入执行结果）</summary><table><thead><tr><th>模块</th><th>用例</th><th>原因</th></tr></thead><tbody>{{range .}}<tr><td>{{.Module}}</td><td>{{.Case}}</td><td>{{.Reason}}</td></tr>{{end}}</tbody></table></details></section>{{end}}
 {{with .Gate}}<section><h2>发布必测范围核对{{if .Archived}} · 历史冻结清单{{end}}</h2>{{if .Verified}}通过 {{.Passed}} / {{.Required}} · 未达标 {{.Outstanding}} 项（失败 {{.Failed}} · 无结论 {{.Inconclusive}} · 其他 {{.Other}}）<br>范围外仅观察 {{.Observations}} 项、能力缺口 {{.Unsupported}} 项。本轮未执行正式发布验收。{{else}}缺少匹配的冻结清单，无法核对发布必测范围。{{end}}</section>{{end}}
 {{if ne .Verdict "PASS"}}<section><h2>异常与未完成项</h2>{{range .Problems}}<p class="warn">{{.}}</p>{{end}}
@@ -29,10 +63,16 @@
 {{if not .Batches}}尚未取得批次证据，请检查启动阶段和原始报告。{{end}}</section>{{end}}
 <h2>用例与测试现场</h2>
 <p class="sub">按批次查看实际尝试。共享会话按时间关联，路径反映采集时的状态，未实时探测文件是否仍在。资源回收指运行资源的释放，日志与配置可按策略保留。</p>
-<div class="bar"><input type="search" id="q" placeholder="筛选用例、场景、主机、角色或实例编号"><button id="only" aria-pressed="false">仅看异常</button></div>
+<div class="bar">
+<input type="search" id="q" placeholder="搜索步骤、主机、实例或报错">
+<select id="case" aria-label="Case" style="max-width:100%"><option value="">全部 Case</option></select>
+<select id="profile" aria-label="Profile" style="max-width:100%"><option value="">全部 Profile</option></select>
+<button id="only" aria-pressed="false">仅看异常</button>
+<button id="reset">重置</button><span id="matches" aria-live="polite"></span>
+</div>
 {{range .Batches}}{{$b:=.}}<article><div class="bar"><h2>{{.Environment}}　{{.Suite}} <small>{{.Attempt}}　{{.Verdict}} · {{.Resources}}</small></h2>{{with link $.Dir .Source}}<a href="{{.}}">步骤与完整证据 ↗</a>{{else}}{{if online}}<small>{{unavailable $.ID .}}</small>{{end}}{{end}}</div>
 <small>RunID　{{.ID}}</small>{{range .Retention}}<div class="sub">{{.}}</div>{{end}}
-{{range .Cases}}<details class="case" data-bad="{{bad .Status}}"><summary><span class="badge {{.Status}}">{{.Status}}</span><strong>{{.ID}}</strong>　{{.Profile}} <small> · 客户端 {{len .Clients}}</small></summary>
+{{range .Cases}}<details class="case" data-case="{{.ID}}" data-profile="{{.Profile}}" data-bad="{{bad .Status}}"><summary><span class="badge {{.Status}}">{{.Status}}</span><strong>{{.ID}}</strong>　{{.Profile}} <small> · 客户端 {{len .Clients}}</small></summary>
 {{if .Previous}}前次结果 {{.Previous}}{{end}}
 {{if ne .Status "PASS"}}{{template "issue" .}}{{end}}
 <div class="sub">组 {{.Group}}<br>实例 {{.Instance}}<br>会话 {{.Session}}</div>
@@ -43,4 +83,39 @@
 <div class="path"><span>配置</span><code>{{.Config}}</code><span>挂载</span><code>{{.Mount}}</code><span>缓存</span><code>{{.Cache}}</code><span>日志</span><code>{{.Log}}</code><span>控制台</span><code>{{.Console}}</code><span>端口</span><code>{{.Port}}</code><span>SHA-256</span><code>{{.SHA256}}</code></div>
 {{if .Flags}}<details><summary>脱敏配置快照</summary><pre>{{range $k,$v:=.Flags}}--{{$k}}={{$v}}
 {{end}}</pre></details>{{end}}</details>{{end}}{{else}}<small>没有采集到关联的客户端记录。</small>{{end}}</details>{{end}}</article>{{end}}
-<script>const q=document.querySelector('#q'),btn=document.querySelector('#only');let only=false;function filter(){for(const a of document.querySelectorAll('article')){let n=0;for(const row of a.querySelectorAll('.case')){row.hidden=(only&&row.dataset.bad!=='true')||!row.textContent.toLowerCase().includes(q.value.trim().toLowerCase());if(!row.hidden)n++}a.hidden=!n}}q.oninput=filter;btn.onclick=()=>{only=!only;btn.setAttribute('aria-pressed',String(only));btn.textContent=only?'显示全部':'仅看异常';filter()}</script></main></html>{{end}}
+<script>
+(()=>{
+ const field=id=>document.getElementById(id);
+ const q=field('q'), btn=field('only'), cases=field('case'), profiles=field('profile');
+ const groups=Array.from(document.querySelectorAll('article'),a=>[a,Array.from(a.querySelectorAll('.case'))]);
+ const rows=groups.flatMap(g=>g[1]);
+ for(const control of [cases,profiles]){
+   const values=rows.map(r=>r.dataset[control.id]).filter(Boolean);
+   for(const v of [...new Set(values)].sort())control.add(new Option(v,v));
+ }
+ let only=false;
+ function filter(){
+   const query=q.value.trim().toLowerCase();
+   let count=0;
+   for(const [group,items] of groups){
+     let n=0;
+     for(const row of items){
+       row.hidden=!!((only&&row.dataset.bad!=='true')||
+         (cases.value&&cases.value!==row.dataset.case)||
+         (profiles.value&&profiles.value!==row.dataset.profile)||
+         (query&&!row.textContent.toLowerCase().includes(query)));
+       if(!row.hidden)n++;
+     }
+     group.hidden=items.length>0&&!n;
+     count+=n;
+   }
+   field('matches').textContent=count+' / '+rows.length+' 项';
+   btn.setAttribute('aria-pressed',String(only));
+   btn.textContent=only?'显示全部状态':'仅看异常';
+ }
+ q.oninput=cases.onchange=profiles.onchange=filter;
+ btn.onclick=()=>{only=!only;filter()};
+ field('reset').onclick=()=>{q.value=cases.value=profiles.value='';only=false;filter()};
+ filter();
+})();
+</script></main></html>{{end}}

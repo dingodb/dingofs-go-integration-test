@@ -18,7 +18,7 @@ import (
 
 func (p Plan) group(run, dir string) env.GroupSpec {
 	e := p.env
-	fill := p.Plan != metadataPlan
+	fill := p.Plan != metadataPlan && !p.integrity()
 	zero, off := 0, false
 	profile := env.ProfileSpec{CacheStore: "none", FillGroupCache: &fill, EnableStage: fill,
 		AttrCacheTimeoutS: &zero, EntryCacheTimeoutS: &zero, ReaddirCache: &off}
@@ -26,7 +26,7 @@ func (p Plan) group(run, dir string) env.GroupSpec {
 		profile.CacheGroup = e.CacheGroup
 	}
 	g := env.GroupSpec{
-		ID: "fault79", Mode: "managed", Filesystem: e.Filesystem, ClientBinary: e.ClientBinary, ClientBaseConfig: e.ClientConfig,
+		ID: "fault79", Mode: "managed", Filesystem: p.Filesystem, ClientBinary: e.ClientBinary, ClientBaseConfig: e.ClientConfig,
 		WorkRoot: e.WorkRoot, RunID: run, SessionID: run, OutputDir: dir,
 		Profiles:  map[string]env.ProfileSpec{"fault": profile},
 		Lifecycle: env.LifecycleSpec{HealthTimeout: time.Minute, UnmountTimeout: 10 * time.Second, StopTimeout: 30 * time.Second, CleanupTimeout: 2 * time.Minute},
@@ -42,6 +42,9 @@ func (p Plan) group(run, dir string) env.GroupSpec {
 		}
 		g.Clients = append(g.Clients, env.ClientSpec{SSHIdentityFile: e.identity, SSHKnownHostsFile: e.knownHosts, Role: fmt.Sprintf("client%d", len(g.Clients)+1), Host: e.SSHUser + "@" + n.Host,
 			Profile: "fault", DummyServerPort: n.ClientPort, OverrideFlags: map[string]string{"fuse_enable_keep_cache": "false", "vfs_prefetch_blocks": "0"}})
+	}
+	if p.s3Integrity() {
+		p.configureS3(&g)
 	}
 	return g
 }
@@ -79,6 +82,11 @@ func (w *workload) start(ctx context.Context, g env.GroupSpec) error {
 		}
 		spec := executor.StartSpec{RunID: g.RunID, SessionID: g.SessionID, InstanceID: "fault", ActorID: r.Role, Mount: r.Path,
 			ExpectedMountID: r.MountID, ExpectedIdentity: &r.Identity, CrossHost: true, JoinExisting: i == 1, RequestTimeout: 90 * time.Second}
+		if w.record != nil && w.record.Plan.rolling() {
+			spec.MetadataCase = "fault.integrity_race"
+		} else if i == 0 && w.record != nil && w.record.Plan.s3Integrity() && w.record.Plan.Scene == "s3_put_internal_error_after_first" {
+			spec.MetadataCase = "fault.partial_upload"
+		}
 		actor, err := executor.StartOnEndpoint(ctx, helper, executor.RemoteEndpoint{Host: r.Host, IdentityFile: g.Clients[i].SSHIdentityFile, KnownHostsFile: g.Clients[i].SSHKnownHostsFile}, spec)
 		if err != nil {
 			return err
@@ -218,7 +226,7 @@ func (e environment) membersReady(members []cachegroup.Member, shrunk bool) bool
 
 func (j *journal) waitCache(ctx context.Context, shrunk bool) error {
 	p := j.Plan
-	if p.Plan == metadataPlan {
+	if p.Plan == metadataPlan || p.integrity() {
 		return nil
 	}
 	e := p.env

@@ -16,7 +16,7 @@ func TestFaultInventoryIsNotPublic(t *testing.T) {
 	t.Chdir("../..")
 	const path = "configs/environments/dedicated/79-dingostore.yaml"
 	code, out := runCLI("devtest", "environments", "list")
-	if code != 0 || !strings.Contains(out, "16-TiKV") || !strings.Contains(out, "40-dingofs-DingoStore") ||
+	if code != 0 || !strings.Contains(out, "16-tikv") || !strings.Contains(out, "40-dingofs") ||
 		strings.Contains(out, "79-dingostore") || strings.Contains(out, "env_79_dingofs") {
 		t.Fatal(out)
 	}
@@ -58,7 +58,7 @@ func TestFaultCommandsIsolated(t *testing.T) {
 func TestFaultYAMLCommands(t *testing.T) {
 	code, output := runCLI("cases", "list", "--category", "fault", "--format", "json")
 	var listed []caseDefinitionView
-	if code != 0 || json.Unmarshal([]byte(output), &listed) != nil || len(listed) != 96 {
+	if code != 0 || json.Unmarshal([]byte(output), &listed) != nil || len(listed) != 109 {
 		t.Fatal(output)
 	}
 	for i, c := range external.AllCases() {
@@ -77,7 +77,7 @@ func TestFaultYAMLCommands(t *testing.T) {
 		t.Fatal(output)
 	}
 	code, output = runCLI("cases", "list", "--tag", "external-chaos", "--run-level", "nightly", "--format", "json")
-	if code != 0 || json.Unmarshal([]byte(output), &listed) != nil || len(listed) != 45 {
+	if code != 0 || json.Unmarshal([]byte(output), &listed) != nil || len(listed) != 58 {
 		t.Fatal(output)
 	}
 }

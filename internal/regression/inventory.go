@@ -49,13 +49,16 @@ func InventoryForRun(path string) (config.InventoryScope, error) {
 		if r.Environment != "" {
 			return scope, fmt.Errorf("route %s uses a separate inventory, use shared inventory routes for template generation", name)
 		}
+		if r.Worker != "" && (r.Controller != "" || r.UseMain || !workerName.MatchString(r.Worker)) {
+			return scope, fmt.Errorf("invalid worker route %q", name)
+		}
 		if r.UseMain && r.Controller == "" && r.Resources == nil && r.Root == "" {
 			continue
 		}
-		if r.UseMain || r.Root != "" || r.Controller == "" || r.Resources == nil {
+		if r.UseMain || r.Root != "" || r.Controller == "" && r.Worker == "" || r.Resources == nil {
 			return scope, fmt.Errorf("invalid route %q", name)
 		}
-		scope.Routes = append(scope.Routes, config.InventoryRoute{Controller: r.Controller, Resources: *r.Resources})
+		scope.Routes = append(scope.Routes, config.InventoryRoute{Worker: r.Worker, Controller: r.Controller, Resources: *r.Resources})
 	}
 	for _, entry := range m.Selections {
 		r, ok := m.Routes[entry.Route]
@@ -64,6 +67,9 @@ func InventoryForRun(path string) (config.InventoryScope, error) {
 		}
 		if len(entry.Profiles) == 0 {
 			entry.Profiles = []string{""}
+		}
+		if r.Worker != "" {
+			r.Controller = r.Worker
 		}
 		for _, suite := range entry.Suites {
 			for _, profile := range entry.Profiles {

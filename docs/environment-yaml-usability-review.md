@@ -2,7 +2,7 @@
 
 > 本文记录 v2 下的维护实验。后续决策见[环境 YAML 最终设计](environment-yaml-final-design.md)，正式入口已升级到 v3。
 
-2026-12-16 · [16-TiKV](../configs/environments/16-TiKV.yaml) · [40-dingofs-DingoStore](../configs/environments/40-dingofs-DingoStore.yaml) · [原简化方案](environment-yaml-simplification.md)
+2026-12-16 · [16-TiKV](../configs/environments/16-tikv.yaml) · [40-dingofs-DingoStore](../configs/environments/40-dingofs.yaml) · [原简化方案](environment-yaml-simplification.md)
 
 **推荐保留一套环境一份 v2 清单，同一份清单可登记已有挂载、可启动客户端或两者。** 套件的每个测试组合选择使用方式。新增场景先确认现有资源能否满足需求，只有物理资源或访问条件发生变化时才改清单。
 
@@ -10,7 +10,7 @@
 
 ## 1. 同一台机器可以同时提供两种能力
 
-[16 的串行回归](../configs/runs/16-tikv-regression.yaml)只引用一次环境，依次选择[已有挂载套件](../configs/suites/filesystem/existing-mounts.yaml)和[动态客户端套件](../configs/runs/16-tikv-regression.yaml)。两种方式共用环境 ID 和锁。可以在清单中同时声明两种能力，串行执行不等于允许两个任务并发操作同一环境。
+[16 的串行回归](../configs/runs/client/integration.yaml)只引用一次环境，依次选择[已有挂载套件](../configs/suites/filesystem/existing-mounts.yaml)和[动态客户端套件](../configs/runs/client/integration.yaml)。两种方式共用环境 ID 和锁。可以在清单中同时声明两种能力，串行执行不等于允许两个任务并发操作同一环境。
 
 | 使用方式 | 16 集群的实际绑定 | 管理范围 |
 |---|---|---|
@@ -114,9 +114,9 @@ Managed   three-clients   client1、client2、client3 → node16    同机、独
 
 ```bash
 runner=./bin/dingofs-test-runner
-env16=configs/environments/16-TiKV.yaml
+env16=configs/environments/16-tikv.yaml
 "$runner" validate --environment "$env16"
 "$runner" plan --summary --environment "$env16" --config configs/suites/filesystem/existing-mounts.yaml --suite integration
 "$runner" plan --summary --environment "$env16" --config configs/suites/cache/member-lifecycle.yaml --suite integration
-"$runner" plan --summary --run-file configs/runs/16-tikv-regression.yaml
+"$runner" plan --summary --run-file configs/runs/client/integration.yaml
 ```

@@ -116,7 +116,7 @@ func TestGroupSelectionFiltersStrictRequirements(t *testing.T) {
 	if err := os.WriteFile(path, b, 0600); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", SuiteName: "smoke"})
+	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingofs.yaml", SuiteName: "smoke"})
 	if err != nil || len(cfg.Required) != 1 || len(cfg.Required["smoke--local-read-off"]) != 2 {
 		t.Fatalf("wrong selected manifest: %+v %v", cfg.Required, err)
 	}
@@ -126,14 +126,14 @@ func TestDualGroupSelectionFiltersGroupsAndRequirements(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
 	path := "../../configs/suites/consistency/namespace.yaml"
-	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", GroupName: "integration--dual.no-cache.stage-on"})
+	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingofs.yaml", GroupName: "integration--dual.no-cache.stage-on"})
 	if err != nil || cfg.GroupName != "integration--dual.no-cache.stage-on" || cfg.SuiteName != "" || cfg.ConfigVersion != 4 || len(cfg.Groups) != 1 || len(cfg.Required) != 1 {
 		t.Fatalf("group selection: %+v %v", cfg, err)
 	}
-	if _, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", GroupName: "integration--dual.no-cache.stage-on", SuiteName: "cross-client-all"}); err == nil {
+	if _, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingofs.yaml", GroupName: "integration--dual.no-cache.stage-on", SuiteName: "cross-client-all"}); err == nil {
 		t.Fatal("accepted group selection for version 2 suite")
 	}
-	if _, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", SuiteName: "integration--dual.no-cache.stage-on"}); err == nil {
+	if _, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingofs.yaml", SuiteName: "integration--dual.no-cache.stage-on"}); err == nil {
 		t.Fatal("accepted removed singleton suite")
 	}
 	if _, err := configuration(Options{ConfigPath: path}); err == nil {
@@ -145,7 +145,7 @@ func TestGroupSelectionUsesOwnCasesAndCoverage(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
 	path := "../../configs/suites/cache/read-path.yaml"
-	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", GroupName: "cache-read-path--single.local-read.stage-on"})
+	cfg, err := configuration(Options{ConfigPath: path, EnvironmentPath: "../../configs/environments/40-dingofs.yaml", GroupName: "cache-read-path--single.local-read.stage-on"})
 	if err != nil || cfg.GroupName != "cache-read-path--single.local-read.stage-on" || cfg.SuiteName != "" || cfg.ConfigVersion != 4 || len(cfg.Groups) != 1 || len(cfg.Required["cache-read-path--single.local-read.stage-on"]) != 3 {
 		t.Fatalf("group selection: %+v %v", cfg, err)
 	}
@@ -403,7 +403,7 @@ func TestInlineEnvironmentDoesNotEmitEmptyExternalSource(t *testing.T) {
 }
 
 func TestCrossClientSuiteCaseSelection(t *testing.T) {
-	opts := Options{ConfigPath: "../../configs/suites/consistency/namespace.yaml", EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", SuiteName: "integration"}
+	opts := Options{ConfigPath: "../../configs/suites/consistency/namespace.yaml", EnvironmentPath: "../../configs/environments/40-dingofs.yaml", SuiteName: "integration"}
 	for _, test := range []struct {
 		id       string
 		sessions int

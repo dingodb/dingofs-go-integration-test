@@ -137,7 +137,7 @@ func TestScenarioBorrowedCacheIsNotAnExclusiveResource(t *testing.T) {
 
 func TestScenarioMetadataInOfflinePlan(t *testing.T) {
 	const base = "../../configs"
-	opts := Options{DryRun: true, ConfigPath: base + "/suites/recovery/crash-diagnostics.yaml", SuiteName: "diagnostics", EnvironmentPath: base + "/environments/40-dingofs-DingoStore.yaml"}
+	opts := Options{DryRun: true, ConfigPath: base + "/suites/recovery/crash-diagnostics.yaml", SuiteName: "diagnostics", EnvironmentPath: base + "/environments/40-dingofs.yaml"}
 	worker, _, _, err := config.ProjectWorker(opts.EnvironmentPath, "node40", config.WorkerResources{Clients: []string{"client1", "client2"}, Bindings: []string{"shared"}})
 	if err != nil {
 		t.Fatal(err)

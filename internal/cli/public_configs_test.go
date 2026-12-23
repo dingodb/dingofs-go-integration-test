@@ -17,7 +17,7 @@ func (p publicConfigs) ReadDir(name string) ([]fs.DirEntry, error) {
 		return nil, err
 	}
 	return slices.DeleteFunc(entries, func(e fs.DirEntry) bool {
-		return name == "environments" && e.Name() == "credentials" || filepath.Ext(e.Name()) == ".password"
+		return (name == "." || name == "environments") && e.Name() == "credentials" || filepath.Ext(e.Name()) == ".password"
 	}), nil
 }
 
@@ -27,6 +27,12 @@ func copyPublicConfigs(root string) error {
 
 func TestCopyPublicConfigsExcludesCredentials(t *testing.T) {
 	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "configs/credentials"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "configs/credentials/ssh.yaml"), []byte("not for copying"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	dir := filepath.Join(root, "configs", "environments")
 	if err := os.MkdirAll(filepath.Join(dir, "credentials", "40-dingofs"), 0700); err != nil {
 		t.Fatal(err)
@@ -39,6 +45,9 @@ func TestCopyPublicConfigsExcludesCredentials(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if err := copyPublicConfigs(root); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat("configs/credentials"); !os.IsNotExist(err) {
+		t.Fatal("copied private controller credentials")
 	}
 	entries, err := os.ReadDir("configs/environments")
 	if err != nil || len(entries) != 1 || entries[0].Name() != "storage.yaml" {

@@ -59,7 +59,7 @@ def observe(cmd, **kwargs):
         assert args[:4] == ["nohup", params["dingo_bin"], "cache", "start"]
         assert args.count("--daemonize=true") == 1 and "--daemonize" not in args
         for key, value in params["cache_start_params"].items():
-            assert args[args.index(key)+1] == str(value)
+            assert args.count(f"{key}={value}") == 1
         starts.append(args)
         output = ""
     elif "cache group list" in command:

@@ -1,4 +1,9 @@
-# 缓存补测 Run
+# 缓存回归 Run
+
+- [capacity](capacity.yaml) 使用环境提供的 disk-control 节点和 capacity-tests 资源池。实际执行需要 `--allow-disk-fixture`。
+- [consistency](consistency.yaml) 独立执行缓存一致性和普通写回恢复。
+- [observation](observation.yaml) 独立执行限速写回及临时缓存组元数据检查。
+- [all](all.yaml) 执行完整缓存矩阵。下文介绍矩阵和四档补测，两个独立入口不扣除基线。
 
 [按七类测试目标找 Suite](../../../docs/generated/suite-topics.html) · [跨缓存模式的功能回归](../../../docs/generated/cache-coverage.md) · [缓存命中、填充与失效专项](../../../docs/generated/suite-topics.html#cache)
 
@@ -10,7 +15,7 @@
 
 ```bash
 runner=./bin/dingofs-test-runner
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 runs=configs/runs/cache
 
 "$runner" validate --run-file "$runs/daily.yaml" --environment "$env_file"
@@ -25,7 +30,7 @@ runs=configs/runs/cache
 | `+` | 这次补测选中。下面的批次和初始挂载估算只统计本次选中的任务 |
 | `-` | 该组合不在本档目标中 |
 
-运行 `./bin/dingofs-test-runner runs list` 可查看所有入口。把 `daily.yaml` 换成下表中的文件即可切换范围。以下是 40 环境的离线结果。
+运行 `./bin/dingofs-test-runner runs list` 可查看所有入口。把 `daily.yaml` 换成下表中的文件即可切换范围。Full 和 Release 补测通过 `selections_from: all.yaml` 共用目标清单，只需在 all.yaml 维护这三个入口的目标范围。以下是 40 环境的离线结果。
 
 | 测试计划 | 对照基线 | 目标 | 基线已选 | 本次执行 | 初始挂载 |
 |---|---|---:|---:|---:|---:|

@@ -6,8 +6,8 @@
 
 | 环境 | 开发 MDS | 集成 MDS | 集成已有缓存组 |
 | --- | --- | --- | --- |
-| [16-TiKV](../configs/environments/16-TiKV.yaml) | 10.220.32.16:6910 | 10.220.32.16:6910 | 未登记 |
-| [40-dingofs-DingoStore](../configs/environments/40-dingofs-DingoStore.yaml) | 10.220.32.16:6910 | 10.220.32.42:26900 | client-gn-auto |
+| [16-TiKV](../configs/environments/16-tikv.yaml) | 10.220.32.16:6910 | 10.220.32.16:6910 | 未登记 |
+| [40-dingofs-DingoStore](../configs/environments/40-dingofs.yaml) | 10.220.32.16:6910 | 10.220.32.42:26900 | client-gn-auto |
 
 开发自测在 `dev.mds` 填写单个地址。按地址选择管理工具、建卷存储和协调身份，另建临时卷。开发缓存只有显式提交缓存二进制并选择联合测试时才启用，随开发 MDS 注册和回收。集成测试的 `integration.remote_cache.borrowed` 和 `integration.remote_cache.isolated` 使用 `integration.mds`。已有挂载的实际缓存状态需另行核实。
 
@@ -33,7 +33,7 @@
 | 共用信息 | `id`、`driver`、所用主机。可指定共享的 `cleanup_timeout` | 同一环境使用相同的 ID 与协调节点，控制机和节点按各自职责持锁 |
 | 仅 Attached | `attached.expected_mount` 与 `attached.clients`。每个角色明确主机、挂载点，按需填写实际配置文件和指标端口 | 允许读写、清理本次测试数据。保留挂载、进程和既有缓存 |
 | 仅 Managed | `mds`、`filesystem`、控制端 `dingo_binary`，以及 `managed` 中的主机顺序、程序、工作根、端口和超时 | 回收本次客户端及临时挂载。已有文件系统保留，异常时工作根下保留诊断日志和生成配置 |
-| 两种方式共存 | 同时声明上面两区，同名角色分别绑定。缺少所选资源时明确报错，禁止自动换模式 | [16 串行清单](../configs/runs/16-tikv-regression.yaml)先用已有挂载，再动态创建客户端。共存不代表跨任务并发授权 |
+| 两种方式共存 | 同时声明上面两区，同名角色分别绑定。缺少所选资源时明确报错，禁止自动换模式 | [16 串行清单](../configs/runs/client/integration.yaml)先用已有挂载，再动态创建客户端。共存不代表跨任务并发授权 |
 | 使用远程缓存 | 按需填写 `mds`、管理程序和 `remote_cache`。借用组在 `borrowed` 登记端点，临时实例在 `isolated` 填写主机、监听地址、工作根和分用途的端口 | 借用组不回收，专用池仅回收本次分配的实例及目录。纯缓存任务可以省略两个客户端分区 |
 | 节点本地执行 | `workers.<主机名>` 登记节点工作根和节点上的管理程序，Run 路由选取允许的资源 | 仅传递选定资源。保留现有节点锁、凭据隔离和专项授权要求 |
 
@@ -83,7 +83,7 @@ environment:
       health_timeout: 60s
 ```
 
-在 [Attached 套件](../configs/suites/filesystem/existing-mounts.yaml)中，`client2` 使用 node17 的已有挂载。在 [Managed 套件](../configs/runs/16-tikv-regression.yaml)中，`client_placement: same-host` 让 1～3 个角色都在 node16 动态创建，各自分配端口和目录。更换 node17 的挂载点只需修改 `attached.clients.client2.mount`。
+在 [Attached 套件](../configs/suites/filesystem/existing-mounts.yaml)中，`client2` 使用 node17 的已有挂载。在 [Managed 套件](../configs/runs/client/integration.yaml)中，`client_placement: same-host` 让 1～3 个角色都在 node16 动态创建，各自分配端口和目录。更换 node17 的挂载点只需修改 `attached.clients.client2.mount`。
 
 40 集群只声明 `managed`，省略 `attached`。普通客户端按 node40、node41、node42 的顺序分配。同机套件使用列表首台，Worker 使用路由选定的节点。[40 全量清单](../configs/runs/full.yaml)继续按需借用共享组或使用专用池。
 

@@ -21,7 +21,7 @@
 runner=./bin/dingofs-test-runner
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 suite=configs/suites/consistency/visibility.yaml
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 "$runner" plan --summary --strict-coverage --config "$suite" --environment "$env_file"
 ```
 
@@ -39,7 +39,7 @@ env_file=configs/environments/40-dingofs-DingoStore.yaml
 
 ## 2. 只看一个环境或一个用例
 
-**Environment 决定用哪套资源，Profile 决定每个客户端怎么配置。** 例如同一份 [40 环境清单](../configs/environments/40-dingofs-DingoStore.yaml) 可以配合多个双端 Profile。要换集群，修改上面的 env_file 并确认资源能满足角色和缓存组要求。要换缓存模式，选择已在矩阵里声明的 Profile。
+**Environment 决定用哪套资源，Profile 决定每个客户端怎么配置。** 例如同一份 [40 环境清单](../configs/environments/40-dingofs.yaml) 可以配合多个双端 Profile。要换集群，修改上面的 env_file 并确认资源能满足角色和缓存组要求。要换缓存模式，选择已在矩阵里声明的 Profile。
 
 ```bash
 # 只看分层缓存。预计 5 个用例、5 个场景。
@@ -95,7 +95,7 @@ env_file=configs/environments/40-dingofs-DingoStore.yaml
 ```bash
 ./bin/dingofs-test-runner plan --summary \
   --run-file configs/runs/cache/pr.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
+  --environment configs/environments/40-dingofs.yaml
 ```
 
 

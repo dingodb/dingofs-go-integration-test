@@ -410,6 +410,9 @@ raise TimeoutError('member not stopped')
                 metrics["converged_ms"] = {name: int(ms) for name, ms in times}
             if step_name == "chaos_metadata_operation_recovers":
                 metrics["probe"] = re.findall(r"METADATA_PROBE_[A-Z_]+", output)
+            if step_name == "chaos_status":
+                for key, value in re.findall(r"\b(hit_count|min_hits|retries)=(\d+)", str(result.get("message") or "")):
+                    metrics[key] = int(value)
             if step_name in ("s3_io_verify_error_or_valid_data", "s3_io_expect_error"):
                 msg = str(result.get("message") or "")
                 for key, value in re.findall(r"\b(errno|stat_size|transferred|elapsed|max_elapsed|hits)=([0-9.]+)", msg):

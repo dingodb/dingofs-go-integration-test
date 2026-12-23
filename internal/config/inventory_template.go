@@ -109,7 +109,7 @@ func (r *templateRequirements) readSuite(sel InventorySuite) error {
 	return nil
 }
 
-func (o InventoryInit) requirements() (templateRequirements, error) {
+func (o InventoryInit) requirements(bindings map[string]string) (templateRequirements, error) {
 	r := templateRequirements{pools: map[string]int{}, borrowed: map[string]bool{}, workers: map[string]bool{}, owners: map[string]string{}, fixtures: map[string]bool{}}
 	if (o.Config == "") != (o.Suite == "") {
 		return r, fmt.Errorf("use --config and --suite together")
@@ -128,6 +128,12 @@ func (o InventoryInit) requirements() (templateRequirements, error) {
 	}
 	for _, route := range o.Scope.Routes {
 		host, res := route.Controller, route.Resources
+		if route.Worker != "" {
+			host = bindings[route.Worker]
+			if host == "" {
+				continue
+			}
+		}
 		r.workers[host] = r.workers[host] || len(res.Clients) > 0
 		for _, binding := range res.Bindings {
 			r.borrowed[binding] = true
@@ -244,7 +250,13 @@ func InventoryTemplate(id, mode string) ([]byte, error) {
 // All addresses in generated templates are placeholders. Never copy access
 // credentials or assume that the SSH address is a valid storage listener.
 func (o InventoryInit) Template() ([]byte, error) {
-	r, err := o.requirements()
+	bindings := map[string]string{}
+	for _, route := range o.Scope.Routes {
+		if route.Worker != "" {
+			bindings[route.Worker] = cmp.Or(o.CacheHost, "node1")
+		}
+	}
+	r, err := o.requirements(bindings)
 	if err != nil {
 		return nil, err
 	}
@@ -346,6 +358,12 @@ environment:
 	r.writeCache(&cache, ports, o.ID, host, ip, root)
 	for line := range strings.Lines(cache.String()) {
 		b.WriteString("  " + line)
+	}
+	if len(bindings) > 0 {
+		b.WriteString("  worker_bindings:\n")
+		for _, role := range slices.Sorted(maps.Keys(bindings)) {
+			fmt.Fprintf(&b, "    %q: %q\n", role, bindings[role])
+		}
 	}
 	if len(r.workers) > 0 {
 		b.WriteString("  workers:\n")

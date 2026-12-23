@@ -11,7 +11,7 @@ import (
 	"dingofs-test/internal/runner"
 )
 
-const directEnv = "configs/environments/40-dingofs-DingoStore.yaml"
+const directEnv = "configs/environments/40-dingofs.yaml"
 const directCTO = "data.close_to_open_visibility"
 
 func directQuery(t *testing.T, cmd string, want int) string {

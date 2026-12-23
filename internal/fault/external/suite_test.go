@@ -24,8 +24,8 @@ func TestFaultDedicatedSuites(t *testing.T) {
 		t.Fatalf("invalid full inventory %q (%d cases): %v", allName, len(all), err)
 	}
 	for name, count := range map[string]int{
-		"smoke": 1, "regression": 28, "cache": 23, "mds": 27,
-		"network": 19, "store": 5, "coordinator": 3, "s3": 20,
+		"smoke": 1, "regression": 28, "cache": 23, "mds": 28,
+		"network": 19, "store": 5, "coordinator": 3, "s3": 32,
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, selected, err := (Selection{Suite: suiteDir + name + ".yaml"}).Select()

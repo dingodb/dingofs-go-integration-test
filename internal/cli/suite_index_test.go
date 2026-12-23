@@ -53,7 +53,7 @@ func TestIndexCommands(t *testing.T) {
 		t.Fatal(err, single)
 	}
 	var rows []suiteindex.Suite
-	if err := json.Unmarshal([]byte(run(0, "suites", "list", "--root", "../..", "--domain", "consistency", "--format", "json")), &rows); err != nil || len(rows) != 10 {
+	if err := json.Unmarshal([]byte(run(0, "suites", "list", "--root", "../..", "--domain", "consistency", "--format", "json")), &rows); err != nil || len(rows) != 11 {
 		t.Fatal(err, len(rows))
 	}
 	for _, s := range rows {
@@ -82,7 +82,7 @@ func TestIndexCommands(t *testing.T) {
 	if files["cache.yaml"] || !files["read-path.yaml"] || !files["invalidation.yaml"] || !files["layered.yaml"] || !files["namespace.yaml"] || !files["writeback.yaml"] {
 		t.Fatalf("client files %v", files)
 	}
-	data := run(0, "plan", "--dry-run", "--config", path, "--suite", "cache-smoke", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml")
+	data := run(0, "plan", "--dry-run", "--config", path, "--suite", "cache-smoke", "--environment", "../../configs/environments/40-dingofs.yaml")
 	file := filepath.Join(t.TempDir(), "plan.json")
 	if err := os.WriteFile(file, []byte(data), 0600); err != nil {
 		t.Fatal(err)

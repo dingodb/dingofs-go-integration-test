@@ -245,7 +245,7 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					}
 				}
 			case "write_seeded_sync_open":
-				if root == nil || file != nil || held != nil || !posix.SafeRelativePath(f.Path) || f.Size <= 0 || f.Size > maxSeededFileSize || len(f.Data) != 0 {
+				if root == nil || file != nil || held != nil || !posix.SafeRelativePath(f.Path) || !spec.validSeededSize(f.Path, f.Size) || len(f.Data) != 0 {
 					e = fmt.Errorf("invalid seeded write")
 					break
 				}
@@ -640,6 +640,12 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				e = root.SyncInstanceDir()
 				record("Root.SyncInstanceDir", -1, e)
+			case "integrity_mutation":
+				if root == nil || file != nil || held != nil || !spec.CrossHost || spec.InstanceID != "fault" || spec.Reclaim || spec.OperationViewRoot || f.IntegrityInodes == nil || spec.MetadataCase != "fault.integrity_race" || spec.JoinExisting != (spec.ActorID == "client2") || (!spec.JoinExisting && spec.ActorID != "client1") {
+					return fmt.Errorf("invalid integrity actor")
+				}
+				e = root.IntegrityMutation(f.Path, f.IntegrityInodes[0], f.IntegrityInodes[1], f.IntegrityInodes[2])
+				record("Root.IntegrityMutation", -1, e)
 			case "rename_replace":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid rename replacement state")

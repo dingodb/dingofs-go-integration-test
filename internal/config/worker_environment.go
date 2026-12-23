@@ -94,13 +94,27 @@ func projectWorker(e *environmentDocument, host string, selection WorkerResource
 	cache := e.RemoteCache
 	if len(selection.Bindings)+len(selection.Pools) > 0 {
 		if cache == nil {
-			return nil, fmt.Errorf("worker %s requires remote_cache", host)
+			err := fmt.Errorf("worker %s requires remote_cache", host)
+			for _, k := range selection.Bindings {
+				if k != "shared" {
+					return nil, err
+				}
+			}
+			for _, k := range selection.Pools {
+				if purposeOf(k) == "" {
+					return nil, err
+				}
+			}
+			return nil, ResourceGap{err}
 		}
 		resources := map[string]any{}
 		bindings := map[string]string{}
 		groups := map[string]any{}
 		for _, key := range selection.Bindings {
-			name := cache.Bindings[key]
+			name, present := cache.Bindings[key]
+			if !present && key == "shared" {
+				return nil, ResourceGap{fmt.Errorf("worker %s requires shared cache binding", host)}
+			}
 			g, ok := cache.BorrowedGroups[name]
 			if !ok || name == "" || bindings[key] != "" || g.Ownership != "" && g.Ownership != "borrowed" || len(g.MemberConfigs) > 0 {
 				return nil, fmt.Errorf("invalid or non-portable worker binding %q", key)
@@ -117,6 +131,9 @@ func projectWorker(e *environmentDocument, host string, selection WorkerResource
 		for _, key := range selection.Pools {
 			physical := cache.physicalPool(key)
 			p, ok := cache.IsolatedPools[physical]
+			if !ok && physical == key && purposeOf(key) != "" {
+				return nil, ResourceGap{fmt.Errorf("worker %s requires isolated pool %q", host, key)}
+			}
 			if !ok || seenPools[physical] {
 				return nil, fmt.Errorf("invalid worker pool %q", key)
 			}

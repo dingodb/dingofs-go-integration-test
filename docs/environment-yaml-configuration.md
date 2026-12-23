@@ -4,7 +4,7 @@
 
 | 要配置什么 | 写在哪里 | 示例 |
 | --- | --- | --- |
-| 实际资源和访问方式 | 环境文件的 `environment` 下，包含环境 ID、主机、客户端实例、文件系统及缓存资源 | [16-TiKV 双模式](../configs/environments/16-TiKV.yaml) · [40 Managed](../configs/environments/40-dingofs-DingoStore.yaml) |
+| 实际资源和访问方式 | 环境文件的 `environment` 下，包含环境 ID、主机、客户端实例、文件系统及缓存资源 | [16-tikv 双模式](../configs/environments/16-tikv.yaml) · [40 Managed](../configs/environments/40-dingofs.yaml) |
 | 客户端启动参数 | Managed Profile，内联于 `profiles` 或由 `profile_files` 导入 | [Profile 使用说明](../configs/profiles/README.md) |
 | 哪些角色执行哪些用例 | Suite 的 `matrix` 用 `cases` 和 `profiles` 指定用例及环境组合，角色绑定在 `environment_profiles` 中 | [跨客户端一致性套件](../configs/suites/consistency/namespace.yaml) |
 
@@ -45,7 +45,7 @@ env_file=/home/your-user/dingofs-dev.yaml
 
 ## 远端 Attached 客户端
 
-在 `environment.hosts` 中声明 SSH 主机，在 v3 的 `attached.clients.client1`、`client2` 中分别填写 `host` 和该主机上的 `mount`。在 `attached.expected_mount` 指定经确认的来源和根目录。Group 使用 `mode: attached` 和同名客户端，保留挂载的实际参数。远端可使用 SSH 密钥或密码文件，端口默认 22，连接超时默认 8 秒。省略 `remote_helper` 时 Runner 自动分发本次构建；使用预装程序时，查找顺序为客户端实例、命名主机、环境客户端默认设置。[双主机环境示例](../configs/environments/16-TiKV.yaml) · [远端 Helper 配置](remote-helper-deployment.md)
+在 `environment.hosts` 中声明 SSH 主机，在 v3 的 `attached.clients.client1`、`client2` 中分别填写 `host` 和该主机上的 `mount`。在 `attached.expected_mount` 指定经确认的来源和根目录。Group 使用 `mode: attached` 和同名客户端，保留挂载的实际参数。远端可使用 SSH 密钥或密码文件，端口默认 22，连接超时默认 8 秒。省略 `remote_helper` 时 Runner 自动分发本次构建；使用预装程序时，查找顺序为客户端实例、命名主机、环境客户端默认设置。[双主机环境示例](../configs/environments/16-tikv.yaml) · [远端 Helper 配置](remote-helper-deployment.md)
 
 跨主机读写时，两个挂载要指向同一文件系统，两个执行账号都要能访问用例目录。需要显式指定目录和文件权限时，在 Group 中设置 `cross_host_permissions`。Runner 会在执行前验证实际访问能力。[客户端拓扑](client-topology.md)
 
@@ -182,7 +182,7 @@ run:
 ```bash
 runner=./bin/dingofs-test-runner
 config=configs/suites/consistency/namespace.yaml
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 
 "$runner" validate --config "$config" --environment "$env_file"
 "$runner" plan --config "$config" --environment "$env_file" --suite integration --describe

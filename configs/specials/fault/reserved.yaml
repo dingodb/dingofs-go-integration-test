@@ -1,0 +1,7 @@
+# Capability inventory only. Do not enumerate as executable fault suites.
+gc_trigger:
+  status: unavailable
+  reason: GC_TRIGGER_UNAVAILABLE
+  provider: dingofs-chaos-tool
+  operations: [trigger_gc, query_gc, wait_gc_complete, get_gc_statistics]
+  proposals: [DATA-011, DATA-012, DATA-013, DATA-014, DATA-015]

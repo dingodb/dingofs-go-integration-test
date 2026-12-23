@@ -16,7 +16,7 @@ func TestCatalogAuditAndHistoricalRegressionCoordinates(t *testing.T) {
 	if review.Invalid != 0 || review.Count != len(cases.Catalog()) || review.Observations != 2 || review.Checks == 0 {
 		t.Fatalf("catalog: %d invalid, %d cases, %d diagnostics, %d checks", review.Invalid, review.Count, review.Observations, review.Checks)
 	}
-	p, err := Plan(t.Context(), Options{DryRun: true, StrictCoverage: true, RunFile: "../../configs/runs/regular.yaml", EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml"})
+	p, err := Plan(t.Context(), Options{DryRun: true, StrictCoverage: true, RunFile: "../../configs/runs/regular.yaml", EnvironmentPath: "../../configs/environments/40-dingofs.yaml"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestCatalogAuditAndHistoricalRegressionCoordinates(t *testing.T) {
 }
 
 func TestDiskAuthorizationBeforeRunDirectoryAndAcquire(t *testing.T) {
-	o := Options{ConfigPath: "../../configs/suites/cache/capacity.yaml", SuiteName: "privileged-integration", EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", DryRun: true}
+	o := Options{ConfigPath: "../../configs/suites/cache/capacity.yaml", SuiteName: "privileged-integration", EnvironmentPath: "../../configs/environments/40-dingofs.yaml", DryRun: true}
 	plan, err := Plan(t.Context(), o)
 	if err != nil || !plan.UsesDiskFixture {
 		t.Fatal("missing offline disk preflight", err)
@@ -77,7 +77,7 @@ func TestReplayPlanOnlyUsesSelectionOptions(t *testing.T) {
 }
 
 func TestSharedInventoryNeverRunsDiskFixtureOnController(t *testing.T) {
-	o := Options{ConfigPath: "../../configs/suites/cache/capacity.yaml", SuiteName: "privileged-integration", EnvironmentPath: "../../configs/environments/40-dingofs-DingoStore.yaml", AllowDiskFixture: true}
+	o := Options{ConfigPath: "../../configs/suites/cache/capacity.yaml", SuiteName: "privileged-integration", EnvironmentPath: "../../configs/environments/40-dingofs.yaml", AllowDiskFixture: true}
 	o.BeforeAcquire = func(string, string) error { t.Fatal("acquired lock on wrong host"); return nil }
 	if _, err := Plan(t.Context(), o); err == nil || !strings.Contains(err.Error(), "node-local") {
 		t.Fatal("online plan must require worker route", err)
@@ -99,15 +99,19 @@ func TestResolvedSuiteSubsets(t *testing.T) {
 		{"cache/member-lifecycle", "smoke", []string{"integration"}},
 		{"cache/fill-policy", "smoke", []string{"integration"}},
 		{"consistency/namespace", "smoke", []string{"integration"}},
+		{"consistency/namespace", "smoke-io", []string{"integration"}},
 		{"consistency/visibility", "cache-smoke", []string{"cache-consistency"}},
-		{"consistency/visibility", "regression", []string{"cache-consistency"}},
-		{"filesystem/file", "regression", []string{"integration", "tools"}},
+		{"consistency/visibility", "regression", []string{"cache-consistency", "cache-layered-read", "cache-refresh"}},
+		{"filesystem/file", "regression", []string{"integration", "tools", "namespace-integrity"}},
 	} {
 		t.Run(tc.file+"/"+tc.subset, func(t *testing.T) {
 			scenarios := func(suite string) []PlanItem {
 				path := "../../configs/suites/" + tc.file + ".yaml"
-				if suite == "tools" {
-					path = "../../configs/suites/application/tools.yaml"
+				if source := map[string]string{
+					"tools": "application/tools", "cache-layered-read": "cache/layered",
+					"cache-refresh": "cache/invalidation", "namespace-integrity": "filesystem/namespace",
+				}[suite]; source != "" {
+					path = "../../configs/suites/" + source + ".yaml"
 				}
 				t.Helper()
 				p, err := Plan(t.Context(), Options{ConfigPath: path, SuiteName: suite, EnvironmentPath: filepath.Join("../..", config.FormalSuiteEnvironment(path)), DryRun: true, StrictCoverage: true})

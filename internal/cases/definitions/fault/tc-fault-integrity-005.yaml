@@ -1,0 +1,17 @@
+version: 2
+id: TC-FAULT-INTEGRITY-005
+name: GET 等长损坏验证首字节
+description: GET 等长损坏验证首字节。检查代理实际命中和恢复后 SHA256。
+category: fault
+run_level: nightly
+tags:
+- external-chaos
+- s3
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/dingofs/s3_proxy_fault.yaml
+  scene_name: s3_get_corrupt_first
+  risk_level: high
+steps:
+- id: fault
+  include: integrity

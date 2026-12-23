@@ -3,6 +3,7 @@ package config
 import (
 	"dingofs-test/internal/envlock"
 	"dingofs-test/internal/executor"
+	"dingofs-test/internal/sshcredentials"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -20,8 +21,9 @@ import (
 var routesJSON []byte
 
 type siteRoute struct {
-	Name, Host string
-	Port       int
+	Name, Host  string
+	Port        int
+	ExistingSSH bool // This coordinator was already the SSH lock owner before pinning.
 }
 
 var routes = func() map[string]siteRoute {
@@ -79,7 +81,9 @@ func bindCoordinator(e *environmentDocument) {
 	e.Lock.Directory = ""
 	e.Lock.Remote = &envlock.Coordinator{Name: pin.Name, Endpoint: ep}
 	if pinned {
-		e.Lock.Remote.Migration = e.Lock.Location()
+		if !pin.ExistingSSH {
+			e.Lock.Remote.Migration = e.Lock.Location()
+		}
 		if ep.Password == "" && ep.PasswordFile == "" {
 			e.Lock.Remote.Endpoint.PasswordFile = hostCredential(ep)
 		}
@@ -129,6 +133,15 @@ func bindClusterCredentials(hosts map[string]hostDocument, inventory, dir string
 		if os.IsNotExist(err) {
 			continue
 		}
+		if err == nil {
+			matched, e := catalogLogin(endpoint(h))
+			if e != nil {
+				return e
+			}
+			if matched {
+				continue
+			}
+		}
 		if err != nil || !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || st.Size() == 0 {
 			return fmt.Errorf("hosts.%s: expected a nonempty private SSH password file (0600)", id)
 		}
@@ -136,6 +149,13 @@ func bindClusterCredentials(hosts map[string]hostDocument, inventory, dir string
 		hosts[id] = h
 	}
 	return nil
+}
+
+// A legacy file must never mask a catalog login. Leave matched endpoints
+// unbound; only the transport may attach the actual authentication material.
+func catalogLogin(ep executor.RemoteEndpoint) (bool, error) {
+	password, key, err := sshcredentials.Lookup(ep.Host, ep.Port)
+	return password != "" || key != "", err
 }
 
 func hostCredential(ep executor.RemoteEndpoint) string {
@@ -148,6 +168,9 @@ func hostCredential(ep executor.RemoteEndpoint) string {
 		return ""
 	}
 	if st, err := os.Lstat(path); err == nil && st.Mode().IsRegular() {
+		if matched, e := catalogLogin(ep); matched || e != nil {
+			return ""
+		}
 		return path
 	}
 	return ""

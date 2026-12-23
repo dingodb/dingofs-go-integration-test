@@ -30,7 +30,7 @@ def read_json(path):
 def note(row):
     if row['skipped'] or row['errors']:
         return '有未扫描项，人工核查'
-    if row['name'] in ('output/environment-locks', 'output/by-name', 'output/daily'):
+    if row['name'] in ('output/environment-locks', 'output/daily'):
         return '框架运行或导航目录，保留'
     if row['unresolved'] or row['state_files']:
         return '含未定稿记录或状态文件，保留核查'
@@ -125,7 +125,7 @@ def main():
     now = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
     text = ['# 测试结果目录盘点', '', f'盘点时间 {now}', '',
             '只读扫描 output 和 results 的原有一级目录及文件。跳过新生成的 executions、latest、.index、挂载目录和缓存树，符号链接只统计引用。大小按普通文件逻辑字节数求和。',
-            '报告数按 report.json 文件统计，可能同时包含执行总报告与批次。引用数包含名称链接、自测批次链接及回归尝试路径，不保证覆盖外部引用。未定包含缺少结束时间或判定依据的记录。表中建议不授权删除。', '']
+            '报告数按 report.json 文件统计，可能同时包含执行总报告与批次。引用数包含历史软链接、自测批次链接及回归尝试路径，不保证覆盖外部引用。未定包含缺少结束时间或判定依据的记录。表中建议不授权删除。', '']
     for root in ('output', 'results'):
         subset = [x for x in rows if x['name'].startswith(root + '/')]
         text.append(f"- `{root}` 共 {len(subset)} 个一级条目，{sum(x['bytes'] for x in subset)/2**30:.2f} GiB，{sum(x['reports'] for x in subset)} 份报告。")

@@ -36,7 +36,7 @@ function show(){
  for(let route of r.routes){let [file,suite]=route.split('#');h+='<small><a href="../../'+esc(file)+'">'+esc(file.replace('configs/suites/',''))+'</a>　#'+esc(suite)+'</small>'}
  h+='<details '+(key===first&&type==='独立缓存组'?'open':'')+'><summary>查看场景 ID 和查询命令</summary><code>'+esc(r.id)+'</code>';
  let cmd='./bin/dingofs-test-runner suites find --case '+key;
- if(key===first||key===second){let [file,suite]=r.routes[0].split('#');cmd='./bin/dingofs-test-runner plan --dry-run --summary \\\n  --environment configs/environments/40-dingofs-DingoStore.yaml \\\n  --config '+file+' \\\n  --suite '+suite+' --case '+key+' \\\n  --environment-profile '+r.p}
+ if(key===first||key===second){let [file,suite]=r.routes[0].split('#');cmd='./bin/dingofs-test-runner plan --dry-run --summary \\\n  --environment configs/environments/40-dingofs.yaml \\\n  --config '+file+' \\\n  --suite '+suite+' --case '+key+' \\\n  --environment-profile '+r.p}
  h+='<pre>'+esc(cmd)+'</pre><small>在仓库根目录使用。仅查询或预览，不执行测试。</small></details></article>'
  }
  el.innerHTML=h

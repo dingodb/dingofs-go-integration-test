@@ -14,7 +14,7 @@ import (
 	"dingofs-test/internal/runner"
 )
 
-const devInventory = "configs/environments/40-dingofs-DingoStore.yaml"
+const devInventory = "configs/environments/40-dingofs.yaml"
 
 func TestDevelopmentCombinedPlan(t *testing.T) {
 	t.Chdir("../..")
@@ -94,7 +94,7 @@ func TestDevelopmentCombinedPlan(t *testing.T) {
 				}
 			}
 		}
-		if items != 20 || caches == 0 || clients == 0 {
+		if items != 22 || caches == 0 || clients == 0 {
 			t.Fatal(items, caches, clients)
 		}
 	}
@@ -105,8 +105,7 @@ func TestDevelopmentCombinedPlan(t *testing.T) {
 }
 
 func TestDevelopmentRejectsInvalidInput(t *testing.T) {
-	t.Chdir("../..")
-	t.Setenv("DINGOFS_TEST_ENVIRONMENT", devInventory)
+	attachedWorkspace(t)
 	for _, q := range []struct{ args, reason string }{
 		{"plan --smoke --cache-flag log_v=3", "no isolated cache"},
 		{"run --smoke --cache-binary /opt/test-cache", "no isolated cache"},

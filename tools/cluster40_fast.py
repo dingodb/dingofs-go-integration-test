@@ -330,7 +330,7 @@ def prepare(binary, expected_matrix=None):
     Path("configs/deployments").mkdir(exist_ok=True)
     for preset in ("40-dingofs", "16-tikv"):
         shutil.copy2(ROOT / f"configs/deployments/{preset}.yaml", "configs/deployments")
-    env_file = ROOT / "configs/environments/40-dingofs-DingoStore.yaml"
+    env_file = ROOT / "configs/environments/40-dingofs.yaml"
     config = read_yaml(env_file)
     env = config["environment"]
     require(env.pop("ssh_credentials_dir") == "credentials/40-dingofs", "credential path drift")
@@ -338,6 +338,10 @@ def prepare(binary, expected_matrix=None):
     require(integration["client"]["hosts"] == ["node40", "node41", "node42"], "host drift")
     integration["retention"]["automatic"] = False
     integration["client"]["lifecycle"]["health_timeout"] = "3m"
+    # Allow ordinary FUSE shutdown to drain pending reads on the 40 site.
+    # This changes neither case timeouts nor visibility deadlines.
+    integration["client"]["lifecycle"]["stop_timeout"] = "3m"
+    env["cleanup_timeout"] = "10m"
     env["workers"]["node42"] = dict(work_root="/home/dingofs/dingofs-test",
                                     dingo_binary="/usr/local/bin/dingo")
     write("configs/environments/worker.yaml", config)
@@ -351,7 +355,12 @@ def prepare(binary, expected_matrix=None):
     if expected_matrix:
         require(original["matrix_sha256"] == expected_matrix, "unexpected full matrix")
     route = full.get("routes", {}).get("local-clients")
-    if route and route.get("controller") == "node40":
+    if route and route.get("worker") == "client-control":
+        require(env["worker_bindings"]["client-control"] == "node40", "worker binding drift")
+        # The alternate execution overrides only this route in the scratch manifest.
+        del route["worker"]
+        route["controller"] = "node42"
+    elif route and route.get("controller") == "node40":
         route["controller"] = "node42"
     write("configs/runs/all.yaml", full)
     base = plan("all")
@@ -463,7 +472,7 @@ def execute(phases):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path, help="new directory under results/")
+    parser.add_argument("directory", type=Path, help="new directory under output/full-matrix/")
     parser.add_argument("--runner", type=Path, required=True)
     parser.add_argument("--expect-matrix", help="require the reviewed full matrix SHA256")
     parser.add_argument("--execute", action="store_true", help="default is dry-run only")
@@ -473,15 +482,20 @@ def main():
     if opts.execute and not all(getattr(opts, f[2:].replace("-", "_")) for f in FLAGS):
         parser.error("execution requires " + " ".join(FLAGS))
     path = opts.directory.resolve()
-    require((ROOT / "results").resolve() in path.parents, "choose a new path under results/")
+    require(ROOT / "output/full-matrix" == path.parent and not opts.directory.is_symlink(), "choose a new path under output/full-matrix/")
     binary = opts.runner.resolve(strict=True)
     os.umask(0o077)
-    os.environ["DINGOFS_CREDENTIALS_DIR"] = str(ROOT / "configs/environments/credentials/40-dingofs")
+    # Keep SSH logins on the controller when changing to the run directory.
+    catalog = ROOT / "configs/credentials/ssh.yaml"
+    if not os.environ.get("DINGOFS_CREDENTIALS_DIR"):
+        if catalog.exists() or catalog.is_symlink():
+            os.environ.setdefault("DINGOFS_SSH_CREDENTIALS_FILE", str(catalog))
+        os.environ["DINGOFS_CREDENTIALS_DIR"] = str(ROOT / "configs/environments/credentials/40-dingofs")
     path.mkdir(parents=True)
     os.chdir(path)
     phases = prepare(binary, opts.expect_matrix)
     if opts.execute:
-        with open(ROOT / "results/.cluster40-fast.lock", "w") as lock:
+        with open(ROOT / "output/.cluster40-fast.lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             return execute(phases)
     return 0

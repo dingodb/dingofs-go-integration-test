@@ -110,14 +110,14 @@ func TestReservedBusinessScopes(t *testing.T) {
 }
 func TestBusinessSelection(t *testing.T) {
 	t.Chdir("../..")
-	t.Setenv("DINGOFS_TEST_ENVIRONMENT", "configs/environments/40-dingofs-DingoStore.yaml")
+	t.Setenv("DINGOFS_TEST_ENVIRONMENT", "configs/environments/40-dingofs.yaml")
 	for _, q := range []struct {
 		args  string
 		count int
 	}{
-		{"--smoke", 14}, {"--domain filesystem --module meta-cache", 33},
+		{"--smoke", 16}, {"--domain filesystem --module meta-cache", 33},
 		{"--module namespace --tag exception", 5}, {"--tag concurrency", 38},
-		{"--smoke --module distributed-cache", 20}, {"--tag exception", 8},
+		{"--smoke --module distributed-cache", 22}, {"--tag exception", 8},
 		{"--smoke --domain management", 0}, {"--module wrong", 0}, {"--tag exception --module io", 0},
 	} {
 		var out, log bytes.Buffer
@@ -141,7 +141,7 @@ func TestBusinessSelection(t *testing.T) {
 }
 func TestBusinessRunPreflightsAll(t *testing.T) {
 	t.Chdir("../..")
-	steps, err := businessSequence(businessFlags{modules: []string{"namespace"}, caseIDs: []string{"fs.failed_operations_preserve_state"}}, false, "exception", "configs/environments/40-dingofs-DingoStore.yaml", io.Discard)
+	steps, err := businessSequence(businessFlags{modules: []string{"namespace"}, caseIDs: []string{"fs.failed_operations_preserve_state"}}, false, "exception", "configs/environments/40-dingofs.yaml", io.Discard)
 	if err != nil || len(steps) != 1 {
 		t.Fatal(err, len(steps))
 	}
@@ -178,8 +178,8 @@ func TestBusinessExactCases(t *testing.T) {
 		{"--module distributed-cache --case " + fill + " --case=" + hit + " --case " + fill, 2, 2, []string{fill, hit}},
 		{"--module distributed-cache --case cache.remote_read", 1, 2, []string{"cache.remote_read"}},
 		{"--module client-cache --module distributed-cache --case cache.local_disk_read --case " + hit, 2, 2, []string{"cache.local_disk_read", hit}},
-		{"--smoke --module consistency --case data.fsync_visibility", 9, 14, []string{"data.fsync_visibility"}},
-		{"--smoke --module distributed-cache --case " + fill + " --case " + hit + " --cache-flag log_v=3 --cache-binary /opt/cache", 11, 16, []string{fill, hit, "data.fsync_visibility"}},
+		{"--smoke --module consistency --case data.fsync_visibility", 11, 16, []string{"data.fsync_visibility"}},
+		{"--smoke --module distributed-cache --case " + fill + " --case " + hit + " --cache-flag log_v=3 --cache-binary /opt/cache", 13, 18, []string{fill, hit, "data.fsync_visibility"}},
 	} {
 		t.Run(q.args, func(t *testing.T) {
 			var out, log bytes.Buffer
@@ -217,8 +217,7 @@ func TestBusinessExactCases(t *testing.T) {
 }
 
 func TestBusinessExactCasesRejectIncompleteSelection(t *testing.T) {
-	t.Chdir("../..")
-	t.Setenv("DINGOFS_TEST_ENVIRONMENT", devInventory)
+	attachedWorkspace(t)
 	for _, q := range []struct{ args, reason string }{
 		{"--module distributed-cache --case missing", "unknown case"},
 		{"--smoke --module distributed-cache --case data.fsync_visibility", "outside the selected scope"},

@@ -3334,7 +3334,7 @@
       }
       const id = r.execution_id || r.run_id;
       if (!index.has(id)) index.set(id, {
-        ID: id, Name: r.run_label || r.suite || r.run_name, Kind: '历史批次',
+        ID: id, Name: r.run_label || r.suite || r.run_name, Kind: '历史批次', Type: r.run_type==='dev'?'devtest':'integration', Scope: r.batch_count>1?'run':'suite', Pairs: [],
         Started: date(r.started_at), Millis: Date.parse(r.finished_at) - Date.parse(r.started_at),
         Verdict: r.batch_count > 1 ? 'UNFINISHED' : r.verdict,
         Duration: duration(Date.parse(r.finished_at) - Date.parse(r.started_at)),
@@ -3342,6 +3342,7 @@
       });
       const e = index.get(id);
       if (e.legacy) {
+        e.Pairs.push(...(source?.Tasks || []).map(t=>[t.ID,t.Profile]));
         e.Targets = unique([...e.Targets, r.environment]);
         e.Passed += r.passed;
         e.Total += r.tasks;
@@ -3364,7 +3365,7 @@
     const single = e.Batches.length === 1 && e.Batches[0].URL;
     const label = e.Name || e.Kind || short(e.ID);
     const task = div('catalog-task', single || !e.legacy ? link(full ? url('overview', {scope: reviewKey(full)}) : single || details, 'more', label) : label,
-      div('line', mono(short(e.ID)), muted(full ? '全量回归' : e.Kind), (full || single) && !e.legacy ? link(details, 'more', '执行摘要') : null));
+      div('line', mono(short(e.ID)), muted(e.Type && e.Scope ? e.Type + ' / ' + e.Scope : e.Kind), (full || single) && !e.legacy ? link(details, 'more', '执行摘要') : null));
     if (full) {
       const baseline = priorRounds(full)[0];
       if (baseline) {
@@ -3427,6 +3428,11 @@
     const input = query.querySelector('input');
     input.value = state.q || '';
     const choice = (name, items, value) => select(name, [['',name], ...unique(items).sort().map(v => [v,v])],value,reset);
+    const typ = choice('全部类型',all.map(e=>e.Type),state.execType);
+    const scopeFilter = choice('全部范围',all.map(e=>e.Scope),state.execScope);
+    const pairs = all.flatMap(e=>e.Pairs || []);
+    const caseFilter = choice('全部 Case',pairs.map(p=>p[0]),state.caseID);
+    const profileFilter = choice('全部 Profile',pairs.map(p=>p[1]),state.profile);
     const envOptions = unique([...all.flatMap(e => e.Targets),canonical(state.env)]).sort();
     const env = select('全部环境', [['','全部环境'],...envOptions.map(id => [id,environmentLabel(id)])],
       canonical(state.env) || '',reset);
@@ -3445,8 +3451,9 @@
     main.append(title(trend ? '历史趋势' : '执行记录',
       trend ? '按北京时间开始日期统计，每个执行编号计一次。通过率为通过次数占全部执行的比例，错误、取消和未完成计入其他。点击日期查看明细。' :
       '按开始时间倒序排列（北京时间）。展开批次查看原始报告，执行摘要保留资源回收和启动失败信息。', jump),
-      div('filters', query, env, verdict, from, muted('至'), to, button('重置', () => {
+      div('filters', query, env, verdict, typ, scopeFilter, caseFilter, profileFilter, from, muted('至'), to, button('重置', () => {
         input.value = env.value = from.value = to.value = '';
+        typ.value = scopeFilter.value = caseFilter.value = profileFilter.value = '';
         if (verdict) verdict.value = '';
         reset();
       })), result);
@@ -3454,12 +3461,16 @@
       const q = input.value.trim().toLowerCase();
       const rows = all.filter(e => {
         const day = e.Started.slice(0,10);
+        if (typ.value && typ.value !== e.Type || scopeFilter.value && scopeFilter.value !== e.Scope) return false;
+        if ((caseFilter.value || profileFilter.value) && !(e.Pairs || []).some(([id,p]) =>
+          (!caseFilter.value || id === caseFilter.value) && (!profileFilter.value || p === profileFilter.value))) return false;
         return (!env.value || e.Targets.includes(env.value)) && (!verdict?.value || e.Verdict === verdict.value)
           && (!from.value || day >= from.value) && (!to.value || day <= to.value)
           && (!q || [e.ID,e.Name,e.Kind,...e.Targets.map(environmentLabel),...e.Batches.flatMap(b => [b.ID,b.Environment,b.Suite,b.keywords])]
             .join(' ').toLowerCase().includes(q));
       });
-      const params = {q,env:env.value,verdict:verdict?.value,from:from.value,to:to.value};
+      const params = {q,env:env.value,verdict:verdict?.value,from:from.value,to:to.value,
+        execType:typ.value,execScope:scopeFilter.value,caseID:caseFilter.value,profile:profileFilter.value};
       const other = trend ? 'executions' : 'trends';
       jump.href = url(other, {...params, verdict:''});
       root.querySelector('.nav[data-page="' + other + '"]').href = jump.href;

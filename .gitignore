@@ -18,6 +18,10 @@ __pycache__/
 # Keep retired private inventories out of version control.
 /configs/environments/devtest/*.yaml
 
-# Private per-cluster SSH password files
+# Local SSH logins and legacy per-cluster password files
+/configs/credentials/ssh.yaml
 /configs/environments/credentials/
 /.runtime/
+
+# Reproducible per-inventory execution plans
+/configs/runs/.adapted/

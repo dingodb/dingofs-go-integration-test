@@ -41,12 +41,12 @@ type manifest struct {
 	}
 }
 type route struct {
-	UseMain                 bool                    `yaml:"use_main"`
-	Resources               *config.WorkerResources `yaml:"resources"`
-	snapshot                []byte
-	Environment, Controller string
-	Root                    string `yaml:"work_root"`
-	endpoint                executor.RemoteEndpoint
+	UseMain                         bool                    `yaml:"use_main"`
+	Resources                       *config.WorkerResources `yaml:"resources"`
+	snapshot                        []byte
+	Environment, Controller, Worker string
+	Root                            string `yaml:"work_root"`
+	endpoint                        executor.RemoteEndpoint
 }
 type inventory = config.RoutingInventory
 
@@ -137,6 +137,7 @@ func plannedTask(c cases.Case, group, profile, unsupported string) Task {
 	return t
 }
 
+var workerName = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 var rootPattern = regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`)
 
 func (r *route) bind(base inventory) error {
@@ -178,6 +179,16 @@ func (r *route) bindController(base inventory) error {
 }
 
 func (r *route) resolve(base inventory, dir, main string) error {
+	if r.Worker != "" {
+		if r.Controller != "" || r.UseMain || r.Environment != "" || r.Resources == nil || r.Root != "" || !workerName.MatchString(r.Worker) {
+			return errors.New("worker requires resources and excludes explicit controller, environment, work_root and use_main")
+		}
+		host, err := base.WorkerHost(r.Worker)
+		if err != nil {
+			return err
+		}
+		r.Controller = host
+	}
 	if r.Environment != "" {
 		if r.UseMain || r.Resources != nil || filepath.IsAbs(r.Environment) {
 			return errors.New("invalid legacy route environment")
@@ -391,8 +402,14 @@ func build(ctx context.Context, path, environment string, fullSource bool) (Plan
 	}
 	p.Hashes = map[string]string{resolved: digest(data)}
 	dir := filepath.Dir(resolved)
+	var contextFile string
 	if m.Context != "" {
-		p.annotations, err = report.LoadContext(filepath.Join(dir, m.Context))
+		contextFile = filepath.Join(dir, m.Context)
+	} else if m.RequireAll {
+		contextFile = base.ReportContext
+	}
+	if contextFile != "" {
+		p.annotations, err = report.LoadContext(contextFile)
 		if err != nil {
 			return p, err
 		}

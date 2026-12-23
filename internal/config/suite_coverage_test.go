@@ -132,7 +132,7 @@ func TestSuiteCoverageRejectsInvalidDocumentWithoutGroups(t *testing.T) {
 
 func TestNormalConsistencyTwentyScenariosSelected(t *testing.T) {
 
-	const env = "../../configs/environments/40-dingofs-DingoStore.yaml"
+	const env = "../../configs/environments/40-dingofs.yaml"
 	scenarios := []struct{ group, id string }{
 		{"triple.local-writeback.all-suffixes", "data.writeback_stale_stage_no_replay"},
 		{"triple.local-writeback.default-suffix", "data.generation_invalidation_matrix"},
@@ -155,7 +155,7 @@ func TestNormalConsistencyTwentyScenariosSelected(t *testing.T) {
 		{"triple.layered-cache", "data.generation_invalidation_matrix"},
 		{"dual.no-cache.stage-off", "data.size_transition_matrix"},
 	}
-	cfg, err := LoadRunFile("../../configs/runs/cache-consistency.yaml", env)
+	cfg, err := LoadRunFile("../../configs/runs/cache/consistency.yaml", env)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestNormalConsistencyTwentyScenariosSelected(t *testing.T) {
 
 func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
 	const root = "../../configs/suites/management/"
-	const env = "../../configs/environments/40-dingofs-DingoStore.yaml"
+	const env = "../../configs/environments/40-dingofs.yaml"
 	groups := []struct {
 		name, contract, readerSubdir string
 		roles                        []string
@@ -250,7 +250,7 @@ func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
 
 func TestInodeMetadataIOOwnsMetadataAndXattrCases(t *testing.T) {
 	const suite = "../../configs/suites/filesystem/file.yaml"
-	const env = "../../configs/environments/40-dingofs-DingoStore.yaml"
+	const env = "../../configs/environments/40-dingofs.yaml"
 	groups := []struct {
 		name  string
 		cases []string
@@ -303,7 +303,7 @@ func TestInodeMetadataIOOwnsMetadataAndXattrCases(t *testing.T) {
 
 func TestCacheCapacityTopologyGroupsByResourceConfiguration(t *testing.T) {
 	const suite = "../../configs/suites/cache/capacity.yaml"
-	const env = "../../configs/environments/40-dingofs-DingoStore.yaml"
+	const env = "../../configs/environments/40-dingofs.yaml"
 	scenarios := []struct {
 		group          string
 		cases          []string
@@ -393,10 +393,10 @@ func containsAllIDs(ids, required []string) bool {
 
 func TestReferenceEnvironmentSurvivesSuiteMove(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "renamed.yaml")
-	if err := os.WriteFile(p, []byte("reference_environment: 16-TiKV.yaml\n"), 0600); err != nil {
+	if err := os.WriteFile(p, []byte("reference_environment: 16-tikv.yaml\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if got := FormalSuiteEnvironment(p); got != "configs/environments/16-TiKV.yaml" {
+	if got := FormalSuiteEnvironment(p); got != "configs/environments/16-tikv.yaml" {
 		t.Fatal(got)
 	}
 	if validReferenceEnvironment("../private.yaml") {

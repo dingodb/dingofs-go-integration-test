@@ -20,7 +20,7 @@ func TestPrivateWorkflowPolicy(t *testing.T) {
 		groups int
 	}{{"metadata-p0", true, 2}, {"namespace-integrity", true, 3}, {"metadata-boundaries", true, 2}, {"integration", false, 3}} {
 		file := map[string]string{"integration": "file", "metadata-p0": "permission", "namespace-integrity": "namespace", "metadata-boundaries": "attribute"}[tc.name]
-		cfg, err := config.LoadSelectionEnvironmentFile("../../configs/suites/filesystem/"+file+".yaml", "", tc.name, "../../configs/environments/40-dingofs-DingoStore.yaml")
+		cfg, err := config.LoadSelectionEnvironmentFile("../../configs/suites/filesystem/"+file+".yaml", "", tc.name, "../../configs/environments/40-dingofs.yaml")
 		if err != nil {
 			t.Fatal(err)
 		}

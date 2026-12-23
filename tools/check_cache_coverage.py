@@ -66,7 +66,7 @@ def review(runner, environment, details=False, write=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runner", type=Path, default=ROOT / "bin/dingofs-test-runner")
-    parser.add_argument("--environment", type=Path, default=ROOT / "configs/environments/40-dingofs-DingoStore.yaml")
+    parser.add_argument("--environment", type=Path, default=ROOT / "configs/environments/40-dingofs.yaml")
     parser.add_argument("--details", action="store_true", help="逐项列出已有和补测的用例与配置")
     parser.add_argument("--write", action="store_true", help="核对全部计划后导出覆盖矩阵")
     options = parser.parse_args()

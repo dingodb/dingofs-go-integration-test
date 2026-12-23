@@ -79,7 +79,7 @@ func (p *plan) summarize() {
 // path (in particular, attached and managed can have the same filename).
 func configName(path string) string {
 	path = filepath.ToSlash(path)
-	for _, prefix := range []string{"configs/suites/", previousCache, "configs/runs/cache/", "configs/matrices/snapshots/"} {
+	for _, prefix := range []string{"configs/suites/", previousCache, "configs/runs/", "configs/matrices/snapshots/"} {
 		if i := strings.LastIndex(path, "/"+prefix); i >= 0 {
 			return path[i+1:]
 		}

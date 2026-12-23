@@ -5,7 +5,7 @@
 | data.append_visibility | dual.layered-cache | - | + | + | + | consistency | cache-file-io | data/read-write#cache-file-io |
 | data.append_visibility | dual.local-read.stage-off | - | + | + | + | consistency | cache-file-io | data/read-write#cache-file-io |
 | data.append_visibility | dual.local-writeback.all-suffixes | - | + | + | + | consistency | cache-file-io | data/read-write#cache-file-io |
-| data.append_visibility | dual.no-cache.stage-on | - | B | B | B | consistency | cache-file-io | consistency/namespace#integration, data/read-write#cache-file-io |
+| data.append_visibility | dual.no-cache.stage-on | B* | B | B | B | consistency | cache-file-io | consistency/namespace#integration, consistency/namespace#smoke-io, data/read-write#cache-file-io |
 | data.append_visibility | dual.shared-remote.fill-on-write | - | + | + | + | consistency | cache-file-io | data/read-write#cache-file-io |
 | data.close_to_open_append_visibility | dual.layered-cache | - | - | + | + | consistency | close-to-open | consistency/close-to-open#close-to-open |
 | data.close_to_open_append_visibility | dual.local-read.stage-off | - | - | B | B | consistency | close-to-open | consistency/close-to-open#close-to-open |
@@ -50,7 +50,7 @@
 | data.fsync_visibility | dual.layered-cache | - | + | + | + | consistency | cross-client-visibility | consistency/visibility#cross-client-visibility |
 | data.fsync_visibility | dual.local-read.stage-off | - | + | + | + | consistency | cross-client-visibility | consistency/visibility#cross-client-visibility |
 | data.fsync_visibility | dual.local-writeback.all-suffixes | - | + | + | + | consistency | cross-client-visibility | consistency/visibility#cache-baseline, consistency/visibility#cross-client-visibility |
-| data.fsync_visibility | dual.no-cache.stage-on | B | B | Bx2 | Bx2 | consistency | cross-client-visibility | consistency/namespace#integration, consistency/namespace#smoke, consistency/visibility#cross-client-visibility |
+| data.fsync_visibility | dual.no-cache.stage-on | B | B | Bx2 | Bx2 | consistency | cross-client-visibility | consistency/namespace#integration, consistency/namespace#smoke, consistency/namespace#smoke-io, consistency/visibility#cross-client-visibility |
 | data.fsync_visibility | dual.shared-remote.fill-on-write | - | + | + | + | consistency | cross-client-visibility | consistency/visibility#cross-client-visibility |
 | data.overwrite_reopen_visibility | dual.layered-cache | - | - | + | + | consistency | close-to-open | consistency/close-to-open#close-to-open |
 | data.overwrite_reopen_visibility | dual.local-read.stage-off | - | - | B | B | consistency | close-to-open | consistency/close-to-open#close-to-open |
@@ -76,7 +76,7 @@
 | data.truncate_visibility | dual.layered-cache | - | + | + | + | consistency | cross-client-visibility | consistency/visibility#cross-client-visibility |
 | data.truncate_visibility | dual.local-read.stage-off | - | + | + | + | consistency | cross-client-visibility | consistency/visibility#cross-client-visibility |
 | data.truncate_visibility | dual.local-writeback.all-suffixes | - | + | + | + | consistency | cross-client-visibility | consistency/visibility#cache-baseline, consistency/visibility#cross-client-visibility |
-| data.truncate_visibility | dual.no-cache.stage-on | - | B | B | B | consistency | cross-client-visibility | consistency/namespace#integration, consistency/visibility#cross-client-visibility |
+| data.truncate_visibility | dual.no-cache.stage-on | B* | B | B | B | consistency | cross-client-visibility | consistency/namespace#integration, consistency/namespace#smoke-io, consistency/visibility#cross-client-visibility |
 | data.truncate_visibility | dual.shared-remote.fill-on-write | - | + | + | + | consistency | cross-client-visibility | consistency/visibility#cache-baseline, consistency/visibility#cross-client-visibility |
 | data.unlink_recreate_immediate | dual.layered-cache | - | + | + | + | consistency | cross-client-visibility | consistency/visibility#cross-client-visibility |
 | data.unlink_recreate_immediate | dual.local-read.stage-off | - | + | B | B | consistency | cross-client-visibility | consistency/visibility#cross-client-visibility, filesystem/publication#integration |
@@ -101,5 +101,5 @@
 | meta.rename_visibility | dual.layered-cache | - | + | + | + | meta-cache | cross-client-visibility | consistency/visibility#cross-client-visibility |
 | meta.rename_visibility | dual.local-read.stage-off | - | + | + | + | meta-cache | cross-client-visibility | consistency/visibility#cross-client-visibility |
 | meta.rename_visibility | dual.local-writeback.all-suffixes | - | + | + | + | meta-cache | cross-client-visibility | consistency/visibility#cross-client-visibility |
-| meta.rename_visibility | dual.no-cache.stage-on | B | B | Bx2 | Bx2 | meta-cache | cross-client-visibility | consistency/namespace#integration, consistency/namespace#smoke, consistency/visibility#cross-client-visibility |
+| meta.rename_visibility | dual.no-cache.stage-on | B | B | Bx2 | Bx2 | meta-cache | cross-client-visibility | consistency/namespace#integration, consistency/namespace#smoke, consistency/namespace#smoke-io, consistency/visibility#cross-client-visibility |
 | meta.rename_visibility | dual.shared-remote.fill-on-write | - | + | + | + | meta-cache | cross-client-visibility | consistency/visibility#cross-client-visibility |

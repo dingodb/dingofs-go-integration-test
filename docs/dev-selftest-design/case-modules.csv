@@ -126,7 +126,7 @@
 数据读写与一致性,多端数据一致性,consistency,data.mixed_tail_handoff,混合挂载换端扩尾后跨原 EOF 回写,D14,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.multi_reader_visibility,多个独立读端的跨客户端可见性,D12,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.overwrite_read_race,定位覆盖与读取竞争,D01,新增,1,0,0
-数据读写与一致性,多端数据一致性,consistency,data.overwrite_reopen_visibility,覆盖写后关闭旧句柄并重新打开可见性,D08,d3e4251,4,0,0
+数据读写与一致性,多端数据一致性,consistency,data.overwrite_reopen_visibility,覆盖写后关闭旧句柄并重新打开可见性,D08,d3e4251,5,0,0
 数据读写与一致性,多端数据一致性,consistency,data.overwrite_visibility,跨客户端覆盖写可见性,D01,d3e4251,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.recreate_dual_write,同名重建后旧 FD 与新路径同偏移并发写,D11,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.recreate_held_updates,同名重建后继续读写旧句柄,D11,新增,1,0,0

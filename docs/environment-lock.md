@@ -6,9 +6,9 @@
 
 ```bash
 ./devtest environment status
-./devtest environment status --target 16-TiKV
-./devtest plan --attached --environment configs/environments/16-TiKV.yaml --smoke --summary
-./bin/dingofs-test-runner environment status --environment configs/environments/16-TiKV.yaml --summary
+./devtest environment status --target 16-tikv
+./devtest plan --attached --environment configs/environments/16-tikv.yaml --smoke --summary
+./bin/dingofs-test-runner environment status --environment configs/environments/16-tikv.yaml --summary
 ```
 
 | 状态 | 下一步 |
@@ -31,7 +31,7 @@
 
 ## 跨环境开发自测
 
-`./devtest ./dingo-client --target 40-dingofs-DingoStore --mds-target 16-TiKV` 借用 40 的主机，在 16 建临时卷。在线预检和执行分别按 ID 顺序取得两端独占权，同一 ID 只申请一次。第二端忙时释放第一端。执行期间任一协调连接丢失会取消任务，恢复前核对两个环境的占用状态、运行 ID、客户端和临时卷。
+`./devtest ./dingo-client --target 40-dingofs --mds-target 16-tikv` 借用 40 的主机，在 16 建临时卷。在线预检和执行分别按 ID 顺序取得两端独占权，同一 ID 只申请一次。第二端忙时释放第一端。执行期间任一协调连接丢失会取消任务，恢复前核对两个环境的占用状态、运行 ID、客户端和临时卷。
 
 ## 固定节点协调
 
@@ -41,10 +41,13 @@
 | --- | --- | --- |
 | 16-tikv | node16 | sunjj@10.220.32.16 |
 | 40-dingofs | node40 | dingofs@10.220.32.40 |
+| 79-rocky、79-rocky-tikv、79 故障专项 | node36 | rocky@10.220.70.36 |
 
 `40-dingofs-DingoStore` 的逻辑 ID 为 `40-dingofs`，与部署清单一致。node40 上的物理锁继续使用 `cluster40`，与其他 40 部署以及旧 Runner 共享占用、隔离和恢复记录。跨站点按物理锁 ID 排序，改名无需迁移锁。
 
-固定映射见 [coordinators.json](../internal/config/coordinators.json)，随 Runner 编译。旧清单中的锁目录及控制机环境变量无法覆盖这两个映射。协调节点优先使用同地址、同端口的清单认证信息。省略时使用[控制端凭据](../configs/environments/README.md#控制端凭据)或 SSH 密钥。需要预先核实 SSH 主机密钥。部署工具通过 SSH 按当前 Runner 摘要准备远端助手。
+`79-rocky`、`79-rocky-tikv` 和 Runner 的 79 故障专项共用 `cluster79`。协调节点固定为原先已承担 SSH 协调的 node36，不更换锁目录。切换版本前应先排空所有旧任务，确认旧的故障日志已清理。详见[故障专项](fault-testing.md#与普通回归互斥)。
+
+固定映射见 [coordinators.json](../internal/config/coordinators.json)，随 Runner 编译。旧清单中的锁目录及控制机环境变量无法覆盖这些固定映射。协调节点优先使用同地址、同端口的清单认证信息。省略时使用[控制端凭据](../configs/environments/README.md#控制端凭据)或 SSH 密钥。需要预先核实 SSH 主机密钥。部署工具通过 SSH 按当前 Runner 摘要准备远端助手。
 
 没有站点映射的 v3 清单在角色筛选前按主机别名排序，使用首个节点。完整主机列表和服务账号必须保持一致。只有一个本机挂载且没有远端主机时使用本机用户状态目录。未登记的旧环境仍兼容显式目录或目录环境变量。多个别名可能指向不同主机集合时，先统一登记站点映射，禁止仅靠排序判断物理集群身份。
 
@@ -56,7 +59,7 @@
 
 ```bash
 ./bin/dingofs-test-runner environment migrate \
-  --environment configs/environments/16-TiKV.yaml --lock-dir "$PWD/output/environment-locks"
+  --environment configs/environments/16-tikv.yaml --lock-dir "$PWD/output/environment-locks"
 ```
 
 迁移在旧环境独占保护下检查 ready 和远端连通性。原目录写入 migrated 标记并保留审计历史，随后在固定节点激活新状态。活动任务或待恢复记录会阻止迁移。激活响应中断时可使用相同参数重试，不覆盖已存在的远端状态。旧版本控制端全部退出使用前，禁止删除原状态目录。切换到不同协调节点须独立停调和迁移，不能只改映射。
@@ -66,7 +69,7 @@
 ```bash
 ./bin/dingofs-test-runner run \
   --config configs/suites/consistency/namespace.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml \
+  --environment configs/environments/40-dingofs.yaml \
   --suite integration --task-id ci-123 --lock-wait 10m
 
 # 已有挂载：ID 必须与其他使用同一环境的配置一致
@@ -84,7 +87,7 @@ export DINGOFS_ENVIRONMENT_ID=40-dingofs
 
 进程正常安全结束后状态为 ready。异常退出后即使 flock 自动释放，running 状态仍保留；不安全清理标记 quarantined。新任务不会根据时间过期自动接管。
 
-`environment status` 和 `environment recover` 通过 `--id` 查找固定节点。也可以直接传入 `--environment configs/environments/16-TiKV.yaml` 读取与执行任务相同的配置。
+`environment status` 和 `environment recover` 通过 `--id` 查找固定节点。也可以直接传入 `--environment configs/environments/16-tikv.yaml` 读取与执行任务相同的配置。
 
 先查看状态，确认旧任务已结束，并核查客户端与辅助进程、挂载、缓存组、文件系统和共享配置。以下命令向 node40 查询和提交核验记录。
 

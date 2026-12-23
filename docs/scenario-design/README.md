@@ -4,7 +4,7 @@
 
 **在 Go 项目里按风险重新设计场景，复用现有执行能力，选择性迁入能暴露新错误的旧流程。** 先保住日常回归中的改名、旧句柄和归档恢复组合。首批新增从目录树发布开始，让改过临时目录的客户端和从未访问旧目录的客户端分别验收。两者使用同一份创建计划，结果可以直接对照。
 
-[跨端联合一致性](joint-publication.md) · [双端缓存失效](cache-refresh.md) · [按目标筛选 88 个场景组](scenarios.csv) · [按 Case 和 Profile 查 376 个正式场景](coverage.csv) · [旧客户端用例取舍及 232 条来源](../client-test-migration/README.md) · [现有 Go 用例目录](../generated/case-catalog.md)
+[跨端联合一致性](joint-publication.md) · [双端缓存失效](cache-refresh.md) · [按目标筛选 88 个场景组](scenarios.csv) · [按 Case 和 Profile 查 377 个正式场景](coverage.csv) · [旧客户端用例取舍及 232 条来源](../client-test-migration/README.md) · [现有 Go 用例目录](../generated/case-catalog.md)
 
 ## 1. 测什么，先做什么
 
@@ -20,9 +20,9 @@
 | 领域 | 组数 | P0 / P1 / P2 | 已有 | 部分 | 待新增 | 待适配 | 仅观察 | 产品不支持 | 现有 Case | full 去重场景 | release 去重场景 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 功能 | 26 | 8 / 14 / 4 | 22 | 0 | 1 | 3 | 0 | 0 | 66 | 92 | 85 |
-| 数据一致性 | 30 | 19 / 9 / 2 | 27 | 0 | 1 | 0 | 1 | 1 | 85 | 159 | 151 |
+| 数据一致性 | 30 | 19 / 9 / 2 | 27 | 0 | 1 | 0 | 1 | 1 | 85 | 160 | 152 |
 | 元数据一致性 | 28 | 20 / 7 / 1 | 27 | 1 | 0 | 0 | 0 | 0 | 70 | 110 | 110 |
-| 三大目标 | **84** | **47 / 30 / 7** | **76** | **1** | **2** | **3** | **1** | **1** | **221** | **361** | **346** |
+| 三大目标 | **84** | **47 / 30 / 7** | **76** | **1** | **2** | **3** | **1** | **1** | **221** | **362** | **347** |
 | 缓存基础设施 | 4 | 0 / 0 / 4 | 4 | 0 | 0 | 0 | 0 | 0 | 15 | 15 | 15 |
 
 - **P0** 优先处理静默损坏、已确认数据丢失、命名空间错误、核心操作失效及历史回归。**P1** 覆盖更多行为、缓存差异和工具链。**P2** 依赖产品约定、管理适配或专用资源。优先级决定设计和开发顺序，当前发布范围仍以 [release](../../configs/runs/release.yaml) 为准。
@@ -181,15 +181,15 @@ A、B 对一个预置的 32 KiB 文件执行八个阶段，C 验证。每块 409
 
 ## 5. 回归分层与验收
 
-下表来自 [40 环境](../../configs/environments/40-dingofs-DingoStore.yaml) 的离线展开。去重按 Runner 的 [scenario_id](../../internal/runner/scenario.go) 计算。跨套件重复选择仍保留执行次数。场景组、Case、去重场景和执行项是四种不同的计数单位。
+下表来自 [40 环境](../../configs/environments/40-dingofs.yaml) 的离线展开。去重按 Runner 的 [scenario_id](../../internal/runner/scenario.go) 计算。跨套件重复选择仍保留执行次数。场景组、Case、去重场景和执行项是四种不同的计数单位。
 
 | 使用场合 | 当前计划 | Case | 去重场景 | 执行项 | 结论范围 |
 |---|---|---:|---:|---:|---|
-| 快速检查 | [smoke](../../configs/runs/smoke.yaml) | 9 | 14 | 14 | 跨端数据 10 项、元数据 4 项。单端 `fs.smoke` 在 regular 中 |
-| 日常集成 | [regular](../../configs/runs/regular.yaml) | 42 | 75 | 75 | 功能 34、数据 23、元数据 18，保留 6 个历史问题及对照组合 |
-| 全量盘点 | [full](../../configs/runs/full.yaml) | 236 | 376 | 400 | 包含 361 个必测场景、8 个仅观察场景和 7 个能力阻塞场景 |
-| 发布验收 | [release](../../configs/runs/release.yaml) | 227 | 361 | 385 | 逐项审计全部 385 个执行项和资源回收。保留重复来源 |
-| 受控进程故障 | [cluster40-process-fault](../../configs/runs/cluster40-process-fault.yaml) | 4 | 7 | 7 | 缓存成员离线 2 项，写端崩溃恢复 5 项，已包含在全量计划中 |
+| 快速检查 | [smoke](../../configs/runs/smoke.yaml) | 11 | 16 | 16 | 跨端数据 12 项、元数据 4 项。单端 `fs.smoke` 在 regular 中 |
+| 日常集成 | [regular](../../configs/runs/regular.yaml) | 48 | 81 | 81 | 功能 36、数据 24、元数据 21，保留 6 个历史问题及对照组合 |
+| 全量盘点 | [full](../../configs/runs/full.yaml) | 236 | 377 | 401 | 包含 362 个必测场景、8 个仅观察场景和 7 个能力阻塞场景 |
+| 发布验收 | [release](../../configs/runs/release.yaml) | 227 | 362 | 386 | 逐项审计全部 386 个执行项和资源回收。保留重复来源 |
+| 受控进程故障 | [fault/worker-process-fault](../../configs/runs/fault/worker-process-fault.yaml) | 4 | 7 | 7 | 缓存成员离线 2 项，写端崩溃恢复 5 项，已包含在全量计划中 |
 
 **当前能力缺口。** F12 的 5 个配额用例需要 KiB 级限制，现有控制端只支持整数 GiB。F13 需要单条目恢复，现有接口按小时桶恢复。F14 缺少预热完成计数。详见[控制能力检查](../../internal/control/unsupported.go)。D24 的两种诊断各有四个配置，只报告观测结果。此处计划数不能用于计算产品通过率。
 
@@ -205,7 +205,7 @@ A、B 对一个预置的 32 KiB 文件执行八个阶段，C 验证。每块 409
 
 ```bash
 cfg=configs/suites/consistency/metadata.yaml
-env40=configs/environments/40-dingofs-DingoStore.yaml
+env40=configs/environments/40-dingofs.yaml
 ./bin/dingofs-test-runner plan --dry-run --strict-coverage --config "$cfg" --suite diagnostics --environment "$env40" --summary
 ./bin/dingofs-test-runner run --strict-coverage --config "$cfg" --suite diagnostics --environment "$env40"
 ```

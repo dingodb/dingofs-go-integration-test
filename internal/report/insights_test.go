@@ -199,7 +199,10 @@ func TestHistoryScopeAndChanges(t *testing.T) {
 	if err = h.Write(root); err != nil {
 		t.Fatal(err)
 	}
-	if err = h.Write(root); err != nil {
+	if _, e := os.Stat(filepath.Join(root, "daily")); !os.IsNotExist(e) || strings.Contains(artifact(t, filepath.Join(root, "index.html")), "daily/daily.md") {
+		t.Fatal("unexpected daily export")
+	}
+	if err = h.WriteWithDaily(root, true); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(artifact(t, filepath.Join(root, "index.html")), "ZgotmplZ") {

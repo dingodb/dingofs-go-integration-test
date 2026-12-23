@@ -75,7 +75,7 @@ func TestDevMountValidation(t *testing.T) {
 			t.Errorf("accepted %q", mounts)
 		}
 	}
-	p = "../../configs/environments/16-TiKV.yaml"
+	p = "../../configs/environments/16-tikv.yaml"
 	target, err := NewDevMountTarget(p, []DevMount{{Path: "/mnt/new"}})
 	if err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestDevMountValidation(t *testing.T) {
 }
 
 func TestDevMountCoverageMatchesPublishedSuites(t *testing.T) {
-	full, err := LoadSelectionEnvironmentFile("../../configs/suites/filesystem/existing-mounts.yaml", "", "integration", "../../configs/environments/16-TiKV.yaml")
+	full, err := LoadSelectionEnvironmentFile("../../configs/suites/filesystem/existing-mounts.yaml", "", "integration", "../../configs/environments/16-tikv.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestDevMountCoverageMatchesPublishedSuites(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		short, err := binary.Load("../../configs/runs/dev/"+tc.fast+".yaml", tc.fast, inventory, nil)
+		short, err := binary.Load("../../configs/runs/selftest/"+tc.fast+".yaml", tc.fast, inventory, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

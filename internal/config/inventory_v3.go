@@ -164,11 +164,20 @@ func (f *environmentFileDocument) problem(key, format string, args ...any) error
 // RoutingInventory is the controller's view of the same strictly decoded
 // inventory used to bind suites. It must never be serialized to a worker.
 type RoutingInventory struct {
-	ID, Hash   string
-	MDS        []string
-	Filesystem struct{ Name, Mode string }
-	Hosts      map[string]executor.RemoteEndpoint `json:"-" yaml:"-"`
-	Lock       *envlock.Spec
+	WorkerBindings map[string]string
+	ReportContext  string
+	ID, Hash       string
+	MDS            []string
+	Filesystem     struct{ Name, Mode string }
+	Hosts          map[string]executor.RemoteEndpoint `json:"-" yaml:"-"`
+	Lock           *envlock.Spec
+}
+
+func (inv RoutingInventory) WorkerHost(alias string) (string, error) {
+	if host := inv.WorkerBindings[alias]; host != "" {
+		return host, nil
+	}
+	return "", ResourceGap{fmt.Errorf("worker_bindings.%s is not configured", alias)}
 }
 
 func ReadRoutingInventory(path string) (RoutingInventory, error) {
@@ -181,6 +190,7 @@ func ReadRoutingInventory(path string) (RoutingInventory, error) {
 	if e.ID == "" || e.Mode != "managed" || len(e.MDS) == 0 {
 		return inv, fmt.Errorf("invalid managed environment %s", path)
 	}
+	inv.WorkerBindings, inv.ReportContext = file.workerBindings, file.reportContext
 	inv.ID, inv.Hash, inv.MDS, inv.Lock = e.ID, src.SHA256, e.MDS, e.Lock
 	if e.Filesystem != nil {
 		inv.Filesystem.Name, inv.Filesystem.Mode = e.Filesystem.Name, e.Filesystem.Mode

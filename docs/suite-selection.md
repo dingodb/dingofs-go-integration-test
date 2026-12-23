@@ -15,12 +15,12 @@
 | 快速检查双端可见性和缓存 | [smoke](../configs/runs/smoke.yaml) 组合一致性冒烟入口，需要已有共享缓存 |
 | 跑日常回归 | [regular](../configs/runs/regular.yaml) 组合单端缓存、跨端一致性和历史失败子集。准备三端、共享缓存和 tar |
 | 比较全量与发布必测 | [full](../configs/runs/full.yaml) 保留观察项和能力缺口，[release](../configs/runs/release.yaml) 按冻结范围筛选 |
-| 在 16-TiKV 验证两种资源模式 | [16-tikv-regression](../configs/runs/16-tikv-regression.yaml) 先复用已有挂载，再运行 Managed，清单已指定环境 |
+| 在 16-TiKV 验证两种资源模式 | [client/integration](../configs/runs/client/integration.yaml) 先复用已有挂载，再运行 Managed，默认环境可由 --target 覆盖 |
 | 定位故障、特权夹具或诊断入口 | [Run 指南](../configs/runs/README.md) 说明节点路由和授权。含进程中断的入口也可能叫 `integration` 或 `writeback-recovery` |
 
 从仓库根目录执行下列离线查询。在其他目录执行时追加 `--root 仓库路径`。三种查询都可追加 `--format json`，其中 `runs list` 的 JSON 还列出每份 Run 实际选中的文件和 Suite。
 
-`runs list` 中的 `cache/` 前缀表示[缓存矩阵 Run](../configs/runs/cache/README.md)。`suites find` 只统计常规 Run 的引用。检查 PR 或日常缓存补测时，使用对应 Run 的 `plan --summary` 查看基线已选和需要补测的组合。
+`runs list` 包含开发自测和所有回归入口。`suites find` 只统计常规 Run 的引用，包含缓存一致性与观察入口，排除开发自测和[缓存矩阵 Run](../configs/runs/cache/README.md)。检查 PR 或日常缓存补测时，使用对应 Run 的 `plan --summary` 查看基线已选和需要补测的组合。
 
 ```bash
 runner=./bin/dingofs-test-runner
@@ -49,12 +49,12 @@ runner=./bin/dingofs-test-runner
 ```bash
 runner=./bin/dingofs-test-runner
 suite_file=configs/suites/consistency/namespace.yaml
-env_file=configs/environments/40-dingofs-DingoStore.yaml
+env_file=configs/environments/40-dingofs.yaml
 "$runner" suites list --describe --config "$suite_file"
 "$runner" plan --dry-run --config "$suite_file" --suite integration \
   --environment "$env_file" --case meta.negative_dentry_rename_publish
 "$runner" plan --dry-run --run-file configs/runs/regular.yaml --environment "$env_file"
-"$runner" plan --dry-run --run-file configs/runs/16-tikv-regression.yaml
+"$runner" plan --dry-run --run-file configs/runs/client/integration.yaml
 ```
 
 以上命令只读取输入和已注册的测试定义。普通 `plan` 获取环境锁并探测产品能力；`run` 还会准备资源并执行步骤。16-TiKV 多环境清单已经为每项选定对应的 Attached 或 Managed 环境。[运行清单说明](../configs/runs/README.md)
@@ -68,7 +68,7 @@ runner=./bin/dingofs-test-runner
 "$runner" cases list --tag shrink
 "$runner" plan --dry-run --suite close-to-open \
   --config configs/suites/consistency/namespace.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml \
+  --environment configs/environments/40-dingofs.yaml \
   --tag shrink --environment-profile dual.local-read.stage-off \
   --client-profile client1=local-read-cache-stage-off \
   --client-profile client2=local-read-cache-stage-off
@@ -86,4 +86,4 @@ Runner 会先检查整份 v4 文件的用例和预设引用，再为符合筛选
 
 - 单客户端集成套件在 11 套配置下复用基础用例，专项由角色的缓存路径要求和覆盖策略决定。跨客户端集成套件把同一负目录项用例用于基础组合 `dual.no-cache.stage-on` 及三个读端参数对照。
 - 普通任务复用一个环境批次，文件和句柄在各自的用例范围内隔离。需要独立客户端生命周期的 Case 由自己的定义声明。完整结果用 `GroupID`、`InstanceID` 和步骤 ID 定位。[按 Profile 编写 Suite](../configs/suites/README.md)
-- 子目录挂载和容量专项共用 `40-dingofs-DingoStore.yaml`。子目录套件声明同机拓扑，磁盘夹具通过[节点路由](../configs/runs/cluster40-capacity.yaml)执行。管理、故障及特权资源只在具备相应授权和能力的环境中执行。诊断项记录为 `OBSERVED` 或 `INCONCLUSIVE` 时，报告会保留观测证据。[环境配置](environment-yaml-configuration.md)
+- 子目录挂载和容量专项共用 `40-dingofs.yaml`。子目录套件声明同机拓扑，磁盘夹具通过[节点路由](../configs/runs/cache/capacity.yaml)执行。管理、故障及特权资源只在具备相应授权和能力的环境中执行。诊断项记录为 `OBSERVED` 或 `INCONCLUSIVE` 时，报告会保留观测证据。[环境配置](environment-yaml-configuration.md)

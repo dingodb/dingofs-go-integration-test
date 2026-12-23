@@ -61,7 +61,7 @@ func TestManagedSuiteParallelism(t *testing.T) {
 		{"consistency/metadata", "metadata-single", 2, 6},
 	} {
 		t.Run(test.suite, func(t *testing.T) {
-			cfg, err := config.LoadSelectionEnvironmentFile("../../configs/suites/"+test.file+".yaml", "", test.suite, "../../configs/environments/40-dingofs-DingoStore.yaml")
+			cfg, err := config.LoadSelectionEnvironmentFile("../../configs/suites/"+test.file+".yaml", "", test.suite, "../../configs/environments/40-dingofs.yaml")
 			if err != nil {
 				t.Fatal(err)
 			}

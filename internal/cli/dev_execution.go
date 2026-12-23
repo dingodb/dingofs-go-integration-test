@@ -29,6 +29,7 @@ import (
 
 type executionKey struct{}
 type devExecution struct {
+	RetryPage      string        `json:"-"`
 	Diagnosis      *devDiagnosis `json:",omitempty"`
 	PreviousBuilds []retryBuild  `json:",omitempty"`
 	RetryOf        string        `json:",omitempty"`
@@ -109,8 +110,8 @@ func currentExecution(ctx context.Context) *devExecution {
 }
 func newExecution(scope []string) (*devExecution, error) {
 	x := &devExecution{ID: runner.ID(), Statuses: map[report.Status]int{}, State: "INCOMPLETE", Started: time.Now().UTC(), Scope: scope, Phase: "选择与配置", Verified: map[string]int{}, required: map[string]bool{}}
-	x.dir = filepath.Join("results", "devtest", x.ID)
-	if err := os.MkdirAll(filepath.Dir(x.dir), 0700); err != nil {
+	x.dir = filepath.Join(devReportRoot, x.ID)
+	if err := privateTree(devReportRoot); err != nil {
 		return nil, err
 	}
 	if err := os.Mkdir(x.dir, 0700); err != nil {

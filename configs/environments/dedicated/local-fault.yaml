@@ -1,5 +1,5 @@
 # 职责：为客户端与临时缓存组联合测试提供独立故障环境模板。
-# 配套入口：configs/ci/client-cache-integration.yaml 或 configs/runs/process-fault.yaml。
+# 配套入口：configs/ci/client-cache-integration.yaml 或 configs/runs/fault/process-fault.yaml。
 # 通用故障 Run 离线索引使用本清单。真实执行需要本机写端和独占的缓存节点。
 # 占位配置：替换路径、文件系统和 MDS；同一真实环境必须与其他任务使用相同 id。
 environment:

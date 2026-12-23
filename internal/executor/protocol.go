@@ -93,9 +93,10 @@ type frame struct {
 	Seed                uint64 `json:"seed,omitempty"`
 	Permissions         uint32 `json:"permissions,omitempty"`
 	Offset              int64
-	Digest              string `json:",omitempty"`
-	Pattern             string `json:"pattern,omitempty"`
-	Data                []byte `json:",omitempty"`
+	Digest              string     `json:",omitempty"`
+	Pattern             string     `json:"pattern,omitempty"`
+	Data                []byte     `json:",omitempty"`
+	IntegrityInodes     *[3]uint64 `json:"integrity_inodes,omitempty"`
 	Metadata            FileMetadata
 	Names               []string   `json:",omitempty"`
 	Pages               [][]string `json:",omitempty"`
@@ -169,4 +170,11 @@ func writeFrame(w io.Writer, f frame) (int64, error) {
 		return 0, fmt.Errorf("oversized frame")
 	}
 	return posix.FullWrite(w, append(b, '\n'))
+}
+
+func (s StartSpec) validSeededSize(path string, size int64) bool {
+	if size <= maxSeededFileSize {
+		return size > 0
+	}
+	return s.MetadataCase == "fault.partial_upload" && s.InstanceID == "fault" && s.CrossHost && !s.JoinExisting && s.ActorID == "client1" && path == "probe" && size == 80<<20
 }

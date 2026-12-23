@@ -107,7 +107,7 @@ func TestRemovedScenarioFlagAndExplicitEmptySuiteAreRejected(t *testing.T) {
 }
 
 func TestFilesystemControlAuthorizationCLI(t *testing.T) {
-	base := []string{"plan", "--config", "../../configs/suites/management/trash.yaml", "--environment", "../../configs/environments/40-dingofs-DingoStore.yaml", "--suite", "integration"}
+	base := []string{"plan", "--config", "../../configs/suites/management/trash.yaml", "--environment", "../../configs/environments/40-dingofs.yaml", "--suite", "integration"}
 	var out bytes.Buffer
 	if code := Main(context.Background(), base, &out, &out); code != 2 || !strings.Contains(out.String(), "requires --allow-filesystem-control") {
 		t.Fatalf("missing gate: %d %s", code, out.String())

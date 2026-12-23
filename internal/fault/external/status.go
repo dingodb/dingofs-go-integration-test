@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 
@@ -161,12 +162,36 @@ func (c *client) resume(ctx context.Context, p Plan) error {
 		return err
 	}
 	saved := j.Plan
+	if !reflect.DeepEqual(saved.Workflow, p.Workflow) {
+		return fmt.Errorf("workflow engine or bindings changed")
+	}
 	if j.OwnerRunID != c.run || saved.ID != p.ID || saved.Filesystem != p.Filesystem || saved.S3Endpoint != p.S3Endpoint || saved.S3Bucket != p.S3Bucket || saved.Environment != p.Environment || saved.State != p.State || saved.Scene != p.Scene || saved.Plan != p.Plan || saved.Revision != p.Revision || saved.ContractDigest != p.ContractDigest || saved.PlanSHA256 != p.PlanSHA256 {
 		return fmt.Errorf("pending journal does not match selected fault plan")
+	}
+	if p.Reference == nil && p.rolling() {
+		// One-shot rolling commands have no lifecycle execution to replay.
+		if !j.rollingReleased() {
+			return fmt.Errorf("MDS rolling recovery or client cleanup unverified, retaining pending marker for %s", dir)
+		}
+		status, err := c.status(ctx)
+		if err != nil {
+			return err
+		}
+		if len(status.Unresolved) != 0 || status.OwnerRunID != c.run || status.SharedPending != "" {
+			return fmt.Errorf("rolling recovery unverified")
+		}
+		if err = c.env.checkMetadataRoles(ctx); err != nil {
+			return err
+		}
+		return os.Remove(c.marker())
 	}
 	items, err := c.list(ctx)
 	if err != nil {
 		return err
+	}
+	if p.Workflow != nil {
+		j.dir = dir
+		return c.resumeWorkflow(ctx, p, &j, items)
 	}
 	if p.Reference != nil {
 		if err = c.recoverReference(ctx, p, items); err != nil {
@@ -223,4 +248,20 @@ func (c *client) resume(ctx context.Context, p Plan) error {
 		return fmt.Errorf("fault recovered, client cleanup unverified, retaining pending marker for %s", dir)
 	}
 	return os.Remove(c.marker())
+}
+
+// A subsequent intent invalidates any earlier completion for that phase.
+func (j *journal) rollingReleased() bool {
+	recovered, released := false, false
+	for _, e := range j.Events {
+		switch e.Phase {
+		case "inject":
+			recovered, released = false, false
+		case "recover":
+			recovered, released = e.Action == "result" && e.Error == "", false
+		case "cleanup":
+			released = recovered && e.Action == "result" && e.Error == ""
+		}
+	}
+	return recovered && released
 }

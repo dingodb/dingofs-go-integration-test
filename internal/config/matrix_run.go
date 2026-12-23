@@ -76,6 +76,7 @@ type MatrixManifest struct {
 	Name                string                 `yaml:"name"`
 	Description         string                 `yaml:"description"`
 	Baseline            string                 `yaml:"baseline"`
+	SelectionsFrom      string                 `yaml:"selections_from"`
 	Selections          []MatrixSelection      `yaml:"selections"`
 	Run                 MatrixLimits           `yaml:"run"`
 	Sources             []MatrixSource         `yaml:"-"`
@@ -107,16 +108,57 @@ func readMatrixFile(path string, doc any) (report.ProfileSource, error) {
 
 func ReadMatrixManifest(path string) (*MatrixManifest, error) {
 	var m MatrixManifest
+	manifestPath := path
 	source, err := readMatrixFile(path, &m)
 	if err != nil {
 		return nil, err
+	}
+	if m.SelectionsFrom != "" {
+		if m.Selections != nil {
+			return nil, fmt.Errorf("selections_from cannot be combined with selections")
+		}
+		// Import only complete, unfiltered targets. Never inherit scheduling,
+		// permissions or another baseline. Limit imports to one level.
+		pathFrom := matrixPath(path, m.SelectionsFrom)
+		var input report.ProfileSource
+		switch RunFileVersion(pathFrom) {
+		case 1:
+			var src runFileDocument
+			input, err = readMatrixFile(pathFrom, &src)
+			if err != nil {
+				return nil, err
+			}
+			if src.Version != 1 || src.Run.Schedule != "" {
+				return nil, fmt.Errorf("selections_from requires an unscheduled v1 Run")
+			}
+			for _, sel := range src.Selections {
+				if sel.Cases != nil || sel.Profiles != nil || sel.Suite == "" {
+					return nil, fmt.Errorf("selections_from requires complete v1 suites")
+				}
+				m.Selections = append(m.Selections, MatrixSelection{MatrixSource: MatrixSource{Config: sel.Config, Suite: sel.Suite}})
+			}
+		case 4:
+			var src MatrixManifest
+			input, err = readMatrixFile(pathFrom, &src)
+			if err != nil {
+				return nil, err
+			}
+			if src.Version != 4 || src.Baseline != "none" || src.SelectionsFrom != "" {
+				return nil, fmt.Errorf("selections_from requires a standalone v4 target without nested imports")
+			}
+			m.Selections = src.Selections
+		default:
+			return nil, fmt.Errorf("selections_from requires a v1 or standalone v4 Run: %s", pathFrom)
+		}
+		m.Inputs = append(m.Inputs, input)
+		path = pathFrom
 	}
 	if m.Version != 4 || m.Name == "" || m.Baseline == "" || len(m.Selections) == 0 || m.Run.Timeout == "" || m.Run.Jobs < 1 || m.Run.GroupJobs < 1 {
 		return nil, fmt.Errorf("matrix run requires version 4, name, baseline (or none), selections and run.timeout/jobs/group_jobs")
 	}
 	m.Source = source
 	if m.Baseline != "none" {
-		m.Baseline = matrixPath(path, m.Baseline)
+		m.Baseline = matrixPath(manifestPath, m.Baseline)
 	}
 	// A Run can filter the same suite several times. Resolve it once and
 	// preserve first occurrence order for scheduling and input provenance.

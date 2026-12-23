@@ -3,9 +3,9 @@
 一次 Run 可以选择多个现有 YAML 中的 Suite，由同一 runner 获取一次环境锁并统一调度。独立环境可以由不同 Run 同时执行；同一环境的其他 Run 继续等待环境锁。
 
 ```bash
-./bin/dingofs-test-runner validate --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs-DingoStore.yaml
-./bin/dingofs-test-runner plan --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs-DingoStore.yaml
-./bin/dingofs-test-runner run --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs-DingoStore.yaml
+./bin/dingofs-test-runner validate --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs.yaml
+./bin/dingofs-test-runner plan --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs.yaml
+./bin/dingofs-test-runner run --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs.yaml
 ```
 
 `validate` 完全离线；`plan` 会取得环境锁并执行既有环境探测。Run 文件中的 `config` 相对 Run 文件解析；显式 `--environment` 和 `run.output` 相对当前工作目录解析。单环境 Run 文件要求版本 1、非空 `selections` 和正数 `timeout`。`run.output` 可省略，默认使用 `output/runs`。`group_jobs` 为 1–4，省略时为 1。`seed` 省略时为 1。
@@ -21,7 +21,7 @@ Run 文件的 output、timeout、seed 和 group_jobs 覆盖所选文件的运行
 ```bash
 ./bin/dingofs-test-runner plan --dry-run \
   --config configs/suites/consistency/namespace.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml \
+  --environment configs/environments/40-dingofs.yaml \
   --suite integration
 ```
 
@@ -43,7 +43,7 @@ JSON 的 `dry_run` 段包含唯一用例数、环境组合数、候选与选中�
 
 用 `plan --dry-run --strict-coverage` 预览完整清单。计划的 `process_fault_cases` 列出角色可用且需要授权的用例。运行这类任务需加 `--allow-process-fault`，并准备独立资源。完整清单包括 5 个客户端崩溃任务和 2 个缓存成员中断任务。[示例与配对要求](../configs/runs/README.md)
 
-`configs/runs/process-fault.yaml` 选择现有客户端崩溃恢复及缓存成员故障 Case，group_jobs=1。执行时必须提供独立异常环境；不要仅改 environment ID 来模拟隔离。环境名称无法证明机器、磁盘、MDS 或缓存物理隔离，部署方必须确保实际故障范围独立。
+`configs/runs/fault/process-fault.yaml` 选择现有客户端崩溃恢复及缓存成员故障 Case，group_jobs=1。执行时必须提供独立异常环境；不要仅改 environment ID 来模拟隔离。环境名称无法证明机器、磁盘、MDS 或缓存物理隔离，部署方必须确保实际故障范围独立。
 
 `internal/fault.Scenario` 提供 precheck、inject、active、workload、recover、verify 阶段。所有阶段需要记录 intent/result；inject 前登记恢复，注入部分失败、业务失败或取消时仍以独立超时执行恢复。恢复记录失败也会返回未验证恢复错误，不能静默成功。workload 前后均确认故障状态。
 
@@ -55,14 +55,16 @@ JSON 的 `dry_run` 段包含唯一用例数、环境组合数、候选与选中�
 
 本阶段仅涉及自有客户端和自有缓存进程。MDS/TiKV/S3/网络/磁盘/整机故障迁移，以及环境池分配均未实施。
 
-## 16-TiKV 串行回归入口
+## 客户端串行回归入口
+
+默认 16-TiKV。使用 `./devtest plan --target 40-dingofs --run client/integration --summary` 预演其他环境。资源不足的批次会列入覆盖缺口。
 
 版本 2 Run 可在顶层指定公共 environment，或为每条 selection 分别指定。两种写法互斥。配置文件和环境文件路径相对于入口 YAML 解析。runner 在启动前离线校验整份清单，再按文件中的顺序执行。每批沿用来源套件的运行配置和环境锁，输出各批的状态计数和 JSON 报告路径。用例断言失败后继续执行后续批次。发生基础设施或清理错误时停止，并在汇总中保留已经执行的批次。
 
 ```bash
-./bin/dingofs-test-runner validate --run-file configs/runs/16-tikv-regression.yaml
-./bin/dingofs-test-runner plan --run-file configs/runs/16-tikv-regression.yaml
-./bin/dingofs-test-runner run --strict-coverage --allow-process-fault --run-file configs/runs/16-tikv-regression.yaml
+./bin/dingofs-test-runner validate --run-file configs/runs/client/integration.yaml
+./bin/dingofs-test-runner plan --run-file configs/runs/client/integration.yaml
+./bin/dingofs-test-runner run --strict-coverage --allow-process-fault --run-file configs/runs/client/integration.yaml
 ```
 
-该入口依次执行 已有挂载、缓存路径、三端一致性和子目录映射四次选择，其中缓存路径含 4 项缓存成员停止操作。每批结果和最终汇总均包含 `suite_complete`，中途停止时整体为 false。各批次的成员与实例数见[生成的覆盖清单](generated/suite-coverage.md)。Managed 用例统一由 `configs/suites/cache/member-lifecycle.yaml` 声明，可按 remote-cache、client-cache、member-lifecycle、client-topology 分项执行，使用 configs/environments/16-TiKV.yaml、专用临时客户端端口和隔离缓存池。所有批次使用同一个 cluster16 环境锁，按批次获取与释放。
+该入口依次执行 已有挂载、缓存路径、三端一致性和子目录映射四次选择，其中缓存路径含 4 项缓存成员停止操作。每批结果和最终汇总均包含 `suite_complete`，中途停止时整体为 false。各批次的成员与实例数见[生成的覆盖清单](generated/suite-coverage.md)。Managed 用例统一由 `configs/suites/cache/member-lifecycle.yaml` 声明，可按 remote-cache、client-cache、member-lifecycle、client-topology 分项执行，使用 configs/environments/16-tikv.yaml、专用临时客户端端口和隔离缓存池。所有批次使用同一个 cluster16 环境锁，按批次获取与释放。

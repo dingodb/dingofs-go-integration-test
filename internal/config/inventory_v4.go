@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"path/filepath"
 	"slices"
 
 	"dingofs-test/internal/configfile"
@@ -20,6 +21,8 @@ type inventoryV4File struct {
 		CleanupTimeout    string                    `yaml:"cleanup_timeout"`
 		SSHCredentialsDir string                    `yaml:"ssh_credentials_dir"`
 		Hosts             map[string]hostDocument   `yaml:"hosts"`
+		WorkerBindings    map[string]string         `yaml:"worker_bindings"`
+		ReportContext     string                    `yaml:"report_context"`
 		Workers           map[string]workerDocument `yaml:"workers"`
 		Attached          *attachedInventory        `yaml:"attached"`
 		Dev               *devInventory             `yaml:"dev"`
@@ -68,6 +71,21 @@ func (v inventoryV4File) lower(f *environmentFileDocument, dst *inventoryV3File,
 	}
 	if err := bindClusterCredentials(e.Hosts, path, e.SSHCredentialsDir); err != nil {
 		return err
+	}
+	for key, host := range e.WorkerBindings {
+		if !cacheGroupPattern.MatchString(key) {
+			return fmt.Errorf("invalid worker_bindings key %q", key)
+		}
+		if _, ok := e.Workers[host]; !ok {
+			return fmt.Errorf("worker_bindings.%s requires registered worker %q", key, host)
+		}
+	}
+	f.workerBindings = e.WorkerBindings
+	if e.ReportContext != "" {
+		if filepath.IsAbs(e.ReportContext) || filepath.Clean(e.ReportContext) != e.ReportContext || filepath.Ext(e.ReportContext) != ".yaml" {
+			return fmt.Errorf("report_context requires a relative YAML path")
+		}
+		f.reportContext = filepath.Join(filepath.Dir(path), e.ReportContext)
 	}
 	out := &inventoryV3{ID: e.ID, Driver: e.Driver, CleanupTimeout: e.CleanupTimeout, Hosts: e.Hosts, Workers: e.Workers, Attached: e.Attached}
 	if i := e.Integration; i != nil {

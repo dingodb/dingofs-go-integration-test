@@ -29,7 +29,7 @@ func (i *InventorySummary) capabilities(file *environmentFileDocument, selection
 	var r templateRequirements
 	var err error
 	if selection.Config != "" || selection.Suite != "" || len(selection.Scope.Suites) > 0 {
-		r, err = selection.requirements()
+		r, err = selection.requirements(file.workerBindings)
 		if err != nil {
 			return err
 		}
@@ -68,6 +68,11 @@ func (i *InventorySummary) capabilities(file *environmentFileDocument, selection
 	}
 	if i.Check == nil {
 		return nil
+	}
+	for _, route := range selection.Scope.Routes {
+		if route.Worker != "" && file.workerBindings[route.Worker] == "" {
+			missing("缺少 Worker 绑定，请配置 worker_bindings.%s", route.Worker)
+		}
 	}
 	if r.needsLocalWriter {
 		missing("client.crash 需要写端在 Worker 本地执行，请使用带本地客户端路由的 Run")

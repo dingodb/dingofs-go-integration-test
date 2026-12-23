@@ -1350,3 +1350,33 @@ test('permission failures distinguish caller identities from inode ownership', a
   await page.getByText('1 项未达标').click();
   assert.match(await page.locator('.semantic-proof').innerText(),/进程实际 UID:GID 未记录.*1128996151587189952.*1003:1003.*1004:1004/s);
 });
+
+test('execution filters keep case and profile on the same task across trends', async t => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  page.setDefaultTimeout(4500);
+  const entries = [
+    {Type:'devtest', Scope:'case', Pairs:[['read','disk'],['write','remote']]},
+    {Type:'integration', Scope:'suite', Pairs:[['read','remote']]},
+  ].map((e,i)=>({...e, ID:String(i), Name:'job'+i, Started:'2026-12-19', Targets:['A'], Verdict:'PASS'}));
+  await page.route('http://report.test/view/**', route => {
+    if (route.request().url().endsWith('catalog.json')) return route.fulfill({json:entries});
+    return route.fulfill({contentType:'text/html',body:
+      '<meta charset="utf-8"><div id="portal"></div><div id="original"></div><template id="portal-style"></template>' +
+      '<script id="portal-data" type="application/json">{"History":{"runs":[]}}</script>'});
+  });
+  await page.goto('http://report.test/view/#executions?caseID=read&profile=remote');
+  await page.addScriptTag({content:read('app.js')});
+  await page.locator('.catalog-task').first().waitFor();
+  assert.deepEqual(await page.locator('.catalog-task').count(),1);
+  assert.match(await page.locator('.catalog-task').innerText(),/job1/);
+  await page.locator('select').filter({hasText:'全部类型'}).selectOption('devtest');
+  assert.equal(await page.locator('.catalog-task').count(),0);
+  await page.locator('select').filter({hasText:'全部 Profile'}).selectOption('disk');
+  await page.locator('select').filter({hasText:'全部范围'}).selectOption('case');
+  assert.match(await page.locator('.catalog-task').innerText(),/job0/);
+  assert.match(page.url(),/execScope=case/);
+  await page.getByText('查看历史趋势',{exact:true}).click();
+  await page.locator('.panelhead').filter({hasText:'每日执行'}).first().waitFor();
+  assert.match(await page.locator('.panelhead').first().innerText(),/1 次/);
+});

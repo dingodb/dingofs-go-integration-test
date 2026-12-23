@@ -114,9 +114,11 @@ type Run struct {
 }
 
 type Index struct {
-	Suites  []Suite
-	Runs    []Run
-	matches []Match
+	Suites        []Suite
+	Runs          []Run
+	CacheMatrices []Run
+	DevRuns       []Run
+	matches       []Match
 }
 
 func (x Index) Find(id string) []Match {
@@ -270,13 +272,25 @@ func (x *Index) addRun(ctx context.Context, root, file string, lookup map[coordi
 	if err := yaml.Unmarshal(raw, &header); err != nil {
 		return err
 	}
+	if header.Version == 4 {
+		entry, tasks, err := matrixEntry(ctx, root, file)
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(entry.Name, "cache/") {
+			x.CacheMatrices = append(x.CacheMatrices, entry)
+			return nil
+		}
+		entry.Suites = nil // Rebuild from exact matches, excluding baseline pairs.
+		return x.linkRun(entry, tasks, lookup)
+	}
 	rel, err := filepath.Rel(root, file)
 	if err != nil {
 		return err
 	}
-	r := Run{File: filepath.ToSlash(rel), Name: strings.TrimSuffix(filepath.Base(file), ".yaml"), Version: header.Version}
-	env := filepath.Join(root, "configs/environments/40-dingofs-DingoStore.yaml")
-	if r.Name == "process-fault" {
+	r := Run{File: filepath.ToSlash(rel), Name: strings.TrimSuffix(strings.TrimPrefix(filepath.ToSlash(rel), "configs/runs/"), ".yaml"), Version: header.Version}
+	env := filepath.Join(root, "configs/environments/40-dingofs.yaml")
+	if r.Name == "fault/process-fault" {
 		// The generic v1 run requires a local writer. Cluster 40 uses a v3 route.
 		env = filepath.Join(root, "configs/environments/dedicated/local-fault.yaml")
 	}
@@ -293,7 +307,12 @@ func (x *Index) addRun(ctx context.Context, root, file string, lookup map[coordi
 	}
 	r.Environments = unique(r.Environments)
 	r.Counts = p.counts
-	for _, t := range p.tasks {
+	return x.linkRun(r, p.tasks, lookup)
+}
+
+func (x *Index) linkRun(r Run, tasks []task, lookup map[coordinate]membership) error {
+	dev := strings.HasPrefix(r.Name, "selftest/")
+	for _, t := range tasks {
 		if len(t.sources) == 0 {
 			return fmt.Errorf("missing selection source for %s", t.id)
 		}
@@ -304,6 +323,13 @@ func (x *Index) addRun(ctx context.Context, root, file string, lookup map[coordi
 			}
 			s := &x.Suites[m.suite]
 			match := &x.matches[m.match]
+			if dev {
+				if !slices.Contains(r.Suites, s.Label()) {
+					r.Suites = append(r.Suites, s.Label())
+				}
+				r.add(m.needs)
+				continue
+			}
 			if !slices.Contains(s.Runs, r.Name) {
 				s.Runs = append(s.Runs, r.Name)
 				r.Suites = append(r.Suites, s.Label())
@@ -314,7 +340,11 @@ func (x *Index) addRun(ctx context.Context, root, file string, lookup map[coordi
 			r.add(m.needs)
 		}
 	}
-	x.Runs = append(x.Runs, r)
+	if dev {
+		x.DevRuns = append(x.DevRuns, r)
+	} else {
+		x.Runs = append(x.Runs, r)
+	}
 	return nil
 }
 
@@ -359,17 +389,40 @@ func Load(ctx context.Context, root string) (Index, error) {
 	if err = x.loadSuites(root, lookup); err != nil {
 		return x, err
 	}
-	runs, err := filepath.Glob(filepath.Join(root, "configs/runs/[^.]*.yaml"))
+	dir := filepath.Join(root, "configs/runs")
+	err = filepath.WalkDir(dir, func(file string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(entry.Name(), ".") {
+			if entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !entry.Type().IsRegular() || filepath.Ext(file) != ".yaml" {
+			return nil
+		}
+		if err := x.addRun(ctx, root, file, lookup); err != nil {
+			return fmt.Errorf("%s: %w", file, err)
+		}
+		return nil
+	})
 	if err != nil {
 		return x, err
 	}
-	if len(runs) == 0 {
+	if len(x.Runs) == 0 {
 		return x, fmt.Errorf("no run files under %s", root)
 	}
-	for _, file := range runs {
-		if err := x.addRun(ctx, root, file, lookup); err != nil {
-			return x, fmt.Errorf("%s: %w", file, err)
+	// Keep the four top-level regression entry points together.
+	slices.SortStableFunc(x.Runs, func(a, b Run) int {
+		if strings.Contains(a.Name, "/") == strings.Contains(b.Name, "/") {
+			return 0
 		}
-	}
+		if strings.Contains(a.Name, "/") {
+			return 1
+		}
+		return -1
+	})
 	return x, nil
 }

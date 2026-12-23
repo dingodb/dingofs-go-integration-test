@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -21,10 +22,15 @@ import (
 
 // Keep execution inputs in the controller's private state. Never execute
 // commands or accept arbitrary configuration paths from an imported report.
-const retryDir = "results/devtest/.rerun"
+const (
+	devReportRoot = "output/devtest"
+	legacyDevRoot = "results/devtest"
+	retryDir      = devReportRoot + "/.rerun"
+)
 
 type retryKey struct{}
 type retryRecipe struct {
+	reportRoot                                string
 	Source, MountRoot                         string
 	previousBuilds                            []retryBuild
 	ID, Environment, Inventory, Binding, Root string
@@ -48,6 +54,24 @@ func fileFingerprint(path string) (string, error) {
 		return "", e
 	}
 	return fmt.Sprintf("%x", sha256.Sum256(b)), nil
+}
+
+// Three suites changed just their offline reference filename. Accept the
+// original digest only if restoring that one line reproduces every byte.
+func (r retryRoute) matches() bool {
+	raw, err := os.ReadFile(r.Config)
+	if err != nil {
+		return false
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(raw)) == r.Hash {
+		return true
+	}
+	line := []byte("\nreference_environment: 16-tikv.yaml\n")
+	if bytes.Count(raw, line) != 1 {
+		return false
+	}
+	original := bytes.Replace(raw, line, []byte("\nreference_environment: 16-TiKV.yaml\n"), 1)
+	return fmt.Sprintf("%x", sha256.Sum256(original)) == r.Hash
 }
 
 func retryFlags(c config.Component) retryComponent {
@@ -144,10 +168,10 @@ func (x *devExecution) persistRetry() error {
 	if err != nil {
 		return err
 	}
-	if err = os.MkdirAll(retryDir, 0700); err != nil {
+	if err = privateTree(retryDir); err != nil {
 		return err
 	}
-	if err = privateRetryPath("results/devtest", true); err != nil {
+	if err = privateRetryPath(devReportRoot, true); err != nil {
 		return err
 	}
 	if err = privateRetryPath(retryDir, true); err != nil {
@@ -167,10 +191,12 @@ func privateRetryPath(path string, dir bool) error {
 	return nil
 }
 
+var retryPrefix = regexp.MustCompile("^[0-9a-f]{8,31}$")
 var retryID = regexp.MustCompile("^[0-9a-f]{32}$")
 
 func loadRetry(ref string) (*retryRecipe, error) {
 	id := ref
+	root := devReportRoot
 	if !retryID.MatchString(ref) {
 		path, err := filepath.Abs(ref)
 		if err != nil {
@@ -179,13 +205,28 @@ func loadRetry(ref string) (*retryRecipe, error) {
 		if oneOf(filepath.Base(path), "report.json", "report.html") {
 			path = filepath.Dir(path)
 		}
-		root, _ := filepath.Abs("results/devtest")
-		if filepath.Dir(path) != root || !retryID.MatchString(filepath.Base(path)) {
+		current, _ := filepath.Abs(devReportRoot)
+		legacy, _ := filepath.Abs(legacyDevRoot)
+		if filepath.Dir(path) == legacy {
+			root = legacyDevRoot
+		} else if filepath.Dir(path) != current {
+			return nil, fmt.Errorf("expected a local devtest execution ID or report path")
+		}
+		if !retryID.MatchString(filepath.Base(path)) {
 			return nil, fmt.Errorf("expected a local devtest execution ID or report path")
 		}
 		id = filepath.Base(path)
 	}
-	dir := filepath.Join("results/devtest", id)
+	if ref == id {
+		if _, e := os.Lstat(filepath.Join(root, id)); os.IsNotExist(e) {
+			root = legacyDevRoot
+		}
+	}
+	dir := filepath.Join(root, id)
+	if !archivedPathAllowed(filepath.Join(dir, "report.json")) {
+		return nil, fmt.Errorf("找不到可信的本地开发自测报告 %s", id)
+	}
+	records := filepath.Join(root, ".rerun")
 	data, err := os.ReadFile(filepath.Join(dir, "report.json"))
 	if err != nil {
 		return nil, err
@@ -203,8 +244,8 @@ func loadRetry(ref string) (*retryRecipe, error) {
 	if len(failed) == 0 {
 		return nil, fmt.Errorf("没有明确 FAIL 的场景，未执行重跑")
 	}
-	path := filepath.Join(retryDir, id+".json")
-	for _, p := range []string{"results/devtest", retryDir, path} {
+	path := filepath.Join(records, id+".json")
+	for _, p := range []string{root, records, path} {
 		if err = privateRetryPath(p, p != path); err != nil {
 			return nil, fmt.Errorf("缺少可信的本地重跑记录，旧报告或脱敏配置需重新指定原始选项: %w", err)
 		}
@@ -228,6 +269,7 @@ func loadRetry(ref string) (*retryRecipe, error) {
 			r.previousBuilds = append(r.previousBuilds, retryBuild{check.Host, check.Component, check.Actual})
 		}
 	}
+	r.reportRoot = root
 	return &r, nil
 }
 
@@ -249,8 +291,7 @@ func (r *retryRecipe) filter(o runner.Options, available []sequenceStep) ([]sequ
 			return nil, fmt.Errorf("原场景不可用 %s/%s", item.Case, item.Profile)
 		}
 		if item.Batch != last {
-			hash, err := fileFingerprint(route.Config)
-			if err != nil || hash != route.Hash {
+			if !route.matches() {
 				return nil, fmt.Errorf("套件已改变 %s", route.Config)
 			}
 			step := available[index]
@@ -263,6 +304,38 @@ func (r *retryRecipe) filter(o runner.Options, available []sequenceStep) ([]sequ
 		s.reasons[item.Case] = []string{"rerun:" + r.ID}
 	}
 	return result, nil
+}
+
+// Resolve a renamed public inventory without changing the original recipe.
+// The ordinary route, mount and scenario checks still run before execution.
+func (r *retryRecipe) resolveInventory() error {
+	if _, err := os.Lstat(r.Environment); !os.IsNotExist(err) {
+		return err
+	}
+	root, err := filepath.Abs(devEnvironmentDir)
+	if err != nil {
+		return err
+	}
+	old, err := filepath.Abs(r.Environment)
+	if err != nil {
+		return err
+	}
+	if filepath.Dir(old) != root && !(filepath.Dir(old) == filepath.Join(root, "managed") && config.ResolveInventoryPath(old) != old) {
+		return fmt.Errorf("原环境清单不存在 %s", old)
+	}
+	current, err := publicEnvironment(envStem(old))
+	if err != nil {
+		return err
+	}
+	hash, err := fileFingerprint(current)
+	if err != nil {
+		return err
+	}
+	if hash != r.Inventory {
+		return fmt.Errorf("原环境清单 %s 已改名且内容已变，停止重跑。请按当前环境重新规划，原报告仍保留。", r.Environment)
+	}
+	r.Environment = current
+	return nil
 }
 
 func rerunDev(ctx context.Context, args []string, out, log io.Writer) int {
@@ -288,7 +361,15 @@ func rerunDev(ctx context.Context, args []string, out, log io.Writer) int {
 	if empty || f.NArg() != 0 || *wait < 0 || duplicateOption(args[1:], "dry-run", "client-binary", "cache-binary", "lock-wait") {
 		return fail(fmt.Errorf("invalid rerun options"))
 	}
-	r, err := loadRetry(args[0])
+	ref := args[0]
+	if retryPrefix.MatchString(ref) {
+		record, err := queryExecution(ref, "", "")
+		if err != nil {
+			return fail(err)
+		}
+		ref = record.ID
+	}
+	r, err := loadRetry(ref)
 	if err != nil {
 		return fail(err)
 	}
@@ -298,6 +379,9 @@ func rerunDev(ctx context.Context, args []string, out, log io.Writer) int {
 	}
 	cmd = append(cmd, "--lock-wait", wait.String())
 	if r.Environment != "devtest-inline" {
+		if err := r.resolveInventory(); err != nil {
+			return fail(err)
+		}
 		cmd = append(cmd, "--environment", r.Environment)
 	}
 	if len(r.Mounts) > 0 {

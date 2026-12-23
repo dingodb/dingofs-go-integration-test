@@ -36,6 +36,20 @@ type response struct {
 	Error  string
 }
 
+// Nested manifests share the same configs tree as the top-level runs.
+// Preserve the original boundary for standalone manifests.
+func runRoot(source string) string {
+	for dir := filepath.Dir(source); ; dir = filepath.Dir(dir) {
+		parent := filepath.Dir(dir)
+		if filepath.Base(dir) == "runs" && filepath.Base(parent) == "configs" {
+			return dir
+		}
+		if parent == dir {
+			return filepath.Dir(source)
+		}
+	}
+}
+
 func (s *State) payload(b Batch, o runner.Options, dir string) (work, error) {
 	w := work{
 		Root: b.target.Root, Directory: dir, Suite: b.Suite, Profile: b.Profile,
@@ -48,7 +62,7 @@ func (s *State) payload(b Batch, o runner.Options, dir string) (work, error) {
 	if s.Plan.Release != nil {
 		source = s.Plan.Release.Source
 	}
-	base := filepath.Dir(filepath.Dir(source))
+	base := filepath.Dir(runRoot(source))
 	if b.target.snapshot != nil {
 		w.Environment = "environments/worker.yaml"
 		w.Files[w.Environment] = b.target.snapshot

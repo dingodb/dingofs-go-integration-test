@@ -65,6 +65,9 @@ func loadExecution(s executionSummary) (executionRecord, error) {
 	if err == nil && x.ID != s.ID {
 		err = fmt.Errorf("执行编号与索引不一致")
 	}
+	if err == nil {
+		x.classify()
+	}
 	return x, err
 }
 func queryExecution(id, run, target string) (executionRecord, error) {
@@ -92,20 +95,26 @@ func executionCommand(action string, args []string, out, log io.Writer) int {
 	target := f.String("target", "", "集群名称或环境 ID")
 	format := f.String("format", "text", "text 或 json")
 	var pos, id, run, caseID string
-	var failed, last, reindex bool
-	var full string
+	var failed, last, reindex, refresh bool
+	var full, typ, scope, profile string
 	limit := 10
 	if action == "report" {
 		pos, args = positionalID(args)
 		f.StringVar(&id, "execution", "", "执行编号或唯一前缀")
 		f.StringVar(&run, "run", "", "按子批次编号定位所属执行")
 		f.StringVar(&caseID, "case", "", "用例 ID 或实例 ID")
+		f.StringVar(&profile, "profile", "", "精确匹配 Profile")
 		f.BoolVar(&failed, "failed", false, "所有失败、受阻或未判定项")
 		f.BoolVar(&last, "last", false, "当前系统账号最近结束的执行（默认）")
 	}
 	if action == "history" {
-		f.StringVar(&full, "import-full", "", "收录 results 下已完成的分阶段全量回归")
+		f.StringVar(&full, "import-full", "", "收录已完成的分阶段全量回归")
+		f.StringVar(&typ, "type", "", "devtest、integration 或 regression")
+		f.StringVar(&scope, "scope", "", "case、suite 或 run")
+		f.StringVar(&caseID, "case", "", "精确匹配用例 ID")
+		f.StringVar(&profile, "profile", "", "精确匹配 Profile")
 		f.IntVar(&limit, "limit", 10, "显示最近 N 条记录")
+		f.BoolVar(&refresh, "refresh-index", false, "刷新执行列表和首页，补录可核实的中断批次")
 		f.BoolVar(&reindex, "reindex", false, "补录本工作区的旧报告并刷新索引")
 	}
 	if err := f.Parse(args); err != nil {
@@ -126,16 +135,18 @@ func executionCommand(action string, args []string, out, log io.Writer) int {
 		var x executionRecord
 		x, err = queryExecution(id, run, *target)
 		if err == nil {
-			err = x.show(caseID, failed, *format, out)
+			err = x.show(caseID, profile, failed, *format, out)
 		}
 	} else {
 		var rows []executionSummary
-		if full != "" && reindex {
+		if !oneOf(typ, "", "devtest", "integration", "regression") || !oneOf(scope, "", "case", "suite", "run") || full != "" && (reindex || refresh) || refresh && reindex {
 			f.Usage()
 			return 2
 		}
 		if full != "" {
 			err = importFull(full)
+		} else if refresh {
+			err = withCatalogLock(refreshExecutionIndex)
 		} else if reindex {
 			err = importExecutions(log)
 		}
@@ -151,6 +162,9 @@ func executionCommand(action string, args []string, out, log io.Writer) int {
 		}
 		if err == nil {
 			if action == "history" {
+				rows = slices.DeleteFunc(rows, func(s executionSummary) bool {
+					return typ != "" && s.Type != typ || scope != "" && s.Scope != scope || !s.matchesTask(caseID, profile)
+				})
 				rows = rows[:min(limit, len(rows))]
 			}
 			if *format == "json" {
@@ -160,7 +174,21 @@ func executionCommand(action string, args []string, out, log io.Writer) int {
 					fmt.Fprintln(out, "暂无记录")
 				}
 				for _, s := range rows {
-					fmt.Fprintf(out, "%s  %s  %-12s  %d/%d  %s  %s  %s\n", s.Time(), s.Short(), s.Verdict, s.Passed(), s.Total(), strings.Join(s.Targets, ","), s.Name, s.Page)
+					count := fmt.Sprintf("%d/%d", s.Passed(), s.Total())
+					if action == "status" {
+						count = "进度未知"
+						if p := s.Progress; p != nil {
+							unit := "执行项"
+							if p.Unit == "batch" {
+								unit = "批次"
+							}
+							count = fmt.Sprintf("已记录 %d/%d %s", p.Recorded, p.Total, unit)
+							if len(p.Running) > 0 {
+								count += " · 执行中 " + strings.Join(p.Running, ", ")
+							}
+						}
+					}
+					fmt.Fprintf(out, "%s  %s  %-12s  %s  %s  %s  %s\n", s.Time(), s.Short(), s.Verdict, count, strings.Join(s.Targets, ","), s.Type+"/"+s.Scope+"  "+s.Name, s.Page)
 				}
 			}
 		}
@@ -172,8 +200,8 @@ func executionCommand(action string, args []string, out, log io.Writer) int {
 	return 0
 }
 
-func (x executionRecord) show(caseID string, failed bool, format string, out io.Writer) error {
-	if format == "json" && !failed && caseID == "" {
+func (x executionRecord) show(caseID, profile string, failed bool, format string, out io.Writer) error {
+	if format == "json" && !failed && caseID == "" && profile == "" {
 		return json.NewEncoder(out).Encode(x)
 	}
 	var tasks []taskRecord
@@ -187,6 +215,9 @@ func (x executionRecord) show(caseID string, failed bool, format string, out io.
 		}
 	}
 	for _, row := range candidates {
+		if profile != "" && row.Profile != profile {
+			continue
+		}
 		if caseID != "" && row.ID != caseID && row.Instance != caseID {
 			continue
 		}
@@ -195,21 +226,29 @@ func (x executionRecord) show(caseID string, failed bool, format string, out io.
 		}
 		tasks = append(tasks, row)
 	}
+	if profile != "" && len(tasks) == 0 {
+		return fmt.Errorf("找不到匹配项 Case=%s Profile=%s", caseID, profile)
+	}
 	if caseID != "" && len(tasks) == 0 {
 		return fmt.Errorf("找不到匹配用例 %s", caseID)
 	}
 	if format == "json" {
 		return json.NewEncoder(out).Encode(struct {
 			executionSummary
-			Cases    []taskRecord `json:"cases"`
-			Problems []string     `json:"problems,omitempty"`
-		}{x.executionSummary, tasks, x.Problems})
+			Cases      []taskRecord `json:"cases"`
+			Problems   []string     `json:"problems,omitempty"`
+			Adaptation *runCoverage `json:"adaptation,omitempty"`
+			Outside    []scopeGap   `json:"outside,omitempty"`
+		}{x.executionSummary, tasks, x.Problems, x.Adaptation, x.Outside})
 	}
-	fmt.Fprintf(out, "%s · %s · %s · %s\n执行 %s  通过 %d/%d  资源 %s  耗时 %s\n报告 %s\n", x.Time(), strings.Join(x.Targets, ","), x.Name, x.Verdict, x.ID, x.Passed(), x.Total(), x.Resources, x.Duration(), x.Page)
+	fmt.Fprintf(out, "%s · %s · %s · %s · %s/%s\n执行 %s  通过 %d/%d  资源 %s  耗时 %s\n报告 %s\n", x.Time(), strings.Join(x.Targets, ","), x.Name, x.Verdict, x.Type, x.Scope, x.ID, x.Passed(), x.Total(), x.Resources, x.Duration(), x.Page)
+	if a := x.Adaptation; a != nil {
+		fmt.Fprintf(out, "目标 %d 项，实际执行 %d 项，覆盖率 %.2f%%，环境缺口 %d 项\n", a.Target, a.Executed, a.Ratio(), len(a.Gaps))
+	}
 	if x.RetryHint != "" {
 		fmt.Fprintln(out, x.RetryHint)
 	}
-	if !failed && caseID == "" {
+	if !failed && caseID == "" && profile == "" {
 		for _, g := range x.Outside {
 			fmt.Fprintf(out, "未覆盖 %s · %s · %s\n", g.Module, g.Case, g.Reason)
 		}
@@ -218,7 +257,7 @@ func (x executionRecord) show(caseID string, failed bool, format string, out io.
 		fmt.Fprintln(out, "提示", msg)
 	}
 	for _, c := range tasks {
-		if !failed && caseID == "" && c.Status == report.Pass {
+		if !failed && caseID == "" && profile == "" && c.Status == report.Pass {
 			continue
 		}
 		fmt.Fprintln(out, c.Status, c.ID, c.Profile, c.Instance, c.Actor, c.Step, c.Check, c.Reason)
@@ -227,7 +266,7 @@ func (x executionRecord) show(caseID string, failed bool, format string, out io.
 		}
 	}
 	if caseID != "" {
-		q := clientQuery{caseID: caseID}
+		q := clientQuery{caseID: caseID, taskProfile: profile}
 		if e := q.showExecution(x, out); e != nil && !errors.Is(e, noClientRows) {
 			return e
 		}
@@ -253,7 +292,7 @@ func (q clientQuery) showExecution(x executionRecord, out io.Writer) error {
 			if q.caseID != "" {
 				ok := false
 				for _, c := range b.Cases {
-					if (c.ID == q.caseID || c.Instance == q.caseID) && slices.Contains(c.Clients, i) {
+					if (q.taskProfile == "" || c.Profile == q.taskProfile) && (c.ID == q.caseID || c.Instance == q.caseID) && slices.Contains(c.Clients, i) {
 						ok = true
 						sessionOnly = sessionOnly || c.SessionOnly
 					}

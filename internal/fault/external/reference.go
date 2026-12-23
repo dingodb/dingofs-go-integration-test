@@ -49,6 +49,12 @@ type referenceResponse struct {
 
 func (r referenceRequest) call(ctx context.Context) (referenceResponse, error) {
 	var res referenceResponse
+	snapshot, err := legacySnapshot(ctx, r.Root)
+	if err != nil {
+		return res, err
+	}
+	defer os.RemoveAll(snapshot)
+	r.Root = snapshot
 	data, err := json.Marshal(r)
 	if err != nil {
 		return res, err
@@ -83,19 +89,31 @@ func requestFor(e environment, root, tool string) referenceRequest {
 	return r
 }
 
+// Legacy workflows alone use the original pinned Git tree. Read the commit,
+// never files from the developer's working directory or a separate worktree.
 func verifyReference(ctx context.Context, root string) error {
-	git := func(args ...string) ([]byte, error) {
-		return exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...).Output()
-	}
-	head, err := git("rev-parse", "HEAD")
-	if err != nil || strings.TrimSpace(string(head)) != referenceRevision {
-		return fmt.Errorf("set DINGOFS_FAULT_REFERENCE_PATH to dingofs-integration-test %s", referenceRevision)
-	}
-	changes, err := git("status", "--porcelain", "--untracked-files=all", "--", "src", "scripts", "conf", "template", "testcases/fault_test_cases")
-	if err != nil || len(changes) != 0 {
-		return fmt.Errorf("unverified reference project changes")
+	if err := exec.CommandContext(ctx, "git", "--no-replace-objects", "-C", root, "cat-file", "-e", referenceRevision+"^{commit}").Run(); err != nil {
+		return fmt.Errorf("legacy fault cases require original project commit %s at %s: %w", referenceRevision, root, err)
 	}
 	return nil
+}
+
+func legacySnapshot(ctx context.Context, root string) (string, error) {
+	dir, err := os.MkdirTemp("", "legacy-workflow-*")
+	if err != nil {
+		return "", err
+	}
+	data, err := exec.CommandContext(ctx, "git", "--no-replace-objects", "-C", root, "archive", "--format=tar", referenceRevision, "src", "scripts", "conf", "template", "testcases/fault_test_cases").Output()
+	if err == nil {
+		unpack := exec.CommandContext(ctx, "tar", "-xf", "-", "-C", dir)
+		unpack.Stdin = bytes.NewReader(data)
+		err = unpack.Run()
+	}
+	if err != nil {
+		os.RemoveAll(dir)
+		return "", fmt.Errorf("extract pinned legacy workflows: %w", err)
+	}
+	return dir, nil
 }
 
 func prepareReferences(ctx context.Context, plans []Plan, tool string) error {
@@ -170,7 +188,7 @@ func (p Plan) checkReference() error {
 		return fmt.Errorf("%s: %s", p.ID, p.Blocked)
 	}
 	_, supported := p.storage()
-	if p.Reference != nil && (!p.HighRisk || p.Reference.Mode != "reference" || p.referenceRoot == "" || p.Reference.FilesystemProfile != "default" && !supported || p.env.Chaos.Runtime == "") {
+	if p.Reference != nil && (!p.HighRisk || p.Reference.Mode != "reference" || p.referenceRoot == "" && p.workflow == nil || p.Reference.FilesystemProfile != "default" && !supported || p.env.Chaos.Runtime == "") {
 		return fmt.Errorf("%s: reference not ready for env79", p.ID)
 	}
 	return nil

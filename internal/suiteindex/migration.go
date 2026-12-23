@@ -192,7 +192,7 @@ func (s source) moveKey() (string, string) {
 	}
 	if dest, ok := movedSuites[file]; ok {
 		file = dest
-	} else if dest, ok := movedCachePlans[file]; ok {
+	} else if dest, ok := movedMatrixPlans[file]; ok {
 		file = dest
 	}
 	if name := cacheSplit[s.suite]; file == legacyClientCache && name != "" {
@@ -239,16 +239,17 @@ var movedSuites = map[string]string{
 // from the dynamic Run that may have the same basename and selected tasks.
 const previousCache = "configs/experiments/cache-coverage/"
 
-var movedCachePlans = map[string]string{
-	previousCache + "runs/all.yaml":     "configs/runs/cache/all.yaml",
-	previousCache + "runs/daily.yaml":   "configs/runs/cache/daily.yaml",
-	previousCache + "runs/full.yaml":    "configs/runs/cache/full.yaml",
-	previousCache + "runs/pr.yaml":      "configs/runs/cache/pr.yaml",
-	previousCache + "runs/release.yaml": "configs/runs/cache/release.yaml",
-	previousCache + "all.yaml":          "configs/matrices/snapshots/all.yaml",
-	previousCache + "daily.yaml":        "configs/matrices/snapshots/daily.yaml",
-	previousCache + "full-release.yaml": "configs/matrices/snapshots/full-release.yaml",
-	previousCache + "pr.yaml":           "configs/matrices/snapshots/pr.yaml",
+var movedMatrixPlans = map[string]string{
+	"configs/runs/client-supplement.yaml": "configs/runs/client/supplement.yaml",
+	previousCache + "runs/all.yaml":       "configs/runs/cache/all.yaml",
+	previousCache + "runs/daily.yaml":     "configs/runs/cache/daily.yaml",
+	previousCache + "runs/full.yaml":      "configs/runs/cache/full.yaml",
+	previousCache + "runs/pr.yaml":        "configs/runs/cache/pr.yaml",
+	previousCache + "runs/release.yaml":   "configs/runs/cache/release.yaml",
+	previousCache + "all.yaml":            "configs/matrices/snapshots/all.yaml",
+	previousCache + "daily.yaml":          "configs/matrices/snapshots/daily.yaml",
+	previousCache + "full-release.yaml":   "configs/matrices/snapshots/full-release.yaml",
+	previousCache + "pr.yaml":             "configs/matrices/snapshots/pr.yaml",
 }
 
 // Multiple historical paths can refer to the same current file. Pair only

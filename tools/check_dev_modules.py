@@ -13,9 +13,9 @@ from module_catalog import build_index, csv_text, ownership, check_topologies, r
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "docs/dev-selftest-design"
 SCENARIOS = ROOT / "docs/scenario-design"
-ENV = "configs/environments/40-dingofs-DingoStore.yaml"
-COMBO = "configs/runs/dev/smoke-distributed-cache.yaml"
-EXTENDED = "configs/runs/dev/smoke-cache-consistency.yaml"
+ENV = "configs/environments/40-dingofs.yaml"
+COMBO = "configs/runs/selftest/smoke-distributed-cache.yaml"
+EXTENDED = "configs/runs/selftest/smoke-cache-consistency.yaml"
 EXTRAS = ("node-read", "isolated-clients", "remote-metadata")
 CACHE = ("无远端", "借用共享组", "独立成员")
 
@@ -133,7 +133,7 @@ def check_sequence(sequence, resources, expected, dual_owned):
                 pairs[sid] += 1
             group.append(sid)
         groups.append(group)
-    require([split[k] for k in CACHE] == [8, 6, counts[1]-14] and len(pairs) == dual_owned,
+    require([split[k] for k in CACHE] == [10, 6, counts[1]-16] and len(pairs) == dual_owned,
             f"需复查借用与独立资源 {split}，双端独立 {len(pairs)}")
     print(f"40 环境组合预演，{counts[0]} 个用例、{counts[1]} 个场景、{counts[3]} 个批次、"
           f"{counts[4]} 次初始挂载，{dict(split)}，双端独立 {len(pairs)}")
@@ -196,15 +196,15 @@ def collect(runner, modules):
             require(resources.setdefault(sid, res) == res, f"资源归属不一致 {sid}")
     require(resources.keys() == picks.keys(), "有抽样未出现在当前全量计划")
 
-    ids = check_sequence(combined, resources, (13, 18, 18, 9, 14, 0), 0)
+    ids = check_sequence(combined, resources, (15, 20, 20, 9, 14, 0), 0)
     cache = {sid for sid, names in picks.items()
              if "distributed-cache" in names and resources[sid][0] == CACHE[2]}
-    require([len(group) for group in ids] == [2, 12, 4] and
+    require([len(group) for group in ids] == [4, 12, 4] and
             set(ids[0] + ids[1]) == smoke and set(ids[2]) == cache and not smoke & cache,
             "顺序组合与通用冒烟或独立缓存抽样不一致")
     for sid in cache:
         picks[sid].append("joint")
-    more = check_sequence(extended, resources, (19, 27, 27, 18, 27, 0), 4)
+    more = check_sequence(extended, resources, (21, 29, 29, 18, 27, 0), 4)
     require(more[:3] == ids and [len(group) for group in more[3:]] == [1, 7, 1],
             "扩展组合应保留基础三段并追加独立节点与双端验证")
     records = []

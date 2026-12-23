@@ -94,7 +94,7 @@ func TestGroupResourceDefaultsMigratedSuitesEquivalent(t *testing.T) {
 		if filepath.Base(path) == "fill-policy.yaml" {
 			suite = "integration"
 		}
-		got, err := LoadSelectionEnvironmentFile(path, "", suite, "../../configs/environments/40-dingofs-DingoStore.yaml")
+		got, err := LoadSelectionEnvironmentFile(path, "", suite, "../../configs/environments/40-dingofs.yaml")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,7 +112,7 @@ func TestGroupResourceDefaultsMigratedSuitesEquivalent(t *testing.T) {
 		raw = regexp.MustCompile(`(?m)^(\s*)(client|writer):`).ReplaceAll(raw, []byte(`${1}client1:`))
 		raw = regexp.MustCompile(`(?m)^(\s*)reader:`).ReplaceAll(raw, []byte(`${1}client2:`))
 		old = writeEnvFile(t, t.TempDir(), "previous.yaml", string(raw))
-		want, err := LoadSelectionEnvironmentFile(old, "", "all", "../../configs/environments/40-dingofs-DingoStore.yaml")
+		want, err := LoadSelectionEnvironmentFile(old, "", "all", "../../configs/environments/40-dingofs.yaml")
 		if err != nil {
 			t.Fatal(err)
 		}

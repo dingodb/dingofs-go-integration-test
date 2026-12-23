@@ -1,0 +1,16 @@
+# 仅操作本次创建的客户端和 lifecycle-tests 池中的临时缓存成员。
+# 主环境走 SSH。需要本地进程控制的恢复场景在 client-control 绑定节点上执行。
+version: 3
+startup_retries: 0
+routes:
+  local-clients:
+    worker: client-control
+    resources:
+      clients: [client1, client2]
+      borrowed_bindings: [shared]
+selections:
+  - config: ../../suites/cache/fallback.yaml
+    suites: [fault]
+  - config: ../../suites/recovery/client-crash.yaml
+    suites: [fault]
+    route: local-clients

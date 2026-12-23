@@ -139,7 +139,7 @@ run: {timeout: 10m, seed: 1, jobs: 1, group_jobs: 1}
 ```bash
 work=$(mktemp -d)
 runner="$work/runner"
-env40=configs/environments/40-dingofs-DingoStore.yaml
+env40=configs/environments/40-dingofs.yaml
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases audit > "$work/cases.json"
 "$runner" plan --dry-run --strict-coverage --config configs/suites/cache/read-path.yaml \

@@ -63,10 +63,7 @@ class InventoryTest(unittest.TestCase):
         for name in sorted(names):
             with self.subTest(cluster=name):
                 inv = self.generate('--allow-upgrade', cluster=name)
-                filename = name.removesuffix("-tikv") + ("-TiKV" if name.endswith("-tikv") else "-DingoStore")
-                if name not in {"40-dingofs", "16-tikv"}:
-                    filename = "managed/" + filename
-                path = mds.PRESETS.parent / "environments" / (filename + ".yaml")
+                path = mds.PRESETS.parent / "environments" / (name + ".yaml")
                 env = mds.yaml.safe_load(path.read_text())["environment"]
                 self.assertEqual(env["deployment_ref"], name)
                 preset = mds.load_preset(name)

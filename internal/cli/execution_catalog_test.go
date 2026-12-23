@@ -37,7 +37,7 @@ func TestCatalogSingleRunCustomRootAndEarlyFailure(t *testing.T) {
 func TestExecutionCatalogMultiBatch(t *testing.T) {
 	t.Chdir(t.TempDir())
 	start := time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC)
-	ctx, finish := beginExecution(t.Context(), "", "suite", "smoke", "", start, io.Discard)
+	ctx, finish := beginExecution(t.Context(), "", "suite", "smoke", "", start, io.Discard, "integration", "suite")
 	x := recording(ctx)
 	active, err := activeExecutions()
 	if err != nil || len(active) != 1 || active[0].State != "RUNNING" {
@@ -228,7 +228,7 @@ func TestStore40TargetAliases(t *testing.T) {
 		}
 	}
 	e := catalogSummary(rows[0], knownTargets())
-	if e.TargetIDs[0] != "40-dingofs" || e.Targets[0] != "40-dingofs-DingoStore" || rows[0].Targets[0] != "cluster40" {
+	if e.TargetIDs[0] != "40-dingofs" || e.Targets[0] != "40-dingofs" || rows[0].Targets[0] != "cluster40" {
 		t.Fatalf("historical target projection: %+v", e)
 	}
 }
@@ -244,5 +244,73 @@ func TestDeploymentTargetNames(t *testing.T) {
 		if err != nil || a != b || targetID(name) != id {
 			t.Errorf("%s and %s: %v", name, id, err)
 		}
+	}
+}
+
+func TestHistoryTaskFilter(t *testing.T) {
+	t.Chdir(t.TempDir())
+	ctx, finish := beginExecution(t.Context(), "", "suite", "test", "", time.Now(), io.Discard, "integration", "case")
+	x := recording(ctx)
+	x.capture(report.Report{RunID: x.ID, Cases: []report.CaseResult{
+		{ID: "read", EnvironmentProfile: "disk", Status: report.Pass},
+		{ID: "write", EnvironmentProfile: "remote", Status: report.Pass},
+	}}, nil)
+	code := 0
+	finish(&code)
+	var output bytes.Buffer
+	if executionCommand("report", []string{x.Short(), "--profile", "disk"}, &output, io.Discard) != 0 || !strings.Contains(output.String(), "PASS read disk") || strings.Contains(output.String(), "PASS write remote") {
+		t.Fatalf("report profile filter: %s", output.String())
+	}
+	for args, want := range map[string]bool{
+		"--refresh-index --type integration --scope case --case read --profile disk": true,
+		"--case read --profile remote": false, "--scope suite": false, "--type regression": false, "--profile remote": true,
+	} {
+		var out, log bytes.Buffer
+		if executionCommand("history", strings.Fields("--format json "+args), &out, &log) != 0 || strings.Contains(out.String(), x.ID) != want {
+			t.Fatal(args, log.String(), out.String())
+		}
+	}
+}
+
+func TestStatusObservations(t *testing.T) {
+	t.Chdir(t.TempDir())
+	ctx, finish := beginExecution(t.Context(), "", "suite", "smoke", "", time.Now(), io.Discard, "integration", "run")
+	code := 0
+	defer finish(&code)
+	id := recording(ctx).ID
+	dir := filepath.Join("output/runs", id)
+	if err := privateTree(dir); err != nil {
+		t.Fatal(err)
+	}
+	progress := map[string]any{"run_id": id, "tasks": []map[string]string{
+		{"state": "recorded"}, {"state": "skipped"}, {"state": "running", "case_id": "read", "environment_profile": "remote"}, {"state": "pending"},
+	}}
+	if err := saveRecord(dir, "progress.json", progress); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := activeExecutions()
+	if err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
+	}
+	p := rows[0].Progress
+	if p == nil || p.Recorded != 2 || p.Total != 4 || len(p.Running) != 1 || p.Running[0] != "read remote" || rows[0].Total() != 0 {
+		t.Fatal(rows, p)
+	}
+	progress["run_id"] = strings.Repeat("a", 32)
+	if err := saveRecord(dir, "progress.json", progress); err != nil {
+		t.Fatal(err)
+	}
+	if liveProgress(rows[0]) != nil {
+		t.Fatal("accepted unrelated progress")
+	}
+	devdir := filepath.Join(devReportRoot, id)
+	if err := privateTree(devdir); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveRecord(devdir, "report.json", devExecution{ID: id, Planned: make([]plannedSelection, 3), Batches: make([]devBatch, 1)}); err != nil {
+		t.Fatal(err)
+	}
+	if p := liveProgress(executionSummary{ID: id, Kind: "devtest"}); p == nil || p.Recorded != 1 || p.Total != 3 || p.Unit != "batch" {
+		t.Fatal(p)
 	}
 }

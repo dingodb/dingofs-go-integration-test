@@ -19,8 +19,9 @@ type runFileDocument struct {
 	Selections []struct {
 		Config string `yaml:"config"`
 
-		Suite string   `yaml:"suite"`
-		Cases []string `yaml:"cases"`
+		Suite    string   `yaml:"suite"`
+		Cases    []string `yaml:"cases"`
+		Profiles []string `yaml:"profiles"`
 	} `yaml:"selections"`
 	Run struct {
 		Schedule   string `yaml:"schedule"`
@@ -96,9 +97,29 @@ func loadRunFile(path, env string, projected []byte) (environment.Config, error)
 			return out, fmt.Errorf("duplicate suite selection %s", selectionKey)
 		}
 		seen[selectionKey] = true
-		cfg, err := loadScoped(p, "", selection.Suite, env, nil, projected, nil, false)
+		var filter BatchFilter
+		remaining := map[string]bool{}
+		if selection.Profiles != nil {
+			if len(selection.Profiles) == 0 || d.Run.Schedule != "" || selection.Cases != nil {
+				return out, fmt.Errorf("selection %d requires nonempty profiles without schedule or cases", i+1)
+			}
+			for _, profile := range selection.Profiles {
+				if profile == "" || remaining[profile] {
+					return out, fmt.Errorf("selection %d invalid or duplicate profile %q", i+1, profile)
+				}
+				remaining[profile] = true
+			}
+			filter = func(profile string, _ map[string]string, _ []string) bool {
+				delete(remaining, profile)
+				return slices.Contains(selection.Profiles, profile)
+			}
+		}
+		cfg, err := loadScoped(p, "", selection.Suite, env, filter, projected, nil, false)
 		if err != nil {
 			return out, fmt.Errorf("selection %d: %w", i+1, err)
+		}
+		if len(remaining) != 0 {
+			return out, fmt.Errorf("selection %d unknown profiles %v", i+1, remaining)
 		}
 		if cfg.ConfigVersion != 4 {
 			return out, fmt.Errorf("selection %d requires a version 4 suite", i+1)

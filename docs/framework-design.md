@@ -202,7 +202,7 @@ flowchart TB
 go run -buildvcs=false ./cmd/dingofs-test-runner cases show data.close_to_open_overwrite_visibility
 go run -buildvcs=false ./cmd/dingofs-test-runner validate \
   --config configs/suites/consistency/close-to-open.yaml \
-  --environment configs/environments/40-dingofs-DingoStore.yaml
+  --environment configs/environments/40-dingofs.yaml
 go test -count=1 -buildvcs=false \
   -run '^(TestFinalConsistencyQuietRead|TestLedgerVerdicts|TestScheduleCasesExclusiveBarrier|TestExitCode)$' \
   ./internal/cases ./internal/check ./internal/runner ./internal/report

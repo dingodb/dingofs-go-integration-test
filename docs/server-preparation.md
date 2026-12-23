@@ -22,20 +22,20 @@ Runner 可以在同一次环境独占期间检查指定集群的服务端、按�
 
 | --cluster | --environment 文件 | 受管集群 | 部署账号 | 每台 MDS 端口 | 已有卷 |
 |---|---|---|---|---|---|
-| `16` | [managed/16-DingoStore.yaml](../configs/environments/managed/16-DingoStore.yaml) | `mdsv2_cluster` | root | 6900 | dingofs-main-auto |
-| `16-dingofs` | [managed/16-dingofs-DingoStore.yaml](../configs/environments/managed/16-dingofs-DingoStore.yaml) | `mdsv2_cluster_dingofs` | dingofs | 16900 | dingofs-main-auto |
-| `16-tikv` | [16-TiKV.yaml](../configs/environments/16-TiKV.yaml) | `mds-tikv` | root | 6910, 6911, 6912 | dingofs-devtest16-minio |
-| `40` | [managed/40-DingoStore.yaml](../configs/environments/managed/40-DingoStore.yaml) | `mdsv2-cluster` | root | 6940 | dingofs-main-auto |
-| `40-tikv` | [managed/40-TiKV.yaml](../configs/environments/managed/40-TiKV.yaml) | `mds-tikv` | root | 16940 | dingofs-main-auto |
-| `40-dingofs` | [40-dingofs-DingoStore.yaml](../configs/environments/40-dingofs-DingoStore.yaml) | `v5.1` | dingofs | 26900 | dingofs-main-auto |
-| `40-dingofs-tikv` | [managed/40-dingofs-TiKV.yaml](../configs/environments/managed/40-dingofs-TiKV.yaml) | `mds-tikv` | dingofs | 26100 | dingofs-main-auto |
-| `79-rocky` | [managed/79-rocky-DingoStore.yaml](../configs/environments/managed/79-rocky-DingoStore.yaml) | `rocky-main` | rocky | 6900 | dingofs-main-auto |
-| `79-rocky-tikv` | [managed/79-rocky-TiKV.yaml](../configs/environments/managed/79-rocky-TiKV.yaml) | `rocky-tikv` | rocky | 26900 | dingofs-tikv-auto |
-| `db-dingofs` | [managed/db-dingofs-DingoStore.yaml](../configs/environments/managed/db-dingofs-DingoStore.yaml) | `v5.1` | dingofs | 6900, 6901, 6902 | dingofs-main-auto |
-| `db-dingofs-tikv` | [managed/db-dingofs-TiKV.yaml](../configs/environments/managed/db-dingofs-TiKV.yaml) | `mds-tikv` | dingofs | 6910, 6911, 6912 | dingofs-tikv-auto |
+| `16` | [16.yaml](../configs/environments/16.yaml) | `mdsv2_cluster` | root | 6900 | dingofs-main-auto |
+| `16-dingofs` | [16-dingofs.yaml](../configs/environments/16-dingofs.yaml) | `mdsv2_cluster_dingofs` | dingofs | 16900 | dingofs-main-auto |
+| `16-tikv` | [16-tikv.yaml](../configs/environments/16-tikv.yaml) | `mds-tikv` | root | 6910, 6911, 6912 | dingofs-devtest16-minio |
+| `40` | [40.yaml](../configs/environments/40.yaml) | `mdsv2-cluster` | root | 6940 | dingofs-main-auto |
+| `40-tikv` | [40-tikv.yaml](../configs/environments/40-tikv.yaml) | `mds-tikv` | root | 16940 | dingofs-main-auto |
+| `40-dingofs` | [40-dingofs.yaml](../configs/environments/40-dingofs.yaml) | `v5.1` | dingofs | 26900 | dingofs-main-auto |
+| `40-dingofs-tikv` | [40-dingofs-tikv.yaml](../configs/environments/40-dingofs-tikv.yaml) | `mds-tikv` | dingofs | 26100 | dingofs-main-auto |
+| `79-rocky` | [79-rocky.yaml](../configs/environments/79-rocky.yaml) | `rocky-main` | rocky | 6900 | dingofs-main-auto |
+| `79-rocky-tikv` | [79-rocky-tikv.yaml](../configs/environments/79-rocky-tikv.yaml) | `rocky-tikv` | rocky | 26900 | dingofs-tikv-auto |
+| `db-dingofs` | [db-dingofs.yaml](../configs/environments/db-dingofs.yaml) | `v5.1` | dingofs | 6900, 6901, 6902 | dingofs-main-auto |
+| `db-dingofs-tikv` | [db-dingofs-tikv.yaml](../configs/environments/db-dingofs-tikv.yaml) | `mds-tikv` | dingofs | 6910, 6911, 6912 | dingofs-tikv-auto |
 
 - `16-tikv-rdma` 是 `16-tikv` 的服务端别名，共用 9 个 MDS。选择别名不会启用客户端 RDMA。16-TiKV 的环境和缓存池标识均为 `16-tikv`。29 和 29 TiKV 均未接入。
-- 同一物理集群的变体共用环境独占锁。将同一站点的清单放在同一目录，适配器也会共用文件锁。新建的 `managed/` 环境只配置动态客户端和已有卷，不包含常驻挂载与缓存池。
+- 同一物理集群的变体共用环境独占锁。将同一站点的清单放在同一目录，适配器也会共用文件锁。仅支持集成测试的 9 个环境只配置动态客户端和已有卷。环境文件名与部署 ID 一致。
 - 预设中的卷名是测试目标。在线核验须确认该卷存在，且部署账号当前选中的受管集群与表格一致。探测不自动切换或创建卷。若要改用其他测试卷，同步更新受信预设和 Runner 环境并重新生成清单。不要借用不明用途的业务卷。
 
 ## 控制端准备
@@ -65,7 +65,7 @@ dingo_binary: /home/dingofs/pkg/dingo
 go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
 r=./bin/dingofs-test-runner
 cluster=40
-environment=configs/environments/managed/40-DingoStore.yaml
+environment=configs/environments/40.yaml
 state="$HOME/.local/state/dingofs-test/mds"
 mkdir -p -m 700 "$state"
 inventory="$state/$cluster-inspect-$(date +%s).json"

@@ -2,21 +2,47 @@
 
 ## 按执行查看测试结果
 
+在执行详情中可同时按 Case、Profile 和关键字缩小范围。「仅看异常」包含失败、阻塞和无法判定的执行项。展开执行项可查看步骤、原因、客户端配置与日志路径。页面顶部保留整次执行结论，筛选栏显示匹配项数。命令行使用 `./devtest report ID --case data.fsync_visibility --profile dual.no-cache.stage-on` 查看对应现场。
+
 一次执行可以包含多个批次。终端结束时打印执行编号、整体结论、资源状态、报告路径和可复制的查询命令。优先打开这份报告，按需点「步骤与完整证据」进入原始批次。部署新版后可先运行一次 `./devtest history --reindex`，补录当前工作区已有报告。
+
+### 同一次执行怎么找
+
+新测试默认写到 `output/`。一次命令生成一个 ExecutionID，执行摘要、明细和 HTML 在 `output/executions/<日期>/<名称和编号>/`。每个批次有自己的 RunID，原始报告在 `output/runs/<RunID>/`。开发选测的检查点在 `output/devtest/<ExecutionID>/`，回归控制器详情在 `output/regressions/`。显式指定的输出位置继续有效。
+
+| 筛选字段 | 选择方式 |
+|---|---|
+| Type | `devtest` 开发自测、`integration` 集成执行、`regression` 回归控制器 |
+| Scope | 按用例选 `case`，按模块或套件选 `suite`，按运行计划选 `run` |
+| Case | 精确用例 ID，例如 `data.overwrite_visibility` |
+| Profile | 精确配置名。和 Case 同时指定时，两个条件必须命中同一个执行项 |
+
+同一个用例指定一个 Profile 或使用 `--all-profiles`，Scope 都是 `case`。只选一个用例进行集成测试时，Type 是 `integration`，Scope 是 `case`。按 Suite 运行即使仅产生一条执行项，Scope 也仍是 `suite`。筛选保留整次执行的结论和统计。
+
+```bash
+./devtest history --type integration --scope case --case data.overwrite_visibility
+./devtest history --case data.overwrite_visibility --profile dual.writer-no-cache.reader-shared-remote
+./devtest history --type devtest --scope suite
+./devtest history --refresh-index
+```
+
+执行结束发布报告时会同步刷新执行列表、各环境最新入口、`output/history.json` 和 `output/index.html`。执行列表按执行编号统计，首页历史按原始批次统计，数量可以不同。
+
+`--refresh-index` 可手动更新这些索引。刷新时只对控制锁已释放、当前账号所有、执行编号与单批次原始报告吻合且无结束记录的遗留标记补录 `UNFINISHED`。原始报告保留，资源回收状态标为未确认。该操作不会解锁集群。`--reindex` 还会扫描 `output/` 和旧 `results/` 补录报告。旧记录缺少范围时按现有选择信息推断，可能无法还原原始命令。历史报告保留原路径。旧开发选测可用 `./devtest rerun results/devtest/<ID>/report.html --dry-run` 预演，需要同目录树下原有的私有重跑记录。详见[保留与归档](report-archiving.md)。
 
 | 需要查看 | 入口 |
 |---|---|
-| 最近完成的执行 | `./devtest report` 或 `./devtest report --target 16-TiKV` |
+| 最近完成的执行 | `./devtest report` 或 `./devtest report --target 16-tikv` |
 | 按日期、任务、集群或编号检索 | 本机打开 `output/executions/index.html`，也可以从离线 `output/index.html` 点「按执行查看」 |
 | 某集群最近完成的执行 | `output/latest/16-tikv.html` 或 `output/latest/40-dingofs-DingoStore.html` |
-| 运行中的任务 | `./devtest status`。查询集群实际占用另用 `./devtest environment status` |
+| 运行中的任务 | `./devtest status` 显示可用的批次或执行项进度。已记录数量包含跳过项，最终通过数见 `history`。查询集群实际占用另用 `./devtest environment status` |
 | 批次的原始配置和步骤 | 从执行报告进入对应批次。旧的 `output/runs/<RunID>`、自定义路径及 `results/devtest/<ExecutionID>` 原样保留 |
 | 版本趋势、日报和历史质量统计 | 原有报告中心，按下文方法刷新 |
 
 示例中的短编号可替换为任一唯一前缀。前缀冲突时使用完整编号。
 
 ```bash
-./devtest history --target 16-TiKV --limit 10
+./devtest history --target 16-tikv --limit 10
 ./devtest report 17eecc81
 ./devtest report 17eecc81 --failed
 ./devtest report 17eecc81 --case cache.remote_read
@@ -34,6 +60,8 @@
 CLI 默认按本机有效 UID 和结束时间选择最近完成的执行，包含失败及取消。历史补录用原报告文件所有者推断 UID。共享账号不能区分同一 UID 下的操作人。浏览器列表、集群快捷页和历史列表按工作区展示。并发进程在发布时串行更新索引。运行标记位于 `output/.index/active`，由控制进程持锁。崩溃留下的标记会显示为 UNFINISHED。旧 Runner 没有运行标记，历史补录只反映扫描时的快照。
 
 **盘点**。运行 `python3 tools/inventory_reports.py` 生成 `output/.index/inventory.md` 和 `inventory.json`。报告文件数包含执行总报告和批次，不能当作执行次数。盘点不会删除或迁移数据。`history --reindex` 只补录可识别的工作区历史并刷新未完成的控制器记录。新任务通过 CLI 发布时也可索引工作区以外的自定义路径。已有外部目录仍可通过 `clients --output` 查询。
+
+框架开发时，调用 `run` 的 CLI 测试应使用 `attachedWorkspace(t)` 或独立临时目录，避免把预期参数错误写进正式报告。历史清理清单 `output/.index/excluded-legacy-devtest.json` 仅在存在时读取，按完整 ID 排除已核实、无批次且状态为 `BLOCKED` 的旧 `results/devtest/` 记录。误排时移除相应 ID，再执行 `./devtest history --reindex`。
 
 ## 交互报告中心
 
@@ -53,7 +81,7 @@ CLI 默认按本机有效 UID 和结束时间选择最近完成的执行，包�
 | 历史趋势 | [执行趋势](http://10.220.32.16:8890/view/#trends) · [整套运行与版本](http://10.220.32.16:8890/view/#baseline) |
 | 指定执行或批次 | `/view/executions/<ExecutionID>` 或 `/view/runs/<RunID>`，支持唯一前缀 |
 
-「执行记录」按执行编号归组，可按环境、结果、开始日期、任务和编号筛选。单批次点任务名进入原始报告，点「执行摘要」查看整体判定。多批次展开后可逐个查看。旧入口 `/view/history`、`/view/#history` 和 `/view/executions` 均进入同一列表。
+「执行记录」按执行编号归组，可按 Type、Scope、Case、Profile、环境、结果、开始日期、任务和编号筛选。单批次点任务名进入原始报告，点「执行摘要」查看整体判定。多批次展开后可逐个查看。旧入口 `/view/history`、`/view/#history` 和 `/view/executions` 均进入同一列表。
 
 团队首页默认打开最近完成并已收录的全量回归。「最近全量」显示该轮开始时间、环境、发布必测通过数和执行状态。没有已完成全量时沿用原有总览选择规则。「最近执行」独立指向报告服务账号最近完成的一次执行，与 `/view/latest` 使用相同规则，可能是开发选测或复测。通过指定轮次、批次或套件的链接打开报告时，仍保留指定范围。
 
@@ -61,7 +89,7 @@ CLI 默认按本机有效 UID 和结束时间选择最近完成的执行，包�
 
 只发布工作区 `output/` 和 `results/` 中已索引的报告及允许的附件。工作区内的绝对路径按相对路径校验。缺少来源、文件不存在、目录与批次不符或路径不受支持时展示原因。服务拒绝经过符号链接的路径，读取时检查批次编号和执行归属。历史导入允许多个控制器的原始批次按归档清单汇总。自定义外部目录仍需在本地查看。
 
-用 `tools/cluster40_fast.py` 分阶段完成的全量回归，可在项目根目录运行 `./devtest history --import-full results/integrated` 收录。其他轮次把参数换成对应的结果目录。命令会核对 `all.json`、`comparison.csv`、起止时间、阶段记录和批次报告，按合并清单保留续跑结果。同一批次组合重复导入只更新该轮。原始证据仍从原目录读取，请保留该目录。
+用 `tools/cluster40_fast.py` 分阶段完成的全量回归，可在项目根目录运行 `./devtest history --import-full output/full-matrix/integrated` 收录。历史 `results/integrated` 仍可导入。其他轮次把参数换成对应的结果目录。命令会核对 `all.json`、`comparison.csv`、起止时间、阶段记录和批次报告，按合并清单保留续跑结果。同一批次组合重复导入只更新该轮。原始证据仍从原目录读取，请保留该目录。
 
 刷新[报告中心](http://10.220.32.16:8890/view/)后，可在右上角切换全量轮次，或在[执行记录中搜索全量回归](http://10.220.32.16:8890/view/#executions?q=全量回归)。首页先列计划执行项，再按场景 ID 去重展示场景结果。阶段曾隔离时，执行摘要保留原始资源异常。跨午夜的轮次按北京时间开始日期检索。
 
@@ -136,7 +164,7 @@ CLI 默认按本机有效 UID 和结束时间选择最近完成的执行，包�
 ./bin/dingofs-test-runner-report --history output --serve 127.0.0.1:8890
 ```
 
-打开[报告中心](http://127.0.0.1:8890/)。启动时扫描结果目录，之后每 30 秒检查报告、清单和 UTC 日期变化，有变动时在后台更新内存索引。刷新网页查看更新。服务以前台进程运行，按 Ctrl+C 停止。生成磁盘版首页需要另行执行 `--history output`。
+打开[报告中心](http://127.0.0.1:8890/)。启动时扫描结果目录，之后每 30 秒检查报告、清单和 UTC 日期变化，有变动时在后台更新内存索引。刷新网页查看更新。服务以前台进程运行，按 Ctrl+C 停止。如需手动刷新磁盘版首页，可执行 `./devtest history --refresh-index`。
 
 `--serve` 只接受回环地址。浏览器与工作机不在同一台机器时，可在本机建立 SSH 隧道，将 `USER@HOST` 替换为工作机账号和地址。
 
@@ -224,7 +252,7 @@ ssh -N -L 8890:127.0.0.1:8890 USER@HOST
 | 阅读报告和检索归档 | 使用自动生成的 `run_name` 或短 ID。前 8 位与同一输出目录的其他 ID 冲突时自动延长 |
 | 给专项验证命名 | 在原命令增加 `--run-name issue-1234`，只替换名称中的任务部分。允许中英文字母、数字、点、下划线和连字符，以字母或数字开头，最长 64 个字符且不超过 96 字节 |
 | 标注 CI 作业 | 通过 `--task-id build-208` 记录外部任务号。它仍用于环境锁提示，可与执行名称同时使用 |
-| 运行多环境清单 | 每一批有独立 RunID，默认任务名使用清单名和批次号，如 `16-tikv-regression-b01`。各批的 `execution_id` 相同，首页可筛出同次执行。保存标准输出 JSON 以核对 `selected_batches` 和实际执行批次 |
+| 运行多环境清单 | 每一批有独立 RunID，默认任务名使用清单名和批次号，如 `regression-b01`。各批的 `execution_id` 相同，首页可筛出同次执行。保存标准输出 JSON 以核对 `selected_batches` 和实际执行批次 |
 | 关联普通运行 | 单环境执行的 `execution_id` 直接复用 RunID。一个运行内的客户端会话和用例仍由 SessionID、InstanceID 区分 |
 
 分类优先使用 `--run-type`，可选 `dev`、`smoke`、`integration` 和 `fault`。Suite 或单环境清单可显式配置 `run.type`。未指定分类时，单挂载归入 dev，标准同名 Suite 采用自己的类型，其他任务默认归入 integration。类型和标签不授予故障、重挂或文件系统控制权限。通过 CLI 调整分类、名称与保留标记不改变复测摘要，直接编辑配置文件会改变源文件摘要。
@@ -244,7 +272,7 @@ ssh -N -L 8890:127.0.0.1:8890 USER@HOST
 ```bash
 runner=./bin/dingofs-test-runner
 render=./bin/dingofs-test-runner-report
-"$runner" plan --dry-run --environment configs/environments/40-dingofs-DingoStore.yaml \
+"$runner" plan --dry-run --environment configs/environments/40-dingofs.yaml \
   --run-file configs/runs/smoke.yaml --run-name issue-1234
 "$render" --history output
 "$render" --history output --lookup issue-1234
@@ -255,7 +283,7 @@ render=./bin/dingofs-test-runner-report
 假设本次短 ID 为 `a0b4c523`，先按相同的环境与原选择核对复测计划。
 
 ```bash
-"$runner" plan --dry-run --environment configs/environments/40-dingofs-DingoStore.yaml \
+"$runner" plan --dry-run --environment configs/environments/40-dingofs.yaml \
   --run-file configs/runs/smoke.yaml --failed-from a0b4c523 --history-root output
 ```
 
@@ -266,7 +294,7 @@ render=./bin/dingofs-test-runner-report
 - 默认创建 `output/runs/<完整 RunID>/` 后写入 `manifest.json`。其中记录名称、执行关联、环境、类型、开始和结束时间、耗时、结果、版本及快照文件清单。结束前状态为 `UNFINISHED`，进程异常退出时需结合环境锁及日志核查。仅执行 `plan`、`validate` 或在创建目录前校验失败不会产生运行归档。
 - CLI 的 `command.txt` 保存经处理的调用参数。命令行参数和标签不要放入凭据。请勿把历史命令当作自动重放脚本。
 - `configs/` 保存实际读取的运行清单、外部环境、Suite、Profile、报告上下文和生效配置。内联环境随 Suite 保存。单挂载直接运行时没有 Suite 或环境 YAML。用例快照来自当前 Runner 的编译结果，保存在 `configs/cases/`。原始文件和脱敏归档有独立 SHA256，注释、密码、连接凭据、任意覆盖值和适配器命令会被过滤。归档用于核对和排障，复测仍需原配置、原程序及有效凭据。
-- 默认布局在运行写入首份报告后就会创建 `output/by-name/<类型>/<北京时间日期>/<执行名称>` 相对符号链接。`--history output` 可补建缺失链接。无需复制日志。首页按北京时间筛选开始日期，趋势和日报仍按 UTC 完成日期计算。
+- 在 `output/executions/index.html` 按执行名称或日期筛选。脚本可用 `go run -buildvcs=false ./cmd/dingofs-test-runner-report --history output --lookup <运行名称或唯一RunID前缀>` 获取原始 `report.json` 路径。首页按北京时间筛选开始日期，趋势和日报仍按 UTC 完成日期计算。
 
 旧验收数据迁移时保留原报告。补充的 `manifest.json` 记录旧路径和原报告 SHA-256。首页仅在摘要和环境锁持有者的 RunID 均吻合时采用补充名称。迁移记录按环境锁开始时间索引，缺失的结束时间保持为空。
 
@@ -277,7 +305,7 @@ render=./bin/dingofs-test-runner-report
 
 ## 生成历史首页
 
-默认将 `--history` 指向 `output`。首页、名称索引、日报与 `runs/` 同级。单挂载的 `--output DIR` 或配置的 `run.output` 可以覆盖默认存放位置，运行直接写入 `DIR/<RunID>/`。自定义目录单独汇总时可将 `results` 设为 `DIR`。
+默认将 `--history` 指向 `output`。首页和历史数据与 `runs/` 同级。单挂载的 `--output DIR` 或配置的 `run.output` 可以覆盖默认存放位置，运行直接写入 `DIR/<RunID>/`。自定义目录单独汇总时可将 `results` 设为 `DIR`。
 
 ```bash
 go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
@@ -287,7 +315,7 @@ render=./bin/dingofs-test-runner-report
 "$render" --history "$results"
 ```
 
-在每次 CI 归档完成后，对同一结果根目录串行执行一次 `--history`。命令递归读取 `report.json`，跳过隐藏目录和符号链接。相同 RunID 的相同副本只算一次，内容冲突时排除该 ID 并在首页告警。首次生成时如果发现同名文件且没有本工具的历史标记，命令会退出。后续生成会更新下面五个文件。原有运行目录保持不变。
+在每次 CI 归档完成后，对同一结果根目录串行执行一次 `--history`。命令递归读取 `report.json`，跳过隐藏目录和符号链接。相同 RunID 的相同副本只算一次，内容冲突时排除该 ID 并在首页告警。首次生成时如果发现同名文件且没有本工具的历史标记，命令会退出。默认更新首页和历史数据。需要日报时增加 `--daily`，同时生成下表中的三个日报文件。普通刷新不会更新上次导出的日报。原有运行目录保持不变。
 
 | 文件 | 使用方式 |
 |---|---|
@@ -351,7 +379,7 @@ known_issues: []
 
 ```bash
 ./bin/dingofs-test-runner plan --dry-run --strict-coverage \
-  --environment configs/environments/40-dingofs-DingoStore.yaml \
+  --environment configs/environments/40-dingofs.yaml \
   --run-file configs/runs/smoke.yaml \
   --report-context report-context.yaml
 ```
@@ -378,6 +406,7 @@ Managed 批次有异常时，在关闭本次受管会话前尝试读取本次生
 dir="$results/$RUN_ID"
 "$render" --input "$dir/report.json" --format diagnostics --output "$dir/diagnostics.json"
 "$render" --input "$dir/report.json" --format allure --output "$dir/allure-results"
+"$render" --history "$results" --daily
 python3 tools/send_report_daily.py --history "$results"
 ```
 

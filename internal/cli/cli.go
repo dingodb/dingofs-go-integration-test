@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"dingofs-test/internal/config"
 	"dingofs-test/internal/drivers/posixtools"
@@ -71,7 +72,7 @@ func suitePathArgs(args []string) []string {
 }
 
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	args = suitePathArgs(args)
+	args = suitePathArgs(inventoryPathArgs(args))
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
 		fmt.Fprint(stdout, usage)
 		fmt.Fprint(stdout, posixtools.Usage, casesUsage)
@@ -141,16 +142,23 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 	var business businessFlags
 	business.bind(f)
 	f.BoolVar(&business.allProfiles, "all-profiles", false, "all profiles for one case, or ordinary routes for --feature")
-	var profile string
-	if !devtest {
-		f.Func("profile", "select one profile for --environment and --case", func(v string) error {
-			if strings.TrimSpace(v) == "" {
-				return fmt.Errorf("empty --profile")
+	var profile, shortRun string
+	if devtest {
+		f.Func("run", "configs/runs 下的计划名称", func(v string) error {
+			if v == "" {
+				return fmt.Errorf("empty --run")
 			}
-			profile = v
+			shortRun = v
 			return nil
 		})
 	}
+	f.Func("profile", "select one profile for --environment and --case", func(v string) error {
+		if strings.TrimSpace(v) == "" {
+			return fmt.Errorf("empty --profile")
+		}
+		profile = v
+		return nil
+	})
 	var managed, dev, integration bool
 	if devtest {
 		f.BoolVar(&dev, "dev", false, "deploy a local client build against dev.mds")
@@ -251,7 +259,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 	f.StringVar(&o.ConfigPath, "config", "", "explicit YAML config")
 	f.StringVar(&o.SuiteName, "suite", "", "select a suite (optional for a single suite), or smoke with --mount")
 	f.BoolVar(&o.Describe, "describe", false, "include case descriptions, parameters and expanded steps in plan output")
-	for _, name := range []string{"profile", "all-profiles", "dev", "integration", "managed", "attached", "require-all", "work-root", "client-binary", "cache-binary", "smoke", "run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "target", "config", "suite", "describe", "dry-run", "summary", "environment", "server-inventory", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution"} {
+	for _, name := range []string{"run", "profile", "all-profiles", "dev", "integration", "managed", "attached", "require-all", "work-root", "client-binary", "cache-binary", "smoke", "run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "target", "config", "suite", "describe", "dry-run", "summary", "environment", "server-inventory", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution"} {
 		count := 0
 		for _, arg := range args[1:] {
 			if arg == "--"+name || strings.HasPrefix(arg, "--"+name+"=") || arg == "-"+name || strings.HasPrefix(arg, "-"+name+"=") {
@@ -269,6 +277,36 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		}
 		return 2
 	}
+	if devtest && shortRun != "" && (dev || mounts.attached) {
+		if args[0] == "preflight" || dev && mounts.attached {
+			fmt.Fprintln(stderr, "--run requires plan/run and one execution mode")
+			return 2
+		}
+		scope, err := resolveDevRun(ctx, f, shortRun)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		mounts.runScope = scope
+		shortRun = ""
+		if dev {
+			o.SuiteName = "full"
+		} else {
+			o.RunName = "attached-" + scope.name
+		}
+	}
+	if devtest && (profile != "" || business.allProfiles && len(business.features) == 0 || strings.ContainsAny(o.SuiteName, "/#") || shortRun != "") {
+		next, err := integrationArgs(f, args)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		code = planOrRun(ctx, next, stdout, stderr, false)
+		if code == 2 && mounts.target == "" && o.EnvironmentPath == "" && os.Getenv("DINGOFS_TEST_ENVIRONMENT") == "" && strings.HasPrefix(next[len(next)-1], "--environment=") {
+			fmt.Fprintf(stderr, "当前默认环境 %s。用 ./devtest environments 查看其他环境，用 --target NAME 明确选择。\n", defaultDevTarget)
+		}
+		return code
+	}
 	if dev {
 		mounts.preflight = args[0] == "preflight"
 		mounts.dry, mounts.explicitDev = args[0] == "plan", true
@@ -283,6 +321,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		}
 		managed = true
 	}
+	o.RunFile = resolveRunPath(o.RunFile)
 	if o.ServerInventory != "" && (o.EnvironmentPath == "" || (o.ConfigPath == "" && o.RunFile == "") || regression.IsManifest(o.RunFile)) {
 		fmt.Fprintln(stderr, "--server-inventory requires --environment and one suite or single-environment run file")
 		return 2
@@ -315,7 +354,12 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		}
 		o.DryRun = true
 	}
+	entryType := "integration"
 	if devtest {
+		entryType = "devtest"
+		if o.RunType == "" {
+			o.RunType = "dev"
+		}
 		invalidPath := ""
 		f.Visit(func(opt *flag.Flag) {
 			if oneOf(opt.Name, "target", "environment") && strings.TrimSpace(opt.Value.String()) == "" {
@@ -331,7 +375,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 			return 2
 		}
 	}
-	if business.requireAll && (!business.active() || len(business.caseIDs) > 0) {
+	if mounts.runScope == nil && business.requireAll && (!business.active() || len(business.caseIDs) > 0) {
 		fmt.Fprintln(stderr, "--require-all requires a module or domain without --case")
 		return 2
 	}
@@ -430,6 +474,9 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 			if len(business.features) > 0 && oneOf(x.Name, "feature", "all-profiles", "environment-profile") {
 				return
 			}
+			if mounts.runScope != nil && x.Name == "run" {
+				return
+			}
 			if attached && oneOf(x.Name, "attached", "mount", "target", "worker", "suite", "environment") {
 				if (x.Name == "suite" || !devtest && oneOf(x.Name, "target", "environment")) && strings.TrimSpace(x.Value.String()) == "" {
 					conflict = x.Name
@@ -455,6 +502,9 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		}
 		if args[0] == "run" && !o.DryRun {
 			scope := append([]string{}, business.domains...)
+			if mounts.runScope != nil {
+				scope = append(scope, "attached/"+mounts.runScope.name)
+			}
 			scope = append(scope, business.modules...)
 			scope = append(scope, business.caseIDs...)
 			for _, id := range business.features {
@@ -470,7 +520,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 			}
 			o.ExecutionID = x.ID
 			var finish func(*int)
-			ctx, finish = beginExecution(ctx, x.ID, "devtest", strings.Join(scope, " · "), envStem(o.EnvironmentPath), x.Started, stderr)
+			ctx, finish = beginExecution(ctx, x.ID, "devtest", strings.Join(scope, " · "), envStem(o.EnvironmentPath), x.Started, stderr, entryType, selectionScope(len(business.caseIDs) > 0 && !business.active() && !*smoke, false))
 			defer finish(&code)
 			defer func() { recording(ctx).dev(x, x.dir) }()
 			fmt.Fprintf(stderr, "选测检查点 %s/report.html\n", x.dir)
@@ -508,7 +558,11 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 			fmt.Fprintln(stderr, err)
 			return 2
 		}
-		return businessCommand(ctx, args[0], business, *smoke, o, summary, stdout, stderr)
+		code = businessCommand(ctx, args[0], business, *smoke, o, summary, stdout, stderr)
+		if code == 2 && devtest && len(business.caseIDs) == 1 && !business.active() && !*smoke && ctx.Value(retryKey{}) == nil {
+			fmt.Fprintf(stderr, "可用 ./devtest cases profiles %s 查看候选配置。用 --target 选择环境，或用 --profile NAME 单独验证一种配置。\n", business.caseIDs[0])
+		}
+		return code
 	}
 	var suiteSpecified, timeoutSpecified, describeSpecified, failedSpecified bool
 	f.Visit(func(x *flag.Flag) {
@@ -607,13 +661,41 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
+	projection, err := adaptIntegration(ctx, o)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	if projection != nil {
+		var ok bool
+		ctx, ok = applyProjection(ctx, &o, projection, args[0], summary, stdout, stderr)
+		if !ok || args[0] != "run" {
+			defer projection.Close()
+		}
+		if !ok {
+			return 2
+		}
+	}
 	if regression.IsManifest(o.RunFile) {
 		return regressionCommand(ctx, args[0], f, o, summary, allowDisk, stdout, stderr)
 	}
 	o.AllowDiskFixture = allowDisk
 	var coverage *matrixrun.Coverage
 	if config.RunFileVersion(o.RunFile) == 4 {
-		coverage, err = matrixrun.Resolve(ctx, &o)
+		coverage, err = matrixrun.ResolveForInventory(ctx, &o)
+		if coverage != nil && len(coverage.Gaps) > 0 {
+			selected := len(coverage.Targets) - coverage.Covered
+			a := &runCoverage{Source: o.RunFile, Target: selected + len(coverage.Gaps), Selected: selected, Executable: selected, Gaps: coverage.Gaps}
+			ctx = context.WithValue(ctx, adaptationKey{}, a)
+			if args[0] == "run" || err != nil {
+				a.describe(stderr)
+			} else if summary {
+				a.describe(stdout)
+			}
+			if err != nil && !summary && args[0] == "plan" {
+				_ = json.NewEncoder(stdout).Encode(map[string]any{"adaptation": a, "blocked": true})
+			}
+		}
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 2
@@ -625,24 +707,32 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 			fmt.Fprint(stderr, matrixRunSummary(coverage))
 		}
 	}
-	if args[0] == "run" && o.RunFile != "" && o.EnvironmentPath == "" {
+	sequence := o.RunFile != "" && (o.EnvironmentPath == "" || config.RunFileVersion(o.RunFile) == 2)
+	if sequence && o.EnvironmentPath != "" && o.FailedFrom == "" && o.ServerInventory == "" && !o.Upgrade {
+		var ok bool
+		ctx, ok = adaptSequence(ctx, args[0], o, summary, stdout, stderr)
+		if !ok {
+			return 2
+		}
+	}
+	if args[0] == "run" && sequence {
 		var finish func(*int)
 		label := o.RunName
 		if label == "" {
 			label = envStem(o.RunFile)
 		}
-		ctx, finish = beginExecution(ctx, "", "suite", label, envStem(o.EnvironmentPath), time.Now().UTC(), stderr)
+		ctx, finish = beginExecution(ctx, "", "suite", label, envStem(o.EnvironmentPath), time.Now().UTC(), stderr, entryType, "run")
 		defer finish(&code)
 		o.ExecutionID = recording(ctx).ID
 	}
-	if o.RunFile != "" && o.EnvironmentPath == "" {
+	if sequence {
 		if o.FailedFrom != "" {
 			fmt.Fprintln(stderr, "--failed-from requires one original selection, not a multi-environment sequence")
 			return 2
 		}
 		return runBatches(ctx, args[0], o, stdout, stderr, summary, runner.Run)
 	}
-	return executeSelection(ctx, args[0], o, summary, coverage, stdout, stderr)
+	return executeSelection(ctx, args[0], entryType, o, summary, coverage, stdout, stderr)
 }
 
 func bindProgress(o *runner.Options, stderr io.Writer) {
@@ -661,7 +751,7 @@ func bindProgress(o *runner.Options, stderr io.Writer) {
 	o.OnStep = func(step steptrace.Record) { progress(report.StepLine(step)) }
 }
 
-func executeSelection(ctx context.Context, action string, o runner.Options, summary bool, coverage *matrixrun.Coverage, stdout, stderr io.Writer) (code int) {
+func executeSelection(ctx context.Context, action, entryType string, o runner.Options, summary bool, coverage *matrixrun.Coverage, stdout, stderr io.Writer) (code int) {
 	var err error
 	if action == "plan" {
 		p, e := runner.Plan(ctx, o)
@@ -670,8 +760,9 @@ func executeSelection(ctx context.Context, action string, o runner.Options, summ
 		} else {
 			err = json.NewEncoder(stdout).Encode(struct {
 				runner.PlanReport
-				Coverage *matrixrun.Coverage `json:"matrix_run,omitempty"`
-			}{p, coverage})
+				Coverage   *matrixrun.Coverage `json:"matrix_run,omitempty"`
+				Adaptation *runCoverage        `json:"adaptation,omitempty"`
+			}{p, coverage, runCoverageFor(ctx)})
 		}
 		if err != nil {
 			fmt.Fprintln(stderr, err)
@@ -686,20 +777,34 @@ func executeSelection(ctx context.Context, action string, o runner.Options, summ
 	// Single-run commands already have a unique execution ID. Preserve the
 	// existing run_id/run_name announcements consumed by lock waiters.
 	var finish func(*int)
+	label := cmp.Or(o.RunName, o.CaseName, envStem(o.RunFile), o.SuiteName)
+	if o.RunName == "" && o.CaseName == "" && o.RunFile == "" && o.ConfigPath != "" && o.SuiteName != "" {
+		label = envStem(o.ConfigPath) + "#" + o.SuiteName
+	}
 	announce := o.OnRunDirectoryCreated
 	o.OnRunDirectoryCreated = func(id, dir string) {
 		announce(id, dir)
-		ctx, finish = beginExecution(ctx, id, "suite", o.RunName, envStem(o.EnvironmentPath), time.Now().UTC(), stderr)
+		ctx, finish = beginExecution(ctx, id, "suite", label, envStem(o.EnvironmentPath), time.Now().UTC(), stderr, entryType, selectionScope(o.CaseName != "", o.RunFile != ""))
 	}
 	r, err := runner.Run(ctx, o)
 	if finish == nil {
-		ctx, finish = beginExecution(ctx, r.RunID, "suite", o.RunName, envStem(o.EnvironmentPath), r.StartedAt, stderr)
+		ctx, finish = beginExecution(ctx, r.RunID, "suite", label, envStem(o.EnvironmentPath), r.StartedAt, stderr, entryType, selectionScope(o.CaseName != "", o.RunFile != ""))
 	}
 	defer finish(&code)
 	entry := recording(ctx)
 	entry.Started = r.StartedAt
 	entry.Planned = 1
 	entry.capture(r, err)
+	if a := runCoverageFor(ctx); a != nil {
+		for _, c := range r.Cases {
+			if c.Executed() {
+				a.Executed++
+				if c.Status == report.Pass {
+					a.Passed++
+				}
+			}
+		}
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 	}

@@ -1,0 +1,140 @@
+package external
+
+import (
+	"context"
+	"dingofs-test/internal/executor"
+	"errors"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+	"syscall"
+	"testing"
+	"time"
+)
+
+func TestIntegritySuite(t *testing.T) {
+	s := Selection{Suite: "../../../configs/specials/fault/suites/data-integrity.yaml"}
+	name, selected, err := s.Select()
+	if err != nil || name != "env79-data-integrity" || len(selected) != 19 {
+		t.Fatalf("selection %s count %d: %v", name, len(selected), err)
+	}
+	t.Setenv("DINGOFS_FAULT_REFERENCE_PATH", filepath.Join(t.TempDir(), "missing"))
+	e := testEnvironment(t)
+	var plans []Plan
+	for _, c := range selected {
+		if c.ID == "TC-FAULT-BACKEND-FAULT-01" || c.Reference != nil || !c.integrity() || !c.HighRisk {
+			t.Fatalf("unexpected case %s", c.ID)
+		}
+		p := Plan{Case: c, env: e, Writer: e.Nodes[0].Host, Reader: e.Nodes[1].Host, Filesystem: "isolated"}
+		plans = append(plans, p)
+		g := p.group("run", t.TempDir())
+		if g.Filesystem != "isolated" || len(g.Clients) != 2 {
+			t.Fatal(c.ID)
+		}
+		for i, client := range g.Clients {
+			profile := g.Profiles[client.Profile]
+			stage := i == 0 && (c.ID == "TC-FAULT-INTEGRITY-010" || c.ID == "TC-FAULT-INTEGRITY-011" || c.ID == "TC-FAULT-INTEGRITY-012")
+			disk := stage || i == 1 && c.ID == "TC-FAULT-INTEGRITY-009"
+			if profile.Writeback != stage || profile.EnableStage != stage || profile.EnableCache != disk || (profile.CacheStore == "disk") != disk || profile.CacheGroup != "" {
+				t.Fatal(c.ID, client.Role)
+			}
+		}
+	}
+	if err := prepareReferences(t.Context(), plans, ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIntegrityLocalActors(t *testing.T) {
+	if testing.Short() {
+		t.Skip("build test actors")
+	}
+	helper := filepath.Join(t.TempDir(), "helper")
+	cmd := exec.Command("go", "test", "-c", "-o", helper, "../../executor")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s %v", out, err)
+	}
+	root := t.TempDir()
+	actor := func(id string, join bool, operation string) *executor.Supervisor {
+		a, err := executor.Start(t.Context(), helper, executor.StartSpec{RunID: "local", SessionID: "local", InstanceID: "fault", ActorID: id, Mount: root, OutputDir: t.TempDir(), CrossHost: true, JoinExisting: join, MetadataCase: operation, RequestTimeout: 10 * time.Second})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := a.Close(context.Background()); err != nil {
+				t.Error(err)
+			}
+		})
+		return a
+	}
+	w := workload{writer: actor("client1", false, "fault.integrity_race"), reader: actor("client2", true, "fault.integrity_race"), record: &journal{}}
+	if err := w.publish(t.Context(), "baseline", baselineSize); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.writeProbe(t.Context(), 16<<20); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.verify(t.Context(), "probe", "probe", 16<<20); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.writeProbe(t.Context(), 80<<20); err == nil {
+		t.Fatal("ordinary writer accepted oversized probe")
+	}
+	for i := 0; i < 10; i++ {
+		if err := w.race(t.Context(), i%2 == 0); err != nil {
+			t.Fatal(i, err)
+		}
+	}
+	root = t.TempDir()
+	upload := workload{writer: actor("client1", false, "fault.partial_upload")}
+	if _, err := upload.writer.WriteSeededSyncOpen(t.Context(), "unrelated", 1, 80<<20); err == nil {
+		t.Fatal("oversized write outside probe")
+	}
+	if err := upload.writeProbe(t.Context(), 80<<20); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIntegrityProxyEvidence(t *testing.T) {
+	c := &client{run: "run1", id: "id1", scenario: Case{Scene: "s3_get_delay_response_twice"}, env: testEnvironment(t)}
+	j := journal{Plan: Plan{Case: c.scenario}}
+	for _, tt := range []struct {
+		hits, retries int
+		pass          bool
+	}{{0, 0, false}, {1, 1, false}, {2, 0, false}, {2, 1, true}} {
+		c.invoke = func(context.Context, ...string) ([]byte, error) {
+			return []byte(fmt.Sprintf("CHAOS_RESULT="+`{"status":"active","observed_status":"active","execution_id":"id1","owner":"go-auto-fault","owner_run_id":"run1","scene":"s3_get_delay_response_twice","tasks":[{"state":{"hit_count":%d,"retry_count":%d}}]}`, tt.hits, tt.retries)), nil
+		}
+		if err := j.confirmProxy(t.Context(), c); (err == nil) != tt.pass {
+			t.Fatal(tt, err)
+		}
+	}
+	if expectedIO(nil) == nil || expectedIO(syscall.EIO) != nil || expectedIO(errors.Join(syscall.EIO, executor.ErrMutationUnknown)) == nil {
+		t.Fatal("EIO classification")
+	}
+}
+
+func TestIntegrityRollingSummary(t *testing.T) {
+	good := []byte(`{"status":"finished","selected_scenes":["scene"],"total_steps":3,"failed_steps":0,"recovery_failed_steps":0}`)
+	if validateRolling(good, "scene") != nil || validateRolling(good, "other") == nil || validateRolling([]byte("{}"), "scene") == nil {
+		t.Fatal("wrong summary verdict")
+	}
+}
+
+func TestRollingReleaseEvidence(t *testing.T) {
+	j := journal{}
+	for i, e := range []event{
+		{Phase: "cleanup", Action: "result"},
+		{Phase: "recover", Action: "result", Error: "missing summary"},
+		{Phase: "cleanup", Action: "result"},
+		{Phase: "recover", Action: "result"},
+		{Phase: "cleanup", Action: "result", Error: "busy"},
+		{Phase: "cleanup", Action: "result"},
+		{Phase: "inject", Action: "intent"},
+	} {
+		j.Events = append(j.Events, e)
+		if j.rollingReleased() != (i == 5) {
+			t.Fatal(i)
+		}
+	}
+}

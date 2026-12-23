@@ -26,7 +26,7 @@ func TestDevTargetRoutingAndCoverage(t *testing.T) {
 		{"--target 16-tikv --smoke", 0, "cache_group_bindings"},
 		{"--target 16-tikv --attached --smoke", 6, ""},
 		{"--target 40-dingofs-DingoStore --case data.fsync_visibility", 2, ""},
-		{"--target 40-dingofs-DingoStore --managed --smoke --module consistency --case data.fsync_visibility", 14, ""},
+		{"--target 40-dingofs-DingoStore --managed --smoke --module consistency --case data.fsync_visibility", 16, ""},
 		{"--target 16-tikv --managed --attached --smoke", 0, "conflicts"},
 		{"--target 16-tikv --attached --module consistency --require-all", 0, "--require-all"},
 		{"--target 16-tikv --environment missing --case fs.smoke", 0, "mutually exclusive"},
@@ -140,7 +140,7 @@ func TestRequireAllBlocksBeforeRunning(t *testing.T) {
 	if code != 2 || strings.Contains(log.String(), "running selection") {
 		t.Fatal(code, log.String())
 	}
-	paths, _ := filepath.Glob("results/devtest/*/report.json")
+	paths, _ := filepath.Glob("output/devtest/*/report.json")
 	if len(paths) != 1 {
 		t.Fatal(paths)
 	}

@@ -84,6 +84,7 @@ func loadSite(dir string, root *os.Root) (*reportSite, error) {
 		}
 	}
 	var b bytes.Buffer
+	h.DailyLink = true
 	if err := historyTemplate.Execute(&b, &h); err != nil {
 		return nil, err
 	}

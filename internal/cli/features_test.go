@@ -42,7 +42,7 @@ func TestFeatureSelection(t *testing.T) {
 	if q = plan("--feature overwrite --case data.overwrite --all-profiles"); len(q.Required) != 11 {
 		t.Fatal(q.Required)
 	}
-	if q = plan("--feature rename --smoke"); len(q.Required) != 14 {
+	if q = plan("--feature rename --smoke"); len(q.Required) != 16 {
 		t.Fatal(q.Required)
 	}
 	for _, args := range []string{"--feature unknown", "--feature rename --case data.overwrite", "--feature rename --feature quota --smoke", "--feature rename --require-all", "--feature rename --environment-profile invalid", "--feature rename --all-profiles --environment-profile a", "--all-profiles", "--feature writeback --run-file configs/runs/full.yaml", "--feature cache-member --smoke"} {

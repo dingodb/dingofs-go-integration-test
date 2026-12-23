@@ -210,7 +210,7 @@ else:
                         with self.assertRaisesRegex(ValueError, "non-READY"):
                             run(args, output, state)
                         self.assertEqual(state["trials"], [])
-                        self.assertFalse(list(output.glob("*/results")))
+                        self.assertFalse(list(output.glob("*/output/runs")))
                 self.assertEqual(config.read_bytes(), original)
 
     def test_sigterm_waits_for_child_cleanup_and_saves_evidence(self):

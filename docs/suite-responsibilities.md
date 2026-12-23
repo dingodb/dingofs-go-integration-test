@@ -22,7 +22,7 @@
 
 ## 评审结论
 
-[正式索引](generated/suite-index.md)包含 48 份源文件、67 个 Suite、13 个常规 Run 和 5 个缓存矩阵 Run。[同机开发自测](../configs/runs/dev/)另外提供 5 档选择和 2 份 40 环境组合。各源 Suite 独立展开共 233 个组、638 个任务，含子集的重复选择。
+[正式索引](generated/suite-index.md)包含 42 份源文件、67 个 Suite、13 个常规 Run、5 个缓存矩阵 Run 和 7 个开发自测 Run。[开发自测](../configs/runs/selftest/)提供 5 档选择和 2 份 40 环境组合。各源 Suite 独立展开共 235 个组、646 个任务，含子集的重复选择。
 
 - 同机和 16-TiKV 的运行范围由 Run 组合。客户端角色、参数和缓存资源由 [Profile](../configs/profiles/topologies/) 定义。
 - 验证目标决定源文件。查 [缓存机制](../configs/suites/cache/README.md)、[一致性](../configs/suites/topics.md#怎么选一致性测试)、[恢复](../configs/suites/recovery/)或[管理](../configs/suites/management/)。
@@ -30,7 +30,7 @@
 
 ### 为什么不合并重复场景
 
-`full` 的 400 个执行项对应 376 个场景。355 个场景仅选一次，18 个选两次，3 个选三次。逐一按 `scenario_id` 对照，21 个多来源场景共贡献 24 次额外选择。
+`full` 的 401 个执行项对应 377 个场景。356 个场景仅选一次，18 个选两次，3 个选三次。逐一按 `scenario_id` 对照，21 个多来源场景共贡献 24 次额外选择。
 
 | 同时选中该场景的入口 | 场景数 | 额外选择 |
 |---|---:|---:|
@@ -86,7 +86,7 @@
 
 | 入口 | 项 | Run | 决定 | 新增用例时如何判断 |
 |---|---:|---|---|---|
-| `integration` | 58 | 16-tikv-regression | 保留 | 跨机已有挂载验收。保留跨用户权限与独立子目录检查。 |
+| `integration` | 58 | client/integration | 保留 | 跨机已有挂载验收。保留跨用户权限与独立子目录检查。 |
 | `quick` | 6 | — | 保留 | 借用双端挂载快速核对 6 项可见性。与 integration 的角色要求不同。 |
 | `smoke` | 2 | — | 保留子集 | 单挂载可用性和覆盖写。只用于快速反馈。 |
 
@@ -102,7 +102,7 @@
 
 | 入口 | 项 | Run | 决定 | 新增用例时如何判断 |
 |---|---:|---|---|---|
-| [`cache-consistency`](../configs/suites/consistency/visibility.yaml) | 37 | cache-consistency、full、release | 保留 | 带缓存的跨端内容和元数据对照。按 Case 固定不同组合，避免全部相乘。 |
+| [`cache-consistency`](../configs/suites/consistency/visibility.yaml) | 37 | cache/consistency、full、release | 保留 | 带缓存的跨端内容和元数据对照。按 Case 固定不同组合，避免全部相乘。 |
 | [`cache-smoke`](../configs/suites/consistency/visibility.yaml) | 12 | full、regular、release、smoke | 保留子集 | 12 项均来自 cache-consistency。供 smoke、regular 快速验证，保留独立会话。 |
 | [`close-to-open`](../configs/suites/consistency/close-to-open.yaml) | 35 | full、release 各选 28 项 | 已拆分 | 7 个用例共用 5 种配置，分层缓存的 7 项由缓存补测计划选取。 |
 | [`integration`](../configs/suites/consistency/namespace.yaml) | 26 | full、regular、release | 建议改名 | 建议 baseline-visibility。基础跨端可见性及读端缓存参数对照，按原 4 种配置选测。 |
@@ -128,12 +128,12 @@
 
 | 入口 | 项 | Run | 决定 | 新增用例时如何判断 |
 |---|---:|---|---|---|
-| [`diagnostics`](../configs/suites/recovery/crash-diagnostics.yaml) | 8 | cluster40-diagnostics、full | 保留 | 仅观察 close 或未同步写在进程中断后的结果。不能计为持久性通过。 |
-| [`fault`](../configs/suites/recovery/client-crash.yaml) | 5 | cluster40-process-fault、full、process-fault、release | 保留 | 同步成功后崩溃恢复，明确验证数据持久性。按节点本地路由执行。 |
-| [`integration`](../configs/suites/recovery/writeback.yaml) | 3 | cache-consistency、full、release | 建议改名 | 建议 writeback-restart。验证正常重启后的写回重放、旧块处理和远端持久性。 |
-| [`writeback-limited`](../configs/suites/recovery/writeback.yaml) | 2 | cache-observation-regression、full、release | 保留 | 限速或积压下重启。与常规写回复用 2 个 Case，但场景交集为零。 |
+| [`diagnostics`](../configs/suites/recovery/crash-diagnostics.yaml) | 8 | fault/diagnostics、full | 保留 | 仅观察 close 或未同步写在进程中断后的结果。不能计为持久性通过。 |
+| [`fault`](../configs/suites/recovery/client-crash.yaml) | 5 | fault/worker-process-fault、full、fault/process-fault、release | 保留 | 同步成功后崩溃恢复，明确验证数据持久性。按节点本地路由执行。 |
+| [`integration`](../configs/suites/recovery/writeback.yaml) | 3 | cache/consistency、full、release | 建议改名 | 建议 writeback-restart。验证正常重启后的写回重放、旧块处理和远端持久性。 |
+| [`writeback-limited`](../configs/suites/recovery/writeback.yaml) | 2 | cache/observation、full、release | 保留 | 限速或积压下重启。与常规写回复用 2 个 Case，但场景交集为零。 |
 
-### [runs/dev/](../configs/runs/dev/)
+### [runs/selftest/](../configs/runs/selftest/)
 
 | 入口 | 项 | Run | 决定 | 新增用例时如何判断 |
 |---|---:|---|---|---|
@@ -143,11 +143,11 @@
 | `smoke` | 2 | — | 保留子集 | 同机单端两项基本读写，复用 full 的两个场景。 |
 | `standard` | 16 | — | 保留子集 | 同机 16 项常用测试，有独立超时。新增普适行为先选功能套件。 |
 
-### [16-tikv-regression.yaml](../configs/runs/16-tikv-regression.yaml)
+### [client/integration.yaml](../configs/runs/client/integration.yaml)
 
 | 入口 | 项 | Run | 决定 | 新增用例时如何判断 |
 |---|---:|---|---|---|
-| `integration` | 32 | 16-tikv-regression | 保留 | 16 环境动态挂载与临时缓存，补齐已有挂载不提供的能力，含成员中断。 |
+| `integration` | 32 | client/integration | 保留 | 16 环境动态挂载与临时缓存，补齐已有挂载不提供的能力，含成员中断。 |
 | `smoke` | 1 | — | 保留子集 | 单独检查 16 环境动态挂载后的无缓存读取。 |
 
 ### [cache/capacity.yaml](../configs/suites/cache/capacity.yaml)
@@ -155,14 +155,14 @@
 | 入口 | 项 | Run | 决定 | 新增用例时如何判断 |
 |---|---:|---|---|---|
 | `integration` | 4 | full、release | 保留 | 多目录、容量及比例，常规目录即可验证。 |
-| `privileged-integration` | 2 | cluster40-capacity、full、release | 优先拆文件 | 建议 disk-watermark。5% 与 10% 水位需要本地专用磁盘和额外权限。 |
+| `privileged-integration` | 2 | cache/capacity、full、release | 优先拆文件 | 建议 disk-watermark。5% 与 10% 水位需要本地专用磁盘和额外权限。 |
 
 ### [cache/](../configs/suites/cache/)
 
 | 入口 | 项 | Run | 决定 | 新增用例时如何判断 |
 |---|---:|---|---|---|
 | [`bounded-capacity`](../configs/suites/cache/eviction.yaml) | 1 | full、release | 保留 | 小容量下的缓存循环，独立资源布局有别于成员磁盘水位。 |
-| [`fault`](../configs/suites/cache/fallback.yaml) | 2 | cluster40-process-fault、full、process-fault、release | 保留 | 临时组成员不可用时的客户端读和覆盖写，需进程操作授权。 |
+| [`fault`](../configs/suites/cache/fallback.yaml) | 2 | fault/worker-process-fault、full、fault/process-fault、release | 保留 | 临时组成员不可用时的客户端读和覆盖写，需进程操作授权。 |
 | [`integration`](../configs/suites/cache/fill-policy.yaml) | 10 | full、release | 建议改名 | 建议 isolated-cache-io。验证临时缓存组与客户端的读写、填充和重挂。 |
 | [`isolated-clients`](../configs/suites/cache/fill-policy.yaml) | 7 | full、release | 保留 | 在隔离缓存组复测客户端路径。即便复用同一 Case，资源归属仍不同。 |
 | [`node-read`](../configs/suites/cache/fill-policy.yaml) | 1 | full、release | 保留 | 读取指定缓存节点，核对节点侧证据。 |
@@ -223,7 +223,7 @@
 
 | 入口 | 项 | Run | 决定 | 新增用例时如何判断 |
 |---|---:|---|---|---|
-| `remote-metadata` | 1 | cache-observation-regression、full、release | 保留 | 临时组下元数据验证，便于缓存观察专项单独选取。 |
+| `remote-metadata` | 1 | cache/observation、full、release | 保留 | 临时组下元数据验证，便于缓存观察专项单独选取。 |
 
 ### [data/concurrent-io.yaml](../configs/suites/data/concurrent-io.yaml)
 
@@ -234,5 +234,5 @@
 ## 核对边界
 
 - 逐项对照 53 份 Suite 预览与 11 份 Run 预览。61 份输出逐字节一致。其余为 member、full、release，仅套件说明、配置输入与选择摘要变化。`plan diff` 未发现执行项、顺序、调度和排除项改变。
-- 其中 49 个 Suite 在直接使用参考环境时可预览。4 个直接入口在迁移前后都有前置条件限制。恢复的 `fault`、`diagnostics` 需要节点本地进程控制，分别用 `cluster40-process-fault`、`cluster40-diagnostics` 的离线路由核对。管理的两条入口需要显式文件系统控制权限，授权参数下离线预览 `accounting` 可选 3 项，`integration` 仍受 4–8 KiB 配额与整数 GiB 工具能力不匹配影响。full 将 5 个配额场景、1 个预热场景和 1 个回收站场景列为能力缺口，均未进入 release。
+- 其中 49 个 Suite 在直接使用参考环境时可预览。4 个直接入口在迁移前后都有前置条件限制。恢复的 `fault`、`diagnostics` 需要节点本地进程控制，分别用 `fault/worker-process-fault`、`fault/diagnostics` 的离线路由核对。管理的两条入口需要显式文件系统控制权限，授权参数下离线预览 `accounting` 可选 3 项，`integration` 仍受 4–8 KiB 配额与整数 GiB 工具能力不匹配影响。full 将 5 个配额场景、1 个预热场景和 1 个回收站场景列为能力缺口，均未进入 release。
 - 复现重复选择与独立套件覆盖分析见[场景分析命令](scenario-analysis.md#核对单套件与回归计划的交集)。此次未挂载客户端、注入故障或执行真实集群测试。

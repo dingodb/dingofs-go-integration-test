@@ -165,7 +165,7 @@ func TestRemoteOwnedStartReadyFailureStopAndRestart(t *testing.T) {
 	}
 }
 
-func TestManagedReadyTimeoutLimit(t *testing.T) {
+func TestManagedLifecycleTimeoutLimit(t *testing.T) {
 	for _, tc := range []struct {
 		op      string
 		timeout time.Duration
@@ -174,7 +174,8 @@ func TestManagedReadyTimeoutLimit(t *testing.T) {
 		{"ready", 3 * time.Minute, true},
 		{"ready", 10*time.Minute + time.Second, false},
 		{"start", 2 * time.Minute, false},
-		{"stop", 2 * time.Minute, false},
+		{"stop", 3 * time.Minute, true},
+		{"stop", 10*time.Minute + time.Second, false},
 	} {
 		var in, out bytes.Buffer
 		if err := writeManagedFrame(&in, managedRequest{Op: tc.op, Version: managedVersion, Timeout: tc.timeout}); err != nil {
@@ -203,5 +204,33 @@ func TestRemoteStartTransportLossQuarantinesSession(t *testing.T) {
 	var residual *executor.ResidualError
 	if !errors.As(err, &residual) || s == nil || s.State() != "Quarantined" {
 		t.Fatalf("session=%v error=%v", s, err)
+	}
+}
+
+// Inspect the actual wire budget without sleeping through a slow FUSE shutdown.
+func TestRemoteStopBudget(t *testing.T) {
+	for _, tc := range []struct{ stop, parent, want time.Duration }{
+		{30 * time.Second, 5 * time.Minute, time.Minute},
+		{3 * time.Minute, 5 * time.Minute, 3 * time.Minute},
+		{3 * time.Minute, 20 * time.Second, 20 * time.Second},
+		{12 * time.Minute, 15 * time.Minute, 10 * time.Minute},
+	} {
+		var reply bytes.Buffer
+		if err := writeManagedFrame(&reply, managedResponse{Version: managedVersion}); err != nil {
+			t.Fatal(err)
+		}
+		reader, writer := io.Pipe()
+		session := remoteManaged{in: writer, out: io.NopCloser(&reply), stopTimeout: tc.stop}
+		ctx, cancel := context.WithTimeout(t.Context(), tc.parent)
+		done := make(chan error, 1)
+		go func() { _, err := session.call(ctx, managedRequest{Op: "stop"}); writer.Close(); done <- err }()
+		var req managedRequest
+		err := readManagedFrame(reader, &req)
+		reader.Close()
+		callErr := <-done
+		cancel()
+		if err != nil || callErr != nil || req.Timeout > tc.want || req.Timeout < tc.want-time.Second {
+			t.Fatalf("stop=%v parent=%v got %v, want %v: %v / %v", tc.stop, tc.parent, req.Timeout, tc.want, err, callErr)
+		}
 	}
 }

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func TestAliasAvailableBeforeHistoryAndAfterRebuild(t *testing.T) {
+func TestRunLookupWithoutNameLinks(t *testing.T) {
 	root := t.TempDir()
 	id := strings.Repeat("f", 32)
 	dir := filepath.Join(root, "runs", id)
@@ -26,20 +26,18 @@ func TestAliasAvailableBeforeHistoryAndAfterRebuild(t *testing.T) {
 	if err := WriteJSON(dir, r); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(root, "by-name", r.RunType, r.StartedAt.In(beijing).Format("2006-01-02"), r.RunName)
-	if err := r.WriteAlias(root, dir); err != nil {
-		t.Fatal(err)
-	}
 	check := func() {
 		t.Helper()
-		if got, err := filepath.EvalSymlinks(link); err != nil || got != dir {
-			t.Fatalf("alias %s: %v", got, err)
+		if _, err := os.Lstat(filepath.Join(root, "by-name")); !os.IsNotExist(err) {
+			t.Fatalf("unexpected name index: %v", err)
+		}
+		for _, query := range []string{id, id[:8], r.RunLabel, r.RunName} {
+			if got, err := FindRun(root, query); err != nil || got != filepath.Join(dir, "report.json") {
+				t.Fatalf("lookup %q: %s %v", query, got, err)
+			}
 		}
 	}
 	check()
-	if err := os.Remove(link); err != nil {
-		t.Fatal(err)
-	}
 	h, err := ScanHistory(root, time.Now())
 	if err != nil || len(h.Runs) != 1 {
 		t.Fatal(err, h)
@@ -48,8 +46,17 @@ func TestAliasAvailableBeforeHistoryAndAfterRebuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	check()
-	if got, err := FindRun(root, id[:8]); err != nil || got != filepath.Join(dir, "report.json") {
-		t.Fatal(got, err)
+
+	// A legacy link must not redirect writes outside the report root.
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, "by-name")); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Write(root); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := os.ReadDir(outside); err != nil || len(files) != 0 {
+		t.Fatal(err, files)
 	}
 }
 
@@ -133,11 +140,6 @@ func TestHistoryLegacyTypesAndRetention(t *testing.T) {
 	if err := h.Write(root); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"acceptance", "custom"} {
-		if _, err := os.Lstat(filepath.Join(root, "by-name", name)); !os.IsNotExist(err) {
-			t.Fatalf("obsolete index %s", name)
-		}
-	}
 	page := artifact(t, filepath.Join(root, "index.html"))
 	if strings.Contains(page, `value="acceptance"`) || strings.Count(page, `data-kept="true"`) != 3 {
 		t.Fatal("unexpected retention filter")
@@ -162,7 +164,7 @@ func TestDailyDirectoryProtection(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(daily, "daily.md"), []byte("unrelated"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if h.Write(root) == nil || artifact(t, filepath.Join(daily, "daily.md")) != "unrelated" {
+		if h.WriteWithDaily(root, true) == nil || artifact(t, filepath.Join(daily, "daily.md")) != "unrelated" {
 			t.Fatal("unsafe daily write")
 		}
 	}

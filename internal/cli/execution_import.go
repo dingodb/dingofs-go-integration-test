@@ -46,7 +46,7 @@ func oldReports() ([]string, error) {
 			}
 			if d.IsDir() {
 				abs, _ := filepath.Abs(path)
-				if mounts[abs] || strings.HasPrefix(d.Name(), ".") || oneOf(d.Name(), "mount", "cache", "environment-locks", "by-name", "node_modules", "vendor") || path == executionRoot || path == "output/latest" {
+				if mounts[abs] || strings.HasPrefix(d.Name(), ".") || oneOf(d.Name(), "mount", "cache", "environment-locks", "by-name", "node_modules", "vendor") || path == executionRoot || path == "output/latest" || path == "output/full-matrix" {
 					return filepath.SkipDir
 				}
 				if _, e := os.Lstat(filepath.Join(path, "go.mod")); e == nil {
@@ -82,6 +82,16 @@ func importExecutions(log io.Writer) error {
 	rows, err := executionList()
 	if err != nil {
 		return err
+	}
+	// Legacy evidence remains read-only. Exclude only individually audited,
+	// empty self-test checkpoints, never all blocked runs.
+	var excluded []string
+	if err := readRecord("output/.index/excluded-legacy-devtest.json", &excluded); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	excludedIDs := map[string]bool{}
+	for _, id := range excluded {
+		excludedIDs[id] = true
 	}
 	known := map[string]bool{}
 	refresh := map[string]executionSummary{}
@@ -131,6 +141,9 @@ func importExecutions(log io.Writer) error {
 			var d devExecution
 			if err := readRecord(p, &d); err != nil || d.ID != id || d.Started.IsZero() {
 				skipped++
+				continue
+			}
+			if excludedIDs[id] && dir == filepath.Join(legacyDevRoot, id) && d.State == "BLOCKED" && len(d.Batches) == 0 {
 				continue
 			}
 			x.executionSummary = freshSummary(id, "devtest", d.Started)
@@ -200,6 +213,14 @@ func importExecutions(log io.Writer) error {
 		if x == nil {
 			x = &executionRecord{executionSummary: freshSummary(id, "suite", r.StartedAt)}
 			x.Imported = true
+			if r.RunType == "dev" {
+				x.Type = "devtest"
+			}
+			if r.SelectionScope == "run-file" || r.Batches > 1 {
+				x.Scope = "run"
+			} else if r.SuiteFilters != nil && (r.SuiteFilters.Case != "" || len(r.SuiteFilters.BusinessCases) > 0) {
+				x.Scope = "case"
+			}
 			if st, e := os.Lstat(p); e == nil {
 				x.UID = int(st.Sys().(*syscall.Stat_t).Uid)
 			}
@@ -255,6 +276,6 @@ func importExecutions(log io.Writer) error {
 			}
 		}
 		fmt.Fprintf(log, "扫描 %d 份原始报告，补录或更新 %d 次执行，未结束的独立批次或格式不支持 %d 份。原始报告保持不变。\n", len(paths), len(imported), skipped)
-		return writeExecutionIndex()
+		return refreshExecutionIndex()
 	})
 }

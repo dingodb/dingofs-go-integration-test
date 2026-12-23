@@ -13,6 +13,9 @@ import (
 // The pinned rolling scenes use chaos-tool run. Their tasks stop and start
 // service instances by ID and have no independent lifecycle precheck.
 func (p Plan) rolling() bool {
+	if p.ID == "TC-FAULT-INTEGRITY-013" {
+		return p.integrity() && p.Scene == "metadata_rolling_mds_restart"
+	}
 	if p.Reference == nil {
 		return false
 	}
@@ -40,7 +43,9 @@ func (e environment) checkMetadataRoles(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	args := append(ssh.Args[1:len(ssh.Args)-2], e.Dingo+" cluster status -sv")
-	raw, err := exec.CommandContext(ctx, ssh.Path, args...).Output()
+	cmd := exec.CommandContext(ctx, ssh.Path, args...)
+	cmd.Env = ssh.Env
+	raw, err := cmd.Output()
 	if err != nil {
 		return fmt.Errorf("env79 metadata status: %w", err)
 	}

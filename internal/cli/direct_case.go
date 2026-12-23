@@ -207,7 +207,7 @@ func directCase(ctx context.Context, command string, o runner.Options, id string
 	}
 	if command == "run" {
 		var finish func(*int)
-		ctx, finish = beginExecution(ctx, "", "suite", id, envStem(o.EnvironmentPath), time.Now().UTC(), log)
+		ctx, finish = beginExecution(ctx, "", "suite", id, envStem(o.EnvironmentPath), time.Now().UTC(), log, "integration", "case")
 		defer finish(&code)
 		o.ExecutionID = recording(ctx).ID
 	}

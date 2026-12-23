@@ -11,25 +11,21 @@ import (
 
 const cacheDaemonizeFlag = "--daemonize=true"
 const cacheScript = "restart_shrink_expansion_remote_cache.py"
-const cacheScriptDigest = "13b4b71f9abcdad89f610d54fa8dd0eb9a39c9a9fc10032e9f8174bfb9e2cb6e"
+const cacheScriptDigest = "0b384871a8ed2b6e985d966b391173ae2ca906374614d171ab7a19ca5b2c1301"
 
-// The pinned tool passes --daemonize and true as two tokens. The env79
-// cache CLI interprets true as an unexpected positional argument. Adapt
-// only that flag in a private per-call catalog. Injection can itself invoke
-// recovery, so the same catalog must be used before the first side effect.
+// Keep the verified recovery command unchanged in the per-call catalog.
 func (c *client) cacheCatalog(dir string) error {
 	scripts := filepath.Join(c.root, "chaos_scripts")
 	raw, err := os.ReadFile(filepath.Join(scripts, cacheScript))
 	if err != nil {
 		return err
 	}
-	old := []byte(`command_parts.extend(["--daemonize", "true"])`)
-	if fmt.Sprintf("%x", sha256.Sum256(raw)) != cacheScriptDigest || bytes.Count(raw, old) != 1 {
+	expected := []byte(`command_parts.append("` + cacheDaemonizeFlag + `")`)
+	if fmt.Sprintf("%x", sha256.Sum256(raw)) != cacheScriptDigest || bytes.Count(raw, expected) != 1 {
 		return fmt.Errorf("unexpected chaos-tool cache script, review daemonize compatibility")
 	}
-	patched := bytes.Replace(raw, old, []byte(`command_parts.append("`+cacheDaemonizeFlag+`")`), 1)
 	script := filepath.Join(dir, cacheScript)
-	if err = os.WriteFile(script, patched, 0600); err != nil {
+	if err = os.WriteFile(script, raw, 0600); err != nil {
 		return err
 	}
 	for _, dep := range []string{"recovery_error.py", "remote_exec.py"} {

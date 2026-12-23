@@ -18,7 +18,7 @@
 用例把 72 份不同的 32 KiB 数据依次放进 2 MiB 节点，检查每份数据冷读回源和热读命中、压力后的实际占用，再逐个查找曾命中又重新回源的文件，验证下一读重新命中。逐次检查节点进程身份、命中、未命中、后端读取和错误增量。无需假定固定的淘汰顺序。容量只在填充前后取样，不能推断瞬时峰值。
 
 ```bash
-./devtest run --target 40-dingofs-DingoStore --managed --case cache.joint_remote_capacity_cycle --keep-report
+./devtest run --target 40-dingofs --managed --case cache.joint_remote_capacity_cycle --keep-report
 ```
 
 ## 示例

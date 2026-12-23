@@ -4,13 +4,13 @@
 
 适用于本工作区的 DingoFSTest。调研基线为 2026-12-16 获取的 [JuiceFS 社区版提交 5229f65272](https://github.com/juicedata/juicefs/commit/5229f65272684a3b297e33491dd07ff367c4e1aa)。下文把源码中的配置、本地复验和建议分别列出。未运行 JuiceFS 全套 CI，未连接 DingoFS 集群。
 
-[执行命令](#运行试点) · [15 场景基线](../configs/runs/client-baseline.yaml) · [6 场景日常增量](../configs/runs/client-supplement.yaml) · [分组与对照](../configs/suites/consistency/visibility.yaml) · [清单反例](../internal/correctness/manifest_linux_test.go) · [操作序列原型](../internal/correctness/history_linux_test.go)
+[执行命令](#运行试点) · [15 场景基线](../configs/runs/client/baseline.yaml) · [4 场景日常增量](../configs/runs/client/supplement.yaml) · [分组与对照](../configs/suites/consistency/visibility.yaml) · [清单反例](../internal/correctness/manifest_linux_test.go) · [操作序列原型](../internal/correctness/history_linux_test.go)
 
-首次排查可选 15 场景基线。若已运行日常 75 个场景，追加 6 个场景就能覆盖这份基线，合计 81 个不同场景。需要中断缓存成员的 2 个场景另走隔离环境。客户端基线和增量均已进入常规 Run 索引，按需单独执行，原发布清单保持不变。
+首次排查可选 15 场景基线。若已运行日常 81 个场景，追加 4 个场景就能覆盖这份基线，合计 85 个不同场景。需要中断缓存成员的 2 个场景另走隔离环境。客户端基线和增量均已进入常规 Run 索引，按需单独执行。
 
 ## 一、为什么先改判定
 
-本次重新构建 Runner 并离线核对了 40 环境。已有 **136 个用例、1,334 个检查项**，日常 75 个场景，全量 250 个场景，发布必测 235 个场景。用例、环境组合、证据审计和失败复测都有现成入口。下一笔投入最有价值的衡量方式，是原来会漏掉的错误现在能否被检出。
+2026 年 12 月 16 日离线核对 40 环境时已有 **136 个用例、1,334 个检查项**，日常 75 个场景，全量 250 个场景，发布必测 235 个场景。用例、环境组合、证据审计和失败复测都有现成入口。下一笔投入最有价值的衡量方式，是原来会漏掉的错误现在能否被检出。
 
 | 证据 | 观察 | 对测试设计的影响 |
 | --- | --- | --- |
@@ -126,15 +126,15 @@ go test -buildvcs=false -tags=juicefs_pilot -count=1 -v \
 ```bash
 work=$(mktemp -d)
 runner="$work/runner"
-env40=configs/environments/40-dingofs-DingoStore.yaml
-baseline=configs/runs/client-baseline.yaml
-extra=configs/runs/client-supplement.yaml
+env40=configs/environments/40-dingofs.yaml
+baseline=configs/runs/client/baseline.yaml
+extra=configs/runs/client/supplement.yaml
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" validate --run-file "$baseline" --environment "$env40"
 "$runner" plan --summary --strict-coverage --run-file "$baseline" --environment "$env40"
 "$runner" plan --summary --strict-coverage --run-file "$extra" --environment "$env40"
 "$runner" plan --dry-run --strict-coverage --run-file "$baseline" --environment "$env40" > "$work/baseline.json"
-"$runner" plan --dry-run --strict-coverage --config configs/suites/cache/fill-policy.yaml \
+"$runner" plan --dry-run --strict-coverage --config configs/suites/recovery/cache-restart.yaml \
   --suite writeback-recovery --environment "$env40" > "$work/fault.json"
 ```
 
@@ -146,9 +146,9 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 | `client-integrity.yaml / integrity` | 4 | 万文件、64 MiB chunk 边界、截断扩展补零、稀疏写。当前万文件结果按原有两端一致性解释 |
 | `writeback-replay.yaml / recovery` | 3 | 原配置与积压配置下的重放，加一条排空后新缓存重挂。覆盖历史 1 个证据不足组合 |
 | [layered.yaml](../configs/suites/cache/layered.yaml) | 1 | 分层缓存冷读、热读、清理后重读。覆盖历史 1 个证据不足组合 |
-| 单独的 [cache/fill-policy.yaml](../configs/suites/cache/fill-policy.yaml) 的 `writeback-recovery` | 2 | 等待上传与上传已完成两种中断时机，覆盖剩余 1 个证据不足组合。需要独占缓存成员和故障授权 |
+| 单独的 [recovery/cache-restart.yaml](../configs/suites/recovery/cache-restart.yaml) 的 `writeback-recovery` | 2 | 等待上传与上传已完成两种中断时机，覆盖剩余 1 个证据不足组合。需要独占缓存成员和故障授权 |
 
-[日常增量](../configs/runs/client-supplement.yaml)有 6 个场景、5 个批次，包含同配置直接重开、万文件清单、3 个恢复组合和分层缓存。已逐项核对其场景 ID 集合等于基线减去 [regular](../configs/runs/regular.yaml)。以后变更用例或配置时，重新生成三份严格离线计划，只对 `Items` 中 `Applicability=PENDING_PROBE` 的记录做集合运算，排除未选中的候选项。
+[日常增量](../configs/runs/client/supplement.yaml)为 4 个场景、4 个批次，包含万文件清单和 3 个恢复组合。直接重开和分层缓存已经进入 [regular](../configs/runs/regular.yaml)。Runner 从客户端基线获取选择范围并按场景 ID 扣除日常回归，质量检查会验证差集。
 
 现场执行前确认 [Managed 环境与锁](../configs/environments/README.md)、两个独立客户端、tar、已有 shared 缓存组及独立本地缓存目录。基线会写测试数据、清理自管客户端的本地读缓存并重挂载。准备好专用测试环境后，沿用上面的变量执行下列命令。已有日常结果时，将 `"$baseline"` 换成 `"$extra"` 并另取运行名称。故障组另按[隔离与授权要求](../configs/runs/README.md)安排，禁止作用于共享成员。
 

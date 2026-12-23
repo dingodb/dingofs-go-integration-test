@@ -9,6 +9,8 @@ import (
 // DevModes exposes only the declared topology. It grants no capability and
 // does not replace target validation, mount probes or environment locking.
 type DevModes struct {
+	Deployment    string
+	Workers       int
 	QueryHost     string
 	QueryEndpoint executor.RemoteEndpoint `json:"-" yaml:"-"`
 	CachePorts    map[string]int
@@ -44,6 +46,10 @@ func ReadDevModesForQuery(path, queryHost string) (DevModes, error) {
 		return DevModes{}, fmt.Errorf("missing environment")
 	}
 	m := DevModes{QueryEndpoint: f.Environment.QueryEndpoint, ID: f.Environment.ID, Mounts: f.devPair, DingoBinary: f.Environment.DingoBinary, CachePorts: map[string]int{}, CacheGroups: map[string][]string{}}
+	m.Workers = len(f.Environment.Workers)
+	if f.deployment != nil {
+		m.Deployment = f.deployment.ClusterID
+	}
 	if queryHost == "" {
 		queryHost = f.queryHost
 	}

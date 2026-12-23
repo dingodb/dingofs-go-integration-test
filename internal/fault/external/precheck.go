@@ -41,6 +41,7 @@ code=$(curl -q --noproxy '*' --head --silent --max-time 6 --connect-timeout 4 -o
 case "$code" in 2??|401|403) exit 0;; *) exit 20;; esac`, e.Minio.S3.Endpoint, e.Minio.S3.Bucket)
 	args := append(ssh.Args[1:len(ssh.Args)-2], probe)
 	cmd := exec.CommandContext(ctx, ssh.Path, args...)
+	cmd.Env = ssh.Env
 	cmd.WaitDelay = time.Second
 	if err = cmd.Run(); err != nil {
 		if ctx.Err() != nil {
@@ -152,7 +153,7 @@ func (c *client) inspectPlans(ctx context.Context, plans []Plan) (Inspection, er
 	if err := c.idle(ctx); err != nil {
 		return Inspection{}, err
 	}
-	result, err := c.env.inspect(ctx, slices.ContainsFunc(plans, func(p Plan) bool { return p.Plan != metadataPlan }))
+	result, err := c.env.inspect(ctx, slices.ContainsFunc(plans, func(p Plan) bool { return p.Plan != metadataPlan && !p.integrity() }))
 	if len(result.Clients) != len(c.env.Nodes) {
 		return result, err
 	}

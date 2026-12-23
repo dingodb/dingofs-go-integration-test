@@ -133,7 +133,7 @@ func TestMatrixMovesPreserveScenarioChanges(t *testing.T) {
 	sample := func(file, scenario string) plan {
 		return plan{tasks: []task{{id: "data.overwrite_visibility", scenario: scenario, sources: []source{{configName(file), "cache-pr", "dual.layered-cache"}}}}}
 	}
-	for old, current := range movedCachePlans {
+	for old, current := range movedMatrixPlans {
 		a := sample("/old/"+old, "one")
 		b := sample("/new/"+current, "one")
 		for _, d := range []Diff{compare(a, b), compare(b, a)} {

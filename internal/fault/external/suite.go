@@ -12,6 +12,7 @@ import (
 )
 
 type Selection struct {
+	WorkflowGo                bool
 	Suite, Category, RunLevel string
 	IDs                       []string
 }

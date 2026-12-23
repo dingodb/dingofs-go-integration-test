@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+
 	"errors"
 	"flag"
 	"fmt"
@@ -22,9 +23,16 @@ import (
 	"dingofs-test/internal/testscope"
 )
 
-const devUsage = `  ./devtest report start|stop|restart|status
-  ./devtest report [ID | --execution ID | --run ID | --last] [--target NAME] [--case ID] [--failed]
-  ./devtest history [--target NAME] [--limit N] [--format json] [--reindex | --import-full results/DIR]
+const devUsage = `  ./devtest cases list
+  ./devtest cases profiles ID
+  ./devtest plan|run [--target NAME | --environment FILE] --case ID (--profile NAME | --all-profiles)
+  ./devtest plan|run [--target NAME | --environment FILE] --suite 目录/文件[#套件名]
+  ./devtest plan|run [--target NAME | --environment FILE] --run 计划名
+  ./devtest report start|stop|restart|status
+  ./devtest report [ID | --execution ID | --run ID | --last] [--target NAME] [--case ID] [--profile NAME] [--failed]
+  ./devtest credentials check [--target NAME]
+  ./devtest coverage [--format json] EXECUTION_ID ...
+  ./devtest history [--type TYPE] [--scope case|suite|run] [--case ID] [--profile NAME] [--target NAME] [--limit N] [--format json] [--refresh-index | --reindex | --import-full output/full-matrix/DIR]
   ./devtest status [--target NAME]
   ./devtest clients [ID | --execution ID] [--case ID] [--conf | --logs]
   ./devtest features [list|validate] [--format json]
@@ -45,6 +53,8 @@ const devUsage = `  ./devtest report start|stop|restart|status
   ./devtest plan|run --attached [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]
   ./devtest plan|run --mount [HOST:]PATH [--mount [HOST:]PATH] [--worker HOST ...] [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]
   ./devtest plan|run [--smoke] [--module ID] [--case ID ...] [--environment FILE] [--client-binary PATH] [--cache-binary PATH] [--client-flag KEY=VALUE] [--cache-flag KEY=VALUE] [--work-root DIR]
+  ./devtest plan|run --target NAME --integration --run NAME
+  ./devtest plan|run --target NAME (--attached | --dev --client-binary PATH) --run smoke|regular|full [--require-all]
   ./devtest plan|run --dev --client-binary PATH --target NAME [--module ID | --case ID | --smoke]
   ./devtest attached|integration --target NAME [--smoke | --module ID]
   ./devtest [dev] CLIENT [--cache-binary CACHE --module distributed-cache] [--target NAME] [--mds-target NAME] [--module ID] [--worker HOST] [--suite quick|smoke|standard|recovery|full] [--case ID] [--dry-run | --preflight] [--baseline CLIENT]
@@ -53,12 +63,13 @@ const devUsage = `  ./devtest report start|stop|restart|status
 
 const (
 	attachedSuite = "configs/suites/filesystem/existing-mounts.yaml"
-	devRuns       = "configs/runs/dev/"
+	devRuns       = "configs/runs/selftest/"
 )
 
 type devOptions struct {
 	cacheBuild, mdsTarget, module                     string
 	wait                                              time.Duration
+	runScope                                          *devRunScope
 	attached, explicitDev, requireAll                 bool
 	client, target, worker, suite, testCase, baseline string
 	mount, secondMount, secondWorker                  string
@@ -193,6 +204,10 @@ func (o devOptions) validateSelection() (devOptions, error) {
 func devMain(ctx context.Context, args []string, stdout, stderr io.Writer) (code int) {
 	if len(args) > 0 {
 		switch args[0] {
+		case "credentials":
+			return credentialsCommand(args[1:], stdout, stderr)
+		case "coverage":
+			return coverageCommand(args[1:], stdout, stderr)
 		case "report", "history", "status":
 			if args[0] == "report" && len(args) == 2 && slices.Contains([]string{"start", "stop", "status", "restart", "_serve"}, args[1]) {
 				if err := manageReports(args[1], stdout); err != nil {
@@ -233,7 +248,7 @@ func devMain(ctx context.Context, args []string, stdout, stderr io.Writer) (code
 					}
 					command = "plan"
 				}
-				if oneOf(key, "smoke", "module", "case", "domain", "tag", "suite", "feature") {
+				if oneOf(key, "smoke", "module", "case", "domain", "tag", "suite", "feature", "run") {
 					scope = true
 				}
 			}
@@ -292,10 +307,13 @@ func (o devOptions) runSelection(ctx context.Context, stdout, stderr io.Writer) 
 	if !o.dry && !o.preflight {
 		var finish func(*int)
 		name := o.suite
+		if o.runScope != nil {
+			name = "dev/" + o.runScope.name
+		}
 		if o.module != "" {
 			name = o.module
 		}
-		ctx, finish = beginExecution(ctx, "", "dev", name, o.target, time.Now().UTC(), stderr)
+		ctx, finish = beginExecution(ctx, "", "dev", name, o.target, time.Now().UTC(), stderr, "devtest", selectionScope(o.testCase != "", false))
 		defer finish(&code)
 	}
 	return o.compare(ctx, stderr, func(options devOptions) int {
@@ -482,6 +500,21 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 		o.BusinessCases = ids
 		o.CommandArgs = append(o.CommandArgs, "--module", d.module)
 	}
+	if d.runScope != nil {
+		o.BusinessCases = d.runScope.ids
+		o.StrictCoverage = false
+		o.RunName = "dev-" + d.runScope.name + "-" + digest[:12]
+		o.CommandArgs = []string{"devtest", "run", "--dev", "--run", d.runScope.name, "--client-binary", d.client}
+		if d.target != "" {
+			o.CommandArgs = append(o.CommandArgs, "--target", d.target)
+		}
+		if d.worker != "" {
+			o.CommandArgs = append(o.CommandArgs, "--worker", d.worker)
+		}
+		if d.requireAll {
+			o.CommandArgs = append(o.CommandArgs, "--require-all")
+		}
+	}
 	o.TaskID = fmt.Sprintf("%s-uid%d", o.RunName, os.Geteuid())
 	plan, err := runner.Plan(ctx, o)
 	if err != nil {
@@ -509,6 +542,21 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 	}
 	if plan.DryRun == nil || plan.DryRun.SelectedTasks == 0 || plan.DryRun.InapplicableTasks > 0 || len(plan.ProcessFaultCases) > 0 || plan.UsesDiskFixture {
 		return blocked("plan", fmt.Errorf("expected a nonempty, applicable devtest selection without faults or disk fixtures"))
+	}
+	if d.runScope != nil {
+		available := map[string]bool{}
+		for _, item := range plan.Items {
+			if item.Applicability != "SKIP" {
+				available[item.CaseID] = true
+			}
+		}
+		_, gaps, e := d.runScope.coverage("dev", available, d.requireAll, stdout)
+		if x := recording(ctx); x != nil {
+			x.Outside = append(x.Outside, gaps...)
+		}
+		if e != nil {
+			return blocked("coverage", e)
+		}
 	}
 	if d.module != "" && d.testCase == "" {
 		fmt.Fprintf(stdout, "同机套件 %s · 模块 %s 选中 %d/%d 个用例，未选用例不计入覆盖\n", d.suite, d.module, plan.DryRun.UniqueCases, len(o.BusinessCases))

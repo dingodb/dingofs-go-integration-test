@@ -1,0 +1,11 @@
+# 复用原 cache-observation-regression.yaml 的 integration 覆盖范围，按职责选择两个 Suite。
+version: 1
+selections:
+  - config: ../../suites/recovery/writeback.yaml
+    suite: writeback-limited
+  - config: ../../suites/consistency/metadata-isolation.yaml
+    suite: remote-metadata
+run:
+  timeout: 15m
+  seed: 1
+  group_jobs: 1

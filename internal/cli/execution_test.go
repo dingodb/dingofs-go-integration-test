@@ -19,7 +19,7 @@ func TestSequenceCorrelatesIndependentRuns(t *testing.T) {
 		return report.Report{RunInfo: report.RunInfo{RunName: "test-" + o.TaskID}, RunID: runner.ID(), SuiteComplete: true, Cases: []report.CaseResult{{Status: report.Pass}}}, nil
 	}
 	// The second selection includes member restart cases. Only plan them, using the in-memory execution stub above.
-	opts := runner.Options{StrictCoverage: true, AllowProcessFault: true, TaskID: "ci-18", RunName: "daily", RunFile: "../../configs/runs/16-tikv-regression.yaml"}
+	opts := runner.Options{StrictCoverage: true, AllowProcessFault: true, TaskID: "ci-18", RunName: "daily", RunFile: "../../configs/runs/client/integration.yaml"}
 	if rc := runBatches(context.Background(), "run", opts, &out, &log, false, run); rc != 0 {
 		t.Fatal(rc, log.String())
 	}

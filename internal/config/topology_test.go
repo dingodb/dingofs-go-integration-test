@@ -24,7 +24,7 @@ groups:
 suites:
   all: {groups: [single, dual, triple]}
 `)
-	env := filepath.Join("..", "..", "configs", "environments", "40-dingofs-DingoStore.yaml")
+	env := filepath.Join("..", "..", "configs", "environments", "40-dingofs.yaml")
 	cfg, err := LoadSelectionEnvironmentFile(suite, "", "all", env)
 	if err != nil {
 		t.Fatal(err)

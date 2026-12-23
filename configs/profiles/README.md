@@ -242,7 +242,7 @@ go run -buildvcs=false ./cmd/dingofs-test-runner-suite-doc --check
 
 ### 文件迁移表
 
-原 `40-dingofs-DingoStore.yaml` 中的客户端参数按用途拆到 [local](clients/local.yaml)、[remote-shared](clients/remote-shared.yaml) 和 [metadata](clients/metadata.yaml)。通过环境清单的 `remote_cache.bindings.shared` 绑定共享缓存组，避免沿用旧配置中的固定组名。
+原 `40-dingofs.yaml` 中的客户端参数按用途拆到 [local](clients/local.yaml)、[remote-shared](clients/remote-shared.yaml) 和 [metadata](clients/metadata.yaml)。通过环境清单的 `remote_cache.bindings.shared` 绑定共享缓存组，避免沿用旧配置中的固定组名。
 
 原 `metadata-cache-off.yaml` 的磁盘基线见[客户端预设迁移](#客户端预设迁移)。旧 `reader-metadata-off` 同时关闭多层缓存。需要单独定位一个参数时，使用[读端元数据对照](../suites/consistency/metadata.yaml)。复现旧参数组合请从 Git 提取原文件。
 
@@ -277,11 +277,11 @@ go run -buildvcs=false ./cmd/dingofs-test-runner-suite-doc --check
 
 | 原文件 | 现行入口 |
 | --- | --- |
-| `16-tikv-attached-configs.yaml`、`16-tikv-managed-configs.yaml` | [已有挂载](topologies/existing-mounts.yaml)、[16-TiKV 回归](../runs/16-tikv-regression.yaml) |
+| `16-tikv-attached-configs.yaml`、`16-tikv-managed-configs.yaml` | [已有挂载](topologies/existing-mounts.yaml)、[16-tikv 回归](../runs/client/integration.yaml) |
 | `cache-capacity-topology-configs.yaml` | [容量与水位](topologies/cache-capacity.yaml) |
 | `cache-isolation-configs.yaml` | [读端元数据参数对照](topologies/metadata-cache.yaml) |
 | `cache-member-lifecycle-configs.yaml` | [缓存成员管理](../suites/cache/member.yaml) |
-| `cache-observation-regression-configs.yaml` | [写回积压与远程元数据观测](../runs/cache-observation-regression.yaml) |
+| `cache-observation-regression-configs.yaml` | [写回积压与远程元数据观测](../runs/cache/observation.yaml) |
 | `cross-client-configs.yaml` | [跨端一致性](../suites/consistency/namespace.yaml)，旧 `baseline` 现为 `dual.no-cache.stage-on` |
 | `filesystem-features-configs.yaml` | [子目录挂载](topologies/subdir.yaml) |
 | `multi-reader-client-configs.yaml` | [一写两读](../suites/consistency/multi-reader.yaml) |

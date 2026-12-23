@@ -2,12 +2,7 @@ version: 4
 name: cache-full-release
 description: 补齐基础可见性、关闭重开和文件 I/O 对照，含三端 fdatasync。
 baseline: ../release.yaml
-# 只引用 config 时选取整个 Suite。cases 和 profiles 仅筛选已有组合。
-selections:
-  - config: ../../suites/consistency/visibility.yaml
-    suite: cross-client-visibility
-  - config: ../../suites/consistency/close-to-open.yaml
-  - config: ../../suites/data/read-write.yaml
+selections_from: all.yaml
 
 run:
   timeout: 120m

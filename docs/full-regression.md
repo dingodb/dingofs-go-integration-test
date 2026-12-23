@@ -9,14 +9,14 @@
 ```bash
 runner=./bin/dingofs-test-runner
 full=configs/runs/full.yaml
-env40=configs/environments/40-dingofs-DingoStore.yaml
+env40=configs/environments/40-dingofs.yaml
 "$runner" validate --run-file "$full" --environment "$env40"
 "$runner" plan --run-file "$full" --environment "$env40" --summary
 ```
 
 以上检查离线进行，不需要锁目录。去掉 `--summary` 可获得 JSON。预检会展开套件和配置，检查全部登记用例是否都在清单内、路由是否属于同一环境，以及节点能否收到不含凭据的配置。实时 SSH 连通性、挂载、工具、端口和缓存资源由实际执行时的预检确认。
 
-当前选中 **236 个测试用例、376 个测试场景**。其中 368 个断言场景包含 7 个能力受限场景，另有 8 个仅做观测的诊断场景。18 个场景各有两个执行来源，3 个场景各有三个来源。由此得到 400 个计划执行项。冒烟与集成分别选中的执行项保留各自的调度顺序、生命周期和证据。[核对重复来源](scenario-analysis.md)
+当前选中 **236 个测试用例、377 个测试场景**。其中 369 个断言场景包含 7 个能力受限场景，另有 8 个仅做观测的诊断场景。18 个场景各有两个执行来源，3 个场景各有三个来源。由此得到 401 个计划执行项。冒烟与集成分别选中的执行项保留各自的调度顺序、生命周期和证据。[核对重复来源](scenario-analysis.md)
 
 | 路由 | 执行位置和场景 |
 | --- | --- |
@@ -25,7 +25,7 @@ env40=configs/environments/40-dingofs-DingoStore.yaml
 | local-clients | node40 本机运行故障恢复和未同步写诊断，管理本机启动的客户端进程 |
 | local-disk | node40 本机启动专用缓存成员，验证 10% 和 5% 磁盘水位 |
 
-四条路由使用同一份 `--environment`。同机路由通过 `use_main: true` 使用公共资源，套件选择同机部署。节点路由引用清单中的 `workers` 和本次允许使用的资源。单独预检可使用[客户端诊断](../configs/runs/cluster40-diagnostics.yaml)或[磁盘水位](../configs/runs/cluster40-capacity.yaml)。旧版显式环境路由仍可读取。
+四条路由使用同一份 `--environment`。同机路由通过 `use_main: true` 使用公共资源，套件选择同机部署。节点路由通过环境中的 `worker_bindings` 解析 `client-control` 和 `disk-control`，再按资源白名单投影配置。表中节点名对应 40 环境。单独预检可使用[客户端诊断](../configs/runs/fault/diagnostics.yaml)或[磁盘水位](../configs/runs/cache/capacity.yaml)。旧版显式环境路由仍可读取。
 
 ## 执行与权限
 

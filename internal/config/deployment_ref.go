@@ -102,6 +102,19 @@ func (p deploymentPreset) binding() preparation.Deployment {
 // same effective inventory as inline v4 configurations.
 func expandDeployment(env *yaml.Node, path string) error {
 	ref := mappingValue(env, "deployment_ref")
+	// Explicit --environment and embedded Run paths must not silently
+	// switch to a different registered deployment. Private worker bundles
+	// without a same-name preset can still be derived from a public inventory.
+	dir := filepath.Dir(path)
+	if filepath.Base(dir) == "environments" && filepath.Base(filepath.Dir(dir)) == "configs" {
+		name := strings.TrimSuffix(filepath.Base(path), ".yaml")
+		if name != ref.Value {
+			_, e := os.Stat(filepath.Join(dir, "..", "deployments", name+".yaml"))
+			if !os.IsNotExist(e) {
+				return fmt.Errorf("environment %s does not match deployment_ref %q", name, ref.Value)
+			}
+		}
+	}
 	p, err := loadDeployment(path, ref.Value)
 	if err != nil {
 		return err
