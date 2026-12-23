@@ -1,0 +1,18 @@
+# 隔离组单成员启动及三成员注册
+version: 4
+name: node-startup
+description: 隔离组单成员启动及三成员注册
+environment_profiles_file: ../../profiles/topologies/startup.yaml
+profile_scope:
+  - members-startup-dingo-conf
+  - members-startup-dingo-args
+  - members-startup-dingo-mixed
+matrix:
+  - profiles: [members-startup-dingo-conf]
+    cases: [cache_node.start_conf, cache_node.member_list]
+  - profiles: [members-startup-dingo-args]
+    cases: [cache_node.start_args, cache_node.member_list]
+  - profiles: [members-startup-dingo-mixed]
+    cases: [cache_node.start_mixed, cache_node.member_list]
+
+run: {timeout: 30m}

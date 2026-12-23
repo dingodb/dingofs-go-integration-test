@@ -105,7 +105,8 @@ def data_io(op, path, a, v):
             return dict(sha256=digest.hexdigest(), size=block*a["count"])
         if a.get("direct"):
             proc = subprocess.Popen(["dd", "if=" + str(path), "iflag=direct",
-                                     "bs=" + str(block), "status=none"], stdout=subprocess.PIPE)
+                                     "bs=" + str(block), "status=none"], stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE)
             stream = proc.stdout
         else:
             proc = None
@@ -116,7 +117,9 @@ def data_io(op, path, a, v):
             for data in iter(lambda: stream.read(block), b""):
                 digest.update(data)
                 n += len(data)
-        require(not proc or proc.wait() == 0, "direct read failed")
+        if proc:
+            detail = proc.stderr.read().decode(errors="replace").strip()
+            require(proc.wait() == 0, f"direct read failed after {n} bytes: {detail[-100:]}")
         require(n and digest.hexdigest() == a.get("expected"), "read checksum mismatch")
         return dict(sha256=digest.hexdigest(), size=n)
     return probe_stats(transfer, v)
@@ -167,10 +170,14 @@ def interrupted(op, path, a):
                 digest.update(data)
                 if (a.get("phase", "during_write") == "during_write" and
                         i+1 == a.get("trigger_blocks", size(a.get("trigger_after", "8M"))//n)):
-                    hit = True
-                    marker(a)
                     if op == "kill_client_during_write":
-                        raise RuntimeError("killed client still completing writes")
+                        # The length lower bound is only durable after a successful
+                        # checkpoint. Keep writing while the controller sends SIGKILL.
+                        os.fsync(stream.fileno())
+                        marker(a, hold=False)
+                    else:
+                        marker(a)
+                    hit = True
                 time.sleep(a.get("delay_ms", 0)/1000)
             if a.get("phase") == "before_fsync":
                 hit = True
@@ -229,10 +236,13 @@ def workload(op, a, v):
         if base.exists():
             shutil.rmtree(base)
         return {}
+    if op == "prepare_stat_probe":
+        location(base, a["relative_path"]).mkdir(parents=True, exist_ok=False)
+        return {}
     if op in ("metadata_probe", "metadata_retry"):
         path = base / "recovery-probe"
         if a.get("operation") == "stat":
-            base.stat()
+            location(base, a["relative_path"]).stat()
         elif op == "metadata_retry" and path.exists():
             same(path, b"proof")
         else:
@@ -255,7 +265,7 @@ def workload(op, a, v):
         require(not path.exists(), "failed file is visible")
     elif op == "verify_interrupted_write":
         n = path.stat().st_size
-        require(a["min_size"] <= n <= a["max_size"], "wrong interrupted length")
+        require(a["min_size"] <= n <= a["max_size"], f"interrupted size={n}, expected {a['min_size']}..{a['max_size']}")
         with path.open("rb") as src:
             for i in range((n + 1048575)//1048576):
                 data = src.read(1048576)
@@ -290,7 +300,10 @@ def multi(op, a, folder, path):
             produce()
         barrier(tag)
         if not leader:
-            check()
+            try:
+                check()
+            except RuntimeError as exc:
+                raise RuntimeError(f"{tag}: {exc}") from exc
         barrier(tag + "done")
 
     def checkpoint():
@@ -313,27 +326,42 @@ def multi(op, a, folder, path):
     if op == "dfs_small_file_storm":
         checkpoint()
         rounds = 0
-        while rounds < a["rounds"] or unfinished():
-            for i in range(a["file_count"]):
-                f = folder / ("small-" + str(i))
-                data = payload((rounds, i), 4096)
-                publish(f, data)
-                same(f, data)
-                f.unlink()
-            rounds += 1
+        from concurrent.futures import ThreadPoolExecutor
+        def small_file(i):
+            f = folder / ("small-" + str(i))
+            data = payload((rounds, i), 4096)
+            publish(f, data)
+            same(f, data)
+            f.unlink()
+        # Keep rounds ordered and each file's publish/read/unlink sequence intact.
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            while rounds < a["rounds"] or unfinished():
+                list(pool.map(small_file, range(a["file_count"])))
+                rounds += 1
     elif op == "s3_fsync_failure_visibility_before_close":
         path.parent.mkdir(parents=True, exist_ok=True)
         if leader:
-            with path.open("wb", buffering=0) as stream:
+            stream = path.open("wb", buffering=0)
+            failed_sync = False
+            try:
+                data = payload("failed", size(a["size"]))
+                require(stream.write(data) == len(data), "short write before fsync")
                 try:
-                    stream.write(payload("failed", size(a["size"])))
                     os.fsync(stream.fileno())
                 except OSError as exc:
                     require(exc.errno == errno.EIO, "unexpected fsync errno")
+                    failed_sync = True
                 else:
                     raise RuntimeError("fsync succeeded unexpectedly")
                 barrier("open")
                 barrier("checked")
+            finally:
+                try:
+                    stream.close()
+                except OSError as exc:
+                    # A failed flush leaves this handle sticky-broken (ADR-0003).
+                    if not failed_sync or exc.errno != errno.EIO:
+                        raise
         else:
             barrier("open")
             try:
@@ -376,10 +404,25 @@ def multi(op, a, folder, path):
         value = payload("base", n)
         sync("prime", lambda: publish(path, value), lambda: same(path, value))
         changed = payload("changed", n)
-        sync("rewrite", lambda: write(path, changed), lambda: same(path, changed))
+        def verify_rewrite():
+            actual = path.read_bytes()
+            require(actual == changed,
+                    f"stale_base={actual == value}, size={len(actual)}, expected={n}")
+        sync("rewrite", lambda: write(path, changed), verify_rewrite)
         length = size(a.get("truncate_size", n//2))
-        sync("truncate", lambda: os.truncate(path, length),
-             lambda: same(path, changed[:length]))
+        def verify_truncate():
+            expected = changed[:length]
+            seconds = a.get("truncate_convergence_seconds", 0)
+            end = min(deadline, time.monotonic() + seconds)
+            while True:
+                actual = path.read_bytes()
+                if actual == expected:
+                    return
+                # Only the previous intact version is eligible for convergence.
+                require(actual == changed and time.monotonic() < end,
+                        f"truncate mismatch: got {len(actual)}, expected {length} bytes")
+                time.sleep(.1)
+        sync("truncate", lambda: os.truncate(path, length), verify_truncate)
         if "xattr_name" in a:
             key, val = a["xattr_name"], a["xattr_value"].encode()
             def set_meta():
@@ -405,7 +448,7 @@ def multi(op, a, folder, path):
                 same(path, data)
                 barrier(tag + "read")
                 if i+1 == a.get("restart_after_phase"):
-                    marker(a)
+                    marker(dict(a, leader=role))
                     barrier(tag + "restart")
     elif op == "dfs_exclusive_create_mkdir_atomicity":
         for i in range(a["attempts_per_client"]):
@@ -438,16 +481,23 @@ def multi(op, a, folder, path):
             except FileNotFoundError:
                 pass
             barrier(str(i) + ".end")
-            winners = list(control.glob(f"{i}.won.*"))
-            require(len(winners) == 1 and not name.exists() and
-                    dest.exists() == winners[0].name.endswith(cohort[0]), "rename-unlink race")
+            # A cached directory listing is not evidence of the contenders' return codes.
+            winners = [actor for actor in cohort if (control / f"{i}.won.{actor}").exists()]
+            src_present, dst_present = name.exists(), dest.exists()
+            require(len(winners) == 1 and not src_present and dst_present == (winners == [cohort[0]]),
+                    f"rename-unlink round={i} winners={winners} src={src_present} dest={dst_present}")
+            if dst_present:
+                same(dest, b"x")
     elif op.endswith("large_dir_readdir_stat"):
         directory = folder / "large"
         expected = {str(i) for i in range(a["file_count"])}
         if leader:
             directory.mkdir()
-            for name in expected:
-                write(directory / name, b"x")
+            from concurrent.futures import ThreadPoolExecutor
+            def create_file(name):
+                write(directory / name, b"x", "xb")
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                list(pool.map(create_file, expected))
         barrier("ready")
         checkpoint()
         started = time.monotonic()
@@ -464,8 +514,7 @@ def multi(op, a, folder, path):
             with ThreadPoolExecutor(max_workers=8) as pool:
                 list(pool.map(prepare, range(a["iterations"])))
         checkpoint()
-        i = 0
-        while i < a["iterations"] or unfinished():
+        def one_iteration(i):
             src = folder / str(i)
             if unlink:
                 if i >= a["iterations"]:
@@ -473,12 +522,31 @@ def multi(op, a, folder, path):
                 src.unlink()
             else:
                 dest = src.with_suffix(".renamed")
-                write(src, b"new", "xb")
-                src.rename(dest)
-                same(dest, b"new")
+                phase = "exclusive create / write / fsync"
+                try:
+                    write(src, b"new", "xb")
+                    phase = "rename"
+                    src.rename(dest)
+                    phase = "read renamed file"
+                    same(dest, b"new")
+                except OSError as exc:
+                    raise RuntimeError(f"iteration {i} during {phase}: {exc}") from exc
             require(not src.exists(), "unexpected source")
             time.sleep(.01)
-            i += 1
+        i = 0
+        if unlink:
+            while i < a["iterations"] or unfinished():
+                one_iteration(i)
+                i += 1
+        else:
+            from concurrent.futures import ThreadPoolExecutor
+            # Never retry mutations. Only independent names run concurrently.
+            workers = 16
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                while i < a["iterations"] or unfinished():
+                    end = min(i + workers, a["iterations"]) if i < a["iterations"] else i + 1
+                    list(pool.map(one_iteration, range(i, end)))
+                    i = end
     elif op.endswith("negative_dentry_rename_publish"):
         require(not path.exists(), "expected negative dentry")
         barrier("negative")
@@ -501,7 +569,11 @@ def multi(op, a, folder, path):
             index = 0
             while index < a["iterations"] or unfinished():
                 index += 1
-                publish(path, values[index % 2])
+                try:
+                    publish(path, values[index % 2])
+                except OSError as exc:
+                    raise RuntimeError(f"publish iteration={index}, errno={exc.errno}, "
+                                       f"path={Path(exc.filename).name if exc.filename else 'fd'}") from exc
             publish(path, values[1])
             (control / "complete").touch()
         else:

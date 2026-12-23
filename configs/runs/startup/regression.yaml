@@ -1,0 +1,12 @@
+version: 4
+name: startup-regression
+description: 受管组件 CLI 启动专项
+baseline: none
+selections:
+  - config: ../../suites/management/client-startup.yaml
+    profiles: [single.startup.dingo-conf, single.startup.dingo-args]
+  - config: ../../suites/cache/node-startup.yaml
+    profiles: [members-startup-dingo-conf, members-startup-dingo-args]
+  - config: ../../suites/cache/startup-compatibility.yaml
+    profiles: [single.startup.client-conf-cache-conf, single.startup.client-args-cache-conf, single.startup.client-conf-cache-args, single.startup.client-args-cache-args]
+run: {timeout: 60m, seed: 1, jobs: 1, group_jobs: 1}

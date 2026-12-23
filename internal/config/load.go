@@ -61,6 +61,7 @@ type lifecycleDocument struct {
 }
 
 type environmentClientSettingsDocument struct {
+	Startup      configfile.Startup     `yaml:"startup,omitempty" json:"startup,omitzero"`
 	Paths        configfile.Paths       `json:",omitzero" yaml:"paths,omitempty"`
 	Overrides    configfile.Overrides   `yaml:"base_config_overrides"`
 	Binary       string                 `yaml:"binary"`
@@ -90,6 +91,7 @@ type environmentClientsDocument struct {
 }
 
 type environmentDocument struct {
+	ClientStartup         configfile.Startup        `yaml:"-"`
 	Retention             *configfile.Retention     `yaml:"retention,omitempty"`
 	QueryEndpoint         executor.RemoteEndpoint   `json:"-" yaml:"-"`
 	Workers               map[string]workerDocument `yaml:"workers"`
@@ -158,14 +160,15 @@ type clientDocument struct {
 	Subdir            string `yaml:"subdir"`
 }
 type groupDocument struct {
-	Resources            resourceDocument `yaml:"resources"`
-	CacheMetricsServers  []string         `yaml:"cache_metrics_servers"`
-	Mode                 string           `yaml:"mode"`
-	Name                 string           `yaml:"-"`
-	ClientBinary         *string          `yaml:"client_binary"`
-	ConsistencyWindow    string           `yaml:"consistency_window"`
-	ConsistencyContract  string           `yaml:"consistency_contract"`
-	TestSubdir           string           `yaml:"test_subdir"`
+	Startup              configfile.StartupSelection `yaml:"startup,omitempty"`
+	Resources            resourceDocument            `yaml:"resources"`
+	CacheMetricsServers  []string                    `yaml:"cache_metrics_servers"`
+	Mode                 string                      `yaml:"mode"`
+	Name                 string                      `yaml:"-"`
+	ClientBinary         *string                     `yaml:"client_binary"`
+	ConsistencyWindow    string                      `yaml:"consistency_window"`
+	ConsistencyContract  string                      `yaml:"consistency_contract"`
+	TestSubdir           string                      `yaml:"test_subdir"`
 	CrossHostPermissions *struct {
 		DirectoryMode string `yaml:"directory_mode"`
 		FileMode      string `yaml:"file_mode"`
@@ -627,6 +630,38 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 		if err != nil {
 			return out, fmt.Errorf("group %s: %w", name, err)
 		}
+		if g.Startup.Client != (configfile.Startup{}) && (e.Mode != "managed" || len(g.Clients) == 0) {
+			return out, fmt.Errorf("client startup requires managed clients")
+		}
+		isolated := false
+		for key, res := range group.CacheResources {
+			if res.Request.Mode != "isolated" {
+				continue
+			}
+			isolated = true
+			for role := range g.Startup.Members {
+				if !slices.Contains(res.Request.Members, role) {
+					return out, fmt.Errorf("startup override for unknown member %q", role)
+				}
+			}
+			res.Pool.Nodes = slices.Clone(res.Pool.Nodes)
+			for j := range res.Pool.Nodes {
+				n := &res.Pool.Nodes[j]
+				n.Startup, err = e.resolveStartup(n.HostName, res.Pool.DingoBinary, n.Startup, g.Startup.Cache)
+				if err == nil && j < len(res.Request.Members) {
+					if override, exists := g.Startup.Members[res.Request.Members[j]]; exists {
+						n.Startup, err = e.resolveStartup(n.HostName, res.Pool.DingoBinary, n.Startup, override)
+					}
+				}
+				if err != nil {
+					return out, err
+				}
+			}
+			group.CacheResources[key] = res
+		}
+		if !isolated && (g.Startup.Cache != (configfile.Startup{}) || len(g.Startup.Members) > 0) {
+			return out, fmt.Errorf("remote_cache startup requires isolated pool")
+		}
 		for _, address := range g.CacheMetricsServers {
 			host, port, splitErr := net.SplitHostPort(address)
 			number, portErr := strconv.Atoi(port)
@@ -639,6 +674,13 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 		usedMounts := map[string]bool{}
 		for _, role := range roles {
 			c := g.Clients[role]
+			var clientStartup configfile.Startup
+			if e.Mode == "managed" {
+				clientStartup, err = e.resolveStartup(c.HostName, "", e.ClientStartup, g.Startup.Client)
+				if err != nil {
+					return out, err
+				}
+			}
 			if c.ID != "" && usedClients[c.ID] {
 				return out, fmt.Errorf("client identity %q declared more than once", c.ID)
 			}
@@ -738,7 +780,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 			if len(portRange) > 0 && e.common {
 				reserved = reservedInventoryPorts(e, c.HostName)
 			}
-			group.Clients = append(group.Clients, environment.ClientSpec{Paths: c.Paths, Overrides: c.Overrides, ReservedPorts: reserved, PortRange: portRange, BaseConfig: c.BaseConfig, ConfigFile: c.ConfigFile, ID: c.ID, HostName: c.HostName, ClientBinary: c.ClientBinary, WorkRoot: c.WorkRoot, Role: role, ComponentID: c.ComponentID, Profile: c.Profile, Mount: c.Mount, Host: c.Host, RemoteHelper: remoteHelper, SSHPort: port, SSHConnectTimeout: connectTimeout, SSHPasswordFile: c.SSHPasswordFile, SSHPassword: c.SSHPassword, DummyServerPort: dummyPort, CacheMetricsPort: c.CacheMetricsPort, SubdirSourceRole: c.SubdirSourceRole, Subdir: c.Subdir})
+			group.Clients = append(group.Clients, environment.ClientSpec{Startup: clientStartup, Paths: c.Paths, Overrides: c.Overrides, ReservedPorts: reserved, PortRange: portRange, BaseConfig: c.BaseConfig, ConfigFile: c.ConfigFile, ID: c.ID, HostName: c.HostName, ClientBinary: c.ClientBinary, WorkRoot: c.WorkRoot, Role: role, ComponentID: c.ComponentID, Profile: c.Profile, Mount: c.Mount, Host: c.Host, RemoteHelper: remoteHelper, SSHPort: port, SSHConnectTimeout: connectTimeout, SSHPasswordFile: c.SSHPasswordFile, SSHPassword: c.SSHPassword, DummyServerPort: dummyPort, CacheMetricsPort: c.CacheMetricsPort, SubdirSourceRole: c.SubdirSourceRole, Subdir: c.Subdir})
 		}
 		if _, err := group.SubdirTopology(); err != nil {
 			return out, fmt.Errorf("group %s: %w", name, err)

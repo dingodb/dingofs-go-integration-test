@@ -113,7 +113,7 @@ func TestEmbeddedCatalogHasStableCaseIDs(t *testing.T) {
 		"cache.local_stage_remote_fill_true_cto_read", "cache.local_stage_remote_fill_true_writeback_read", "cache.no_cache_read", "cache.remote_read",
 		"cache.member_outage_overwrite_visibility", "cache.member_outage_read", "cache.remote_read_fill_false", "cache.remote_writeback_read", "cache_node.member_delete", "cache_node.member_leave",
 		"cache_node.member_list", "cache_node.member_unlock", "cache_node.member_weight", "cache_node.sigkill_restart",
-		"cache_node.sigterm_restart", "cache_node.start_conf", "data.append_visibility", "data.chunk_boundary_partial_overwrite", "data.chunk_cache_matrix",
+		"cache_node.sigterm_restart", "cache_node.start_args", "cache_node.start_conf", "cache_node.start_mixed", "data.append_visibility", "data.chunk_boundary_partial_overwrite", "data.chunk_cache_matrix",
 		"cache_node.multi_cache_dirs_initialization", "cache_node.multi_dir_size_ratio_initialization", "cache_node.multi_dir_independent_status", "cache_node.capacity_ratio_configuration",
 		"cache_node.free_space_threshold_10pct", "cache_node.free_space_threshold_5pct",
 		"data.close_only_crash_diagnostic", "data.close_to_open_append_visibility", "data.close_to_open_chunk_visibility", "data.close_to_open_extend_visibility",

@@ -22,16 +22,17 @@ import (
 )
 
 type PlanItem struct {
-	Isolation                      Isolation                 `json:"isolation"`
-	ScenarioID                     string                    `json:"scenario_id,omitempty"`
-	Observation                    bool                      `json:"observation,omitempty"`
-	RequiresIsolation              bool                      `json:"-"`
-	SelectionSources               []environment.GroupSource `json:"selection_sources,omitempty"`
-	ClientProfiles                 map[string]string         `json:"client_profiles,omitempty"`
-	CaseConcurrency                *casePolicy               `json:"case_concurrency,omitempty"`
-	Suite                          string                    `json:"suite,omitempty"`
-	EnvironmentProfile             string                    `json:"environment_profile,omitempty"`
-	SlotID                         string                    `json:",omitempty"`
+	Startup                        configfile.StartupSelection `json:"startup,omitzero"`
+	Isolation                      Isolation                   `json:"isolation"`
+	ScenarioID                     string                      `json:"scenario_id,omitempty"`
+	Observation                    bool                        `json:"observation,omitempty"`
+	RequiresIsolation              bool                        `json:"-"`
+	SelectionSources               []environment.GroupSource   `json:"selection_sources,omitempty"`
+	ClientProfiles                 map[string]string           `json:"client_profiles,omitempty"`
+	CaseConcurrency                *casePolicy                 `json:"case_concurrency,omitempty"`
+	Suite                          string                      `json:"suite,omitempty"`
+	EnvironmentProfile             string                      `json:"environment_profile,omitempty"`
+	SlotID                         string                      `json:",omitempty"`
 	GroupID, CaseID, Applicability string
 	Missing                        []string
 	Name                           string                 `json:",omitempty"`
@@ -627,6 +628,22 @@ func setupPlanItem(cfg environment.Config, g environment.GroupSpec, id, status s
 		ScenarioID: scenarioID(cfg, g, id), Observation: cases.CrashDiagnosticBoundary(id) != "",
 		SelectionSources: sources, Suite: source.Suite, EnvironmentProfile: source.EnvironmentProfile,
 		SlotID: g.SlotID, GroupID: g.ID, CaseID: id, Applicability: status,
+	}
+	if len(g.Clients) > 0 && g.Mode == "managed" {
+		item.Startup.Client = g.Clients[0].Startup
+	}
+	for _, res := range g.CacheResources {
+		if len(res.Pool.Nodes) > 0 {
+			item.Startup.Cache = res.Pool.Nodes[0].Startup
+			for i, name := range res.Request.Members {
+				if i < len(res.Pool.Nodes) && res.Pool.Nodes[i].Startup != item.Startup.Cache {
+					if item.Startup.Members == nil {
+						item.Startup.Members = map[string]configfile.Startup{}
+					}
+					item.Startup.Members[name] = res.Pool.Nodes[i].Startup
+				}
+			}
+		}
 	}
 	if source.EnvironmentProfile != "" {
 		item.ClientProfiles = make(map[string]string, len(g.Clients))

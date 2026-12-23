@@ -115,6 +115,42 @@ def flags(base, overrides, output):
                               for k, v in rows.items()))
 
 
+def component_pid(proc, binary, forwarded):
+    # Only the owned foreground CLI and its verified direct child are eligible.
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and proc.poll() is None:
+        for path in Path(f"/proc/{proc.pid}/task").glob("*/children"):
+            try:
+                for child in path.read_text().split():
+                    pid = int(child)
+                    base = Path("/proc") / child
+                    if os.getpgid(pid) != proc.pid or not (base / "exe").samefile(binary):
+                        continue
+                    actual = (base / "cmdline").read_bytes().split(b"\0")[1:-1]
+                    if actual == [os.fsencode(a) for a in forwarded]:
+                        return pid
+            except (FileNotFoundError, ProcessLookupError):
+                continue
+        time.sleep(.02)
+    if proc.poll() is None:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait(timeout=5)
+    raise RuntimeError("cannot verify dingo child process")
+
+
+def verify_mds_failure(code, message, endpoint):
+    # FUSE may exit normally after its init callback rejects the only MDS.
+    # Accept this only with evidence from this attempt and this exact endpoint.
+    message = message.lower()
+    no_mds = (endpoint and "check mds addr fail, addr(" + endpoint + ")" in message
+              and "rpc init fail" in message and "no alive mds addr" in message)
+    connection = re.search(
+        r"(mds|rpc|connect).*(timeout|timed out|refused|unreachable|failed|no alive mds addr)",
+        message)
+    require((code > 0 and connection) or (code == 0 and no_mds),
+            f"missing MDS connection failure evidence (exit={code}, init={bool(no_mds)})")
+
+
 def start(kind, args, restart=False, negative=False):
     client = kind == "client"
     if restart:
@@ -177,15 +213,24 @@ def start(kind, args, restart=False, negative=False):
             flags("/home/rocky/pkg/v52/dingo-cache.conf", opts, conf)
     require(not client or not mounted(), "existing mount")
     with socket.socket() as probe:
+        if restart:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("", port))
     output = root / ("negative.out" if negative else kind + ".out")
+    options = ["--conf", str(conf), "--daemonize=false"]
+    cli = req.get("launcher") == "dingo"
+    command = [binary] + options + tail
+    if cli:
+        command = ([req["dingo"], "fs", "mount"] + tail + options if client else
+                   [req["dingo"], "cache", "start"] + options + tail)
     with open(output, "wb" if negative else "ab") as log:
-        proc = subprocess.Popen([binary, "--conf", str(conf), "--daemonize=false"] + tail,
+        proc = subprocess.Popen(command,
                                 cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                 start_new_session=True)
-    ticks = identity(proc.pid)
+    pid = component_pid(proc, binary, command[3:]) if cli else proc.pid
+    ticks = identity(pid)
     require(ticks, "service failed at startup")
-    info = dict(pid=proc.pid, start_ticks=ticks, attrs=attrs, binary=binary, tail=tail, port=port)
+    info = dict(pid=pid, launcher_pid=proc.pid, start_ticks=ticks, attrs=attrs, binary=binary, tail=tail, port=port)
     save("negative" if negative else kind, info)
     def ready():
         if proc.poll() is not None:
@@ -200,17 +245,23 @@ def start(kind, args, restart=False, negative=False):
         info["mount_id"] = mounted()
         save("negative" if negative else kind, info)
     if negative:
-        if proc.poll() is None or mounted():
-            raise RuntimeError("unexpected mount success")
-        message = output.read_text(errors="replace").lower()
-        require(proc.returncode > 0 and re.search(
-            r"(mds|rpc|connect).*(timeout|timed out|refused|unreachable|failed)", message),
-            "missing MDS connection failure evidence")
+        # A FUSE mount can appear before MDS initialization has completed.
+        if proc.poll() is None:
+            try:
+                proc.wait(timeout=args.get("mount_ready_timeout", 30))
+            except subprocess.TimeoutExpired:
+                stop("negative")
+                raise RuntimeError("negative mount still running at deadline")
+        if mounted():
+            stop("negative")
+            raise RuntimeError("negative mount left a live mount")
+        verify_mds_failure(proc.returncode, output.read_text(errors="replace"),
+                           args.get("mds_addr"))
         return {}
     if client:
         check_mount()
         base.mkdir(exist_ok=True)
-    target = dict(attrs, pid=proc.pid, start_ticks=ticks, config_path=str(conf),
+    target = dict(attrs, pid=pid, start_ticks=ticks, config_path=str(conf),
                   host=node["Host"], run_root=str(root))
     return dict(target=target, path_root=str(root), path=attrs.get("cache_dir", ""))
 
@@ -354,6 +405,22 @@ def isolated_cleanup():
     wait(lambda: lookup() is None, 60)
 
 
+def isolated_offline(rows, saved):
+    # A graceful leave drops group_name before heartbeat expiry. Track only the
+    # original member and endpoint until MDS explicitly marks it offline.
+    require(saved["attrs"]["memberid"] == member and saved["attrs"]["group_name"] == group,
+            "wrong isolated cache identity")
+    require(not any(m.get("group_name") == group and m["member_id"] != member for m in rows),
+            "foreign cache member")
+    hits = [m for m in rows if m["member_id"] == member]
+    if not hits:
+        return False
+    item = hits[0]
+    require(len(hits) == 1 and item["ip"] == node["Host"] and item["port"] == saved["port"]
+            and item.get("group_name", "") in ("", group), "cache identity mismatch")
+    return not running(saved) and item.get("state") == 3
+
+
 def cache_step(op, a, v):
     isolated = (root / "cache").exists()
     name = group if isolated else req["cache_group"]
@@ -374,6 +441,9 @@ def cache_step(op, a, v):
     elif op in ("wait_cache_members_online", "verify_cache_member", "start_cache",
                 "restore_cache_cluster"):
         def ready():
+            if (isolated and op == "verify_cache_member" and a.get("member_id") == member
+                    and a.get("group_name") == group and v == {"online_count": 0, "total_count": 1}):
+                return isolated_offline(members(None), load("cache"))
             rows = members(name)
             ids = [member] if isolated else [n["Member"] for n in nodes]
             if any(m["member_id"] not in ids and m.get("state", 0) == 1 for m in rows):
@@ -432,6 +502,28 @@ def verify_connections(a):
     wait(connected, a.get("timeout", 15))
 
 
+def prepare_cache_restore(execution):
+    # Only the temporary cache can recreate its working directory while hidden.
+    # Keep regenerated files separate. The chaos tool alone restores the backup.
+    saved = load("cache")
+    data = root / "cache-data"
+    require(str(uuid.UUID(execution)) == execution and saved["attrs"]["memberid"] == member
+            and saved["attrs"]["group_name"] == group and saved["attrs"]["cache_dir"] == str(data)
+            and running(saved), "isolated cache ownership changed")
+    tag = hashlib.sha256(execution.encode()).hexdigest()[:12]
+    backup = root / ("cache-data.dingofs-chaos-" + tag)
+    pending = root / ("cache-regenerated-" + tag)
+    require(backup.is_dir() and not backup.is_symlink() and backup.stat().st_uid == os.getuid(),
+            "missing owned cache backup")
+    if os.path.lexists(data):
+        require(data.is_dir() and not data.is_symlink() and data.stat().st_uid == os.getuid()
+                and not os.path.lexists(pending) and not os.path.ismount(data)
+                and all(p.name == member and p.is_dir() and not p.is_symlink()
+                        for p in data.iterdir()), "unexpected regenerated cache contents")
+        data.rename(pending)
+    return {"inode": str(backup.stat().st_ino)}
+
+
 def cleanup():
     if (root / "negative").exists() and running(load("negative")):
         stop("negative")
@@ -449,7 +541,13 @@ def cleanup():
 
 
 def dispatch(op, a, v):
-    if op == "cleanup":
+    if op == "prepare_cache_restore":
+        return prepare_cache_restore(a["execution"])
+    elif op == "verify_cache_restore":
+        path = root / "cache-data"
+        require(path.is_dir() and not path.is_symlink() and str(path.stat().st_ino) == a["inode"]
+                and running(load("cache")), "original cache directory or process changed")
+    elif op == "cleanup":
         cleanup()
     elif op == "set_isolated_client_mounts":
         require(role in a["mount_paths"] or a["mount_paths"], "missing isolated mount")
@@ -507,6 +605,15 @@ def dispatch(op, a, v):
                     and all(str(i) in states and states[str(i)] != "UP"
                             for i in a.get("down_indexes", [])))
         wait(disk_ok, a.get("timeout", 120))
+        if req["id"] == "TC-FAULT-CLIENT-CACHE-002":
+            # Stage returns before the background PUT. Do not destroy the only
+            # copy of pending data when staging disks are replaced on remount.
+            def drained():
+                text = metrics(node["Host"], node["ClientPort"], "*stage_blocks*")
+                counts = re.findall(r"disk_cache_(\d+)_stage_blocks\s*:\s*(\d+)", text)
+                return (set(i for i, _ in counts) == set(map(str, range(a["expected_count"])))
+                        and all(int(n) == 0 for _, n in counts))
+            wait(drained, a.get("timeout", 120))
     elif op in ("wait_cache_members_online", "verify_cache_member", "start_cache",
                 "restore_cache_cluster", "capture_cache_usage", "verify_cache_usage_delta",
                 "verify_cache_weight_ratio", "verify_cache_eviction", "stop_isolated_cache",
@@ -528,6 +635,9 @@ def entry(raw):
     try:
         os.umask(0o077)
         req = json.loads(raw)
+        def deadline_expired(*_):
+            raise TimeoutError("remote operation exceeded watchdog deadline")
+        signal.signal(signal.SIGALRM, deadline_expired)
         signal.alarm(int((req["params"] or {}).get("timeout", 600)) + 35)
         role = req["role"]
         token = req["run"]

@@ -59,7 +59,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#edf1f6;
 <details class="build"><summary>组件版本与运行环境 · {{len .Result.Versions}} 条记录</summary><div class="body">
 <p>Runner SHA256　<code>{{.RunnerSHA256}}</code></p>
 {{with .Result.Versions}}<table><tr><th>组件</th><th>角色或实例</th><th>版本</th><th>来源</th></tr>{{range .}}<tr><td>{{.Component}}</td><td>{{.Target}}</td><td>{{.Version}}</td><td>{{.Source}}</td></tr>{{end}}</table>{{else}}<p>未采集到组件版本。请核对启动证据、准备记录或 CI 声明。</p>{{end}}
-{{with .ClientConfigs}}<table><tr><th>批次</th><th>主机与角色</th><th>配置证据</th></tr>{{range .}}<tr><td>{{.GroupID}}</td><td>{{.Host}} {{.Role}}</td><td>{{.Status}} {{.Reason}}{{with .Snapshot}}<br>{{.Path}}<br>SHA256 {{.SHA256}}{{end}}</td></tr>{{end}}</table>{{end}}
+{{with .ClientConfigs}}<table><tr><th>批次</th><th>主机与角色</th><th>配置证据</th></tr>{{range .}}<tr><td>{{.GroupID}}</td><td>{{.Host}} {{.Role}}</td><td>{{.Status}} {{.Reason}}{{with .Launch}}{{with .Startup.Launcher}} · {{.}}{{end}} {{.Startup.Mode}} {{.LauncherVersion}}{{end}}{{with .Snapshot}}<br>{{.Path}}<br>SHA256 {{.SHA256}}{{end}}</td></tr>{{end}}</table>{{end}}
 </div></details>
 {{with .MountPair}}<p>配置 · {{.Summary}}</p>{{end}}
 {{with .AttachedMounts}}<details><summary>实测挂载身份 · {{len .}} 条</summary><div class="body">{{range .}}<p><code>{{.GroupID}} / {{.Role}}</code>　{{.Host}} {{.Mount}}　{{.Identity.FSType}}　{{.Identity.Source}}　根目录 {{.Identity.Root}}</p>{{end}}</div></details>{{end}}
@@ -97,7 +97,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#edf1f6;
 {{range $role,$host:=.Batch.ClientHosts}}<p><code>{{$role}}</code>　{{$host}}</p>{{end}}
 {{if .Clients}}<h3>客户端运行环境</h3>
 {{if .SessionOnly}}<p>会话记录，缺少完整的用例或实例时间。</p>{{end}}
-{{range .Clients}}<details class="trace"><summary>{{.Role}} · {{.Host}} {{if .Generation}}· 第 {{.Generation}} 次启动{{end}} {{if .PID}}· PID {{.PID}}{{end}} {{if .ReusedCache}}· 复用缓存{{end}}</summary>
+{{range .Clients}}<details class="trace"><summary>{{.Role}} · {{.Host}} {{with .Startup}}· {{.}} {{end}}{{if .Generation}}· 第 {{.Generation}} 次启动{{end}} {{if .PID}}· PID {{.PID}}{{end}} {{if .ReusedCache}}· 复用缓存{{end}}</summary>
 <div class="body"><p>Profile {{.Profile}}　端口 {{.Port}}　{{.Reason}}</p>
 {{if .Config}}<p>启动配置 <code>{{.Config}}</code></p><p>SHA-256 <code>{{.SHA256}}</code></p>{{end}}
 <p>挂载 <code>{{.Mount}}</code></p><p>缓存 <code>{{.Cache}}</code></p><p>日志 <code>{{.Log}}</code></p>

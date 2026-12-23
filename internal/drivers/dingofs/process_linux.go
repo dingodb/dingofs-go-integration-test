@@ -318,6 +318,11 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 	if err != nil {
 		return environment.Resource{}, err
 	}
+	version, launchErr := executor.CheckLauncher(ctx, c.Startup, g.ClientBinary, true)
+	if launchErr != nil {
+		log.Close()
+		return environment.Resource{}, launchErr
+	}
 	cmd := exec.Command(rendered.Binary, rendered.Args...)
 	cmd.Stdout = log
 	cmd.Stderr = log
@@ -331,14 +336,23 @@ func (d *Driver) Start(ctx context.Context, g environment.GroupSpec, c environme
 		return environment.Resource{}, err
 	}
 	log.Close()
-	id, identityErr := processIdentity(cmd.Process.Pid)
-	r := environment.Resource{BinaryVersion: rendered.Version, CacheGroup: rendered.Flags["cache_group"], ConfigFile: finalConfig, BaseConfig: rendered.BaseConfig, ConfigOverrides: rendered.Overrides, Kind: "client", ID: g.SessionID + "-" + c.Role, Role: c.Role, Path: paths.Mount, CacheDir: paths.CacheDir, PID: cmd.Process.Pid, StartToken: id.StartToken, Executable: id.Executable, Owned: true, Subdir: c.Subdir, SubdirInode: subdirInode}
-	if identityErr == nil && c.RuntimeSHA256 != "" {
-		proof, err := executor.ConfirmLaunch(r.PID, r.StartToken, rendered.Binary, c.RuntimeSHA256, rendered.Args)
-		proof.Commands = evidence.Commands
+	pid, err := executor.ComponentPID(ctx, cmd, g.ClientBinary, c.Startup)
+	if err != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		cmd.Wait()
+		return environment.Resource{}, err
+	}
+	id, identityErr := processIdentity(pid)
+	r := environment.Resource{BinaryVersion: rendered.Version, CacheGroup: rendered.Flags["cache_group"], ConfigFile: finalConfig, BaseConfig: rendered.BaseConfig, ConfigOverrides: rendered.Overrides, Kind: "client", ID: g.SessionID + "-" + c.Role, Role: c.Role, Path: paths.Mount, CacheDir: paths.CacheDir, PID: pid, StartToken: id.StartToken, Executable: id.Executable, Owned: true, Subdir: c.Subdir, SubdirInode: subdirInode}
+	if identityErr == nil && (c.Startup != (configfile.Startup{}) || c.RuntimeSHA256 != "") {
+		proof, e := executor.StartupProof(cmd, c.Startup, pid, r.StartToken, g.ClientBinary, version, c.RuntimeSHA256)
 		proof.Console = logPath
+		proof.Commands = evidence.Commands
 		r.Launch = &proof
-		identityErr = err
+		identityErr = e
+	}
+	if c.Startup.Mode == "mixed" {
+		rendered.Flags["log_v"] = "2"
 	}
 	p := &process{mountRoot: c.Paths.MountRoot, cmd: cmd, done: make(chan struct{}), resource: r, group: g, rendered: rendered, logPath: logPath}
 	d.mu.Lock()
@@ -612,7 +626,7 @@ func (d *Driver) Stop(ctx context.Context, r environment.Resource) error {
 			}
 		}
 		if alive {
-			_ = p.cmd.Process.Signal(syscall.SIGTERM)
+			_ = syscall.Kill(r.PID, syscall.SIGTERM)
 			select {
 			case <-p.done:
 			case <-ctx.Done():

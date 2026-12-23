@@ -34,7 +34,7 @@
 
 ### 为什么不能直接按名称或模块生成
 
-[当前目录](../internal/testscope/catalog.json)的 236 个 Case 分属 15 个模块。仅 ID 含 rename 的就有 20 个，分布在 mount、namespace、attr、meta-cache、recovery、distributed-cache、quota-stat 七个模块。这是检索线索，不能直接当作 rename 的验收范围。改名可以是被验证的行为，也可以只是触发缓存或目录统计变化的步骤。
+[当前目录](../internal/testscope/catalog.json)的 238 个 Case 分属 15 个模块。仅 ID 含 rename 的就有 20 个，分布在 mount、namespace、attr、meta-cache、recovery、distributed-cache、quota-stat 七个模块。这是检索线索，不能直接当作 rename 的验收范围。改名可以是被验证的行为，也可以只是触发缓存或目录统计变化的步骤。
 
 同一模块内也存在不同证明力度。[远端按需读取](../internal/cases/definitions/cache/joint_remote_lazy_fill_read.yaml)和[节点冷热读](../internal/cases/definitions/cache/joint_remote_node_read.yaml)都有 single.isolated-remote.fill-on-read 路由。前者是日常样本，后者在 node-read 专项中。二者使用相同的挂载组合，只有后者检查冷读节点 miss 和 GET、复读节点 hit 且没有新增 GET。日常抽样无法代替节点改动的关键断言。
 

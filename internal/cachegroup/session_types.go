@@ -12,10 +12,11 @@ import (
 
 // Node is an explicitly reserved test slot, never a discovered service.
 type Node struct {
-	Paths                                                                           configfile.Paths `json:",omitzero" yaml:"-"`
-	RuntimeSHA256                                                                   string           `json:"runtime_sha256,omitempty"`
-	BinarySHA256                                                                    string           `json:"binary_sha256,omitempty"`
-	HostName                                                                        string           `json:"-" yaml:"-"` // Inventory alias used for offline display only.
+	Startup                                                                         configfile.Startup `yaml:"startup,omitempty" json:"startup,omitzero"`
+	Paths                                                                           configfile.Paths   `json:",omitzero" yaml:"-"`
+	RuntimeSHA256                                                                   string             `json:"runtime_sha256,omitempty"`
+	BinarySHA256                                                                    string             `json:"binary_sha256,omitempty"`
+	HostName                                                                        string             `json:"-" yaml:"-"` // Inventory alias used for offline display only.
 	ID, Host, RemoteHelper, Binary, BaseConfig, WorkRoot, ListenIP, SSHPasswordFile string
 	SSHPassword                                                                     string `json:"-"`
 	ListenPort, SSHPort                                                             int

@@ -188,6 +188,15 @@ func (f *flow) recover(ctx context.Context, alias string) error {
 	if a == nil {
 		return fmt.Errorf("unknown fault %q", alias)
 	}
+	action := &f.j.Actions[a.index]
+	var restore attributes
+	if action.Scene == "remote_cache_test_path_hide" && action.ExecutionID != "" {
+		var err error
+		restore, err = f.rpc(ctx, "fs1", "prepare_cache_restore", attributes{"execution": action.ExecutionID}, nil)
+		if err != nil {
+			return err
+		}
+	}
 	if a.stop != nil {
 		a.stop()
 		a.stop = nil
@@ -196,7 +205,14 @@ func (f *flow) recover(ctx context.Context, alias string) error {
 		return err
 	}
 	delete(f.active, alias)
-	return f.j.save()
+	if err := f.j.save(); err != nil {
+		return err
+	}
+	if restore != nil {
+		_, err := f.rpc(ctx, "fs1", "verify_cache_restore", restore, nil)
+		return err
+	}
+	return nil
 }
 func (f *flow) once(ctx context.Context, binding, variables string, steps, seconds int) error {
 	tool, err := f.toolFor(binding)
@@ -224,6 +240,17 @@ func (f *flow) once(ctx context.Context, binding, variables string, steps, secon
 	return errors.Join(err, check, f.j.save())
 }
 func (f *flow) cleanup(ctx context.Context) error {
+	// The killed client's saved configuration can point only to the lost alias.
+	// Restore connectivity before attempting a replacement mount on failure.
+	for i, a := range f.j.Actions {
+		if a.Scene == "mds_alias_249_loss" {
+			if x := f.active[a.Alias]; x != nil && x.index == i {
+				if err := f.recover(ctx, a.Alias); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	var failures []error
 	for i := len(f.j.Actions) - 1; i >= 0; i-- {
 		a := f.j.Actions[i]

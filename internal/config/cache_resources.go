@@ -17,7 +17,8 @@ import (
 )
 
 type cacheNodeDocument struct {
-	Paths             configfile.Paths `json:",omitzero" yaml:"paths,omitempty"`
+	Startup           configfile.Startup `yaml:"startup,omitempty" json:"startup,omitzero"`
+	Paths             configfile.Paths   `json:",omitzero" yaml:"paths,omitempty"`
 	portField         string
 	rootField         string               // Original v3 field for a generated work root.
 	HostName          string               `yaml:"-"`
@@ -182,7 +183,7 @@ func validateCachePools(nodes map[string]cacheNodeDocument, pools map[string]cac
 		} else if n.RemoteHelper != "" || n.SSHPort != nil || n.SSHConnectTimeout != "" || n.SSHPasswordFile != "" || n.SSHPassword != "" {
 			return nil, fmt.Errorf("cache node %s SSH settings require host", id)
 		}
-		parsed[id] = cachegroup.Node{Paths: n.Paths, ID: id, HostName: n.HostName, Host: n.Host, RemoteHelper: n.RemoteHelper, Binary: n.Binary, BaseConfig: n.BaseConfig, WorkRoot: n.WorkRoot, ListenIP: endpoint.ListenIP, ListenPort: endpoint.ListenPort, SSHPort: port, SSHConnectTimeout: timeout, SSHPasswordFile: n.SSHPasswordFile, SSHPassword: n.SSHPassword}
+		parsed[id] = cachegroup.Node{Startup: n.Startup, Paths: n.Paths, ID: id, HostName: n.HostName, Host: n.Host, RemoteHelper: n.RemoteHelper, Binary: n.Binary, BaseConfig: n.BaseConfig, WorkRoot: n.WorkRoot, ListenIP: endpoint.ListenIP, ListenPort: endpoint.ListenPort, SSHPort: port, SSHConnectTimeout: timeout, SSHPasswordFile: n.SSHPasswordFile, SSHPassword: n.SSHPassword}
 	}
 	// Endpoint and root overlap within an inventory cannot be safely assigned to
 	// two simultaneous members. Host aliases are resolved to physical IDs at run.
@@ -247,6 +248,17 @@ func validateCacheRequests(g groupDocument, d document, pools map[string]cachegr
 	out := map[string]cachegroup.Resource{}
 	isolated := false
 	for name, r := range g.Resources.Cache {
+		if r.Pool == "joint" {
+			_, regular := pools[jointPool]
+			_, compact := pools[remoteOnlyPool]
+			if regular && compact {
+				return nil, fmt.Errorf("ambiguous joint pool, specify pool name")
+			}
+			r.Pool = jointPool
+			if compact {
+				r.Pool = remoteOnlyPool
+			}
+		}
 		if !posix.SafeName(name) {
 			return nil, fmt.Errorf("invalid cache resource %q", name)
 		}
@@ -457,6 +469,15 @@ func validateCacheCase(c cases.Case, g environment.GroupSpec) error {
 				if !slices.Contains(r.Request.InitialOnline, role) {
 					return fmt.Errorf("joint case requires initially online cache role %s", role)
 				}
+			}
+		}
+		if strings.HasPrefix(c.ID, "cache_node.start_") && len(r.Pool.Nodes) > 0 {
+			mode := r.Pool.Nodes[0].Startup.Mode
+			if mode == "" {
+				mode = "conf"
+			}
+			if c.ID != "cache_node.start_"+mode {
+				return fmt.Errorf("%s incompatible with startup mode %s", c.ID, mode)
 			}
 		}
 		if pure && len(r.Request.InitialOnline) > 0 {

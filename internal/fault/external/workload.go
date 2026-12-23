@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"dingofs-test/internal/cachegroup"
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/drivers/dingofs"
 	env "dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
@@ -31,6 +32,10 @@ func (p Plan) group(run, dir string) env.GroupSpec {
 		Profiles:  map[string]env.ProfileSpec{"fault": profile},
 		Lifecycle: env.LifecycleSpec{HealthTimeout: time.Minute, UnmountTimeout: 10 * time.Second, StopTimeout: 30 * time.Second, CleanupTimeout: 2 * time.Minute},
 	}
+	var startup configfile.Startup
+	if e.Launcher == "dingo" {
+		startup = configfile.Startup{Launcher: "dingo", Mode: "conf", CLI: e.Dingo}
+	}
 	for _, n := range e.Nodes {
 		if n.Host != p.Writer && n.Host != p.Reader {
 			continue
@@ -40,7 +45,7 @@ func (p Plan) group(run, dir string) env.GroupSpec {
 		if len(g.MDS) == 0 {
 			g.MDS = []string{n.MDS}
 		}
-		g.Clients = append(g.Clients, env.ClientSpec{SSHIdentityFile: e.identity, SSHKnownHostsFile: e.knownHosts, Role: fmt.Sprintf("client%d", len(g.Clients)+1), Host: e.SSHUser + "@" + n.Host,
+		g.Clients = append(g.Clients, env.ClientSpec{Startup: startup, SSHIdentityFile: e.identity, SSHKnownHostsFile: e.knownHosts, Role: fmt.Sprintf("client%d", len(g.Clients)+1), Host: e.SSHUser + "@" + n.Host,
 			Profile: "fault", DummyServerPort: n.ClientPort, OverrideFlags: map[string]string{"fuse_enable_keep_cache": "false", "vfs_prefetch_blocks": "0"}})
 	}
 	if p.s3Integrity() {

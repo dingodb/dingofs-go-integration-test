@@ -26,7 +26,9 @@ var memberRecipes = map[string]memberRecipe{
 	"cache_node.multi_dir_size_ratio_initialization": {registration: withCacheMembers(cacheRegistration(nil, "cache.member.observe", "cache.member.control"), "member1"), actions: []string{"确认缓存组为空", "启动成员一并确认在线", "核验目录容量"}},
 	"cache_node.sigkill_restart":                     {registration: withMemberFault(withCacheMembers(cacheRegistration(nil, "cache.member.observe", "cache.member.control"), "member1"), "member1"), actions: []string{"确认缓存组为空", "启动成员一并确认在线", "强制停止成员一并核验锁", "等待成员一离线", "解锁成员一", "重新启动成员一并确认在线"}},
 	"cache_node.sigterm_restart":                     {registration: withMemberFault(withCacheMembers(cacheRegistration(nil, "cache.member.observe", "cache.member.control"), "member1"), "member1"), actions: []string{"确认缓存组为空", "启动成员一并确认在线", "平滑停止成员一并核验离组", "等待成员一离线", "解锁成员一", "重新启动成员一并确认在线"}},
+	"cache_node.start_args":                          {registration: withCacheMembers(cacheRegistration(nil, "cache.member.observe", "cache.member.control"), "member1"), actions: []string{"确认缓存组为空", "启动成员一并确认在线"}},
 	"cache_node.start_conf":                          {registration: withCacheMembers(cacheRegistration(nil, "cache.member.observe", "cache.member.control"), "member1"), actions: []string{"确认缓存组为空", "启动成员一并确认在线"}},
+	"cache_node.start_mixed":                         {registration: withCacheMembers(cacheRegistration(nil, "cache.member.observe", "cache.member.control"), "member1"), actions: []string{"确认缓存组为空", "启动成员一并确认在线"}},
 }
 var memberChecks = map[string][]string{
 	"确认缓存组为空":        {"initial-empty"},

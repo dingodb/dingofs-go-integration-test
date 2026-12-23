@@ -1,0 +1,12 @@
+# 异构成员注册与参数启动后的重启。信号用例需要 --allow-process-fault。
+version: 4
+name: startup-recovery
+description: 单组混合三种启动配置，验证参数启动成员的信号重启
+environment_profiles_file: ../../profiles/topologies/startup.yaml
+profile_scope: [members-startup-heterogeneous, members-startup-dingo-args]
+matrix:
+  - profiles: [members-startup-heterogeneous]
+    cases: [cache_node.member_list]
+  - profiles: [members-startup-dingo-args]
+    cases: [cache_node.sigterm_restart, cache_node.sigkill_restart]
+run: {timeout: 30m}

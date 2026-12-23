@@ -59,6 +59,7 @@ type node struct {
 	CachePort         int `yaml:"cache_port"`
 }
 type environment struct {
+	Launcher                                 string `yaml:"launcher,omitempty"`
 	identity, knownHosts                     string
 	ID, Contract, Cluster, Filesystem, Dingo string
 	Minio                                    struct {
@@ -89,6 +90,9 @@ func load(path string) (environment, error) {
 	dec.KnownFields(true)
 	if err = dec.Decode(&e); err != nil {
 		return e, err
+	}
+	if e.Launcher != "" && e.Launcher != "binary" && e.Launcher != "dingo" {
+		return e, fmt.Errorf("invalid external launcher")
 	}
 	if dec.Decode(new(any)) != io.EOF {
 		return e, fmt.Errorf("expected one fault environment")

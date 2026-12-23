@@ -1,0 +1,20 @@
+version: 2
+id: cache_node.start_mixed
+features: [cache-member]
+name: 配置文件和命令行混合参数启动缓存成员
+description: 在独立测试缓存组中验证配置文件和命令行混合参数启动缓存成员，不要求客户端挂载。各阶段检查成员身份及状态，框架随后执行会话清理。
+category: cache-node
+run_level: regression
+steps:
+  - id: initial-empty
+    operation: 确认缓存组为空
+    description: 确认测试组初始没有成员。
+    checks:
+      - expect: "启动前缓存组的成员数为 0。"
+        id: initial-empty
+  - id: initial-online
+    operation: 启动成员一并确认在线
+    description: 启动成员并确认注册在线。
+    checks:
+      - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
+        id: initial-online

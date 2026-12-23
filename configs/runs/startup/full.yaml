@@ -1,0 +1,9 @@
+version: 4
+name: startup-full
+description: 受管组件 CLI 启动专项
+baseline: none
+selections:
+  - config: ../../suites/management/client-startup.yaml
+  - config: ../../suites/cache/node-startup.yaml
+  - config: ../../suites/cache/startup-compatibility.yaml
+run: {timeout: 60m, seed: 1, jobs: 1, group_jobs: 1}

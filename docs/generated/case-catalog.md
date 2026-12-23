@@ -70,7 +70,9 @@
 | `cache_node.multi_dir_size_ratio_initialization` | 多目录容量初始化 | regression | 无客户端 | cache.member.observe, cache.member.control | cache-node, cache-disk, capacity | [YAML](../../internal/cases/definitions/cache_node/multi_dir_size_ratio_initialization.yaml) |
 | `cache_node.sigkill_restart` | 缓存成员异常退出后恢复 | regression | 无客户端 | cache.member.observe, cache.member.control | cache-node, isolated, lifecycle | [YAML](../../internal/cases/definitions/cache_node/sigkill_restart.yaml) |
 | `cache_node.sigterm_restart` | 缓存成员正常停止后恢复 | regression | 无客户端 | cache.member.observe, cache.member.control | cache-node, isolated, lifecycle | [YAML](../../internal/cases/definitions/cache_node/sigterm_restart.yaml) |
+| `cache_node.start_args` | 命令行参数启动缓存成员 | regression | 无客户端 | cache.member.observe, cache.member.control | cache-node, isolated, lifecycle | [YAML](../../internal/cases/definitions/cache_node/start_args.yaml) |
 | `cache_node.start_conf` | 配置文件启动缓存成员 | regression | 无客户端 | cache.member.observe, cache.member.control | cache-node, isolated, lifecycle | [YAML](../../internal/cases/definitions/cache_node/start_conf.yaml) |
+| `cache_node.start_mixed` | 配置文件和命令行混合参数启动缓存成员 | regression | 无客户端 | cache.member.observe, cache.member.control | cache-node, isolated, lifecycle | [YAML](../../internal/cases/definitions/cache_node/start_mixed.yaml) |
 
 ## Data consistency
 

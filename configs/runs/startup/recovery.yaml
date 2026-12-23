@@ -1,0 +1,8 @@
+# 只操作受管隔离组，需要 --allow-process-fault。
+version: 4
+name: startup-recovery
+description: 异构成员启动和重启
+baseline: none
+selections:
+  - config: ../../suites/cache/startup-recovery.yaml
+run: {timeout: 30m, seed: 1, jobs: 1, group_jobs: 1}

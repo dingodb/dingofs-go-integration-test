@@ -206,3 +206,29 @@ func TestScenarioOfflineAndUnstartedRun(t *testing.T) {
 		t.Fatal("scenario absent in JSON")
 	}
 }
+
+func TestScenarioSeparatesClientAndMemberStartup(t *testing.T) {
+	nodes := []cachegroup.Node{{Host: "server"}}
+	g := environment.GroupSpec{Mode: "managed", Clients: []environment.ClientSpec{{Role: "client1"}}, CacheResources: map[string]cachegroup.Resource{
+		"subject": {Request: cachegroup.Request{Mode: "isolated", Scope: "group", Members: []string{"member1"}}, Pool: cachegroup.Pool{Nodes: nodes}},
+	}}
+	id := func() string { return scenarioID(environment.Config{}, g, "cache.joint_remote_repeated_hit") }
+	legacy := id()
+	seen := map[string]bool{}
+	modes := []string{"conf", "args", "mixed"}
+	for _, client := range modes {
+		for _, member := range modes {
+			g.Clients[0].Startup.Launcher, g.Clients[0].Startup.Mode = "dingo", client
+			nodes[0].Startup.Launcher, nodes[0].Startup.Mode = "dingo", member
+			key := id()
+			if seen[key] || (key == legacy) != (client == "conf" && member == "conf") {
+				t.Fatalf("unexpected identity for client %s member %s: %s", client, member, key)
+			}
+			seen[key] = true
+		}
+	}
+	g.Clients[0].Startup.Launcher = "binary"
+	if seen[id()] {
+		t.Fatal("binary control merged with CLI startup")
+	}
+}

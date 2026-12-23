@@ -1,0 +1,14 @@
+version: 4
+name: startup-smoke
+description: 受管组件 CLI 启动专项
+baseline: none
+selections:
+  - config: ../../suites/management/client-startup.yaml
+    cases: [fs.smoke]
+    profiles: [single.startup.dingo-conf, single.startup.dingo-args]
+  - config: ../../suites/cache/node-startup.yaml
+    cases: [cache_node.start_conf, cache_node.start_args]
+  - config: ../../suites/cache/startup-compatibility.yaml
+    cases: [cache.joint_remote_repeated_hit]
+    profiles: [single.startup.client-conf-cache-conf, single.startup.client-args-cache-args]
+run: {timeout: 60m, seed: 1, jobs: 1, group_jobs: 1}

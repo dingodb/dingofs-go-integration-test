@@ -279,6 +279,8 @@ env16=configs/environments/16-tikv.yaml
 
 ## 客户端与隔离缓存配置
 
+在 `integration.dingo_binary` 设置统一的 CLI 绝对路径。执行节点可用 `hosts.<节点>.dingo_binary` 覆盖。初始化时自动查找控制机 PATH，远端路径需要按登录账户核对。`integration.client.startup` 和 `integration.remote_cache.isolated.startup` 只需指定启动器和参数模式。16、40 默认通过 dingo 前台启动。旧清单省略启动配置时按原有二进制路径执行。详见[启动兼容性专项](../../docs/dingo-cli-startup-compatibility.md)。
+
 [40 环境](40-dingofs.yaml) 引用 [client.conf](templates/client.conf) 和 [remote-cache.conf](templates/remote-cache.conf)。[16 环境](16-tikv.yaml) 沿用二进制默认值。两个环境都保留原工作目录。以下是 `environment.integration` 的局部示例，磁盘路径和容量仅供说明。
 
 ```yaml

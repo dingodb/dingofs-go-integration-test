@@ -282,6 +282,8 @@
         "cache_node.member_weight",
         "cache_node.sigkill_restart",
         "cache_node.sigterm_restart",
+        "cache_node.start_args",
+        "cache_node.start_mixed",
         "cache_node.start_conf"
       ]
     },
@@ -3196,6 +3198,18 @@
       "profile": "dirstat-control",
       "source": "configs/suites/management/dirstat.yaml#accounting",
       "reason": "--allow-filesystem-control"
+    },
+    {
+      "case": "cache_node.start_args",
+      "profile": "members-startup-dingo-args",
+      "source": "configs/suites/cache/node-startup.yaml#node-startup",
+      "reason": "--allow-process-fault"
+    },
+    {
+      "case": "cache_node.start_mixed",
+      "profile": "members-startup-dingo-mixed",
+      "source": "configs/suites/cache/node-startup.yaml#node-startup",
+      "reason": "--allow-process-fault"
     },
     {
       "case": "cache_node.start_conf",

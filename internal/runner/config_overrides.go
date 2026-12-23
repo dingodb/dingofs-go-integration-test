@@ -4,6 +4,7 @@ import (
 	"dingofs-test/internal/environment"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 )
 
@@ -42,6 +43,13 @@ func resolveOverrides(cfg *environment.Config) error {
 			g := &groups[i]
 			for j := range g.Clients {
 				c := &g.Clients[j]
+				if c.Startup.Mode == "args" {
+					for _, v := range c.Overrides {
+						if v.FromEnv != "" {
+							return fmt.Errorf("client args rejects from_env")
+						}
+					}
+				}
 				var err error
 				c.OverrideFlags, err = c.Overrides.Resolve("client " + c.Role)
 				if err != nil {
@@ -61,6 +69,23 @@ func resolveOverrides(cfg *environment.Config) error {
 			}
 			for name, r := range g.CacheResources {
 				if pool, ok := cfg.CachePools[r.Pool.Name]; ok {
+					pool.Nodes = slices.Clone(pool.Nodes)
+					for k := range pool.Nodes {
+						n := &pool.Nodes[k]
+						for _, old := range r.Pool.Nodes {
+							if old.ID == n.ID {
+								n.Startup = old.Startup
+								break
+							}
+						}
+						if n.Startup.Mode == "args" {
+							for _, v := range pool.Overrides[n.ID] {
+								if v.FromEnv != "" {
+									return fmt.Errorf("cache args rejects from_env")
+								}
+							}
+						}
+					}
 					r.Pool = pool
 					g.CacheResources[name] = r
 				}

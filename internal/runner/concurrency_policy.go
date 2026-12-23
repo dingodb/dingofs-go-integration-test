@@ -206,6 +206,8 @@ var casePolicies = map[policyKey]casePolicy{
 	{"cache.member_outage_overwrite_visibility", 2}:       cacheLifecyclePolicy,
 	{"cache.member_outage_read", 2}:                       cacheLifecyclePolicy,
 	{"cache_node.start_conf", 2}:                          cacheLifecyclePolicy,
+	{"cache_node.start_args", 2}:                          cacheLifecyclePolicy,
+	{"cache_node.start_mixed", 2}:                         cacheLifecyclePolicy,
 	{"cache_node.member_list", 2}:                         cacheLifecyclePolicy,
 	{"cache_node.member_weight", 2}:                       cacheLifecyclePolicy,
 	{"cache_node.member_unlock", 2}:                       cacheLifecyclePolicy,

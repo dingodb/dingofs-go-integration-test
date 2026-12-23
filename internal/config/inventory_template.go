@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -86,6 +87,9 @@ func (r *templateRequirements) readSuite(sel InventorySuite) error {
 			case "isolated":
 				if req.Pool == "" || len(req.Members) == 0 {
 					return fmt.Errorf("group %s requires a pool and members", name)
+				}
+				if req.Pool == "joint" {
+					req.Pool = jointPool
 				}
 				r.pools[req.Pool] = max(r.pools[req.Pool], len(req.Members))
 				if req.DiskLayout.Fixture {
@@ -334,10 +338,14 @@ environment:
 		}
 	}
 	if r.managed > 0 || len(r.pools)+len(r.borrowed) > 0 {
-		b.WriteString(`  integration:
+		cli, err := exec.LookPath("dingo")
+		if err != nil || !filepath.IsAbs(cli) {
+			cli = "/opt/dingofs/bin/dingo"
+		}
+		fmt.Fprintf(&b, `  integration:
     mds: ["192.0.2.10:6910"]
-    dingo_binary: /opt/dingofs/bin/dingo
-`)
+    dingo_binary: %q
+`, cli)
 	}
 	if r.managed > 0 {
 		managedHosts := make([]string, r.managed)
@@ -348,6 +356,7 @@ environment:
     client:
       hosts: [%s]
       binary: /opt/dingofs/bin/dingo-client
+      startup: {launcher: dingo, mode: conf}
       paths:
         work_root: /var/tmp/dingofs-test/clients
       conf: {}
@@ -368,7 +377,7 @@ environment:
 	if len(r.workers) > 0 {
 		b.WriteString("  workers:\n")
 		for _, name := range slices.Sorted(maps.Keys(r.workers)) {
-			fmt.Fprintf(&b, "    %q:\n      work_root: /var/tmp/dingofs-test/worker\n      dingo_binary: /opt/dingofs/bin/dingo\n", name)
+			fmt.Fprintf(&b, "    %q:\n      work_root: /var/tmp/dingofs-test/worker\n", name)
 		}
 	}
 	data := []byte(b.String())
@@ -421,6 +430,7 @@ func (r templateRequirements) writeCache(b *strings.Builder, ports map[string][]
     binary: /opt/dingofs/bin/dingo-cache
     cluster_id: %q
     isolated:
+      startup: {launcher: dingo, mode: conf}
       host: %q
       listen_ip: %q
       paths:

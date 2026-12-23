@@ -12,6 +12,12 @@ import (
 func (f *flow) pending(ctx context.Context, s instruction) error {
 	a := s.Parameter
 	alias := a.str("alias")
+	if a.str("operation") == "stat" && a.str("relative_path") != "" {
+		// Seed the requested directory from a peer so the probe is a cold lookup.
+		if _, err := f.rpc(ctx, "fs1", "prepare_stat_probe", a, nil); err != nil {
+			return err
+		}
+	}
 	if a["inject"] != false {
 		if err := f.inject(ctx, alias, injectionSteps(s)[0], "", "", nil); err != nil {
 			return err
@@ -101,6 +107,14 @@ func (f *flow) multi(ctx context.Context, op string, a, v attributes) error {
 	return err
 }
 
+func injectionDelay(a attributes) time.Duration {
+	seconds, ok := a["restart_delay_s"].(float64)
+	if !ok {
+		seconds, _ = a["chaos_delay_s"].(float64)
+	}
+	return time.Duration(seconds * float64(time.Second))
+}
+
 // A local marker on the actor host proves that the workload reached its
 // boundary (e.g. the eighth MiB) before the controller submits the fault.
 func (f *flow) concurrent(ctx context.Context, s instruction) error {
@@ -150,16 +164,23 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 		gateTimeout = args.number("timeout", 300)
 	}
 	gate := attributes{"barrier": token, "timeout": float64(gateTimeout)}
-	if _, err := f.remote(child, role, "wait_boundary", gate, nil); err != nil {
-		return err
+	// The history checkpoint must park every actor outside the FUSE mount.
+	actors := []string{role}
+	if op == "dur_mds_single_file_history" {
+		actors = append(roles(args), args.str("verifier_client"))
 	}
-	delay := a.number("restart_delay_s", a.number("chaos_delay_s", 0))
+	for _, actor := range actors {
+		if _, err := f.remote(child, actor, "wait_boundary", gate, nil); err != nil {
+			return err
+		}
+	}
+	delay := injectionDelay(a)
 	select {
 	case err := <-done:
 		return errors.Join(err, fmt.Errorf("workload ended before injection"))
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-time.After(time.Duration(delay) * time.Second):
+	case <-time.After(delay):
 	}
 	var err error
 	start := time.Now()
@@ -192,8 +213,10 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	if err != nil {
 		return err
 	}
-	if _, err = f.remote(child, role, "release_boundary", gate, nil); err != nil {
-		return err
+	for _, actor := range actors {
+		if _, err = f.remote(child, actor, "release_boundary", gate, nil); err != nil {
+			return err
+		}
 	}
 	for {
 		select {
@@ -209,7 +232,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 			if sha := reply.str("sha256"); sha != "" {
 				f.checks[a.str("checksum_key")] = sha
 			}
-			if op == "fault_path_loss_during_write" && a.str("target_kind") == "remote" {
+			if op == "fault_path_loss_during_write" && (a.str("target_kind") == "remote" || a.str("phase") == "before_fsync") {
 				return f.recover(ctx, "path")
 			}
 			return nil

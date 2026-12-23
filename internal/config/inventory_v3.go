@@ -95,7 +95,7 @@ func (v *inventoryV3File) normalize(f *environmentFileDocument, path string) err
 			return f.problem("managed", "%v", err)
 		}
 		c.ManagedHosts = m.Hosts
-		c.Settings = environmentClientSettingsDocument{Binary: m.Binary, BaseConfig: m.BaseConfig, Overrides: m.Overrides, WorkRoot: m.WorkRoot, RemoteHelper: m.RemoteHelper,
+		c.Settings = environmentClientSettingsDocument{Startup: m.Startup, Binary: m.Binary, BaseConfig: m.BaseConfig, Overrides: m.Overrides, WorkRoot: m.WorkRoot, RemoteHelper: m.RemoteHelper,
 			Lifecycle: lifecycleDocument{HealthTimeout: m.Lifecycle.Health, UnmountTimeout: m.Lifecycle.Unmount, StopTimeout: m.Lifecycle.Stop}}
 		if m.PortRange != nil {
 			c.Settings.Runtime = &clientRuntimeDocument{}
@@ -210,6 +210,7 @@ type attachedInventory struct {
 }
 
 type managedInventory struct {
+	Startup       configfile.Startup      `yaml:"startup,omitempty" json:"startup,omitzero"`
 	Paths         configfile.Paths        `yaml:"paths"`
 	Conf          configfile.Overrides    `yaml:"conf"`
 	NodeOverrides map[string]nodeOverride `yaml:"overrides"`

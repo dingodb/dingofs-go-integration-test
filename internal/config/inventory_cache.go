@@ -53,6 +53,7 @@ type borrowedCacheV3 struct {
 }
 
 type isolatedCacheV3 struct {
+	Startup    configfile.Startup         `yaml:"startup,omitempty" json:"startup,omitzero"`
 	Paths      configfile.Paths           `yaml:"paths"`
 	Conf       configfile.Overrides       `yaml:"conf"`
 	BaseConfig string                     `yaml:"base_config"`
@@ -215,6 +216,7 @@ func (c *cacheLayoutV3) expandIsolated(f *environmentFileDocument, out *cacheLay
 			return err
 		}
 		for id, n := range p.Nodes {
+			n.Startup = m.Startup
 			n.BaseConfig = m.BaseConfig
 			n.Paths = m.Paths
 			n.Overrides = configfile.MergeOverrides(m.Overrides, n.Overrides)

@@ -1,6 +1,8 @@
 # DingoFSTest
 
 [按七类测试目标找 Suite](docs/generated/suite-topics.html) · [跨缓存模式的功能回归](docs/generated/cache-coverage.md) · [缓存命中、填充与失效专项](docs/generated/suite-topics.html#cache)
+16 和 40 环境使用 dingo CLI 启动受管客户端及隔离缓存。参见[启动方式、专项回归和故障定位](docs/dingo-cli-startup-compatibility.md)。
+
 
 16、40、79 和 DB 集群可选用 [v4 服务端版本核验与 MDS 升级](docs/server-preparation.md)。普通回归默认复用现有服务端。
 
@@ -184,7 +186,7 @@ Suite 的 `matrix` 把用例与环境组合（`profiles`）配对。已有 `cove
 
 [元数据 P0 的运行方法、身份要求和验收边界](docs/scenario-design/metadata-p0.md)
 
-40 环境的全量计划包含 236 个测试用例、377 个测试场景。发布必测单独统计 227 个用例、362 个场景。[单跑发布与一致性测试](configs/suites/topics.md#发布与一致性测试) · [如何读场景统计](docs/reporting.md#测试用例与测试场景) · [分析重复来源和多轮变化](docs/scenario-analysis.md)
+40 环境的全量计划包含 238 个测试用例、381 个测试场景。发布必测单独统计 229 个用例、366 个场景。[单跑发布与一致性测试](configs/suites/topics.md#发布与一致性测试) · [如何读场景统计](docs/reporting.md#测试用例与测试场景) · [分析重复来源和多轮变化](docs/scenario-analysis.md)
 
 正式 Suite 采用 v4。新增用例时，在 `case_profiles` 中列出配对，或在覆盖范围相同的规则中追加 ID。`profiles: [single.isolated-remote.fill-on-read]` 只选择读时填充组合，`profiles: all` 遍历当前矩阵。`profile_files` 引用[客户端参数库](configs/profiles/README.md)，`environment_profiles_file` 引用公共组合，也可用 `environment_profiles` 内联专项角色和资源。物理主机、二进制、端口及缓存池由 `--environment` 指定。[Suite 配置与旧版迁移](configs/suites/README.md#按-profile-生成任务) · [选择指南](docs/suite-selection.md)
 

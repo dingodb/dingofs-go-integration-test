@@ -74,7 +74,7 @@ func projectWorker(e *environmentDocument, host string, selection WorkerResource
 		}
 		out["filesystem"] = map[string]any{"mode": "existing", "name": e.Filesystem.Name, "timeout": e.Filesystem.Timeout}
 		out["dingo_binary"] = w.DingoBinary
-		local := map[string]any{"binary": settings.Binary, "work_root": settings.WorkRoot, "base_config": settings.BaseConfig, "lifecycle": settings.Lifecycle}
+		local := map[string]any{"startup": settings.Startup, "binary": settings.Binary, "work_root": settings.WorkRoot, "base_config": settings.BaseConfig, "lifecycle": settings.Lifecycle}
 		if len(flags) > 0 {
 			local["base_config_overrides"] = flags
 		}
@@ -147,7 +147,7 @@ func projectWorker(e *environmentDocument, host string, selection WorkerResource
 				if !safe {
 					return nil, fmt.Errorf("cannot forward confidential cache overrides for %s", id)
 				}
-				node := map[string]any{"binary": n.Binary, "base_config": n.BaseConfig, "work_root": n.WorkRoot, "listen_ip": n.ListenIP, "listen_port": n.ListenPort}
+				node := map[string]any{"startup": n.Startup, "binary": n.Binary, "base_config": n.BaseConfig, "work_root": n.WorkRoot, "listen_ip": n.ListenIP, "listen_port": n.ListenPort}
 				if len(flags) > 0 {
 					node["base_config_overrides"] = flags
 				}

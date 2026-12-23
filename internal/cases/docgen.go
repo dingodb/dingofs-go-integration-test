@@ -98,7 +98,9 @@ var migratedMemberTags = map[string][]string{
 	"cache_node.multi_dir_size_ratio_initialization": {"cache-node", "cache-disk", "capacity"},
 	"cache_node.sigkill_restart":                     {"cache-node", "isolated", "lifecycle"},
 	"cache_node.sigterm_restart":                     {"cache-node", "isolated", "lifecycle"},
+	"cache_node.start_args":                          {"cache-node", "isolated", "lifecycle"},
 	"cache_node.start_conf":                          {"cache-node", "isolated", "lifecycle"},
+	"cache_node.start_mixed":                         {"cache-node", "isolated", "lifecycle"},
 }
 
 func QueryTags(d CaseDefinition) []string {

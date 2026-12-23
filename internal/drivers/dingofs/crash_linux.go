@@ -4,6 +4,7 @@ import (
 	"context"
 	"dingofs-test/internal/environment"
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"syscall"
@@ -68,6 +69,14 @@ func killOwnedProcess(ctx context.Context, p *process, r environment.Resource) e
 	defer cancel()
 	select {
 	case <-p.done:
+		// A CLI supervisor reports its own exit status. The pidfd signal above
+		// targets the verified component and must be followed by its disappearance.
+		if p.cmd.Process.Pid != r.PID {
+			if _, err := os.Stat(fmt.Sprintf("/proc/%d", r.PID)); !os.IsNotExist(err) {
+				return fmt.Errorf("writer SIGKILL exit not confirmed")
+			}
+			return nil
+		}
 		if p.cmd.ProcessState == nil || p.cmd.ProcessState.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
 			return fmt.Errorf("writer exit was not SIGKILL")
 		}

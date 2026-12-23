@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -23,6 +24,7 @@ import (
 // ClientClaim is captured only for a ready, runner-owned dynamic client.
 // Connection settings and workspace roots are deliberately absent.
 type ClientClaim struct {
+	ArgsSHA    string               `json:"args_sha256,omitempty"`
 	Workspace  configfile.Workspace `json:"workspace,omitzero"`
 	Role       string               `json:"role"`
 	Resource   string               `json:"resource"`
@@ -111,7 +113,11 @@ func CaptureClaim(spec environment.ClientSpec, r environment.Resource, proof por
 		r.ConfigFile.Flags["vfs_dummy_server_port"] != strconv.Itoa(spec.DummyServerPort) {
 		return ClientClaim{}, fmt.Errorf("client %s missing ready ownership evidence", spec.Role)
 	}
-	return ClientClaim{Workspace: spec.Workspace, Role: spec.Role, Resource: r.ID, PID: r.PID, Start: r.StartToken, Executable: r.Executable,
+	var digest string
+	if r.Launch != nil {
+		digest = r.Launch.ComponentArgsSHA
+	}
+	return ClientClaim{ArgsSHA: digest, Workspace: spec.Workspace, Role: spec.Role, Resource: r.ID, PID: r.PID, Start: r.StartToken, Executable: r.Executable,
 		ConfigSHA: r.ConfigFile.SHA256, Mount: r.Identity, Port: spec.DummyServerPort, Proof: proof}, nil
 }
 
@@ -231,7 +237,11 @@ func (q ClientRecovery) inspect(base string) (bool, error) {
 	if live {
 		args, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", c.PID))
 		fields := strings.Split(strings.TrimSuffix(string(args), "\x00"), "\x00")
-		if err != nil || len(fields) != 6 || fields[1] != "--conf" || fields[2] != conf || fields[3] != "--daemonize=false" || fields[5] != filepath.Join(mountBase, "mount") {
+		valid := len(fields) == 6 && fields[1] == "--conf" && fields[2] == conf && fields[3] == "--daemonize=false" && fields[5] == filepath.Join(mountBase, "mount")
+		if c.ArgsSHA != "" {
+			valid = executor.ArgDigest(fields[1:]) == c.ArgsSHA && slices.Contains(fields[1:], filepath.Join(mountBase, "mount"))
+		}
+		if err != nil || !valid {
 			return false, fmt.Errorf("client command line mismatch")
 		}
 		if listens, err := ownsListeningPort(c.PID, c.Port); err != nil || !listens {

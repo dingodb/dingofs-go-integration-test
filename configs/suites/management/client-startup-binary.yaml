@@ -1,0 +1,11 @@
+# 直接执行组件的对照组，复用 CLI 专项的客户端预设。
+version: 4
+name: client-startup-binary
+description: 通过二进制直接启动进行读写对照
+profile_files: [../../profiles/clients/local.yaml]
+environment_profiles_file: ../../profiles/topologies/startup.yaml
+profile_scope: [single.startup.binary-conf, single.startup.binary-args]
+matrix:
+  - profiles: all
+    cases: [fs.smoke, data.overwrite]
+run: {timeout: 30m}

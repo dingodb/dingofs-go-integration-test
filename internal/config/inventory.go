@@ -15,8 +15,26 @@ import (
 // Invalid configuration and execution errors must still block the request.
 type ResourceGap struct{ error }
 
-// A shared inventory lists physical resources. No client is local by omission.
-// Group roles are assigned after suite/profile filtering.
+// Resolve on the controller before forwarding a launch to a remote host.
+func (e *environmentDocument) dingoForHost(host string) string {
+	if path := e.Hosts[host].DingoBinary; path != "" {
+		return path
+	}
+	return e.DingoBinary
+}
+
+// Cache-only worker projections carry their local CLI on the pool.
+func (e *environmentDocument) resolveStartup(host, poolCLI string, base, override configfile.Startup) (configfile.Startup, error) {
+	if base.Launcher == "dingo" || override.Launcher == "dingo" {
+		if path := e.dingoForHost(host); path != "" {
+			base.CLI = path
+		} else if poolCLI != "" {
+			base.CLI = poolCLI
+		}
+	}
+	return base.Resolve(override)
+}
+
 type workerDocument struct {
 	WorkRoot    string `yaml:"work_root"`
 	DingoBinary string `yaml:"dingo_binary"`
@@ -62,7 +80,7 @@ func prepareInventory(file *environmentFileDocument) error {
 		if h.BaseConfig != "" && !validBase("client", h.BaseConfig) {
 			return file.problem("hosts."+name+".base_config", "expected templates/client.conf or a clean absolute path")
 		}
-		for _, path := range []string{h.ClientBinary, h.WorkRoot, h.RemoteHelper} {
+		for _, path := range []string{h.DingoBinary, h.ClientBinary, h.WorkRoot, h.RemoteHelper} {
 			if path != "" && !cleanConfigPath(path) {
 				return fmt.Errorf("invalid program or configuration path on %s", name)
 			}
@@ -72,6 +90,10 @@ func prepareInventory(file *environmentFileDocument) error {
 		}
 	}
 	for host, w := range e.Workers {
+		if w.DingoBinary == "" {
+			w.DingoBinary = e.dingoForHost(host)
+			e.Workers[host] = w
+		}
 		if e.Hosts[host].Address == "" || !cleanConfigPath(w.WorkRoot) || !cleanConfigPath(w.DingoBinary) {
 			return fmt.Errorf("workers.%s requires a declared host, work_root and dingo_binary", host)
 		}

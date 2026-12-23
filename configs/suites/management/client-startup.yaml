@@ -1,0 +1,15 @@
+# 同一无缓存配置通过不同启动方式挂载、读写、卸载
+version: 4
+name: client-startup
+description: 同一无缓存配置通过不同启动方式挂载、读写、卸载
+profile_files: [../../profiles/clients/local.yaml]
+environment_profiles_file: ../../profiles/topologies/startup.yaml
+profile_scope:
+  - single.startup.dingo-conf
+  - single.startup.dingo-args
+  - single.startup.dingo-mixed
+matrix:
+  - profiles: all
+    cases: [fs.smoke, data.overwrite]
+
+run: {timeout: 30m}

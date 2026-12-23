@@ -1,0 +1,159 @@
+# 客户端和隔离缓存的启动方式组合。
+version: 1
+environment_profiles:
+  single.startup.dingo-conf:
+    startup:
+      client: {launcher: dingo, mode: conf}
+    clients:
+      client1: {profile: no-cache}
+  members-startup-dingo-conf:
+    startup:
+      remote_cache: {launcher: dingo, mode: conf}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: member-tests
+          scope: case
+          members: [member1, member2, member3]
+          initial_online: []
+  single.startup.dingo-args:
+    startup:
+      client: {launcher: dingo, mode: args}
+    clients:
+      client1: {profile: no-cache}
+  members-startup-dingo-args:
+    startup:
+      remote_cache: {launcher: dingo, mode: args}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: member-tests
+          scope: case
+          members: [member1, member2, member3]
+          initial_online: []
+  single.startup.dingo-mixed:
+    startup:
+      client: {launcher: dingo, mode: mixed}
+    clients:
+      client1: {profile: no-cache}
+  members-startup-dingo-mixed:
+    startup:
+      remote_cache: {launcher: dingo, mode: mixed}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: member-tests
+          scope: case
+          members: [member1, member2, member3]
+          initial_online: []
+  single.startup.client-conf-cache-conf:
+    startup:
+      client: {launcher: dingo, mode: conf}
+      remote_cache: {launcher: dingo, mode: conf}
+    clients:
+      client1: {profile: remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: joint
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  single.startup.client-args-cache-conf:
+    startup:
+      client: {launcher: dingo, mode: args}
+      remote_cache: {launcher: dingo, mode: conf}
+    clients:
+      client1: {profile: remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: joint
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  single.startup.client-conf-cache-args:
+    startup:
+      client: {launcher: dingo, mode: conf}
+      remote_cache: {launcher: dingo, mode: args}
+    clients:
+      client1: {profile: remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: joint
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  single.startup.client-args-cache-args:
+    startup:
+      client: {launcher: dingo, mode: args}
+      remote_cache: {launcher: dingo, mode: args}
+    clients:
+      client1: {profile: remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: joint
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  single.startup.client-mixed-cache-conf:
+    startup:
+      client: {launcher: dingo, mode: mixed}
+      remote_cache: {launcher: dingo, mode: conf}
+    clients:
+      client1: {profile: remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: joint
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  single.startup.client-conf-cache-mixed:
+    startup:
+      client: {launcher: dingo, mode: conf}
+      remote_cache: {launcher: dingo, mode: mixed}
+    clients:
+      client1: {profile: remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: joint
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+  members-startup-heterogeneous:
+    startup:
+      remote_cache: {launcher: dingo, mode: conf}
+      members:
+        member2: {mode: args}
+        member3: {mode: mixed}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: member-tests
+          scope: case
+          members: [member1, member2, member3]
+          initial_online: []
+  single.startup.binary-conf:
+    startup:
+      client: {launcher: binary, mode: conf}
+    clients:
+      client1: {profile: no-cache}
+  single.startup.binary-args:
+    startup:
+      client: {launcher: binary, mode: args}
+    clients:
+      client1: {profile: no-cache}

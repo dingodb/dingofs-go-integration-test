@@ -23,7 +23,7 @@ func TestAdapt(t *testing.T) {
 	}{
 		{"smoke", 16, 10, 0},
 		{"regular", 81, 46, 0},
-		{"full", 401, 188, 7},
+		{"full", 405, 192, 7},
 		{"cache/capacity", 2, 0, 0},
 		{"cache/consistency", 40, 20, 0},
 		{"cache/observation", 3, 1, 0},
@@ -77,7 +77,7 @@ func TestNoFallbackForReleaseOrInvalidConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.RunFile != file || p.Target != 386 || p.Selected != 386 || len(p.Gaps) > 0 {
+	if p.RunFile != file || p.Target != 390 || p.Selected != 390 || len(p.Gaps) > 0 {
 		t.Fatal("unmodified release expected")
 	}
 	invalid := filepath.Join(t.TempDir(), "invalid.yaml")

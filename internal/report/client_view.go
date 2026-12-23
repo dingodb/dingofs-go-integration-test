@@ -10,6 +10,7 @@ import (
 // ClientView is the allowlist shared by terminal queries and report pages.
 // Launch proofs, credentials and arbitrary command output never enter this view.
 type ClientView struct {
+	Startup                                                string `json:",omitempty"`
 	Group, Session, Role, Host, Profile, ID                string
 	Generation, PID                                        int
 	Started, Stopped                                       time.Time `json:",omitzero"`
@@ -21,6 +22,9 @@ type ClientView struct {
 
 func (e ClientConfigEvidence) View() ClientView {
 	v := ClientView{Group: e.GroupID, Session: e.SessionID, Role: e.Role, Host: e.Host, Profile: e.Profile, ID: e.ResourceID, Generation: e.Generation, PID: e.PID, Started: e.StartedAt, Stopped: e.StoppedAt, ReusedCache: e.ReusedCache, Mount: e.Mount, Status: e.Status, Reason: e.Reason}
+	if p := e.Launch; p != nil && p.Startup.Launcher != "" {
+		v.Startup = p.Startup.Launcher + " / " + p.Startup.Mode
+	}
 	if e.BaseConfig != nil {
 		v.Base = e.BaseConfig.Path
 	}

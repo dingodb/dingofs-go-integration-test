@@ -56,9 +56,10 @@ environment:
     # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
     storage: minio
     # 默认由控制机执行卷和缓存组查询。指定 dingo_query_host 时需核对远端路径。
-    dingo_binary: /home/dingofs/.dingo/bin/dingo
+    dingo_binary: /home/dingofs/pkg/dingo
 
     client:
+      startup: {launcher: dingo, mode: conf}
       hosts: [node40, node41, node42]
       binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
       base_config: templates/client.conf
@@ -85,6 +86,7 @@ environment:
           - "10.220.32.41:50020"
           - "10.220.32.42:50022"
       isolated:
+        startup: {launcher: dingo, mode: conf}
         conf: {}
         base_config: templates/remote-cache.conf
         host: node40
@@ -116,4 +118,3 @@ environment:
   workers:
     node40:
       work_root: /home/dingofs/dingofs-test
-      dingo_binary: /home/dingofs/.dingo/bin/dingo

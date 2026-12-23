@@ -1,6 +1,7 @@
 package config
 
 import (
+	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/environment"
 	"encoding/json"
 	"os"
@@ -120,7 +121,7 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 				want.Lifecycle.UnmountTimeout = 10 * time.Second
 				want.Lifecycle.StopTimeout = 30 * time.Second
 				// Unified inventory records the tool; runtime permission remains false.
-				want.DingoBinary = "/home/dingofs/.dingo/bin/dingo"
+				want.DingoBinary = "/home/dingofs/pkg/dingo"
 				for i := range want.Clients {
 					c := &want.Clients[i]
 					c.ID = map[string]string{"client": "client1", "client1": "client1", "client2": "client2", "client3": "client3"}[c.Role]
@@ -207,6 +208,11 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 				got.Clients[i].SSHPasswordFile = ""
 			}
 			for i := range want.Clients {
+				// The managed integration inventories now use the CLI configured for each host.
+				if want.Mode == "managed" && want.Clients[i].Host != "" && strings.HasPrefix(want.ClientBinary, "/home/") {
+					user := strings.Split(want.ClientBinary, "/")[2]
+					want.Clients[i].Startup = configfile.Startup{Launcher: "dingo", Mode: "conf", CLI: map[string]string{"sunjj": "/home/sunjj/pkg/dingofs_main/dingo", "dingofs": "/home/dingofs/pkg/dingo"}[user]}
+				}
 				want.Clients[i].SSHPassword = ""
 				want.Clients[i].SSHPasswordFile = ""
 			}

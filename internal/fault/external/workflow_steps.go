@@ -33,7 +33,15 @@ func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes
 	if err != nil {
 		return nil, err
 	}
-	request := attributes{"id": f.j.Plan.ID, "run": f.c.run, "role": role, "op": op, "params": args, "verify": verify, "fs": f.j.Plan.Filesystem, "nodes": e.Nodes, "client_binary": e.ClientBinary, "client_config": e.ClientConfig, "cache_group": e.CacheGroup, "dingo": e.Dingo}
+	if op == "cleanup_isolated_cache_members" {
+		// Offline propagation and verified removal have separate wait budgets.
+		args = maps.Clone(args)
+		if args == nil {
+			args = attributes{}
+		}
+		args["timeout"] = float64(max(300, args.number("timeout", 0)))
+	}
+	request := attributes{"id": f.j.Plan.ID, "run": f.c.run, "role": role, "op": op, "params": args, "verify": verify, "fs": f.j.Plan.Filesystem, "nodes": e.Nodes, "client_binary": e.ClientBinary, "client_config": e.ClientConfig, "cache_group": e.CacheGroup, "dingo": e.Dingo, "launcher": e.Launcher}
 	data, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
@@ -41,7 +49,10 @@ func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes
 	duration := args.number("timeout", 600)
 	bounded, stop := context.WithTimeout(ctx, time.Duration(duration+45)*time.Second)
 	defer stop()
-	cmd := exec.CommandContext(bounded, ssh.Path, append(ssh.Args[1:len(ssh.Args)-2], "/usr/bin/python3", "-")...)
+	// Insert SSH options before the destination, including for sshpass.
+	end := len(ssh.Args) - 3
+	argv := append(ssh.Args[1:end:end], "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=6", ssh.Args[end], "/usr/bin/python3", "-")
+	cmd := exec.CommandContext(bounded, ssh.Path, argv...)
 	cmd.Env = ssh.Env
 	cmd.WaitDelay = 3 * time.Second
 	cmd.Stdin = bytes.NewReader(bytes.Join([][]byte{hostDriver, ioDriver, []byte("entry(" + strconv.Quote(string(data)) + ")")}, []byte("\n")))

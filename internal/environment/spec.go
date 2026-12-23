@@ -17,6 +17,7 @@ import (
 )
 
 type ClientSpec struct {
+	Startup                            configfile.Startup   `yaml:"startup,omitempty" json:"startup,omitzero"`
 	SSHIdentityFile, SSHKnownHostsFile string               `json:"-" yaml:"-"`
 	Workspace                          configfile.Workspace `json:",omitzero"`
 	Paths                              configfile.Paths     `json:",omitzero" yaml:"-"`

@@ -25,6 +25,7 @@ type scenarioV1 struct {
 	Resources               []scenarioCache
 }
 type scenarioClient struct {
+	Startup            string `json:",omitempty"`
 	Role, SubdirSource string
 	Host, SubdirDepth  int
 	Settings           environment.ProfileSpec
@@ -39,9 +40,10 @@ type scenarioCache struct {
 	FreeSpaceRatio           string
 }
 type scenarioMember struct {
-	Role   string
-	Host   int
-	Online bool
+	Startup string `json:",omitempty"`
+	Role    string
+	Host    int
+	Online  bool
 }
 
 // Ordinals encode only the sharing relation. Assignment follows sorted roles,
@@ -120,6 +122,7 @@ func scenarioID(cfg environment.Config, g environment.GroupSpec, id string) stri
 	slices.SortFunc(clients, func(a, b environment.ClientSpec) int { return strings.Compare(a.Role, b.Role) })
 	for _, c := range clients {
 		client := scenarioClient{Role: c.Role, Host: hosts.host(c.Host), SubdirSource: c.SubdirSourceRole}
+		client.Startup = c.Startup.ScenarioKey()
 		subdir := c.Subdir
 		if g.Mode == "attached" {
 			subdir = strings.Trim(g.ExpectedMountRoot, "/")
@@ -158,6 +161,7 @@ func scenarioID(cfg environment.Config, g environment.GroupSpec, id string) stri
 			member := scenarioMember{Role: role, Online: slices.Contains(r.InitialOnline, role)}
 			if i < len(resource.Pool.Nodes) {
 				member.Host = hosts.host(resource.Pool.Nodes[i].Host)
+				member.Startup = resource.Pool.Nodes[i].Startup.ScenarioKey()
 			}
 			cache.Members = append(cache.Members, member)
 		}

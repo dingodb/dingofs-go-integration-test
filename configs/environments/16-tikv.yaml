@@ -7,8 +7,8 @@ environment:
   # 按登录地址和端口匹配私有密码文件，未配置密码时使用 SSH 密钥。
   ssh_credentials_dir: credentials/cluster16
   hosts:
-    node16: {node: 1}
-    node17: {node: 2}
+    node16: {node: 1, dingo_binary: /home/sunjj/pkg/dingofs_main/dingo}
+    node17: {node: 2, dingo_binary: /home/sunjj/pkg/dingofs_main/dingo}
 
   # 两台主机常驻的 MinIO 测试卷。独立于原 TiKV 挂载和 RDMA 客户端。
   attached:
@@ -54,9 +54,10 @@ environment:
       automatic: true
     # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
     storage: minio
-    dingo_binary: /home/dingofs/.dingo/bin/dingo
+    dingo_binary: /home/dingofs/bin/dingo
 
     client:
+      startup: {launcher: dingo, mode: conf}
       hosts: [node16, node17]
       binary: /home/sunjj/.dingo/components/dingo-client/main/dingo-client
       paths:
@@ -74,6 +75,7 @@ environment:
     remote_cache:
       binary: /home/sunjj/.dingo/components/dingo-cache/main/dingo-cache
       isolated:
+        startup: {launcher: dingo, mode: conf}
         conf: {}
         host: node16
         listen_ip: 10.220.32.16

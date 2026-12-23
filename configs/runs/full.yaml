@@ -96,6 +96,9 @@ selections:
   - config: ../suites/management/dirstat.yaml
     suites: [accounting]
     route: same-host
+  - config: ../suites/cache/node-startup.yaml
+    suites: [node-startup]
+    profiles: [members-startup-dingo-args, members-startup-dingo-mixed]
   - config: ../suites/cache/member.yaml
     suites: [integration]
   - config: ../suites/cache/fallback.yaml

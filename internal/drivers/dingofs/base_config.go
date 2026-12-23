@@ -53,7 +53,7 @@ func RenderWithBase(ctx context.Context, helper string, endpoint executor.Remote
 	}
 	if path == "" {
 		r.Flags, _ = configfile.MergeFlags(nil, r.Flags, c.OverrideFlags)
-		return r, nil
+		return finalizeStartup(r, c)
 	}
 	var data []byte
 	if configfile.Builtin(path) {
@@ -67,5 +67,14 @@ func RenderWithBase(ctx context.Context, helper string, endpoint executor.Remote
 	if err != nil {
 		return r, fmt.Errorf("client %s base_config %q: %w", c.Role, path, err)
 	}
-	return r, nil
+	return finalizeStartup(r, c)
+}
+func finalizeStartup(r Rendered, c environment.ClientSpec) (Rendered, error) {
+	var err error
+	if c.Startup.Mode == "mixed" {
+		r.Flags["log_v"] = "1"
+	}
+	r.Args, err = c.Startup.Command(true, r.ConfigPath, r.Flags, r.Args[3:])
+	r.Binary = c.Startup.Binary(r.Binary)
+	return r, err
 }

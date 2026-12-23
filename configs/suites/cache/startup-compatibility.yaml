@@ -1,0 +1,18 @@
+# 客户端与缓存启动组合的写入填充及复读命中
+version: 4
+name: startup-compatibility
+description: 客户端与缓存启动组合的写入填充及复读命中
+profile_files: [../../profiles/clients/remote-isolated.yaml]
+environment_profiles_file: ../../profiles/topologies/startup.yaml
+profile_scope:
+  - single.startup.client-conf-cache-conf
+  - single.startup.client-args-cache-conf
+  - single.startup.client-conf-cache-args
+  - single.startup.client-args-cache-args
+  - single.startup.client-mixed-cache-conf
+  - single.startup.client-conf-cache-mixed
+matrix:
+  - profiles: all
+    cases: [cache.joint_remote_fill_write_read, cache.joint_remote_repeated_hit]
+
+run: {timeout: 30m}

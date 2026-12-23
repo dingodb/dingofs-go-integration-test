@@ -272,6 +272,9 @@ func nodeFlags(r NodeResource, mds []string) (map[string]string, *configfile.Sna
 		owned["cache_size_mb"] = strconv.Itoa(size)
 	}
 	flags, _ = configfile.MergeFlags(flags, owned, r.OverrideFlags)
+	if r.Node.Startup.Mode == "mixed" {
+		flags["log_v"] = "1"
+	}
 	return flags, base, nil
 }
 func renderNodeFlags(flags map[string]string) []byte {
@@ -522,6 +525,9 @@ func probeNode(ctx context.Context, r NodeResource, mds []string) (NodeResource,
 	flags, base, e := nodeFlags(r, mds)
 	if e != nil {
 		return r, e
+	}
+	if _, err := r.Node.Startup.Command(false, r.ConfigPath, flags, nil); err != nil {
+		return r, err
 	}
 	r.BaseConfig = base
 	if r.Node.BinarySHA256 != "" {
@@ -982,20 +988,51 @@ func (l *localNode) start(ctx context.Context) (NodeResource, error) {
 			return l.resource, err
 		}
 	}
-	cmd := exec.Command(l.resource.Node.Binary, "--conf", l.resource.ConfigPath, "--daemonize=false")
+	n := l.resource.Node
+	var flags map[string]string
+	if n.Startup != (configfile.Startup{}) {
+		data, e := configfile.Read(l.resource.ConfigPath)
+		if e != nil {
+			return l.resource, e
+		}
+		snapshot, e := configfile.SnapshotBytes(l.resource.ConfigPath, data)
+		if e != nil || l.resource.ConfigFile == nil || snapshot.SHA256 != l.resource.ConfigFile.SHA256 {
+			return l.resource, fmt.Errorf("cache launch snapshot mismatch")
+		}
+		flags, e = configfile.Parse(data)
+		if e != nil {
+			return l.resource, e
+		}
+	}
+	args, e := n.Startup.Command(false, l.resource.ConfigPath, flags, nil)
+	if e != nil {
+		return l.resource, e
+	}
+	version, e := executor.CheckLauncher(ctx, n.Startup, n.Binary, false)
+	if e != nil {
+		return l.resource, e
+	}
+	cmd := exec.Command(n.Startup.Binary(n.Binary), args...)
 	cmd.Stdout = log
 	cmd.Stderr = log
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	l.done = make(chan struct{})
 	started := make(chan error, 1)
+	var pid int
 	// Linux Pdeathsig follows the creating thread, so keep it alive until wait.
 	go func(done chan struct{}) {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 		defer close(done)
 		err := cmd.Start()
-		started <- err
 		if err == nil {
+			pid, err = executor.ComponentPID(ctx, cmd, n.Binary, n.Startup)
+			if err != nil {
+				_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			}
+		}
+		started <- err
+		if cmd.Process != nil {
 			cmd.Wait()
 		}
 	}(l.done)
@@ -1003,27 +1040,28 @@ func (l *localNode) start(ctx context.Context) (NodeResource, error) {
 		return l.resource, fmt.Errorf("cache process start failed: %w", e)
 	}
 	l.cmd = cmd
-	l.resource.PID = cmd.Process.Pid
+	l.resource.PID = pid
 	l.resource.Running = true
-	l.resource.StartToken, l.resource.Executable, e = processIdentity(cmd.Process.Pid)
+	l.resource.StartToken, l.resource.Executable, e = processIdentity(pid)
 	if e != nil {
-		cmd.Process.Kill()
+		syscall.Kill(pid, syscall.SIGKILL)
 		return l.resource, e
 	}
-	if n := l.resource.Node; n.RuntimeSHA256 != "" {
-		proof, err := executor.ConfirmLaunch(cmd.Process.Pid, l.resource.StartToken, n.Binary, n.RuntimeSHA256, cmd.Args[1:])
+	if n.RuntimeSHA256 != "" || n.Startup != (configfile.Startup{}) {
+		proof, err := executor.StartupProof(cmd, n.Startup, pid, l.resource.StartToken, n.Binary, version, n.RuntimeSHA256)
 		if err == nil {
 			proof.Console = log.Name()
-			proof.Observed, err = l.observeDevFlags(ctx)
+
+			proof.Observed, err = l.observeStartupFlags(ctx, flags)
 		}
 		l.resource.Launches = append(l.resource.Launches, proof)
 		if err != nil {
-			cmd.Process.Kill()
+			syscall.Kill(pid, syscall.SIGKILL)
 			return l.resource, err
 		}
 	}
 	if e = l.save(); e != nil {
-		cmd.Process.Kill()
+		syscall.Kill(pid, syscall.SIGKILL)
 		return l.resource, e
 	}
 	l.observeStartupVersion(ctx)

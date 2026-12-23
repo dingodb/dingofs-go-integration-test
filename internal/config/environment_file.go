@@ -18,6 +18,7 @@ import (
 )
 
 type hostDocument struct {
+	DingoBinary       string               `yaml:"dingo_binary,omitempty" json:"dingo_binary,omitempty"`
 	Paths             configfile.Paths     `json:",omitzero" yaml:"-"`
 	Overrides         configfile.Overrides `yaml:"base_config_overrides"`
 	BaseConfig        string               `yaml:"base_config"`
@@ -134,6 +135,7 @@ func adaptEnvironmentLayout(doc *environmentFileDocument) error {
 			doc.Environment.Clients.Instances[name] = b
 		}
 		e.ClientBinary = settings.Binary
+		e.ClientStartup = settings.Startup
 		e.ClientBaseConfig = settings.BaseConfig
 		e.WorkRoot = settings.WorkRoot
 		e.RemoteHelper = settings.RemoteHelper

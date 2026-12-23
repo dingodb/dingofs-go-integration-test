@@ -16,7 +16,7 @@ import (
 
 // Only inspect the current PID's startup log in the owned session directory.
 // A previous incarnation of the member may have left logs here.
-func (l *localNode) observeDevFlags(ctx context.Context) (map[string]string, error) {
+func (l *localNode) observeStartupFlags(ctx context.Context, expected map[string]string) (map[string]string, error) {
 	r := l.resource
 	root, err := os.OpenRoot(filepath.Join(r.runtimeBase("log"), "log"))
 	if err != nil {
@@ -73,10 +73,26 @@ func (l *localNode) observeDevFlags(ctx context.Context) (map[string]string, err
 			if got["group_name"] != r.GroupName || got["id"] != r.MemberID {
 				continue
 			}
-			for key, v := range r.OverrideFlags {
+			if expected == nil {
+				expected = r.OverrideFlags
+			}
+			for key, v := range expected {
+				if key == "log_v" && r.Node.Startup.Mode == "mixed" {
+					v = "2"
+				}
+				if key == "free_space_ratio" {
+					a, ea := strconv.ParseFloat(v, 64)
+					b, eb := strconv.ParseFloat(got[key], 64)
+					if ea == nil && eb == nil && a == b {
+						continue
+					}
+				}
 				if value, ok := got[key]; !ok || value != v {
 					return nil, fmt.Errorf("cache startup flag missing or mismatched: %s", key)
 				}
+			}
+			if r.Node.Startup.Mode == "mixed" && got["log_v"] != "2" {
+				return nil, fmt.Errorf("cache CLI override log_v did not take effect")
 			}
 			return configfile.Redact(got), l.checkProcess()
 		}

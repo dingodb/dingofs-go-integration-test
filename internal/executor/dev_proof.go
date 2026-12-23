@@ -15,11 +15,15 @@ import (
 // LaunchProof binds an owned process to the executable inspected before the
 // first batch. Arguments come only from the driver's fixed launch command.
 type LaunchProof struct {
-	Commands                                                []CommandProof    `json:"commands,omitempty"`
-	Exit                                                    *int              `json:"exit_code,omitempty"`
-	Signal                                                  string            `json:"signal,omitempty"`
-	Console                                                 string            `json:"console,omitempty"`
-	Observed                                                map[string]string `json:"observed_flags,omitempty"`
+	LauncherVersion                                         string             `json:"launcher_version,omitempty"`
+	Startup                                                 configfile.Startup `json:"startup,omitzero"`
+	LauncherPID                                             int                `json:"launcher_pid,omitempty"`
+	ComponentArgsSHA                                        string             `json:"component_args_sha256,omitempty"`
+	Commands                                                []CommandProof     `json:"commands,omitempty"`
+	Exit                                                    *int               `json:"exit_code,omitempty"`
+	Signal                                                  string             `json:"signal,omitempty"`
+	Console                                                 string             `json:"console,omitempty"`
+	Observed                                                map[string]string  `json:"observed_flags,omitempty"`
 	At                                                      time.Time
 	PID                                                     int
 	Token, Binary, Executable, ExpectedSHA256, ActualSHA256 string
@@ -27,6 +31,12 @@ type LaunchProof struct {
 }
 
 func ConfirmLaunch(pid int, token, binary, expected string, args []string) (LaunchProof, error) {
+	if expected == "" {
+		return LaunchProof{}, fmt.Errorf("expected build digest missing")
+	}
+	return observeBuild(pid, token, binary, expected, args)
+}
+func observeBuild(pid int, token, binary, expected string, args []string) (LaunchProof, error) {
 	p := LaunchProof{At: time.Now().UTC(), PID: pid, Token: token, Binary: binary, ExpectedSHA256: expected, Args: args}
 	path := fmt.Sprintf("/proc/%d/exe", pid)
 	f, err := os.Open(path)
@@ -42,7 +52,7 @@ func ConfirmLaunch(pid int, token, binary, expected string, args []string) (Laun
 	}
 	info, e := f.Stat()
 	target, t := os.Stat(binary)
-	if e != nil || t != nil || !os.SameFile(info, target) || p.ActualSHA256 != expected || token == "" {
+	if e != nil || t != nil || !os.SameFile(info, target) || (expected != "" && p.ActualSHA256 != expected) || token == "" {
 		return p, fmt.Errorf("running executable mismatch pid=%d expected=%s actual=%s", pid, expected, p.ActualSHA256)
 	}
 	return p, nil
