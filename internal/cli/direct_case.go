@@ -58,18 +58,32 @@ func indexedProfiles(id string) ([]caseProfile, error) {
 	return rows, nil
 }
 
-func caseProfiles(args []string, out, log io.Writer) int {
+func caseProfiles(ctx context.Context, args []string, out, log io.Writer) int {
 	f := flag.NewFlagSet("cases profiles", flag.ContinueOnError)
 	f.SetOutput(log)
+	target := f.String("target", "", "resolve each profile offline in this public environment")
 	format := f.String("format", "text", "text or json")
-	if len(args) == 0 || f.Parse(args[1:]) != nil || f.NArg() != 0 || !oneOf(*format, "text", "json") || duplicateOption(args[1:], "format") {
-		fmt.Fprintln(log, "usage: cases profiles ID [--format text|json]")
+	if len(args) == 0 || f.Parse(args[1:]) != nil || f.NArg() != 0 || !oneOf(*format, "text", "json") || duplicateOption(args[1:], "format", "target") {
+		fmt.Fprintln(log, "usage: cases profiles ID [--target NAME] [--format text|json]")
+		return 2
+	}
+	empty := false
+	f.Visit(func(v *flag.Flag) {
+		if v.Value.String() == "" {
+			empty = true
+		}
+	})
+	if empty {
+		fmt.Fprintln(log, "empty profile query option")
 		return 2
 	}
 	rows, err := indexedProfiles(args[0])
 	if err != nil {
 		fmt.Fprintln(log, err)
 		return 2
+	}
+	if *target != "" {
+		return showTargetProfiles(ctx, args[0], *target, *format, rows, out, log)
 	}
 	if *format == "json" {
 		if err := json.NewEncoder(out).Encode(rows); err != nil {
@@ -123,6 +137,10 @@ func (c caseCandidate) source() string { return c.step.Config + "#" + c.step.Sui
 // Resolve against the requested inventory before comparing aliases. The case
 // identity fixes the registered definition and contract across all sources.
 func resolveCase(ctx context.Context, o runner.Options, id string, rows []caseProfile, all bool) ([]sequenceStep, error) {
+	return resolveProfiles(ctx, o, id, rows, all, nil)
+}
+
+func resolveProfiles(ctx context.Context, o runner.Options, id string, rows []caseProfile, all bool, preview *profilePreview) ([]sequenceStep, error) {
 	var candidates []caseCandidate
 	var names []string
 	for _, row := range rows {
@@ -144,6 +162,22 @@ func resolveCase(ctx context.Context, o runner.Options, id string, rows []casePr
 			}
 			if err != nil {
 				return nil, fmt.Errorf("%s / %s (%s#%s): %w", id, m.Profile, m.Config, m.Suite, err)
+			}
+			if preview != nil {
+				if err := sequenceRequirement(opts, p); err != nil {
+					return nil, err
+				}
+				if p.FilesystemControlRequested {
+					return nil, fmt.Errorf("需要显式授权 --allow-filesystem-control")
+				}
+				for _, item := range p.Items {
+					if item.Applicability == "BLOCKED" {
+						return nil, fmt.Errorf("能力受限 %v", item.Missing)
+					}
+					if item.Applicability != "SKIP" && preview.Scenario == "" {
+						preview.capture(p, item)
+					}
+				}
 			}
 			step.digest = p.SelectionDigest
 			for _, item := range p.Items {
@@ -203,6 +237,7 @@ func directCase(ctx context.Context, command string, o runner.Options, id string
 	steps, err := resolveCase(ctx, o, id, rows, all)
 	if err != nil {
 		fmt.Fprintln(log, err)
+		profileHint(log, id, o.EnvironmentPath)
 		return 2
 	}
 	if command == "run" {

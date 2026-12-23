@@ -190,6 +190,7 @@ func beginExecution(ctx context.Context, id, kind, name, target string, start ti
 			fmt.Fprintf(log, "实际执行 %d/%d · 目标覆盖率 %.2f%% · 通过 %d 项 · 环境缺口 %d 项\n", scope.Executed, scope.Target, scope.Ratio(), scope.Passed, len(scope.Gaps))
 		}
 		x.conclude(*code)
+		fmt.Fprintln(log, x.Coverage.Line())
 		if err := publishExecution(x); err != nil {
 			fmt.Fprintln(log, "执行报告生成失败，原始批次结果保留", err)
 			if *code == 0 {

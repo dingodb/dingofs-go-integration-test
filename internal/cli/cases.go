@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -16,7 +17,7 @@ import (
 )
 
 const casesUsage = `       dingofs-test-runner cases list [--category fault] | cases audit
-       dingofs-test-runner cases profiles ID [--format text|json]
+       dingofs-test-runner cases profiles ID [--target NAME] [--format text|json]
        dingofs-test-runner cases validate [--file PATH]
        dingofs-test-runner cases show ID [--format text|yaml|json]
        dingofs-test-runner cases show --file PATH [--format text|yaml|json]
@@ -26,7 +27,7 @@ const casesUsage = `       dingofs-test-runner cases list [--category fault] | c
        validate/show/plan are offline. Only cases run executes a draft.
 `
 
-func casesMain(args []string, stdout, stderr io.Writer) int {
+func casesMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, casesUsage)
 		return 2
@@ -36,7 +37,7 @@ func casesMain(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, casesUsage)
 		return 0
 	case "profiles":
-		return caseProfiles(args[1:], stdout, stderr)
+		return caseProfiles(ctx, args[1:], stdout, stderr)
 	case "list":
 		return casesList(args[1:], stdout, stderr)
 	case "show", "validate":

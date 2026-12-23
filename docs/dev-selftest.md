@@ -2,6 +2,29 @@
 
 从项目根目录执行。按改动范围选测用 `./devtest plan` 和 `./devtest run`。单独检查已有挂载或在新卷上快速验证客户端，可继续使用[快速自测](#快速自测)。
 
+## 按环境查询用例与模块
+
+以下操作只读本地配置和计划。需要检查 Dev 时传入实际存在的本地构建。
+
+```bash
+./devtest modules check --target 16-tikv --module io
+./devtest modules check --target 40-dingofs --module io --format json
+./devtest modules check --target 16-tikv --module distributed-cache \
+  --client-binary ./build/dingo-client --cache-binary ./build/dingo-cache
+./devtest cases profiles data.overwrite_visibility --target 16-tikv
+./devtest cases profiles data.multi_reader_visibility --target 16-tikv --format json
+```
+
+**模块明细**　省略 `--module` 仍查看全部模块的默认样本。指定模块后，每种模式单列注册数、默认样本数、单例可规划数。Integration 对每个普通用例按 ID 独立规划，保留全部默认场景的约束。Attached 与 Dev 按已有挂载或同机套件的可用选择统计。Dev 需要本地客户端，分布式缓存还需提供缓存程序。
+
+例如 io 的 21 条用例在 16-tikv 默认集成选中 2 条，按 ID 单选可规划 5 条。在 40-dingofs 两个数字为 3 和 21。单例可规划数包含能够单选的默认样本，两列不能相加。JSON 的 `details` 区分默认样本 SAMPLE、未抽样但可单选 AVAILABLE、部分默认场景可用 PARTIAL、受限 BLOCKED 和专项 DEDICATED。若模块默认样本为零，仍可查询二进制是否缺失、是否需专项授权等信息。
+
+**单用例候选**　不传 `--target` 时只列静态 Profile 索引。指定目标后，按正式 Suite 分别离线规划。PLANNABLE 表示可生成计划，现场条件仍需预检。BLOCKED 显示限制原因，不生成执行命令。多个 Profile 可能指向同一场景 ID。查询不会自动切换环境、覆盖原配置或授予进程故障、文件系统管理和磁盘操作权限。
+
+`three-clients` 可能把三个客户端放在同一节点。复现跨机问题时请核对主机分布、客户端缓存策略、构建和场景 ID。选择其他配置仅供补充验证。使用输出的预览命令，不要在 `--profile` 上叠加 `--attached` 或 `--dev`。
+
+**严格选择**　`--smoke` 请求原冒烟样本，`--run smoke` 允许按环境适配。模块和自测 Run 的 `--require-all` 用于拒绝缺项。正式集成范围使用 `--strict-coverage`。这些开关不会补齐缺失的环境能力。
+
 ## 选择执行入口
 
 [统一命令示例](../README.md#选择测试范围)覆盖单场景、全部配置、Suite 和 Run。只指定 `--case` 使用开发选测路由。增加 `--profile` 或 `--all-profiles` 后，按集成场景执行。自测与集成记录可在同一份 `./devtest history` 中查询。

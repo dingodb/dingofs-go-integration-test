@@ -67,6 +67,10 @@ func loadExecution(s executionSummary) (executionRecord, error) {
 	}
 	if err == nil {
 		x.classify()
+		if x.Coverage == nil {
+			c := x.coverageSummary()
+			x.Coverage = &c
+		}
 	}
 	return x, err
 }
@@ -242,6 +246,9 @@ func (x executionRecord) show(caseID, profile string, failed bool, format string
 		}{x.executionSummary, tasks, x.Problems, x.Adaptation, x.Outside})
 	}
 	fmt.Fprintf(out, "%s · %s · %s · %s · %s/%s\n执行 %s  通过 %d/%d  资源 %s  耗时 %s\n报告 %s\n", x.Time(), strings.Join(x.Targets, ","), x.Name, x.Verdict, x.Type, x.Scope, x.ID, x.Passed(), x.Total(), x.Resources, x.Duration(), x.Page)
+	if x.Coverage != nil {
+		fmt.Fprintln(out, x.Coverage.Line())
+	}
 	if a := x.Adaptation; a != nil {
 		fmt.Fprintf(out, "目标 %d 项，实际执行 %d 项，覆盖率 %.2f%%，环境缺口 %d 项\n", a.Target, a.Executed, a.Ratio(), len(a.Gaps))
 	}

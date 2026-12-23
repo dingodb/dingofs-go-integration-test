@@ -8,6 +8,17 @@ DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模�
 
 远程登录可在本机的 `configs/credentials/ssh.yaml` 中统一配置。用 `./devtest credentials check --target 40-dingofs` 离线查看各节点的认证来源。详见[控制机 SSH 登录配置](configs/credentials/README.md)。
 
+## 先确认测试范围
+
+| 目的 | 在仓库根目录运行 |
+|---|---|
+| 区分模块默认样本、可单选用例与受限项 | `./devtest modules check --target 16-tikv --module io` |
+| 查看单个用例在当前环境的主机分布、缓存与备选配置 | `./devtest cases profiles data.overwrite_visibility --target 16-tikv` |
+| 检查新用例的归属、标签、默认样本和发布范围 | `./devtest cases check data.fsync_visibility` |
+| 让 CI 检查已有执行是否完整通过 | `./devtest coverage --require-complete EXECUTION_ID` |
+
+模块默认抽样。单独指定 Case 可能展开多个场景。复现缺陷时请核对原报告中的场景 ID、版本和环境。详见[选测明细](docs/dev-selftest.md#按环境查询用例与模块)和[完整覆盖检查](docs/regression-quality.md#完整覆盖检查)。
+
 ## 选择测试范围
 
 [环境清单](configs/environments/README.md)与[部署清单](configs/deployments/)按部署 ID 同名配对。用 `./devtest environments list` 查看可选模式和资源。`40-dingofs` 和 `40` 是不同部署，使用前请核对目标。

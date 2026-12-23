@@ -18,13 +18,23 @@ import (
 
 // Use the ordinary offline planner for every cell. Never infer coverage from
 // translated terminal messages or substitute a different execution mode.
+type caseAvailability struct {
+	Case    string `json:"case"`
+	Sample  bool   `json:"sample"`
+	Status  string `json:"status"`
+	Tasks   int    `json:"tasks"`
+	Reason  string `json:"reason,omitempty"`
+	Preview string `json:"preview,omitempty"`
+}
 type modulePlan struct {
-	Module string   `json:"module"`
-	Mode   string   `json:"mode"`
-	Total  int      `json:"total"`
-	Cases  []string `json:"cases"`
-	Tasks  int      `json:"tasks"`
-	Reason string   `json:"reason,omitempty"`
+	Details   []caseAvailability `json:"details,omitempty"`
+	Plannable *int               `json:"plannable_cases,omitempty"`
+	Module    string             `json:"module"`
+	Mode      string             `json:"mode"`
+	Total     int                `json:"total"`
+	Cases     []string           `json:"cases"`
+	Tasks     int                `json:"tasks"`
+	Reason    string             `json:"reason,omitempty"`
 }
 type modulePlanKey struct{}
 
@@ -48,12 +58,23 @@ func collectModulePlan(ctx context.Context, items []runner.PlanItem) {
 func checkModules(ctx context.Context, args []string, out, log io.Writer) int {
 	f := flag.NewFlagSet("modules check", flag.ContinueOnError)
 	f.SetOutput(log)
+	module := f.String("module", "", "show registered cases and check individual selections")
 	target := f.String("target", "", "public environment")
 	client := f.String("client-binary", "", "include Dev using a local build")
 	cache := f.String("cache-binary", "", "include the Dev cache build for distributed-cache")
 	format := f.String("format", "text", "text or json")
-	if f.Parse(args) != nil || f.NArg() != 0 || *target == "" || !oneOf(*format, "text", "json") || *cache != "" && *client == "" || duplicateOption(args, "target", "client-binary", "cache-binary", "format") {
-		fmt.Fprintln(log, "usage: ./devtest modules check --target NAME [--client-binary PATH [--cache-binary PATH]] [--format json]")
+	if f.Parse(args) != nil || f.NArg() != 0 || *target == "" || !oneOf(*format, "text", "json") || *cache != "" && *client == "" || duplicateOption(args, "module", "target", "client-binary", "cache-binary", "format") {
+		fmt.Fprintln(log, "usage: ./devtest modules check --target NAME [--module ID] [--client-binary PATH [--cache-binary PATH]] [--format json]")
+		return 2
+	}
+	empty := false
+	f.Visit(func(o *flag.Flag) {
+		if o.Value.String() == "" {
+			empty = true
+		}
+	})
+	if empty {
+		fmt.Fprintln(log, "参数不能为空")
 		return 2
 	}
 	if _, err := publicEnvironment(*target); err != nil {
@@ -74,6 +95,13 @@ func checkModules(ctx context.Context, args []string, out, log io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(log, err)
 		return 2
+	}
+	if *module != "" {
+		c.Modules, err = c.Select(nil, []string{*module})
+		if err != nil {
+			fmt.Fprintln(log, err)
+			return 2
+		}
 	}
 	modes := []string{"attached", "integration"}
 	if *client != "" {
@@ -107,6 +135,11 @@ func checkModules(ctx context.Context, args []string, out, log io.Writer) int {
 					row.Reason = "未选中可执行样本"
 				}
 			}
+			if *module != "" {
+				if !row.detail(ctx, c, m, *target) {
+					return 130
+				}
+			}
 			rows = append(rows, row)
 		}
 	}
@@ -135,6 +168,20 @@ func checkModules(ctx context.Context, args []string, out, log io.Writer) int {
 			return 2
 		}
 		for _, r := range rows {
+			if len(r.Details) > 0 {
+				fmt.Fprintf(out, "\n%s · %s · 注册 %d，默认选中 %d，单例可规划 %d\n", r.Module, r.Mode, r.Total, len(r.Cases), *r.Plannable)
+				for _, v := range r.Details {
+					label := map[string]string{"SAMPLE": "默认样本", "AVAILABLE": "未抽样，可单选", "DEDICATED": "专项", "BLOCKED": "受限", "PARTIAL": "部分样本可用"}[v.Status]
+					fmt.Fprintf(out, "  [%s] %s", label, v.Case)
+					if v.Reason != "" {
+						fmt.Fprint(out, " · ", v.Reason)
+					}
+					if v.Preview != "" {
+						fmt.Fprint(out, " · ", v.Preview)
+					}
+					fmt.Fprintln(out)
+				}
+			}
 			if r.Reason != "" {
 				fmt.Fprintf(out, "未覆盖 %s · %s · %s\n", r.Module, r.Mode, r.Reason)
 			}
@@ -150,4 +197,65 @@ func dedicatedReason(c testscope.Catalog, id string) string {
 		}
 	}
 	return ""
+}
+
+// Attached and Dev already use the full compatible selection for a module.
+// Integration samples are narrower, so plan each explicit ID independently.
+// A mixed-profile request is blocked if any of its original routes fail.
+func (r *modulePlan) detail(ctx context.Context, c testscope.Catalog, m testscope.Module, target string) bool {
+	r.Plannable = new(int)
+	for _, id := range m.Cases {
+		if ctx.Err() != nil {
+			return false
+		}
+		v := caseAvailability{Case: id, Sample: slices.Contains(r.Cases, id), Status: "BLOCKED"}
+		if r.Mode == "integration" {
+			if !slices.ContainsFunc(c.Selections, func(route testscope.Route) bool { return route.Case == id }) {
+				v.Status = "DEDICATED"
+				v.Reason = dedicatedReason(c, id)
+				if v.Reason == "" {
+					v.Reason = "无普通自测路由，请查看 suites find --case " + id
+				}
+			} else {
+				opt := []string{"plan", "--target", target, "--integration", "--case", id, "--summary"}
+				var p modulePlan
+				code := planOrRun(context.WithValue(ctx, modulePlanKey{}, &p), opt, io.Discard, io.Discard, true)
+				if code == 130 || ctx.Err() != nil {
+					return false
+				}
+				if code == 0 && len(p.Cases) == 1 && p.Cases[0] == id && p.Tasks > 0 {
+					v.Tasks = p.Tasks
+					v.Preview = "./devtest " + strings.Join(opt, " ")
+				} else {
+					v.Reason = p.Reason
+					if v.Reason == "" {
+						v.Reason = "该用例的默认场景未全部满足"
+					}
+					v.Preview = "./devtest cases profiles " + id + " --target " + target
+					if v.Sample {
+						v.Status = "PARTIAL"
+					}
+				}
+			}
+		} else if v.Sample {
+			v.Tasks = 1
+		} else if v.Reason = dedicatedReason(c, id); v.Reason != "" {
+			v.Status = "DEDICATED"
+		} else if r.Reason != "" {
+			v.Reason = r.Reason
+		} else if r.Mode == "dev" {
+			v.Reason = "当前同机套件未包含此用例"
+		} else {
+			v.Reason = "已有挂载拓扑或套件不支持"
+		}
+		if v.Tasks > 0 {
+			(*r.Plannable)++
+			v.Status = "AVAILABLE"
+			if v.Sample {
+				v.Status = "SAMPLE"
+			}
+		}
+		r.Details = append(r.Details, v)
+	}
+	return true
 }

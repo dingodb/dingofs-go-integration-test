@@ -1,0 +1,17 @@
+# 独立对照试验。保留 full 的四种配置及所有关闭重开断言。
+version: 4
+name: cto-pilot
+description: 双端关闭重开可见性，四档配置间最多两组并发，组内串行。
+baseline: none
+selections:
+  - config: ../suites/consistency/close-to-open.yaml
+    profiles:
+      - dual.no-cache.stage-on
+      - dual.local-read.stage-off
+      - dual.shared-remote.fill-on-write
+      - dual.local-writeback.default-suffix
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 2

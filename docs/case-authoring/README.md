@@ -54,6 +54,8 @@ profile=single.no-cache.stage-off
 
 第一条命令比较草稿和当前二进制，未接入的示例会列出待处理项并返回 2。第二条命令检查一个已注册用例。用 `--root DIR` 指定仓库根目录。模块归属取自内置的 `internal/testscope/catalog.json`。Suite、full 和 release 来自工作区，后两项沿用 40-dingofs-DingoStore 参考环境做离线审核。检查只读，保留已审核的发布排除项。新增用例加入正式目录时还需登记唯一的业务模块，并复核全量和发布影响。
 
+也可用 `./devtest cases check data.fsync_visibility`。检查同时列出功能标签、普通自测路由和默认样本数量。缺少功能标签会提示检索影响，已审核的专项排除仍按原有规则判定。使用 `python3 tools/check_regression_quality.py` 复核模块索引、覆盖文档、Full 和 Release 统计及发布矩阵，范围变化时需同步更新对应说明。
+
 ## 加入目录并查看运行计划
 
 Case 在构建时嵌入，Suite 在运行时读取。以下命令把两份示例分别放到 Case 和 Suite 目录，离线查看 40 环境计划。Suite 中的相对路径以复制后的目录为准。仅试用时请在独立副本中操作。

@@ -76,6 +76,7 @@ type Options struct {
 	Describe, DryRun                                               bool
 	// OnRunDirectoryCreated is called before acquiring the environment lock, with the absolute output path.
 	OnRunDirectoryCreated func(runID, outputDir string)
+	OnSelection           func([]report.CaseResult)
 	OnRunNamed            func(name, executionID string)
 }
 
@@ -457,6 +458,9 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		}
 	}
 	selectedCount = len(r.Cases)
+	if o.OnSelection != nil {
+		o.OnSelection(r.Cases)
+	}
 	for _, g := range cfg.Groups {
 		for _, id := range missingRequired(cfg, g) {
 			c := pendingFor(g.Draft, id, g.ID, "required case not selected")

@@ -131,6 +131,7 @@ func attachedCommand(ctx context.Context, command string, d devOptions, b busine
 	}
 	if d.runScope != nil {
 		steps[0].outside = append(steps[0].outside, gaps...)
+		steps[0].byCase = true
 		for _, s := range steps {
 			for _, id := range s.ids {
 				s.reasons[id] = append(s.reasons[id], "attached/"+d.runScope.name)

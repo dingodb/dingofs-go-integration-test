@@ -1,0 +1,29 @@
+﻿批次,来源,Suite,指定Profile,回退原因,计划项,按资源调度,组间独占,PASS,FAIL,INCONCLUSIVE,OBSERVED,BLOCKED,子报告耗时秒
+2,suites/application/tools.yaml,tools,,需要独占组,3,0,3,2,1,0,0,0,195.09
+3,suites/consistency/concurrent.yaml,continuous,,需要独占组,1,0,1,1,0,0,0,0,84.68
+10,suites/cache/layered.yaml,cache-layered-read,,未纳入已审查队列,1,1,0,0,1,0,0,0,50.93
+11,suites/cache/invalidation.yaml,cache-refresh,,未纳入已审查队列,16,16,0,15,1,0,0,0,771.5
+13,suites/data/concurrent-io.yaml,data-transitions,,需要独占组,47,24,23,47,0,0,0,0,1737.41
+15,suites/consistency/close-to-open.yaml,close-to-open,dual.no-cache.stage-on,专用路由或指定 Profile,7,7,0,7,0,0,0,0,278.77
+16,suites/consistency/close-to-open.yaml,close-to-open,dual.local-read.stage-off,专用路由或指定 Profile,7,7,0,7,0,0,0,0,266.67
+17,suites/consistency/close-to-open.yaml,close-to-open,dual.shared-remote.fill-on-write,专用路由或指定 Profile,7,7,0,7,0,0,0,0,250.61
+18,suites/consistency/close-to-open.yaml,close-to-open,dual.local-writeback.default-suffix,专用路由或指定 Profile,7,7,0,7,0,0,0,0,263.18
+24,suites/recovery/writeback.yaml,integration,,未纳入已审查队列,3,3,0,2,0,1,0,0,259.93
+25,suites/recovery/writeback.yaml,writeback-limited,,未纳入已审查队列,2,2,0,2,0,0,0,0,167.25
+27,suites/cache/fill-policy.yaml,node-read,,观测范围超出已审查边界,1,0,1,1,0,0,0,0,122.62
+28,suites/consistency/metadata-isolation.yaml,remote-metadata,,观测范围超出已审查边界,1,0,1,1,0,0,0,0,169.06
+30,suites/cache/isolation.yaml,peer-cache,,观测范围超出已审查边界,4,0,4,3,0,1,0,0,602.37
+32,suites/cache/eviction.yaml,bounded-capacity,,观测范围超出已审查边界,1,0,1,1,0,0,0,0,252.87
+34,suites/management/subdir.yaml,integration,subdir-scope,专用路由或指定 Profile,2,0,2,2,0,0,0,0,166.21
+35,suites/management/subdir.yaml,integration,subdir-nested,专用路由或指定 Profile,2,0,2,2,0,0,0,0,137.57
+36,suites/management/quota.yaml,integration,quota-control,包含诊断或能力缺口,5,0,5,0,0,0,0,5,
+37,suites/management/warmup.yaml,integration,warmup-control,包含诊断或能力缺口,1,0,1,0,0,0,0,1,
+38,suites/management/trash.yaml,integration,trash-control,包含诊断或能力缺口,1,0,1,0,0,0,0,1,
+39,suites/management/dirstat.yaml,accounting,,专用路由或指定 Profile,3,0,3,3,0,0,0,0,42.9
+41,suites/cache/fallback.yaml,fault,,故障注入,2,0,2,2,0,0,0,0,398.39
+42,suites/recovery/cache-restart.yaml,writeback-recovery,,故障注入,2,0,2,1,0,1,0,0,368.14
+43,suites/recovery/client-crash.yaml,fault,,专用路由或指定 Profile,5,0,5,5,0,0,0,0,139.92
+44,suites/recovery/crash-diagnostics.yaml,diagnostics,,包含诊断或能力缺口,8,0,8,0,0,0,8,0,154.08
+45,suites/cache/capacity.yaml,privileged-integration,,专用路由或指定 Profile,2,0,2,2,0,0,0,0,175.87
+46,suites/filesystem/publication.yaml,integration,,无兼容 Suite 配对,20,13,7,20,0,0,0,0,1083.06
+47,suites/consistency/publication.yaml,joint-publication,,需要独占组,13,11,2,13,0,0,0,0,410.25

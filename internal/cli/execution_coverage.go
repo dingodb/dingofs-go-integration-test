@@ -21,6 +21,8 @@ type moduleCounts struct {
 	Outside  int `json:"unmatched_cases"`
 }
 type coverageView struct {
+	Coverage    *targetCoverage            `json:"target_coverage,omitempty"`
+	Rejection   string                     `json:"gate_error,omitempty"`
 	Execution   string                     `json:"execution_id"`
 	Environment string                     `json:"environment"`
 	Name        string                     `json:"name"`
@@ -33,7 +35,7 @@ type coverageView struct {
 // Use final controller rows for regressions. For older suite records recover
 // execution evidence from the matching raw report, never from PASS alone.
 func executionCoverage(x executionRecord) (coverageView, error) {
-	v := coverageView{x.ID, x.Target(), x.Name, x.Verdict, x.Resources, map[string]*moduleCounts{}, map[string][]report.Status{}}
+	v := coverageView{Coverage: x.Coverage, Execution: x.ID, Environment: x.Target(), Name: x.Name, Verdict: x.Verdict, Resources: x.Resources, Modules: map[string]*moduleCounts{}, Scenarios: map[string][]report.Status{}}
 	bucket := func(id string) *moduleCounts {
 		_, name := testscope.Ownership(id)
 		if name == "" {
@@ -93,11 +95,13 @@ func executionCoverage(x executionRecord) (coverageView, error) {
 func coverageCommand(args []string, out, log io.Writer) int {
 	f := flag.NewFlagSet("coverage", flag.ContinueOnError)
 	f.SetOutput(log)
+	strict := f.Bool("require-complete", false, "fail unless the frozen target passed and resources were released")
 	format := f.String("format", "text", "text or json")
-	if f.Parse(args) != nil || f.NArg() == 0 || !oneOf(*format, "text", "json") {
-		fmt.Fprintln(log, "usage: ./devtest coverage [--format json] EXECUTION_ID ...")
+	if f.Parse(args) != nil || duplicateOption(args, "require-complete", "format") || f.NArg() == 0 || !oneOf(*format, "text", "json") {
+		fmt.Fprintln(log, "usage: ./devtest coverage [--require-complete] [--format json] EXECUTION_ID ...")
 		return 2
 	}
+	code := 0
 	var views []coverageView
 	for _, id := range f.Args() {
 		if id == "" {
@@ -113,6 +117,13 @@ func coverageCommand(args []string, out, log io.Writer) int {
 			fmt.Fprintln(log, err)
 			return 2
 		}
+		if *strict {
+			if err := x.gateError(); err != nil {
+				v.Rejection = err.Error()
+				fmt.Fprintf(log, "%s · %v\n", x.ID, err)
+				code = 2
+			}
+		}
 		views = append(views, v)
 	}
 	if *format == "json" {
@@ -120,11 +131,14 @@ func coverageCommand(args []string, out, log io.Writer) int {
 			fmt.Fprintln(log, err)
 			return 2
 		}
-		return 0
+		return code
 	}
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	for _, v := range views {
 		fmt.Fprintf(w, "%s · %s · %s · %s · %s\n", v.Execution, v.Environment, v.Name, v.Verdict, v.Resources)
+		if v.Coverage != nil {
+			fmt.Fprintln(w, v.Coverage.Line())
+		}
 		fmt.Fprintln(w, "模块\t记录项\t实际执行\t通过\t资源缺口\t未匹配 Case")
 		for _, name := range slices.Sorted(maps.Keys(v.Modules)) {
 			m := v.Modules[name]
@@ -144,5 +158,5 @@ func coverageCommand(args []string, out, log io.Writer) int {
 		fmt.Fprintln(log, err)
 		return 2
 	}
-	return 0
+	return code
 }

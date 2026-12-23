@@ -1,0 +1,11 @@
+# 与 cto-pilot 共用场景，只将组间并发上限调回 1。
+version: 4
+name: cto-control
+description: 双端关闭重开可见性，四档配置依次执行。
+baseline: none
+selections_from: cto-pilot.yaml
+run:
+  timeout: 120m
+  seed: 1
+  jobs: 1
+  group_jobs: 1

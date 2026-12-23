@@ -328,6 +328,7 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 		return nil, fmt.Errorf("no ordinary cases match selection")
 	}
 	steps[0].outside = outside
+	steps[0].byCase = b.active() && len(b.features) == 0
 	if b.requireAll && len(outside) > 0 {
 		return steps, fmt.Errorf("--require-all: %d module cases outside selected routes, first %s", len(outside), outside[0].Case)
 	}

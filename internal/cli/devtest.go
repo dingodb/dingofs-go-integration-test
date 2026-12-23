@@ -23,15 +23,18 @@ import (
 	"dingofs-test/internal/testscope"
 )
 
-const devUsage = `  ./devtest cases list
-  ./devtest cases profiles ID
+const devUsage = `  选测范围 · --module 为默认样本，--case 可能选中多个场景，--profile 精确指定场景
+  --smoke 要求原冒烟样本，--run smoke 根据环境适配。集成严格覆盖用 --strict-coverage，自测用 --require-all
+  ./devtest cases check ID | cases check --file PATH
+  ./devtest cases list
+  ./devtest cases profiles ID [--target NAME]
   ./devtest plan|run [--target NAME | --environment FILE] --case ID (--profile NAME | --all-profiles)
   ./devtest plan|run [--target NAME | --environment FILE] --suite 目录/文件[#套件名]
   ./devtest plan|run [--target NAME | --environment FILE] --run 计划名
   ./devtest report start|stop|restart|status
   ./devtest report [ID | --execution ID | --run ID | --last] [--target NAME] [--case ID] [--profile NAME] [--failed]
   ./devtest credentials check [--target NAME]
-  ./devtest coverage [--format json] EXECUTION_ID ...
+  ./devtest coverage [--require-complete] [--format json] EXECUTION_ID ...
   ./devtest history [--type TYPE] [--scope case|suite|run] [--case ID] [--profile NAME] [--target NAME] [--limit N] [--format json] [--refresh-index | --reindex | --import-full output/full-matrix/DIR]
   ./devtest status [--target NAME]
   ./devtest clients [ID | --execution ID] [--case ID] [--conf | --logs]
@@ -46,7 +49,7 @@ const devUsage = `  ./devtest cases list
   ./devtest environments [list | show NAME | inspect NAME [--offline] [--format json]]
   ./devtest rerun ID|REPORT [--dry-run] [--client-binary PATH] [--cache-binary PATH] [--lock-wait DURATION]
   ./devtest modules [list | pending]
-  ./devtest modules check --target NAME [--client-binary PATH [--cache-binary PATH]] [--format json]
+  ./devtest modules check --target NAME [--module ID] [--client-binary PATH [--cache-binary PATH]] [--format json]
   ./devtest preflight --target NAME --attached|--integration|--dev [--client-binary PATH] --module ID
   ./devtest cases [--module ID] [--target NAME | --mount [HOST:]PATH] [--format json]
   ./devtest plan|run --target NAME [--attached | --integration | --managed] [--module ID --require-all | --case ID ... | --smoke]
@@ -271,6 +274,9 @@ func devMain(ctx context.Context, args []string, stdout, stderr io.Writer) (code
 		case "modules", "cases":
 			if args[0] == "modules" && len(args) > 1 && args[1] == "check" {
 				return checkModules(ctx, args[2:], stdout, stderr)
+			}
+			if args[0] == "cases" && len(args) > 1 && args[1] == "profiles" {
+				return Main(ctx, args, stdout, stderr)
 			}
 			if args[0] == "cases" {
 				for _, arg := range args[1:] {
@@ -543,6 +549,11 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 	if plan.DryRun == nil || plan.DryRun.SelectedTasks == 0 || plan.DryRun.InapplicableTasks > 0 || len(plan.ProcessFaultCases) > 0 || plan.UsesDiskFixture {
 		return blocked("plan", fmt.Errorf("expected a nonempty, applicable devtest selection without faults or disk fixtures"))
 	}
+	if x := recording(ctx); x != nil && !x.Frozen {
+		x.ByCase = d.runScope != nil || d.module != "" && d.testCase == ""
+		x.rememberPlan(1, plan)
+		x.Frozen = true
+	}
 	if d.runScope != nil {
 		available := map[string]bool{}
 		for _, item := range plan.Items {
@@ -560,7 +571,7 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 	}
 	if d.module != "" && d.testCase == "" {
 		fmt.Fprintf(stdout, "同机套件 %s · 模块 %s 选中 %d/%d 个用例，未选用例不计入覆盖\n", d.suite, d.module, plan.DryRun.UniqueCases, len(o.BusinessCases))
-		if d.explicitDev {
+		if d.explicitDev || recording(ctx) != nil {
 			selected := map[string]bool{}
 			for _, item := range plan.Items {
 				selected[item.CaseID] = true

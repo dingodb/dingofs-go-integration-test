@@ -121,7 +121,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		if len(args) > 1 && (args[1] == "plan" || args[1] == "run") {
 			return draftCommand(ctx, args[1:], stdout, stderr)
 		}
-		return casesMain(args[1:], stdout, stderr)
+		return casesMain(ctx, args[1:], stdout, stderr)
 	}
 	if args[0] == "suites" || args[0] == "runs" || args[0] == "plan" && len(args) > 1 && args[1] == "diff" {
 		return indexMain(ctx, args, stdout, stderr)
@@ -294,6 +294,10 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		} else {
 			o.RunName = "attached-" + scope.name
 		}
+	}
+	if devtest && (dev || mounts.attached) && (profile != "" || business.allProfiles && len(business.features) == 0) {
+		fmt.Fprintln(stderr, "单用例 --profile 或 --all-profiles 使用 Suite 定义的执行方式，不能叠加 --dev 或 --attached。请用 ./devtest cases profiles ID --target NAME 核对主机和缓存。")
+		return 2
 	}
 	if devtest && (profile != "" || business.allProfiles && len(business.features) == 0 || strings.ContainsAny(o.SuiteName, "/#") || shortRun != "") {
 		next, err := integrationArgs(f, args)
@@ -560,7 +564,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		}
 		code = businessCommand(ctx, args[0], business, *smoke, o, summary, stdout, stderr)
 		if code == 2 && devtest && len(business.caseIDs) == 1 && !business.active() && !*smoke && ctx.Value(retryKey{}) == nil {
-			fmt.Fprintf(stderr, "可用 ./devtest cases profiles %s 查看候选配置。用 --target 选择环境，或用 --profile NAME 单独验证一种配置。\n", business.caseIDs[0])
+			profileHint(stderr, business.caseIDs[0], o.EnvironmentPath)
 		}
 		return code
 	}
@@ -781,6 +785,8 @@ func executeSelection(ctx context.Context, action, entryType string, o runner.Op
 	if o.RunName == "" && o.CaseName == "" && o.RunFile == "" && o.ConfigPath != "" && o.SuiteName != "" {
 		label = envStem(o.ConfigPath) + "#" + o.SuiteName
 	}
+	var frozen executionRecord
+	o.OnSelection = frozen.rememberSelection
 	announce := o.OnRunDirectoryCreated
 	o.OnRunDirectoryCreated = func(id, dir string) {
 		announce(id, dir)
@@ -794,6 +800,8 @@ func executeSelection(ctx context.Context, action, entryType string, o runner.Op
 	entry := recording(ctx)
 	entry.Started = r.StartedAt
 	entry.Planned = 1
+	entry.Expected = frozen.Expected
+	entry.Frozen = len(entry.Expected) > 0
 	entry.capture(r, err)
 	if a := runCoverageFor(ctx); a != nil {
 		for _, c := range r.Cases {

@@ -22,6 +22,20 @@ def run(*args, capture=False):
                           stdout=subprocess.PIPE if capture else None).stdout
 
 
+def check_plan_counts(doc, plans):
+    for name in ("full", "release"):
+        plan = plans[name]
+        cells = [line.split("|")[3].strip() for line in doc.splitlines()
+                 if line.startswith("|") and f"[{name}](../configs/runs/{name}.yaml)" in line
+                 and line.count("|") >= 5]
+        expected = (f"{plan['unique_cases']} 个用例，{plan['unique_scenarios']} 个场景，"
+                    f"{plan['tasks']} 个计划执行项")
+        if name == "release":
+            expected += f"，{len(plan['batches'])} 个套件选择"
+        if cells != [expected]:
+            raise SystemExit(f"docs/regression-quality.md 的 {name} 计划统计已变化，应为 {expected}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="new directory for the reviewed plans")
@@ -37,7 +51,7 @@ def main():
         "-p", "test_check_dev*.py")
     go = shutil.which("go") or ROOT / ".tools/go1.24.13/bin/go"
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
-        "^Test(SevenDirectoryMigration|SuiteTopics|PeerPublication.*|FunctionalCases|FunctionalCoverage.*|Feature.*|BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
+        "^Test(TargetCoverage.*|TargetProfile.*|ModuleDetail.*|CaseIntegrationCheck|SevenDirectoryMigration|SuiteTopics|PeerPublication.*|FunctionalCases|FunctionalCoverage.*|Feature.*|BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
         "DevDiagnosis.*|DevInspectAndCompatibleCases|RetryMultipleProfilesAndComponents|"
         "CheckedInProjections|CaseProfiles|SharedConfigsHaveNoInlineSSHPasswords|OneSharedInventoryPerCluster|SharedRoutePlans|"
         "WorkerProjectionIsLocalAndRestricted|SharedInventoryChecksUnselectedResources|"
@@ -84,6 +98,7 @@ def main():
             "--config", "configs/suites/consistency/visibility.yaml", "--suite", "cross-client-visibility",
             "--environment", "configs/environments/40-dingofs.yaml", capture=True))
     full, required = reports["full"], reports["release"]
+    check_plan_counts((ROOT / "docs/regression-quality.md").read_text(encoding="utf-8"), reports)
     scope = required["release"]
     if (full["matrix_sha256"] != required["matrix_sha256"] or
             full["tasks"] != required["tasks"] + scope["observations"] + scope["unsupported"]):

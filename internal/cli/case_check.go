@@ -71,6 +71,13 @@ func checkCaseIntegration(ctx context.Context, args []string, out, log io.Writer
 	default:
 		fmt.Fprintln(out, "[通过] 用例目录 ·", c.Definition.SourcePath)
 	}
+	if ok {
+		if len(c.Definition.Features) == 0 {
+			fmt.Fprintln(out, "[提示] 功能标签 · 未标注，按功能检索不会命中")
+		} else {
+			fmt.Fprintln(out, "[通过] 功能标签 ·", strings.Join(c.Definition.Features, ", "))
+		}
+	}
 	catalog, err := testscope.Load()
 	if err != nil {
 		problem("模块归属", err)
@@ -87,6 +94,19 @@ func checkCaseIntegration(ctx context.Context, args []string, out, log io.Writer
 			problem("模块归属", fmt.Sprintf("internal/testscope/catalog.json 应登记一次，当前 %d 次", len(owners)))
 		} else {
 			fmt.Fprintln(out, "[通过] 模块归属 ·", owners[0])
+			total, sampled := 0, 0
+			for _, route := range catalog.Selections {
+				if route.Case == id {
+					total++
+					if route.Sample {
+						sampled++
+					}
+				}
+			}
+			fmt.Fprintf(out, "[范围] 普通自测路由 %d · 默认样本 %d\n", total, sampled)
+			if total == 0 {
+				fmt.Fprintln(out, "[提示] 需单独核对专项入口与权限", dedicatedReason(catalog, id))
+			}
 		}
 	}
 	index, err := suiteindex.LoadSuites(dir)
@@ -108,6 +128,7 @@ func checkCaseIntegration(ctx context.Context, args []string, out, log io.Writer
 			problem(name, err)
 			continue
 		}
+		fmt.Fprintf(out, "[计划] %s · %d 个套件选择 · %d 个场景 · %d 个计划执行项\n", name, len(p.Batches), p.Scenarios, p.Tasks)
 		count := 0
 		for _, b := range p.Batches {
 			for _, task := range b.Tasks {
@@ -130,5 +151,6 @@ func checkCaseIntegration(ctx context.Context, args []string, out, log io.Writer
 			problem(name, "未纳入全量回归")
 		}
 	}
+	fmt.Fprintln(out, "合入前运行 python3 tools/check_regression_quality.py，核对索引、文档统计和发布矩阵。")
 	return status
 }

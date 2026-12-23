@@ -127,6 +127,7 @@ func runBatches(ctx context.Context, command string, options runner.Options, std
 }
 
 type sequenceStep struct {
+	byCase bool
 	config.RunSequenceSelection
 	expected []string
 	reasons  map[string][]string
@@ -205,8 +206,10 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		}
 	}
 	// A rerun only schedules the batches retained by the retry filter.
+	byCase := previous == nil && len(selections) > 0 && selections[0].byCase
 	record := recording(ctx)
 	if record != nil {
+		record.ByCase = byCase
 		record.Planned = len(selections)
 		for _, sel := range selections {
 			if name := envStem(sel.Environment); targetName.MatchString(name) {
@@ -248,6 +251,9 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			o := selection.options(options)
 			o.DryRun = true
 			plan, err := runner.Plan(ctx, o)
+			if record != nil && command == "run" {
+				record.rememberPlan(i+1, plan)
+			}
 			targets = append(targets, plan.DevelopmentTargets...)
 			if x != nil {
 				sel := plannedSelection{Suite: selection.Suite, Profile: selection.profile, Cases: selection.ids}
@@ -287,6 +293,9 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 				fmt.Fprintln(stderr, err)
 				return 2
 			}
+		}
+		if record != nil && command == "run" {
+			record.Frozen = true
 		}
 		if command == "preflight" {
 			if err := prepareDevelopment(ctx, options.Development, targets, true, stderr); err != nil {
@@ -391,6 +400,11 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			if planErr == nil {
 				planErr = request.bind(i+1, plan)
 			}
+			if planErr != nil {
+				if m, _ := ctx.Value(modulePlanKey{}).(*modulePlan); m != nil && m.Reason == "" {
+					m.Reason = diagnosticText(planErr.Error())
+				}
+			}
 			result.Plan, err = &plan, planErr
 			if err != nil {
 				result.ExitCode = 2
@@ -472,6 +486,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			return 2
 		}
 	}
+	var scope *targetCoverage
 	var summary *runner.DryRunSummary
 	if options.DryRun && code == 0 && len(results) == len(selections) {
 		summary = &runner.DryRunSummary{InapplicableReasons: map[string]int{}}
@@ -499,6 +514,18 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		summary.CountSelected(items)
 		summary.UniqueCases = len(unique)
 		collectModulePlan(ctx, items)
+		preview := executionRecord{ByCase: byCase, Frozen: true, Adaptation: runCoverageFor(ctx)}
+		if request != nil {
+			preview.Outside = request.Outside
+		}
+		for i, batch := range results {
+			preview.rememberPlan(i+1, *batch.Plan)
+		}
+		c := preview.measure()
+		if c.State != "UNKNOWN" {
+			c.State = "PLANNED"
+			scope = &c
+		}
 	}
 	var complete *bool
 	if command == "run" {
@@ -518,6 +545,9 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		}
 	}
 	if textSummary {
+		if scope != nil {
+			fmt.Fprintln(stdout, scope.Line())
+		}
 		if direct {
 			fmt.Fprintf(stdout, "单用例 · %s · %d 个不同场景 · %s\n", request.Required[0].Case, len(selections), options.EnvironmentPath)
 		} else if request != nil {
@@ -572,6 +602,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		html = filepath.Join(record.Dir(), "report.html")
 	}
 	if err := json.NewEncoder(stdout).Encode(struct {
+		Coverage      *targetCoverage       `json:"target_coverage,omitempty"`
 		Adaptation    *runCoverage          `json:"adaptation,omitempty"`
 		Request       *requestCoverage      `json:"request_coverage,omitempty"`
 		HTML          string                `json:"execution_html,omitempty"`
@@ -580,7 +611,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 		DryRun        *runner.DryRunSummary `json:"dry_run,omitempty"`
 		Selected      int                   `json:"selected_batches"`
 		ExecutionID   string                `json:"execution_id,omitempty"`
-	}{runCoverageFor(ctx), request, html, complete, results, summary, len(selections), options.ExecutionID}); err != nil {
+	}{scope, runCoverageFor(ctx), request, html, complete, results, summary, len(selections), options.ExecutionID}); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}

@@ -1,5 +1,22 @@
 # 测试结论审计与发布必测
 
+## 完整覆盖检查
+
+使用本次运行输出的执行编号。查询默认只展示证据。CI 若要求完整通过，可以单独增加严格检查。
+
+```bash
+./devtest coverage EXECUTION_ID
+./devtest coverage --require-complete --format json EXECUTION_ID
+```
+
+严格检查按每个执行编号独立判断。只有目标明确、每个计划来源的断言全部执行并通过、证据可核对、执行正常结束且资源为 RELEASED 时才返回 0。缺失原始报告、部分覆盖、仅观察、能力受限、回收异常或失败返回 2。传入多个编号时，任一失败都将阻止通过。保留原任务退出码，不能用复测或不同执行的并集覆盖原失败。发布仍使用 release 的正式验收策略，单个请求完整通过只能证明该请求达标。
+
+新执行的 `summary.json`、`execution.json` 和 `./devtest report --execution ID --format json` 中的 `target_coverage` 记录统计单位、目标、选中、执行、通过和缺口。执行报告还保存计划批次、Case 和场景 ID，以便核对相同场景的不同来源。旧记录原样保留。适配信息足够时可展示原有统计，缺乏原计划证据时显示 UNKNOWN，严格检查拒绝放行。
+
+- 模块和 Attached、Dev 的自测 Run 按不同 Case 统计。一个 Case 的全部已选场景均实际执行才计为已执行。默认样本通过与模块覆盖完整分别判断。
+- Integration Run 及单例场景按执行项计算。按原计划保留重复来源。环境适配时 `adaptation.gaps` 与 `outside` 可能描述同一批缺口，只计一次。
+- PLANNED 表示离线计划。COMPLETE 表示全部目标实际执行，可能包含失败。PARTIAL 表示存在未覆盖项。检查结果时同时看测试判定、通过数、诊断项和回收状态。例如自测 8/8 通过仍可能只覆盖 8/11 个目标 Case。普通自测的退出码保持兼容。
+
 ## 合并前离线核对
 
 在仓库根目录执行下列命令。脚本构建临时 Runner、执行授权和判定反例、检查共享 YAML、检查自动生成的 Suite 文档并展开四份计划。无需连接集群、创建挂载或申请环境锁。首次构建需要 Go 依赖。
@@ -15,7 +32,7 @@ python3 tools/check_regression_quality.py
 | 日常回归 | [regular](../configs/runs/regular.yaml) | 48 个用例，81 个场景，23 个批次，预计 35 次初始挂载 | 使用 `--strict-coverage`，核对 6 个历史失败组合。需具备 tar 工具、三个客户端和共享缓存 |
 | 进程故障 | [fault/worker-process-fault](../configs/runs/fault/worker-process-fault.yaml) | 2 项临时缓存成员中断和 5 项客户端崩溃恢复 | 与全量的两个 fault 批次逐项对照。执行前核实[专用池和路由](../configs/runs/README.md#隔离故障回归)，仅授予本次受管进程故障权限 |
 | 全量审计 | [full](../configs/runs/full.yaml) | 236 个用例，377 个场景，401 个计划执行项 | 保留所有来源、诊断和阻塞项。当前有 7 项能力阻塞，即使其余项目符合预期也会返回 2 |
-| 发布必测 | [release](../configs/runs/release.yaml) | 227 个用例，362 个场景，386 个计划执行项，40 个套件选择 | 逐项验收所有计划执行项。全部启动并通过、回收可确认、控制机无异常才返回 0 |
+| 发布必测 | [release](../configs/runs/release.yaml) | 227 个用例，362 个场景，386 个计划执行项，43 个套件选择 | 逐项验收所有计划执行项。全部启动并通过、回收可确认、控制机无异常才返回 0 |
 
 日常回归固定 3 项 `dual.no-cache.stage-on` 改名检查、1 项 `dual.shared-remote.fill-on-write` 目录树改名、2 项 `dual.no-cache.stage-off` 的旧句柄重开和 tar 恢复。新组合复用原有套件中的客户端配置。未修改等待窗口、比较规则或已知问题签名。
 

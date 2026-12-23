@@ -19,6 +19,7 @@ import (
 // Execution pages are projections. Only the original RunID directory is
 // authoritative for recovery, replays and the acceptance ledger.
 type executionSummary struct {
+	Coverage  *targetCoverage       `json:"target_coverage,omitempty"`
 	Progress  *executionProgress    `json:"progress,omitempty"`
 	ID        string                `json:"execution_id"`
 	Name      string                `json:"name"`
@@ -42,10 +43,14 @@ type executionSummary struct {
 	Imported  bool                  `json:"imported,omitempty"`
 }
 type executionRecord struct {
-	Adaptation      *runCoverage       `json:"adaptation,omitempty"`
-	FollowupSources map[string]string  `json:"followup_sources,omitempty"`
-	Gate            *report.MatrixGate `json:"gate,omitempty"`
-	RecoveredAt     *time.Time         `json:"recovered_at,omitempty"`
+	Expected        []plannedOccurrence `json:"planned_occurrences,omitempty"`
+	Frozen          bool                `json:"plan_frozen,omitempty"`
+	ByCase          bool                `json:"count_cases,omitempty"`
+	Unsupported     int                 `json:"unsupported_tasks,omitempty"`
+	Adaptation      *runCoverage        `json:"adaptation,omitempty"`
+	FollowupSources map[string]string   `json:"followup_sources,omitempty"`
+	Gate            *report.MatrixGate  `json:"gate,omitempty"`
+	RecoveredAt     *time.Time          `json:"recovered_at,omitempty"`
 	executionSummary
 	Source    string           `json:"source,omitempty"`
 	Outside   []scopeGap       `json:"outside,omitempty"`
@@ -63,6 +68,7 @@ type executionBatch struct {
 	Retention                                                   []string
 }
 type taskRecord struct {
+	Batch                                                                                         int    `json:"batch,omitempty"`
 	ScenarioID                                                                                    string `json:"scenario_id,omitempty"`
 	Executed                                                                                      bool   `json:"executed,omitempty"`
 	ID, Instance, Session, Profile, Group, Step, Actor, Check, Reason, Expected, Actual, Previous string
@@ -160,7 +166,7 @@ func (x *executionRecord) add(r report.Report, source string) {
 		b.Clients = append(b.Clients, v)
 	}
 	for _, c := range r.Cases {
-		row := taskRecord{ID: c.ID, Status: c.Status, Instance: c.InstanceID, Group: c.GroupID, Profile: c.EnvironmentProfile, Session: c.SessionID}
+		row := taskRecord{ScenarioID: c.ScenarioID, Executed: c.Executed(), ID: c.ID, Status: c.Status, Instance: c.InstanceID, Group: c.GroupID, Profile: c.EnvironmentProfile, Session: c.SessionID}
 		if c.Status != report.Pass {
 			i := c.Issue()
 			row.Step, row.Actor, row.Check = i.Step, i.Actor, i.Check
@@ -214,6 +220,7 @@ func (x *executionRecord) tasks() []taskRecord {
 }
 func (x *executionRecord) conclude(code int) {
 	x.Code = code
+	defer func() { c := x.coverageSummary(); x.Coverage = &c }()
 	if x.Planned == 0 && len(x.Batches) > 0 {
 		x.Planned = len(x.Batches)
 	}
@@ -362,6 +369,13 @@ func (x *executionRecord) regressionSummary(s regression.Summary, p regression.P
 	x.Name = envStem(p.RunFile)
 	x.target(p.EnvironmentID)
 	x.Planned = len(p.Batches)
+	x.Unsupported = p.Unsupported
+	for i, b := range p.Batches {
+		for _, v := range b.Tasks {
+			x.Expected = append(x.Expected, plannedOccurrence{i + 1, v.Case, v.ScenarioID, v.Disposition == "observation"})
+		}
+	}
+	x.Frozen = len(x.Expected) == p.Tasks
 	if s.CleanupProblems > 0 {
 		x.Resources = "UNCONFIRMED"
 	}
@@ -379,7 +393,7 @@ func (x *executionRecord) regressionSummary(s regression.Summary, p regression.P
 		}
 	}
 	for _, t := range s.Tasks {
-		row := taskRecord{ScenarioID: t.ScenarioID, Executed: t.Executed, ID: t.Case, Group: t.Group, Profile: t.Profile, Status: t.Verdict, Reason: diagnosticText(t.Reason)}
+		row := taskRecord{Batch: t.Batch, ScenarioID: t.ScenarioID, Executed: t.Executed, ID: t.Case, Group: t.Group, Profile: t.Profile, Status: t.Verdict, Reason: diagnosticText(t.Reason)}
 		if t.Attempts > 1 {
 			row.Previous = string(t.First)
 		}

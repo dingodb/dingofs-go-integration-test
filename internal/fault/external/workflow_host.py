@@ -194,7 +194,7 @@ def start(kind, args, restart=False, negative=False):
             raise RuntimeError("managed service exited")
         if client:
             return mounted()
-        return any(m["member_id"] == member and m["state"] == 1 for m in members(group))
+        return any(m["member_id"] == member and m.get("state", 0) == 1 for m in members(group))
     wait(ready, args.get("mount_ready_timeout", 90))
     if client and mounted():
         info["mount_id"] = mounted()
@@ -331,13 +331,13 @@ def isolated_cleanup():
         return m
     def offline():
         m = lookup()
-        return not m or m["state"] == 3
+        return not m or m.get("state", 0) == 3
     wait(offline, 180)
     for action in ("unlock", "leave", "delete"):
         m = lookup()
         if not m:
             return
-        require(m["state"] == 3 and not running(saved), "cache still active")
+        require(m.get("state", 0) == 3 and not running(saved), "cache still active")
         if action == "unlock" and m.get("locked", False) is False:
             continue
         if action == "leave" and not m.get("group_name"):
@@ -370,23 +370,23 @@ def cache_step(op, a, v):
         rows = [m for m in members(name) if m["member_id"] == peer["Member"]
                 and m["ip"] == peer["Host"] and m["port"] == peer["CachePort"]]
         require(len(rows) == 1 and rows[0]["state"] == 1, "unavailable weight target")
-        return {"weight": rows[0]["weight"]}
+        return {"weight": rows[0].get("weight", 0)}
     elif op in ("wait_cache_members_online", "verify_cache_member", "start_cache",
                 "restore_cache_cluster"):
         def ready():
             rows = members(name)
             ids = [member] if isolated else [n["Member"] for n in nodes]
-            if any(m["member_id"] not in ids and m["state"] == 1 for m in rows):
+            if any(m["member_id"] not in ids and m.get("state", 0) == 1 for m in rows):
                 raise RuntimeError("unexpected online member")
             rows = [m for m in rows if m["member_id"] in ids]
-            count = sum(m["state"] == 1 for m in rows)
+            count = sum(m.get("state", 0) == 1 for m in rows)
             if "total_count" in v and len(rows) != int(v["total_count"]):
                 return False
             if "member_weight" in v:
                 return cache_step("weight", a, {})["weight"] == v["member_weight"]
             if op == "start_cache":
                 return any(m["member_id"] == ids[int(a["cache"][-1])-1]
-                           and m["state"] == 1 for m in rows)
+                           and m.get("state", 0) == 1 for m in rows)
             return count == int(v.get("online_count", a.get("online_count", len(ids))))
         wait(ready, timeout)
     elif op == "capture_cache_usage":
