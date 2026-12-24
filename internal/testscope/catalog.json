@@ -49,6 +49,7 @@
         "meta.readdir_pagination_large_dir",
         "meta.remote_cache_rename_overwrite_atomicity",
         "meta.rename_overwrite_atomicity",
+        "meta.rename_overwrite_strict",
         "meta.rename_unlink_race",
         "meta.replace_open_snapshot",
         "meta.single_dir_create_visibility",
@@ -129,6 +130,7 @@
         "data.overlap_ranges",
         "data.overlap_serial",
         "data.overwrite",
+        "data.pwrite_history",
         "data.same_page_writes",
         "data.seam_handoff",
         "data.seeded_boundary_patches",
@@ -283,8 +285,8 @@
         "cache_node.sigkill_restart",
         "cache_node.sigterm_restart",
         "cache_node.start_args",
-        "cache_node.start_mixed",
-        "cache_node.start_conf"
+        "cache_node.start_conf",
+        "cache_node.start_mixed"
       ]
     },
     {
@@ -2867,6 +2869,42 @@
       "sample": true
     },
     {
+      "config": "configs/suites/cache/node-startup.yaml",
+      "suite": "node-startup",
+      "profile": "members-startup-dingo-args",
+      "case": "cache_node.start_args",
+      "smoke": false,
+      "sample": false,
+      "isolated": true
+    },
+    {
+      "config": "configs/suites/cache/node-startup.yaml",
+      "suite": "node-startup",
+      "profile": "members-startup-dingo-args",
+      "case": "cache_node.member_list",
+      "smoke": false,
+      "sample": false,
+      "isolated": true
+    },
+    {
+      "config": "configs/suites/cache/node-startup.yaml",
+      "suite": "node-startup",
+      "profile": "members-startup-dingo-mixed",
+      "case": "cache_node.start_mixed",
+      "smoke": false,
+      "sample": false,
+      "isolated": true
+    },
+    {
+      "config": "configs/suites/cache/node-startup.yaml",
+      "suite": "node-startup",
+      "profile": "members-startup-dingo-mixed",
+      "case": "cache_node.member_list",
+      "smoke": false,
+      "sample": false,
+      "isolated": true
+    },
+    {
       "config": "configs/suites/filesystem/publication.yaml",
       "suite": "integration",
       "profile": "single.no-cache.stage-off",
@@ -3070,6 +3108,14 @@
       "config": "configs/suites/consistency/publication.yaml",
       "suite": "joint-publication",
       "profile": "triple.no-cache.stage-off",
+      "case": "data.pwrite_history",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "triple.no-cache.stage-off",
       "case": "meta.publish_peer_changes",
       "smoke": false,
       "sample": false
@@ -3095,6 +3141,14 @@
       "suite": "joint-publication",
       "profile": "dual.no-cache.stage-off",
       "case": "meta.swap_plain",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "dual.no-cache.stage-off",
+      "case": "meta.rename_overwrite_strict",
       "smoke": false,
       "sample": false
     },
@@ -3198,18 +3252,6 @@
       "profile": "dirstat-control",
       "source": "configs/suites/management/dirstat.yaml#accounting",
       "reason": "--allow-filesystem-control"
-    },
-    {
-      "case": "cache_node.start_args",
-      "profile": "members-startup-dingo-args",
-      "source": "configs/suites/cache/node-startup.yaml#node-startup",
-      "reason": "--allow-process-fault"
-    },
-    {
-      "case": "cache_node.start_mixed",
-      "profile": "members-startup-dingo-mixed",
-      "source": "configs/suites/cache/node-startup.yaml#node-startup",
-      "reason": "--allow-process-fault"
     },
     {
       "case": "cache_node.start_conf",

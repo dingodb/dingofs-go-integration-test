@@ -34,16 +34,21 @@ func RemoteCacheRenameOverwriteAtomicity(ctx context.Context, c *CaseContext) er
 }
 
 func renameOverwriteAtomicity(ctx context.Context, c *CaseContext, measureCache bool) error {
-	return phasesRenameOverwriteAtomicity(ctx, c, measureCache, directMetadataPhase(ctx))
+	return phasesRenameOverwriteAtomicity(ctx, c, renameOptions{measureCache: measureCache}, directMetadataPhase(ctx))
 }
 
-func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, measureCache bool, begin workflowBegin) error {
+type renameOptions struct {
+	measureCache bool
+	strictReads  bool
+}
+
+func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, opts renameOptions, begin workflowBegin) error {
 	var phaseErr error
 	ctx, phaseErr = begin("发布并核验覆盖基线")
 	if phaseErr != nil {
 		return phaseErr
 	}
-	if measureCache && (c == nil || c.Cache == nil || c.CacheEvidence == nil) {
+	if opts.measureCache && (c == nil || c.Cache == nil || c.CacheEvidence == nil) {
 		return fmt.Errorf("remote cache observer and evidence are required")
 	}
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterRenameReplace == nil || c.Checks == nil {
@@ -84,6 +89,9 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, measure
 	if phaseErr != nil {
 		return phaseErr
 	}
+	// The strict variant keeps the normal publication window for the baseline
+	// and final version, but never excuses a torn or missing concurrent read.
+	strict := opts.strictReads || c.ConsistencyContract != "final-consistency"
 	readCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ready := make(chan struct{})
@@ -124,18 +132,22 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, measure
 				out.bad = fmt.Errorf("reader transport: %w", e)
 				return
 			}
-			if op.Errno == int(syscall.ENOENT) && c.ConsistencyContract != "final-consistency" {
+			if op.Errno == int(syscall.ENOENT) && strict {
 				out.bad = fmt.Errorf("target disappeared during overwrite")
 				return
 			}
-			if op.Errno != 0 && !(c.ConsistencyContract == "final-consistency" && op.Errno == int(syscall.ENOENT)) {
+			if op.Errno != 0 && op.Errno != int(syscall.ENOENT) {
 				out.bad = &TargetError{Op: "concurrent read", Errno: op.Errno}
+				return
+			}
+			if opts.strictReads && op.Bytes != int64(size) {
+				out.bad = fmt.Errorf("concurrent read returned %d bytes, expected %d", op.Bytes, size)
 				return
 			}
 			valid := false
 			for generation, version := range versions {
 				if bytes.Equal(data, version) {
-					if generation > latestPossibleVersion && c.ConsistencyContract != "final-consistency" {
+					if generation > latestPossibleVersion && strict {
 						out.bad = fmt.Errorf("reader observed unpublished version %d; latest rename started at read completion was %d", generation, latestPossibleVersion)
 						return
 					}
@@ -143,7 +155,7 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, measure
 					break
 				}
 			}
-			if !valid && c.ConsistencyContract != "final-consistency" {
+			if !valid && strict {
 				out.bad = fmt.Errorf("reader observed partial or mixed version: length=%d", len(data))
 				return
 			}
@@ -214,7 +226,7 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, measure
 	if op.Errno != 0 {
 		return fmt.Errorf("final read errno=%d", op.Errno)
 	}
-	if measureCache {
+	if opts.measureCache {
 		ctx, phaseErr = begin("测量最终版本的远端缓存命中")
 		if phaseErr != nil {
 			return phaseErr

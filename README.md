@@ -99,6 +99,22 @@ go build -buildvcs=false -o ./bin/dingofs-test-runner ./cmd/dingofs-test-runner
   --environment configs/environments/40-dingofs.yaml
 ```
 
+## 客户端与缓存节点 P0 专项
+
+[257 个旧入口逐项对照与本轮实施结果](DingoFS-用例差距与P0实施.md)列出了新增、复用和待补的判据。
+
+[客户端 P0 专项](configs/suites/consistency/client-p0.yaml)涵盖目录发布、并发改名、写回旧句柄、清单首读、目录时间和八阶段定位写。先用下列命令预览 40 环境的 9 个执行项。真实运行需使用同版本 Runner 与 Helper，具备三个受管客户端、共享缓存组及 rsync。
+
+```bash
+go run ./cmd/dingofs-test-runner plan --dry-run --run-file configs/runs/client/p0.yaml --environment configs/environments/40-dingofs.yaml
+```
+
+[缓存节点 P0 专项](docs/cache-node-p0.md)在专用节点检查启动异常、原始配置解析、组列表和优雅停止。默认不启动缓存进程。
+
+## 40-dingofs 客户端 P1、P2 专项
+
+[执行说明](tools/client_matrix/README.md)和[旧用例对照表](tools/client_matrix/legacy.csv)包含跨端缓存、权限、并发历史、写回重挂、异常挂载及工具负载。[实测结果](docs/client-matrix-40.md)按环境组合列出断言与失败证据。专项独立执行，不改变 full 和 release 计划。
+
 ## 跑完测试看哪里
 
 运行 `./devtest report` 查看当前系统账号最近结束的任务。打开终端打印的「执行报告」，或在本机打开 `output/executions/index.html` 按执行编号、环境和日期筛选。先看整体结论和资源回收，再展开用例查看客户端配置、缓存和日志路径。详细用法见[按执行查看测试结果](docs/reporting.md#按执行查看测试结果)。

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,6 +20,7 @@ type transitionFixture struct {
 	BoundaryClient
 	SyncClient
 	syncPeer *p0Fixture
+	snapshot *sync.Mutex
 	id       string
 	reads    int
 	fault    string
@@ -28,24 +30,35 @@ func transitionContext(t *testing.T, l *check.Ledger, id string) *CaseContext {
 	base := localClient{t.TempDir()}
 	ch := make(chan struct{})
 	clients := map[string]Client{}
+	// The success fixture must supply a complete old or new block even when
+	// the host filesystem exposes torn buffered reads. Synchronize only after
+	// both requests have arrived. The explicit torn-read fault is still injected.
+	var snapshot *sync.Mutex
+	if id == "data.overwrite_read_race" {
+		snapshot = &sync.Mutex{}
+	}
 	for i := 1; i <= 3; i++ {
 		peer := &p0Fixture{racing: ch, uid: 101}
 		if i != 1 {
 			peer.uid = 102
 		}
-		clients[fmt.Sprintf("client%d", i)] = &transitionFixture{heldLocal: &heldLocal{localClient: base}, BoundaryClient: sparseLocal{localMetadata: localMetadata{base}}, SyncClient: &heldSyncClient{localClient: base}, syncPeer: peer, id: id}
+		clients[fmt.Sprintf("client%d", i)] = &transitionFixture{heldLocal: &heldLocal{localClient: base}, BoundaryClient: sparseLocal{localMetadata: localMetadata{base}}, SyncClient: &heldSyncClient{localClient: base}, syncPeer: peer, id: id, snapshot: snapshot}
 	}
 	return &CaseContext{Client: clients["client1"], Reader: clients["client2"], Clients: clients, Seed: 11, ConsistencyContract: "final-consistency", ConsistencyWindow: time.Millisecond, Checks: l}
 }
 
 func (f *transitionFixture) WriteAtSync(ctx context.Context, p string, o int64, b []byte) (executor.OpResult, error) {
-	if f.id == "data.shrink_prefix_race" || f.id == "data.recreate_dual_write" || f.id == "data.replace_alias_race" || f.id == "data.same_page_writes" || f.id == "data.overlap_ranges" || f.id == "data.overwrite_read_race" {
+	if (f.id == "data.pwrite_history" && o == 0) || f.id == "data.shrink_prefix_race" || f.id == "data.recreate_dual_write" || f.id == "data.replace_alias_race" || f.id == "data.same_page_writes" || f.id == "data.overlap_ranges" || f.id == "data.overwrite_read_race" {
 		if e := f.syncPeer.syncRace(ctx); e != nil {
 			return executor.OpResult{}, e
 		}
 	}
 	if f.fault == "drop" {
 		return executor.OpResult{Bytes: int64(len(b))}, nil
+	}
+	if f.snapshot != nil {
+		f.snapshot.Lock()
+		defer f.snapshot.Unlock()
 	}
 	op, e := f.BoundaryClient.WriteAtSync(ctx, p, o, b)
 	if f.fault == "short" {
@@ -75,6 +88,10 @@ func (f *transitionFixture) ReadAt(ctx context.Context, p string, o int64, n int
 		if e := f.syncPeer.syncRace(ctx); e != nil {
 			return nil, executor.OpResult{}, e
 		}
+	}
+	if f.snapshot != nil {
+		f.snapshot.Lock()
+		defer f.snapshot.Unlock()
 	}
 	b, r, e := f.BoundaryClient.ReadAt(ctx, p, o, n)
 	if f.fault == "short" && len(b) > 0 {

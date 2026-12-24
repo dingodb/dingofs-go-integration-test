@@ -390,7 +390,7 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 				if event.Unknown {
 					err = fmt.Errorf("%w: %w", ErrMutationUnknown, err)
 				}
-			case "integrity_mutation", "tree_write", "manifest_write", "pagination_write", "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "masked_entries", "rename_nonempty":
+			case "integrity_mutation", "tree_write", "manifest_write", "pagination_write", "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_block_once", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "masked_entries", "rename_nonempty":
 				event.Unknown = true
 			case "rsync_incremental":
 				event.Unknown = f.Pattern == "write"
@@ -549,6 +549,13 @@ func (s *Supervisor) ReleaseFile(ctx context.Context) (OpResult, error) {
 	r, err := s.exchange(ctx, frame{header: header{Op: "release_file"}})
 	return r.Result, err
 }
+func (s *Supervisor) PwriteBlockOnce(ctx context.Context, p string, offset int64, data []byte) (OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.exchange(ctx, frame{header: header{Op: "pwrite_block_once"}, Path: p, Offset: offset, Data: data})
+	return r.Result, err
+}
+
 func (s *Supervisor) WriteAtSync(ctx context.Context, p string, offset int64, data []byte) (OpResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

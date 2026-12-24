@@ -1,0 +1,9 @@
+version: 1
+selections:
+  - config: ../../suites/consistency/client-p0.yaml
+    suite: client-p0
+run:
+  type: integration
+  seed: 20260810
+  timeout: 60m
+  group_jobs: 1

@@ -25,6 +25,8 @@ suites:
       data.hot_replace: [dual.local-writeback.all-suffixes]
       data.hot_replace_held: [dual.local-writeback.all-suffixes]
       data.overlap_serial: [triple.no-cache.stage-off]
+      data.pwrite_history: [triple.no-cache.stage-off]
+      meta.rename_overwrite_strict: [dual.no-cache.stage-off]
       meta.publish_peer_changes: [triple.no-cache.stage-off]
 run:
   timeout: 60m

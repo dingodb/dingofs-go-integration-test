@@ -104,8 +104,15 @@ func init() {
 		{Operation: "测量最终版本的远端缓存命中", Checks: []string{"cache-read-length", "cache-read-content", "cache-path"}},
 	}, func(c *CaseContext) workflowRun {
 		return workflowPhases(c, func(ctx context.Context, begin workflowBegin) error {
-			return phasesRenameOverwriteAtomicity(ctx, c, true, begin)
+			return phasesRenameOverwriteAtomicity(ctx, c, renameOptions{measureCache: true}, begin)
 		})
+	})
+	registerConsistencyCase("meta.rename_overwrite_strict", func(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+		return phasesRenameOverwriteAtomicity(ctx, c, renameOptions{strictReads: true}, begin)
+	}, pairRegistration, []string{"concurrency", "multi-client", "rename", "overwrite"}, []workflowStep{
+		{Operation: "发布并核验覆盖基线", Checks: []string{"baseline-write-complete", "baseline-visible", "baseline-content"}},
+		{Operation: "并发改名覆盖与读端采样", Checks: []string{"concurrent-reads-recorded", "concurrent-read-sampled"}},
+		{Operation: "核验最终覆盖版本", Checks: []string{"final-visible", "final-length", "final-content"}},
 	})
 	registerWorkflow("meta.rename_overwrite_atomicity", []string{"concurrency", "multi-client", "rename", "overwrite", "final-consistency"}, []workflowStep{
 		{Operation: "发布并核验覆盖基线", Checks: []string{"baseline-write-complete", "baseline-visible", "baseline-content"}},
@@ -113,7 +120,7 @@ func init() {
 		{Operation: "核验最终覆盖版本", Checks: []string{"final-visible", "final-length", "final-content"}},
 	}, func(c *CaseContext) workflowRun {
 		return workflowPhases(c, func(ctx context.Context, begin workflowBegin) error {
-			return phasesRenameOverwriteAtomicity(ctx, c, false, begin)
+			return phasesRenameOverwriteAtomicity(ctx, c, renameOptions{}, begin)
 		})
 	})
 	registerWorkflow("metadata.rename_overwrite_identity", []string{"multi-client", "rename", "inode"}, []workflowStep{

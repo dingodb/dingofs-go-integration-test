@@ -116,7 +116,7 @@ func TestBusinessSelection(t *testing.T) {
 		count int
 	}{
 		{"--smoke", 16}, {"--domain filesystem --module meta-cache", 33},
-		{"--module namespace --tag exception", 5}, {"--tag concurrency", 38},
+		{"--module namespace --tag exception", 5}, {"--tag concurrency", 40},
 		{"--smoke --module distributed-cache", 22}, {"--tag exception", 8},
 		{"--smoke --domain management", 0}, {"--module wrong", 0}, {"--tag exception --module io", 0},
 	} {

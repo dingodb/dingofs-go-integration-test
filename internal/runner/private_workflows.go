@@ -99,6 +99,8 @@ var privateWorkflows = map[string]struct {
 	"meta.publish_delete":                        {"2e7dcc16f1189230802b8f043fe481f92066908608e26b2497ca0861f21fad3b", false},
 	"meta.publish_edit":                          {"4b8de1b7ffc84f1cfe7c7e0064eae43d4cea791984d7b6bd3206f7cffbc0bb46", false},
 	"meta.publish_first":                         {"be2092d65f93e78bc65d39e417da933081ee082bf6fc8c87404df25c0ab6f99f", false},
+	"data.pwrite_history":                        {"ce0de2b6f9f1c95ce48ad7f27ce1db5377b5bb97a6253e19306c9b75660d1288", false},
+	"meta.rename_overwrite_strict":               {"77e77a6f33c215fe5e1243822351881dbded8f44c696b44b5f3c1ac8bf025ceb", false},
 	"data.overlap_serial":                        {"043f22a698f288b98443ab127b89d158389bfb178d27c7752e6c02b867067e92", false},
 	"meta.publish_positive":                      {"4b783e6fdee0fbd0e92dec1503ea5e9c2143c89161f199d3aa048b61c9ddfb2d", false},
 	"meta.publish_negative":                      {"735dbaee595291dc66e0d66ec090293f23a6ec41832e22138123575bd8f3edfd", false},

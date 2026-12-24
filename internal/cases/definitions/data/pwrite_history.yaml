@@ -1,0 +1,29 @@
+version: 2
+id: data.pwrite_history
+name: 两写端八阶段对齐定位写历史
+description: 两轮各建一个 32 KiB 文件。两端按固定八阶段发起 18 次 4 KiB 单次定位写，第三端独立核对每个块最后可能的完整版本。
+category: data-consistency
+run_level: regression
+steps:
+  - id: prepare
+    operation: 建立两轮定位写基线
+    description: 写端创建两个基线文件，第二端预读并逐字节验证。
+    checks:
+      - id: baseline
+        expect: 两个文件均为 32768 字节，基线内容正确。
+  - id: race
+    operation: 执行八阶段对齐定位写
+    description: 每阶段两个写端同时开始，两个写端均返回后才进入下一阶段。
+    checks:
+      - id: transfers
+        expect: 两轮各 18 次定位写均成功且每次返回 4096 字节。
+      - id: overlap
+        expect: 每轮至少有一对同块写请求的调用区间重叠。
+  - id: verify
+    operation: 第三端按历史验证块版本
+    description: 发布窗口结束后由独立第三端首次打开，检查长度、块内容与请求先后。
+    checks:
+      - id: round-1
+        expect: 第一轮八个块均匹配合法的最后写入版本，无短读、拼接或回退。
+      - id: round-2
+        expect: 第二轮八个块均匹配合法的最后写入版本，无短读、拼接或回退。

@@ -172,7 +172,7 @@ func TestModuleDetailUsesIndividualPlans(t *testing.T) {
 		target, module           string
 		sample, available, total int
 	}{
-		{"16-tikv", "io", 2, 5, 21}, {"40-dingofs", "io", 3, 21, 21}, {"40-dingofs", "quota-stat", 0, 0, 8},
+		{"16-tikv", "io", 2, 5, 22}, {"40-dingofs", "io", 3, 22, 22}, {"40-dingofs", "quota-stat", 0, 0, 8},
 	} {
 		var rows []modulePlan
 		s := directQuery(t, "devtest modules check --target "+tc.target+" --module "+tc.module+" --format json", 0)
@@ -198,7 +198,7 @@ func TestTargetCoveragePlans(t *testing.T) {
 		args, unit       string
 		target, selected int
 	}{
-		{"--module io", "case", 21, 2},
+		{"--module io", "case", 22, 2},
 		{"--attached --run smoke", "case", 11, 8},
 		{"--case data.fsync_visibility", "task", 2, 2},
 		{"--case data.overwrite_visibility --profile dual.no-cache.stage-off", "task", 1, 1},

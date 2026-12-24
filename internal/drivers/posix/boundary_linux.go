@@ -84,24 +84,11 @@ func (r *Root) PwriteSharedSync(name string, offset int64, data []byte) error {
 	if offset < 0 || offset > maxBoundaryFile || len(data) == 0 || len(data) > 4096 || offset+int64(len(data)) > maxBoundaryFile {
 		return fmt.Errorf("invalid positioned write")
 	}
-	parent, leaf, err := r.boundPath(name, false)
-	if err != nil {
-		return err
-	}
-	defer parent.Close()
-	before, err := parent.Lstat(leaf)
-	if err != nil || !before.Mode().IsRegular() {
-		return fmt.Errorf("shared file is not regular: %s: %v", name, err)
-	}
-	f, err := parent.OpenFile(leaf, os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	f, err := r.openSharedWrite(name)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	after, err := f.Stat()
-	if err != nil || !after.Mode().IsRegular() || !os.SameFile(before, after) {
-		return fmt.Errorf("shared file identity changed: %s: %v", name, err)
-	}
 	for n := 0; n < len(data); {
 		written, e := f.WriteAt(data[n:], offset+int64(n))
 		if written > 0 {
@@ -164,4 +151,57 @@ func (r *Root) ReadAt(name string, offset int64, size int) ([]byte, error) {
 		return nil, err
 	}
 	return b[:n], nil
+}
+
+func (r *Root) openSharedWrite(name string) (*os.File, error) {
+	parent, leaf, err := r.boundPath(name, false)
+	if err != nil {
+		return nil, err
+	}
+	defer parent.Close()
+	before, err := parent.Lstat(leaf)
+	if err != nil || !before.Mode().IsRegular() {
+		return nil, fmt.Errorf("shared file is not regular: %s: %v", name, err)
+	}
+	f, err := parent.OpenFile(leaf, os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	after, err := f.Stat()
+	if err != nil || !after.Mode().IsRegular() || !os.SameFile(before, after) {
+		f.Close()
+		return nil, fmt.Errorf("shared file identity changed: %s: %v", name, err)
+	}
+	return f, nil
+}
+
+// PwriteBlockOnce preserves the single syscall's byte count, including short
+// writes. Do not use os.File.WriteAt here: it retries until the buffer is full.
+func (r *Root) PwriteBlockOnce(name string, offset int64, data []byte) (int64, error) {
+	const block = 4096
+	if (name != "range-1" && name != "range-2") || len(data) != block || offset < 0 || offset >= 8*block || offset%block != 0 {
+		return 0, fmt.Errorf("invalid history block")
+	}
+	var f *os.File
+	var err error
+	if r.readOnly {
+		f, err = r.openSharedWrite(name)
+	} else {
+		f, err = r.openBoundaryFile(name, true)
+	}
+	if err != nil {
+		return 0, err
+	}
+	st, err := f.Stat()
+	if err != nil || st.Size() != 8*block || !st.Mode().IsRegular() {
+		f.Close()
+		return 0, fmt.Errorf("expected a 32 KiB history file: %v", err)
+	}
+	n, err := syscall.Pwrite(int(f.Fd()), data, offset)
+	closeErr := f.Close()
+	if err != nil {
+		return int64(n), err
+	}
+	return int64(n), closeErr
 }

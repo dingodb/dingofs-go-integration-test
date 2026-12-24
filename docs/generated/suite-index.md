@@ -2,7 +2,7 @@
 
 > 由 `go run ./cmd/dingofs-test-runner-suite-doc` 生成。用 `--check` 检查是否过期。只做离线解析，执行前仍需核实环境、能力和权限。
 
-共 72 个正式 Suite、17 份常规 Run，7 份开发自测 Run 和 5 份缓存矩阵 Run。按目标选择见[选择指南](../suite-selection.md)，逐项配置见[覆盖清单](suite-coverage.md)。可用 `suites find --case ID` 查询某个用例进入哪些常规 Run。
+共 73 个正式 Suite、18 份常规 Run，7 份开发自测 Run 和 5 份缓存矩阵 Run。按目标选择见[选择指南](../suite-selection.md)，逐项配置见[覆盖清单](suite-coverage.md)。可用 `suites find --case ID` 查询某个用例进入哪些常规 Run。
 
 ## Run
 
@@ -10,15 +10,16 @@
 
 | Run | 参考环境 | Case / 场景 / 任务 | 批次 / 初始挂载 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
-| [full](../../configs/runs/full.yaml) v3 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 238 / 381 / 405 | 49 / 282 | 8 / 7 | 3 | `dedicated-fs`<br>`local-disk`<br>`local-writer`<br>`pool=capacity-tests`<br>`pool=lifecycle-tests`<br>`pool=member-tests`<br>`rsync`<br>`same-host`<br>`shared`<br>`tar` | `--allow-disk-fixture`<br>`--allow-filesystem-control`<br>`--allow-process-fault` |
+| [full](../../configs/runs/full.yaml) v3 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 240 / 383 / 407 | 49 / 282 | 8 / 7 | 3 | `dedicated-fs`<br>`local-disk`<br>`local-writer`<br>`pool=capacity-tests`<br>`pool=lifecycle-tests`<br>`pool=member-tests`<br>`rsync`<br>`same-host`<br>`shared`<br>`tar` | `--allow-disk-fixture`<br>`--allow-filesystem-control`<br>`--allow-process-fault` |
 | [regular](../../configs/runs/regular.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 48 / 81 / 81 | 23 / 35 | 0 / 0 | 3 | `shared`<br>`tar` | — |
-| [release](../../configs/runs/release.yaml) v3 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 229 / 366 / 390 | 45 / 266 | 0 / 0 | 3 | `dedicated-fs`<br>`local-disk`<br>`local-writer`<br>`pool=capacity-tests`<br>`pool=lifecycle-tests`<br>`pool=member-tests`<br>`rsync`<br>`same-host`<br>`shared`<br>`tar` | `--allow-disk-fixture`<br>`--allow-filesystem-control`<br>`--allow-process-fault` |
+| [release](../../configs/runs/release.yaml) v3 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 231 / 368 / 392 | 45 / 266 | 0 / 0 | 3 | `dedicated-fs`<br>`local-disk`<br>`local-writer`<br>`pool=capacity-tests`<br>`pool=lifecycle-tests`<br>`pool=member-tests`<br>`rsync`<br>`same-host`<br>`shared`<br>`tar` | `--allow-disk-fixture`<br>`--allow-filesystem-control`<br>`--allow-process-fault` |
 | [smoke](../../configs/runs/smoke.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 11 / 16 / 16 | 5 / 10 | 0 / 0 | 2 | `shared` | — |
 | [cache/capacity](../../configs/runs/cache/capacity.yaml) v3 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 2 / 2 | 1 / 0 | 0 / 0 | 0 | `local-disk`<br>`pool=capacity-tests` | `--allow-disk-fixture` |
 | [cache/consistency](../../configs/runs/cache/consistency.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 24 / 40 / 40 | 14 / 35 | 0 / 0 | 3 | `shared` | — |
 | [cache/observation](../../configs/runs/cache/observation.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 3 / 3 | 3 / 7 | 0 / 0 | 3 | `pool=lifecycle-tests` | — |
 | [client/baseline](../../configs/runs/client/baseline.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 13 / 15 / 15 | 8 / 15 | 0 / 0 | 2 | `shared`<br>`tar` | — |
 | [client/integration](../../configs/runs/client/integration.yaml) v2 | [16-tikv](../../configs/environments/16-tikv.yaml) | 90 / 90 / 90 | 24 / 26 | 0 / 0 | 3 | `pool=member-tests`<br>`pool=remote-only-test`<br>`same-host` | `--allow-process-fault` |
+| [client/p0](../../configs/runs/client/p0.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 9 / 9 / 9 | 5 / 10 | 0 / 0 | 3 | `rsync`<br>`shared` | — |
 | [client/supplement](../../configs/runs/client/supplement.yaml) v4 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 4 / 4 | 4 / 8 | 0 / 0 | 2 | — | — |
 | [fault/diagnostics](../../configs/runs/fault/diagnostics.yaml) v3 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 8 / 8 | 1 / 16 | 8 / 0 | 2 | `local-writer`<br>`shared` | `--allow-process-fault` |
 | [fault/process-fault](../../configs/runs/fault/process-fault.yaml) v1 | [dedicated/local-fault](../../configs/environments/dedicated/local-fault.yaml) | 4 / 7 / 7 | 7 / 13 | 0 / 0 | 2 | `local-writer`<br>`pool=lifecycle-tests`<br>`shared` | `--allow-process-fault` |
@@ -88,6 +89,7 @@ v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统�
 
 | 配置与 Suite | 参考环境 | Group / 任务 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 | Run |
 | --- | --- | ---: | ---: | ---: | --- | --- | --- |
+| [consistency/client-p0#client-p0](../../configs/suites/consistency/client-p0.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 5 / 9 | 0 / 0 | 3 | `rsync`<br>`shared` | — | `client/p0` |
 | [consistency/close-to-open#close-to-open](../../configs/suites/consistency/close-to-open.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 5 / 35 | 0 / 0 | 2 | `shared` | — | `full`<br>`release` |
 | [consistency/concurrent#continuous](../../configs/suites/consistency/concurrent.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 | 0 / 0 | 2 | — | — | `full`<br>`release` |
 | [consistency/convergence#integration](../../configs/suites/consistency/convergence.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 1 / 3 | 0 / 0 | 3 | `same-host` | — | `client/integration` |
@@ -103,7 +105,7 @@ v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统�
 | [consistency/namespace#integration](../../configs/suites/consistency/namespace.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 26 | 0 / 0 | 2 | — | — | `full`<br>`regular`<br>`release` |
 | [consistency/namespace#smoke](../../configs/suites/consistency/namespace.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 2 | 0 / 0 | 2 | — | — | `full`<br>`release` |
 | [consistency/namespace#smoke-io](../../configs/suites/consistency/namespace.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 4 | 0 / 0 | 2 | — | — | `smoke` |
-| [consistency/publication#joint-publication](../../configs/suites/consistency/publication.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 5 / 13 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
+| [consistency/publication#joint-publication](../../configs/suites/consistency/publication.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 5 / 15 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
 | [consistency/visibility#cache-baseline](../../configs/suites/consistency/visibility.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 10 | 0 / 0 | 2 | `shared` | — | — |
 | [consistency/visibility#cache-consistency](../../configs/suites/consistency/visibility.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 11 / 37 | 0 / 0 | 3 | `shared` | — | `cache/consistency`<br>`full`<br>`release` |
 | [consistency/visibility#cache-smoke](../../configs/suites/consistency/visibility.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 12 | 0 / 0 | 2 | `shared` | — | `full`<br>`regular`<br>`release`<br>`smoke` |

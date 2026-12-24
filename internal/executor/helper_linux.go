@@ -695,6 +695,13 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				e = root.Truncate(f.Path, f.Size)
 				record("Root.Truncate", -1, e)
+			case "pwrite_block_once":
+				actorOK := (spec.ActorID == "client1" && !spec.JoinExisting) || (spec.ActorID == "client2" && spec.JoinExisting)
+				if root == nil || file != nil || held != nil || !actorOK || spec.OperationViewRoot || spec.Reclaim || spec.AllowSharedMutation || spec.MetadataCase != "data.pwrite_history" {
+					return fmt.Errorf("invalid history writer state")
+				}
+				r.Result.Bytes, e = root.PwriteBlockOnce(f.Path, f.Offset, f.Data)
+				record("Root.PwriteBlockOnce", -1, e).Returned = &r.Result.Bytes
 			case "pwrite_sync":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid pwrite state")

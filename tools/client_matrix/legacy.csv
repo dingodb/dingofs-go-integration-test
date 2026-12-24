@@ -1,0 +1,122 @@
+priority,legacy_id,source,profile,cases,scope
+P1,TC-CLIENT-CACHE-CONSISTENCY-002,verify_client/cache/consistency/local_cache_consistency_append.yaml,local,local_hot,同挂载变更前记录磁盘读取增量
+P1,TC-CLIENT-CACHE-CONSISTENCY-001,verify_client/cache/consistency/local_cache_consistency_overwrite.yaml,local,local_hot,同挂载变更前记录磁盘读取增量
+P1,TC-CLIENT-CACHE-CONSISTENCY-005,verify_client/cache/consistency/local_cache_consistency_rename_recreate_old.yaml,local,local_hot,同挂载变更前记录磁盘读取增量
+P1,TC-CLIENT-CACHE-CONSISTENCY-003,verify_client/cache/consistency/local_cache_consistency_truncate.yaml,local,local_hot,同挂载变更前记录磁盘读取增量
+P1,TC-CLIENT-CACHE-CONSISTENCY-004,verify_client/cache/consistency/local_cache_consistency_unlink_recreate.yaml,local,local_hot,同挂载变更前记录磁盘读取增量
+P1,TC-CLIENT-CACHE-012,verify_client/cache/expiry/local_disk_cache_expire_fallback.yaml,expiry,cache_source,
+P1,TC-CLIENT-WRITE-003,verify_client/write_mode/write_back_suffix.yaml,suffix,stage_policy,按 .txt 和 .yaml 选择写回，使用 4 MiB 数据
+P1,TC-CLIENT-WRITE-001,verify_client/write_mode/write_through.yaml,local,stage_policy,
+P1,TC-CLIENT-DFS-SERIAL-005,dfs_scenarios/consistency/cache_consistency/layered_cache/dfs_layered_readcache_remote_serial_visibility_strict_multiclient.yaml,layered,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SERIAL-006,dfs_scenarios/consistency/cache_consistency/layered_cache/dfs_layered_writeback_remote_serial_visibility_strict_multiclient.yaml,joint,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-025,dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_cross_client_consistency_multiclient.yaml,none,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-025-OVERWRITE,dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_cross_client_overwrite_only_multiclient.yaml,none,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-025-RENAME,dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_cross_client_rename_replace_only_multiclient.yaml,none,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-025-TRUNCATE,dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_cross_client_truncate_only_multiclient.yaml,none,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SERIAL-001,dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_serial_visibility_strict_matrix_multiclient.yaml,none,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-024,dfs_scenarios/consistency/cache_consistency/readcache/dfs_readcache_cross_client_invalidation_multiclient.yaml,local,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-024-OVERWRITE,dfs_scenarios/consistency/cache_consistency/readcache/dfs_readcache_cross_client_overwrite_only_multiclient.yaml,local,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-024-RENAME,dfs_scenarios/consistency/cache_consistency/readcache/dfs_readcache_cross_client_rename_replace_only_multiclient.yaml,local,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-024-TRUNCATE,dfs_scenarios/consistency/cache_consistency/readcache/dfs_readcache_cross_client_truncate_only_multiclient.yaml,local,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SERIAL-002,dfs_scenarios/consistency/cache_consistency/readcache/dfs_readcache_serial_visibility_strict_matrix_multiclient.yaml,local,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-026,dfs_scenarios/consistency/cache_consistency/remote_cache/dfs_remote_cache_cross_client_invalidation_multiclient.yaml,remote,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-026-RENAME,dfs_scenarios/consistency/cache_consistency/remote_cache/dfs_remote_cache_cross_client_rename_replace_only_multiclient.yaml,remote,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-026-TRUNCATE,dfs_scenarios/consistency/cache_consistency/remote_cache/dfs_remote_cache_cross_client_truncate_only_multiclient.yaml,remote,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SERIAL-003,dfs_scenarios/consistency/cache_consistency/remote_cache/dfs_remote_cache_serial_visibility_strict_matrix_multiclient.yaml,remote,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-027-WRITEBACK-RENAME,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_cross_client_rename_replace_only_multiclient.yaml,wb,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-027-WRITEBACK-TRUNCATE,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_cross_client_truncate_only_multiclient.yaml,wb,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-070-WRITEBACK-RENAME-PUBLISH,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_rename_publish_immediate_visibility_multiclient.yaml,suffix,stage_policy,
+P1,TC-CLIENT-DFS-SERIAL-004,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_serial_visibility_strict_matrix_multiclient.yaml,wb,publication,每种操作验证冷热首读及复读，逐代取证另见 generations
+P1,TC-CLIENT-DFS-SCENARIO-071-WRITEBACK-TRUNCATE-SHRINK-EXTEND,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_truncate_shrink_extend_visibility_multiclient.yaml,wb,shrink_extend,
+P1,TC-CLIENT-DFS-SCENARIO-024-TRUNCATE-APPEND,dfs_scenarios/consistency/cache_consistency/readcache/dfs_readcache_truncate_append_cross_client_consistency_multiclient.yaml,local,truncate_append,
+P1,TC-CLIENT-DFS-SCENARIO-026-TRUNCATE-APPEND,dfs_scenarios/consistency/cache_consistency/remote_cache/dfs_remote_cache_truncate_append_cross_client_consistency_multiclient.yaml,remote,truncate_append,
+P1,TC-CLIENT-DFS-SCENARIO-027,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_fsync_visibility_multiclient.yaml,wb,fsync_held,
+P1,TC-CLIENT-DFS-SCENARIO-027-WRITEBACK-TRUNCATE-APPEND,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_truncate_append_cross_client_consistency_multiclient.yaml,wb,truncate_append,
+P1,TC-CLIENT-DFS-SCENARIO-011,dfs_scenarios/consistency/data_visibility/dfs_fsync_visibility_multiclient.yaml,none,fsync_held,
+P1,TC-CLIENT-DFS-SCENARIO-014,dfs_scenarios/consistency/data_visibility/dfs_write_during_read_multiclient.yaml,none,fsync_held,
+P1,TC-CLIENT-DFS-SCENARIO-092,dfs_scenarios/consistency/file_operation_consistency/dfs_hardlink_open_fd_unlink_rename_multiclient.yaml,none,link_fd,
+P1,TC-CLIENT-DFS-SCENARIO-025-TRUNCATE-APPEND,dfs_scenarios/consistency/file_operation_consistency/dfs_truncate_append_cross_client_consistency_multiclient.yaml,none,truncate_append,
+P1,TC-CLIENT-DFS-SCENARIO-091,dfs_scenarios/consistency/file_operation_consistency/dfs_truncate_open_fd_cross_client_multiclient.yaml,none,truncate_append,
+P1,TC-CLIENT-DFS-SCENARIO-043,dfs_scenarios/consistency/file_operation_consistency/dfs_rename_unlink_race_consistency_multiclient.yaml,none,rename_unlink,
+P1,TC-CLIENT-DFS-SCENARIO-019,dfs_scenarios/consistency/path_consistency/dfs_directory_entry_convergence_multiclient.yaml,identity,metadata_matrix,
+P1,TC-CLIENT-DFS-SCENARIO-038,dfs_scenarios/consistency/path_consistency/dfs_directory_rename_boundary_multiclient.yaml,none,rename_errors,
+P1,TC-CLIENT-DFS-SCENARIO-040,dfs_scenarios/consistency/path_consistency/dfs_readdir_concurrent_mutation_multiclient.yaml,none,paged_scan,缩量到 384 项和 12 轮扫描，未执行 3000 项千轮压力
+P1,TC-CLIENT-DFS-SCENARIO-073-READDIR-PAGINATION-MUTATION,dfs_scenarios/consistency/path_consistency/dfs_readdir_pagination_rename_unlink_convergence_multiclient.yaml,none,paged_scan,缩量到 384 项和 12 轮扫描，未执行 3000 项千轮压力
+P1,TC-CLIENT-DFS-SCENARIO-015,dfs_scenarios/consistency/path_consistency/dfs_rename_namespace_atomicity_multiclient.yaml,none,rename_scan,
+P1,TC-CLIENT-DFS-SCENARIO-079-RENAME-SAME-DST-RACE,dfs_scenarios/consistency/path_consistency/dfs_rename_same_dst_race_multiclient.yaml,none,rename_race,
+P1,TC-DFS-PATH-RENAME-TREE-OPEN-STAT-001,dfs_scenarios/consistency/path_consistency/dfs_rename_tree_open_stat_consistency_multiclient.yaml,none,tree_race,
+P1,TC-CLIENT-DFS-SCENARIO-078-SINGLE-PATH-UNLINK-CREATE-RACE,dfs_scenarios/consistency/path_consistency/dfs_single_path_unlink_create_race_multiclient.yaml,none,same_name_race,
+P1,TC-DFS-PATH-UNLINK-CREATE-READDIR-001,dfs_scenarios/consistency/path_consistency/dfs_unlink_create_readdir_final_convergence_multiclient.yaml,none,paged_scan,缩量到 384 项和 12 轮扫描，未执行 3000 项千轮压力
+P1,TC-CLIENT-CONS-NS-01,dfs_scenarios/consistency/history/dfs_namespace_linearizable_history_no_cache.yaml,none,namespace_history,
+P1,TC-CLIENT-CONS-HIST-01,dfs_scenarios/consistency/history/dfs_single_file_linearizable_history_no_cache.yaml,none,file_history,
+P1,TC-CLIENT-CONS-DATA-02,dfs_scenarios/consistency/history/dfs_writeback_pwrite_truncate_read_history.yaml,wb,file_history,有界并发历史，4 KiB 对齐单次写与截断
+P1,TC-CLIENT-CONS-HIST-04,dfs_scenarios/consistency/history/dfs_writeback_single_file_linearizable_history.yaml,wb,file_history,有界并发历史，4 KiB 对齐单次写与截断
+P1,TC-CLIENT-DFS-STATE-MACHINE-001,dfs_scenarios/consistency/state_machine/dfs_multiclient_state_machine_no_cache.yaml,none,state_machine,
+P1,TC-CLIENT-DFS-SCENARIO-029,dfs_scenarios/consistency/metadata_consistency/dfs_permission_change_cross_client.yaml,identity,permission,
+P1,TC-CLIENT-DFS-SCENARIO-052,dfs_scenarios/consistency/metadata_consistency/uid_gid_policy/dfs_uid_gid_policy_directory_reader_mapping.yaml,identity,private_dir,
+P1,TC-CLIENT-DFS-SCENARIO-051,dfs_scenarios/consistency/metadata_consistency/uid_gid_policy/dfs_uid_gid_policy_group_boundary_reader_mapping.yaml,identity,permission,
+P1,TC-CLIENT-DFS-SCENARIO-048,dfs_scenarios/consistency/metadata_consistency/uid_gid_policy/dfs_uid_gid_policy_reader_mapping_cross_client.yaml,identity,permission,
+P1,TC-CLIENT-DFS-SCENARIO-042,dfs_scenarios/consistency/metadata_consistency/dfs_ctime_consistency_multiclient.yaml,none,timestamps,
+P1,TC-CLIENT-DFS-SCENARIO-047,dfs_scenarios/consistency/metadata_consistency/dfs_hardlink_metadata_propagation.yaml,none,attributes,
+P1,TC-CLIENT-DFS-SCENARIO-058,dfs_scenarios/consistency/metadata_consistency/dfs_hardlink_openfd_metadata_matrix.yaml,none,link_fd,
+P1,TC-CLIENT-DFS-SCENARIO-012,dfs_scenarios/consistency/metadata_consistency/dfs_metadata_convergence_multiclient.yaml,none,attributes,
+P1,TC-CLIENT-DFS-SCENARIO-034,dfs_scenarios/consistency/metadata_consistency/dfs_metadata_convergence_three_client.yaml,none,attributes,
+P1,TC-CLIENT-DFS-SCENARIO-036,dfs_scenarios/consistency/metadata_consistency/dfs_mtime_consistency_multiclient.yaml,none,timestamps,
+P1,TC-CLIENT-DFS-SCENARIO-059,dfs_scenarios/consistency/metadata_consistency/dfs_readdir_stat_manifest_consistency.yaml,none,directory_manifest,逐步比对三端名称、inode、长度与目录时间
+P1,TC-CLIENT-DFS-SCENARIO-041,dfs_scenarios/consistency/metadata_consistency/dfs_symlink_lifecycle_consistency_multiclient.yaml,none,symlink,
+P1,TC-CLIENT-DFS-SCENARIO-020,dfs_scenarios/consistency/metadata_consistency/dfs_xattr_lifecycle_convergence_multiclient.yaml,none,attributes,
+P1,TC-CLIENT-DFS-SCENARIO-095,dfs_scenarios/consistency/path_consistency/dfs_filename_component_boundary_multiclient.yaml,none,byte_names,额外的非 UTF-8 探针单列，255 字节重挂另见 persisted_edges
+P1,TC-CLIENT-DFS-SCENARIO-097,dfs_scenarios/consistency/path_consistency/dfs_path_length_boundary_multiclient.yaml,none,path_max,使用相对路径精确构造 4095 和 4096 字节
+P1,TC-CLIENT-DFS-SCENARIO-096,dfs_scenarios/consistency/path_consistency/dfs_unicode_filename_lifecycle_multiclient.yaml,none,byte_names,额外的非 UTF-8 探针单列，255 字节重挂另见 persisted_edges
+P1,TC-CLIENT-POSIX-06,dfs_scenarios/consistency/posix/dfs_direct_buffered_io_cross_client_consistency_no_cache.yaml,none,direct_buffered,
+P1,TC-CLIENT-POSIX-05,dfs_scenarios/consistency/posix/dfs_fallocate_zero_punch_cross_client_no_cache.yaml,none,range_hole range_zero allocation,校验预分配、打洞和 ZERO_RANGE
+P1,TC-CLIENT-POSIX-03,dfs_scenarios/consistency/posix/dfs_mmap_msync_cross_client_visibility_no_cache.yaml,none,range_map,
+P2,TC-CLIENT-DFS-SERIAL-010,dfs_scenarios/consistency/cache_consistency/layered_cache/dfs_layered_cache_serial_generation_invalidation_multiclient.yaml,layered,generations,50 次替换，命中增量按整轮记录
+P2,TC-CLIENT-DFS-SERIAL-014,dfs_scenarios/consistency/cache_consistency/layered_cache/dfs_layered_cache_size_transition_visibility_multiclient.yaml,layered,size_edges,
+P2,TC-CLIENT-DFS-SCENARIO-031-NOCACHE,dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_metadata_matrix_multiclient.yaml,identity,metadata_matrix,
+P2,TC-CLIENT-DFS-SERIAL-013,dfs_scenarios/consistency/cache_consistency/no_cache/dfs_no_cache_size_transition_visibility_multiclient.yaml,none,size_edges,
+P2,TC-CLIENT-DFS-SERIAL-007,dfs_scenarios/consistency/cache_consistency/readcache/dfs_readcache_chunk_boundary_serial_visibility_multiclient.yaml,local,chunk_edges,
+P2,TC-CLIENT-DFS-SCENARIO-031-READCACHE,dfs_scenarios/consistency/cache_consistency/readcache/dfs_readcache_metadata_matrix_multiclient.yaml,identity-local,metadata_matrix,
+P2,TC-CLIENT-DFS-SERIAL-008,dfs_scenarios/consistency/cache_consistency/remote_cache/dfs_remote_cache_chunk_boundary_serial_visibility_multiclient.yaml,remote,chunk_edges,
+P2,TC-CLIENT-DFS-SCENARIO-031-REMOTECACHE,dfs_scenarios/consistency/cache_consistency/remote_cache/dfs_remote_cache_metadata_matrix_multiclient.yaml,identity-remote,metadata_matrix,
+P2,TC-CLIENT-DFS-SERIAL-009,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_chunk_boundary_serial_visibility_multiclient.yaml,wb,chunk_edges,
+P2,TC-CLIENT-DFS-SCENARIO-031-WRITEBACK,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_metadata_matrix_multiclient.yaml,identity-wb,metadata_matrix,
+P2,TC-CLIENT-DFS-SERIAL-011,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_serial_generation_invalidation_multiclient.yaml,wb,generations,50 次替换，命中增量按整轮记录
+P2,TC-CLIENT-DFS-SERIAL-015,dfs_scenarios/consistency/cache_consistency/writeback/dfs_writeback_size_transition_visibility_multiclient.yaml,wb,size_edges,
+P1,TC-CLIENT-DISK-005,verify_client/local_disk/local_cache_dir_permission_denied.yaml,lifecycle,reject_denied,要求退出、无挂载和对应诊断，保留实际退出码
+P1,TC-CLIENT-MOUNT-006,verify_client/mount_boundary/mount_all_mds_unreachable.yaml,lifecycle,reject_mds,要求退出、无挂载和对应诊断，保留实际退出码
+P1,TC-CLIENT-MOUNT-005,verify_client/mount_boundary/mount_empty_cache_member.yaml,isolated,offline,TestClientCacheMatrix 单独管理随机组
+P1,TC-CLIENT-MOUNT-007,verify_client/mount_boundary/mount_fs_not_found.yaml,lifecycle,reject_fs,要求退出、无挂载和对应诊断，保留实际退出码
+P1,TC-CLIENT-MOUNT-004,verify_client/mount_boundary/mount_nonexistent_cache_group.yaml,lifecycle,reject_group,要求退出、无挂载和对应诊断，保留实际退出码
+P1,TC-CLIENT-RECOVERY-001,verify_client/process_exception/client_kill_sigterm.yaml,lifecycle,sigterm,
+P1,TC-CLIENT-CACHE-014,verify_client/cache/disk_distribution/remote_cache_single_node_multi_dir_size_ratio_io.yaml,isolated,ratio,TestClientCacheMatrix 单独管理随机组
+P1,TC-CLIENT-CACHE-013,verify_client/cache/expiry/remote_cache_expire_fallback.yaml,isolated,expiry,TestClientCacheMatrix 单独管理随机组
+P2,TC-CLIENT-CACHE-010,verify_client/cache/mode/remote_only_fill_true_cto.yaml,remote,remote_fill,校验私有客户端计数器，未直接统计共享组物理容量
+P1,TC-CLIENT-DISK-001,verify_client/local_disk/local_cache_10pct_threshold.yaml,pressure,cache_low_start,
+P1,TC-CLIENT-DISK-002,verify_client/local_disk/local_cache_disk_full_read_fallback.yaml,pressure,cache_low_runtime,
+P1,TC-CLIENT-DISK-006,verify_client/local_disk/local_cache_disk_recovery_after_free_space.yaml,pressure,cache_low_runtime,
+P1,TC-CLIENT-DISK-003,verify_client/local_disk/local_stage_5pct_threshold.yaml,pressure,stage_low_start,
+P1,TC-CLIENT-DISK-004,verify_client/local_disk/local_stage_disk_full_writeback.yaml,pressure,stage_low_runtime,
+P1,TC-CLIENT-DISK-007,verify_client/local_disk/local_stage_disk_recovery_after_free_space.yaml,pressure,stage_low_runtime,
+P1,TC-CLIENT-DFS-SCENARIO-046,dfs_scenarios/consistency/metadata_consistency/dfs_directory_metadata_consistency.yaml,none,directory_manifest,逐步比对三端名称、inode、长度与目录时间
+P2,TC-CLIENT-DFS-SCENARIO-PERM-STICKY-001,dfs_scenarios/consistency/metadata_consistency/dfs_sticky_bit_directory_delete_permission.yaml,identity,sticky,
+P1,TC-CLIENT-DFS-SCENARIO-032,dfs_scenarios/consistency/metadata_consistency/uid_gid_policy/dfs_cross_uid_gid_write_allowed_multiclient.yaml,identity,permission,
+P1,TC-CLIENT-DFS-SCENARIO-028,dfs_scenarios/consistency/metadata_consistency/uid_gid_policy/dfs_uid_gid_policy_cross_client.yaml,identity,permission,
+P1,TC-CLIENT-DFS-SCENARIO-053,dfs_scenarios/consistency/metadata_consistency/uid_gid_policy/dfs_uid_gid_policy_directory_group_write_mapping.yaml,identity,private_dir,
+P1,TC-CLIENT-DFS-SCENARIO-054,dfs_scenarios/consistency/metadata_consistency/uid_gid_policy/dfs_uid_gid_policy_file_group_write_mapping.yaml,identity,permission,
+P1,TC-CLIENT-DFS-SCENARIO-050,dfs_scenarios/consistency/metadata_consistency/uid_gid_policy/dfs_uid_gid_policy_remount_persistence_multiclient.yaml,identity,mapped_remount,
+P1,TC-CLIENT-DFS-SCENARIO-049,dfs_scenarios/consistency/metadata_consistency/uid_gid_policy/dfs_uid_gid_policy_three_client.yaml,identity,permission,
+P2,TC-CLIENT-IO-MC-009,client_io/multi_client_io/rw_pattern_tests/cross_client_visibility/multi_client_cross_visibility.yaml,none,rotate_direct,
+P2,TC-CLIENT-IO-MC-010,client_io/multi_client_io/rw_pattern_tests/mixed_read_write/multi_client_mixed_read_write.yaml,none,mixed64,
+P1,TC-CLIENT-DFS-SCENARIO-084-HARDLINK-OPENFD-RENAME-UNLINK-RACE,dfs_scenarios/consistency/metadata_consistency/dfs_hardlink_openfd_rename_unlink_race_multiclient.yaml,none,link_fd,
+P2,TC-CLIENT-DFS-SCENARIO-094-MOUNT-ROOT-DIR-CREATE-VISIBILITY,dfs_scenarios/consistency/path_consistency/dfs_mount_root_directory_create_visibility_multiclient.yaml,none,root_visibility,
+P2,TC-CLIENT-DFS-SCENARIO-074-SINGLE-DIR-CONCURRENT-CREATE,dfs_scenarios/consistency/path_consistency/dfs_single_dir_concurrent_create_multiclient.yaml,none,parallel_create,
+P1,TC-CLIENT-DFS-SCENARIO-098,dfs_scenarios/consistency/path_consistency/dfs_special_character_filename_lifecycle_multiclient.yaml,none,byte_names,额外的非 UTF-8 探针单列，255 字节重挂另见 persisted_edges
+P1,TC-CLIENT-POSIX-04-CAP,dfs_scenarios/consistency/posix/dfs_mmap_truncate_active_invalidation_capability_no_cache.yaml,none,mapped_truncate,
+P1,TC-CLIENT-POSIX-04,dfs_scenarios/consistency/posix/dfs_mmap_truncate_concurrency_no_cache.yaml,none,mmap_concurrent,
+P2,TC-CLIENT-DFS-SCENARIO-007,dfs_scenarios/workloads/boundary_persistence/dfs_large_file_boundary_remount.yaml,none,persisted_edges,
+P2,TC-CLIENT-DFS-WORKLOAD-001,dfs_scenarios/workloads/command_workloads/dfs_coreutils_cp_a_tree_roundtrip.yaml,none,tree_cp,缩小工作树，保留工具命令及元数据、内容断言
+P2,TC-CLIENT-DFS-SCENARIO-001,dfs_scenarios/workloads/metadata_roundtrip/dfs_rsync_metadata_roundtrip.yaml,none,tree_rsync,缩小工作树，保留工具命令及元数据、内容断言
+P2,TC-CLIENT-DFS-WORKLOAD-007,dfs_scenarios/workloads/workflow_workloads/dfs_build_cache_like_workload.yaml,none,build_cache,缩小工作树，保留工具命令及元数据、内容断言
+P2,TC-CLIENT-DFS-WORKLOAD-008,dfs_scenarios/workloads/workflow_workloads/dfs_container_image_unpack_workload.yaml,none,tree_tar tar_layers,缩小工作树，保留工具命令及元数据、内容断言
+P1,TC-CLIENT-DFS-SCENARIO-093-READDIR-PAGINATION-MUTATION-STRESS,dfs_scenarios/consistency/path_consistency/dfs_readdir_pagination_concurrent_mutation_stress_multiclient.yaml,none,paged_scan,缩量到 384 项和 12 轮扫描，未执行 3000 项千轮压力

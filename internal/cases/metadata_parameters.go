@@ -24,7 +24,7 @@ func validateMetadataParameters(d CaseDefinition) (bool, error) {
 		keys = []string{"source", "destination", "version_size"}
 	case "meta.rename_recreate_old_visibility":
 		keys = []string{"source", "destination", "v1_size", "v2_size"}
-	case "meta.rename_overwrite_atomicity":
+	case "meta.rename_overwrite_strict", "meta.rename_overwrite_atomicity":
 		keys = []string{"target", "staged", "rounds", "version_size"}
 	case "meta.remote_cache_rename_overwrite_atomicity":
 		keys = []string{"target", "staged", "rounds", "version_size", "cache_quiet_period"}
@@ -96,7 +96,7 @@ func validateMetadataParameters(d CaseDefinition) (bool, error) {
 		}
 	}
 	switch d.ID {
-	case "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity":
+	case "meta.rename_overwrite_strict", "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity":
 		if int64(counts["rounds"]+1)*int64(sizes["version_size"]) > 256<<20 {
 			return fail(fmt.Errorf("all versions together must be at most 256MiB"))
 		}

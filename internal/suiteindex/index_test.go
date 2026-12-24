@@ -25,7 +25,7 @@ func TestFormalIndex(t *testing.T) {
 		}
 	}
 	runs := map[string]Run{}
-	if len(x.DevRuns) != 7 || len(x.Runs) != 17 {
+	if len(x.DevRuns) != 7 || len(x.Runs) != 18 {
 		t.Fatalf("unexpected regular/dev runs: %d/%d", len(x.Runs), len(x.DevRuns))
 	}
 	for _, r := range append(append(x.Runs, x.DevRuns...), x.CacheMatrices...) {
@@ -35,7 +35,7 @@ func TestFormalIndex(t *testing.T) {
 
 		runs[r.Name] = r
 	}
-	if runs["fault/process-fault"].Version != 1 || runs["fault/worker-process-fault"].Version != 3 || runs["cache/consistency"].Version != 1 || runs["cache/observation"].Version != 1 {
+	if runs["client/p0"].Version != 1 || runs["fault/process-fault"].Version != 1 || runs["fault/worker-process-fault"].Version != 3 || runs["cache/consistency"].Version != 1 || runs["cache/observation"].Version != 1 {
 		t.Fatal("missing nested manifests")
 	}
 	for name, tasks := range map[string]int{"startup/smoke": 6, "startup/regression": 16, "startup/full": 24, "startup/recovery": 3} {

@@ -7,7 +7,7 @@
 | [append](#append) | 追加写 | 5 | 14 | 14 | 1 |
 | [cache-capacity](#cache-capacity) | 缓存容量与水位 | 7 | 7 | 5 | 0 |
 | [cache-fill](#cache-fill) | 远端填充 | 8 | 11 | 11 | 1 |
-| [cache-member](#cache-member) | 缓存成员管理 | 10 | 10 | 0 | 0 |
+| [cache-member](#cache-member) | 缓存成员管理 | 12 | 14 | 4 | 0 |
 | [cache-node-read](#cache-node-read) | 节点冷热读 | 2 | 2 | 2 | 1 |
 | [cache-refresh](#cache-refresh) | 缓存刷新 | 17 | 19 | 19 | 2 |
 | [chunk-boundary](#chunk-boundary) | 跨块读写 | 8 | 14 | 14 | 1 |
@@ -25,7 +25,7 @@
 | [readdir](#readdir) | 目录读取 | 5 | 8 | 8 | 1 |
 | [remote-cache](#remote-cache) | 远端访问 | 28 | 37 | 37 | 6 |
 | [remount](#remount) | 重挂后持久性 | 3 | 3 | 3 | 1 |
-| [rename](#rename) | 改名及覆盖 | 43 | 78 | 77 | 8 |
+| [rename](#rename) | 改名及覆盖 | 44 | 79 | 78 | 8 |
 | [sparse-file](#sparse-file) | 稀疏文件 | 5 | 10 | 10 | 1 |
 | [subdir-mount](#subdir-mount) | 子目录挂载 | 4 | 4 | 4 | 1 |
 | [symlink](#symlink) | 符号链接 | 2 | 2 | 2 | 1 |
@@ -101,11 +101,15 @@
 | cache-member | [`cache_node.member_delete`](../../internal/cases/definitions/cache_node/member_delete.yaml) | `members` | 专项或受限 --allow-process-fault |
 | cache-member | [`cache_node.member_leave`](../../internal/cases/definitions/cache_node/member_leave.yaml) | `members` | 专项或受限 --allow-process-fault |
 | cache-member | [`cache_node.member_list`](../../internal/cases/definitions/cache_node/member_list.yaml) | `members` | 专项或受限 --allow-process-fault |
+| cache-member | [`cache_node.member_list`](../../internal/cases/definitions/cache_node/member_list.yaml) | `members-startup-dingo-args` | 常规 |
+| cache-member | [`cache_node.member_list`](../../internal/cases/definitions/cache_node/member_list.yaml) | `members-startup-dingo-mixed` | 常规 |
 | cache-member | [`cache_node.member_unlock`](../../internal/cases/definitions/cache_node/member_unlock.yaml) | `members` | 专项或受限 --allow-process-fault |
 | cache-member | [`cache_node.member_weight`](../../internal/cases/definitions/cache_node/member_weight.yaml) | `members` | 专项或受限 --allow-process-fault |
 | cache-member | [`cache_node.sigkill_restart`](../../internal/cases/definitions/cache_node/sigkill_restart.yaml) | `members` | 专项或受限 --allow-process-fault |
 | cache-member | [`cache_node.sigterm_restart`](../../internal/cases/definitions/cache_node/sigterm_restart.yaml) | `members` | 专项或受限 --allow-process-fault |
+| cache-member | [`cache_node.start_args`](../../internal/cases/definitions/cache_node/start_args.yaml) | `members-startup-dingo-args` | 常规 |
 | cache-member | [`cache_node.start_conf`](../../internal/cases/definitions/cache_node/start_conf.yaml) | `members` | 专项或受限 --allow-process-fault |
+| cache-member | [`cache_node.start_mixed`](../../internal/cases/definitions/cache_node/start_mixed.yaml) | `members-startup-dingo-mixed` | 常规 |
 
 ## cache-node-read
 
@@ -611,6 +615,7 @@
 | namespace | [`meta.rename_overwrite_atomicity`](../../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml) | `dual.local-read.stage-off` | 常规 |
 | namespace | [`meta.rename_overwrite_atomicity`](../../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml) | `dual.local-writeback.default-suffix` | 常规 |
 | namespace | [`meta.rename_overwrite_atomicity`](../../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml) | `dual.no-cache.stage-on` | 常规 |
+| namespace | [`meta.rename_overwrite_strict`](../../internal/cases/definitions/metadata/rename_overwrite_strict.yaml) | `dual.no-cache.stage-off` | 常规 |
 | meta-cache | [`meta.rename_recreate_old_visibility`](../../internal/cases/definitions/metadata/rename_recreate_old_visibility.yaml) | `dual.no-cache.stage-on` | 常规 |
 | namespace | [`meta.rename_unlink_race`](../../internal/cases/definitions/metadata/rename_unlink_race.yaml) | `triple.no-cache.stage-off` | 快测候选 4 |
 | meta-cache | [`meta.rename_visibility`](../../internal/cases/definitions/metadata/rename_visibility.yaml) | `dual.no-cache.stage-on` | 快测候选 1 |

@@ -36,6 +36,7 @@
 文件系统接口与元数据,文件与目录操作,namespace,meta.readdir_pagination_large_dir,大目录 readdir 分页正确性,M12,d3e4251,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.remote_cache_rename_overwrite_atomicity,远程缓存下并发 rename 覆盖最终一致性,M09,d3e4251,2,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.rename_overwrite_atomicity,并发 rename 覆盖最终一致性,M09,d3e4251,3,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.rename_overwrite_strict,并发 rename 覆盖期间的逐次读取完整性,M10,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.rename_unlink_race,跨端改名与删除竞争,M25,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.replace_open_snapshot,覆盖改名期间读取完整版本,M10,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.single_dir_create_visibility,单目录创建过程跨客户端可见性,M11,d3e4251,1,0,0
@@ -95,6 +96,7 @@
 数据读写与一致性,基础与边界读写,io,data.overlap_ranges,重叠区间并发定位写,D20,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,data.overlap_serial,重叠定位写整段来源与三端复查,D20,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,data.overwrite,单客户端同路径覆盖写,F01,d3e4251,11,0,0
+数据读写与一致性,基础与边界读写,io,data.pwrite_history,两写端八阶段对齐定位写历史,D20,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,data.same_page_writes,页内不相交并发定位写与单字节保护,D19,新增,2,0,0
 数据读写与一致性,基础与边界读写,io,data.seam_handoff,跨 4 MiB 边界换端局部覆盖,D04,新增,2,0,0
 数据读写与一致性,基础与边界读写,io,data.seeded_boundary_patches,随机跨边界局部覆盖,D04,新增,1,0,0
@@ -208,12 +210,14 @@
 缓存系统,缓存节点与成员管理,cache-member,cache.member_outage_read,缓存成员异常退出与恢复期间读取校验,D28,d3e4251,1,0,0
 缓存系统,缓存节点与成员管理,cache-member,cache_node.member_delete,删除离线且已解锁的缓存成员,S01,d3e4251,1,0,0
 缓存系统,缓存节点与成员管理,cache-member,cache_node.member_leave,缓存成员单独离组,S01,d3e4251,1,0,0
-缓存系统,缓存节点与成员管理,cache-member,cache_node.member_list,缓存成员列表随实例增加,S01,d3e4251,1,0,0
+缓存系统,缓存节点与成员管理,cache-member,cache_node.member_list,缓存成员列表随实例增加,S01,d3e4251,3,0,0
 缓存系统,缓存节点与成员管理,cache-member,cache_node.member_unlock,离线成员解锁后重新上线,S01,d3e4251,1,0,0
 缓存系统,缓存节点与成员管理,cache-member,cache_node.member_weight,缓存成员权重变更及恢复,S01,d3e4251,1,0,0
 缓存系统,缓存节点与成员管理,cache-member,cache_node.sigkill_restart,缓存成员异常退出后恢复,S02,d3e4251,1,0,0
 缓存系统,缓存节点与成员管理,cache-member,cache_node.sigterm_restart,缓存成员正常停止后恢复,S02,d3e4251,1,0,0
+缓存系统,缓存节点与成员管理,cache-member,cache_node.start_args,命令行参数启动缓存成员,S01,新增,1,0,0
 缓存系统,缓存节点与成员管理,cache-member,cache_node.start_conf,配置文件启动缓存成员,S01,d3e4251,1,0,0
+缓存系统,缓存节点与成员管理,cache-member,cache_node.start_mixed,配置文件和命令行混合参数启动缓存成员,S01,新增,1,0,0
 缓存系统,缓存容量与磁盘,cache-capacity,cache.joint_remote_capacity_cycle,独占缓存容量压力下的淘汰与再填充,S03,新增,1,0,0
 缓存系统,缓存容量与磁盘,cache-capacity,cache_node.capacity_ratio_configuration,缓存容量比例配置,S03,d3e4251,1,0,0
 缓存系统,缓存容量与磁盘,cache-capacity,cache_node.free_space_threshold_10pct,缓存磁盘 10% 空闲水位,S04,d3e4251,1,0,0

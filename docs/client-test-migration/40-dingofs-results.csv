@@ -1,0 +1,111 @@
+level,profile,case,result,log,folder_or_session,seconds,observation
+P1,expiry,cache_source,PASS,batch-03.log,gap40_71177dc56c634cd9b4f7b4751bd66f50,8.539,"[{""block_read_block_bps_total_count"":4194304,""disk_cache_group_cache_total_bytes"":4194304},{""disk_cache_group_load_total_bytes"":4194304},{""disk_cache_group_load_total_bytes"":4194304},{""disk_cache_group_load_total_bytes"":4194304},{""disk_cache_group_load_total_bytes"":4194304},{""block_read_block_bps_total_count"":4194304,""disk_cache_group_cache_total_bytes"":4194304},{""disk_cache_group_load_total_bytes"":4194304}]"
+P1,identity,mapped_remount,PASS,batch-05.log,gap40_17e78efcd85a4ec4806fe00079298b1c,6.118,
+P1,identity,permission,PASS,batch-03.log,gap40_aa729a5e3c0e4ee287223546330434f3,0.772,"[[1006,1006],[1004,1004],[1005,1005]]"
+P1,identity,private_dir,PASS,batch-03.log,gap40_511ddb8a6aed48eaae219a088a47844a,0.137,
+P1,invalid-byte,non_utf8,FAIL,batch-11.log,gap40_61fd743774dd4fbe9114c735da8cba92,39.741,"AssertionError: ('10.220.32.40', 'put', ('\udcff', 'A'), None, 5, 'Traceback (most recent call last):\n  File ""<string>"", line 176, in serve\n    try:result=[None,ops[name](*args)]\n                     ~~~~~~~~~^^^^^^^\n  File ""<string>"", line 108, in put\n    with open(p,mode,buffering=0) as f:\n         ~~~~^^^^^^^^^^^^^^^^^^^^\nOSError: [Errno 5] Input/output error: \'\\udcff\'\n')"
+P1,isolated,expiry,PASS,isolatedlog2,95c99fb9052e6a81d80eb5e5561f1f2c,76.08,4 MiB -> 0 -> 4 MiB
+P1,isolated,offline,PASS,isolatedlog,d418c35e3d9344815d6aad4e0037f9e8,74.07,"1 registered, 0 online, read from backend"
+P1,isolated,ratio,PASS,isolatedlog,0e845410b7d4b769d369eec00b9d26b4,120.87,128 MiB / 256 MiB
+P1,joint,attributes,PASS,batch-03.log,gap40_4999d427052940d9b0a0e1f2e392d2f7,0.293,
+P1,joint,publication,PASS,batch-03.log,gap40_c1ad4fefe7aa462687fcf05bb9966938,18.392,"{""overwrite"":[1.38,[]],""truncate"":[0.013,[]],""rename"":[3.883,[]],""recreate"":[1.331,[]],""append"":[0.207,[]],""move_create"":[1.312,[]]}"
+P1,joint,shrink_extend,PASS,batch-03.log,gap40_23b0f3b1b4f34b53afd28bc293803932,0.448,
+P1,joint,truncate_append,PASS,batch-03.log,gap40_a3422af18d704ec5b0f103f256ece2b2,0.642,
+P1,layered,attributes,PASS,batch-03.log,gap40_a45c7003a3c04f04998216f6642a4215,0.174,
+P1,layered,cache_source,FAIL,batch-13.log,gap40_daf61baa397e4b9b8028cd3f5f1024fa,2.93,"AssertionError: [{'remote_cache_cluster_range_total_bytes': 4194304, 'remote_cache_hit_count': 2, 'remote_node_group_range_total_bytes': 4194304}, {'remote_cache_cluster_range_total_bytes': 4194304, 'remote_cache_hit_count': 2, 'remote_node_group_range_total_bytes': 4194304}, {'remote_cache_cluster_range_total_bytes': 4194304, 'remote_cache_hit_count': 2, 'remote_node_group_range_total_bytes': 4194304}, {'remote_cache_cluster_range_total_bytes': 4194304, 'remote_cache_hit_count': 2, 'remote_node_group_range_total_bytes': 4194304}, {'remote_cache_cluster_range_total_bytes': 4194304, 'remote_cache_hit_count': 2, 'remote_node_group_range_total_bytes': 4194304}]"
+P1,layered,publication,PASS,batch-03.log,gap40_82cf1bd11afe4bf39822bc513a01f141,2.641,"{""overwrite"":[0.033,[]],""truncate"":[0.012,[]],""rename"":[0.032,[]],""recreate"":[0.03,[]],""append"":[0.031,[]],""move_create"":[0.033,[]]}"
+P1,layered,shrink_extend,PASS,batch-03.log,gap40_9e0a01e56a9845b385f7313f025acdf3,0.204,
+P1,layered,truncate_append,PASS,batch-03.log,gap40_f04676a6af1347eab838130138b6449a,0.334,
+P1,lifecycle,reject_denied,PASS,batch-06.log,gap40_ca112890d19a405587542c7eef6c02fc,3.514,"[0,""denied"",""42923-bcd9-43d3-ab06-9b1a68736b33': IoError: create /tmp/client-matrix-qtv3ywjs/tmpvbx0jsva/blocks/d3f42923-bcd9-43d3-ab06-9b1a68736b33/stage: Permission denied""]"
+P1,lifecycle,reject_fs,PASS,batch-06.log,gap40_8580f7eedf904706a7494e02e19639c6,2.6,"[0,""fs"",""E20261223 19:28:39.393776 1646367 fuse_op.cc:436] start vfs fail, status: Internal: build meta system fail""]"
+P1,lifecycle,reject_group,PASS,batch-06.log,gap40_a7b037c8f8734c99bea20e8f6408ea03,18.596,"[0,""group"",""E20261223 19:28:34.684473 1645681 cache.cc:103] Fail to start the tier cache: NotFound: no member in specified cache group""]"
+P1,lifecycle,reject_mds,PASS,batch-06.log,gap40_58ce3edf5b39452f986b81dc1e00d863,11.712,"[0,""mds"",""E20261223 19:28:42.005491 1646771 fuse_op.cc:436] start vfs fail, status: Internal: build meta system fail""]"
+P1,lifecycle,sigterm,PASS,batch-05.log,gap40_f8cb10c92a0c42c0ab2f1f3030a390ee,7.066,
+P1,local,attributes,PASS,batch-03.log,gap40_8155dc672f944690a0cd817aa05c6f41,0.217,
+P1,local,cache_source,PASS,batch-03.log,gap40_e01de2fe98ee4e6f85d2cd77e7d341f4,7.783,"[{""block_read_block_bps_total_count"":4194304,""disk_cache_group_cache_total_bytes"":4194304},{""disk_cache_group_load_total_bytes"":4194304},{""disk_cache_group_load_total_bytes"":4194304},{""disk_cache_group_load_total_bytes"":4194304},{""disk_cache_group_load_total_bytes"":4194304}]"
+P1,local,local_hot,PASS,batch-03.log,gap40_cfd7ca7caac14ea6a1052d1cb48e57c3,28.249,"{""append"":{""disk_cache_group_load_total_bytes"":4194304},""overwrite"":{""disk_cache_group_load_total_bytes"":4194304},""move"":{""disk_cache_group_load_total_bytes"":4194304},""truncate"":{""disk_cache_group_load_total_bytes"":4194304},""unlink"":{""disk_cache_group_load_total_bytes"":4194304}}"
+P1,local,publication,PASS,batch-05.log,gap40_7a2d41a6075d4ff0934aeb78f41b8c95,12.389,"{""overwrite"":[0.348,[]],""truncate"":[0.12,[]],""rename"":[0.42,[]],""recreate"":[0.384,[]],""append"":[0.215,[]],""move_create"":[0.473,[]]}"
+P1,local,shrink_extend,PASS,batch-03.log,gap40_58e093c189fb4f9bba217127bd9cf8e7,0.29,
+P1,local,stage_policy,PASS,batch-09.log,gap40_740c9379de3443f89b69647d78c24baf,39.472,"{""x.dat"":{""block_write_block_bps_total_count"":4194304},""x.txt"":{""block_write_block_bps_total_count"":4194304},""x.yaml"":{""block_write_block_bps_total_count"":4194304}}"
+P1,local,truncate_append,PASS,batch-03.log,gap40_f693f34ee6cf48a49e2a6fdd95ef2792,1.493,
+P1,none,allocation,PASS,batch-13.log,gap40_8e32213234c54d5d8f4f2504add502b2,0.301,
+P1,none,attributes,PASS,batch-02.log,gap40_551c90da6d994f55b00fd12f8624c86b,0.417,
+P1,none,byte_names,PASS,batch-02.log,gap40_bf83e1dc11da49f0b0dd3ceb89b6a591,1.029,
+P1,none,direct_buffered,PASS,batch-02.log,gap40_3007ffcbc8644fbeb5f94809a213e8a4,0.4,
+P1,none,directory_manifest,PASS,batch-04.log,gap40_b3add9c5468c44c6bc8994bc4de399eb,0.195,
+P1,none,file_history,PASS,batch-11.log,gap40_f0f794528be24d7190e544cbdbe80555,1.157,see raw log
+P1,none,fsync_held,PASS,batch-04.log,gap40_00e17c5a2f3e4c00a797315b45e9c097,24.664,"[[49016111264485501,49016135722896163,[65,66]],[49016111264387760,49016111595906960,null]]"
+P1,none,link_fd,PASS,batch-02.log,gap40_e44c402b1cf04aeaa45f9366f4ac745d,0.248,
+P1,none,mapped_truncate,PASS,batch-04.log,gap40_ae54937b538247f994af3baf9d7995fd,0.582,
+P1,none,mmap_concurrent,PASS,batch-09.log,gap40_4edcfddfca144ea69ab68847e95ea457,1.852,
+P1,none,namespace_history,PASS,batch-04.log,gap40_b7b2331db405495fb2bae8ff0e0e3c21,0.33,see raw log
+P1,none,paged_scan,PASS,batch-09.log,gap40_d15e56d4d09944b59581db83862aed4f,7.881,"[[49016516261220406,49016520178080709,null],[49016516261286163,49016519370375181,null],[49016516261092310,49016516634075669,4615]]"
+P1,none,path_max,PASS,batch-04.log,gap40_187cd210b1dd43bca615b1f0d48f1c23,0.837,
+P1,none,publication,PASS,batch-05.log,gap40_16bc4d9bf8c84492a69d2fbe4558bd1d,44.5,"{""overwrite"":[0.916,[]],""truncate"":[0.152,[]],""rename"":[9.544,[]],""recreate"":[8.004,[]],""append"":[5.786,[]],""move_create"":[1.149,[]]}"
+P1,none,range_hole,PASS,batch-02.log,gap40_1469cabc19174ac1b75825206e722f6f,0.257,
+P1,none,range_map,PASS,batch-02.log,gap40_d671ecef74bc44babf40407514b14744,0.319,
+P1,none,range_zero,PASS,batch-02.log,gap40_fb841d0d221942788b6b0b935a1402d9,0.202,
+P1,none,rename_errors,PASS,batch-04.log,gap40_be8ed646407d4a23a6b187271edb71d4,0.468,
+P1,none,rename_race,PASS,batch-04.log,gap40_2fb343ffa7e742a8bb15e543ba400680,3.243,
+P1,none,rename_scan,PASS,batch-04.log,gap40_745cf635084f494295ca1c168d22c23d,2.16,
+P1,none,rename_unlink,PASS,batch-09.log,gap40_9b5b2b63c11e4e919c22eef083929023,3.191,
+P1,none,same_name_race,FLAKY,batch-09.log batch-10.log race-repeats.log race-final.log,gap40_b05449d3067d4a80be41587c26d9752f,2.805,"First two runs FAIL/PASS, then PASS,FAIL,FAIL,FAIL,FAIL,PASS"
+P1,none,shrink_extend,PASS,batch-02.log,gap40_d831ef446cc2435dbd68f1d4d1f86c81,0.353,
+P1,none,state_machine,PASS,batch-04.log,gap40_0ee5d9ab46ce4cee8201a00f51d5dbe7,48.136,see raw log
+P1,none,symlink,PASS,batch-02.log,gap40_cc9ee3ff35a94180b7a213d11b89f322,0.217,
+P1,none,timestamps,PASS,batch-07.log,gap40_5c48aafde9054af6a41c47e0d78247e1,0.339,"[[1128705880517575550,32,438,1,1006,1006,1798025484067768099,1798025484067768099],[1128705880517575550,1,438,1,1006,1006,1798025484088461708,1798025484089472088],[1128705880517575550,1,416,1,1006,1006,1798025484088461708,1798025484109290328],[1128705880517575550,1,416,1,1006,1006,1700000000123456789,1798025484129291372],[1128705880517575550,1,416,1,1006,1006,1700000000123456789,1798025484150010161]]"
+P1,none,tree_race,PASS,batch-09.log,gap40_406b58cb73fb4d09b2ea53b14f1752ea,5.194,"[[49016508923717579,49016509444534765,null],[49016508923786917,49016513937363964,83],[49016508923593998,49016513948065883,82]]"
+P1,none,truncate_append,PASS,batch-02.log,gap40_0fccda84551d4fc1865595f4813b8db9,0.622,
+P1,pressure,cache_low_runtime,PASS,batch-12.log,gap40_9259081112574b0294a51be3a6900192,17.784,"{""low"":0.009994435737009994,""recovered"":0.9302640688779302,""during"":{""block_read_block_bps_total_count"":4194304},""after"":{""block_read_block_bps_total_count"":4194304,""disk_cache_group_cache_total_bytes"":4194304,""disk_cache_group_load_total_bytes"":4194304}}"
+P1,pressure,cache_low_start,PASS,batch-12.log,gap40_14886ab50ffb484985992e1e0ae4736c,79.534,"{""low"":0.08999239692309,""recovered"":0.9651065492649651,""during"":{""block_read_block_bps_total_count"":4194304,""disk_cache_group_cache_total_bytes"":4194304},""after"":{""block_read_block_bps_total_count"":4194304,""disk_cache_group_cache_total_bytes"":4194304,""disk_cache_group_load_total_bytes"":4194304}}"
+P1,pressure,stage_drain_control,PASS,batch-13.log,gap40_01520904282c49c19455334c042bb41c,14.254,"{""block_write_block_bps_total_count"":4194304,""disk_cache_group_load_total_bytes"":4194304,""disk_cache_group_stage_total_bytes"":4194304}"
+P1,pressure,stage_low_runtime,FAIL,batch-12.log,gap40_e01fa3a31b8c4cf3ba04d9aed06cd6fa,52.588,"AssertionError: ('10.220.32.42', 'read', ('y', [['B', 4194304]]), None, 5, 'Traceback (most recent call last):\n  File ""<string>"", line 307, in serve\n  File ""<string>"", line 220, in read\nOSError: [Errno 5] Input/output error\n')"
+P1,pressure,stage_low_start,FAIL,batch-12.log,gap40_2d1e765192a04e77bb51514759cd3ebc,48.817,"AssertionError: ('10.220.32.42', 'read', ('y', [['B', 4194304]]), None, 5, 'Traceback (most recent call last):\n  File ""<string>"", line 307, in serve\n  File ""<string>"", line 220, in read\nOSError: [Errno 5] Input/output error\n')"
+P1,remote,attributes,PASS,batch-03.log,gap40_c29853a98e5c47d6ad7ee91f1613ce99,0.169,
+P1,remote,cache_source,PASS,batch-03.log,gap40_6d965274f9dc410e8fc63794a21e8ff3,4.036,see raw log
+P1,remote,publication,PASS,batch-03.log,gap40_a95ed15910604cf08d3a7c041783beeb,2.478,"{""overwrite"":[0.042,[]],""truncate"":[0.012,[]],""rename"":[0.03,[]],""recreate"":[0.031,[]],""append"":[0.033,[]],""move_create"":[0.035,[]]}"
+P1,remote,shrink_extend,PASS,batch-03.log,gap40_06708153d2b0410aa2b1a226b4a254ce,0.187,
+P1,remote,truncate_append,PASS,batch-03.log,gap40_7c2c6f00bafa4821b3260fbb84d8bee9,0.34,
+P1,suffix,stage_policy,PASS,batch-14.log,gap40_19e96fffbbeb4c7997235b7e3fe3cf93,39.721,"{""x.dat"":{""block_write_block_bps_total_count"":4194304},""x.txt"":{""disk_cache_group_stage_total_bytes"":4194304},""x.yaml"":{""disk_cache_group_stage_total_bytes"":4194304}}"
+P1,wb,attributes,PASS,batch-03.log,gap40_4d019cd71a834075823d510eb18b6bb7,1.203,
+P1,wb,file_history,FAIL,batch-11.log,gap40_fe84c6ee964048289899690e065a36de,0.911,"AssertionError: (4, 4096, [('write', 49016675703815582, 49016675716997653, 0), ('short', 49016675703884210, 49016675723708640, 0), ('read', 49016675703711514, 49016675705922341, [8192, '8b8d5631d818da8c26fb589990ca328011bc3cc3788ad98fbc4ca6d298d29d5b'])])"
+P1,wb,fsync_held,PASS,batch-04.log,gap40_093d8d5f57b7405795598979a6dbae16,0.767,"[[49016156972958760,49016157588931165,[65,66]],[49016156972864626,49016156980343230,null]]"
+P1,wb,publication,PASS,batch-03.log,gap40_a4968be45bbb46f5b92bb79217f25869,29.933,"{""overwrite"":[11.208,[]],""truncate"":[0.122,[]],""rename"":[1.614,[]],""recreate"":[1.077,[]],""append"":[0.333,[]],""move_create"":[1.658,[]]}"
+P1,wb,shrink_extend,PASS,batch-03.log,gap40_4d6f12222f8e4458b5bb1a31d2d33fbc,2.905,
+P1,wb,stage_policy,PASS,batch-09.log,gap40_520d0bf4f7fb451fb1718c717cecea21,50.033,"{""x.dat"":{""disk_cache_group_stage_total_bytes"":4194304},""x.txt"":{""disk_cache_group_stage_total_bytes"":4194304},""x.yaml"":{""disk_cache_group_stage_total_bytes"":4194304}}"
+P1,wb,truncate_append,PASS,batch-03.log,gap40_e3c0415c227843548b5da0f42c91d8a9,1.919,
+P2,identity,metadata_matrix,PASS,batch-09.log,gap40_b1fa0d7574a348fbaf4517bfd1f84001,1.095,"[[1006,1006],[1004,1004],[1005,1005]]"
+P2,identity,sticky,PASS,batch-03.log,gap40_95e960fd550049f1bde60e9c952a1fc5,0.202,
+P2,identity-local,metadata_matrix,PASS,batch-09.log,gap40_bda8ae550de54aa6b73d05361706345f,1.191,"[[1006,1006],[1004,1004],[1005,1005]]"
+P2,identity-remote,metadata_matrix,PASS,batch-09.log,gap40_cb91181bd8bf4ceba4893c66afc58f0e,0.829,"[[1006,1006],[1004,1004],[1005,1005]]"
+P2,identity-wb,metadata_matrix,PASS,batch-09.log,gap40_e11fc415838a47fdb444405c9ddd9115,0.916,"[[1006,1006],[1004,1004],[1005,1005]]"
+P2,joint,chunk_edges,PASS,batch-03.log,gap40_1dfe21b1d9e249c0a7204fd78bc96861,43.722,
+P2,joint,generations,PASS,batch-03.log,gap40_fed1c9e6502848ba98d25ed413fd292e,23.956,"{""block_read_block_bps_total_count"":6424905,""disk_cache_group_cache_total_bytes"":3212440,""disk_cache_group_load_total_bytes"":1638876,""remote_cache_cluster_range_total_bytes"":1704709,""remote_cache_hit_count"":52,""remote_cache_miss_count"":98,""remote_node_group_range_total_bytes"":1704709}"
+P2,joint,size_edges,PASS,batch-03.log,gap40_8fdde9c9e4e64f87b2f08b32b31fc54f,105.004,"[1,0,4095,4096,4097,4194303,4194304,4194305,67108863,67108864,67108865,1,0]"
+P2,layered,chunk_edges,PASS,batch-03.log,gap40_b6816d4bbf1243228169c4e797257a23,9.425,
+P2,layered,generations,PASS,batch-03.log,gap40_0e9c22fcdfed4b80be485b8d75229f85,4.749,"{""block_read_block_bps_total_count"":3212440,""disk_cache_group_cache_total_bytes"":3212440,""remote_cache_cluster_range_total_bytes"":6556050,""remote_cache_hit_count"":200,""remote_node_group_range_total_bytes"":6556050}"
+P2,layered,size_edges,PASS,batch-03.log,gap40_0f4e143c15f84c4d9fadddd9b00e2ac1,25.314,"[1,0,4095,4096,4097,4194303,4194304,4194305,67108863,67108864,67108865,1,0]"
+P2,local,chunk_edges,PASS,batch-05.log,gap40_1afa116d065c4c5db22a6686503c373f,36.296,
+P2,local,generations,PASS,batch-05.log,gap40_8aa9f0d255424b848628a0b08693059b,9.868,"{""block_read_block_bps_total_count"":6556050,""disk_cache_group_cache_total_bytes"":3278025,""disk_cache_group_load_total_bytes"":3278025}"
+P2,local,persisted_edges,PASS,batch-05.log,gap40_5314933cfb3a47bdb7d0bf6eccc75467,41.938,
+P2,local,size_edges,PASS,batch-05.log,gap40_7117c4c8732e4d6b921a28284ed717f0,172.312,"[1,0,4095,4096,4097,4194303,4194304,4194305,67108863,67108864,67108865,1,0]"
+P2,none,build_cache,PASS,batch-05.log,gap40_bda884e394c94b818a7712f5af10b51b,12.966,
+P2,none,chunk_edges,PASS,batch-05.log,gap40_8f9e3531508b4e639b75c79b4878cefd,104.35,
+P2,none,generations,PASS,batch-05.log,gap40_d9910893dbe4426091027ed51cc33409,117.477,"{""block_read_block_bps_total_count"":6556050}"
+P2,none,mixed64,PASS,batch-05.log,gap40_55258497f7f64d7f98f35b1ca16ccba5,64.962,
+P2,none,parallel_create,PASS,batch-02.log,gap40_11b444381e17465e9c874a78f2ac9be8,184.424,
+P2,none,persisted_edges,PASS,batch-05.log,gap40_a63c804438e744088d1b36d35227dded,47.837,
+P2,none,root_visibility,PASS,batch-10.log,gap40_230a674ef6e240f4a9d3c5068d46cf2b,0.099,
+P2,none,rotate_direct,PASS,batch-05.log,gap40_bdf6799ff6c54fa0b47bb60b0d5b5838,81.907,
+P2,none,size_edges,PASS,batch-05.log,gap40_94f1746a46a64169a51424c6ff19f97a,152.781,"[1,0,4095,4096,4097,4194303,4194304,4194305,67108863,67108864,67108865,1,0]"
+P2,none,tar_layers,PASS,batch-13.log,gap40_3c445bd8cf314769bde3cfed5194ab01,2.82,
+P2,none,tree_cp,FAIL,batch-11.log,gap40_5b97f3dc66374ec99bf9f517c8d7f379,0.639,"AssertionError: ('cp', [1128547550843178330, 32, 416, 2, 1005, 1005, 1700000000000000000, 1798025803978746716], [[1128573939122244960, 32, 384, 2, 1006, 1006, 1700000000000000000, 1798025804047510541], [1128573939122244960, 32, 384, 2, 1004, 1004, 1700000000000000000, 1798025804047510541], [1128573939122244960, 32, 384, 2, 1005, 1005, 1700000000000000000, 1798025804047510541]])"
+P2,none,tree_rsync,PASS,batch-02.log,gap40_0fb4a281e53b440f888ec2553d70e23a,8.088,
+P2,none,tree_tar,FAIL,batch-11.log,gap40_24f89e91536140658b748b336b115ad4,0.93,"AssertionError: ('tar', [1128609123494333800, 32, 416, 2, 1005, 1005, 1700000000000000000, 1798025804547805712], [[1128670696145489270, 32, 416, 2, 1006, 1006, 1798025805004287216, 1798025805009909282], [1128670696145489270, 32, 416, 2, 1004, 1004, 1798025805004287216, 1798025805009909282], [1128670696145489270, 32, 416, 2, 1005, 1005, 1798025805004287216, 1798025805009909282]])"
+P2,remote,chunk_edges,PASS,batch-03.log,gap40_47285e4a609c4760bfd4a6848d17784a,8.844,
+P2,remote,generations,PASS,batch-03.log,gap40_0fc01d4fb2cf48bb8f98a8504486df08,5.196,"{""remote_cache_cluster_range_total_bytes"":6556050,""remote_cache_hit_count"":200,""remote_node_group_range_total_bytes"":6556050}"
+P2,remote,remote_fill,PASS,batch-09.log,gap40_9e60e29e3e2445c78e9dde8c9d99b165,6.11,"[{""block_write_block_bps_total_count"":16777216,""remote_cache_cluster_cache_total_bytes"":16777216,""remote_node_group_cache_total_bytes"":16777216},{""remote_cache_cluster_range_total_bytes"":16777216,""remote_cache_hit_count"":5,""remote_node_group_range_total_bytes"":16777216}]"
+P2,remote,size_edges,PASS,batch-03.log,gap40_b9373ce904754cd0941d2cb1904c6487,25.677,"[1,0,4095,4096,4097,4194303,4194304,4194305,67108863,67108864,67108865,1,0]"
+P2,wb,chunk_edges,PASS,batch-03.log,gap40_3d70997986f742e7823960d9215aff43,48.19,
+P2,wb,generations,PASS,batch-03.log,gap40_f2565963b19b44efbc7e66e8ce6b2b0c,128.349,"{""block_read_block_bps_total_count"":9702963,""disk_cache_group_cache_total_bytes"":3278025,""disk_cache_group_load_total_bytes"":131112}"
+P2,wb,size_edges,PASS,batch-03.log,gap40_6d3ad32ca7384db5997fb2ef5d4b8b71,168.418,"[1,0,4095,4096,4097,4194303,4194304,4194305,67108863,67108864,67108865,1,0]"

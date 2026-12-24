@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-const Protocol = 26
-const Build = "dingofs-test-runner-r24"
+const Protocol = 27
+const Build = "dingofs-test-runner-r25"
 const maxFrame = 1 << 20
 const chunkSize = 64 << 10
 const maxSeededFileSize = 16 << 20

@@ -1,0 +1,29 @@
+# 对照 docs/client-test-migration/cases.csv 中的 9 个 P0 入口。
+# 正式回归通过 publication 和 joint-publication 覆盖，避免在 full 中重复调度。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+  - ../../profiles/clients/metadata.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+suites:
+  client-p0:
+    description: 目录发布、原子替换、写回旧句柄、清单首读、目录时间与多阶段定位写
+    case_profiles:
+      meta.publish_edit: [triple.no-cache.stage-off]
+      meta.publish_positive: [dual.no-cache.stage-off]
+      meta.publish_negative: [dual.no-cache.stage-off]
+      meta.swap_layered: [dual.layered-cache]
+      meta.rename_overwrite_strict: [dual.no-cache.stage-off]
+      data.hot_replace_held: [dual.local-writeback.all-suffixes]
+      data.manifest_first_read: [triple.no-cache.stage-off]
+      metadata.rsync_directory_mtime: [single.no-cache.stage-off]
+      data.pwrite_history: [triple.no-cache.stage-off]
+run:
+  timeout: 60m
+  seed: 20260810
+  jobs: 1
+  group_jobs: 1
