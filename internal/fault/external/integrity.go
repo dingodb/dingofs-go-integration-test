@@ -25,8 +25,8 @@ func (p Plan) configureS3(g *env.GroupSpec) {
 		opts := cl.OverrideFlags
 		opts["fuse_enable_direct_io"] = "true"
 		opts["s3_request_timeout"] = "3000"
-		opts["storage_download_max_tries"] = "4"
-		opts["storage_upload_max_tries"] = "3"
+		opts["storage_get_max_tries"] = "4"
+		opts["storage_put_max_tries"] = "3"
 		stage := i == 0 && p.staged()
 		if stage || i == 1 && p.Scene == "s3_get_corrupt_middle" {
 			profile := g.Profiles["fault"]

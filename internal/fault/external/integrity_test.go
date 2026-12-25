@@ -33,6 +33,13 @@ func TestIntegritySuite(t *testing.T) {
 		}
 		for i, client := range g.Clients {
 			profile := g.Profiles[client.Profile]
+			if c.s3Integrity() {
+				flags := client.OverrideFlags
+				if flags["storage_get_max_tries"] != "4" || flags["storage_put_max_tries"] != "3" ||
+					flags["storage_download_max_tries"] != "" || flags["storage_upload_max_tries"] != "" {
+					t.Fatalf("wrong S3 retry flags for %s/%s", c.ID, client.Role)
+				}
+			}
 			stage := i == 0 && (c.ID == "TC-FAULT-INTEGRITY-010" || c.ID == "TC-FAULT-INTEGRITY-011" || c.ID == "TC-FAULT-INTEGRITY-012")
 			disk := stage || i == 1 && c.ID == "TC-FAULT-INTEGRITY-009"
 			if profile.Writeback != stage || profile.EnableStage != stage || profile.EnableCache != disk || (profile.CacheStore == "disk") != disk || profile.CacheGroup != "" {
