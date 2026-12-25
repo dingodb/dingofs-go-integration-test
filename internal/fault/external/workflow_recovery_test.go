@@ -111,3 +111,13 @@ func TestWorkflowFractionalDelay(t *testing.T) {
 		t.Fatal("unexpected delay at workload boundary")
 	}
 }
+
+func TestPartitionWindowIndependentOfCreate(t *testing.T) {
+	start := time.Now()
+	if partitionDeadline("host1_to_host2_one_way_partition", start).Sub(start) != 60*time.Second {
+		t.Fatal("partition shortened to create deadline")
+	}
+	if !partitionDeadline("metadata_cluster_all_hosts_all_roles_sigkill", start).IsZero() {
+		t.Fatal("extended unrelated outage")
+	}
+}

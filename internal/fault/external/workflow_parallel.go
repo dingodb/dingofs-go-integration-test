@@ -9,6 +9,15 @@ import (
 	"time"
 )
 
+// The create observation window is shorter than the partition in scene 005.
+// Lifecycle injection returns immediately, unlike the standalone chaos script.
+func partitionDeadline(scene string, active time.Time) time.Time {
+	if scene == "host1_to_host2_one_way_partition" {
+		return active.Add(time.Minute)
+	}
+	return time.Time{}
+}
+
 func (f *flow) pending(ctx context.Context, s instruction) error {
 	a := s.Parameter
 	alias := a.str("alias")
@@ -26,6 +35,7 @@ func (f *flow) pending(ctx context.Context, s instruction) error {
 	if err := f.status(ctx, alias, 0); err != nil {
 		return err
 	}
+	until := partitionDeadline(f.j.Actions[f.active[alias].index].Scene, time.Now())
 	role := roles(a)[0]
 	f.opened[role] = true
 	done := make(chan error, 1)
@@ -41,6 +51,16 @@ func (f *flow) pending(ctx context.Context, s instruction) error {
 	case result = <-done:
 		finished = true
 	case <-time.After(time.Duration(a.number("pending_seconds", 60)) * time.Second):
+	}
+	if !until.IsZero() {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Until(until)):
+		}
+		if err := f.status(ctx, alias, 1); err != nil {
+			return fmt.Errorf("partition end evidence: %w", err)
+		}
 	}
 	if err := f.recover(ctx, alias); err != nil {
 		return err
