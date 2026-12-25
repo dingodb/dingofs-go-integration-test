@@ -89,6 +89,13 @@ with TemporaryDirectory() as temp:
     args = dict(cohort=[role], token="storm", rounds=2, file_count=8)
     multi("dfs_small_file_storm", args, root, current)
     assert not list(root.glob("small-*"))
+    from unittest.mock import patch
+    with patch.object(Path, "replace", side_effect=AssertionError("unexpected rename")):
+        multi("dfs_small_file_storm", dict(args, archive_storm=True), root, current)
+    assert not any((root / name).exists() for name in ("source", "restored", "files.zip"))
+    with patch("zipfile.ZipFile.read", return_value=b"x" * 4096):
+        rejects(multi, "dfs_small_file_storm", dict(args, archive_storm=True), root, current)
+    assert (root/"restored"/"small-0").read_bytes() == b"x" * 4096
     args.update(iterations=17)
     multi("fault_mds_restart_during_create_rename_response_idempotency", args, root, current)
     assert len(list(root.glob("*.renamed"))) == 17

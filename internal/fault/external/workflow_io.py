@@ -310,6 +310,40 @@ def workload(op, a, v):
     return {}
 
 
+def archive_round(folder, index, count, pool):
+    from zipfile import ZipFile
+    import stat
+    source, restored = folder / "source", folder / "restored"
+    source.mkdir()
+    restored.mkdir()
+    expected = {"small-" + str(i): payload((index, i), 4096) for i in range(count)}
+    def create(name):
+        write(source / name, expected[name], "xb")
+    list(pool.map(create, expected))
+    archive = folder / "files.zip"
+    with archive.open("xb") as out:
+        with ZipFile(out, "w") as bundle:
+            for name in expected:
+                bundle.write(source / name, name)
+        out.flush()
+        os.fsync(out.fileno())
+    with ZipFile(archive) as bundle:
+        require(bundle.namelist() == list(expected), "archive member mismatch")
+        for name, value in expected.items():
+            require(bundle.getinfo(name).file_size == len(value), "archive size mismatch")
+            write(restored / name, bundle.read(name), "xb")
+    for directory in (source, restored):
+        require({f.name for f in directory.iterdir()} == set(expected), "directory mismatch")
+        for name, value in expected.items():
+            f = directory / name
+            info = f.lstat()
+            require(stat.S_ISREG(info.st_mode) and info.st_size == len(value), "metadata mismatch")
+            same(f, value)
+            f.unlink()
+        directory.rmdir()
+    archive.unlink()
+
+
 def multi(op, a, folder, path):
     cohort = a["cohort"]
     leader = cohort[0] == role
@@ -370,7 +404,10 @@ def multi(op, a, folder, path):
         # Keep rounds ordered and each file's publish/read/unlink sequence intact.
         with ThreadPoolExecutor(max_workers=16) as pool:
             while rounds < a["rounds"] or unfinished():
-                list(pool.map(small_file, range(a["file_count"])))
+                if a.get("archive_storm"):
+                    archive_round(folder, rounds, a["file_count"], pool)
+                else:
+                    list(pool.map(small_file, range(a["file_count"])))
                 rounds += 1
     elif op == "s3_fsync_failure_visibility_before_close":
         path.parent.mkdir(parents=True, exist_ok=True)

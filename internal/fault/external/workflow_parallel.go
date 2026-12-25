@@ -129,6 +129,10 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	restart := a.obj("restart")
 	if op == "chaos_run_during_dfs" || op == "chaos_inject_during_dfs" {
 		workload, args = a.str("workload_step"), maps.Clone(a.obj("workload"))
+		if op == "chaos_run_during_dfs" && workload == "dfs_small_file_storm" {
+			// Basic rolling availability deliberately excludes atomic rename.
+			args["archive_storm"] = true
+		}
 	} else if strings.HasPrefix(op, "fault_mds_restart_during_") {
 		for _, k := range []string{"rename", "readdir", "negative_dentry", "unlink", "workload"} {
 			if sub := a.obj(k); sub != nil {
