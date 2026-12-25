@@ -218,7 +218,8 @@ with TemporaryDirectory() as tmp:
     args = dict(cohort=["fs1","fs2"], leader="fs1", local_restart_gate=True,
                 barrier="1234", token="token", timeout=8, iterations=2,
                 payload_size="4K", reader_seconds=0, file_count=4)
-    for op in ("fault_mds_restart_during_rename_overwrite_atomicity",
+    for op in ("dfs_rename_atomicity",
+               "fault_mds_restart_during_rename_overwrite_atomicity",
                "fault_mds_restart_during_large_dir_readdir_stat",
                "fault_mds_restart_during_negative_dentry_rename_publish"):
         directory = work / op

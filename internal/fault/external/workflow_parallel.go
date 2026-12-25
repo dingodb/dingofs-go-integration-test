@@ -174,7 +174,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	switch {
 	case op == "dur_mds_single_file_history":
 		gateActors = append(roles(args), args.str("verifier_client"))
-	case strings.HasPrefix(op, "fault_mds_restart_during_"):
+	case strings.HasPrefix(op, "fault_mds_restart_during_"), op == "chaos_run_during_dfs" && workload == "dfs_rename_atomicity":
 		// Each participant has an independent, owner-scoped gate outside FUSE.
 		gateActors = actors(args)
 		args["local_restart_gate"] = true
