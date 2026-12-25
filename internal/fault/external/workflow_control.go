@@ -27,6 +27,7 @@ type activeAction struct {
 	stop  func()
 }
 type flow struct {
+	reader    *continuousReader
 	j         *journal
 	c         *client
 	cancel    context.CancelCauseFunc
@@ -290,6 +291,7 @@ func (j *journal) runWorkflow(parent context.Context, c *client, marker string) 
 	defer func() {
 		restore, stop := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Minute)
 		defer stop()
+		err = f.endReader(err)
 		j.HoldReason = holdReason(err)
 		f.restoring = true
 		fence := f.freeze(restore)

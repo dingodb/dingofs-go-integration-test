@@ -152,6 +152,9 @@ func prepareWorkflows(plans []Plan, root string) error {
 		bindings := workflowBindings(w)
 		h := sha256.New()
 		h.Write([]byte("workflow-drain-v1\x00")) // Recovery requires the same worker fencing protocol.
+		if p.ID == "TC-FAULT-CACHE-FAULT-03" {
+			h.Write([]byte("continuous-reader-v1\x00"))
+		}
 		h.Write(raw[p.ID])
 		for _, b := range bindings {
 			file, name, ok := strings.Cut(b, "#")

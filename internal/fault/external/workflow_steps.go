@@ -159,6 +159,8 @@ func (f *flow) step(ctx context.Context, s instruction) error {
 	alias := a.str("alias")
 	links := injectionSteps(s)
 	switch op {
+	case rebalanceOp:
+		return f.rebalance(ctx, a)
 	case "chaos_precheck":
 		tool, err := f.toolFor(links[0])
 		if err != nil {

@@ -560,11 +560,12 @@ def snapshot():
             r"CacheFull|IoError|NetError|AWS_IO_SOCKET_TIMEOUT|out of tries \d+/\d+|"
             r"Reached timeout=\d+ms|(?:read|write|fsync|release) \([0-9,]+\): \w+[^\n]{0,80}?<[0-9.]+>",
             tail)[-20:]
-    return dict(workers=workers, mount_id=mounted(), diagnostics=diagnostics)
+    state = load("reader-state") if (root / "reader-state").exists() else None
+    return dict(workers=workers, mount_id=mounted(), diagnostics=diagnostics, reader=state)
 
 
 def read_only(op, args):
-    return op in ("dd_read_with_verify", "fio_read", "verify_clients", "verify_mount") or (
+    return op in ("rebalance_reader", "rebalance_gate", "dd_read_with_verify", "fio_read", "verify_clients", "verify_mount") or (
         op == "dfs_cache_rebalance_update_consistency" and
         args.get("phase") in ("mark_shrunk", "mark_recovered", "verify_stop"))
 

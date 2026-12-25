@@ -51,3 +51,11 @@ Go workflow 的远端操作持有本轮本地目录的共享文件锁。dd、fio
 Jenkins 05-fault-test 的 env79 分支运行 tools/jenkins/env79.py。失败结果先写入 evidence/results.json 和 CSV。health=DIRTY 或 UNKNOWN 时禁止继续。普通失败且释放已确认时，额外执行一次无注入双客户端基线，对比可用的缓存成员及权重快照。仅基线通过、状态再次干净且调度策略允许时继续，原用例仍为 FAIL，批次最终仍报失败。首轮首例失败保护继续生效。PLAN 只验证计划，不能放行历史 Pending。FINALIZE 仅修正中断的统计，不执行远端清理。
 
 离线验证可运行 `go test -race ./internal/fault/external` 和 `python3 -B tools/jenkins/test_env79.py`。
+
+## CACHE-FAULT-03 持续读取
+
+fs1 用临时文件、fsync 和 rename 分别发布 8 MiB 的 v1、v2。fs2 从 s09 到 s18 保持一个独立 Reader，挂载启用 FUSE direct I/O。每轮重新打开文件，读完整内容并校验 SHA-256，间隔 200 ms。控制记录在 fs2 本轮本地目录，不依赖被测挂载。预热时独立客户端的 dingofs_remote_cache_hit_count 必须有增量，这能证明发生了远程缓存命中，不能证明所有块都命中。
+
+四个阶段分别要求至少 10 次有效读取。start、mark_shrunk 计完整 v1，publish_v2、mark_recovered 计完整 v2。跨控制标记的读取仍校验内容，不计入阶段门槛。发布窗口允许旧句柄返回完整 v1，顺序读取一旦见到 v2，后续不能回退。读失败、Reader 中断、未知摘要或样本不足均不能通过。
+
+在 fault.json 的 ReaderEvidence 查看 PID、启动标识、预热命中增量 hits、counts、expected 和逐次 samples。started_ns 来自读节点单调时钟，elapsed_us 是打开、读取并关闭文件的耗时。失败时查看 Recovery 中 fs2 的 reader 快照和 Error。旧版该用例 Pending 必须用原版 Runner 恢复。

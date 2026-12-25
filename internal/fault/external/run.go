@@ -26,6 +26,7 @@ type event struct {
 }
 
 type journal struct {
+	ReaderEvidence                         attributes       `json:",omitempty"`
 	Recovery                               []recoveryRecord `json:",omitempty"`
 	HoldReason                             string           `json:",omitempty"`
 	StartedAt, FinishedAt                  time.Time

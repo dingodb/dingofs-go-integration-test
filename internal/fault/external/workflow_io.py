@@ -232,6 +232,16 @@ def workload(op, a, v):
     if op == "s3_mount_or_io_expect_error":
         start("client", a)
     check_mount()
+    if op in ("rebalance_reader", "rebalance_gate", "rebalance_publish"):
+        path = location(location(base, a["scenario_root"]), a["filename"])
+        if op == "rebalance_publish":
+            publish(path, payload(1 if a["phase"] == "start" else 2, size(a["size"])))
+            return {}
+        if op == "rebalance_gate":
+            return reader_gate(a)
+        require("--fuse_enable_direct_io=true" in (root / "client.conf").read_text().splitlines(),
+                "continuous reader requires FUSE direct I/O")
+        return continuous_reads(path, a)
     if op in ("cleanup_dfs_scenario", "cleanup_client_data"):
         if base.exists():
             shutil.rmtree(base)
@@ -389,11 +399,11 @@ def multi(op, a, folder, path):
             else:
                 same(file, data)
                 require(file.stat().st_nlink == 1, "wrong link count")
-    elif op in ("dfs_remote_cache_recover_stale_pollution", "dfs_cache_rebalance_update_consistency"):
+    elif op == "dfs_remote_cache_recover_stale_pollution":
         n = size(a["size"])
-        version = 1 if phase in ("warm_v1", "start", "mark_shrunk") else 2
+        version = 1 if phase == "warm_v1" else 2
         value = payload(version, n)
-        if leader and phase in ("warm_v1", "start", "offline_update_v2", "publish_v2"):
+        if leader and phase in ("warm_v1", "offline_update_v2"):
             publish(path, value)
         barrier("published")
         for _ in range(a.get("post_recover_reads", a.get("min_reads", 3))):
@@ -586,3 +596,101 @@ def multi(op, a, folder, path):
         same(path, values[1])
     else:
         raise RuntimeError("unknown operation " + op)
+
+
+# Only fs2 touches these control files. Neither control nor evidence depends
+# on the mount being readable during a cache membership change.
+READER_PHASES = ("start", "mark_shrunk", "publish_v2", "mark_recovered")
+
+
+def remote_hits():
+    key = "dingofs_remote_cache_hit_count"
+    text = metrics(node["Host"], node["ClientPort"], key)
+    match = re.search(r"(?m)^" + key + r"\s*:\s*(\d+)\s*$", text)
+    require(match, "missing dedicated client cache hit counter")
+    return int(match[1])
+
+
+def reader_gate(a):
+    phase = a["phase"]
+    if phase != "start":
+        state = load("reader-state")
+        require(running(state) and not state.get("error"), "continuous reader exited")
+        if phase == "publishing":
+            require(state["phase"] == "mark_shrunk", "publication before shrink")
+            (root / "publishing").touch(exist_ok=False)
+            return {}
+        previous = (READER_PHASES + ("verify_stop",)).index(phase) - 1
+        require(state["phase"] == READER_PHASES[previous], "out-of-order reader phase")
+        save("reader-command", phase)
+        if phase == "verify_stop":
+            return {}
+    def ready():
+        if not (root / "reader-state").exists():
+            return False
+        state = load("reader-state")
+        require(not state.get("error"), state.get("error"))
+        require(running(state), "continuous reader exited")
+        return state["phase"] == phase and state["count"] >= a["min_reads"] and state["hits"] > 0
+    wait(ready, a["timeout"])
+    return load("reader-state")
+
+
+def verify_sample(data, expected, seen_v2, phase):
+    digest = hashlib.sha256(data).hexdigest()
+    version = expected.get(digest)
+    require(version is not None, "wrong content or length: " + digest)
+    require(not (version == 1 and (seen_v2 or phase in ("publish_v2", "mark_recovered"))),
+            "stale version after v2 publication")
+    require(phase != "start" or version == 1, "unexpected v2 before shrink")
+    return version, digest
+
+
+def continuous_reads(path, a):
+    n = size(a["size"])
+    expected = {hashlib.sha256(payload(v, n)).hexdigest(): v for v in (1, 2)}
+    counts = {phase: 0 for phase in READER_PHASES}
+    pid = os.getpid()
+    state = dict(pid=pid, start_ticks=identity(pid), phase="start", count=0,
+                 counts=counts, hits=0, seen_v2=False)
+    samples = []
+    before = remote_hits()
+    state["initial_hits"] = before
+    save("reader-command", "start")
+    save("reader-state", state)
+    try:
+        while True:
+            phase = load("reader-command")
+            if phase == "verify_stop":
+                break
+            check_mount()
+            started = time.monotonic_ns()
+            data = path.read_bytes()
+            ended = time.monotonic_ns()
+            try:
+                version, digest = verify_sample(data, expected, state["seen_v2"], phase)
+            except RuntimeError:
+                state["invalid"] = dict(phase=phase, size=len(data), sha256=hashlib.sha256(data).hexdigest(),
+                                        started_ns=str(started), elapsed_us=(ended-started)//1000)
+                raise
+            require(version != 2 or (root / "publishing").exists(), "unexpected v2 before publication")
+            state["seen_v2"] |= version == 2
+            stable = phase == load("reader-command")
+            if stable and version == (1 if phase in READER_PHASES[:2] else 2):
+                counts[phase] += 1
+            sample = dict(phase=phase, stable=stable, version=version, size=len(data),
+                          sha256=digest, started_ns=str(started), elapsed_us=(ended-started)//1000)
+            samples.append(sample)
+            state.update(phase=phase, count=counts[phase], last=sample, total=len(samples))
+            if phase == "start" and counts[phase] >= a["min_reads"] and not state["hits"]:
+                state["hits"] = remote_hits() - before
+                require(state["hits"] > 0, "no remote cache hit during warmup")
+            save("reader-state", state)
+            time.sleep(.2)
+        require(state["seen_v2"] and all(c >= a["min_reads"] for c in counts.values()),
+                "missing stable reader samples")
+        return dict(state, complete=True, samples=samples, expected={str(v): d for d, v in expected.items()})
+    except Exception as exc:
+        state["error"] = str(exc)[:180]
+        save("reader-state", state)
+        raise
