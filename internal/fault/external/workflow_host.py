@@ -4,6 +4,7 @@ Input is a single embedded operation sent over the existing SSH transport.
 The controller never supplies shell text. Faults are external tool executions.
 """
 import errno
+import fcntl
 import hashlib
 import json
 import os
@@ -25,7 +26,7 @@ def require(condition, message):
 
 def run(*cmd, timeout=30, check=True):
     result = subprocess.run(list(map(str, cmd)), stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout, pass_fds=worker_fds())
     if check:
         require(result.returncode == 0, "command failed: " + str(cmd[0]))
     return result.stdout.decode(errors="replace")
@@ -87,8 +88,7 @@ def stop(kind):
     info = load(kind)
     if kind in ("client","negative") and mounted():
         require(mounted() == info.get("mount_id"), "mount ownership changed")
-        run(shutil.which("fusermount3") or "fusermount", "-u", mount)
-        wait(lambda: not mounted(), 15)
+        unmount_owned(info)
     if running(info):
         fd = os.pidfd_open(info["pid"])
         try:
@@ -524,10 +524,122 @@ def prepare_cache_restore(execution):
     return {"inode": str(backup.stat().st_ino)}
 
 
-def cleanup():
+# A separate SSH session may be cleaning up after a controller timeout.
+# Keep leases on local storage, never on the FUSE mount under test.
+worker_fd = None
+
+
+def worker_fds():
+    return () if worker_fd is None else (worker_fd,)
+
+
+def snapshot():
+    workers = []
+    for path in root.glob("worker-*.json"):
+        try:
+            info = json.loads(path.read_text())
+            if running(info):
+                proc = Path("/proc") / str(info["pid"])
+                workers.append(dict(pid=info["pid"], op=info["op"],
+                                    state=(proc / "stat").read_text().rsplit(")", 1)[1].split()[0],
+                                    wchan=(proc / "wchan").read_text()[:64]))
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+    # Collect bounded, allowlisted diagnostics, not raw SDK logs or credentials.
+    diagnostics = {}
+    for pattern in ("access_*.log", "dingo-client.error.log.*", "aws_sdk_*.log"):
+        files = sorted((root / "logs").glob(pattern))
+        if not files:
+            continue
+        if files[-1].is_symlink() or not files[-1].is_file():
+            continue
+        with files[-1].open("rb") as stream:
+            stream.seek(max(0, os.fstat(stream.fileno()).st_size - 65536))
+            tail = stream.read(65536).decode(errors="replace")
+        diagnostics[files[-1].name] = re.findall(
+            r"CacheFull|IoError|NetError|AWS_IO_SOCKET_TIMEOUT|out of tries \d+/\d+|"
+            r"Reached timeout=\d+ms|(?:read|write|fsync|release) \([0-9,]+\): \w+[^\n]{0,80}?<[0-9.]+>",
+            tail)[-20:]
+    return dict(workers=workers, mount_id=mounted(), diagnostics=diagnostics)
+
+
+def read_only(op, args):
+    return op in ("dd_read_with_verify", "fio_read", "verify_clients", "verify_mount") or (
+        op == "dfs_cache_rebalance_update_consistency" and
+        args.get("phase") in ("mark_shrunk", "mark_recovered", "verify_stop"))
+
+
+def guarded_dispatch(op, args, verify):
+    global worker_fd
+    if op == "freeze":
+        (root / "draining").touch()
+        return snapshot()
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if op in ("drain", "cleanup"):
+            require((root / "draining").is_file(), "missing drain fence")
+            def idle():
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return True
+                except BlockingIOError:
+                    return False
+            wait(idle, args.get("timeout", 90))
+            if op == "drain":
+                if not args.get("explicit"):
+                    require(not list(root.glob("uncertain-*")) and not list(root.glob("worker-*.json")),
+                            "worker exit or write completion unknown")
+                if mounted():
+                    if (root / "negative").exists() and running(load("negative")):
+                        require(mounted() == load("negative").get("mount_id"), "wrong negative mount")
+                        return dict(mounted=False)
+                    check_mount()
+                    return dict(mounted=True)
+                return dict(mounted=False)
+            cleanup(args["remove_data"])
+            return {}
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        if not req.get("restoring"):
+            require(not (root / "draining").exists(), "workflow draining")
+        worker_fd = fd
+        pid = os.getpid()
+        name = "worker-%d.json" % pid
+        save(name, dict(pid=pid, start_ticks=identity(pid), op=op))
+        try:
+            return dispatch(op, args, verify)
+        except (TimeoutError, InterruptedError, subprocess.TimeoutExpired):
+            if not read_only(op, args):
+                (root / ("uncertain-" + str(pid))).touch()
+            raise
+        finally:
+            (root / name).unlink(missing_ok=True)
+    finally:
+        worker_fd = None
+        os.close(fd)
+
+
+def unmount_owned(info):
+    for attempt in range(4):
+        require(mounted() == info["mount_id"] and info["mount_id"], "mount ownership changed")
+        result = subprocess.run([shutil.which("fusermount3") or "fusermount", "-u", str(mount)],
+                                capture_output=True, timeout=10, env=dict(os.environ, LC_ALL="C"))
+        if not result.returncode:
+            wait(lambda: not mounted(), 15)
+            return
+        busy = b"device or resource busy" in result.stderr.lower()
+        if not busy or attempt == 3:
+            text = result.stderr.decode(errors="replace").lower()
+            reason = next((s for s in ("device or resource busy", "permission denied",
+                                      "operation not permitted", "not mounted", "invalid argument",
+                                      "transport endpoint is not connected") if s in text), "unmount rejected")
+            raise RuntimeError(f"fusermount exit={result.returncode} attempts={attempt+1}: {reason}")
+        time.sleep(2 ** attempt)
+
+
+def cleanup(remove_data):
     if (root / "negative").exists() and running(load("negative")):
         stop("negative")
-    if (root / "client").exists() and mounted():
+    if remove_data and (root / "client").exists() and mounted():
         check_mount()
         # Another client may already have removed this shared run root. Ignore
         # ENOENT only for that root, never for children or the mount itself.
@@ -554,8 +666,6 @@ def dispatch(op, a, v):
         path = root / "cache-data"
         require(path.is_dir() and not path.is_symlink() and str(path.stat().st_ino) == a["inode"]
                 and running(load("cache")), "original cache directory or process changed")
-    elif op == "cleanup":
-        cleanup()
     elif op == "set_isolated_client_mounts":
         require(role in a["mount_paths"] or a["mount_paths"], "missing isolated mount")
         require(not mounted(), "unexpected existing mount")
@@ -642,10 +752,16 @@ def entry(raw):
     try:
         os.umask(0o077)
         req = json.loads(raw)
+        limit = int((req["params"] or {}).get("timeout", 600)) + 35
+        deadline = time.monotonic() + limit
         def deadline_expired(*_):
-            raise TimeoutError("remote operation exceeded watchdog deadline")
+            if time.monotonic() >= deadline:
+                raise TimeoutError("remote operation exceeded watchdog deadline")
+            if (root / "draining").exists():
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                raise InterruptedError("reader cancelled by workflow cleanup")
         signal.signal(signal.SIGALRM, deadline_expired)
-        signal.alarm(int((req["params"] or {}).get("timeout", 600)) + 35)
+        signal.alarm(limit)
         role = req["role"]
         token = req["run"]
         require(re.fullmatch("[A-Z2-7]{26}", token), "invalid run identity")
@@ -658,9 +774,9 @@ def entry(raw):
         disk = Path("/tmp/dingofs-client-disk-tests") / token / "mount"
         mount = root / "mount"
         base = mount / ("go-auto-fault-" + token)
-        if req["op"] == "cleanup" and not root.exists():
+        if req["op"] in ("freeze", "drain", "cleanup") and not root.exists():
             require(not mounted() and not disk.parent.exists(), "untracked resources")
-            print(json.dumps(dict(ok=True)))
+            print(json.dumps(dict(ok=True, absent=True)))
             return
         if not root.exists():
             root.mkdir(mode=0o700)
@@ -674,7 +790,10 @@ def entry(raw):
                              isolated_cache_member_id=member, client_mount_parent=str(root),
                              run_id=token).items():
             args = json.loads(json.dumps(args).replace("$" + "{" + key + "}", val))
-        result = dispatch(req["op"], args, req["verify"] or {})
+        if read_only(req["op"], args):
+            signal.setitimer(signal.ITIMER_REAL, 1, 1)
+        result = guarded_dispatch(req["op"], args, req["verify"] or {})
+        signal.alarm(0)
         print(json.dumps(dict(result or {}, ok=True)))
     except Exception as exc:
         print(json.dumps(dict(ok=False, error=type(exc).__name__ + ": " + str(exc)[:200])))

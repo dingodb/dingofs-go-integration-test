@@ -41,3 +41,13 @@ python3 tools/compare_fault_workflows.py old.json new.json --csv docs/generated/
 ## 当前差异
 
 共享缓存清空步骤只等待各成员用量不超过 1 MiB，不会驱逐其他业务的数据。若无法建立该基线，用例失败。远端并发模型与历史业务脚本独立实现，存储错误、进程重启、连接与缓存指标等断言还需逐条现场复核。尚无现场成对运行记录。
+
+## env79 异常回收和批次放行
+
+Go workflow 的远端操作持有本轮本地目录的共享文件锁。dd、fio 和统计子进程继承锁，长期运行的 client 和 cache 仍由原有进程身份检查管理。Runner 在退出时先通知各节点停止接收新业务，记录进程、挂载号和近期日志中的错误特征，再恢复故障。部分只读操作会响应停止标记，阻塞的系统调用可能延后返回。每个节点最多等待 90 秒取得独占锁。全部节点确认后才由一个有挂载的节点删除共享测试目录。卸载遇到 busy 时在 1、2、4 秒后重试，每次复核 MountID，不强制卸载。
+
+查看本次运行目录的 fault.json 中的 Recovery、HoldReason、WorkflowReleased 和 Error。完整性告警、写入超时状态不明、进程未退出或资源归属不符时保留 Pending。处理前先保全数据和日志。明确授权的 fault recover 会重新核对身份并尝试清理，包括删除留存的本轮数据。必须使用与原运行匹配的版本、工作流和配置。不要手动删除标记。Runner 异常退出时，未完成的日志可能需要人工核验。
+
+Jenkins 05-fault-test 的 env79 分支运行 tools/jenkins/env79.py。失败结果先写入 evidence/results.json 和 CSV。health=DIRTY 或 UNKNOWN 时禁止继续。普通失败且释放已确认时，额外执行一次无注入双客户端基线，对比可用的缓存成员及权重快照。仅基线通过、状态再次干净且调度策略允许时继续，原用例仍为 FAIL，批次最终仍报失败。首轮首例失败保护继续生效。PLAN 只验证计划，不能放行历史 Pending。FINALIZE 仅修正中断的统计，不执行远端清理。
+
+离线验证可运行 `go test -race ./internal/fault/external` 和 `python3 -B tools/jenkins/test_env79.py`。

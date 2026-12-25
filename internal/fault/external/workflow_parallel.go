@@ -63,7 +63,7 @@ func (f *flow) pending(ctx context.Context, s instruction) error {
 	return result
 }
 
-func (f *flow) multi(ctx context.Context, op string, a, v attributes) error {
+func actors(a attributes) []string {
 	list := roles(a)
 	if a.str("writer_client") != "" {
 		list = []string{a.str("writer_client")}
@@ -79,6 +79,11 @@ func (f *flow) multi(ctx context.Context, op string, a, v attributes) error {
 			list = append(list, fmt.Sprint(r))
 		}
 	}
+	return list
+}
+
+func (f *flow) multi(ctx context.Context, op string, a, v attributes) error {
+	list := actors(a)
 	if len(list) == 0 {
 		return fmt.Errorf("no actors for %s", op)
 	}
@@ -142,7 +147,9 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	args["barrier"] = token
 	args["leader"] = role
 	args["min_fault_seconds"] = a.number("min_fault_seconds", 0)
-	f.opened[role] = true
+	for _, r := range actors(args) {
+		f.opened[r] = true
+	}
 	child, cancel := context.WithCancel(ctx)
 	exited := make(chan struct{})
 	defer func() { cancel(); <-exited }()

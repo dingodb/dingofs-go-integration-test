@@ -26,6 +26,8 @@ type event struct {
 }
 
 type journal struct {
+	Recovery                               []recoveryRecord `json:",omitempty"`
+	HoldReason                             string           `json:",omitempty"`
 	StartedAt, FinishedAt                  time.Time
 	WorkflowReleased                       bool          `json:",omitempty"`
 	Actions                                []faultAction `json:",omitempty"`

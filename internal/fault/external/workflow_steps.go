@@ -42,6 +42,7 @@ func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes
 		args["timeout"] = float64(max(300, args.number("timeout", 0)))
 	}
 	request := attributes{"id": f.j.Plan.ID, "run": f.c.run, "role": role, "op": op, "params": args, "verify": verify, "fs": f.j.Plan.Filesystem, "nodes": e.Nodes, "client_binary": e.ClientBinary, "client_config": e.ClientConfig, "cache_group": e.CacheGroup, "dingo": e.Dingo, "launcher": e.Launcher}
+	request["restoring"] = f.restoring
 	data, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
@@ -57,6 +58,9 @@ func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes
 	cmd.WaitDelay = 3 * time.Second
 	cmd.Stdin = bytes.NewReader(bytes.Join([][]byte{hostDriver, ioDriver, []byte("entry(" + strconv.Quote(string(data)) + ")")}, []byte("\n")))
 	raw, err := cmd.Output()
+	if err != nil && bounded.Err() != nil {
+		return nil, fmt.Errorf("%s %s remote execution: %w (%v)", role, op, bounded.Err(), err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%s %s remote execution: %w", role, op, err)
 	}
@@ -290,6 +294,9 @@ func (f *flow) step(ctx context.Context, s instruction) error {
 		return f.concurrent(ctx, s)
 	}
 	if strings.HasPrefix(op, "dfs_") || op == "s3_fsync_failure_visibility_before_close" {
+		for _, r := range actors(a) {
+			f.opened[r] = true
+		}
 		return f.multi(ctx, op, a, v)
 	}
 	return f.io(ctx, role, op, a, v)

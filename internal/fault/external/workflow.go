@@ -151,6 +151,7 @@ func prepareWorkflows(plans []Plan, root string) error {
 		}
 		bindings := workflowBindings(w)
 		h := sha256.New()
+		h.Write([]byte("workflow-drain-v1\x00")) // Recovery requires the same worker fencing protocol.
 		h.Write(raw[p.ID])
 		for _, b := range bindings {
 			file, name, ok := strings.Cut(b, "#")

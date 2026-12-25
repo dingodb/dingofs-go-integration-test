@@ -27,13 +27,14 @@ type activeAction struct {
 	stop  func()
 }
 type flow struct {
-	j        *journal
-	c        *client
-	cancel   context.CancelCauseFunc
-	active   map[string]*activeAction
-	checks   map[string]string
-	fixtures map[string]attributes
-	opened   map[string]bool
+	j         *journal
+	c         *client
+	cancel    context.CancelCauseFunc
+	active    map[string]*activeAction
+	checks    map[string]string
+	fixtures  map[string]attributes
+	opened    map[string]bool
+	restoring bool
 
 	remote func(context.Context, string, string, attributes, attributes) (attributes, error)
 }
@@ -273,13 +274,7 @@ func (f *flow) cleanup(ctx context.Context) error {
 	if err := errors.Join(failures...); err != nil {
 		return err // Keep managed resources for reconciliation.
 	}
-	for _, role := range []string{"fs3", "fs2", "fs1"} {
-		if f.opened[role] {
-			_, err := f.remote(ctx, role, "cleanup", nil, nil)
-			failures = append(failures, err)
-		}
-	}
-	return errors.Join(failures...)
+	return nil
 }
 func (j *journal) runWorkflow(parent context.Context, c *client, marker string) (err error) {
 	if j.Plan.workflow == nil || j.Plan.Blocked != "" {
@@ -295,7 +290,13 @@ func (j *journal) runWorkflow(parent context.Context, c *client, marker string) 
 	defer func() {
 		restore, stop := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Minute)
 		defer stop()
-		cleanup := f.cleanup(restore)
+		j.HoldReason = holdReason(err)
+		f.restoring = true
+		fence := f.freeze(restore)
+		cleanup := errors.Join(fence, f.cleanup(restore))
+		if cleanup == nil {
+			cleanup = f.drain(restore, false)
+		}
 		err = errors.Join(err, context.Cause(ctx), cleanup)
 		if cleanup != nil {
 			return
@@ -382,11 +383,15 @@ func (c *client) resumeWorkflow(ctx context.Context, p Plan, j *journal, items [
 		if j.Status != "failed" {
 			return fmt.Errorf("client cleanup unconfirmed, retaining marker")
 		}
-		f := flow{j: j, c: c}
-		for _, role := range []string{"fs3", "fs2", "fs1"} {
-			if _, err := f.ssh(ctx, role, "cleanup", nil, nil); err != nil {
-				return err
-			}
+		f := flow{j: j, c: c, opened: map[string]bool{"fs1": true, "fs2": true, "fs3": true}}
+		f.remote = f.ssh
+		if err := f.freeze(ctx); err != nil {
+			return err
+		}
+		// Explicit, owner-checked recovery acknowledges the evidence hold.
+		err := f.drain(ctx, true)
+		if err != nil {
+			return err
 		}
 		j.WorkflowReleased = true
 		if err := j.save(); err != nil {

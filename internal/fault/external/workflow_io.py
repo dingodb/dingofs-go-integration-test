@@ -49,7 +49,7 @@ def probe_stats(fn, metrics_required):
     if not metrics_required:
         return fn()
     args = [req["dingo"], "fs", "stats", str(mount), "-c", "6", "-i", "1s", "--schema", "ufbor", "-v"]
-    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(args, pass_fds=worker_fds(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     try:
         time.sleep(1.1)
         data = fn()
@@ -106,7 +106,7 @@ def data_io(op, path, a, v):
         if a.get("direct"):
             proc = subprocess.Popen(["dd", "if=" + str(path), "iflag=direct",
                                      "bs=" + str(block), "status=none"], stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE)
+                                    stderr=subprocess.PIPE, pass_fds=worker_fds())
             stream = proc.stdout
         else:
             proc = None
