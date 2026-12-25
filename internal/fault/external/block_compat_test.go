@@ -50,6 +50,18 @@ with tempfile.TemporaryDirectory() as temp:
         p=dict(action="precheck",execution_id="123",run_root=disk,cache_dir=cache)
         p.update(action="inject",saved=mod.execute(p)["state"])
         p.update(action="recover",saved=mod.execute(p)["state"])
+        block.rename(block.with_name("old"))
+        block.write_bytes(b"payload")
+        inode=block.stat().st_ino
+        assert inode!=p["saved"]["inode"]
+        result=mod.execute(p)
+        assert result["status"]=="recovered" and result["state"]["refilled_inode"]==inode
+        assert block.read_bytes()==b"payload" and block.stat().st_ino==inode
+        os.link(block,block.with_name("alias"))
+        rejects()
+        block.with_name("alias").unlink()
+        block.write_bytes(b"corrupt")
+        rejects()
         block.unlink()
         result=mod.execute(p)
         assert result["status"]=="recovered" and result["state"]["evicted"] and not block.exists()
