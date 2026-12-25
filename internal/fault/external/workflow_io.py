@@ -18,17 +18,34 @@ def location(directory, relative):
     return directory / name
 
 
-def write(path, data, mode="wb"):
+def write(path, data, mode="wb", reopen_empty=False):
     path.parent.mkdir(exist_ok=True, parents=True)
-    with path.open(mode) as f:
+    try:
+        stream = path.open(mode)
+    except FileExistsError:
+        if not reopen_empty:
+            raise
+        # A lost create reply can leave the single writer's private staging
+        # file behind. Never replay a write, fsync or rename.
+        import stat
+        fd = os.open(path, os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        stream = os.fdopen(fd, "wb")
+        try:
+            info = os.fstat(fd)
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and
+                    info.st_size == 0, "unexpected pending file")
+        except Exception:
+            stream.close()
+            raise
+    with stream as f:
         require(f.write(data) == len(data), "short write")
         f.flush()
         os.fsync(f.fileno())
 
 
-def publish(path, data):
+def publish(path, data, create_eexist_retries=0):
     tmp = path.with_name(path.name + ".pending")
-    write(tmp, data)
+    write(tmp, data, reopen_empty=create_eexist_retries == 1)
     tmp.replace(path)
 
 
@@ -621,20 +638,23 @@ def multi(op, a, folder, path):
                 "fault_mds_restart_during_rename_overwrite_atomicity"):
         n = size(a.get("payload_size", "64K"))
         values = [payload(i, n) for i in range(2)]
+        def publish_version(value):
+            publish(path, value, a.get("create_eexist_retries", 0))
         if leader:
-            publish(path, values[0])
+            publish_version(values[0])
         barrier("ready")
         checkpoint()
         if leader:
             index = 0
             while index < a["iterations"] or unfinished():
+                require(not (root / "draining").exists(), "rename writer cancelled by cleanup")
                 index += 1
                 try:
-                    publish(path, values[index % 2])
+                    publish_version(values[index % 2])
                 except OSError as exc:
                     raise RuntimeError(f"publish iteration={index}, errno={exc.errno}, "
                                        f"path={Path(exc.filename).name if exc.filename else 'fd'}") from exc
-            publish(path, values[1])
+            publish_version(values[1])
             if not a.get("local_restart_gate"):
                 (control / "complete").touch()
         else:
@@ -644,6 +664,7 @@ def multi(op, a, folder, path):
                     return unfinished()
                 return not (control / "complete").exists()
             while reading() or time.monotonic() - started < a.get("reader_seconds", 0):
+                require(not (root / "draining").exists(), "rename reader cancelled by cleanup")
                 require(time.monotonic() < deadline, "rename timeout")
                 require(path.read_bytes() in values, "torn rename content")
         barrier("done")

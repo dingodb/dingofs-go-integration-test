@@ -154,6 +154,40 @@ with TemporaryDirectory() as tmp:
         fn("dfs_exclusive_create_mkdir_atomicity",args,base,p)
     with ThreadPoolExecutor(2) as pool:
         list(pool.map(actor,args["cohort"]))
+    from unittest.mock import patch
+    pending = base / "data.pending"
+    pending.touch()
+    with patch.object(Path, "open", side_effect=FileExistsError()) as opening:
+        try:
+            publish(p, b"strict")
+        except FileExistsError:
+            pass
+        else:
+            raise AssertionError("unexpected retry")
+        publish(p, b"recovered", 1)
+        assert opening.call_count == 2
+    assert p.read_bytes() == b"recovered"
+    pending.write_bytes(b"unexpected")
+    with patch.object(Path, "open", side_effect=FileExistsError()):
+        try:
+            publish(p, b"bad", 1)
+        except RuntimeError as e:
+            assert "unexpected pending" in str(e)
+        else:
+            raise AssertionError("nonempty staging file overwritten")
+    assert pending.read_bytes() == b"unexpected"
+    assert p.read_bytes() == b"recovered"
+    def start_draining(*args):
+        (root/"draining").touch()
+    (base/".sync-rename").mkdir()
+    (base/".sync-rename"/"readyfs1").touch()
+    fn = types.FunctionType(multi.__code__,dict(globals(),role="fs2",marker=start_draining))
+    try:
+        fn("dfs_rename_atomicity",dict(args,token="rename"),base,p)
+    except RuntimeError as e:
+        assert "reader cancelled" in str(e)
+    else:
+        raise AssertionError("reader continued after cleanup")
     (root/"draining").touch()
     args["token"] = "stopped"
     try:
