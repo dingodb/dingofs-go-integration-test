@@ -84,6 +84,12 @@ func TestIntegrityLocalActors(t *testing.T) {
 	if err := w.verify(t.Context(), "probe", "probe", 16<<20); err != nil {
 		t.Fatal(err)
 	}
+	if err := w.overwriteProbe(t.Context()); err != nil {
+		t.Fatalf("valid overwrite rejected by the helper: %v", err)
+	}
+	if err := w.verify(t.Context(), "probe", "probe", 16<<20); err == nil {
+		t.Fatal("successful overwrite left initial data unchanged")
+	}
 	if err := w.writeProbe(t.Context(), 80<<20); err == nil {
 		t.Fatal("ordinary writer accepted oversized probe")
 	}

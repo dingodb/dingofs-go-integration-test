@@ -83,6 +83,11 @@ func (w *workload) writeProbe(ctx context.Context, size int) error {
 	return nil
 }
 
+func (w *workload) overwriteProbe(ctx context.Context) error {
+	// PwriteSync caps a single owned positional write at 4 KiB.
+	return op(w.writer.WriteAtSync(ctx, "probe", 0, make([]byte, 4096)))
+}
+
 func expectedIO(err error) error {
 	if errors.Is(err, syscall.EIO) && !errors.Is(err, executor.ErrMutationUnknown) {
 		return nil
@@ -164,7 +169,7 @@ func (j *journal) s3Scenario(s *fault.Scenario, c *client, w *workload) {
 			}
 			return noPartial(ctx, w.reader)
 		case overwrite:
-			if err := expectedIO(op(w.writer.WriteAtSync(ctx, "probe", 0, make([]byte, 64<<10)))); err != nil {
+			if err := expectedIO(w.overwriteProbe(ctx)); err != nil {
 				return err
 			}
 			return w.verify(ctx, "probe", "probe", size)
