@@ -94,3 +94,58 @@ func TestFaultCacheCompatibilityRejectsModifiedSource(t *testing.T) {
 		t.Fatal("unverified source accepted")
 	}
 }
+
+func TestPinnedWeightLifecycle(t *testing.T) {
+	root := os.Getenv("DINGOFS_CHAOS_TOOL_PATH")
+	if root == "" {
+		t.Skip("requires pinned chaos tool")
+	}
+	root, err := filepath.Abs(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := testClient(t)
+	c.root = root
+	c.env.Chaos.Catalog = "config/catalog"
+	dir := t.TempDir()
+	if err = c.weightCatalog(dir); err != nil {
+		t.Fatal(err)
+	}
+	const test = `
+import sys, yaml
+sys.path.insert(0,sys.argv[1])
+import fixed_cache_weight as w
+with open(sys.argv[1]+"/dingofs.yaml") as stream:
+    assert any(g.get("dingofs_fixed_cache_weight",{}).get("entry")==w.__file__ for g in yaml.safe_load(stream).values())
+for target in [0,300,600]:
+    member=dict(ip="host",member_id="id",group_name="group",port=1,weight=100,state=1,locked=True)
+    lc=dict(action="precheck")
+    p=dict(_lifecycle=lc,memberid="id",host="host",port=1,cache_group_name="group",mdsaddr="test",weight=target)
+    def cli(_,args):
+        if args==["list"]:return dict(members=[dict(member_id="other"),member])
+        assert args[0]=="set"
+        if args[-1]:member["weight"]=args[-1]
+        else:member.pop("weight",None)
+    w.cli=cli
+    lc.update(state=w.execute(p)["state"],action="inject")
+    assert w.execute(p)["status"]=="active"
+    lc["action"]="status"
+    assert w.execute(p)["state"]["observed_weight"]==target
+    lc["action"]="recover"
+    for k,bad in [("locked",False),("weight",99),("member_id","other"),("state",3)]:
+        saved=member.copy()
+        member[k]=bad
+        try:w.execute(p)
+        except RuntimeError:pass
+        else:raise AssertionError(k)
+        assert member[k]==bad
+        member.clear()
+        member.update(saved)
+    assert w.execute(p)["status"]=="recovered" and member["weight"]==100 and member["locked"]
+`
+	cmd := exec.CommandContext(t.Context(), "python3", "-I", "-B", "-c", test, dir)
+	cmd.Env = []string{"PATH=" + dir}
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, b)
+	}
+}

@@ -421,6 +421,14 @@ def isolated_offline(rows, saved):
     return not running(saved) and item.get("state") == 3
 
 
+def usage_growth(before, after):
+    expected = {"cache1", "cache2", "cache3"}
+    require(set(before) == set(after) == expected, "missing cache usage")
+    growth = {k: after[k] - before[k] for k in sorted(expected)}
+    require(min(growth.values()) >= 0, "cache usage fell during weight probe")
+    return growth
+
+
 def cache_step(op, a, v):
     isolated = (root / "cache").exists()
     name = group if isolated else req["cache_group"]
@@ -462,29 +470,53 @@ def cache_step(op, a, v):
     elif op == "capture_cache_usage":
         return sizes(isolated, a.get("caches"))
     elif op == "verify_cache_usage_delta":
+        deltas = {}
         def matches():
+            nonlocal deltas
             now = sizes(isolated, a.get("caches"))
             names = a.get("caches", [a["cache"]] if "cache" in a else list(now))
             deltas = {k: now[k] - a["baseline"][k] for k in names}
+            if "cache1_delta_le" in v:
+                deltas = usage_growth({k: a["baseline"][k] for k in now}, now)
             deltas["total"] = sum(deltas.values())
             for key, value in v.items():
                 label, condition = key.split("_delta_")
                 if (deltas[label] > size(value)) != (condition == "gt"):
                     return False
+            if "cache1_delta_le" in v:
+                time.sleep(1)
+                return now == sizes()
             return True
         wait(matches, timeout)
+        return {"growth": deltas}
     elif op == "verify_cache_weight_ratio":
+        usage = {}
         def matches():
-            usage = sizes()
+            nonlocal usage
+            now = sizes()
+            usage = usage_growth(a["before"], now)
             weights = [cache_step("weight", {"cache": k}, {})["weight"] for k in usage]
-            if not sum(usage.values()) or not sum(weights):
+            if sum(usage.values()) < size("1G") or weights != [600, 300, 300]:
                 return False
-            return all(abs(n/sum(usage.values()) - w/sum(weights)) <= a["tolerance"]
-                       for n, w in zip(usage.values(), weights))
+            if not all(abs(n/sum(usage.values()) - w/sum(weights)) <= a["tolerance"]
+                       for n, w in zip(usage.values(), weights)):
+                return False
+            time.sleep(1)
+            return now == sizes()
         wait(matches, timeout)
+        return {"growth": usage}
     elif op == "clear_remote_cache_via_api":
         # Never evict unrelated data to manufacture an empty starting point.
-        wait(lambda: max(sizes().values()) <= 1048576, timeout)
+        # Unique run paths make prior content irrelevant. Require a quiet
+        # baseline, then count only growth from the new writes.
+        initial = {}
+        def quiet():
+            nonlocal initial
+            initial = sizes()
+            time.sleep(1)
+            return initial == sizes()
+        wait(quiet, timeout)
+        return {"before": initial}
     else:
         raise ValueError("unsupported cache operation")
     return {}

@@ -138,6 +138,16 @@ def finish_interrupted():
         save()
 
 
+def select_cases(selected, catalog, level, target):
+    eligible = [key for key in selected if level == 'all' or level == catalog[key]['RunLevel']]
+    if not target.strip():
+        return eligible
+    keys = [key.strip() for key in target.split(',')]
+    require(len(keys) == len(set(keys)), 'duplicate case selection')
+    require(all(key in eligible for key in keys), 'unknown case or suite/level mismatch')
+    return keys
+
+
 if __name__=='__main__':
     os.umask(0o077)
     action=sys.argv[1]
@@ -154,7 +164,7 @@ if __name__=='__main__':
     selected=yaml.safe_load((SUITES/(suite+'.yaml')).read_text())['cases']
     target=os.environ.get('CASE_ID','').strip()
     level=os.environ['RUN_LEVEL']
-    keys=[k for k in selected if (not target or k==target) and (level=='all' or level==catalog[k]['RunLevel'])]
+    keys=select_cases(selected,catalog,level,target)
     require(keys and len(keys)==len(set(keys)),'empty or duplicate selection')
     previous=os.environ.get('RESUME_FROM','').strip()
     if previous:

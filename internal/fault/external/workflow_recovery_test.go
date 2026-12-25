@@ -19,6 +19,29 @@ def rejects(fn, *args):
         return
     raise AssertionError("missing guard " + fn.__name__)
 
+before = {"cache3": 900, "cache1": 300, "cache2": 700}
+after = dict(cache1=300, cache2=710, cache3=910)
+assert usage_growth(before, after) == dict(cache1=0, cache2=10, cache3=10)
+rejects(usage_growth, before, dict(after, cache1=299))
+rejects(usage_growth, before, {"cache1": 300})
+def test_weight_samples():
+    global req, root, nodes, sizes, members, wait
+    req = {"cache_group":"test"}
+    nodes = [dict(Member=str(i), Host=str(i), CachePort=123) for i in range(3)]
+    members = lambda _: [dict(member_id=str(i), ip=str(i), port=123, state=1, weight=w)
+                         for i,w in enumerate([600,300,300])]
+    wait = lambda check, _: require(check(), "failed ratio")
+    with TemporaryDirectory() as temp:
+        root = Path(temp)
+        sizes = lambda: {k: before[k]+n*size("512M") for k,n in zip(sorted(before), [2,1,1])}
+        params = dict(before=before,tolerance=0.15)
+        assert cache_step("verify_cache_weight_ratio", params, {})["growth"]["cache1"]==size("1G")
+        sizes = lambda: {k: before[k]+n*size("512M") for k,n in zip(sorted(before), [1,2,1])}
+        rejects(cache_step, "verify_cache_weight_ratio", params, {})
+original_wait = wait
+test_weight_samples()
+wait = original_wait
+
 endpoint = "192.0.2.1:6900"
 log = "check mds addr fail, addr(" + endpoint + ").\\nRPC init fail, no alive mds addr"
 verify_mds_failure(0, log, endpoint)

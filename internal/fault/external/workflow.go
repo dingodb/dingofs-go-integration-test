@@ -153,6 +153,8 @@ func prepareWorkflows(plans []Plan, root string) error {
 		h := sha256.New()
 		h.Write([]byte("workflow-drain-v1\x00")) // Recovery requires the same worker fencing protocol.
 		switch p.ID {
+		case "TC-FAULT-CACHE-CLUSTER-002", "TC-FAULT-CACHE-CLUSTER-005":
+			h.Write([]byte("weight-delta-lock-v1\x00"))
 		case "TC-FAULT-CACHE-FAULT-02":
 			h.Write([]byte("same-inode-v1\x00"))
 		case "TC-FAULT-CONSISTENCY-009":

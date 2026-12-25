@@ -53,7 +53,8 @@ func (c *client) call(ctx context.Context, action string, extra ...string) (resp
 	cfg := c.env.Chaos
 	args := []string{action}
 	network := c.scenario.Scene == "host1_to_host2_one_way_partition" || c.scenario.Scene == "host1_to_host2_one_way_delay" || c.scenario.Scene == "host1_to_host2_one_way_loss"
-	if c.invoke == nil && (network || c.scenario.Scene == "remote_cache_shrink_1" || c.scenario.Scene == "remote_cache_shrink_2") {
+	weight := c.scenario.Plan == dingofsPlans+"fixed_cache_weight.yaml" && strings.HasPrefix(c.scenario.Scene, "fixed_cache_weight_")
+	if c.invoke == nil && (weight || network || c.scenario.Scene == "remote_cache_shrink_1" || c.scenario.Scene == "remote_cache_shrink_2") {
 		switch action {
 		case "validate", "dry-run", "precheck", "inject", "recover", "status":
 			dir, err := os.MkdirTemp("", "go-auto-chaos-catalog-*")
@@ -64,6 +65,8 @@ func (c *client) call(ctx context.Context, action string, extra ...string) (resp
 			catalog := c.cacheCatalog
 			if network {
 				catalog = c.networkCatalog
+			} else if weight {
+				catalog = c.weightCatalog
 			}
 			if err = catalog(dir); err != nil {
 				return response{}, err

@@ -282,6 +282,18 @@ func (f *flow) step(ctx context.Context, s instruction) error {
 			return err
 		}
 		return errors.Join(f.io(ctx, role, op, a, v), f.recover(ctx, "block"))
+	case "clear_remote_cache_via_api":
+		r, err := f.rpc(ctx, role, op, a, v)
+		if err != nil {
+			return err
+		}
+		f.j.WeightBaseline = r.obj("before")
+		if len(f.j.WeightBaseline) != 3 {
+			return fmt.Errorf("incomplete weight baseline")
+		}
+		return nil
+	case "verify_cache_weight_ratio":
+		a["before"] = f.j.WeightBaseline
 	case "capture_cache_usage":
 		r, err := f.rpc(ctx, role, op, a, v)
 		if err != nil {
@@ -319,6 +331,12 @@ func (f *flow) io(ctx context.Context, r, op string, a, v attributes) error {
 	}
 	if (op == "dd_read_with_verify" || op == "dd_write_with_verify" || op == "fault_corrupt_local_cache_read") && (len(res.str("sha256")) != 64 || res.number("size", 0) <= 0) {
 		return fmt.Errorf("missing checksum evidence %s", key)
+	}
+	if (op == "verify_cache_weight_ratio" || op == "verify_cache_usage_delta") && f.j.WeightBaseline != nil {
+		f.j.WeightGrowth = res.obj("growth")
+		if len(f.j.WeightGrowth) < 3 {
+			return fmt.Errorf("incomplete weight evidence")
+		}
 	}
 	if sha := res.str("sha256"); sha != "" {
 		if op == "dd_read_with_verify" || op == "fault_corrupt_local_cache_read" || op == "s3_io_verify_error_or_valid_data" {

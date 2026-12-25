@@ -48,6 +48,19 @@ class CampaignTest(unittest.TestCase):
     def saved(self):
         return json.loads((job.E / "results.json").read_text())[0]
 
+    def test_case_list(self):
+        cases = {"A": {"RunLevel": "smoke"}, "B": {"RunLevel": "nightly"}}
+        def choose(target, level="all"):
+            return job.select_cases(["A", "B"], cases, level, target)
+        self.assertEqual(choose(""), ["A", "B"])
+        self.assertEqual(choose("A", "smoke"), ["A"])
+        self.assertEqual(choose("B, A"), ["B", "A"])
+        for value in ("A,", ",", "A, A", "A,C"):
+            with self.assertRaises(SystemExit):
+                choose(value)
+        with self.assertRaises(SystemExit):
+            choose("A,B", "smoke")
+
     def test_dirty_stop_preserves_failure(self):
         self.dirty = True
         self.journal["WorkflowReleased"] = False

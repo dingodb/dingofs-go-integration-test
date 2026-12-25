@@ -26,6 +26,7 @@ type event struct {
 }
 
 type journal struct {
+	WeightBaseline, WeightGrowth           attributes       `json:",omitempty"`
 	ReaderEvidence                         attributes       `json:",omitempty"`
 	Recovery                               []recoveryRecord `json:",omitempty"`
 	HoldReason                             string           `json:",omitempty"`
