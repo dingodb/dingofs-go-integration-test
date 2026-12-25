@@ -146,6 +146,15 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	token := fmt.Sprint(time.Now().UnixNano())
 	args["barrier"] = token
 	args["leader"] = role
+	gateActors := []string{role}
+	switch op {
+	case "dur_mds_single_file_history":
+		gateActors = append(roles(args), args.str("verifier_client"))
+	case "fault_mds_restart_during_rename_overwrite_atomicity", "fault_mds_restart_during_large_dir_readdir_stat":
+		// Both clients have independent, owner-scoped gates outside FUSE.
+		gateActors = actors(args)
+		args["local_restart_gate"] = true
+	}
 	args["min_fault_seconds"] = a.number("min_fault_seconds", 0)
 	for _, r := range actors(args) {
 		f.opened[r] = true
@@ -171,12 +180,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 		gateTimeout = args.number("timeout", 300)
 	}
 	gate := attributes{"barrier": token, "timeout": float64(gateTimeout)}
-	// The history checkpoint must park every actor outside the FUSE mount.
-	actors := []string{role}
-	if op == "dur_mds_single_file_history" {
-		actors = append(roles(args), args.str("verifier_client"))
-	}
-	for _, actor := range actors {
+	for _, actor := range gateActors {
 		if _, err := f.remote(child, actor, "wait_boundary", gate, nil); err != nil {
 			return err
 		}
@@ -220,7 +224,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	if err != nil {
 		return err
 	}
-	for _, actor := range actors {
+	for _, actor := range gateActors {
 		if _, err = f.remote(child, actor, "release_boundary", gate, nil); err != nil {
 			return err
 		}

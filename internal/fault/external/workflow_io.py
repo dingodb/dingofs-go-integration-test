@@ -37,7 +37,7 @@ def same(path, data):
 
 
 def marker(a, hold=True):
-    if "barrier" not in a or role != a["leader"]:
+    if "barrier" not in a or (role != a["leader"] and not a.get("local_restart_gate")):
         return
     gate = root / a["barrier"]
     gate.touch()
@@ -326,6 +326,8 @@ def multi(op, a, folder, path):
         if "barrier" not in a:
             return False
         require(time.monotonic() < deadline, "fault window deadline")
+        if a.get("local_restart_gate"):
+            return not (root / (a["barrier"] + ".release")).exists()
         if leader and (root / (a["barrier"] + ".release")).exists():
             if released_at is None:
                 released_at = time.monotonic()
@@ -528,9 +530,17 @@ def multi(op, a, folder, path):
         checkpoint()
         started = time.monotonic()
         while unfinished() or time.monotonic() - started < a["reader_seconds"]:
-            entries = list(directory.iterdir())
-            require(len(entries) == len(expected) and {x.name for x in entries} == expected
-                    and all(x.stat().st_size == 1 for x in entries), "inconsistent directory")
+            try:
+                entries = list(directory.iterdir())
+            except OSError as exc:
+                raise RuntimeError(f"large directory readdir errno={exc.errno}") from exc
+            require(len(entries) == len(expected) and {x.name for x in entries} == expected,
+                    "inconsistent directory")
+            for entry in entries:
+                try:
+                    require(entry.stat().st_size == 1, "inconsistent directory")
+                except OSError as exc:
+                    raise RuntimeError(f"large directory stat entry={entry.name} errno={exc.errno}") from exc
     elif op.endswith(("unlink_response_idempotency", "create_rename_response_idempotency")):
         unlink = op.endswith("unlink_response_idempotency")
         if unlink:
@@ -601,11 +611,15 @@ def multi(op, a, folder, path):
                     raise RuntimeError(f"publish iteration={index}, errno={exc.errno}, "
                                        f"path={Path(exc.filename).name if exc.filename else 'fd'}") from exc
             publish(path, values[1])
-            (control / "complete").touch()
+            if not a.get("local_restart_gate"):
+                (control / "complete").touch()
         else:
             started = time.monotonic()
-            while (not (control / "complete").exists()
-                   or time.monotonic() - started < a.get("reader_seconds", 0)):
+            def reading():
+                if a.get("local_restart_gate"):
+                    return unfinished()
+                return not (control / "complete").exists()
+            while reading() or time.monotonic() - started < a.get("reader_seconds", 0):
                 require(time.monotonic() < deadline, "rename timeout")
                 require(path.read_bytes() in values, "torn rename content")
         barrier("done")

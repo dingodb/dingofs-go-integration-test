@@ -147,3 +147,48 @@ with TemporaryDirectory() as tmp:
 		t.Fatal(err, string(b))
 	}
 }
+
+func TestRestartGatesDoNotPollFuse(t *testing.T) {
+	cmd := exec.Command("python3", "-B", "-")
+	cmd.Stdin = strings.NewReader(string(hostDriver) + "\n" + string(ioDriver) + "\n" + `
+import types
+from tempfile import TemporaryDirectory
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
+
+with TemporaryDirectory() as tmp:
+    req = dict(run="test")
+    assert metadata_errors("lookup (12/private): IOError: payload\ngetattr (12): OK") == ["lookup IOError"]
+    work = Path(tmp)
+    args = dict(cohort=["fs1","fs2"], leader="fs1", local_restart_gate=True,
+                barrier="1234", token="token", timeout=8, iterations=2,
+                payload_size="4K", reader_seconds=0, file_count=4)
+    for op in ("fault_mds_restart_during_rename_overwrite_atomicity",
+               "fault_mds_restart_during_large_dir_readdir_stat"):
+        directory = work / op
+        directory.mkdir()
+        def run_worker(name):
+            local = directory / name
+            local.mkdir()
+            env = dict(globals(), role=name, root=local, req=dict(run="test"))
+            env["marker"] = types.FunctionType(marker.__code__, env)
+            fn = types.FunctionType(multi.__code__, env)
+            fn(op,args,directory,directory/"data")
+        original = Path.exists
+        def checked(path):
+            if path.name in ("complete","released"):
+                raise OSError(5,"FUSE unavailable for coordination")
+            return original(path)
+        with patch.object(Path,"exists",checked), ThreadPoolExecutor(2) as pool:
+            jobs = [pool.submit(run_worker,name) for name in args["cohort"]]
+            wait(lambda: all((directory/name/"1234").exists() for name in args["cohort"]), 4)
+            assert not any(job.done() for job in jobs)
+            for name in args["cohort"]:
+                (directory/name/"1234.release").touch()
+            for job in jobs:
+                job.result()
+`)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, b)
+	}
+}

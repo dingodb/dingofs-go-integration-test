@@ -565,6 +565,12 @@ def worker_fds():
     return () if worker_fd is None else (worker_fd,)
 
 
+def metadata_errors(tail):
+    # Only report the operation and status, never a name or an RPC payload.
+    matches = re.findall(r"\b(lookup|getattr|readdir|rename|unlink) \([^\n)]{1,512}\): ([A-Za-z_][A-Za-z_0-9]{0,30})\b", tail)
+    return [op + " " + status for op, status in matches if status != "OK"][-20:]
+
+
 def snapshot():
     workers = []
     for path in root.glob("worker-*.json"):
@@ -592,6 +598,8 @@ def snapshot():
             r"CacheFull|IoError|NetError|AWS_IO_SOCKET_TIMEOUT|out of tries \d+/\d+|"
             r"Reached timeout=\d+ms|(?:read|write|fsync|release) \([0-9,]+\): \w+[^\n]{0,80}?<[0-9.]+>",
             tail)[-20:]
+        if pattern.startswith("access_"):
+            diagnostics[files[-1].name].extend(metadata_errors(tail))
     state = load("reader-state") if (root / "reader-state").exists() else None
     return dict(workers=workers, mount_id=mounted(), diagnostics=diagnostics, reader=state)
 
