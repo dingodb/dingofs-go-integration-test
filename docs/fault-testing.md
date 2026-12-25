@@ -16,7 +16,7 @@
 
 ## 离线查看
 
-在项目根目录执行。清单查询不需要外部仓库。计划校验需要 Git、Python 3、安装了工具依赖的 Python 环境和工具源码。适配器核对工具提交 `55dbe90e2d708eb6c14e67bb4c0c7f1496c96b78`、受版本管理的配置和脚本、协议 v2 及目标映射，并执行 `validate` 和 `dry-run`。这一步不登录集群。
+在项目根目录执行。清单查询不需要外部仓库。计划校验需要 Git、Python 3、安装了工具依赖的 Python 环境和工具源码。适配器核对工具提交 `3b62fc2efa31c0218a24ea8ffe2cd65a8b00a6ee`、受版本管理的配置和脚本、协议 v2 及目标映射，并执行 `validate` 和 `dry-run`。这一步不登录集群。
 
 ```bash
 runner=./bin/dingofs-test-runner
@@ -214,7 +214,7 @@ fi
 
 ## 原项目资产核对
 
-基于本地 Go 定义、dingofs-integration-test 的 `0b6204d` 和 dingofs-chaos-tool 的 `55dbe90`。参考前者的 `testcases/fault_test_cases/external_chaos/`、`src/fault_test/chaos_client.py` 和 `docs/chaos/`。以下 CSV 仅统计 external_chaos。完整用例目录另含缓存集群 5 条、客户端缓存 4 条、一致性 14 条、持久性 2 条、独立缓存组 4 条和 MDS 控制面 2 条。
+基于本地 Go 定义、dingofs-integration-test 的 `0b6204d` 和 dingofs-chaos-tool 的 `3b62fc2`。参考前者的 `testcases/fault_test_cases/external_chaos/`、`src/fault_test/chaos_client.py` 和 `docs/chaos/`。以下 CSV 仅统计 external_chaos。完整用例目录另含缓存集群 5 条、客户端缓存 4 条、一致性 14 条、持久性 2 条、独立缓存组 4 条和 MDS 控制面 2 条。
 
 - 共 78 条，含 DingoStore 元数据 22、S3 33、MDS 控制面 7、缓存 5、TiKV 4、客户端网络 3、本地磁盘 3、主机 1。
 - 环境契约分别为 dingostore_external_chaos_v1 共 67 条、env79_mds_alias_v1 共 7 条、tikv_external_chaos_v1 共 4 条。部分用例另有限定环境，不能仅按契约数量判断可执行范围。

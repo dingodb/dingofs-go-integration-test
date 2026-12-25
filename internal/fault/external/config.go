@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	revision     = "55dbe90e2d708eb6c14e67bb4c0c7f1496c96b78"
+	revision     = "3b62fc2efa31c0218a24ea8ffe2cd65a8b00a6ee"
 	metadataPlan = cases.MetadataFaultPlan
 )
 
