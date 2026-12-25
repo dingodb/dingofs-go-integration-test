@@ -2,7 +2,9 @@ package external
 
 import (
 	"context"
+	"dingofs-test/internal/cases"
 	"dingofs-test/internal/executor"
+	"dingofs-test/internal/fault"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -149,5 +151,38 @@ func TestRollingReleaseEvidence(t *testing.T) {
 		if j.rollingReleased() != (i == 5) {
 			t.Fatal(i)
 		}
+	}
+}
+
+func TestCorruptGETEvidenceAfterRecovery(t *testing.T) {
+	j := journal{Plan: Plan{Case: Case{Plan: cases.IntegrityS3Plan, Scene: "s3_get_corrupt_middle"}}, ProxyHits: 1,
+		Reads:  []readCheck{{"probe", "expected", "bad", 16 << 20, 16 << 20}},
+		Events: []event{{Phase: fault.Recover, Action: "result", Error: "failed"}}}
+	if j.needsGETDiagnostics() {
+		t.Fatal("unsafe diagnostic before recovery")
+	}
+	j.Events[0].Error = ""
+	if !j.needsGETDiagnostics() {
+		t.Fatal("missing diagnostics")
+	}
+	bad := errors.New("bad digest")
+	restarted := false
+	verify := func(_ context.Context, name, original string, size int) error {
+		if name != "probe" || original != "probe" || size != 16<<20 {
+			t.Fatal("wrong target")
+		}
+		r := j.Reads[0]
+		if restarted {
+			r.SHA256 = r.ExpectedSHA256
+		}
+		j.Reads = append(j.Reads, r)
+		if !restarted {
+			return bad
+		}
+		return nil
+	}
+	err := j.diagnoseGET(context.Background(), verify, func(context.Context) error { restarted = true; return nil })
+	if !errors.Is(err, bad) || len(j.Reads) != 3 || j.Reads[0].Name != "probe" || j.Reads[1].Name != "probe-after-recovery" || j.Reads[2].Name != "probe-after-restart" || j.needsGETDiagnostics() {
+		t.Fatal(err, j.Reads)
 	}
 }

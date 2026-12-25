@@ -228,3 +228,36 @@ func (j *journal) s3Scenario(s *fault.Scenario, c *client, w *workload) {
 		return w.publish(ctx, "recovered", activeSize)
 	}
 }
+
+func (j *journal) needsGETDiagnostics() bool {
+	if !j.Plan.s3Integrity() || !strings.HasPrefix(j.Plan.Scene, "s3_get_corrupt_") ||
+		j.ProxyHits < 1 || len(j.Events) == 0 || len(j.Reads) == 0 {
+		return false
+	}
+	last := j.Events[len(j.Events)-1]
+	r := j.Reads[len(j.Reads)-1]
+	return last.Phase == fault.Recover && last.Action == "result" && last.Error == "" &&
+		r.Name == "probe" && r.ExpectedSize == 16<<20 && r.Size == r.ExpectedSize && r.SHA256 != r.ExpectedSHA256
+}
+
+func (j *journal) diagnoseGET(ctx context.Context, verify func(context.Context, string, string, int) error, restart func(context.Context) error) error {
+	check := func(label string) error {
+		before := len(j.Reads)
+		err := verify(ctx, "probe", "probe", 16<<20)
+		if len(j.Reads) > before {
+			j.Reads[before].Name = label
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", label, err)
+		}
+		return nil
+	}
+	same := check("probe-after-recovery")
+	if ctx.Err() != nil {
+		return errors.Join(same, ctx.Err())
+	}
+	if err := restart(ctx); err != nil {
+		return errors.Join(same, fmt.Errorf("restart diagnostic reader: %w", err))
+	}
+	return errors.Join(same, check("probe-after-restart"))
+}

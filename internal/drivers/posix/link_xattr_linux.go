@@ -52,8 +52,11 @@ func (r *Root) Link(oldName, newName string) error {
 	}
 	defer source.Close()
 	current, err := os.Lstat(procFDPath(source, sourceLeaf))
-	if err != nil || !os.SameFile(old, current) || !current.Mode().IsRegular() {
-		return fmt.Errorf("hardlink source identity changed: %v", err)
+	if err != nil {
+		return fmt.Errorf("hardlink source lookup: %w", err)
+	}
+	if !os.SameFile(old, current) || !current.Mode().IsRegular() {
+		return fmt.Errorf("hardlink source identity changed")
 	}
 	destination, destinationLeaf, err := r.openParent(newName, true)
 	if err != nil {
@@ -61,7 +64,10 @@ func (r *Root) Link(oldName, newName string) error {
 	}
 	defer destination.Close()
 	if _, err = os.Lstat(procFDPath(destination, destinationLeaf)); !os.IsNotExist(err) {
-		return fmt.Errorf("hardlink destination exists: %v", err)
+		if err != nil {
+			return fmt.Errorf("hardlink destination lookup: %w", err)
+		}
+		return fmt.Errorf("hardlink destination exists")
 	}
 	if err = os.Link(procFDPath(source, sourceLeaf), procFDPath(destination, destinationLeaf)); err != nil {
 		return err

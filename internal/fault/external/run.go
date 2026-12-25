@@ -293,5 +293,13 @@ func (j *journal) scenario(ctx context.Context, c *client, w *workload) error {
 	if j.Plan.s3Integrity() {
 		j.s3Scenario(&s, c, w)
 	}
-	return errors.Join(s.Run(ctx), context.Cause(ctx))
+	err := s.Run(ctx)
+	if err != nil && ctx.Err() == nil && j.needsGETDiagnostics() {
+		// Verify is skipped on workload errors. Preserve the original failure
+		// while collecting evidence after a confirmed proxy recovery.
+		diag, stopDiagnostics := context.WithTimeout(ctx, 2*time.Minute)
+		defer stopDiagnostics()
+		err = errors.Join(err, j.diagnoseGET(diag, w.verify, w.restartReader))
+	}
+	return errors.Join(err, context.Cause(ctx))
 }
