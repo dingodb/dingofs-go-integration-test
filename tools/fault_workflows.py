@@ -43,6 +43,11 @@ def compile_workflows(repo):
         data = dict(source_sha256=params["source_sha256"], steps=[
             dict(operation=s["step_name"], parameter=s["parameter"], verify=s.get("verify"))
             for s in steps])
+        # Mirror reference.py's site override after verifying the original SHA.
+        if params.get("filesystem_profile") == "s3_dns_fault":
+            for step in data["steps"]:
+                if step["operation"] == "setup_name_resolution_sandbox":
+                    step["parameter"]["hostname"] = "minio-bj.dingofs.test"
         for key in ("expected_failure", "manual_execution_only", "real_execution_enabled",
                     "requires_external_chaos", "shared_cache_group", "cache_lifecycle",
                     "required_environment", "compatible_environments", "cache_mutating"):

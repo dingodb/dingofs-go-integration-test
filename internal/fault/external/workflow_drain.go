@@ -77,7 +77,7 @@ func holdReason(err error) string {
 	if err == nil {
 		return ""
 	}
-	for _, s := range []string{"stale version", "unexpected v2", "silent corruption", "checksum mismatch", "wrong content or length", "torn ", "stale_base=", "fio verification", "unexpected visible data", "failed data visible", "short write", "truncate mismatch"} {
+	for _, s := range []string{"stable directory entries mismatch", "wrong stable file metadata", "temporary publishing path remained", "stale version", "unexpected v2", "silent corruption", "checksum mismatch", "wrong content or length", "torn ", "stale_base=", "fio verification", "unexpected visible data", "failed data visible", "short write", "truncate mismatch"} {
 		if strings.Contains(err.Error(), s) {
 			return "data integrity requires review"
 		}

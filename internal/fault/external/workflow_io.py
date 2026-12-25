@@ -232,13 +232,13 @@ def workload(op, a, v):
     if op == "s3_mount_or_io_expect_error":
         start("client", a)
     check_mount()
-    if op in ("rebalance_reader", "rebalance_gate", "rebalance_publish"):
+    if op == "rebalance_gate":
+        return reader_gate(a)
+    if op in ("rebalance_reader", "rebalance_publish"):
         path = location(location(base, a["scenario_root"]), a["filename"])
         if op == "rebalance_publish":
             publish(path, payload(1 if a["phase"] == "start" else 2, size(a["size"])))
             return {}
-        if op == "rebalance_gate":
-            return reader_gate(a)
         require("--fuse_enable_direct_io=true" in (root / "client.conf").read_text().splitlines(),
                 "continuous reader requires FUSE direct I/O")
         return continuous_reads(path, a)
@@ -387,24 +387,40 @@ def multi(op, a, folder, path):
         else:
             same(path, b"new")
     elif op == "dfs_kill9_namespace_recovery":
-        for index in range(a["file_count"]):
-            file = folder / str(index)
-            data = payload(index, 4096)
-            if phase == "prepare":
-                publish(file, data)
-                if index % 3 == 0:
-                    file.unlink()
-            if index % 3 == 0:
-                require(not file.exists(), "unlinked file reappeared")
-            else:
-                same(file, data)
-                require(file.stat().st_nlink == 1, "wrong link count")
+        stable, pending = folder / "stable", folder / ".publishing.tmp"
+        files = {f"item-{i:04d}.txt": payload(i, 4096) for i in range(a["file_count"])}
+        manifest = "".join(name + "\n" for name in files).encode()
+        if phase == "prepare":
+            pending.mkdir()
+            for name, data in files.items():
+                write(pending / name, data, "xb")
+            victim = pending / "unlinked"
+            write(victim, b"temporary", "xb")
+            victim.unlink()
+            pending.replace(stable)
+            write(folder / "manifest.txt", manifest, "xb")
+        else:
+            require(phase == "verify", "invalid namespace phase")
+        require(not os.path.lexists(pending), "temporary publishing path remained")
+        same(folder / "manifest.txt", manifest)
+        require(set(os.listdir(stable)) == set(files), "stable directory entries mismatch")
+        for name, data in files.items():
+            file = stable / name
+            info = file.stat()
+            require(info.st_size == len(data) and info.st_nlink == 1, "wrong stable file metadata")
+            same(file, data)
     elif op == "dfs_remote_cache_recover_stale_pollution":
         n = size(a["size"])
         version = 1 if phase == "warm_v1" else 2
         value = payload(version, n)
-        if leader and phase in ("warm_v1", "offline_update_v2"):
-            publish(path, value)
+        require(phase in ("warm_v1", "offline_update_v2", "post_recover_verify"), "invalid cache phase")
+        if leader and phase == "warm_v1":
+            write(path, value, "xb")
+        if leader and phase == "offline_update_v2":
+            # Keep the original inode so a new file cannot hide stale cache entries.
+            inode = path.stat().st_ino
+            write(path, value)
+            require(path.stat().st_ino == inode, "cache overwrite replaced inode")
         barrier("published")
         for _ in range(a.get("post_recover_reads", a.get("min_reads", 3))):
             same(path, value)

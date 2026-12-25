@@ -46,11 +46,11 @@ with TemporaryDirectory() as tmp:
         try:
             for phase in READER_PHASES:
                 if phase=="publish_v2":
-                    reader_gate(dict(args,phase="publishing"))
+                    dispatch("rebalance_gate",dict(phase="publishing"),{})
                     publish(path,two)
-                state=reader_gate(dict(args,phase=phase))
+                state=dispatch("rebalance_gate",dict(args,phase=phase),{})
                 assert state["phase"]==phase and state["count"]>=10
-            reader_gate(dict(args,phase="verify_stop"))
+            dispatch("rebalance_gate",dict(args,phase="verify_stop"),{})
         finally:
             if not future.done(): save("reader-command","verify_stop")
         result=future.result(timeout=5)

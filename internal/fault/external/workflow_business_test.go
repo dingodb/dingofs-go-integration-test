@@ -31,6 +31,31 @@ with TemporaryDirectory() as tmp:
     assert path.read_bytes() == payload("changed",8192)[:4096]
     actors("dfs_rename_unlink_race_consistency", iterations=5)
 
+    # Recover the entire published namespace and reject extra or temporary entries.
+    args = dict(cohort=[role], token="manifest", file_count=5)
+    def namespace(phase):
+        multi("dfs_kill9_namespace_recovery",dict(args, phase=phase),root,path)
+    namespace("prepare")
+    namespace("verify")
+    for residue in (root / ".publishing.tmp", root / "stable/extra"):
+        residue.touch()
+        try:
+            namespace("verify")
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("unexpected directory residue accepted")
+        residue.unlink()
+    # Overwriting the old cache key must preserve the inode even if it is still open.
+    def stale(phase):
+        multi("dfs_remote_cache_recover_stale_pollution",
+              dict(cohort=[role],token=phase,size="4K",phase=phase),root,root/"stale")
+    stale("warm_v1")
+    with (root/"stale").open("rb") as old:
+        stale("offline_update_v2")
+        assert old.read()==payload(2,4096)
+    stale("post_recover_verify")
+
     # Interrupted writes must reach a successful fsync before the kill marker.
     args = dict(block_size=4096, total_blocks=3, trigger_blocks=2)
     sync = os.fsync
