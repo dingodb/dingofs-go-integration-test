@@ -1,6 +1,6 @@
 # 公共已有挂载测试（Attached）
 
-16 与 40 共用 [filesystem.yaml](existing-mounts.yaml)。40 使用 node40、node41 的 `/home/dingofs/mount_dingofs`。以下以 16 为例。
+16 与 40 共用 [filesystem.yaml](existing-mounts.yaml)。40 使用 node40、node41 的 `/home/dingofs/dingofs-minio-bj`。以下以 16 为例。
 
 `client1` 使用 node16 的已有挂载，`client2` 使用 node17 的已有挂载。单端组合只用 node16，跨机组合通过两个独立挂载验证同一文件系统。[环境配置](../../environments/16-tikv.yaml) · [套件配置](existing-mounts.yaml)
 
@@ -23,7 +23,7 @@
 
 ## 2. 预检并运行
 
-跨机测试前，核对两台主机上的 `/home/sunjj/dingofs-tikv-minio` 都是 `DingoFS:dingofs-devtest16-minio` 的可写挂载，挂载根为 `/`，两端的 `dingofs-test-qa` 指向同一测试目录。此卷使用 MinIO，客户端指标端口为 `10862`。16 环境已配置 `cluster16` 锁，控制端需能访问协调节点 node16。[环境锁说明](../../../docs/environment-lock.md)
+跨机测试前，核对两台主机上的 `/home/sunjj/dingofs-minio-bj` 都是 `DingoFS:dingofs-devtest16-minio-bj` 的可写挂载，挂载根为 `/`，两端的 `dingofs-test-qa` 指向同一测试目录。此卷使用 MinIO，客户端指标端口为 `10863`。16 环境已配置 `cluster16` 锁，控制端需能访问协调节点 node16。[环境锁说明](../../../docs/environment-lock.md)
 
 以下示例在仓库根目录执行，选择跨机扩展属性可见性用例。[构建 runner](../../../README.md#构建与查看用例)
 

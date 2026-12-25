@@ -122,6 +122,7 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 				want.Lifecycle.StopTimeout = 30 * time.Second
 				// Unified inventory records the tool; runtime permission remains false.
 				want.DingoBinary = "/home/dingofs/pkg/dingo"
+				want.Filesystem = "dingofs-devtest40-minio-bj"
 				for i := range want.Clients {
 					c := &want.Clients[i]
 					c.ID = map[string]string{"client": "client1", "client1": "client1", "client2": "client2", "client3": "client3"}[c.Role]

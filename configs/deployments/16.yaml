@@ -12,6 +12,6 @@ managed_cluster: mdsv2_cluster
 topology: /root/.dingoadm/bin/mdsv2_cluster_topology-fs.yaml
 container_engine: docker
 mds_addr: 10.220.32.16:6900,10.220.32.17:6900,10.220.32.18:6900
-filesystem: dingofs-main-auto
+filesystem: dingofs-16-bj
 supported_components: [dingofs]
 inventory: {topology: true}

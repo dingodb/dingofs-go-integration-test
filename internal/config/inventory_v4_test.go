@@ -63,7 +63,7 @@ func TestV4DevIsolation(t *testing.T) {
 	for key, value := range map[string]any{
 		"dev.mds": "16-tikv", "dev.mds_target": "16-tikv", "dev.filesystem.mode": "existing",
 		"dev.client.hosts": []string{"unknown"}, "dev.remote_cache.port": 13000,
-		"dev.remote_cache.work_root": "/home/dingofs/mount_dingofs/sub", "dev.remote_cache.borrowed": "client-gn-auto",
+		"dev.remote_cache.work_root": "/home/dingofs/dingofs-minio-bj/sub", "dev.remote_cache.borrowed": "client-gn-auto",
 	} {
 		path := modifiedInventory(t, shared40, map[string]any{key: value})
 		if _, err := ReadDevModes(path); err == nil {

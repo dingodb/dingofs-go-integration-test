@@ -8,6 +8,7 @@ environment:
     node41: {node: 2}
     node42: {node: 3}
   integration:
+    storage: minio_bj
     dingo_query_host: node40
     dingo_binary: /home/dingofs/pkg/dingo
     client:

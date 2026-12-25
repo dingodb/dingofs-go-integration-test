@@ -57,7 +57,7 @@ open(sys.argv[1], "w").write("new")`)
 		c := preparation.Component{ID: host, Host: host, Kind: "server", TargetVersion: "new"}
 		components = append(components, map[string]any{"spec": c, "inspect_argv": []string{"/usr/bin/python3", probe, host, version}})
 	}
-	binding := preparation.ServerBinding{Deployment: *cfg.Deployment, Environment: "40-dingofs", Filesystem: "dingofs-main-auto"}
+	binding := preparation.ServerBinding{Deployment: *cfg.Deployment, Environment: "40-dingofs", Filesystem: "dingofs-devtest40-minio-bj"}
 	inv := map[string]any{"version": 1, "adapter": adapter, "cluster_id": binding.ClusterID, "binding": binding, "timeout_seconds": 10, "lock_file": filepath.Join(d, "lock"), "journal_file": journal, "components": components, "upgrade_steps": []any{}}
 	save := func() {
 		t.Helper()

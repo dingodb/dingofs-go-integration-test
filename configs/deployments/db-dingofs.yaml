@@ -12,6 +12,6 @@ managed_cluster: v5.1
 topology: /home/dingofs/deploy/topology-v5.2.yaml
 container_engine: auto
 mds_addr: 172.30.14.15:6900,172.30.14.15:6901,172.30.14.15:6902,172.30.14.16:6900,172.30.14.16:6901,172.30.14.16:6902,172.30.14.17:6900,172.30.14.17:6901,172.30.14.17:6902
-filesystem: dingofs-main-auto
+filesystem: dingofs-db-dingofs-bj
 supported_components: [dingofs]
 inventory: {topology: true}

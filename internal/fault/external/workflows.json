@@ -1800,7 +1800,7 @@
         "operation": "setup_name_resolution_sandbox",
         "parameter": {
           "client": "fs2",
-          "hostname": "s3.aurora.zetyun.cn"
+          "hostname": "minio-bj.dingofs.test"
         },
         "verify": null
       },

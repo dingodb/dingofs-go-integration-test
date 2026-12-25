@@ -18,5 +18,5 @@ dependency_images:
   - harbor.zetyun.cn/dingodb/dingo-store:232db17
   - harbor.zetyun.cn/dingodb/dingo:develop-2f347ee
 mds_addr: 10.220.32.40:26900,10.220.32.41:26900,10.220.32.42:26900
-filesystem: dingofs-main-auto
+filesystem: dingofs-devtest40-minio-bj
 supported_components: [dingofs]

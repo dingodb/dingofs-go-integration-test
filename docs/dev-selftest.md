@@ -209,10 +209,10 @@ export DINGOFS_TEST_ENVIRONMENT=configs/environments/16-tikv.yaml
 ```yaml
 environment:
   attached:
-    expected_mount: {source: "DingoFS:dingofs-main-auto", root: /}
+    expected_mount: {source: "DingoFS:dingofs-devtest40-minio-bj", root: /}
     clients:
-      client1: {host: node40, mount: /home/dingofs/mount_dingofs}
-      client2: {host: node41, mount: /home/dingofs/mount_dingofs}
+      client1: {host: node40, mount: /home/dingofs/dingofs-minio-bj}
+      client2: {host: node41, mount: /home/dingofs/dingofs-minio-bj}
 ```
 
 - `--attached` 使用 `client1` 作为写端、`client2` 作为读端。缺少明确配对时停止。旧清单若仍有顶层 `devtest.attached` 配对，其优先级更高，迁移时请核对方向并移除旧配对。
@@ -439,18 +439,18 @@ python3 tools/check_dev_acceptance.py --client-binary "$client" --cache-binary "
 
 ### 16 与 17 跨机自测
 
-[16-tikv 环境](../configs/environments/16-tikv.yaml)在 node16、node17 上使用同一个 MinIO 测试卷 `dingofs-devtest16-minio`。两个客户端分别挂在各自主机的 `/home/sunjj/dingofs-tikv-minio`。原 `/home/sunjj/dingofs-tikv` 仍指向旧卷，两个卷的数据独立。
+[16-tikv 环境](../configs/environments/16-tikv.yaml)在 node16、node17 上使用同一个 MinIO 测试卷 `dingofs-devtest16-minio-bj`。两个客户端分别挂在各自主机的 `/home/sunjj/dingofs-minio-bj`。`/home/sunjj/dingofs-tikv-minio` 也挂载该卷。普通和 RDMA 主客户端使用独立的北京卷 `dingofs-main-16-bj`。
 
-在已配置的 16 控制机上运行以下命令。命名环境 `16-tikv` 还会核对预期挂载源 `DingoFS:dingofs-devtest16-minio` 和挂载根 `/`。
+在已配置的 16 控制机上运行以下命令。命名环境 `16-tikv` 还会核对预期挂载源 `DingoFS:dingofs-devtest16-minio-bj` 和挂载根 `/`。
 
 ```bash
-mnt=/home/sunjj/dingofs-tikv-minio
+mnt=/home/sunjj/dingofs-minio-bj
 ./devtest --target 16-tikv --worker node16 --mount "$mnt" --worker node17 --mount "$mnt"
 # 交换写端与读端，复测 fsync
 ./devtest --target 16-tikv --worker node17 --mount "$mnt" --worker node16 --mount "$mnt" --case data.fsync_visibility
 ```
 
-两端使用普通用户 `sunjj` 和独立端口 `10862`，关闭数据读缓存、写入暂存和写回。客户端配置和启动脚本位于各自机器的 `~/.local/share/dingofs-devtest/minio16/`。主机重启后，确认测试环境空闲、挂载目录为空、端口未被占用，再在缺少挂载的节点执行该目录中的 `./run.sh`。用 `findmnt -rn --mountpoint /home/sunjj/dingofs-tikv-minio -o FSTYPE,SOURCE,FSROOT` 核对挂载身份，再加 `--preflight` 做跨机访问预检。
+两端使用普通用户 `sunjj` 和独立端口 `10863`，关闭数据读缓存、写入暂存和写回。客户端配置和启动脚本位于各自机器的 `~/.local/share/dingofs-devtest/minio-bj/`。主机重启后，确认测试环境空闲、挂载目录为空、端口未被占用，再在缺少挂载的节点执行该目录中的 `./run.sh`。用 `findmnt -rn --mountpoint /home/sunjj/dingofs-minio-bj -o FSTYPE,SOURCE,FSROOT` 核对挂载身份，再加 `--preflight` 做跨机访问预检。
 
 ## 提交客户端二进制
 

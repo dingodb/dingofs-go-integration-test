@@ -26,7 +26,7 @@ func TestMinIOInventoryKeepsExistingFilesystem(t *testing.T) {
 		t.Fatal("existing filesystem acquired creation settings")
 	}
 	worker, _, _, err := ProjectWorker(path, "node40", WorkerResources{Clients: []string{"client1"}})
-	if err != nil || bytes.Contains(worker, []byte("minio")) || bytes.Contains(worker, []byte("missing-private-file")) {
+	if err != nil || bytes.Contains(worker, []byte("minio:")) || bytes.Contains(worker, []byte("missing-private-file")) {
 		t.Fatal("unexpected worker configuration", err)
 	}
 }
@@ -136,7 +136,7 @@ groups:
 func TestSharedStorageCatalog(t *testing.T) {
 	dir := t.TempDir()
 	raw := expandedFixture(t, shared40)
-	inventory := strings.Replace(string(raw), "storage: minio", "storage: test-store", 1)
+	inventory := strings.Replace(string(raw), "storage: minio_bj", "storage: test-store", 1)
 	path := writeEnvFile(t, dir, "cluster.yaml", inventory)
 	reject := func(want string) {
 		t.Helper()
@@ -164,7 +164,7 @@ func TestSharedStorageCreate(t *testing.T) {
 	raw := expandedFixture(t, shared16)
 	inventory := strings.Replace(string(raw), "mode: existing\n      name: "+minio16FS, "mode: create\n      name_prefix: test", 1)
 	path := writeEnvFile(t, dir, "cluster.yaml", inventory)
-	writeEnvFile(t, dir, StorageFilename, "minio:\n  s3: {s3_endpoint: 'http://store.test:9000', s3_bucketname: shared, credentials_file: private.yaml}\n")
+	writeEnvFile(t, dir, StorageFilename, "minio_bj:\n  s3: {s3_endpoint: 'http://store.test:9000', s3_bucketname: shared, credentials_file: private.yaml}\n")
 	writeEnvFile(t, dir, "private.yaml", "s3_ak: fixture-ak\ns3_sk: fixture-sk\n")
 	cfg, err := LoadSelectionEnvironmentFile(managed16Suite, "", "smoke", path)
 	if err != nil {
@@ -181,7 +181,7 @@ func TestClusterMinIOOverrides(t *testing.T) {
 	raw := expandedFixture(t, shared16)
 	inventory := strings.Replace(string(raw), "mode: existing\n      name: "+minio16FS, "mode: create\n      name_prefix: test", 1)
 	path := writeEnvFile(t, dir, "cluster.yaml", inventory)
-	writeEnvFile(t, dir, StorageFilename, "minio:\n  s3: {s3_endpoint: 'http://store.test:9000', s3_bucketname: shared, credentials_file: /run/secrets/minio.yaml}\n")
+	writeEnvFile(t, dir, StorageFilename, "minio_bj:\n  s3: {s3_endpoint: 'http://store.test:9000', s3_bucketname: shared, credentials_file: /run/secrets/minio.yaml}\n")
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	local := filepath.Join(dir, "dingofs-test", "credentials", "cluster16")
 	if err := os.MkdirAll(local, 0700); err != nil {

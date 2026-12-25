@@ -12,6 +12,6 @@ managed_cluster: mds-tikv
 topology: /home/dingofs/deploy/topology-v51-tikv.yaml
 container_engine: podman
 mds_addr: 10.220.32.40:26100,10.220.32.41:26100,10.220.32.42:26100
-filesystem: dingofs-main-auto
+filesystem: dingofs-40-dingofs-tikv-bj
 supported_components: [dingofs]
 inventory: {topology: true}

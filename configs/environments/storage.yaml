@@ -1,6 +1,6 @@
 # 环境通过 integration.storage 引用顶层名称。凭据由 Runner 在建卷时读取。
-minio:
+minio_bj:
   s3:
-    s3_endpoint: 'http://172.30.14.126:9198'
+    s3_endpoint: 'http://10.220.32.18:9198'
     s3_bucketname: 'dingofs'
     credentials_file: /run/secrets/minio.yaml

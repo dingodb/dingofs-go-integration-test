@@ -21,14 +21,14 @@ type storageProfile struct {
 	ID                     uint32
 }
 
-const minio79 = "http://172.30.14.126:9198"
+const minio79 = "http://10.220.32.18:9198"
 const proxyControl = "http://127.0.0.1:18085"
 
 var minioProfiles = map[string]storageProfile{
-	"s3_fault":               {"dingofs-minio-79-proxy-auto", "http://10.225.10.248:18084", "dingofs", 10026},
-	"s3_dns_fault":           {"dingofs-minio-79-dns-auto", "http://minio126.dingofs.test:9198", "dingofs", 10028},
-	"s3_invalid_credentials": {"dingofs-minio-79-invalid-credentials-auto", minio79, "dingofs", 10022},
-	"s3_missing_bucket":      {"dingofs-minio-79-missing-bucket-auto", minio79, "dingofs-external-chaos-missing-bucket", 10024},
+	"s3_fault":               {"dingofs-minio-bj-79-proxy-auto", "http://10.225.10.248:18084", "dingofs", 10058},
+	"s3_dns_fault":           {"dingofs-minio-bj-79-dns-auto", "http://minio-bj.dingofs.test:9198", "dingofs", 10060},
+	"s3_invalid_credentials": {"dingofs-minio-bj-79-invalid-credentials-auto", minio79, "dingofs", 10062},
+	"s3_missing_bucket":      {"dingofs-minio-bj-79-missing-bucket-auto", minio79, "dingofs-external-chaos-missing-bucket", 10064},
 }
 
 func (e environment) profiles() map[string]storageProfile {

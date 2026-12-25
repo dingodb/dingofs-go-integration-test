@@ -15,11 +15,11 @@ environment:
   # 只借用已核验的常驻挂载，测试结束保留客户端。
   attached:
     expected_mount:
-      source: "DingoFS:dingofs-main-auto"
+      source: "DingoFS:dingofs-devtest40-minio-bj"
       root: /
     clients:
-      client1: {host: node40, mount: /home/dingofs/mount_dingofs, cache_metrics_port: 10800}
-      client2: {host: node41, mount: /home/dingofs/mount_dingofs, cache_metrics_port: 10800}
+      client1: {host: node40, mount: /home/dingofs/dingofs-minio-bj, cache_metrics_port: 10863}
+      client2: {host: node41, mount: /home/dingofs/dingofs-minio-bj, cache_metrics_port: 10863}
 
   # 开发二进制在本环境执行，按 MDS 地址选择建卷资源，不借用已有缓存组。
   dev:
@@ -54,7 +54,7 @@ environment:
       automatic: true
     mds_entry: 3
     # 仅在动态创建文件系统且未指定 filesystem.s3 时使用。
-    storage: minio
+    storage: minio_bj
     # 默认由控制机执行卷和缓存组查询。指定 dingo_query_host 时需核对远端路径。
     dingo_binary: /home/dingofs/pkg/dingo
 

@@ -70,7 +70,7 @@ func retryFixtureCases(t *testing.T, attached, joint bool) *devExecution {
 		if attached {
 			for range 2 {
 				var a report.AttachedMount
-				a.Identity.Source = "DingoFS:dingofs-main-auto"
+				a.Identity.Source = "DingoFS:dingofs-devtest40-minio-bj"
 				a.Identity.Root = "/"
 				batch.Mounts = append(batch.Mounts, a)
 			}
@@ -133,7 +133,7 @@ func TestRetryAttachedAndDrift(t *testing.T) {
 	attachedWorkspace(t)
 	x := retryFixture(t, true)
 	out := devQuery(t, "rerun "+x.ID+" --dry-run", 0)
-	if !strings.Contains(out, "DingoFS:dingofs-main-auto") || !strings.Contains(out, "node40") || !strings.Contains(out, "node41") || !strings.Contains(out, "1 个测试场景") {
+	if !strings.Contains(out, "DingoFS:dingofs-devtest40-minio-bj") || !strings.Contains(out, "node40") || !strings.Contains(out, "node41") || !strings.Contains(out, "1 个测试场景") {
 		t.Fatal(out)
 	}
 	devQuery(t, "rerun "+x.ID+" --client-binary /other", 2)

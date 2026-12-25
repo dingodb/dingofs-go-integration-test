@@ -348,7 +348,7 @@ raise TimeoutError('member not stopped')
                 if step_name == "chaos_inject" and disk != self.checked_disk:
                     raise ValueError("missing test disk precheck")
             if step_name == "setup_name_resolution_sandbox" and req["Cases"][0]["Reference"]["FilesystemProfile"] == "s3_dns_fault":
-                params["hostname"] = "minio126.dingofs.test"
+                params["hostname"] = "minio-bj.dingofs.test"
             if req["Cases"][0]["ID"] == "TC-FAULT-EXTERNAL-CHAOS-034":
                 values = self._runtime_replacements()
                 member = values["${isolated_cache_member_id}"]

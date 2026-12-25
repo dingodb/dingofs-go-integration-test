@@ -15,6 +15,6 @@ managed_cluster: rocky-main
 topology: /home/rocky/deploy/topology-rocky.yaml
 container_engine: docker
 mds_addr: 10.225.10.248:6900,10.225.10.124:6900,10.225.10.170:6900
-filesystem: dingofs-main-auto
+filesystem: dingofs-minio-bj-79-auto
 supported_components: [dingofs]
 inventory: {topology: true}

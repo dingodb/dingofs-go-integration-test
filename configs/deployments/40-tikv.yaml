@@ -12,6 +12,6 @@ managed_cluster: mds-tikv
 topology: /root/.dingo/bin/mds-tikv-cluster_topology-fs.yaml
 container_engine: auto
 mds_addr: 10.220.32.40:16940,10.220.32.41:16940,10.220.32.42:16940
-filesystem: dingofs-main-auto
+filesystem: dingofs-40-tikv-bj
 supported_components: [dingofs]
 inventory: {topology: true}

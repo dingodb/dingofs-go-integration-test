@@ -15,6 +15,6 @@ managed_cluster: rocky-tikv
 topology: /home/rocky/deploy/topology-rocky-tikv.yaml
 container_engine: docker
 mds_addr: 10.225.10.248:26900,10.225.10.124:26900,10.225.10.170:26900
-filesystem: dingofs-tikv-auto
+filesystem: dingofs-79-rocky-tikv-bj
 supported_components: [dingofs]
 inventory: {topology: true}

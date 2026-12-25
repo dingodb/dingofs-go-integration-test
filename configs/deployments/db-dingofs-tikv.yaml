@@ -12,6 +12,6 @@ managed_cluster: mds-tikv
 topology: /home/dingofs/deploy/topology-tikv.yaml
 container_engine: auto
 mds_addr: 172.30.14.15:6910,172.30.14.15:6911,172.30.14.15:6912,172.30.14.16:6910,172.30.14.16:6911,172.30.14.16:6912,172.30.14.17:6910,172.30.14.17:6911,172.30.14.17:6912
-filesystem: dingofs-tikv-auto
+filesystem: dingofs-db-dingofs-tikv-bj
 supported_components: [dingofs]
 inventory: {topology: true}

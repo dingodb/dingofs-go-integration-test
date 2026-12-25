@@ -330,7 +330,7 @@ func TestComponentRejectsUnsafeSettings(t *testing.T) {
 		"managed.base_config_overrides": map[string]int{"log_v": 3},
 		"managed.conf":                  map[string]string{"cache_dir": "/tmp"},
 		"managed.overrides":             map[string]any{"node40-sunjj": map[string]any{}},
-		"managed.paths.mount_root":      "/home/dingofs/mount_dingofs/test",
+		"managed.paths.mount_root":      "/home/dingofs/dingofs-minio-bj/test",
 		"managed.paths.cache_root":      "/home/dingofs/dingofs-test/work/data",
 		"managed.paths.log_root":        "../logs",
 		"remote_cache.isolated.paths":   map[string]string{"mount_root": "/tmp/mnt"},

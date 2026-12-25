@@ -99,11 +99,7 @@ func load(path string) (environment, error) {
 	}
 	// The endpoint also appears in a remote HEAD command. Only allow
 	// reviewed volume/endpoint pairs, never interpolate an arbitrary URL.
-	stores := map[string]string{
-		"dingofs-minio-79-auto": "http://172.30.14.126:9198",
-		"dingofs-main-auto":     "http://s3.aurora.zetyun.cn:18082",
-	}
-	if e.Minio.S3.Bucket != "dingofs" || e.Minio.S3.Endpoint == "" || stores[e.Filesystem] != e.Minio.S3.Endpoint {
+	if e.Minio.S3.Bucket != "dingofs" || e.Minio.S3.Endpoint != minio79 || e.Filesystem != "dingofs-minio-bj-79-auto" {
 		return e, fmt.Errorf("unexpected env79 filesystem, S3 endpoint or bucket")
 	}
 	c := e.Chaos
@@ -193,7 +189,7 @@ func (e environment) identityInventory(root string, network, storage bool, caseI
 		proxy["endpoint_url"] = minioProfiles["s3_fault"].Endpoint
 		proxy["admin_url"] = proxyControl
 		endpoint["destination_port"] = 18084
-		dns["hostname"] = "minio126.dingofs.test"
+		dns["hostname"] = "minio-bj.dingofs.test"
 	}
 	raw, err = yaml.Marshal(inventory)
 	if err != nil {

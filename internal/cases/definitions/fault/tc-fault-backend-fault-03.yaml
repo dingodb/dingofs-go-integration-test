@@ -2,7 +2,7 @@
 version: 2
 id: TC-FAULT-BACKEND-FAULT-03
 name: S3 endpoint 名称解析失败后的恢复一致性
-description: 独立 S3 专项文件系统使用真实 endpoint http://s3.aurora.zetyun.cn:18082。 client2 的独立 dingo-client 进程加载测试专用 getaddrinfo shim；故障状态仅使该进程 解析 s3.aurora.zetyun.cn 时返回 EAI_AGAIN，
+description: 独立 S3 专项文件系统使用真实 endpoint http://minio-bj.dingofs.test:9198。 client2 的独立 dingo-client 进程加载测试专用 getaddrinfo shim；故障状态仅使该进程 解析 minio-bj.dingofs.test 时返回 EAI_AGAIN，
   不修改宿主机 /etc/hosts、/etc/resolv.conf、iptables 或其他客户端。恢复后以全新 client2 验证基准数据完整、失败原子发布不可见且跨客户端读写恢复。
 category: fault
 run_level: nightly

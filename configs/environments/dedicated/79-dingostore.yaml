@@ -4,10 +4,10 @@ contract: dingostore_external_chaos_v1
 cluster: rocky-main
 ssh_user: rocky
 # 现有测试卷使用 MDS 保存的 MinIO 凭据，以下信息仅用于核对目标。
-filesystem: dingofs-minio-79-auto
+filesystem: dingofs-minio-bj-79-auto
 minio:
   s3:
-    s3_endpoint: 'http://172.30.14.126:9198'
+    s3_endpoint: 'http://10.220.32.18:9198'
     s3_bucketname: 'dingofs'
 dingo: /usr/bin/dingo
 client_binary: /home/rocky/.dingo/components/dingo-client/main/dingo-client

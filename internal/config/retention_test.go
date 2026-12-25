@@ -14,7 +14,7 @@ func TestRetentionInventoryAndWorker(t *testing.T) {
 		if ep.Host != "dingofs@10.220.32.40" || q.Apply || q.Policy.SuccessDays != 3 || q.Policy.FailureDays != 7 {
 			t.Fatal("wrong selection")
 		}
-		if _, ok := q.Roots["/home/dingofs/mount_dingofs"]; ok {
+		if _, ok := q.Roots["/home/dingofs/dingofs-minio-bj"]; ok {
 			t.Fatal("borrowed mount selected")
 		}
 	}

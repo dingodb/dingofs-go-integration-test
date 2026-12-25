@@ -8,6 +8,7 @@ environment:
     node98: {node: 2}
     node36: {node: 3}
   integration:
+    storage: minio_bj
     dingo_query_host: node79
     dingo_binary: /usr/bin/dingo
     client:

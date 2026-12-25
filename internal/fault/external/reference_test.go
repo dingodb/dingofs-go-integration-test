@@ -302,7 +302,7 @@ func TestFaultStorageProfiles(t *testing.T) {
 			continue
 		}
 		allowed++
-		if profile.ID == 0 || profile.Name == e.Filesystem || !strings.HasPrefix(profile.Name, "dingofs-minio-79-") {
+		if profile.ID == 0 || profile.Name == e.Filesystem || !strings.HasPrefix(profile.Name, "dingofs-minio-bj-79-") {
 			t.Fatal(item.ID)
 		}
 		if (item.s3Integrity() || item.Reference.FilesystemProfile == "s3_fault") && (profile.Endpoint != "http://10.225.10.248:18084" || profile.Bucket != "dingofs") {
@@ -312,7 +312,7 @@ func TestFaultStorageProfiles(t *testing.T) {
 	if allowed != 32 {
 		t.Fatal(allowed)
 	}
-	e.Minio.S3.Endpoint = "http://s3.aurora.zetyun.cn:18082"
+	e.Minio.S3.Endpoint = "http://other.invalid:9198"
 	if len(e.profiles()) != 0 {
 		t.Fatal("MinIO override on domain configuration")
 	}

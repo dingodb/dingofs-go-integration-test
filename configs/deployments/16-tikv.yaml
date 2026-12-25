@@ -12,6 +12,6 @@ managed_cluster: mds-tikv
 topology: /root/.dingoadm/bin/mds-tikv_topology-fs.yaml
 container_engine: docker
 mds_addr: 10.220.32.16:6910,10.220.32.16:6911,10.220.32.16:6912,10.220.32.17:6910,10.220.32.17:6911,10.220.32.17:6912,10.220.32.18:6910,10.220.32.18:6911,10.220.32.18:6912
-filesystem: dingofs-devtest16-minio
+filesystem: dingofs-devtest16-minio-bj
 supported_components: [dingofs]
 inventory: {topology: true}

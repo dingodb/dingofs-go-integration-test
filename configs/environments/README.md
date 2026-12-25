@@ -12,8 +12,8 @@
 
 | 集群清单 | 公共资源 | 入口 |
 | --- | --- | --- |
-| [40-dingofs](40-dingofs.yaml) | node40、41 可复用常驻挂载，node40、41、42 可启动客户端。node40 可运行节点任务。共享组和三个测试专用池 | [日常](../runs/regular.yaml) · [全量](../runs/full.yaml) · [发布](../runs/release.yaml) |
-| [16-tikv](16-tikv.yaml) | node16、17 共用 MinIO 测试卷 `dingofs-devtest16-minio`。两台都能启动客户端，node16 提供两个专用缓存池 | [已有挂载](../suites/filesystem/existing-mounts.yaml) · [动态客户端](../runs/client/integration.yaml) · [串行回归](../runs/client/integration.yaml) |
+| [40-dingofs](40-dingofs.yaml) | node40、41 共用北京 MinIO 测试卷 `dingofs-devtest40-minio-bj`，node40、41、42 可启动客户端。node40 可运行节点任务。共享组和三个测试专用池 | [日常](../runs/regular.yaml) · [全量](../runs/full.yaml) · [发布](../runs/release.yaml) |
+| [16-tikv](16-tikv.yaml) | node16、17 共用 MinIO 测试卷 `dingofs-devtest16-minio-bj`。两台都能启动客户端，node16 提供两个专用缓存池 | [已有挂载](../suites/filesystem/existing-mounts.yaml) · [动态客户端](../runs/client/integration.yaml) · [串行回归](../runs/client/integration.yaml) |
 
 ### 部署清单与测试环境
 
@@ -51,7 +51,7 @@
 
 开发工作根、端口为独立预算。16 使用 52000–52050 和缓存端口 52051，40 使用 13000–13050 和缓存端口 13051。首次上线前核实目录权限、端口和目标 MDS 的网络连通性。已有集群独占规则继续生效。
 
-16-tikv 和 40-dingofs 都通过 `environment.integration.storage: minio` 选择同目录 [storage.yaml](storage.yaml) 中的 `minio`。新增 S3 存储时，在该文件中增加一个顶层名称及其 `s3` 配置，再在目标环境选择该名称。复制环境到其他目录时请同时复制 `storage.yaml`。此文件在运行时读取，修改后无需重新编译。密钥继续保存在凭据文件中。
+所有公共环境通过 `environment.integration.storage: minio_bj` 选择同目录 [storage.yaml](storage.yaml) 中的 `minio_bj`。新增 S3 存储时，在该文件中增加一个顶层名称及其 `s3` 配置，再在目标环境选择该名称。复制环境到其他目录时请同时复制 `storage.yaml`。此文件在运行时读取，修改后无需重新编译。密钥继续保存在凭据文件中。
 
 开发客户端的等待时间由执行环境的 `dev.client.lifecycle` 控制。可独立设置 `health_timeout`、`unmount_timeout`、`stop_timeout`，默认依次为 15 秒、2 秒、10 秒。单项范围为 1 秒至 10 分钟，环境的 `cleanup_timeout` 须覆盖卸载和退出时间之和。以 40 为例，node40 上的开发二进制访问 16 的 MDS，使用 40 清单中的 60 秒、10 秒、30 秒。切换 MDS 不会继承其他环境的客户端参数。集成客户端继续使用 `integration.client.lifecycle`。
 
@@ -66,7 +66,9 @@
 ./devtest environments inspect 40-dingofs --format json
 ```
 
-在每个 `attached.clients` 角色上登记客户端实际监听的 `cache_metrics_port`。16、17 使用 10862，40、41 使用 10800。控制端需要能访问该主机端口。在线检查核对挂载身份后，通过 `/ClientStatService` 核对挂载点和文件系统名，再从 `/flags` 读取生效的 `cache_group` 和 `mds_addrs`。不会修改客户端参数或启停服务。
+两套环境的常驻客户端都使用 `~/.local/share/dingofs-devtest/minio-bj/run.sh` 启动。16、17 使用 `sunjj`，40、41 使用 `dingofs`，挂载目录均为对应用户的 `~/dingofs-minio-bj`。16、17 的旧路径 `~/dingofs-tikv-minio` 与新路径共用同一测试卷。主客户端分别使用 `dingofs-main-16-bj` 和 `dingofs-main-40-bj`，40 的 Python 集成测试使用 `dingofs-minio-bj-40-auto`。
+
+在每个 `attached.clients` 角色上登记客户端实际监听的 `cache_metrics_port`。16、17、40、41 均使用 10863。控制端需要能访问该主机端口。在线检查核对挂载身份后，通过 `/ClientStatService` 核对挂载点和文件系统名，再从 `/flags` 读取生效的 `cache_group` 和 `mds_addrs`。不会修改客户端参数或启停服务。
 
 | 输出 | 判读方式 |
 | --- | --- |
@@ -121,7 +123,7 @@ MinIO 建卷只读取 `s3_ak` 和 `s3_sk`，凭据文件必须由当前用户持
 | 要修改的内容 | YAML 路径及作用 |
 | --- | --- |
 | 集群 | `id`、`integration.mds`、`integration.filesystem`。同一集群共用主控锁和 `cleanup_timeout` 清理预算 |
-| 动态创建文件系统 | `integration.storage: minio` 引用 [storage.yaml](storage.yaml) 的同名条目。仅在 `filesystem.mode: create` 且省略 `filesystem.s3` 时使用。[MinIO 配置](../../docs/filesystem-lifecycle.md#在-v3-环境中使用-minio) |
+| 动态创建文件系统 | `integration.storage: minio_bj` 引用 [storage.yaml](storage.yaml) 的同名条目。仅在 `filesystem.mode: create` 且省略 `filesystem.s3` 时使用。[MinIO 配置](../../docs/filesystem-lifecycle.md#在-v3-环境中使用-minio) |
 | 主机连接 | `hosts.<名称>` 提供 SSH 地址、端口、连接超时和可选凭据引用 |
 | 已有挂载 | `attached.clients.<角色>` 提供主机、路径、实际配置和指标端口。`attached.expected_mount` 统一声明预期来源及根目录 |
 | 动态客户端 | `integration.client` 提供程序、工作根、`port_range` 和启动、卸载、停止超时。`integration.client.hosts` 依次对应 client1、client2 等。缺少所需主机会报错 |

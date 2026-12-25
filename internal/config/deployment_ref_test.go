@@ -31,6 +31,10 @@ func TestDeploymentReferences(t *testing.T) {
 				if doc.Environment.ID != id || doc.deployment == nil || doc.deployment.ClusterID != id || envlock.SiteID(id) != site {
 					t.Fatal("wrong deployment or lease")
 				}
+				info, err := InspectInventory(path)
+				if err != nil || info.MinIO == nil || info.MinIO.Endpoint != "http://10.220.32.18:9198" || info.MinIO.Bucket != "dingofs" {
+					t.Fatalf("%s must use Beijing MinIO: %v", id, err)
+				}
 				if id == "79-rocky" && (doc.Environment.Hosts["node79"].Address != "rocky@10.220.70.79" || doc.Environment.MDS[0] != "10.225.10.248:6900") {
 					t.Fatal("mixed service and SSH networks")
 				}
@@ -49,6 +53,11 @@ func TestDeploymentSourceAndConflicts(t *testing.T) {
 		t.Fatal(err)
 	}
 	const name = "79-rocky.yaml"
+	catalog, err := os.ReadFile(filepath.Join(filepath.Dir(shared40), StorageFilename))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeEnvFile(t, dir, StorageFilename, string(catalog))
 	raw, err := os.ReadFile(filepath.Join(filepath.Dir(shared40), name))
 	if err != nil {
 		t.Fatal(err)

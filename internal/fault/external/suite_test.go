@@ -273,15 +273,15 @@ func TestFaultStorageBinding(t *testing.T) {
 	}
 	file := filepath.Join(t.TempDir(), "environment.yaml")
 	e, err := load(inventoryPath)
-	if err != nil || e.Filesystem != "dingofs-minio-79-auto" || e.Minio.S3.Endpoint != "http://172.30.14.126:9198" || e.Minio.S3.Bucket != "dingofs" {
+	if err != nil || e.Filesystem != "dingofs-minio-bj-79-auto" || e.Minio.S3.Endpoint != "http://10.220.32.18:9198" || e.Minio.S3.Bucket != "dingofs" {
 		t.Fatal("unexpected default MinIO inventory", err)
 	}
 	for _, test := range []struct {
 		fs, endpoint, bucket string
 		ok                   bool
 	}{
-		{"dingofs-main-auto", "http://s3.aurora.zetyun.cn:18082", "dingofs", true},
-		{e.Filesystem, "http://s3.aurora.zetyun.cn:18082", "dingofs", false},
+		{"dingofs-main-auto", e.Minio.S3.Endpoint, "dingofs", false},
+		{e.Filesystem, "http://other.invalid:9198", "dingofs", false},
 		{e.Filesystem, e.Minio.S3.Endpoint, "other", false},
 		{e.Filesystem, "http://example.invalid/; exit", "dingofs", false},
 	} {

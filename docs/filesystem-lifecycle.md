@@ -21,7 +21,7 @@ environment:
 
 新建文件系统可选填 `filesystem.enable_uid_gid_map`。省略时保留 dingo 自身默认值，显式布尔值传给 `--enable-uidgid-map=true|false`，请求值写入本组建卷记录。已有卷拒绝该选项。[跨账号权限验证](scenario-design/metadata-p0.md)需核对读端看到的文件属主。
 
-[16-TiKV](../configs/environments/16-tikv.yaml) 和 [40-dingofs-DingoStore](../configs/environments/40-dingofs.yaml) 通过 `environment.integration.storage: minio` 共用 [storage.yaml](../configs/environments/storage.yaml) 的 `minio.s3`。16 默认借用 `dingofs-devtest16-minio`，40 默认借用 `dingofs-main-auto`。修改 `minio.s3` 只影响后续建卷，已有文件系统的存储地址由 MDS 中的卷信息决定。v4 环境动态建卷时，保留 `integration.storage`，将 `integration.filesystem` 改为 `{mode: create, name_prefix: go-auto-minio}`。私有副本需要同目录的 `storage.yaml`，也可改用原有的 `integration.minio` 内联配置，两者互斥。以下为兼容的 v3 内联示例。
+[16-TiKV](../configs/environments/16-tikv.yaml) 和 [40-dingofs-DingoStore](../configs/environments/40-dingofs.yaml) 通过 `environment.integration.storage: minio_bj` 共用 [storage.yaml](../configs/environments/storage.yaml) 的 `minio_bj.s3`。16 默认借用 `dingofs-devtest16-minio-bj`，40 默认借用 `dingofs-devtest40-minio-bj`。修改 `minio_bj.s3` 只影响后续建卷，已有文件系统的存储地址由 MDS 中的卷信息决定。v4 环境动态建卷时，保留 `integration.storage`，将 `integration.filesystem` 改为 `{mode: create, name_prefix: go-auto-minio}`。私有副本需要同目录的 `storage.yaml`，也可改用原有的 `integration.minio` 内联配置，两者互斥。以下为兼容的 v3 内联示例。
 
 ```yaml
 environment:
@@ -30,7 +30,7 @@ environment:
     name_prefix: go-auto-minio
   minio:
     s3:
-      s3_endpoint: 'http://172.30.14.126:9198'
+      s3_endpoint: 'http://10.220.32.18:9198'
       s3_bucketname: 'dingofs'
       credentials_file: minio.yaml
 ```

@@ -14,10 +14,10 @@ import (
 const (
 	shared40      = "../../configs/environments/40-dingofs.yaml"
 	shared16      = "../../configs/environments/16-tikv.yaml"
-	minio16FS     = "dingofs-devtest16-minio"
-	minio16Mount  = "/home/sunjj/dingofs-tikv-minio"
-	minio16Config = "/home/sunjj/.local/share/dingofs-devtest/minio16/client.conf"
-	minio16Port   = 10862
+	minio16FS     = "dingofs-devtest16-minio-bj"
+	minio16Mount  = "/home/sunjj/dingofs-minio-bj"
+	minio16Config = "/home/sunjj/.local/share/dingofs-devtest/minio-bj/client.conf"
+	minio16Port   = 10863
 )
 
 func TestOneSharedInventoryPerCluster(t *testing.T) {

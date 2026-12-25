@@ -529,8 +529,15 @@ def cleanup():
         stop("negative")
     if (root / "client").exists() and mounted():
         check_mount()
-        if base.exists():
+        # Another client may already have removed this shared run root. Ignore
+        # ENOENT only for that root, never for children or the mount itself.
+        try:
             shutil.rmtree(base)
+        except FileNotFoundError as exc:
+            if exc.filename not in (base, str(base)):
+                raise
+            check_mount()
+            require(not base.exists(), "run directory reappeared")
     stop("client")
     isolated_cleanup()
     drop_disk()
