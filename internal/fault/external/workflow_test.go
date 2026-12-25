@@ -142,6 +142,14 @@ with TemporaryDirectory() as tmp:
         fn("dfs_exclusive_create_mkdir_atomicity",args,base,p)
     with ThreadPoolExecutor(2) as pool:
         list(pool.map(actor,args["cohort"]))
+    (root/"draining").touch()
+    args["token"] = "stopped"
+    try:
+        actor("fs1")
+    except RuntimeError as e:
+        assert "barrier cancelled" in str(e)
+    else:
+        raise AssertionError("waiting for a failed peer")
 `)
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(b))

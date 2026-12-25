@@ -302,8 +302,12 @@ def multi(op, a, folder, path):
 
     def barrier(tag):
         (control / (tag + role)).touch()
-        wait(lambda: all((control / (tag + r)).exists() for r in cohort),
-             max(1, deadline-time.monotonic()))
+        def arrived():
+            # A peer may already have failed. Only interrupt waiting, never
+            # interrupt a mutation or discard the evidence hold.
+            require(not (root / "draining").exists(), "peer barrier cancelled by cleanup")
+            return all((control / (tag + r)).exists() for r in cohort)
+        wait(arrived, max(1, deadline-time.monotonic()))
 
     def sync(tag, produce, check):
         if leader:
