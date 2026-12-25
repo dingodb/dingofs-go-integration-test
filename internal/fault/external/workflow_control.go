@@ -27,15 +27,16 @@ type activeAction struct {
 	stop  func()
 }
 type flow struct {
-	reader    *continuousReader
-	j         *journal
-	c         *client
-	cancel    context.CancelCauseFunc
-	active    map[string]*activeAction
-	checks    map[string]string
-	fixtures  map[string]attributes
-	opened    map[string]bool
-	restoring bool
+	reader     *continuousReader
+	j          *journal
+	c          *client
+	cancel     context.CancelCauseFunc
+	active     map[string]*activeAction
+	checks     map[string]string
+	writeSizes map[string]int64
+	fixtures   map[string]attributes
+	opened     map[string]bool
+	restoring  bool
 
 	remote func(context.Context, string, string, attributes, attributes) (attributes, error)
 }

@@ -105,6 +105,18 @@ func TestWorkflowEvidence(t *testing.T) {
 	if f.io(ctx, "fs2", "dd_read_with_verify", a, nil) == nil {
 		t.Fatal("accepted corruption")
 	}
+	response["size"] = float64(7)
+	if err := f.io(ctx, "fs2", "s3_io_verify_error_or_valid_data", a, nil); err == nil || holdReason(err) == "" {
+		t.Fatal("missing S3 integrity hold")
+	}
+	got := f.j.Reads[len(f.j.Reads)-1]
+	if got.ExpectedSize != 8 || got.Size != 7 || got.ExpectedSHA256 == got.SHA256 {
+		t.Fatal(got)
+	}
+	response = attributes{}
+	if f.io(ctx, "fs2", "s3_io_verify_error_or_valid_data", a, nil) == nil {
+		t.Fatal("accepted missing S3 evidence")
+	}
 	f.j.Actions = []faultAction{{Status: "running"}}
 	f.remote = func(context.Context, string, string, attributes, attributes) (attributes, error) {
 		t.Fatal("cleaned unresolved resources")

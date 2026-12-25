@@ -338,13 +338,34 @@ func (f *flow) io(ctx context.Context, r, op string, a, v attributes) error {
 			return fmt.Errorf("incomplete weight evidence")
 		}
 	}
+	if op == "s3_io_verify_error_or_valid_data" {
+		if res.number("errno", 0) > 0 {
+			return nil
+		}
+		size := int64(res.number("size", -1))
+		digest := res.str("sha256")
+		if len(digest) != 64 || size < 0 || f.writeSizes[key] <= 0 || len(f.checks[key]) != 64 {
+			return fmt.Errorf("missing verified S3 read evidence")
+		}
+		f.j.Reads = append(f.j.Reads, readCheck{key, f.checks[key], digest, f.writeSizes[key], size})
+		if digest != f.checks[key] || size != f.writeSizes[key] {
+			probe, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			return errors.Join(fmt.Errorf("silent corruption: GET returned %d/%d bytes with mismatched digest", size, f.writeSizes[key]), f.status(probe, a.str("chaos_alias"), a.number("min_hits", 1)))
+		}
+		return nil
+	}
 	if sha := res.str("sha256"); sha != "" {
-		if op == "dd_read_with_verify" || op == "fault_corrupt_local_cache_read" || op == "s3_io_verify_error_or_valid_data" {
+		if op == "dd_read_with_verify" || op == "fault_corrupt_local_cache_read" {
 			f.j.Reads = append(f.j.Reads, readCheck{key, f.checks[key], sha, int64(res.number("size", 0)), int64(res.number("size", 0))})
 			if sha != f.checks[key] {
 				return fmt.Errorf("checksum mismatch %s", key)
 			}
 		} else {
+			if f.writeSizes == nil {
+				f.writeSizes = map[string]int64{}
+			}
+			f.writeSizes[key] = int64(res.number("size", 0))
 			f.checks[key] = sha
 		}
 	}

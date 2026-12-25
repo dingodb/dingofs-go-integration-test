@@ -137,8 +137,9 @@ def expected_failure(path, a, v, allow_valid=False):
         if a["operation"] == "read":
             data = path.read_bytes()
             if allow_valid:
-                require(hashlib.sha256(data).hexdigest() == a["expected"], "silent corruption")
-                result = dict(sha256=a["expected"], size=len(data))
+                # The controller records the returned digest and samples the
+                # proxy before recovery, including on a mismatching GET.
+                result = dict(sha256=hashlib.sha256(data).hexdigest(), size=len(data))
             else:
                 require(a.get("allow_empty_file") and not data, "unexpected visible data")
         else:

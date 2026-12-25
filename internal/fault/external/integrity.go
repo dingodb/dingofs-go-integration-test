@@ -173,7 +173,14 @@ func (j *journal) s3Scenario(s *fault.Scenario, c *client, w *workload) {
 		}
 		start := time.Now()
 		err := w.verify(ctx, "probe", "probe", size)
-		if time.Since(start) > 45*time.Second {
+		elapsed := time.Since(start)
+		if err != nil && !errors.Is(err, syscall.EIO) {
+			// Failed workloads skip Active. Capture hit counts while the rule still exists.
+			probe, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			return errors.Join(err, j.confirmProxy(probe, c))
+		}
+		if elapsed > 45*time.Second {
 			return fmt.Errorf("GET exceeded 45s")
 		}
 		switch scene {
