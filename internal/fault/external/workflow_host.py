@@ -567,7 +567,7 @@ def worker_fds():
 
 def metadata_errors(tail):
     # Only report the operation and status, never a name or an RPC payload.
-    matches = re.findall(r"\b(lookup|getattr|readdir|rename|unlink) \([^\n)]{1,512}\): ([A-Za-z_][A-Za-z_0-9]{0,30})\b", tail)
+    matches = re.findall(r"\b(lookup|getattr|readdir|rename|unlink) \([^\n)]{1,512}\): ([A-Za-z_][A-Za-z_0-9]{0,30}\b(?: \(errno:\d+\))?)", tail)
     return [op + " " + status for op, status in matches if status != "OK"][-20:]
 
 

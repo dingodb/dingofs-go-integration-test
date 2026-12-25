@@ -555,7 +555,10 @@ def multi(op, a, folder, path):
             if unlink:
                 if i >= a["iterations"]:
                     write(src, b"victim", "xb")
-                src.unlink()
+                try:
+                    src.unlink()
+                except OSError as exc:
+                    raise RuntimeError(f"iteration {i} during unlink: errno={exc.errno}") from exc
             else:
                 dest = src.with_suffix(".renamed")
                 phase = "exclusive create / write / fsync"
@@ -567,7 +570,14 @@ def multi(op, a, folder, path):
                     same(dest, b"new")
                 except OSError as exc:
                     raise RuntimeError(f"iteration {i} during {phase}: {exc}") from exc
-            require(not src.exists(), "unexpected source")
+            try:
+                src.stat()
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                raise RuntimeError(f"iteration {i} during source stat: errno={exc.errno}") from exc
+            else:
+                raise RuntimeError(f"unexpected source at iteration {i}")
             time.sleep(.01)
         i = 0
         if unlink:
@@ -591,6 +601,15 @@ def multi(op, a, folder, path):
             while unfinished():
                 publish(path, b"v2")
             publish(path, b"v2")
+        elif a.get("local_restart_gate"):
+            seen = False
+            while unfinished():
+                try:
+                    same(path, b"v2")
+                    seen = True
+                except FileNotFoundError:
+                    require(not seen, "published file disappeared")
+                time.sleep(.05)
         barrier("published")
         same(path, b"v2")
     elif op in ("dfs_rename_atomicity", "dfs_rename_namespace_atomicity",

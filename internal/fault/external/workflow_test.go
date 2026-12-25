@@ -159,12 +159,14 @@ from unittest.mock import patch
 with TemporaryDirectory() as tmp:
     req = dict(run="test")
     assert metadata_errors("lookup (12/private): IOError: payload\ngetattr (12): OK") == ["lookup IOError"]
+    assert metadata_errors("lookup (123/secret): Internal (errno:10029)") == ["lookup Internal (errno:10029)"]
     work = Path(tmp)
     args = dict(cohort=["fs1","fs2"], leader="fs1", local_restart_gate=True,
                 barrier="1234", token="token", timeout=8, iterations=2,
                 payload_size="4K", reader_seconds=0, file_count=4)
     for op in ("fault_mds_restart_during_rename_overwrite_atomicity",
-               "fault_mds_restart_during_large_dir_readdir_stat"):
+               "fault_mds_restart_during_large_dir_readdir_stat",
+               "fault_mds_restart_during_negative_dentry_rename_publish"):
         directory = work / op
         directory.mkdir()
         def run_worker(name):

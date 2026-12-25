@@ -147,11 +147,11 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	args["barrier"] = token
 	args["leader"] = role
 	gateActors := []string{role}
-	switch op {
-	case "dur_mds_single_file_history":
+	switch {
+	case op == "dur_mds_single_file_history":
 		gateActors = append(roles(args), args.str("verifier_client"))
-	case "fault_mds_restart_during_rename_overwrite_atomicity", "fault_mds_restart_during_large_dir_readdir_stat":
-		// Both clients have independent, owner-scoped gates outside FUSE.
+	case strings.HasPrefix(op, "fault_mds_restart_during_"):
+		// Each participant has an independent, owner-scoped gate outside FUSE.
 		gateActors = actors(args)
 		args["local_restart_gate"] = true
 	}
