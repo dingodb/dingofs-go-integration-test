@@ -763,7 +763,7 @@ def dispatch(op, a, v):
                     and all(str(i) in states and states[str(i)] != "UP"
                             for i in a.get("down_indexes", [])))
         wait(disk_ok, a.get("timeout", 120))
-        if req["id"] == "TC-FAULT-CLIENT-CACHE-002":
+        if not a.get("down_indexes") and req["id"] in ("TC-FAULT-CLIENT-CACHE-002", "TC-FAULT-CLIENT-CACHE-003"):
             # Stage returns before the background PUT. Do not destroy the only
             # copy of pending data when staging disks are replaced on remount.
             def drained():

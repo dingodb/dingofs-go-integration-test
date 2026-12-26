@@ -121,3 +121,14 @@ func TestPartitionWindowIndependentOfCreate(t *testing.T) {
 		t.Fatal("extended unrelated outage")
 	}
 }
+
+func TestStagePathLossBoundaries(t *testing.T) {
+	for _, phase := range []string{"before_fsync", "after_fsync", "during_write"} {
+		if stagePathLoss(attributes{"target_kind": "local", "phase": phase}) != (phase != "during_write") {
+			t.Fatal("wrong recovery boundary", phase)
+		}
+		if stagePathLoss(attributes{"target_kind": "remote", "phase": phase}) {
+			t.Fatal("remote uses a different disk")
+		}
+	}
+}

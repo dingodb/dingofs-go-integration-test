@@ -242,6 +242,14 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 		if err == nil {
 			err = f.status(ctx, "path", 0)
 		}
+		if err == nil && stagePathLoss(a) {
+			// Observe the hidden disk while the writer is still at its fsync
+			// boundary. A fast release can otherwise pass without a DOWN sample.
+			_, err = f.rpc(ctx, role, "verify_local_disk_cache_status", attributes{
+				"expected_count": 2, "down_indexes": []int{a.number("cache_index", 0)},
+				"timeout": a.number("fault_down_timeout", 15),
+			}, nil)
+		}
 	default:
 		err = f.restart(ctx, restart, links[0])
 	}
@@ -267,7 +275,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 			if sha := reply.str("sha256"); sha != "" {
 				f.checks[a.str("checksum_key")] = sha
 			}
-			if op == "fault_path_loss_during_write" && (a.str("target_kind") == "remote" || a.str("phase") == "before_fsync") {
+			if op == "fault_path_loss_during_write" && (a.str("target_kind") == "remote" || stagePathLoss(a)) {
 				return f.recover(ctx, "path")
 			}
 			return nil
@@ -284,4 +292,9 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 			}
 		}
 	}
+}
+
+func stagePathLoss(a attributes) bool {
+	phase := a.str("phase")
+	return a.str("target_kind") == "local" && (phase == "before_fsync" || phase == "after_fsync")
 }
