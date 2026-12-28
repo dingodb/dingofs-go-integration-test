@@ -35,7 +35,7 @@ def clean(row=None):
     ok=(s['Environment']=='env_79_dingofs' and not s['Pending'] and not s.get('SharedPending') and not s['Unresolved'])
     (E/'status.json').write_text(json.dumps(dict(clean=ok,records=s['Records'],time=now().isoformat())))
     if row is not None and not ok:
-        row.update(result='FAIL',health='DIRTY',note=(row.get('note') or '')+'; pending cleanup or unresolved fault')
+        row.update(result='FAIL',health='DIRTY',released=False,recovery='UNCONFIRMED',note=(row.get('note') or '')+'; pending cleanup or unresolved fault')
         save()
     require(ok,'Unresolved fault or pending cleanup, stop for verification')
 def save():
@@ -149,6 +149,8 @@ def execute(key):
     ok=bool(ok and not hold)
     failed=','.join(c['Key'] for c in checks if not c['Passed'])
     recovery='RELEASED' if released else 'UNCONFIRMED'
+    if released and (j.get('RaceRecovery') or {}).get('Verified'):
+        recovery='RACE_VERIFIED'
     if reviewed:
         recovery='READ_VERIFIED'
     elif released and (j.get('ProbeIdentity') or {}).get('absent'):

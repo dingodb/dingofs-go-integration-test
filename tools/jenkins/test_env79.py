@@ -110,12 +110,14 @@ class CampaignTest(unittest.TestCase):
 
     def test_dirty_stop_preserves_failure(self):
         self.dirty = True
-        self.journal["WorkflowReleased"] = False
+        self.journal["WorkflowReleased"] = True
         with self.assertRaises(SystemExit):
             job.execute("case")
         self.assertEqual(self.saved()["result"], "FAIL")
         self.assertEqual(self.saved()["health"], "DIRTY")
         self.assertTrue(self.saved()["timeout"])
+        self.assertFalse(self.saved()["released"])
+        self.assertEqual(self.saved()["recovery"],"UNCONFIRMED")
         self.assertEqual(self.probes, 0)
 
     def test_recovered_timeout_stays_failed(self):

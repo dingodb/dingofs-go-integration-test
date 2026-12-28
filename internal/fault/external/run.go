@@ -26,6 +26,7 @@ type event struct {
 }
 
 type journal struct {
+	RaceRecovery                           *raceRecovery       `json:",omitempty"`
 	ProbeIdentity                          map[string][]uint64 `json:",omitempty"`
 	WeightBaseline, WeightGrowth           attributes          `json:",omitempty"`
 	ReaderEvidence                         attributes          `json:",omitempty"`

@@ -95,6 +95,19 @@ func TestIntegrityLocalActors(t *testing.T) {
 	if err := w.writeProbe(t.Context(), 80<<20); err == nil {
 		t.Fatal("ordinary writer accepted oversized probe")
 	}
+	// Leave the target ledger stale as in a failed settlement, then
+	// reconcile both race variants without replaying any mutation.
+	for _, truncate := range []bool{true, false} {
+		ids, err := w.mutateRace(t.Context(), truncate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := &raceRecovery{Inodes: ids, Truncate: truncate}
+		w.record.RaceRecovery = r
+		if err := w.reconcileRace(t.Context()); err != nil || !r.Verified {
+			t.Fatalf("reconcile: %v", err)
+		}
+	}
 	for i := 0; i < 10; i++ {
 		if err := w.race(t.Context(), i%2 == 0); err != nil {
 			t.Fatal(i, err)

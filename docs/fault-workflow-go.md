@@ -56,6 +56,8 @@ Jenkins 05-fault-test 的 env79 分支运行 tools/jenkins/env79.py。失败结�
 - EXTERNAL-CHAOS-002、005、036 和 CONSISTENCY-003 的覆盖写旧读或截断不一致，以及 BACKEND-FAULT-01 的错误 GET，在故障撤销、工作进程排空后，从两个原挂载直接读同一文件，验证 inode、长度和预期 SHA-256，证明持久化后才清理。原错误和 HoldReason 保留。
 - EXTERNAL-CHAOS-015、016 在注入前核对私有目录、基线和 active 不存在。仅当独占创建返回 EEXIST、故障已撤销、两个挂载看到同一新增空文件且目录与基线身份未变时，重新核验后清理该文件，双端复核消失。未重放创建或写入。
 
+INTEGRITY-013 在两个变更操作均成功、仅归属核对返回 EIO 时保存三个源 inode。MDS 滚动重启完成并确认角色健康后，再通过保留的硬链接核对身份，双端检查目标、链接数、长度和内容。核对失败仍保留待恢复标记。只重做归属核对，不重放 rename 或 truncate，原来的 EIO 仍算失败。即使客户端已关闭，只要环境有待回收记录，报告也标为 UNCONFIRMED。
+
 离线验证可运行 `go test -race ./internal/fault/external` 和 `python3 -B tools/jenkins/test_env79.py`。
 
 ## CACHE-FAULT-03 持续读取
