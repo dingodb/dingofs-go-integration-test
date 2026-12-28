@@ -806,3 +806,21 @@ def continuous_reads(path, a):
         state["error"] = str(exc)[:180]
         save("reader-state", state)
         raise
+
+
+def recovered_read(args):
+    import stat
+    path = location(location(base, args["folder"]), args["file"])
+    n = size(args["length"])
+    require(0 < n <= 16 << 20 and path.resolve(strict=True) == path, "invalid recovery target")
+    expected = args.get("digest") or hashlib.sha256(payload("changed", n)).hexdigest()
+    before = path.lstat()
+    require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1 and before.st_size == n,
+            "unexpected recovery metadata")
+    data = subprocess.run(["dd", "if=" + str(path), "iflag=direct", "bs=1M", "status=none"],
+                          capture_output=True, check=True, timeout=35).stdout
+    after = path.lstat()
+    digest = hashlib.sha256(data).hexdigest()
+    require(before.st_ino == after.st_ino and after.st_size == len(data) == n and digest == expected,
+            "post-recovery data mismatch")
+    return dict(inode=str(after.st_ino), bytes=n, sha256=digest, expected=expected)
