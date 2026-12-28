@@ -97,6 +97,14 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 			}
 		}
 	}
+	if err := checkConsistencyConditions(ctx, options, testCase, g, byRole); err != nil {
+		if ctx.Err() != nil {
+			outcome.Result = blocked(ctx.Err().Error())
+		} else {
+			outcome.Result = conditionResult(options, g, testCase.ID, err)
+		}
+		return outcome
+	}
 	beforeMetrics := collectCaseDiskMetrics(ctx, cfg, g, session.Resources(), testCase.ID, instanceID, "before")
 	ctx = observation.WithCollector(ctx, func(sampleCtx context.Context, phase, role string) {
 		resources := session.Resources()
@@ -147,7 +155,11 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 			} else {
 				policy, err := resolveReaderPolicy(ctx, options, testCase, g, readerClient, reader)
 				if err != nil {
-					outcome.Result = blocked(err.Error())
+					if ctx.Err() != nil {
+						outcome.Result = blocked(ctx.Err().Error())
+					} else {
+						outcome.Result = conditionResult(options, g, testCase.ID, err)
+					}
 					return outcome
 				}
 				result, eventFiles, cleanupErr = runDualCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, testCase.PublicationWindow(), testCase.Execution.Contract(), policy, g.Lifecycle.WithDefaults().CleanupTimeout, options.FsyncExecution)

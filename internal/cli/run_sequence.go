@@ -172,7 +172,7 @@ func (s sequenceStep) verify(plan runner.PlanReport) error {
 		expected[id] = true
 	}
 	for _, item := range plan.Items {
-		if item.Applicability == "SKIP" {
+		if item.Applicability == "SKIP" && !item.ConditionGap {
 			continue
 		}
 		if s.scenario != "" && s.scenario != item.ScenarioID {
@@ -311,6 +311,7 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 			if x != nil {
 				x.Phase = "挂载预检"
 			}
+			ready, skipped := 0, 0
 			// Probe only after all offline checks. Run rechecks the real
 			// mount identities under the environment lock before writing.
 			for i, step := range selections {
@@ -328,11 +329,35 @@ func executeSequence(ctx context.Context, command string, options runner.Options
 					}
 					return 2
 				}
-				if command == "preflight" {
-					fmt.Fprintf(stdout, "预检通过 %d/%d · %s · %d 个场景\n", i+1, len(selections), step.profile, len(p.Items))
+				selected, gaps := 0, 0
+				for _, item := range p.Items {
+					if item.ConditionGap {
+						gaps++
+						fmt.Fprintf(stderr, "SKIP %s · %s · %s\n", item.CaseID, step.profile, strings.Join(item.Missing, ", "))
+					}
+					if item.Applicability == "READY" {
+						selected++
+					}
+				}
+				ready += selected
+				skipped += gaps
+				if command == "preflight" && gaps > 0 {
+					fmt.Fprintf(stdout, "预检 %d/%d · %s · 可执行 %d 项，跳过 %d 项\n", i+1, len(selections), step.profile, selected, gaps)
+				} else if command == "preflight" {
+					fmt.Fprintf(stdout, "预检通过 %d/%d · %s · %d 个场景\n", i+1, len(selections), step.profile, selected)
 				}
 			}
+			if skipped > 0 && ready == 0 {
+				err := fmt.Errorf("所有候选场景均缺少执行条件")
+				x.problem(err)
+				fmt.Fprintln(stderr, "devtest BLOCKED [preflight]", err)
+				return 2
+			}
 			if command == "preflight" {
+				if skipped > 0 {
+					fmt.Fprintf(stdout, "preflight=PARTIAL ready=%d skipped=%d\n", ready, skipped)
+					return 0
+				}
 				fmt.Fprintln(stdout, "preflight=PASS")
 				return 0
 			}

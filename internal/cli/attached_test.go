@@ -168,3 +168,41 @@ func TestUnifiedAttachedPrivateInventory(t *testing.T) {
 	}
 
 }
+
+func TestAttachedDirectCTOPlan(t *testing.T) {
+	attachedWorkspace(t)
+	const args = "devtest plan --target 16-tikv --attached --case data.close_to_open_overwrite_visibility"
+	var scenario string
+	for _, direct := range []bool{false, true} {
+		argv := strings.Fields(args)
+		if direct {
+			argv = append(argv, "--cto-require-direct")
+		}
+		var out, log bytes.Buffer
+		if code := Main(t.Context(), argv, &out, &log); code != 0 {
+			t.Fatal(code, log.String())
+		}
+		var data struct {
+			Batches []struct {
+				Plan runner.PlanReport `json:"plan"`
+			} `json:"batches"`
+		}
+		if err := json.Unmarshal(out.Bytes(), &data); err != nil || len(data.Batches) != 1 {
+			t.Fatal(err)
+		}
+		p := data.Batches[0].Plan
+		if p.RequireDirectCTO != direct || len(p.Items) != 1 || p.Items[0].ScenarioID == scenario {
+			t.Fatal("attached CTO plan lost baseline identity")
+		}
+		scenario = p.Items[0].ScenarioID
+	}
+	for _, bad := range []string{
+		"devtest plan --target 16-tikv --attached --case data.fsync_visibility --cto-require-direct",
+		"devtest plan --target 16-tikv --case data.close_to_open_visibility --profile dual.cto.cached --cto-require-direct",
+		args + " --cto-require-direct --cto-require-direct",
+	} {
+		if code := Main(t.Context(), strings.Fields(bad), io.Discard, io.Discard); code != 2 {
+			t.Fatal(code, bad)
+		}
+	}
+}

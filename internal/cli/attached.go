@@ -110,6 +110,15 @@ func attachedCommand(ctx context.Context, command string, d devOptions, b busine
 	if err != nil {
 		return blocked(err)
 	}
+	o.AllowConditionSkip = !b.requireAll && !smoke && len(b.caseIDs) == 0 && ctx.Value(retryKey{}) == nil
+	if previous, _ := ctx.Value(retryKey{}).(*retryRecipe); previous != nil && previous.RequireDirectCTO {
+		for _, id := range b.caseIDs {
+			if c, ok := cases.Lookup(id); ok && c.Definition.Publication != nil {
+				o.RequireDirectCTO = true
+				break
+			}
+		}
+	}
 	var gaps []scopeGap
 	if d.runScope != nil {
 		fast := "quick"

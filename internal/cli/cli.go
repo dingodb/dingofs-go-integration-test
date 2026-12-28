@@ -221,6 +221,9 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		return nil
 	})
 	f.StringVar(&o.FailedFrom, "failed-from", "", "select failed or incomplete tasks from an original report with identical configuration and seed")
+	if devtest {
+		f.BoolVar(&o.RequireDirectCTO, "cto-require-direct", false, "verify all eight direct CTO flags on both attached mounts")
+	}
 	f.StringVar(&o.CTOMode, "cto-mode", "strict_cto", "CTO checks: strict_cto or auto (delay cached cross-client updates)")
 	f.BoolVar(&o.CTOExpiryControl, "cto-expiry-control", false, "compare failed cross-client CTO reads at cache expiry on the original and a separately warmed file")
 	f.StringVar(&o.FsyncExecution, "fsync-execution", "operations", "execution mode for data.fsync_visibility: operations or stages")
@@ -261,7 +264,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 	f.StringVar(&o.ConfigPath, "config", "", "explicit YAML config")
 	f.StringVar(&o.SuiteName, "suite", "", "select a suite (optional for a single suite), or smoke with --mount")
 	f.BoolVar(&o.Describe, "describe", false, "include case descriptions, parameters and expanded steps in plan output")
-	for _, name := range []string{"run", "profile", "all-profiles", "dev", "integration", "managed", "attached", "require-all", "work-root", "client-binary", "cache-binary", "smoke", "run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "target", "config", "suite", "describe", "dry-run", "summary", "environment", "server-inventory", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution", "cto-expiry-control", "cto-mode"} {
+	for _, name := range []string{"run", "profile", "all-profiles", "dev", "integration", "managed", "attached", "require-all", "work-root", "client-binary", "cache-binary", "smoke", "run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "target", "config", "suite", "describe", "dry-run", "summary", "environment", "server-inventory", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution", "cto-expiry-control", "cto-mode", "cto-require-direct"} {
 		count := 0
 		for _, arg := range args[1:] {
 			if arg == "--"+name || strings.HasPrefix(arg, "--"+name+"=") || arg == "-"+name || strings.HasPrefix(arg, "-"+name+"=") {
@@ -296,6 +299,10 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		} else {
 			o.RunName = "attached-" + scope.name
 		}
+	}
+	if o.RequireDirectCTO && (!mounts.attached || dev || integration || shortRun != "" || profile != "" || o.SuiteName != "" || business.allProfiles) {
+		fmt.Fprintln(stderr, "--cto-require-direct requires --attached with a case or module")
+		return 2
 	}
 	if devtest && (dev || mounts.attached) && (profile != "" || business.allProfiles && len(business.features) == 0) {
 		fmt.Fprintln(stderr, "单用例 --profile 或 --all-profiles 使用 Suite 定义的执行方式，不能叠加 --dev 或 --attached。请用 ./devtest cases profiles ID --target NAME 核对主机和缓存。")
@@ -483,7 +490,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 			if mounts.runScope != nil && x.Name == "run" {
 				return
 			}
-			if attached && oneOf(x.Name, "attached", "mount", "target", "worker", "suite", "environment") {
+			if attached && oneOf(x.Name, "cto-require-direct", "attached", "mount", "target", "worker", "suite", "environment") {
 				if (x.Name == "suite" || !devtest && oneOf(x.Name, "target", "environment")) && strings.TrimSpace(x.Value.String()) == "" {
 					conflict = x.Name
 				}

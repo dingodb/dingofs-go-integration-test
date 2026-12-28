@@ -27,6 +27,9 @@ func planSummaryWithCoverage(p runner.PlanReport, coverage *matrixrun.Coverage) 
 	}
 	var out strings.Builder
 	out.WriteString(matrixRunSummary(coverage))
+	if p.RequireDirectCTO {
+		fmt.Fprintln(&out, "无缓存 CTO · 待在线核验写端、读端各 8 个参数")
+	}
 	if e := p.Preparation; e != nil && e.Spec.Server != nil {
 		d := e.Spec.Server
 		fmt.Fprintf(&out, "服务端准备 · %s · %s / %s · %s · %s · %s · %s（离线未探测）\n", e.Policy, d.ClusterID, d.Managed, d.User, d.Topology, strings.Join(d.Endpoints, ","), e.Spec.Components[0].TargetVersion)

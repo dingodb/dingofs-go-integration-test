@@ -22,6 +22,7 @@ import (
 )
 
 type PlanItem struct {
+	ConditionGap                   bool                        `json:"condition_gap,omitempty"`
 	Startup                        configfile.StartupSelection `json:"startup,omitzero"`
 	Isolation                      Isolation                   `json:"isolation"`
 	ScenarioID                     string                      `json:"scenario_id,omitempty"`
@@ -88,6 +89,7 @@ func usesDiskFixture(cfg environment.Config) bool {
 }
 
 type PlanReport struct {
+	RequireDirectCTO   bool                         `json:"require_direct_cto,omitempty"`
 	CTOMode            string                       `json:"cto_mode,omitempty"`
 	MountPair          *report.MountPair            `json:"mount_pair,omitempty"`
 	DevelopmentTargets []DevelopmentTarget          `json:"development_targets,omitempty"`
@@ -303,6 +305,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 			err = locationErr
 		}
 	}
+	result.RequireDirectCTO = o.RequireDirectCTO
 	result.ScenarioIDs = plannedScenarioIDs(cfg)
 	result.Seed = cfg.Seed
 	result.GroupSources = cfg.GroupSources
@@ -469,6 +472,7 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	parallel := parallelJointBatch(cfg)
 	for _, g := range planCandidates(cfg) {
 		var problem error
+		var mounts map[string]environment.Resource
 		if applicability.GroupRunnable(g) {
 			for _, slot := range jointCandidates(g, parallel) {
 				problem = errors.Join(problem, engine.planCacheResources(ctx, slot, o.Timeout, &result))
@@ -550,8 +554,10 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 					}
 					problem = errors.Join(problem, metricsErr)
 					paths := make(map[string]string, len(g.Clients))
+					mounts = make(map[string]environment.Resource, len(g.Clients))
 					for _, client := range g.Clients {
 						paths[client.Role] = client.Mount
+						mounts[client.Role] = environment.Resource{Path: client.Mount, Identity: identities[client.Role]}
 					}
 					access, accessErr := preflightCrossHostGroup(ctx, o.HelperPath, g, identities, paths, output, o.mountProbeTimeout())
 					if access.Status != "" {
@@ -575,6 +581,19 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 			if missing := applicability.Missing(c, g); len(missing) > 0 {
 				item.Applicability = "SKIP"
 				item.Missing = missing
+			} else if problem == nil && mounts != nil && o.DevTarget != nil {
+				if err := checkConsistencyConditions(ctx, o, c, g, mounts); err != nil {
+					item.Missing = []string{err.Error()}
+					if o.canSkipCondition() && ctx.Err() == nil {
+						item.Applicability = "SKIP"
+						item.ConditionGap = true
+					} else {
+						item.Applicability = "BLOCKED"
+						cause := fmt.Errorf("%s/%s: %w", g.ID, id, err)
+						result.Errors = append(result.Errors, cause.Error())
+						all = append(all, cause)
+					}
+				}
 			}
 			result.Items = append(result.Items, item)
 		}

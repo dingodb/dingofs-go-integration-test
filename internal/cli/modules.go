@@ -345,6 +345,7 @@ func businessCommand(ctx context.Context, command string, b businessFlags, smoke
 	// Only implicit development samples may omit unavailable resources.
 	// Explicit cases, smoke, retries and strict requests keep their original scope.
 	if b.standalone && b.active() && len(b.features) == 0 && len(b.caseIDs) == 0 && !smoke && !b.requireAll && o.Tag == "" && ctx.Value(retryKey{}) == nil {
+		o.AllowConditionSkip = true
 		preview := o
 		preview.DryRun = true
 		b.sampleGap = func(r testscope.Route) string {

@@ -125,6 +125,12 @@ func scenarioID(cfg environment.Config, g environment.GroupSpec, id string) stri
 		CreateFilesystem: g.FilesystemLifecycle != nil && g.FilesystemLifecycle.Mode == "create",
 		DirectoryMode:    uint32(g.CrossHostDirectoryMode), FileMode: uint32(g.CrossHostFileMode),
 	}
+	// A verified direct baseline must not borrow evidence from an unrestricted attached run.
+	if cfg.CTOMode == attachedDirect {
+		if test, ok := g.LookupCase(id); ok && test.Definition.Publication != nil {
+			s.CTOMode = cfg.CTOMode
+		}
+	}
 	// Auto changes the first-open schedule only for warmed cross-mount updates.
 	if cfg.CTOMode == ctoAuto && !g.SameClientCTO {
 		if test, ok := g.LookupCase(id); ok && test.Definition.Publication != nil && len(test.Definition.Publication.Updates) > 0 {
