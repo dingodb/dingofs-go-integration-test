@@ -24,6 +24,10 @@ func TestReleaseIsFrozenSubsetOfFull(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkPlanSources(t, p)
+	for _, plan := range []Plan{full, p} {
+		checkPhaseOne(t, plan)
+	}
+
 	policy, err := os.ReadFile("../../configs/runs/release.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -199,6 +203,66 @@ func TestHistoricalReleasePolicies(t *testing.T) {
 		}
 		if (Plan{MatrixSHA256: doc.Release.Matrix}).MatchesHistoricalRelease() {
 			t.Fatal("accepted digest without matching plan")
+		}
+	}
+}
+
+// Both release and full must execute the same 31 items. Match by ID to
+// prevent replacing a missing mode or case with a duplicate.
+func checkPhaseOne(t *testing.T, plan Plan) {
+	t.Helper()
+	matrix := map[string]map[string]bool{}
+	expiry := map[string]bool{}
+	for _, b := range plan.Batches {
+		switch b.Suite {
+		case "cto-matrix":
+			if b.CTOMode != "auto" || b.options().CTOMode != "auto" {
+				t.Fatal("CTO mode lost in regression batch")
+			}
+			for _, v := range b.Tasks {
+				if matrix[v.Profile] == nil {
+					matrix[v.Profile] = map[string]bool{}
+				}
+				if matrix[v.Profile][v.Case] {
+					t.Fatal("duplicate CTO item", v)
+				}
+				matrix[v.Profile][v.Case] = true
+			}
+		case "cache-expiry":
+			if b.Route != "same-host" || b.CTOMode != "" {
+				t.Fatal("incorrect expiry route or CTO mode")
+			}
+			for _, v := range b.Tasks {
+				if expiry[v.Case] {
+					t.Fatal("duplicate expiry item", v)
+				}
+				expiry[v.Case] = true
+			}
+		case "cache-smoke", "close-to-open":
+			t.Fatalf("independent suite selected in main regression: %s", b.Suite)
+		default:
+			if b.CTOMode != "" {
+				t.Fatal("unrelated suite inherited CTO mode", b.Suite)
+			}
+		}
+	}
+	if len(matrix) != 4 || len(expiry) != 3 {
+		t.Fatal(matrix, expiry)
+	}
+	for _, profile := range []string{"single.cto.direct", "dual.cto.direct", "single.cto.cached", "dual.cto.cached"} {
+		ids := matrix[profile]
+		if len(ids) != 7 {
+			t.Fatal(profile, ids)
+		}
+		for _, id := range []string{"data.close_to_open_visibility", "data.close_to_open_overwrite_visibility", "data.close_to_open_shrink_visibility", "data.close_to_open_extend_visibility", "data.close_to_open_append_visibility", "data.close_to_open_chunk_visibility", "data.overwrite_reopen_visibility"} {
+			if !ids[id] {
+				t.Fatal(profile, id)
+			}
+		}
+	}
+	for _, id := range []string{"metadata.ctime_cross_client", "meta.rename_visibility", "data.chunk_cache_matrix"} {
+		if !expiry[id] {
+			t.Fatal(id)
 		}
 	}
 }

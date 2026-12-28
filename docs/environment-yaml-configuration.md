@@ -228,7 +228,38 @@ matrix=configs/suites/consistency/cto-matrix.yaml
 
 [单挂载拓扑](../configs/profiles/topologies/cto.yaml)显式指定 `same_client_cto: true`。仅限一个托管挂载和严格 CTO 用例，报告模式为 `same-mount-cto`。事件里的 client1、client2 分别是写、读执行进程，共用同一个 DingoFS 客户端。首次打开前没有等待或重试。单挂载的 fsync 基线在关闭前通过写入 FD 采集属性，覆盖及变更用例在首次读回后检查写端属性，防止路径查询提前刷新缓存。双挂载仍校验客户端挂载独立性。单独复测某一组可在矩阵命令后加 `--environment-profile dual.cto.cached` 等选项。
 
-两种缓存配置使用相同断言，读到旧版或混合内容都记录为失败。此矩阵独立执行，现有回归准入范围保持不变。判断缓存开启时的产品行为要结合对应挂载的一致性承诺。[缓存过期专项](../configs/suites/consistency/cache-expiry.yaml)在同一主机创建独立挂载，分别检查 Inode、Dentry 和双读端 Chunk 的实际到期边界。
+单独运行严格矩阵时，两种缓存配置使用相同断言，读到旧版或混合内容都记录为失败。判断缓存开启时的产品行为要结合对应挂载的一致性承诺。[缓存过期专项](../configs/suites/consistency/cache-expiry.yaml)在同一主机创建独立挂载，分别检查 Inode、Dentry 和双读端 Chunk 的实际到期边界。
+
+#### 复用同一套用例按配置判断
+
+`cto-matrix` 的两个执行模式共用 [7 个用例](../configs/profiles/cases/cto.yaml)和 [4 组配置](../configs/profiles/topologies/cto.yaml)。不指定模式时保持 `strict_cto`，用于检查首次打开立即可见。需要按缓存配置运行时选择 `auto`。[全量清单](../configs/runs/full.yaml)仅为该矩阵指定 `cto_mode: auto`，发布必测继承这一选择。独立的 `cache-expiry` 使用同机多挂载，分别检查三个缓存层。
+
+```bash
+./bin/dingofs-test-runner run --environment configs/environments/16-tikv.yaml \
+  --config configs/suites/consistency/cto-matrix.yaml --suite cto-matrix \
+  --cto-mode auto
+```
+
+| 测试场景 | `strict_cto` | `auto` |
+|---|---|---|
+| 同一挂载，任意缓存配置 | 立即 | 立即 |
+| 跨挂载，无缓存基线 | 立即 | 立即 |
+| 跨挂载，默认缓存，首次创建或 V1 预热 | 立即 | 立即 |
+| 跨挂载，默认缓存，更新已预热文件 | 立即 | 每次关闭后 11 秒 |
+
+用例的 `publication` 声明需要关注的缓存层和更新阶段。例如覆盖、追加、伸缩和跨块定位写均使用以下声明。
+
+```yaml
+publication:
+  cache_layers: [inode, dentry, chunk]
+  updates: [v2, v3]
+```
+
+`auto` 使用读端已核验的启动参数或挂载运行时参数。仅对声明的更新阶段取启用层边界的最大值。Inode 取 TTL，Dentry 和 Chunk 各加 1 秒，零值层跳过。所有相关 TTL 均为零时立即检查。缺少有效参数、数值非法或 FUSE 属性和目录项超时超出当前 VFS 判断窗口时，框架报告配置错误。Group 没有统一等待时间。
+
+每次更新都从写端成功关闭计时，读端到点前不访问文件。到点只做一次校验，不轮询。旧句柄重开用例在 `held-rewrite` 阶段等待，旧句柄在此期间保持打开，到点后关闭并立即重新打开，再校验完整内容。首次创建用例没有更新阶段。并发原子性、其他文件句柄语义和独立缓存过期专项沿用原判断。
+
+报告中的 `cto_policy` 记录模式、原因、更新阶段和等待秒数，`consistency_contract` 表示该实例的实际判断契约。边界参数及来源见 `cache_boundaries`，实际发起时间见 `observations[].round_started_elapsed`，单位为纳秒。延迟首读通过只能说明该次采样符合过期一致性要求。`--cto-expiry-control` 用于严格模式失败后的额外诊断，不能与 `--cto-mode auto` 同用。
 
 #### 跨客户端首次打开失败后的缓存过期对照
 

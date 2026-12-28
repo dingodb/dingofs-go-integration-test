@@ -4,7 +4,7 @@
 
 **在 Go 项目里按风险重新设计场景，复用现有执行能力，选择性迁入能暴露新错误的旧流程。** 先保住日常回归中的改名、旧句柄和归档恢复组合。首批新增从目录树发布开始，让改过临时目录的客户端和从未访问旧目录的客户端分别验收。两者使用同一份创建计划，结果可以直接对照。
 
-[跨端联合一致性](joint-publication.md) · [双端缓存失效](cache-refresh.md) · [按目标筛选 88 个场景组](scenarios.csv) · [按 Case 和 Profile 查 383 个正式场景](coverage.csv) · [旧客户端用例取舍及 232 条来源](../client-test-migration/README.md) · [现有 Go 用例目录](../generated/case-catalog.md)
+[跨端联合一致性](joint-publication.md) · [双端缓存失效](cache-refresh.md) · [按目标筛选 88 个场景组](scenarios.csv) · [按 Case 和 Profile 查 390 个正式场景](coverage.csv) · [旧客户端用例取舍及 232 条来源](../client-test-migration/README.md) · [现有 Go 用例目录](../generated/case-catalog.md)
 
 ## 1. 测什么，先做什么
 
@@ -187,8 +187,8 @@ A、B 对一个预置的 32 KiB 文件执行八个阶段，C 验证。每块 409
 |---|---|---:|---:|---:|---|
 | 快速检查 | [smoke](../../configs/runs/smoke.yaml) | 11 | 16 | 16 | 跨端数据 12 项、元数据 4 项。单端 `fs.smoke` 在 regular 中 |
 | 日常集成 | [regular](../../configs/runs/regular.yaml) | 48 | 81 | 81 | 功能 36、数据 24、元数据 21，保留 6 个历史问题及对照组合 |
-| 全量盘点 | [full](../../configs/runs/full.yaml) | 240 | 383 | 407 | 包含 368 个必测场景、8 个仅观察场景和 7 个能力阻塞场景 |
-| 发布验收 | [release](../../configs/runs/release.yaml) | 231 | 368 | 392 | 逐项审计全部 392 个执行项和资源回收。保留重复来源 |
+| 全量盘点 | [full](../../configs/runs/full.yaml) | 240 | 390 | 398 | 包含 375 个必测场景、8 个仅观察场景和 7 个能力阻塞场景 |
+| 发布验收 | [release](../../configs/runs/release.yaml) | 231 | 375 | 383 | 逐项审计全部 383 个执行项和资源回收。保留重复来源 |
 | 受控进程故障 | [fault/worker-process-fault](../../configs/runs/fault/worker-process-fault.yaml) | 4 | 7 | 7 | 缓存成员离线 2 项，写端崩溃恢复 5 项，已包含在全量计划中 |
 
 **当前能力缺口。** F12 的 5 个配额用例需要 KiB 级限制，现有控制端只支持整数 GiB。F13 需要单条目恢复，现有接口按小时桶恢复。F14 缺少预热完成计数。详见[控制能力检查](../../internal/control/unsupported.go)。D24 的两种诊断各有四个配置，只报告观测结果。此处计划数不能用于计算产品通过率。

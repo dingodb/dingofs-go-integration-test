@@ -112,3 +112,20 @@ func TestCTOOptionsAndReplay(t *testing.T) {
 		t.Fatal(args)
 	}
 }
+
+func TestCTOScenarioSeparatesUpdatePolicies(t *testing.T) {
+	g := environment.GroupSpec{Mode: "managed", Clients: []environment.ClientSpec{{Role: "client1"}, {Role: "client2"}}}
+	strict, automatic := environment.Config{}, environment.Config{CTOMode: ctoAuto}
+	for _, id := range []string{"data.close_to_open_visibility", "data.close_to_open_append_visibility", "data.overwrite_reopen_visibility", "data.chunk_cache_matrix", "data.unlink_open_fd"} {
+		different := id == "data.close_to_open_append_visibility" || id == "data.overwrite_reopen_visibility"
+		if (scenarioID(strict, g, id) != scenarioID(automatic, g, id)) != different {
+			t.Errorf("wrong strict/auto identity for %s", id)
+		}
+	}
+	g.SameClientCTO = true
+	g.Clients = g.Clients[:1]
+	const id = "data.close_to_open_append_visibility"
+	if scenarioID(strict, g, id) != scenarioID(automatic, g, id) {
+		t.Fatal("same-client immediate checks changed identity")
+	}
+}

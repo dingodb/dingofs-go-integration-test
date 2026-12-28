@@ -3,6 +3,7 @@ package regression
 import (
 	"bytes"
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -67,19 +68,24 @@ func TestFullPlan(t *testing.T) {
 	if p.Scenarios < 262 || p.Assertions < 254 || p.Observations != 8 || p.Unsupported != 7 {
 		t.Fatal("wrong full scenario counts", p.Scenarios, p.Assertions, p.Observations, p.Unsupported)
 	}
-	// Retain the reviewed coverage of 241 single, 18 double and 3 triple
-	// sources. A new suite may add a source to an existing scenario.
-	var multi, triple int
-	for _, n := range counts {
-		if n >= 2 {
-			multi++
-		}
-		if n >= 3 {
-			triple++
+	// Check the intended overlap explicitly. The cache smoke subset used
+	// to duplicate 12 items here, including three first-create cases.
+	repeated := map[string]int{}
+	for _, batch := range p.Batches {
+		for _, task := range batch.Tasks {
+			if counts[task.ScenarioID] > 1 {
+				repeated[task.Case]++
+			}
 		}
 	}
-	if multi < 21 || triple < 3 {
-		t.Fatalf("lost multi-source coverage: %d with >=2, %d with >=3 sources", multi, triple)
+	expected := map[string]int{
+		"meta.rename_visibility": 2, "data.fsync_visibility": 2,
+		"meta.remote_metadata_matrix": 2, "data.two_writer_truncate_append": 2,
+		"cache.joint_remote_fill_write_read": 2, "cache.joint_remote_repeated_hit": 2,
+		"cache.joint_remote_direct_read": 2, "cache.joint_remote_lazy_fill_read": 2,
+	}
+	if !maps.Equal(repeated, expected) {
+		t.Fatalf("unexpected repeated sources: %v", repeated)
 	}
 	var fault, control, disk int
 	for _, b := range p.Batches {

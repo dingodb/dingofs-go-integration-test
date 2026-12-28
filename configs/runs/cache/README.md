@@ -36,8 +36,8 @@ runs=configs/runs/cache
 |---|---|---:|---:|---:|---:|
 | [pr.yaml](pr.yaml) | [smoke](../smoke.yaml) | 8 | 6 | 2 | 2 |
 | [daily.yaml](daily.yaml) | [regular](../regular.yaml) | 46 | 10 | 36 | 10 |
-| [full.yaml](full.yaml) | [full](../full.yaml) | 101 | 46 | 55 | 25 |
-| [release.yaml](release.yaml) | [release](../release.yaml) | 101 | 46 | 55 | 25 |
+| [full.yaml](full.yaml) | [full](../full.yaml) | 101 | 22 | 79 | 27 |
+| [release.yaml](release.yaml) | [release](../release.yaml) | 101 | 22 | 79 | 27 |
 | [all.yaml](all.yaml) | 无 | 101 | 0 | 101 | 29 |
 
 `all.yaml` 适合单独跑完整矩阵。它不扣除基线，表中的 `+` 表示选中、待探测。需要机器可读的结果时，把 `--summary` 换为 `--dry-run`。JSON 的 `matrix_run.targets` 列出目标及其 `scenario_id` 和 `covered`，`Items` 列出本次任务。
@@ -68,7 +68,7 @@ run:
 ```
 
 1. [双端基础可见性](../../suites/consistency/visibility.yaml) 只写了 `config`，选择整个 Suite。五种对称配置各跑五个用例，非对称配置只跑覆盖写，共 26 项。
-2. 第二行引用 [close-to-open.yaml](../../suites/consistency/close-to-open.yaml) 中的 7 个用例 × 5 种 Profile。日常只取一个用例的 5 种组合，Full 基线选 4 种，剩余分层配置由补测计划覆盖。
+2. 第二行引用 [close-to-open.yaml](../../suites/consistency/close-to-open.yaml) 中的 7 个用例 × 5 种 Profile。日常只取一个用例的 5 种组合，全量和发布基线覆盖其中 4 个首次创建场景，补测计划保留其余 31 个严格检查。基线中的 `cto-matrix` 按缓存配置选择校验时间，延迟检查不能替代严格首次打开检查。
 3. 第三行引用[文件 I/O 对照](../../suites/data/read-write.yaml)。日常取读写模式、追加、稀疏文件三条用例，每条五种配置，共 15 项。
 4. Go Runner 用同一环境离线展开 regular。26 + 5 + 15 = 46 个目标中，10 个场景 ID 已在基线中。其余 36 项合并为 5 批，每批挂载两个客户端。
 

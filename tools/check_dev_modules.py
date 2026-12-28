@@ -176,6 +176,7 @@ def collect(runner, modules):
         for t in selected(row["plan"]):
             routes[t["scenario_id"]] = (row["config"], row["suite"])
     resources = {}
+    cto_modes = {}
     for batch in full["batches"]:
         bindings = group_bindings(batch)
         for t in batch["tasks"]:
@@ -186,6 +187,8 @@ def collect(runner, modules):
             if (t["disposition"] == "required" and not batch.get("controller")
                     and not any(batch.get(k) for k in ("requires_process_fault", "privileged_disk_fixture",
                                                        "requires_filesystem_control"))):
+                if sid not in routes and batch.get("cto_mode"):
+                    cto_modes[sid] = batch["cto_mode"]
                 routes.setdefault(sid, (str(Path(batch["config"]).relative_to(ROOT)), batch["suite"]))
             if sid not in picks:
                 continue
@@ -220,6 +223,7 @@ def collect(runner, modules):
     for sid, (config, suite) in routes.items():
         r = by_id[sid]
         selections.append(dict(config=config, suite=suite, profile=r["Profile"], case=r["Case"],
+                               **({"cto_mode": cto_modes[sid]} if sid in cto_modes else {}),
                                smoke=sid in smoke, sample=any(s not in (*EXTRAS, "joint", "smoke")
                                                              for s in picks.get(sid, []))))
     require(all(sid in routes for sid in picks), "开发抽样缺少可用的非故障路由")

@@ -40,12 +40,12 @@ func groupCaseIsolated(c cases.Case) bool {
 // The approval is for independent managed groups only. It does not make the
 // case eligible for concurrent use of one mount or for sharing evidence.
 var managedNamespaceContracts = map[string]string{
-	"data.close_to_open_append_visibility":    "cdcd22af3ed14040cedba9ad16bcdbe9bb00be6041786282ff8ec08d39eaf15f",
-	"data.close_to_open_chunk_visibility":     "3ad6e3c88b454875fe0d51700c4f3cb956ef7d3caa482b039984268b7957ada8",
-	"data.close_to_open_extend_visibility":    "492f84e513212c6d120f9a6e375b3a98b18945981c6982ef90577978f688ead0",
-	"data.close_to_open_overwrite_visibility": "5842a25074ef39be8a4c173681d52c88a2eb5977be4b1299d192f4ea2eb76dbd",
-	"data.close_to_open_shrink_visibility":    "763d2d7dfad8d2e7fd61750d28bfa1fed14a3022e5069ce9e3b06c8d84055e91",
-	"data.overwrite_reopen_visibility":        "f03ebe1582a40a4dc7e5e5e536beadf01f8577c280b7d2214408c72ba48142ba",
+	"data.close_to_open_append_visibility":    "322e586784d7ecbfdbb970b32ccf843510458dac415f19a55260ce022fea9f93",
+	"data.close_to_open_chunk_visibility":     "391c0d1beb125c5f2c419dedd00f0bbfe0b6933ff91c9f05fec8b7fb15de5dec",
+	"data.close_to_open_extend_visibility":    "dde91b3f3ee81573954ee07c4d8037c13f48c391ad43cf297c07deda54c013a3",
+	"data.close_to_open_overwrite_visibility": "a59f0bf7d262c153b81eb0f7b9e881cc8ac7c30cb40d221b7c7e864ed26f37e1",
+	"data.close_to_open_shrink_visibility":    "f727ff4c9b237ef9fd2830c65f6001a1394e471daf97e4b47236c3fef70c969c",
+	"data.overwrite_reopen_visibility":        "67bed89e0fe62162d0cb06240ddb4239582854c9c73e5883660b30fb9cba9393",
 	"data.chunk_cache_matrix":                 "22697cd833690aa2edd1ac35f3e1f62687630cc809b7ff93295dab3a19b8e1ea",
 	"data.serial_strict_matrix":               "ffc413f9fce82af6ad07587b9bc97d350e791b57f666d7e06a862e83822641ed",
 	"data.size_transition_matrix":             "e0153d5f648fc8d0d37fd5d204a4d685137ca5e09ad0aa1179f63aeb37a6c2d7",

@@ -401,7 +401,7 @@ func offlineRouteCheck(ctx context.Context, o runner.Options) func(testscope.Rou
 	return func(r testscope.Route) string {
 		var s sequenceStep
 		s.Config, s.Suite, s.Environment = r.Config, r.Suite, o.EnvironmentPath
-		s.profile, s.ids = r.Profile, []string{r.Case}
+		s.ctoMode, s.profile, s.ids = r.CTOMode, r.Profile, []string{r.Case}
 		plan, err := runner.Plan(ctx, s.options(o))
 		if err == nil {
 			err = s.verify(plan)

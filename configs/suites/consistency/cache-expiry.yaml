@@ -8,10 +8,10 @@ profile_files:
   - ../../profiles/clients/metadata.yaml
 environment_profiles_files:
   - ../../profiles/topologies/metadata-cache.yaml
-  - ../../profiles/topologies/triple-client.yaml
+  - ../../profiles/topologies/cache-expiry.yaml
 matrix:
   - profiles: [dual.no-cache.stage-off-reader-fuse-metadata-off]
     cases: [metadata.ctime_cross_client, meta.rename_visibility]
-  - profiles: [triple.local-read.stage-off]
+  - profiles: [triple.same-host-local-read.stage-off]
     cases: [data.chunk_cache_matrix]
 run: {timeout: 30m, seed: 1, jobs: 1, group_jobs: 1}

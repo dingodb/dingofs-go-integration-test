@@ -23,6 +23,7 @@ const WorkerFlag = "--internal-regression"
 
 // No host inventory, shell command or SSH credentials are sent to a worker.
 type work struct {
+	CTOMode                                                                   string
 	Root, Directory, Config, Environment, Suite, Profile, ID, Cluster, Binary string
 	AttemptKind                                                               string
 	Batch, Batches                                                            int
@@ -52,7 +53,7 @@ func runRoot(source string) string {
 
 func (s *State) payload(b Batch, o runner.Options, dir string) (work, error) {
 	w := work{
-		Root: b.target.Root, Directory: dir, Suite: b.Suite, Profile: b.Profile,
+		CTOMode: o.CTOMode, Root: b.target.Root, Directory: dir, Suite: b.Suite, Profile: b.Profile,
 		ID: s.ID, Cluster: s.Plan.EnvironmentID, Binary: s.Binary,
 		Batch: o.Batch, Batches: o.Batches, AttemptKind: o.AttemptKind,
 		DiskFixture: o.AllowDiskFixture, Fault: o.AllowProcessFault, Control: o.AllowFilesystemControl, Strict: o.StrictCoverage,
@@ -241,7 +242,7 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 		return err
 	}
 	o := runner.Options{WorkerGuardDir: filepath.Join(w.Root, "environment-locks"),
-		ConfigPath: w.Config, EnvironmentPath: w.Environment, SuiteName: w.Suite, EnvironmentProfile: w.Profile,
+		CTOMode: w.CTOMode, ConfigPath: w.Config, EnvironmentPath: w.Environment, SuiteName: w.Suite, EnvironmentProfile: w.Profile,
 		ExecutionID: w.ID, Batch: w.Batch, Batches: w.Batches, AttemptKind: w.AttemptKind,
 		AllowDiskFixture: w.DiskFixture, AllowProcessFault: w.Fault, AllowFilesystemControl: w.Control, StrictCoverage: w.Strict,
 		LockWaitSet: true, LockWait: wait, KeepReport: true, RequireSuite: true, HelperPath: helper, DryRun: true,

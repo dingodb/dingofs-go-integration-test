@@ -18,6 +18,7 @@ import (
 // machine names, mount paths, slot IDs, secrets, suite labels and run controls.
 // Do not hash GroupSpec directly: it also contains inventory and session data.
 type scenarioV1 struct {
+	CTOMode                 string `json:",omitempty"`
 	Case, Mode, Consistency string
 	WindowNS                int64
 	CreateFilesystem        bool
@@ -123,6 +124,12 @@ func scenarioID(cfg environment.Config, g environment.GroupSpec, id string) stri
 		Case: id, Mode: g.Mode, Consistency: g.ConsistencyContract, WindowNS: int64(g.ConsistencyWindow),
 		CreateFilesystem: g.FilesystemLifecycle != nil && g.FilesystemLifecycle.Mode == "create",
 		DirectoryMode:    uint32(g.CrossHostDirectoryMode), FileMode: uint32(g.CrossHostFileMode),
+	}
+	// Auto changes the first-open schedule only for warmed cross-mount updates.
+	if cfg.CTOMode == ctoAuto && !g.SameClientCTO {
+		if test, ok := g.LookupCase(id); ok && test.Definition.Publication != nil && len(test.Definition.Publication.Updates) > 0 {
+			s.CTOMode = cfg.CTOMode
+		}
 	}
 	// Keep the v1 scenario key stable for the existing client configuration.
 	// The assertion contract is independently versioned by ContractDigest.

@@ -172,6 +172,7 @@ func (g GroupSpec) DeferredClient(role string) bool {
 type ProfileExclusion = report.ProfileExclusion
 
 type Config struct {
+	CTOMode             string                        `json:"-"`
 	Retention           *configfile.Retention         `json:",omitempty"`
 	RunType             string                        `json:"-"`
 	KeepReport          bool                          `json:"-"`

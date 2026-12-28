@@ -11,6 +11,8 @@
 | 通用故障回归 | [fault/](fault/README.md) | 使用独立故障环境，要求本地写端 |
 | 节点本地测试 | [故障与诊断](fault/README.md) · [磁盘水位](cache/capacity.yaml) | 由环境提供相应 Worker 和专用资源 |
 
+[全量](full.yaml)和[发布必测](release.yaml)在 `cto-matrix` 的选择项上使用 `cto_mode: auto`，并独立执行 `cache-expiry`。其余选择项沿用原有判断规则。详见[一致性判断时机](../../docs/environment-yaml-configuration.md#复用同一套用例按配置判断)。
+
 新增用例优先修改 [Suite](../suites/README.md)，开发模块选择维护 [modules.yaml](../modules.yaml)。只有需要独立执行的范围才增加 Run。通用计划通过环境参数复用，通用故障测试放入 `fault/`。具体节点在环境文件的 `worker_bindings` 中选择。独立专项场景保留在 [specials/](../specials/)。
 
 旧根目录及 `dedicated/`、`cluster/`、`dev/` 的入口可继续通过 Runner 的 `--run-file` 和开发快捷入口 `--run` 使用。旧文件仍存在时优先读取原文件。直接读取 YAML 的外部工具需要改用下表路径。

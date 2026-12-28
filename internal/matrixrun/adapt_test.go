@@ -13,7 +13,7 @@ func TestEffectiveInventoryMatrix(t *testing.T) {
 	}{
 		{"cache/pr", 8, 4, 0, 4},
 		{"cache/daily", 46, 8, 19, 19},
-		{"cache/full", 101, 34, 23, 44},
+		{"cache/full", 101, 16, 41, 44},
 		{"cache/all", 101, 0, 57, 44},
 		{"client/supplement", 15, 9, 4, 2},
 	} {

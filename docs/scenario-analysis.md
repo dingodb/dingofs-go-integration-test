@@ -10,7 +10,7 @@
 runner=./bin/dingofs-test-runner
 "$runner" coverage matrix --scope cache --case data.overwrite_visibility
 "$runner" coverage matrix --module consistency --profile dual.layered-cache
-"$runner" coverage matrix --suite consistency/consistency#close-to-open
+"$runner" coverage matrix --suite consistency/close-to-open#close-to-open
 "$runner" coverage matrix --scope cache --gaps daily --format csv > /tmp/cache-daily-gaps.csv
 "$runner" coverage matrix --scope cache --duplicates full
 "$runner" coverage matrix --suite file-io --format json
@@ -28,7 +28,7 @@ runner=./bin/dingofs-test-runner
 
 每行按 `scenario_id` 合并。同一行的 Suite 是来源集合，不能据此认定某份 Run 引用了所有这些入口。用 `suites find` 查常规引用，用 `plan --summary` 看某一份 Run 本次真正要执行的任务。对照实跑请看报告中的场景 ID。
 
-`--gaps` 查本档基线和补测都没有安排为必测的场景，`--duplicates` 查合计至少安排两次的场景。两者择一使用。以当前默认配置为例，525 个设计场景中，全量基线必测 361 个，补测增加 55 个，共 416 个。余下的 109 个包含 8 个观察项、7 个能力缺口和 94 个未选场景，其中有独立专项。缩小到缓存范围，全量的 101 项全部有计划，7 项在基线中有重复。空结果表示筛选后没有缺口或重复，拼错用例或配置名则报错。修改配置后使用 `python3 tools/check_cache_coverage.py --write` 刷新仓库里的表格。
+`--gaps` 查本档基线和补测都没有安排为必测的场景，`--duplicates` 查合计至少安排两次的场景。两者择一使用。以当前默认配置为例，654 个设计场景中，全量基线必测 375 个，补测增加 79 个，共 454 个。余下的 200 个包含 8 个观察项、7 个能力缺口和 185 个未选场景，其中有独立专项。缩小到缓存范围，全量的 101 项全部有计划，2 项在基线中有重复。空结果表示筛选后没有缺口或重复，拼错用例或配置名则报错。修改配置后使用 `python3 tools/check_cache_coverage.py --write` 刷新仓库里的表格。
 
 ## 对比两份离线计划
 

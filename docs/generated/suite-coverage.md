@@ -1444,7 +1444,7 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-21"></a>`cache-expiry` | [cache-expiry--dual.no-cache.stage-off-reader-fuse-metadata-off](#group-91)<br>[cache-expiry--triple.local-read.stage-off](#group-92) |
+| <a id="suite-21"></a>`cache-expiry` | [cache-expiry--dual.no-cache.stage-off-reader-fuse-metadata-off](#group-91)<br>[cache-expiry--triple.same-host-local-read.stage-off](#group-92) |
 
 <a id="group-91"></a>
 
@@ -1462,7 +1462,7 @@
 
 <a id="group-92"></a>
 
-#### cache-expiry--triple.local-read.stage-off
+#### cache-expiry--triple.same-host-local-read.stage-off
 
 | 客户端角色 | Group 声明的 Profile |
 | --- | --- |
@@ -4631,7 +4631,7 @@
 | `data.alias_patch_refresh` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.local-writeback.all-suffixes](#group-189)<br>[data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-190) |
 | `data.append_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-111)<br>[consistency/links-and-attributes.yaml/links--dual.no-cache.stage-off](#group-112)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-149)<br>[consistency/namespace.yaml/smoke-io--dual.no-cache.stage-on](#group-151)<br>[data/read-write.yaml/cache-file-io--dual.layered-cache](#group-195)<br>[data/read-write.yaml/cache-file-io--dual.local-read.stage-off](#group-196)<br>[data/read-write.yaml/cache-file-io--dual.local-writeback.all-suffixes](#group-197)<br>[data/read-write.yaml/cache-file-io--dual.no-cache.stage-on](#group-198)<br>[data/read-write.yaml/cache-file-io--dual.shared-remote.fill-on-write](#group-199)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-207) |
 | `data.chunk_boundary_partial_overwrite` | 已选择 | [consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-149)<br>[data/integrity.yaml/integrity--dual.no-cache.stage-on](#group-193) |
-| `data.chunk_cache_matrix` | 已选择 | [consistency/cache-expiry.yaml/cache-expiry--triple.local-read.stage-off](#group-92)<br>[consistency/visibility.yaml/cache-consistency--triple.local-read.stage-off](#group-167)<br>[consistency/visibility.yaml/cache-consistency--triple.local-writeback.default-suffix](#group-168) |
+| `data.chunk_cache_matrix` | 已选择 | [consistency/cache-expiry.yaml/cache-expiry--triple.same-host-local-read.stage-off](#group-92)<br>[consistency/visibility.yaml/cache-consistency--triple.local-read.stage-off](#group-167)<br>[consistency/visibility.yaml/cache-consistency--triple.local-writeback.default-suffix](#group-168) |
 | `data.chunk_cut_regrow` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.writeback-plain-layered](#group-191) |
 | `data.close_only_crash_diagnostic` | 已选择 | [recovery/crash-diagnostics.yaml/diagnostics--dual.local-read.stage-off--data.close_only_crash_diagnostic](#group-255)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.local-writeback.default-suffix--data.close_only_crash_diagnostic](#group-257)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.no-cache.stage-on--data.close_only_crash_diagnostic](#group-259)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.shared-remote.fill-on-write--data.close_only_crash_diagnostic](#group-261) |
 | `data.close_to_open_append_visibility` | 已选择 | [consistency/close-to-open.yaml/close-to-open--dual.layered-cache](#group-98)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-read.stage-off](#group-99)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-writeback.default-suffix](#group-100)<br>[consistency/close-to-open.yaml/close-to-open--dual.no-cache.stage-on](#group-101)<br>[consistency/close-to-open.yaml/close-to-open--dual.shared-remote.fill-on-write](#group-102)<br>[consistency/cto-matrix.yaml/cto-baseline--dual.cto.direct](#group-105)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.cached](#group-106)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.direct](#group-107)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.cached](#group-108)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.direct](#group-109)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-111)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-207) |

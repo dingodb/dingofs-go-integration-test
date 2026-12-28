@@ -23,7 +23,7 @@ func TestAdapt(t *testing.T) {
 	}{
 		{"smoke", 16, 10, 0},
 		{"regular", 81, 46, 0},
-		{"full", 407, 193, 7},
+		{"full", 398, 197, 7},
 		{"cache/capacity", 2, 0, 0},
 		{"cache/consistency", 40, 20, 0},
 		{"cache/observation", 3, 1, 0},
@@ -47,6 +47,12 @@ func TestAdapt(t *testing.T) {
 				info, err := os.Stat(p.RunFile)
 				if err != nil || info.Mode().Perm()&0077 != 0 {
 					t.Fatalf("insecure or missing projection, %v", err)
+				}
+			}
+			if tc.name == "full" {
+				raw, err := os.ReadFile(p.RunFile)
+				if err != nil || !strings.Contains(string(raw), "cto_mode: auto") {
+					t.Fatal("projection lost the CTO policy", err)
 				}
 			}
 			n := 0
@@ -77,7 +83,7 @@ func TestNoFallbackForReleaseOrInvalidConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.RunFile != file || p.Target != 392 || p.Selected != 392 || len(p.Gaps) > 0 {
+	if p.RunFile != file || p.Target != 383 || p.Selected != 383 || len(p.Gaps) > 0 {
 		t.Fatal("unmodified release expected")
 	}
 	invalid := filepath.Join(t.TempDir(), "invalid.yaml")

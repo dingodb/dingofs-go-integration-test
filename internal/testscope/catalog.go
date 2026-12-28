@@ -25,6 +25,7 @@ type Module struct {
 	Cases  []string `json:"cases"`
 }
 type Route struct {
+	CTOMode                      string `json:"cto_mode,omitempty"`
 	Config, Suite, Profile, Case string
 	Smoke, Sample, Isolated      bool
 	Quick                        int
