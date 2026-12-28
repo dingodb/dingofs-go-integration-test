@@ -148,7 +148,7 @@ suites:
 
 - 拓扑来源三选一。用 `environment_profiles_file` 引入单个文件，用 `environment_profiles_files` 顺序引入多个文件，或用 `environment_profiles` 内联定义。见[选择环境组合](../profiles/README.md#选择环境组合)。
 - 单个 Suite 可以通过自己的单文件或多文件引用选择另一份矩阵。此时 `all` 和组合名只在该矩阵内解析。例如 [read-path.yaml](cache/read-path.yaml) 通过 `profile_scope` 限定 11 种单端配置，[layered.yaml](cache/layered.yaml) 只选择一个分层组合。
-- 同一文件内各 Suite 继承顶层 `run`。可在单个 Suite 的 `run` 中覆盖 `timeout`、`jobs` 或 `group_jobs`。例如 [filesystem/file.yaml](filesystem/file.yaml) 的基础功能测试限时 180 分钟，工具测试限时 10 分钟。
+- 同一文件内各 Suite 继承顶层运行配置。普通用例只选择 Profile 和 Case，框架分配执行资源。需要保持组内顺序的场景可设 `run.serial_cases: true`。[隔离与并发](../../docs/group-parallel-execution.md)
 - 指定 Suite 时，加载器检查文件中的引用，只为所选批次绑定环境资源。`--case`、`--tag` 和 Profile 筛选可以跳过无关批次的资源。`validate --config` 校验整份文件，需要满足全部入口的资源要求。指定 Suite 预览时使用 `plan --dry-run --config … --suite … --environment …`。
 
 同一文件中所有组合使用相同缓存资源时，可将整块声明放入顶层 [`group_defaults.resources`](../../docs/resource-usage.md#同一套件复用默认资源)。各批次仍独立申请和回收。

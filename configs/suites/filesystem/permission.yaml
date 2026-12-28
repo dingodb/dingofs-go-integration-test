@@ -10,7 +10,7 @@ environment_profiles_files:
 suites:
   metadata-p0:
     description: 跨目录操作与文件权限
-    run: {group_jobs: 2, lightweight_clients: true}
+    run: {lightweight_clients: true, parallel_groups: true}
     matrix:
       - profiles: [single.no-cache.stage-off]
         cases: [fs.cross_parent_lifecycle, fs.directory_failure_integrity]
@@ -27,5 +27,3 @@ suites:
 run:
   timeout: 180m
   seed: 1
-  jobs: 1
-  group_jobs: 1

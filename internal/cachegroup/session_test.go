@@ -114,6 +114,24 @@ func TestSessionOptionsRejectUnsafeOwnership(t *testing.T) {
 		}
 	}
 }
+func TestRemoteQueryCannotMaskUnavailableCleanupCLI(t *testing.T) {
+	o := testSessionOptions(t)
+	o.Pool.QueryEndpoint.Host = "controller@example.invalid"
+	o.Pool.DingoBinary = filepath.Join(t.TempDir(), "dingo")
+	if err := os.WriteFile(o.Pool.DingoBinary, []byte("not executable"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := PlanSession(context.Background(), o); err == nil || !strings.Contains(err.Error(), "on the controller") {
+		t.Fatalf("plan should reject inaccessible cleanup CLI before probing: %v", err)
+	}
+	if s, err := NewSession(context.Background(), o); s != nil || err == nil || !strings.Contains(err.Error(), "on the controller") {
+		t.Fatalf("session should fail before leasing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(o.OutputDir, "cache-sessions")); !os.IsNotExist(err) {
+		t.Fatal("unexpected session journal directory")
+	}
+}
+
 func TestPlanSessionNeverCreatesWorkRoot(t *testing.T) {
 	o := testSessionOptions(t)
 	// Unsupported binary must block without preparing filesystem resources.

@@ -110,8 +110,8 @@ run: {output: output/test, timeout: 1m, seed: 7, group_jobs: 2}
 	if err := os.WriteFile(filepath.Join(dir, "two.yaml"), []byte(body), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadRunFile(p, env); err == nil || !strings.Contains(err.Error(), "one.yaml#all jobs=1 (file run.jobs)") || !strings.Contains(err.Error(), "two.yaml#all has jobs=2 (suite run.jobs)") {
-		t.Fatalf("missing conflicting selection and jobs: %v", err)
+	if cfg, err := LoadRunFile(p, env); err != nil || cfg.Jobs != 1 || len(cfg.Groups) != 1 {
+		t.Fatalf("merged session must respect the stricter limit: jobs=%d groups=%d err=%v", cfg.Jobs, len(cfg.Groups), err)
 	}
 }
 
@@ -312,5 +312,27 @@ func TestGlobalIsolatedLifecycleScope(t *testing.T) {
 	g.MutableTestFilesystem = true
 	if isolatedLifecycleGroup(g) {
 		t.Fatal("accepted mutable filesystem")
+	}
+}
+
+func TestAutomaticGroupAndCaseBudgets(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct{ groups, cases int }{{1, 1}, {2, 3}, {4, 4}} {
+		raw := editInventory(t, shared40, map[string]any{"integration.concurrency": map[string]int{"max_groups": tc.groups, "max_cases_per_group": tc.cases}})
+		env := writeEnvFile(t, dir, fmt.Sprintf("site-%d.yaml", tc.groups), string(raw))
+		cfg, err := LoadRunFile("../../configs/runs/regular.yaml", env)
+		if err != nil || cfg.GroupJobs != tc.groups || cfg.Jobs != tc.cases {
+			t.Fatalf("site %v got %d groups, %d cases: %v", tc, cfg.GroupJobs, cfg.Jobs, err)
+		}
+		cfg, err = LoadSelectionEnvironmentFile("../../configs/suites/consistency/close-to-open.yaml", "", "close-to-open", env)
+		if err != nil || cfg.GroupJobs != tc.groups || cfg.Jobs != 1 {
+			t.Fatalf("serial order lost: %d/%d %v", cfg.GroupJobs, cfg.Jobs, err)
+		}
+	}
+	for i, invalid := range []map[string]int{{"max_groups": 1}, {"max_cases_per_group": 2, "max_groups": 5}, {"max_groups": 2, "max_cases_per_group": 0}} {
+		raw := editInventory(t, shared40, map[string]any{"integration.concurrency": invalid})
+		if _, _, err := readEnvironment(writeEnvFile(t, dir, fmt.Sprintf("invalid-%d.yaml", i), string(raw))); err == nil {
+			t.Fatalf("accepted %v", invalid)
+		}
 	}
 }

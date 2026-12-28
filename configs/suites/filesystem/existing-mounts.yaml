@@ -93,7 +93,6 @@ suites:
           - metadata.cross_client_manifest_10k
           - metadata.readdir_stat_manifest_consistency
 run:
+  serial_cases: true
   timeout: 360m
   seed: 1
-  jobs: 1
-  group_jobs: 1

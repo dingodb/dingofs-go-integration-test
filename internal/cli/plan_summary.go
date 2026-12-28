@@ -34,7 +34,7 @@ func planSummaryWithCoverage(p runner.PlanReport, coverage *matrixrun.Coverage) 
 	if p.SuiteDescription != "" {
 		fmt.Fprintf(&out, "套件 · %s  %s\n", p.SuiteName, p.SuiteDescription)
 	}
-	fmt.Fprintf(&out, "离线计划 · %s\n并发上限 · 同时 %d 个批次，每批 %d 个用例。资源冲突时等待。挂载估算不含用例中的重挂载。\n",
+	fmt.Fprintf(&out, "离线计划 · %s\nRun 并发上限 · 同时 %d 个组（Group），每组 %d 个用例（Case）。资源冲突时等待。挂载估算不含用例中的重挂载。\n",
 		dryRunTotals(p.DryRun), p.GroupJobs, p.Jobs)
 
 	if coverage != nil && coverage.Baseline != "none" {
@@ -81,7 +81,7 @@ func planSummaryWithCoverage(p runner.PlanReport, coverage *matrixrun.Coverage) 
 		if len(labels) == 0 {
 			labels = []string{id}
 		}
-		fmt.Fprintf(&out, "\n%02d  %s · %d 项（允许并发 %d，批次内独占 %d，jobs=%d）\n",
+		fmt.Fprintf(&out, "\n%02d  %s · %d 项（允许并发 %d，批次内独占 %d，组内最多同时执行 %d 个用例）\n",
 			i+1, strings.Join(labels, "、"), batch.SelectedTasks, batch.ParallelTasks, batch.SelectedTasks-batch.ParallelTasks, batch.Jobs)
 		switch {
 		case batch.Clients == 0:
@@ -126,7 +126,7 @@ func planSummaryWithCoverage(p runner.PlanReport, coverage *matrixrun.Coverage) 
 			} else if len(p.BatchPlans) == 1 {
 				out.WriteString("    本次只有一个批次\n")
 			} else if p.GroupJobs == 1 {
-				out.WriteString("    本次批次串行（group_jobs=1）\n")
+				out.WriteString("    本次各组串行执行\n")
 			} else {
 				out.WriteString("    非全局独占，可与独立批次并行\n")
 			}
@@ -169,6 +169,8 @@ func isolationLabel(reason string) string {
 		return "客户端生命周期操作"
 	case "CacheLifecycle":
 		return "缓存生命周期操作"
+	case "CaseExclusive":
+		return "用例要求单独执行"
 	case "Unreviewed":
 		return "当前版本尚未通过并发评审"
 	}

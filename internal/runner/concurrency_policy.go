@@ -18,6 +18,7 @@ const (
 	clientLifecycleReason   isolationReason = "ClientLifecycle"
 	cacheLifecycleReason    isolationReason = "CacheLifecycle"
 	metadataLoadReason      isolationReason = "MetadataLoad"
+	caseExclusiveReason     isolationReason = "CaseExclusive"
 	unreviewedReason        isolationReason = "Unreviewed"
 )
 
@@ -35,7 +36,7 @@ type policyKey struct {
 	version int
 }
 
-// Every known testCase is explicit. A new or changed definition defaults to exclusive.
+// Serial reviews. Shared-client approvals are owned by cases.ReviewedParallel.
 var casePolicies = map[policyKey]casePolicy{
 	{"fs.open_offsets_eof", 2}:          unreviewedPolicy,
 	{"data.rename_held_write", 2}:       unreviewedPolicy,
@@ -223,22 +224,16 @@ var casePolicies = map[policyKey]casePolicy{
 	{"cache_node.capacity_ratio_configuration", 2}:        cacheLifecyclePolicy,
 	{"cache_node.free_space_threshold_10pct", 2}:          cacheLifecyclePolicy,
 	{"cache_node.free_space_threshold_5pct", 2}:           cacheLifecyclePolicy,
-
-	{"data.multi_reader_visibility", 2}:         parallelPolicy,
-	{"data.writeback_stale_stage_no_replay", 2}: clientLifecyclePolicy,
-	{"data.serial_strict_matrix", 2}:            unreviewedPolicy,
-	{"data.size_transition_matrix", 2}:          unreviewedPolicy,
-	{"data.generation_invalidation_matrix", 2}:  clientLifecyclePolicy,
-	{"data.chunk_cache_matrix", 2}:              unreviewedPolicy,
-	{"data.writeback_rename_publish", 2}:        unreviewedPolicy,
-	{"data.writeback_rename_held_fd", 2}:        unreviewedPolicy,
-	{"data.writeback_recreate_inode", 2}:        unreviewedPolicy,
-	{"data.two_writer_truncate_append", 2}:      clientLifecyclePolicy,
-	{"meta.remote_metadata_matrix", 2}:          unreviewedPolicy,
-	{"data.unlink_open_fd", 2}:                  parallelPolicy,
-	{"data.sparse_seek_write", 2}:               parallelPolicy,
-	{"data.disjoint_pwrite", 2}:                 parallelPolicy,
-	{"meta.readdir_mutation", 2}:                parallelPolicy,
+	{"data.writeback_stale_stage_no_replay", 2}:           clientLifecyclePolicy,
+	{"data.serial_strict_matrix", 2}:                      unreviewedPolicy,
+	{"data.size_transition_matrix", 2}:                    unreviewedPolicy,
+	{"data.generation_invalidation_matrix", 2}:            clientLifecyclePolicy,
+	{"data.chunk_cache_matrix", 2}:                        unreviewedPolicy,
+	{"data.writeback_rename_publish", 2}:                  unreviewedPolicy,
+	{"data.writeback_rename_held_fd", 2}:                  unreviewedPolicy,
+	{"data.writeback_recreate_inode", 2}:                  unreviewedPolicy,
+	{"data.two_writer_truncate_append", 2}:                clientLifecyclePolicy,
+	{"meta.remote_metadata_matrix", 2}:                    unreviewedPolicy,
 	// v2 creates up to 5000 files under the instance root and checks both
 	// directory handles. Keep the clients quiet during the scan. It neither
 	// restarts them nor reads service-wide counters.
@@ -249,35 +244,15 @@ var casePolicies = map[policyKey]casePolicy{
 	{"data.close_to_open_extend_visibility", 2}: unreviewedPolicy,
 	{"data.close_to_open_append_visibility", 2}: unreviewedPolicy,
 	{"data.close_to_open_chunk_visibility", 2}:  unreviewedPolicy,
-
-	{"fs.smoke", 2}:       parallelPolicy,
-	{"data.overwrite", 2}: parallelPolicy,
 	// Audited namespace-only handlers use the per-Case InstanceID root and
 	// neither observe global metrics nor change client/service lifecycle.
-	{"data.append_visibility", 2}:                             parallelPolicy,
-	{"data.fsync_visibility", 2}:                              parallelPolicy,
-	{"data.close_to_open_visibility", 2}:                      parallelPolicy,
 	{"data.close_to_open_overwrite_visibility", 2}:            unreviewedPolicy,
-	{"data.overwrite_visibility", 2}:                          parallelPolicy,
-	{"data.unlink_recreate_visibility", 2}:                    parallelPolicy,
-	{"data.truncate_append_visibility", 2}:                    parallelPolicy,
-	{"data.truncate_visibility", 2}:                           parallelPolicy,
-	{"data.truncate_extend_zero_fill", 2}:                     parallelPolicy,
 	{"data.remount_persistence", 2}:                           clientLifecyclePolicy,
 	{"data.fsync_crash_recovery", 2}:                          clientLifecyclePolicy,
 	{"data.fdatasync_open_crash_recovery", 2}:                 clientLifecyclePolicy,
 	{"data.chunk_boundary_partial_overwrite", 2}:              clientLifecyclePolicy,
 	{"data.writeback_restart_recovery", 2}:                    clientLifecyclePolicy,
 	{"data.writeback_remote_persistence", 2}:                  clientLifecyclePolicy,
-	{"meta.negative_dentry_create_publish", 2}:                parallelPolicy,
-	{"meta.single_dir_create_visibility", 2}:                  parallelPolicy,
-	{"meta.directory_tree_rename_visibility", 2}:              parallelPolicy,
-	{"meta.deep_path_functionality", 2}:                       parallelPolicy,
-	{"meta.rename_visibility", 2}:                             parallelPolicy,
-	{"meta.rename_overwrite_atomicity", 2}:                    parallelPolicy,
-	{"meta.batch_namespace_visibility", 2}:                    parallelPolicy,
-	{"meta.rename_recreate_old_visibility", 2}:                parallelPolicy,
-	{"meta.negative_dentry_rename_publish", 2}:                parallelPolicy,
 	{"cache.remote_read", 2}:                                  sharedObservationPolicy,
 	{"cache.remote_read_fill_false", 2}:                       sharedObservationPolicy,
 	{"cache.no_cache_read", 2}:                                sharedObservationPolicy,
@@ -293,11 +268,22 @@ var casePolicies = map[policyKey]casePolicy{
 	{"meta.remote_cache_rename_overwrite_atomicity", 2}:       sharedObservationPolicy,
 }
 
-func policyFor(s cases.Case) casePolicy {
+func registeredPolicy(s cases.Case) (casePolicy, bool) {
 	if policy, ok := casePolicies[policyKey{s.ID, s.Definition.Version}]; ok {
-		if policy.valid() {
-			return policy
-		}
+		return policy, true
+	}
+	if cases.AllowsParallel(s) {
+		return parallelPolicy, true
+	}
+	if cases.ReviewedParallel(s) {
+		return casePolicy{Mode: runAloneMode, Reason: caseExclusiveReason}, true
+	}
+	return casePolicy{}, false
+}
+
+func policyFor(s cases.Case) casePolicy {
+	if policy, ok := registeredPolicy(s); ok && policy.valid() {
+		return policy
 	}
 	return unreviewedPolicy
 }
@@ -310,7 +296,7 @@ func (p casePolicy) valid() bool {
 		return false
 	}
 	switch p.Reason {
-	case sharedObservationReason, clientLifecycleReason, cacheLifecycleReason, metadataLoadReason, unreviewedReason:
+	case caseExclusiveReason, sharedObservationReason, clientLifecycleReason, cacheLifecycleReason, metadataLoadReason, unreviewedReason:
 		return true
 	default:
 		return false

@@ -7,5 +7,3 @@ selections_from: cto-pilot.yaml
 run:
   timeout: 120m
   seed: 1
-  jobs: 1
-  group_jobs: 1

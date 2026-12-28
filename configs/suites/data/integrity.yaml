@@ -19,7 +19,6 @@ matrix:
       - data.sparse_seek_write
 
 run:
+  serial_cases: true
   seed: 1
   timeout: 60m
-  jobs: 1
-  group_jobs: 1

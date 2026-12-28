@@ -183,19 +183,22 @@ type Config struct {
 	GroupJobs           int
 	Schedule            string `json:",omitempty"`
 	Jobs                int
-	JobsSource          string `json:"-"`
-	SuiteName           string
-	SuiteDescription    string `json:"-"`
-	GroupName           string
-	ConfigVersion       int
-	EnvironmentSource   ProfileSource
-	SuiteSource         ProfileSource
-	ProfileSources      []ProfileSource
-	CacheGroups         map[string]cachegroup.Spec
-	OutputDir           string
-	Seed                uint64
-	Timeout             time.Duration
-	Required            map[string][]string
+	// Inventory ceilings also apply after suite and Run overrides.
+	MaxGroups         int  `json:"-"`
+	MaxCasesPerGroup  int  `json:"-"`
+	CaseLimitExplicit bool `json:"-"`
+	SuiteName         string
+	SuiteDescription  string `json:"-"`
+	GroupName         string
+	ConfigVersion     int
+	EnvironmentSource ProfileSource
+	SuiteSource       ProfileSource
+	ProfileSources    []ProfileSource
+	CacheGroups       map[string]cachegroup.Spec
+	OutputDir         string
+	Seed              uint64
+	Timeout           time.Duration
+	Required          map[string][]string
 }
 
 type GroupSource = report.SelectionSource

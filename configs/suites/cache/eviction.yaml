@@ -24,5 +24,3 @@ matrix:
 
 run:
   timeout: 15m
-  jobs: 1
-  group_jobs: 1

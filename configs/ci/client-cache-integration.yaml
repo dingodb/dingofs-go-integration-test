@@ -154,5 +154,3 @@ suites:
         cases: [cache.member_outage_overwrite_visibility]
 run:
   timeout: 30m
-  jobs: 1
-  group_jobs: 1

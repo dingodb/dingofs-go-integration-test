@@ -96,7 +96,7 @@ func TestManagedRegularBatchPlanRetainsCacheAndLifecycleIsolation(t *testing.T) 
 		if !ok {
 			t.Fatalf("unknown case %s", item.CaseID)
 		}
-		_, registered := casePolicies[policyKey{c.ID, c.Definition.Version}]
+		_, registered := registeredPolicy(c)
 		if !registered && c.Reusable() {
 			if item.Applicability == "SKIP" {
 				newSkipped++

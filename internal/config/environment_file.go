@@ -41,6 +41,7 @@ type cacheLayoutDocument struct {
 	IsolatedPools  map[string]isolatedPoolDocument `yaml:"isolated_pools"`
 }
 type environmentFileDocument struct {
+	budget         *concurrencyBudget
 	workerBindings map[string]string
 	reportContext  string
 	deployment     *preparation.Deployment

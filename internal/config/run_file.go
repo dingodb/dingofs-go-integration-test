@@ -24,13 +24,14 @@ type runFileDocument struct {
 		Profiles []string `yaml:"profiles"`
 	} `yaml:"selections"`
 	Run struct {
-		Schedule   string `yaml:"schedule"`
-		Type       string `yaml:"type"`
-		KeepReport bool   `yaml:"keep_report"`
-		Output     string `yaml:"output"`
-		Timeout    string `yaml:"timeout"`
-		Seed       uint64 `yaml:"seed"`
-		GroupJobs  int    `yaml:"group_jobs"`
+		Schedule       string `yaml:"schedule"`
+		Type           string `yaml:"type"`
+		KeepReport     bool   `yaml:"keep_report"`
+		Output         string `yaml:"output"`
+		Timeout        string `yaml:"timeout"`
+		Seed           uint64 `yaml:"seed"`
+		ParallelGroups bool   `yaml:"parallel_groups"`
+		GroupJobs      int    `yaml:"group_jobs"`
 	} `yaml:"run"`
 }
 
@@ -66,10 +67,7 @@ func loadRunFile(path, env string, projected []byte) (environment.Config, error)
 	if d.Run.Type != "" && !report.ValidRunType(d.Run.Type) {
 		return out, fmt.Errorf("unknown run.type %q", d.Run.Type)
 	}
-	if d.Run.GroupJobs == 0 {
-		d.Run.GroupJobs = 1
-	}
-	if d.Run.GroupJobs < 1 || d.Run.GroupJobs > 4 {
+	if d.Run.GroupJobs < 0 || d.Run.GroupJobs > 4 {
 		return out, fmt.Errorf("group_jobs must be within [1, 4]")
 	}
 	if d.Run.Seed == 0 {
@@ -149,12 +147,15 @@ func loadRunFile(path, env string, projected []byte) (environment.Config, error)
 			out.ProfileExclusions = nil
 			out.ProfileSources = nil
 			out.ReservedClientPorts = nil
-		} else if out.Jobs != cfg.Jobs {
-			first := d.Selections[0]
-			return out, fmt.Errorf("selection %d %s#%s has jobs=%d (%s), incompatible with selection 1 %s#%s jobs=%d (%s)",
-				i+1, selection.Config, selection.Suite, cfg.Jobs, cfg.JobsSource, first.Config, first.Suite, out.Jobs, out.JobsSource)
 		} else if !reflect.DeepEqual(out.EnvironmentSource, cfg.EnvironmentSource) || !reflect.DeepEqual(out.Preparation, cfg.Preparation) || !reflect.DeepEqual(out.CacheGroups, cfg.CacheGroups) || !reflect.DeepEqual(out.CachePools, cfg.CachePools) {
 			return out, fmt.Errorf("selection %d has incompatible environment, cache inventory or preparation", i+1)
+		}
+		// Never widen an explicit serial constraint when sessions merge.
+		if cfg.CaseLimitExplicit {
+			if !out.CaseLimitExplicit || cfg.Jobs < out.Jobs {
+				out.Jobs = cfg.Jobs
+			}
+			out.CaseLimitExplicit = true
 		}
 		// A merged report contains all selected suites' evidence.
 		out.KeepReport = out.KeepReport || cfg.KeepReport || d.Run.KeepReport
@@ -182,6 +183,13 @@ func loadRunFile(path, env string, projected []byte) (environment.Config, error)
 	out.SuiteName, out.GroupName = "run-file", ""
 	out.SuiteDescription = ""
 	out.OutputDir, out.Timeout, out.Seed, out.GroupJobs = outputDir(d.Run.Output), timeout, d.Run.Seed, d.Run.GroupJobs
+	if out.GroupJobs == 0 {
+		out.GroupJobs = 1
+		if d.Run.ParallelGroups {
+			out.GroupJobs = automaticWidth(out.MaxGroups)
+		}
+	}
+	resolveCaseConcurrency(&out)
 	return out, nil
 }
 

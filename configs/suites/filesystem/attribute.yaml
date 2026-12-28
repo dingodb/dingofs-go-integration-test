@@ -10,7 +10,7 @@ environment_profiles_files:
 suites:
   metadata-boundaries:
     description: 文件名、符号链接、打开句柄与目录权限
-    run: {group_jobs: 2, lightweight_clients: true}
+    run: {lightweight_clients: true, parallel_groups: true}
     matrix:
       - profiles: [single.no-cache.stage-off]
         cases: [fs.name_byte_boundary, fs.symlink_failure_lifecycle]
@@ -20,5 +20,3 @@ suites:
 run:
   timeout: 180m
   seed: 1
-  jobs: 1
-  group_jobs: 1

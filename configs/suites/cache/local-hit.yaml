@@ -15,7 +15,5 @@ matrix:
       - cache.local_disk_read
 
 run:
-  group_jobs: 1
-  jobs: 1
   seed: 1
   timeout: 10m

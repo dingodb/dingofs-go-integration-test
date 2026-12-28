@@ -127,6 +127,7 @@ go run ./cmd/dingofs-test-runner plan --dry-run --run-file configs/runs/client/p
 | 测试一个模块 | [模块索引](docs/generated/module-index.md) · [选测与完整验收](docs/functional-test-workflow.md#单项功能与模块选测) | 快速检查用 `--module`。完整验收按目标套件核对必测场景和未覆盖项 |
 | 测试缓存命中、刷新、清理后回读 | [客户端缓存专项](configs/suites/cache/README.md) | 用 `suites list --domain cache` 查三个入口，按文件执行 `plan --summary` |
 | 验证多组件协作 | [日常集成](configs/runs/regular.yaml) · [集成测试指南](docs/functional-test-workflow.md) | 核对跨客户端可见性、缓存路径和资源回收 |
+| 40 集群普通回归 | [两小时实测及复现步骤](DingoFS-周末回归与耗时分析.md) | `python3 tools/ordinary40.py --optimized` 离线核对 370 项，加 `--execute` 执行。排除故障、管理变更和磁盘夹具 |
 | 全量回归与发布验收 | [全量回归](docs/full-regression.md) · [发布必测](docs/regression-quality.md) | 按固定清单审计覆盖和结果 |
 | POSIX 外部工具 | [xfstests、fsx、fsstress](docs/posix-tools.md) | 使用 `posix plan` 查看清单，按专用环境执行预检和测试 |
 | 独立环境故障注入 | [env_79 故障专项](docs/fault-testing.md) · [独立 YAML](configs/environments/dedicated/79-dingostore.yaml) | 用 `cases list --category fault` 查看 [96 项 YAML 用例](internal/cases/definitions/fault/)，按[专项套件索引](configs/specials/README.md)选择原六条、冒烟、回归或主题套件。`fault precheck` 检查环境，`fault baseline` 验证双端读写，`fault run` 需单独授权 |
@@ -372,4 +373,4 @@ output/executions/<日期>/<执行目录>/report.html
 - 参照 `fs.smoke` 逐步写出读写动作和检查项，并将用例加入目标 Suite。[用例设计与接入约定](internal/cases/README.md#新增用例的接入约定)
 - 查找旧客户端用例的迁移优先级、可复用的 Go 用例及待补检查。[客户端测试场景迁移方案与逐项清单](docs/client-test-migration/README.md)
 - 按测试目标选择回归套件，确认每个 Suite 覆盖哪些环境和用例。[套件选择与覆盖边界](docs/suite-selection.md)
-- 配置跨 Group 的 `group_jobs` 和组内的 `jobs`，判断哪些用例或资源需要独占。[并行调度与资源隔离](docs/group-parallel-execution.md)
+- 一次 Run 按 Group 准备和回收客户端，每个 Case 使用独立实例目录。用例作者只声明能否共享挂载、是否需要独占。[并行调度与资源隔离](docs/group-parallel-execution.md)

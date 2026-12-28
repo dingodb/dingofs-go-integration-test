@@ -12,4 +12,4 @@ matrix:
   - profiles: all
     cases: [fs.smoke, data.overwrite]
 
-run: {timeout: 30m}
+run: {serial_cases: true, timeout: 30m}

@@ -27,6 +27,7 @@ type inventoryV4File struct {
 		Attached          *attachedInventory        `yaml:"attached"`
 		Dev               *devInventory             `yaml:"dev"`
 		Integration       *struct {
+			Concurrency    *concurrencyBudget      `yaml:"concurrency"`
 			Deployment     *preparation.Deployment `yaml:"deployment"`
 			Retention      *configfile.Retention   `yaml:"retention"`
 			MDS            []string                `yaml:"mds"`
@@ -89,6 +90,12 @@ func (v inventoryV4File) lower(f *environmentFileDocument, dst *inventoryV3File,
 	}
 	out := &inventoryV3{ID: e.ID, Driver: e.Driver, CleanupTimeout: e.CleanupTimeout, Hosts: e.Hosts, Workers: e.Workers, Attached: e.Attached}
 	if i := e.Integration; i != nil {
+		if limit := i.Concurrency; limit != nil {
+			if limit.Groups < 1 || limit.Groups > 4 || limit.Cases < 1 || limit.Cases > 4 {
+				return fmt.Errorf("integration.concurrency requires max_groups and max_cases_per_group in [1, 4]")
+			}
+			f.budget = limit
+		}
 		if d := i.Deployment; d != nil {
 			if err := d.Validate(); err != nil {
 				return err

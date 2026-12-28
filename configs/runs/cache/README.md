@@ -63,8 +63,7 @@ selections:
 run:
   timeout: 60m
   seed: 1
-  jobs: 1
-  group_jobs: 2
+  parallel_groups: true
 ```
 
 1. [双端基础可见性](../../suites/consistency/visibility.yaml) 只写了 `config`，选择整个 Suite。五种对称配置各跑五个用例，非对称配置只跑覆盖写，共 26 项。

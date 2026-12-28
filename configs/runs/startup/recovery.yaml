@@ -5,4 +5,4 @@ description: 异构成员启动和重启
 baseline: none
 selections:
   - config: ../../suites/cache/startup-recovery.yaml
-run: {timeout: 30m, seed: 1, jobs: 1, group_jobs: 1}
+run: {timeout: 30m, seed: 1}

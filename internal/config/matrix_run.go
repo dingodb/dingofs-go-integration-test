@@ -65,10 +65,11 @@ func (s *MatrixNames) UnmarshalYAML(node *yaml.Node) error {
 }
 
 type MatrixLimits struct {
-	Timeout   string `yaml:"timeout"`
-	Seed      uint64 `yaml:"seed"`
-	Jobs      int    `yaml:"jobs"`
-	GroupJobs int    `yaml:"group_jobs"`
+	Timeout        string `yaml:"timeout"`
+	Seed           uint64 `yaml:"seed"`
+	ParallelGroups bool   `yaml:"parallel_groups,omitempty"`
+	Jobs           int    `yaml:"jobs,omitempty"`
+	GroupJobs      int    `yaml:"group_jobs,omitempty"`
 }
 
 type MatrixManifest struct {
@@ -153,8 +154,12 @@ func ReadMatrixManifest(path string) (*MatrixManifest, error) {
 		m.Inputs = append(m.Inputs, input)
 		path = pathFrom
 	}
-	if m.Version != 4 || m.Name == "" || m.Baseline == "" || len(m.Selections) == 0 || m.Run.Timeout == "" || m.Run.Jobs < 1 || m.Run.GroupJobs < 1 {
-		return nil, fmt.Errorf("matrix run requires version 4, name, baseline (or none), selections and run.timeout/jobs/group_jobs")
+	if m.Version != 4 || m.Name == "" || m.Baseline == "" || len(m.Selections) == 0 || m.Run.Timeout == "" || m.Run.Jobs < 0 || m.Run.GroupJobs < 0 || m.Run.Jobs > 4 || m.Run.GroupJobs > 4 {
+		return nil, fmt.Errorf("matrix run requires version 4, name, baseline (or none), selections and run.timeout and valid concurrency limits")
+	}
+	// Matrix comparisons keep the original serial Case order.
+	if m.Run.Jobs == 0 {
+		m.Run.Jobs = 1
 	}
 	m.Source = source
 	if m.Baseline != "none" {

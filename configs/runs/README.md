@@ -54,7 +54,7 @@
 
 新建 v3 发布执行时，结果目录的 `inputs/` 保存全量和发布清单。Full 在当前发布策略匹配时也保存这两份文件。快速调度脚本将匹配清单放在本轮的 `configs/runs/`。导入旧报告只认可当前清单或[内置的历史清单](../../internal/regression/releasehistory/README.md)。
 
-**维护 v1 清单时检查 `jobs`。** 一份清单中的 Suite 必须具有相同的有效值。加载时依次使用 Suite 自身的 `run.jobs`、配置文件顶层的 `run.jobs` 和默认值 1。清单的 `group_jobs` 单独控制批次间并发。合并等价批次后保留全部选择来源，可用 `suites find --case ID` 反查。
+**维护 v1 清单**时选择所需用例来源。Runner 合并等价 Group 后保留全部来源。不同来源存在显式串行约束时，整次 Run 采用更严格的组内限制。用 `plan --summary` 检查复用、并发和资源互斥。
 
 [冒烟与集成选择、报告定位和复测](../../docs/functional-test-workflow.md)
 

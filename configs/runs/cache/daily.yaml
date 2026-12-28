@@ -14,5 +14,4 @@ selections:
 run:
   timeout: 60m
   seed: 1
-  jobs: 1
-  group_jobs: 2
+  parallel_groups: true

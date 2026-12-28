@@ -8,11 +8,11 @@
 ./bin/dingofs-test-runner run --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs.yaml
 ```
 
-`validate` 完全离线；`plan` 会取得环境锁并执行既有环境探测。Run 文件中的 `config` 相对 Run 文件解析；显式 `--environment` 和 `run.output` 相对当前工作目录解析。单环境 Run 文件要求版本 1、非空 `selections` 和正数 `timeout`。`run.output` 可省略，默认使用 `output/runs`。`group_jobs` 为 1–4，省略时为 1。`seed` 省略时为 1。
+`validate` 完全离线；`plan` 会取得环境锁并执行既有环境探测。Run 文件中的 `config` 相对 Run 文件解析；显式 `--environment` 和 `run.output` 相对当前工作目录解析。单环境 Run 文件要求版本 1、非空 `selections` 和正数 `timeout`。`run.output` 可省略，默认使用 `output/runs`。默认逐组调度，允许独立组并行时设置 `run.parallel_groups: true`。`seed` 省略时为 1。
 
-每个 selection 使用 `suite` 指定运行入口。所有选择使用同一显式环境，环境快照、缓存库存、准备配置与 Case 并发 jobs 必须兼容。同一个规范路径和 Suite 名在 Run 文件中只能选择一次。不同 Suite 重叠选择的同一任务只执行一次，保留每个 Suite 的来源。
+每个 selection 使用 `suite` 指定运行入口。所有选择使用同一显式环境，环境快照、缓存库存、准备配置必须兼容。同一个规范路径和 Suite 名在 Run 文件中只能选择一次。不同 Suite 重叠选择的同一任务只执行一次，保留每个 Suite 的来源。
 
-Run 文件的 output、timeout、seed 和 group_jobs 覆盖所选文件的运行级配置；计划比较每个批次的角色拓扑、已用 Profile、契约、资源和启动参数。等价的普通批次合并有序用例名单。专属用例单独使用会话，创建型文件系统、隔离缓存资源和有生命周期控制要求的批次保留原资源边界。Group 内 jobs 沿用来源配置，各来源值不一致时报错。CLI `--timeout` 仍可覆盖总预算。
+Run 文件的 output、timeout、seed 和组间并发策略 覆盖所选文件的运行级配置；计划比较每个批次的角色拓扑、已用 Profile、契约、资源和启动参数。等价的普通批次合并有序用例名单。专属用例单独使用会话，创建型文件系统、隔离缓存资源和有生命周期控制要求的批次保留原资源边界。框架在合并后重新评估组内并发，存在显式限制时取最严格的值。CLI `--timeout` 仍可覆盖总预算。
 
 内部批次 ID 取首个来源文件路径、Suite 名的摘要和原批次名。计划和报告每个 Case 的 `selection_sources` 分别保存请求该用例的文件、摘要、Suite、配置和原批次名。同一批次内不同用例可以属于不同 Suite。
 
@@ -33,9 +33,9 @@ JSON 的 `dry_run` 段包含唯一用例数、环境组合数、候选与选中�
 
 ## 普通回归并发
 
-`configs/runs/regular.yaml` 将单客户端缓存模式与跨客户端常规回归放入一个 Run，并设 `group_jobs=2`。两个配置文件中的四个来源 Suite 均设 `jobs=2`。两级并发数都是上限，不保证所有 Group 或 Case 都能重叠。已有客户端、挂载、端口和工作根目录冲突仍互斥；普通命名空间用例可在独立客户端上并行复用共享缓存组。
+`configs/runs/regular.yaml` 在一个 Run 中组合单端缓存、跨端可见性和文件接口测试。多个 Group 可以重叠，挂载、端口及工作目录冲突时仍会等待。
 
-组内 Case 报告使用 `concurrency_mode` 表示执行方式：`Parallel` 可以在 jobs 上限内并行，`RunAlone` 是当前 Group 内的串行屏障。`RunAlone` 的 `isolation_reason` 会说明原因：`SharedObservation` 表示共享缓存观测，`ClientLifecycle` 表示客户端生命周期操作，`CacheLifecycle` 表示缓存生命周期操作，`MetadataLoad` 表示大目录操作在批次内单独运行，`Unreviewed` 表示当前 Case ID 与定义版本尚未通过并发审核。严格契约、未审查用例以及联合缓存场景继续保留跨 Group 资源保护。
+组内 Case 报告使用 `concurrency_mode` 表示执行方式：`Parallel` 可以在组内上限内并行，`RunAlone` 是当前 Group 内的串行屏障。`RunAlone` 的 `isolation_reason` 会说明原因：`SharedObservation` 表示共享缓存观测，`ClientLifecycle` 表示客户端生命周期操作，`CacheLifecycle` 表示缓存生命周期操作，`MetadataLoad` 表示大目录操作在批次内单独运行，`Unreviewed` 表示当前 Case ID 与定义版本尚未通过并发审核。严格契约、未审查用例以及联合缓存场景继续保留跨 Group 资源保护。
 
 自动化测试用真实配置来源和同步屏障验证两个跨文件 Group 实际同时进入执行回调；动态客户端端口/目录隔离继续由现有运行时负责。现场执行耗时收益仍需在真实测试环境测量。
 
@@ -43,7 +43,7 @@ JSON 的 `dry_run` 段包含唯一用例数、环境组合数、候选与选中�
 
 用 `plan --dry-run --strict-coverage` 预览完整清单。计划的 `process_fault_cases` 列出角色可用且需要授权的用例。运行这类任务需加 `--allow-process-fault`，并准备独立资源。完整清单包括 5 个客户端崩溃任务和 2 个缓存成员中断任务。[示例与配对要求](../configs/runs/README.md)
 
-`configs/runs/fault/process-fault.yaml` 选择现有客户端崩溃恢复及缓存成员故障 Case，group_jobs=1。执行时必须提供独立异常环境；不要仅改 environment ID 来模拟隔离。环境名称无法证明机器、磁盘、MDS 或缓存物理隔离，部署方必须确保实际故障范围独立。
+`configs/runs/fault/process-fault.yaml` 选择现有客户端崩溃恢复及缓存成员故障 Case，各组串行。执行时必须提供独立异常环境；不要仅改 environment ID 来模拟隔离。环境名称无法证明机器、磁盘、MDS 或缓存物理隔离，部署方必须确保实际故障范围独立。
 
 `internal/fault.Scenario` 提供 precheck、inject、active、workload、recover、verify 阶段。所有阶段需要记录 intent/result；inject 前登记恢复，注入部分失败、业务失败或取消时仍以独立超时执行恢复。恢复记录失败也会返回未验证恢复错误，不能静默成功。workload 前后均确认故障状态。
 

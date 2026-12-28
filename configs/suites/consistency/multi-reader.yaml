@@ -16,5 +16,3 @@ matrix:
 run:
   timeout: 30m
   seed: 1
-  jobs: 2
-  group_jobs: 1

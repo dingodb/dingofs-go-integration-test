@@ -95,7 +95,7 @@ func TestPolicyForCatalog(t *testing.T) {
 		want, ok := wants[testCase.ID]
 		if !ok {
 			want = unreviewedPolicy
-			if _, registered := casePolicies[policyKey{testCase.ID, testCase.Definition.Version}]; registered {
+			if _, registered := registeredPolicy(testCase); registered {
 				switch {
 				case testCase.Execution.JointMode != "", strings.HasPrefix(testCase.ID, "cache_node."):
 					want = cacheLifecyclePolicy
@@ -139,7 +139,7 @@ func TestPolicyCatalogSync(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
 	for _, s := range cases.Catalog() {
-		if _, ok := casePolicies[policyKey{s.ID, s.Definition.Version}]; !ok && (!s.Reusable() || policyFor(s) != unreviewedPolicy) {
+		if _, ok := registeredPolicy(s); !ok && (!s.Reusable() || policyFor(s) != unreviewedPolicy) {
 			t.Errorf("unreviewed catalog entry %s v%d", s.ID, s.Definition.Version)
 		}
 	}
@@ -170,5 +170,33 @@ func TestCatalogAuditRequiresReviewForCustomWorkflows(t *testing.T) {
 	review := auditCatalog([]cases.Case{custom})
 	if review.Invalid != 1 || !slices.Contains(review.Cases[0].Problems, "missing concurrency review entry") {
 		t.Fatalf("unregistered custom workflow accepted: %+v", review)
+	}
+}
+
+func TestCaseIsolationCannotElevatePrivileges(t *testing.T) {
+	raw, err := os.ReadFile("../cases/definitions/fs/smoke.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		isolation       string
+		fresh, parallel bool
+	}{
+		{"shared", false, true}, {"exclusive", false, false}, {"fresh", true, false},
+	} {
+		c := mustCase(t, "fs.smoke")
+		c.Definition, err = cases.ParseDefinition("smoke.yaml", append([]byte("isolation: "+tc.isolation+"\n"), raw...))
+		if err != nil || c.Definition.FreshClientSession != tc.fresh || (policyFor(c).Mode == parallelMode) != tc.parallel {
+			t.Fatalf("%s: fresh=%v policy=%v err=%v", tc.isolation, c.Definition.FreshClientSession, policyFor(c), err)
+		}
+		c.ID = "future.unreviewed"
+		if policyFor(c) != unreviewedPolicy {
+			t.Fatal("unreviewed definition granted concurrency")
+		}
+	}
+	for _, prefix := range []string{"isolation: invalid\n", "isolation: shared\nfresh_client_session: true\n"} {
+		if _, err = cases.ParseDefinition("smoke.yaml", append([]byte(prefix), raw...)); err == nil {
+			t.Fatal("invalid isolation accepted")
+		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 )
 
 type CaseDefinition struct {
+	Isolation              string            `yaml:"isolation,omitempty" json:"isolation,omitempty"`
 	FreshClientSession     bool              `yaml:"fresh_client_session,omitempty" json:"fresh_client_session,omitempty"`
 	SourcePath             string            `yaml:"-" json:"-"`
 	Version                int               `yaml:"version" json:"version"`

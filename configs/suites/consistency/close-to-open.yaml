@@ -26,7 +26,7 @@ matrix:
       - data.overwrite_reopen_visibility
 
 run:
+  serial_cases: true
   timeout: 120m
   seed: 1
-  jobs: 1
-  group_jobs: 2
+  parallel_groups: true

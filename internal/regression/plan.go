@@ -548,7 +548,7 @@ func (p Plan) Summary(w io.Writer) error {
 		if reason := b.Tasks[0].Unsupported; reason != "" {
 			needs = " BLOCKED " + reason
 		}
-		fmt.Fprintf(&out, "%02d %-15s %-22s %-23s %s  %d 项  初始挂载 %d  并发 %d/%d%s\n", i+1, b.Route, filepath.Base(b.Config), b.Suite, b.Profile, len(b.Tasks), b.InitialMounts, b.Jobs, b.GroupJobs, needs)
+		fmt.Fprintf(&out, "%02d %-15s %-22s %-23s %s  %d 项  初始挂载 %d  并发上限 %d 组，每组 %d 个用例%s\n", i+1, b.Route, filepath.Base(b.Config), b.Suite, b.Profile, len(b.Tasks), b.InitialMounts, b.GroupJobs, b.Jobs, needs)
 		previews[i] = b.ResourcePreview
 	}
 	out.WriteString(runner.BatchResourceSummary(previews))

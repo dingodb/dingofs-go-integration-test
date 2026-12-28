@@ -7,5 +7,4 @@ selections_from: all.yaml
 run:
   timeout: 120m
   seed: 1
-  jobs: 1
-  group_jobs: 2
+  parallel_groups: true

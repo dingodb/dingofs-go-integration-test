@@ -213,13 +213,15 @@ type document struct {
 	CaseSets             map[string][]string           `yaml:"case_sets"`
 	Suites               map[string]suiteDocument      `yaml:"suites"`
 	Run                  struct {
-		Type       string  `yaml:"type"`
-		KeepReport bool    `yaml:"keep_report"`
-		Output     string  `yaml:"output"`
-		Seed       *uint64 `yaml:"seed"`
-		Jobs       int     `yaml:"jobs"`
-		GroupJobs  int     `yaml:"group_jobs"`
-		Timeout    string  `yaml:"timeout"`
+		Type           string  `yaml:"type"`
+		KeepReport     bool    `yaml:"keep_report"`
+		Output         string  `yaml:"output"`
+		Seed           *uint64 `yaml:"seed"`
+		ParallelGroups bool    `yaml:"parallel_groups"`
+		SerialCases    bool    `yaml:"serial_cases"`
+		Jobs           int     `yaml:"jobs"`
+		GroupJobs      int     `yaml:"group_jobs"`
+		Timeout        string  `yaml:"timeout"`
 	} `yaml:"run"`
 }
 
@@ -405,10 +407,9 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 		out.GroupJobs = 1
 	}
 	out.Jobs = cfg.Run.Jobs
-	out.JobsSource = "file run.jobs"
+	out.CaseLimitExplicit = cfg.Run.Jobs != 0
 	if out.Jobs == 0 {
 		out.Jobs = 1
-		out.JobsSource = "runner default"
 	}
 	out.Required = make(map[string][]string, len(cfg.Groups))
 	filesystemPolicy := e.filesystemPolicy()

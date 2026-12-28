@@ -24,6 +24,9 @@ func parseDefinition(fsys fs.FS, name string, data []byte) (CaseDefinition, erro
 	if err := decodeStrictYAML(name, data, &d); err != nil {
 		return CaseDefinition{}, err
 	}
+	if d.Isolation == "fresh" {
+		d.FreshClientSession = true
+	}
 	if len(d.Steps) > 0 && d.Steps[0].ID == "" && d.Steps[0].Operation != "" {
 		for i, s := range d.Steps {
 			if s.ID != "" {
@@ -184,6 +187,15 @@ func validateYAMLTree(node *yaml.Node) error {
 }
 
 func ValidateDefinition(d CaseDefinition) error {
+	switch d.Isolation {
+	case "", "fresh":
+	case "shared", "exclusive":
+		if d.FreshClientSession {
+			return fmt.Errorf("isolation %q conflicts with fresh_client_session", d.Isolation)
+		}
+	default:
+		return fmt.Errorf("isolation must be shared, exclusive or fresh")
+	}
 	if d.Version != 1 && d.Version != 2 {
 		return fmt.Errorf("version must be 1 or 2")
 	}

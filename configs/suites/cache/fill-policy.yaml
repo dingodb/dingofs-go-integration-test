@@ -20,7 +20,7 @@ suites:
   smoke:
     description: 远程缓存写入填充、首次读填充与二次命中
     subset: true
-    run: {group_jobs: 2}
+    run: {parallel_groups: true}
     matrix:
       - profiles: [single.isolated-remote.fill-on-write]
         cases:
@@ -32,7 +32,7 @@ suites:
 
   integration:
     description: 远程缓存填充、复用、刷新与写回
-    run: {group_jobs: 2}
+    run: {parallel_groups: true}
     matrix:
       - profiles: [single.isolated-remote.fill-on-write]
         cases:
@@ -52,7 +52,7 @@ suites:
 
   isolated-clients:
     description: 独立缓存组的读取路径与跨端可见性
-    run: {timeout: 150m, group_jobs: 2}
+    run: {timeout: 150m, parallel_groups: true}
     matrix:
       - profiles: [single.isolated-remote.fill-on-write]
         cases: [cache.remote_read]

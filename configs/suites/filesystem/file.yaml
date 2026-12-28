@@ -10,7 +10,7 @@ environment_profiles_files:
 suites:
   integration:
     description: 文件读写、链接、元数据与扩展属性
-    run: {group_jobs: 2}
+    run: {parallel_groups: true}
     matrix:
       - profiles: [dual.no-cache.stage-off]
         cases:
@@ -54,7 +54,6 @@ suites:
   regression:
     description: 跨端重开、链接、扩展属性、目录移动与归档恢复
     subset: true
-    run: {jobs: 2}
     matrix:
       - profiles: [dual.no-cache.stage-off]
         cases:
@@ -69,5 +68,3 @@ suites:
 run:
   timeout: 180m
   seed: 1
-  jobs: 1
-  group_jobs: 1

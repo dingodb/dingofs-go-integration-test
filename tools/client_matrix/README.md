@@ -34,6 +34,14 @@ python3 tools/client_matrix/run.py --run-40-dingofs \
   >output/client-matrix.jsonl 2>output/client-matrix.stderr
 ```
 
+用 `--repeat N` 在每种配置下重复所选工作流 N 轮，默认一轮。每次用例使用新目录，同一配置复用三个挂载。针对同名竞争，可按[问题记录](../../docs/same-name-race-40.md)运行以下命令。
+
+```bash
+python3 tools/client_matrix/run.py --profiles none --cases same_name_race unlink_single_winner --repeat 100 --run-40-dingofs
+```
+
+`same_name_race` 分别报告内容及操作完整性（`integrity_ok`）和创建删除计数（`accounting_ok`）。`unlink_single_winner` 只创建一次，检查并发删除是否仅一端成功。任一断言失败仍报 FAIL。查看 JSONL 的 `details.violations` 及操作明细，`unlink` 和 `open` 三元组依次为节点本地起止时间（纳秒）与 errno，0 表示成功。`rpc_windows_ns` 使用控制机单调时钟，仅表示请求窗口，跨节点不能直接用本地时间推断执行顺序。
+
 用 `--cases` 选择工作流。以下两条分别复现并发写回读和低空间恢复问题。
 
 ```bash

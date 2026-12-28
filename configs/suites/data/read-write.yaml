@@ -35,7 +35,7 @@ matrix:
     cases: [data.fdatasync_replace]
 
 run:
+  serial_cases: true
   timeout: 90m
   seed: 1
-  jobs: 1
-  group_jobs: 2
+  parallel_groups: true

@@ -25,5 +25,3 @@ suites:
 run:
   timeout: 60m
   seed: 20260810
-  jobs: 1
-  group_jobs: 1

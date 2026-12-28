@@ -292,6 +292,10 @@ func loadEnvironmentSelection(r io.Reader, path, external, groupName, suiteName 
 	if err != nil {
 		return zero, doc, err
 	}
+	if envFile != nil && envFile.budget != nil {
+		cfg.MaxGroups, cfg.MaxCasesPerGroup = envFile.budget.Groups, envFile.budget.Cases
+	}
+	limitConcurrency(&cfg)
 	cfg.GroupCandidates = map[string][]environment.GroupSpec{}
 	for _, group := range cfg.Groups {
 		cfg.GroupCandidates[group.ID] = []environment.GroupSpec{group}
@@ -414,15 +418,9 @@ func loadScopedReader(f io.Reader, real, groupName, suiteName, external string, 
 	// Apply validated overrides after checking the file-level defaults.
 	if doc.setupNames != nil {
 		limits := doc.setupNames[names[0]].limits
+		applySuiteConcurrency(&cfg, doc, limits)
 		if limits.duration > 0 {
 			cfg.Timeout = limits.duration
-		}
-		if limits.Jobs != nil {
-			cfg.Jobs = *limits.Jobs
-			cfg.JobsSource = "suite run.jobs"
-		}
-		if limits.GroupJobs != nil {
-			cfg.GroupJobs = *limits.GroupJobs
 		}
 	}
 	byName := map[string]environment.GroupSpec{}
@@ -465,6 +463,7 @@ func loadScopedReader(f io.Reader, real, groupName, suiteName, external string, 
 		}
 		cfg.Required[name] = append([]string(nil), g.Cases...)
 	}
+	resolveCaseConcurrency(&cfg)
 	return cfg, nil
 }
 func LoadGroupFile(path, name string) (environment.Config, error) {

@@ -26,7 +26,6 @@ suites:
   cache-smoke:
     description: 本地、远程和写回模式下的可见性抽样
     subset: true
-    run: {group_jobs: 2}
     matrix:
       - profiles: [dual.local-read.stage-off]
         cases:
@@ -51,7 +50,6 @@ suites:
 
   cache-consistency:
     description: 不同缓存配置下的数据与目录项可见性
-    run: {group_jobs: 2}
     case_profiles:
       data.overwrite_visibility: [dual.local-read.stage-off, dual.writer-no-cache.reader-shared-remote]
       data.remote_cache_overwrite_visibility: [dual.writer-no-cache.reader-shared-remote]
@@ -92,7 +90,7 @@ suites:
 
   visibility:
     description: 跨端覆盖重读、改名与归档恢复
-    run: {timeout: 60m, jobs: 1, group_jobs: 1}
+    run: {timeout: 60m, serial_cases: true, parallel_groups: false}
     matrix:
       - profiles: [dual.no-cache.stage-off]
         cases:
@@ -107,7 +105,7 @@ suites:
         cases: [meta.directory_tree_rename_visibility]
   reopen-and-manifest:
     description: 覆盖后重开与跨端万文件清单校验
-    run: {timeout: 60m, jobs: 1, group_jobs: 1}
+    run: {timeout: 60m, serial_cases: true, parallel_groups: false}
     subset: true
     matrix:
       - profiles: [dual.no-cache.stage-off]
@@ -115,7 +113,7 @@ suites:
 
   cache-baseline:
     description: 覆盖、截断、同名重建与同步写的可见性
-    run: {timeout: 30m, jobs: 1, group_jobs: 1}
+    run: {timeout: 30m, serial_cases: true, parallel_groups: false}
     matrix:
       - profiles: [dual.no-cache.stage-on, dual.local-read.stage-on]
         cases: [data.overwrite_visibility]
@@ -153,5 +151,4 @@ suites:
 run:
   timeout: 120m
   seed: 1
-  jobs: 2
-  group_jobs: 2
+  parallel_groups: true

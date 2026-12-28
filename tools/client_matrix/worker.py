@@ -653,20 +653,70 @@ def tree_reader(n):
     return seen
 
 
+def race_payload(actor, seq):
+    # Differentiate every version, including two writes from the same client.
+    tag = f"{actor}:{seq:06d}".encode("ascii")
+    return tag * 512
+
+
 @operation
-def unlink_create(v):
-    results = []
-    for i in range(40):
-        deleted = event("unlink")
-        assert deleted in (0, errno.ENOENT)
+def race_unlink():
+    start = time.time_ns()
+    try:
+        os.unlink("x")
+        code = 0
+    except OSError as exc:
+        code = exc.errno
+    return [start, time.time_ns(), code]
+
+
+@operation
+def unlink_create(actor, iterations=40):
+    events = []
+    for seq in range(iterations):
+        deleted = race_unlink()
+        row = {"seq": seq, "unlink": deleted}
+        events.append(row)
+        if deleted[2] not in (0, errno.ENOENT):
+            break
+        start = time.time_ns()
         try:
-            put("x", v, 4096, "xb")
-        except FileExistsError:
-            created = False
-        else:
-            created = True
-        results.append([deleted, created])
-    return results
+            fd = os.open("x", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+        except OSError as exc:
+            row["open"] = [start, time.time_ns(), exc.errno]
+            if exc.errno == errno.EEXIST:
+                continue
+            break
+        row["open"] = [start, time.time_ns(), 0]
+        try:
+            with os.fdopen(fd, "wb", buffering=0) as f:
+                row["ino"] = os.fstat(fd).st_ino
+                row["bytes"] = f.write(race_payload(actor, seq))
+                os.fsync(fd)
+        except OSError as exc:
+            row["io_errno"] = exc.errno
+            break
+    return events
+
+
+@operation
+def race_view():
+    try:
+        fd = os.open("x", os.O_RDONLY)
+    except FileNotFoundError:
+        return None
+    try:
+        ino = os.fstat(fd).st_ino
+        data = os.pread(fd, 4097, 0)
+    finally:
+        os.close(fd)
+    if not data:
+        return [ino, "empty"]
+    if len(data) == 4096 and data[:2] in (b"A:", b"B:") and data[2:8].isdigit():
+        actor, seq = chr(data[0]), int(data[2:8])
+        if data == race_payload(actor, seq):
+            return [ino, actor, seq]
+    return [ino, "invalid", len(data), hashlib.sha256(data).hexdigest()]
 
 
 @operation

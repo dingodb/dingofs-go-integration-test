@@ -63,7 +63,7 @@ func auditCatalog(catalog []cases.Case) CatalogReview {
 		// A new combination of reusable actions can run without a review
 		// only under policyFor's exclusive fallback. Custom workflows must
 		// register their lifecycle and concurrency policy explicitly.
-		registered, ok := casePolicies[policyKey{c.ID, c.Definition.Version}]
+		registered, ok := registeredPolicy(c)
 		if !ok && (!c.Reusable() || policy != unreviewedPolicy) {
 			e.Problems = append(e.Problems, "missing concurrency review entry")
 		} else if ok && !registered.valid() {

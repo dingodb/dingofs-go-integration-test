@@ -13,7 +13,7 @@ environment_profiles_files:
 suites:
   metadata-cache:
     description: 元数据缓存配置下的并发写与跨端可见性
-    run: {timeout: 30m, jobs: 1, group_jobs: 2}
+    run: {timeout: 30m, serial_cases: true}
     case_profiles:
       data.two_writer_truncate_append:
         - triple.local-writeback.default-suffix
@@ -34,7 +34,7 @@ suites:
   # 每次只调整读端的一项元数据缓存设置。
   metadata-single:
     description: 双端元数据与负目录项可见性
-    run: {timeout: 30m, jobs: 2, group_jobs: 2}
+    run: {timeout: 30m}
     matrix:
       - profiles:
           - dual.local-writeback.default-suffix
@@ -50,7 +50,7 @@ suites:
 
   diagnostics:
     description: 读端元数据缓存与跨端可见性
-    run: {timeout: 45m, jobs: 1, group_jobs: 1}
+    run: {timeout: 45m, serial_cases: true, parallel_groups: false}
     matrix:
       - profiles: [dual.no-cache.stage-on, dual.no-cache.on-entry-zero, dual.no-cache.on-dentry-zero]
         cases:
@@ -65,5 +65,4 @@ suites:
 run:
   timeout: 120m
   seed: 1
-  jobs: 2
-  group_jobs: 2
+  parallel_groups: true

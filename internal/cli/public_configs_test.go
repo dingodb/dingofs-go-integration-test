@@ -17,7 +17,7 @@ func (p publicConfigs) ReadDir(name string) ([]fs.DirEntry, error) {
 		return nil, err
 	}
 	return slices.DeleteFunc(entries, func(e fs.DirEntry) bool {
-		return (name == "." || name == "environments") && e.Name() == "credentials" || filepath.Ext(e.Name()) == ".password"
+		return name == "runs" && e.Name() == ".adapted" || (name == "." || name == "environments") && e.Name() == "credentials" || filepath.Ext(e.Name()) == ".password"
 	}), nil
 }
 

@@ -93,9 +93,9 @@ func TestOfflineLifecycleSummary(t *testing.T) {
 		{[]string{"--config", "../../configs/suites/consistency/namespace.yaml", "--suite", "integration", "--environment", env},
 			[]string{"4 个批次，选中 26 项", "初始挂载 8 次", "批内复用客户端 · 2 个客户端", "client2=vfs-dentry-off"}},
 		{[]string{"--config", "../../configs/suites/cache/fill-policy.yaml", "--suite", "integration", "--environment", env},
-			[]string{"10 个批次，选中 10 项", "临时分布式缓存，独立会话", "同时 2 个批次", "lifecycle-tests-slot1", "lifecycle-tests-slot2"}},
+			[]string{"10 个批次，选中 10 项", "临时分布式缓存，独立会话", "同时 2 个组", "lifecycle-tests-slot1", "lifecycle-tests-slot2"}},
 		{[]string{"--config", "../../configs/suites/recovery/writeback.yaml", "--suite", "integration", "--environment", env},
-			[]string{"本次批次串行（group_jobs=1）"}},
+			[]string{"本次各组串行执行"}},
 		{[]string{"--run-file", "../../configs/runs/client/integration.yaml"},
 			[]string{"环境 1/", "环境 2/", "借用", "全部环境"}},
 	}

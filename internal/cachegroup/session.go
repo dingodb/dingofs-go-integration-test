@@ -11,6 +11,7 @@ import (
 	"math"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -140,8 +141,21 @@ func sessionResources(o SessionOptions, id string) []NodeResource {
 	}
 	return out
 }
-func PlanSession(ctx context.Context, o SessionOptions) error {
+
+// Remote inventory queries can succeed even when the controller cannot
+// execute the CLI needed to release an owned member. Check before leasing.
+func checkSessionController(o SessionOptions) error {
 	if e := validateSessionOptions(o); e != nil {
+		return e
+	}
+	if _, err := exec.LookPath(o.Pool.DingoBinary); err != nil {
+		return fmt.Errorf("isolated cache cleanup requires executable dingo_binary on the controller: %w", err)
+	}
+	return nil
+}
+
+func PlanSession(ctx context.Context, o SessionOptions) error {
+	if e := checkSessionController(o); e != nil {
 		return e
 	}
 	resources := sessionResources(o, "PLAN-ONLY")
@@ -169,7 +183,7 @@ func PlanSession(ctx context.Context, o SessionOptions) error {
 	return e
 }
 func NewSession(ctx context.Context, o SessionOptions) (*Session, error) {
-	if e := validateSessionOptions(o); e != nil {
+	if e := checkSessionController(o); e != nil {
 		return nil, e
 	}
 	if !cleanAbsolute(o.OutputDir) {

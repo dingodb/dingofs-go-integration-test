@@ -14,4 +14,3 @@ run:
   type: integration
   seed: 1
   timeout: 120m
-  group_jobs: 1

@@ -16,7 +16,6 @@ matrix:
       - data.overwrite
 
 run:
-  group_jobs: 1
-  jobs: 1
+  serial_cases: true
   seed: 1
   timeout: 10m

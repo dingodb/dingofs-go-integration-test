@@ -8,4 +8,3 @@ selections:
 run:
   timeout: 15m
   seed: 1
-  group_jobs: 1

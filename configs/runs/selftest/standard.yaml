@@ -13,5 +13,4 @@ selections:
     suite: local-read
 run:
   timeout: 20m
-  group_jobs: 1
   seed: 1

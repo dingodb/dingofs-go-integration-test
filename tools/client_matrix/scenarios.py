@@ -870,19 +870,108 @@ def rename_unlink(a, b, c, **kw):
         a("action", "unlink", "x")
 
 
+class RaceFailure(AssertionError):
+    def __init__(self, evidence):
+        self.evidence = evidence
+        super().__init__(evidence["violations"])
+
+
+def judge_race(events, samples, final, iterations):
+    versions = set()
+    deleted = created = 0
+    errors = []
+    for actor in ("A", "B"):
+        rows = events[actor]
+        if len(rows) != iterations:
+            errors.append(f"{actor}: incomplete history")
+        for seq, row in enumerate(rows):
+            if row["seq"] != seq or row["unlink"][2] not in (0, errno.ENOENT):
+                errors.append(f"{actor}:{seq} unexpected unlink or sequence")
+            deleted += row["unlink"][2] == 0
+            code = row.get("open", [None, None, None])[2]
+            if code == 0:
+                created += 1
+                if row.get("bytes") != 4096 or "io_errno" in row or "ino" not in row:
+                    errors.append(f"{actor}:{seq} write, fsync or close failed")
+                else:
+                    versions.add((row["ino"], actor, seq))
+            elif code != errno.EEXIST:
+                errors.append(f"{actor}:{seq} unexpected open result")
+    # An exclusive create publishes a name before its first write. A racing
+    # reader may observe an empty file. Once both writers finish it must be full.
+    if not samples or any(
+        v is not None and v[1] != "empty" and tuple(v) not in versions for v in samples
+    ):
+        errors.append("missing samples or invalid concurrent version")
+    if (
+        len(final) != 3
+        or any(v != final[0] for v in final)
+        or tuple(final[0] or ()) not in versions
+    ):
+        errors.append("absent, inconsistent or invalid final version")
+    evidence = dict(
+        created=created,
+        deleted=deleted,
+        final=final,
+        integrity_ok=not errors,
+        accounting_ok=created == deleted + 1,
+        events=events,
+        samples=samples,
+        violations=errors,
+    )
+    if created != deleted + 1:
+        errors.append("exclusive creates minus successful unlinks must equal one")
+    return evidence
+
+
 @case()
 def same_name_race(a, b, c, **kw):
-    res = concurrent(lambda: a("unlink_create", "A"), lambda: b("unlink_create", "B"))
-    assert max(t[0] for t in res) < min(t[1] for t in res)
-    outcomes = res[0][2] + res[1][2]
-    created = sum(t[1] for t in outcomes)
-    deleted = sum(t[0] == 0 for t in outcomes)
-    winner = c("sample", "x")
-    assert winner in ("A" * 4096, "B" * 4096)
-    for n in (a, b, c):
-        n("read", "x", [[winner[0], 4096]])
-    assert created == deleted + 1, (created, deleted, winner[0], outcomes)
-    return outcomes
+    iterations = 40
+    assert all(n("event", "stat") == errno.ENOENT for n in (a, b, c))
+    samples = []
+    with ThreadPoolExecutor(1) as pool:
+        future = pool.submit(
+            concurrent,
+            lambda: a("unlink_create", "A", iterations),
+            lambda: b("unlink_create", "B", iterations),
+        )
+        while not future.done():
+            samples.append(c("race_view"))
+            time.sleep(0.01)
+        writers = future.result()
+    final = [n("race_view") for n in (a, b, c)]
+    evidence = judge_race(dict(A=writers[0][2], B=writers[1][2]), samples, final, iterations)
+    evidence["rpc_windows_ns"] = [r[:2] for r in writers]
+    if max(r[0] for r in writers) >= min(r[1] for r in writers):
+        evidence["violations"].append("writers did not overlap")
+    if evidence["violations"]:
+        raise RaceFailure(evidence)
+    return evidence
+
+
+@case()
+def unlink_single_winner(a, b, c, **kw):
+    ino = a("put", "x", "A", 1, "xb")
+    assert all(n("meta", "x")[0] == ino for n in (a, b, c))
+    windows = concurrent(lambda: a("race_unlink"), lambda: b("race_unlink"))
+    results = [w[2] for w in windows]
+    absent = [n("event", "stat") for n in (a, b, c)]
+    control = a("race_unlink")
+    evidence = dict(
+        inode=ino,
+        unlinks=results,
+        after=absent,
+        control=control,
+        rpc_windows_ns=[w[:2] for w in windows],
+        violations=[],
+    )
+    if sorted(r[2] for r in results) != [0, errno.ENOENT]:
+        evidence["violations"].append("expected one successful unlink and one ENOENT")
+    if absent != [errno.ENOENT] * 3 or control[2] != errno.ENOENT:
+        evidence["violations"].append("missing-path control failed")
+    if evidence["violations"]:
+        raise RaceFailure(evidence)
+    return evidence
 
 
 @case()

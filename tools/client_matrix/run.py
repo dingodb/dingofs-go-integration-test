@@ -3,7 +3,7 @@
 import argparse, errno, json, shlex, subprocess, sys, time, traceback, uuid, select
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from scenarios import cases
+from scenarios import cases, RaceFailure
 
 # Keep one worker version for the entire matrix, even across long remounts.
 WORKER_CODE = Path(__file__).with_name("worker.py").read_text() + "\nserve()"
@@ -82,6 +82,9 @@ def run_case(nodes, profile, name, level, fn):
         result["details"] = fn(*nodes, profile=profile, folder=folder)
         if name == "root_visibility":
             assert time.monotonic() - created <= 10
+    except RaceFailure as exc:
+        result["details"] = exc.evidence
+        result["error"] = str(exc)
     except Exception:
         result["error"] = traceback.format_exc()[-1400:]
     finally:
@@ -112,8 +115,13 @@ def main():
     parser.add_argument("--hosts", nargs=3, default=["10.220.32.40", "dingofs-41", "10.220.32.42"])
     parser.add_argument("--profiles", nargs="+", default=["none"])
     parser.add_argument("--cases", nargs="+", choices=list(cases))
+    parser.add_argument(
+        "--repeat", type=int, default=1, help="rounds per profile, each in a fresh directory"
+    )
     parser.add_argument("--run-40-dingofs", action="store_true")
     args = parser.parse_args()
+    if args.repeat < 1:
+        parser.error("--repeat must be positive")
     if args.cases:
         for name in args.cases:
             if not set(cases[name][1]).intersection(args.profiles):
@@ -127,6 +135,7 @@ def main():
         ]
         if not selected:
             parser.error("no cases for " + profile)
+        selected = selected * args.repeat
         if not args.run_40_dingofs:
             for name, level, _ in selected:
                 print(profile, level, name)

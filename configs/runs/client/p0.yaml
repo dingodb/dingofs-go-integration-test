@@ -6,4 +6,3 @@ run:
   type: integration
   seed: 20260810
   timeout: 60m
-  group_jobs: 1

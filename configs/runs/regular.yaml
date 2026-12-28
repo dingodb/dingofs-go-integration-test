@@ -18,4 +18,4 @@ run:
   type: integration
   timeout: 180m
   seed: 1
-  group_jobs: 2
+  parallel_groups: true

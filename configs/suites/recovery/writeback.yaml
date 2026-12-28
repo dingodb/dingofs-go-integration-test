@@ -20,7 +20,7 @@ suites:
 
   writeback-limited:
     description: 限速写回与积压恢复
-    run: {timeout: 15m, jobs: 1}
+    run: {timeout: 15m}
     matrix:
       - profiles: [triple.local-writeback.writer-rate-limited]
         cases: [data.writeback_stale_stage_no_replay]
@@ -30,7 +30,7 @@ suites:
   # client-baseline 和 client-supplement 使用串行子集，保留原来两端的挂载顺序。
   recovery:
     description: 写回重放与远端持久性
-    run: {timeout: 60m, jobs: 1}
+    run: {timeout: 60m}
     subset: true
     matrix:
       - profiles: [dual.local-writeback.all-suffixes, dual.local-writeback.writer-backlog]
@@ -41,5 +41,3 @@ suites:
 run:
   timeout: 120m
   seed: 1
-  jobs: 2
-  group_jobs: 1

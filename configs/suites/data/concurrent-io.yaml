@@ -10,7 +10,7 @@ environment_profiles_file: ../../profiles/topologies/triple-client.yaml
 suites:
   data-transitions:
     description: 文件截断、覆盖、替换与并发读写
-    run: {timeout: 30m, jobs: 1, group_jobs: 1}
+    run: {timeout: 30m, parallel_groups: false}
     matrix:
       - profiles: [triple.no-cache.stage-off]
         cases:
@@ -71,5 +71,4 @@ suites:
 run:
   timeout: 120m
   seed: 1
-  jobs: 2
-  group_jobs: 2
+  parallel_groups: true

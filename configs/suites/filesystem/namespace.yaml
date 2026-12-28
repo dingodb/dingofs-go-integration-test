@@ -17,7 +17,7 @@ suites:
 
   namespace-integrity:
     description: 改名与权限拒绝后的目录完整性
-    run: {group_jobs: 2, lightweight_clients: true}
+    run: {lightweight_clients: true, parallel_groups: true}
     matrix:
       - profiles: [single.no-cache.stage-off]
         cases: [fs.rename_nonempty_integrity]
@@ -28,7 +28,7 @@ suites:
 
   namespace-parallel:
     description: 并发目录操作
-    run: {jobs: 1, group_jobs: 1, timeout: 30m}
+    run: {timeout: 30m}
     matrix:
       - profiles: [triple.no-cache.stage-off]
         cases:
@@ -43,5 +43,3 @@ suites:
 run:
   timeout: 180m
   seed: 1
-  jobs: 1
-  group_jobs: 1

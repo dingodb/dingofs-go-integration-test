@@ -10,4 +10,3 @@ run:
   type: smoke
   timeout: 30m
   seed: 1
-  group_jobs: 1

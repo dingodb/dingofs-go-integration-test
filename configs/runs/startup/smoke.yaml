@@ -11,4 +11,4 @@ selections:
   - config: ../../suites/cache/startup-compatibility.yaml
     cases: [cache.joint_remote_repeated_hit]
     profiles: [single.startup.client-conf-cache-conf, single.startup.client-args-cache-args]
-run: {timeout: 60m, seed: 1, jobs: 1, group_jobs: 1}
+run: {timeout: 60m, seed: 1}

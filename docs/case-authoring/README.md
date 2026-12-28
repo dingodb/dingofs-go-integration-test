@@ -1,5 +1,7 @@
 # 用一份 YAML 调试普通用例并接入回归
 
+普通 Case 可共享兼容的挂载，各自在独立目录执行。需要单独占用挂载时写 `isolation: exclusive`，需要创建新客户端时写 `isolation: fresh`。允许并发的用例可写 `isolation: shared`，在通过版本审核前仍单独执行。框架负责分配并发额度。[隔离与示例](../group-parallel-execution.md)
+
 下面的两个文件可以配合使用。用例 ID 为 `data.repeated_read`，示例默认放在正式目录外，不影响回归范围。
 
 1. [Case 文件](repeated_read.yaml) 在 client1 写入 32 KiB，连续两次完整读回，最后删除并确认路径不存在。第二次读取是独立步骤，使用独立的长度和内容检查。

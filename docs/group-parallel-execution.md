@@ -1,13 +1,32 @@
 # 并行调度与资源隔离
 
-一次运行有两层调度。先判断哪些 Group 可以同时占用资源，再判断同一 Group 里哪些 Case 可以共用当前客户端会话并发执行。
+**Run** 代表一次执行，**Group** 代表一组共同准备、回收的资源，**Case** 代表一次用例执行。相同缓存模式的客户端数量、契约或物理资源不同，仍会拆成多个 Group。普通用例不填写并发数。
 
-| 要并行的工作 | 配置 | 放行条件 |
-| --- | --- | --- |
-| 不同 Group | `group_jobs` | Group 满足跨组并行策略，且挂载、工作目录、端口及需要独占观测的缓存资源均无冲突。[跨组策略](../internal/runner/group_policy.go) |
-| 同一 Group 中的 Case | `jobs` | 连续的 Case 均已按 ID 和定义版本获准并行。遇到独占 Case，先等在途 Case 收尾，再单独执行。[组内策略](../internal/runner/concurrency_policy.go) |
+## 用例作者选择隔离方式
 
-两个参数均默认 1，可设为 1–4。首次尝试跨组并行可从 `group_jobs: 2`、`jobs: 1` 开始。即使两者都为 1，一个双客户端 Case 仍可同时使用读写两个角色。对目标环境运行 `plan` 可查看实际生效的并发参数和资源限制。[正式套件配置](../configs/suites/) · [客户端会话](session-design.md)
+在用例 YAML 顶层可选填 `isolation`。省略时沿用已审核策略，新用例默认单独执行。
+
+| 声明 | 共享客户端 | 组内调度 |
+|---|---|---|
+| `shared` | 可以 | 完成 ID 和定义版本审核后，允许与相邻的可并发 Case 同时运行 |
+| `exclusive` | 可以 | 等待组内在途 Case 收尾，单独执行，之后复用挂载 |
+| `fresh` | 需要全新会话 | 单独成组，兼容已有的 `fresh_client_session: true` |
+
+声明不能解除缓存计数、生命周期、全局资源和未审查用例的隔离要求。并发审批见[版本清单](../internal/cases/concurrency.go)，串行原因见[组内策略](../internal/runner/concurrency_policy.go)。独立目录只隔离文件名，共享缓存指标仍需要安静的观测窗口。
+
+## 运行维护
+
+v4 套件中有允许并发的 Case 时，框架默认每组最多同时运行 2 项。不同 Group 默认依次调度。资源经过审核的套件或 v1 Run 可用 `run.parallel_groups: true` 允许独立组重叠，默认最多 2 组。资源冲突和独占要求始终优先。v1 Run 自己决定组间策略，组内显式限制取各来源的最小值。v4 矩阵补测默认保持组内顺序。
+
+集群管理员可选在 v4 环境文件的 `environment.integration` 配置预算，两个值均为 1 至 4 的整数。预算同时用于自动分配和约束历史显式设置。环境中的预算不会自行打开组间并发。
+
+```yaml
+    concurrency:
+      max_groups: 2
+      max_cases_per_group: 2
+```
+
+历史数值字段继续兼容。用 `plan --summary` 查看生效上限、复用和独占原因。上限与实际重叠须分别统计，单个双端 Case 内仍可有并行的读写操作。
 
 ## 正式 Managed 套件
 
@@ -21,7 +40,7 @@
 
 跨组放行的发布可见性和元数据矩阵用例仍在各自会话内单独执行。调度器校验用例版本及契约摘要，限定使用已有文件系统、动态端口和独立客户端的 Managed 组。`close-to-open` 是套件名，若环境契约为严格的 `close-to-open`，仍然全局独占。
 
-需要串行对照时，在套件的 `run` 下设 `group_jobs: 1`。若也要关闭组内用例并发，再设 `jobs: 1`。调整后用新构建的 Runner 运行 `plan`，核对生效值、资源声明和用例清单。针对旧配置生成的试验补丁不必重复套用。
+需要串行对照时，关闭组间并发并设置 `run.serial_cases: true`，先核对离线计划。
 
 单个 `metadata.cross_client_manifest_10k` 用例完成写入并等满发布窗口后，写端和读端可同时扫描各自挂载上的清单。两端都结束后才比对或返回错误并清理。这一步与上述两项调度上限独立。
 
@@ -60,11 +79,10 @@ suites:
       - profiles: all
         cases: [data.overwrite_visibility, data.truncate_visibility]
 run:
-  jobs: 1
-  group_jobs: 2
+  timeout: 30m
 ```
 
-Attached 实例在环境中声明已有挂载及主机，不支持通过 profile 修改借用客户端。提高 `group_jobs` 不会使共享同一固定客户端或挂载的 Group 强行并行。
+Attached 实例在环境中声明已有挂载及主机，不支持通过 profile 修改借用客户端。允许跨组并发 不会使共享同一固定客户端或挂载的 Group 强行并行。
 
 ## 调度和隔离
 
@@ -92,6 +110,6 @@ Helper 退出无法确认时，Session 会保留它可能仍在使用的挂载�
 
 ## 查看调度结果
 
-- **运行前**，用 `plan` 查看 Group 申请的资源、独占原因，以及生效的 `jobs` 和 `group_jobs`。
+- **运行前**，用 `plan` 查看 Group 申请的资源、独占原因，以及组间和组内的实际限制。
 - **核对冲突**时，查看 `scheduling.resource_claims` 中的独占资源和 `scheduling.shared_resource_claims` 中的共享资源。同一资源只有双方均声明共享时才能并行。清理失败时，调度器也会隔离涉及的共享资源。
 - **运行后**，在 `report.json` 中对照并行上限 `group_jobs` 与实际峰值 `peak_group_jobs`。排查某个 Group 时，看它的客户端绑定（`client_bindings`）、运行时端口、排队耗时和执行耗时。
