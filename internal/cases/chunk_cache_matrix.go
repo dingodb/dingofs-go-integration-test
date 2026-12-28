@@ -59,7 +59,15 @@ func chunkCacheMatrixPhases(ctx context.Context, c *CaseContext, begin workflowB
 		copyContext := *c
 		copyContext.ReaderCTO, copyContext.ReaderMetadata, copyContext.ReaderBoundary = cto, meta, boundary
 		sum := sha256.Sum256(want)
-		return observeStrictCTO(ctx, &copyContext, role+"-"+phase, fmt.Sprintf("%x", sum), int64(len(want)), -1, published, window)
+		windowForRole := window
+		if c.rule == CacheExpiry {
+			readerRole := "client2"
+			if role == "cold" {
+				readerRole = "client3"
+			}
+			windowForRole = c.cacheWindow(readerRole, ChunkTTLFlag)
+		}
+		return observeStrictCTO(ctx, &copyContext, role+"-"+phase, fmt.Sprintf("%x", sum), int64(len(want)), -1, published, windowForRole)
 	}
 	r, e := c.Client.WriteFile(ctx, name, plan.versions[0])
 	published = time.Now()

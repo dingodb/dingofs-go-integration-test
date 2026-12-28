@@ -22,6 +22,15 @@ func mountCaseError(id string, count int) error {
 	return fmt.Errorf("case %s is not compatible with the selected attached suite (%d mounts); check the suite or use managed mode for remounts, process control and cache configuration", id, count)
 }
 
+// The shared regression name selects the published two-mount group only.
+// Keep the original group identity for reports and retries.
+func borrowedSuite(suite string, pair bool) string {
+	if pair && suite == "regression" {
+		return "integration"
+	}
+	return suite
+}
+
 // Bind only routes published for the borrowed topology. A managed profile
 // must never become an attached scenario just by changing the client mode.
 func attachedSequence(b businessFlags, smoke bool, tag, path, suite, env string, count int, log io.Writer) ([]sequenceStep, error) {
@@ -29,6 +38,7 @@ func attachedSequence(b businessFlags, smoke bool, tag, path, suite, env string,
 	if count == 2 {
 		fast = "quick"
 	}
+	suite = borrowedSuite(suite, count == 2)
 	filtered := b.active() || len(b.caseIDs) > 0 || tag != ""
 	if suite == "" {
 		suite = fast

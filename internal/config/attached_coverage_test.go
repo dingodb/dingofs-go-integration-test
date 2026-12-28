@@ -123,20 +123,20 @@ func TestTikvSuiteMigrationCoverage(t *testing.T) {
 	}
 }
 
-func TestAttached16CrossNodeSuiteUsesFinalTenSecondBoundary(t *testing.T) {
+func TestAttached16CrossNodeSuiteUsesCaseContracts(t *testing.T) {
 	const path = "../../configs/suites/filesystem/existing-mounts.yaml"
 	cfg, err := loadFormalGroup(path, "integration--cross-client")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, group := range cfg.Groups {
-		if group.ConsistencyContract != "final-consistency" || group.ConsistencyWindow != 10*time.Second {
+		if group.ConsistencyContract != "" || group.ConsistencyWindow != 0 {
 			t.Errorf("group %s contract/window = %s/%s", group.ID, group.ConsistencyContract, group.ConsistencyWindow)
 		}
 		for _, id := range group.Cases {
 			testCase, ok := cases.Lookup(id)
-			if !ok || !slices.Contains(testCase.Execution.ConsistencyContracts, "final-consistency") {
-				t.Errorf("Attached group %s selects non-bounded case %s", group.ID, id)
+			if !ok || !slices.Equal(testCase.Execution.ConsistencyContracts, []string{cases.CaseContract(id)}) {
+				t.Errorf("Attached group %s has incorrect contract for case %s", group.ID, id)
 			}
 
 		}

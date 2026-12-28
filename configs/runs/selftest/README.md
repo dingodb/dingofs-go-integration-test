@@ -9,7 +9,7 @@
 | 已有双端挂载验证正式冒烟中适用的 Case | `./devtest plan --target 16-tikv --attached --run smoke --summary` |
 | 使用 40 集成环境执行正式冒烟预演 | `./devtest plan --target 40-dingofs --integration --run smoke --summary` |
 
-`--dev --run` 从 [full.yaml](full.yaml) 选取自测场景。两种自测模式都保留各自的 Profile 和场景身份，缺口可通过 `--require-all` 阻止执行。详见[按回归范围自测](../../../docs/dev-selftest.md#按回归范围自测)。
+`--dev --run` 从 [extended.yaml](extended.yaml) 选取自测场景。已有双挂载可用 `--attached` 或两个 `--mount`。两边要运行相同的双端用例时，使用 [`--suite regression`](../../../docs/dev-selftest.md#双端回归复用)。两种自测模式都保留各自的 Profile 和场景身份，缺口可通过 `--require-all` 阻止执行。详见[按回归范围自测](../../../docs/dev-selftest.md#按回归范围自测)。
 
 替换待测客户端时选下方的同机档位。两份 v2 组合默认使用 40 环境，传入 `--target` 时按指定环境逐批检查资源。
 
@@ -31,7 +31,10 @@
 | [standard](standard.yaml) | quick、链接与稀疏写、元数据、三端收敛、本地缓存 | 16 | 5 | 10 |
 | [recovery](recovery.yaml) | 重挂后持久性 | 1 | 1 | 2 |
 | [full](full.yaml) | 上述同机用例的并集 | 19 | 7 | 13 |
+| [regression](regression.yaml) | 与已有双挂载共用的双端回归 | 52 | 1 | 2 |
+| [extended](extended.yaml) | 开发模式按模块、Case 或 Run 选测时使用的扩展范围 | 57 | 5 | 9 |
 
-- 增加用例或调整适用配置，修改[基础读写](../../suites/data/overwrite.yaml)、[多端可见性](../../suites/consistency/links-and-attributes.yaml)、[重挂恢复](../../suites/recovery/remount.yaml)或[缓存读路径](../../suites/cache/local-hit.yaml)的 `matrix`。
+- 双端共用的用例 ID 及顺序维护在[快速清单](../../profiles/cases/dual-quick.yaml)和[回归清单](../../profiles/cases/dual-regression.yaml)。快速清单应为回归清单的子集。
+- 增加其他用例或调整适用配置，修改[基础读写](../../suites/data/overwrite.yaml)、[多端可见性](../../suites/consistency/links-and-attributes.yaml)、[重挂恢复](../../suites/recovery/remount.yaml)或[缓存读路径](../../suites/cache/local-hit.yaml)的 `matrix`。
 - 调整客户端角色或缓存参数，修改[源 Suite 所选拓扑](../../profiles/README.md#选择环境组合)引用的 Profile。
 - 调整某档运行范围，修改对应 Run 的 `selections`。正式全量回归使用[上一级的 full.yaml](../full.yaml)。

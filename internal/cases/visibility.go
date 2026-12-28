@@ -69,6 +69,16 @@ func (p *visibilityProgress) advance(correct bool, elapsed, window time.Duration
 	return false, nil
 }
 
+// A completed boundary round can fail. Record its verdict alongside the
+// individual snapshot checks before returning the original consistency error.
+// RPC completion time is evidence, not a deadline for finishing every read.
+func (p *visibilityProgress) checkConvergence(c *CaseContext, phase string, window, elapsed time.Duration) error {
+	if p.final {
+		return c.Checks.Bool(phase+"/converged", true, p.matched)
+	}
+	return c.Checks.Duration(phase+"/converged", window, p.elapsed(elapsed))
+}
+
 // Successful final checks use the logical publication window; RPC completion
 // latency remains in VisibilityObservation.Elapsed and RoundStartedElapsed.
 func (p *visibilityProgress) elapsed(actual time.Duration) time.Duration {
@@ -166,6 +176,10 @@ func waitFileObservation(ctx context.Context, reader Client, metadata MetadataCl
 		}
 		correct := round.stat.Errno == 0 && round.read.Errno == 0 && !round.meta.IsDir && round.meta.Size == int64(len(expected)) && bytes.Equal(round.data, expected) && (metadataMatches == nil || metadataMatches(round.meta))
 		done, err := progress.advance(correct, elapsed, window, contract)
+		if window == 0 && contract == FinalConsistency {
+			// Immediate checks record all first-read mismatches in the ledger.
+			return round, elapsed, nil
+		}
 		if err != nil || done {
 			return round, progress.elapsed(elapsed), err
 		}

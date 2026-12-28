@@ -4,6 +4,8 @@ import (
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
+	"dingofs-test/internal/report"
+	"strings"
 	"testing"
 )
 
@@ -75,5 +77,29 @@ func TestPairWithinCrossHostGroupUsesGroupScopedPermissions(t *testing.T) {
 	}
 	if _, err := validateCaseClients(c, g, resources); err != nil {
 		t.Fatalf("same-host pair inside valid cross-host group rejected: %v", err)
+	}
+}
+
+func TestSameMountCTOBindsOneRealMount(t *testing.T) {
+	g, resources := contractResources()
+	g.Clients = g.Clients[:1]
+	g.SameClientCTO = true
+	c, ok := g.LookupCase("data.close_to_open_visibility")
+	if !ok {
+		t.Fatal("missing same-client case")
+	}
+	roles, err := validateCaseClients(c, g, resources)
+	if err != nil || len(roles) != 1 || roles[0] != "client1" {
+		t.Fatalf("roles %v, error %v", roles, err)
+	}
+	var r report.CaseResult
+	addCaseMetadata(&r, c)
+	if strings.Contains(r.CaseName, "跨客户端") || !strings.Contains(r.CaseName, "同客户端") || r.DefinitionSnapshot.Execution.Clients.IndependentMounts {
+		t.Fatalf("misleading same-client snapshot: %s", r.CaseName)
+	}
+	g.SameClientCTO = false
+	c, _ = g.LookupCase(c.ID)
+	if _, err = validateCaseClients(c, g, resources); err == nil {
+		t.Fatal("dual case ran without client2")
 	}
 }

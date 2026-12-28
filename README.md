@@ -23,6 +23,13 @@ DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模�
 
 ## 选择测试范围
 
+开发自测和已有双挂载可[复用双端回归用例](docs/dev-selftest.md#双端回归复用)。默认 `quick` 验证 6 项，`--suite regression` 验证同一份 52 项清单。也可以在下面两条命令中把 `--suite regression` 换成相同的一个或多个 `--case ID`。
+
+```bash
+./devtest plan --target 16-tikv --dev --client-binary ./build/dingo-client --suite regression --summary
+./devtest plan --target 16-tikv --mount /mnt/dingo1 --mount /mnt/dingo2 --suite regression --summary
+```
+
 [环境清单](configs/environments/README.md)与[部署清单](configs/deployments/)按部署 ID 同名配对。用 `./devtest environments list` 查看可选模式和资源。`40-dingofs` 和 `40` 是不同部署，使用前请核对目标。
 
 [Run 与模式选择指南](configs/runs/README.md#先预览测试范围)说明不同环境的可执行项、缺口和正式验收要求。

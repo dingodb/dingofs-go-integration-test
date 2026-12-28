@@ -1,0 +1,17 @@
+# 缓存过期专项。使用独立挂载，读端按启动参数检查，和 CTO 首次打开分开报告。
+version: 4
+name: cache-expiry
+description: Inode 属性、改名及删除后的 Dentry、跨块写入与截断后的 Chunk 过期可见性
+client_placement: same-host
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/metadata.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/metadata-cache.yaml
+  - ../../profiles/topologies/triple-client.yaml
+matrix:
+  - profiles: [dual.no-cache.stage-off-reader-fuse-metadata-off]
+    cases: [metadata.ctime_cross_client, meta.rename_visibility]
+  - profiles: [triple.local-read.stage-off]
+    cases: [data.chunk_cache_matrix]
+run: {timeout: 30m, seed: 1, jobs: 1, group_jobs: 1}

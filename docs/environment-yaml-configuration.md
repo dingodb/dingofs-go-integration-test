@@ -173,7 +173,74 @@ run:
 
 ## 一致性契约
 
-多客户端 Group 使用 `final-consistency`，观察窗口固定为 10 秒。写端完成发布后，读端在 10 秒边界发起最终检查，按用例核对内容、长度或元数据。基础可见性检查在边界前静默等待，持续读取用例可在窗口内采样。报告中的 `observations` 记录实际观察时间。[用例定义与检查项](../internal/cases/README.md)
+Group 将使用同一套配置的用例编到一起，共用挂载和资源。判定规则来自用例和具体步骤。同一组内可以先验证关闭后首次打开，再验证缓存过期，不需要重新挂载或更换组。旧文件中的 `consistency_contract: final-consistency` 和 `consistency_window: 10s` 仅兼容读取，不传给用例。
+
+| 用例契约 | 判定时机与通过条件 |
+| --- | --- |
+| `close-to-open` | 每次写端成功关闭后，读端立即首次打开目标文件。读取前不做读端 stat，不等待 TTL，不重试。首次内容、长度或同轮元数据不符即失败。 |
+| `cache-expiry` | 写端完成对应操作后开始计时，读端按下表等待并发起一轮检查。 |
+| `atomicity` | 按操作逐次判定。以并发 rename 覆盖为例，每次读取必须是已开始发布的完整版本，缺失、短读、混合内容或未知版本都会失败。循环结束立即核验最终版本。 |
+| `file-handle` | 操作返回后立即核验原句柄的语义，另行判断重新打开的结果。`data.unlink_open_fd` 立即读旧句柄，原路径按 Dentry 边界检查 ENOENT。 |
+| `final-consistency` | 普通最终可见性用例默认等待 10 秒，可在用例 YAML 顶层写 `consistency_window: 5s` 等大于零且不超过 60 秒的时长。该设置只适用于普通最终一致性。 |
+
+| 读端缓存 | 判定时间 | TTL 为 0 / 5 / 10 / 30 秒时的等待秒数 |
+| --- | --- | --- |
+| Inode 属性 | `vfs_meta_inode_attr_ttl_s` | 0 / 5 / 10 / 30 |
+| Dentry | `vfs_meta_dentry_cache_ttl_s + 1s` | 1 / 6 / 11 / 31 |
+| Chunk | `vfs_meta_chunk_fresh_time_s + 1s` | 1 / 6 / 11 / 31 |
+
+Inode 在等于 TTL 时已过期。Dentry 和 Chunk 在整秒等于 TTL 时仍可能有效，需要跨过下一秒。Chunk 参数在客户端启动时确定，测试过程不修改它。默认值为 10 秒时，检查时间固定为 11 秒。`data.chunk_cache_matrix` 分别使用热读端和冷读端的配置，验证跨块读回结果。该结果本身不能证明指定缓存层发生过命中。
+
+`meta.remote_metadata_matrix` 的创建、覆盖和截断步骤使用 Inode 边界，改名使用 Dentry 边界。下表中的改名流程按指定步骤使用 Dentry 边界，其余步骤保留用例的普通窗口。预先查找不存在路径的 negative dentry 场景可能涉及 FUSE 负缓存，保留普通最终可见性判定。
+
+| 用例 | 计时起点 | 检查阶段 |
+| --- | --- | --- |
+| `meta.batch_namespace_visibility` | 写端完成整批改名和删除 | `mutate` |
+| `meta.directory_tree_rename_visibility` | 写端完成目录树改名 | `rename` |
+| `meta.rename_recreate_old_visibility` | 写端完成改名，尚未重建旧路径 | `rename` |
+| `meta.rename_visibility` | 写端将 old 改为 new，随后删除已被读端查过的 new | 改名和删除两次分别计时 |
+
+已有挂载配置了 `cache_metrics_port` 时，先核对挂载点和文件系统身份，再读取运行时参数。端点无法验证、必需参数缺失或无效时返回 ERROR。未配置端口时读取配置快照。托管客户端优先使用就绪时从进程读取的生效参数（`launch`），核对 PID 和启动标识后取值。缺少该证据时依次使用最终配置快照、读端 Profile、环境覆盖项。没有配置证据时采用默认值 10 秒。显式 0 保留原意。
+
+报告中的 `consistency_contract` 标明用例规则，`publication_window` 标明普通步骤的窗口，`cache_boundaries` 记录每个读端的参数、来源、TTL 和判定时间。改名用例保留 `rename_boundary`。实际发起与完成时刻见 `observations` 中的 `round_started_elapsed` 和 `elapsed`。可通过[用例定义与检查项](../internal/cases/README.md)查看步骤。
+
+### 严格 CTO 基线和缓存对照
+
+使用[严格 CTO 矩阵](../configs/suites/consistency/cto-matrix.yaml)复用[同一份 7 个用例清单](../configs/profiles/cases/cto.yaml)。先用 `cto-baseline` 检查双端直接 I/O 和两个句柄场景，再用 `cto-matrix` 比较四组结果。两个命令都会执行跨客户端直接 I/O 的 7 项，汇总时分开计数。
+
+```bash
+runner=./bin/dingofs-test-runner
+env_file=configs/environments/16-tikv.yaml
+matrix=configs/suites/consistency/cto-matrix.yaml
+"$runner" run --environment "$env_file" --config "$matrix" --suite cto-baseline
+"$runner" run --environment "$env_file" --config "$matrix" --suite cto-matrix
+"$runner" run --environment "$env_file" --config configs/suites/consistency/cache-expiry.yaml
+```
+
+| 环境配置 | DingoFS 挂载数 | 读写端设置 | CTO 项数 |
+| --- | ---: | --- | ---: |
+| `single.cto.direct` | 1 | 直接 I/O 基线 | 7 |
+| `dual.cto.direct` | 2 | 直接 I/O 基线 | 7 |
+| `single.cto.cached` | 1 | 本地读缓存，保留客户端默认元数据及页缓存设置 | 7 |
+| `dual.cto.cached` | 2 | 本地读缓存，保留客户端默认元数据及页缓存设置 | 7 |
+
+[客户端配置](../configs/profiles/clients/cto.yaml)在每个基线客户端启动时设置 `fuse_enable_direct_io=true`、`fuse_enable_keep_cache=false`、`fuse_attr_cache_timeout_s=0`、`fuse_entry_cache_timeout_s=0`、`vfs_meta_inode_attr_ttl_s=0`、`vfs_meta_dentry_cache_ttl_s=0`、`vfs_meta_chunk_fresh_time_s=0` 和 `vfs_meta_warmup_small_file_enable=false`。就绪检查核对启动参数，缺失或不匹配会阻止执行。可按 `report.json` 的 `client_configs[].launch.observed_flags` 核对每个进程，Chunk 在运行期间保持启动值。缓存对照使用 `local-read-cache`。两组均关闭写回、保留 stage 开关，不使用远程缓存组。
+
+[单挂载拓扑](../configs/profiles/topologies/cto.yaml)显式指定 `same_client_cto: true`。仅限一个托管挂载和严格 CTO 用例，报告模式为 `same-mount-cto`。事件里的 client1、client2 分别是写、读执行进程，共用同一个 DingoFS 客户端。首次打开前没有等待或重试。单挂载的 fsync 基线在关闭前通过写入 FD 采集属性，覆盖及变更用例在首次读回后检查写端属性，防止路径查询提前刷新缓存。双挂载仍校验客户端挂载独立性。单独复测某一组可在矩阵命令后加 `--environment-profile dual.cto.cached` 等选项。
+
+两种缓存配置使用相同断言，读到旧版或混合内容都记录为失败。此矩阵独立执行，现有回归准入范围保持不变。判断缓存开启时的产品行为要结合对应挂载的一致性承诺。[缓存过期专项](../configs/suites/consistency/cache-expiry.yaml)在同一主机创建独立挂载，分别检查 Inode、Dentry 和双读端 Chunk 的实际到期边界。
+
+#### 跨客户端首次打开失败后的缓存过期对照
+
+```bash
+./bin/dingofs-test-runner run --environment configs/environments/16-tikv.yaml \
+  --config configs/suites/consistency/cto-matrix.yaml --suite cto-matrix \
+  --environment-profile dual.cto.cached --cto-expiry-control
+```
+
+`--cto-expiry-control` 默认关闭。开启后，覆盖、缩短、扩展、追加和跨 Chunk 覆盖这五项在跨客户端 V2 或 V3 首次打开校验失败且已有观测时追加诊断。只读一次原文件，再在独立文件预热上一版并重做同一变更，后者到达对照点才首次打开新版。两次分别从各自写端成功关闭计时，按读端 `max(Inode TTL, Dentry TTL + 1s, Chunk 新鲜期 + 1s)` 发起读取。默认缓存组每项约增加 22 秒和文件读写开销。缺少 TTL 依据时记录诊断错误，严格 CTO 结果独立保留。
+
+报告中 `observations` 保留原观测，`cto_expiry_controls` 单列对照。内容按长度和 SHA-256 区分目标版、上一版和其他内容。对照通过还要求文件大小和 mtime 与写端一致。详情见[两轮实测](validation-16-tikv-cto-expiry-20261228.md)。
 
 ## 选择与执行
 

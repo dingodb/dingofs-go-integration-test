@@ -2,12 +2,12 @@
 
 写入并观察基线:
   id: baseline
-  description: 写端写入 initial_size 字节并关闭文件。读端在 10 秒内轮询，每轮先执行 stat，再读取整个文件。同一轮中文件大小和读取长度均为 initial_size 字节，且内容与写入数据完全一致时，进入追加步骤。
+  description: 写端写入 initial_size 字节并关闭文件。读端在用例观察窗口内轮询，每轮先执行 stat，再读取整个文件。同一轮中文件大小和读取长度均为 initial_size 字节，且内容与写入数据完全一致时，进入追加步骤。
   checks:
   - id: baseline/write-complete
     expect: 写端返回的写入字节数等于 initial_size。
   - id: baseline/converged
-    expect: 读端在 10 秒内轮询，至少一轮的大小、读取长度和内容均匹配初始文件。
+    expect: 读端在用例观察窗口内轮询，至少一轮的大小、读取长度和内容均匹配初始文件。
   - id: baseline/size
     expect: stat 成功，目标不是目录，文件大小为 initial_size 字节。
   - id: baseline/length
@@ -17,12 +17,12 @@
 
 追加并观察结果:
   id: append
-  description: 写端使用 O_APPEND 追加 append_size 字节并关闭文件。关闭成功后等待 10 秒，读端在同一轮核对文件大小和实际读取长度，两者均须为 initial_size + append_size 字节。原前缀须与追加前一致，新增尾部须与追加数据一致，完整内容须等于两者按此顺序拼接的结果。
+  description: 写端使用 O_APPEND 追加 append_size 字节并关闭文件。关闭成功后等待本用例的观察窗口结束，读端在同一轮核对文件大小和实际读取长度，两者均须为 initial_size + append_size 字节。原前缀须与追加前一致，新增尾部须与追加数据一致，完整内容须等于两者按此顺序拼接的结果。
   checks:
   - id: append/write-complete
     expect: 写端返回的写入字节数等于 append_size。
   - id: append/converged
-    expect: 到达本阶段 10 秒边界时，读端同一轮观察到大小为 initial_size + append_size 字节且内容等于追加前数据与追加尾部依次拼接的结果。
+    expect: 本阶段观察窗口结束时，读端同一轮观察到大小为 initial_size + append_size 字节且内容等于追加前数据与追加尾部依次拼接的结果。
   - id: append/size
     expect: stat 成功，目标不是目录，文件大小为 initial_size + append_size 字节。
   - id: append/length
@@ -41,7 +41,7 @@
   - id: cleanup/remove-complete
     expect: 写端删除原路径返回 errno 0。
   - id: cleanup/converged
-    expect: 删除后 10 秒边界，读端的 stat 和读取均返回 ENOENT。
+    expect: 删除后用例观察窗口结束时，读端的 stat 和读取均返回 ENOENT。
   - id: cleanup/absent
     expect: 读端同一轮对原路径执行 stat 和读取，均返回 ENOENT。
 
@@ -49,14 +49,14 @@
   id: v1
   generation: 1
   boundary: close-returned
-  description: client1 写入基线数据后关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v1 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
+  description: client1 写入基线数据后关闭文件。client2 立即首次打开，先完整读取并核对 v1 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
   checks:
   - id: publish-bytes/v1
     expect: v1 发布返回的字节数等于初始版本的数据长度。
   - id: writer-size/v1
     expect: v1：写端 stat 的大小等于该版本的预期文件长度。
   - id: first-open/v1
-    expect: v1：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+    expect: v1：写端关闭成功后立即首次打开文件，在 stat 前完整读取一次。
   - id: content/v1
     expect: v1：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
   - id: metadata/v1
@@ -66,20 +66,20 @@
   - id: read/v1
     expect: v1：整文件摘要读取返回 errno 0。
   - id: stable/v1
-    expect: v1：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+    expect: v1：首次打开这一轮的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
 
 追加数据后关闭并核验:
   id: v2
   generation: 2
   boundary: close-returned
-  description: client1 追加数据后关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v2 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
+  description: client1 追加数据后关闭文件。client2 立即首次打开，先完整读取并核对 v2 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
   checks:
   - id: publish-bytes/v2
     expect: v2 发布返回的字节数等于本次追加的字节数，即新旧文件长度之差。
   - id: writer-size/v2
     expect: v2：写端 stat 的大小等于该版本的预期文件长度。
   - id: first-open/v2
-    expect: v2：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+    expect: v2：写端关闭成功后立即首次打开文件，在 stat 前完整读取一次。
   - id: content/v2
     expect: v2：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
   - id: metadata/v2
@@ -89,20 +89,20 @@
   - id: read/v2
     expect: v2：整文件摘要读取返回 errno 0。
   - id: stable/v2
-    expect: v2：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+    expect: v2：首次打开这一轮的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
 
 追加数据后同步关闭并核验:
   id: v3
   generation: 3
   boundary: fsync-and-close-returned
-  description: client1 追加数据后执行 fsync 并关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v3 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
+  description: client1 追加数据后执行 fsync 并关闭文件。client2 立即首次打开，先完整读取并核对 v3 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
   checks:
   - id: publish-bytes/v3
     expect: v3 发布返回的字节数等于本次追加的字节数，即新旧文件长度之差。
   - id: writer-size/v3
     expect: v3：写端 stat 的大小等于该版本的预期文件长度。
   - id: first-open/v3
-    expect: v3：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+    expect: v3：写端关闭成功后立即首次打开文件，在 stat 前完整读取一次。
   - id: content/v3
     expect: v3：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
   - id: metadata/v3
@@ -112,20 +112,20 @@
   - id: read/v3
     expect: v3：整文件摘要读取返回 errno 0。
   - id: stable/v3
-    expect: v3：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+    expect: v3：首次打开这一轮的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
 
 跨块定位写后关闭并核验:
   id: v2
   generation: 2
   boundary: close-returned
-  description: client1 跨块定位覆盖后关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v2 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
+  description: client1 跨块定位覆盖后关闭文件。client2 立即首次打开，先完整读取并核对 v2 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
   checks:
   - id: publish-bytes/v2
     expect: v2 发布返回的字节数等于4096，即本次跨块定位覆盖的字节数。
   - id: writer-size/v2
     expect: v2：写端 stat 的大小等于该版本的预期文件长度。
   - id: first-open/v2
-    expect: v2：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+    expect: v2：写端关闭成功后立即首次打开文件，在 stat 前完整读取一次。
   - id: content/v2
     expect: v2：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
   - id: metadata/v2
@@ -135,20 +135,20 @@
   - id: read/v2
     expect: v2：整文件摘要读取返回 errno 0。
   - id: stable/v2
-    expect: v2：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+    expect: v2：首次打开这一轮的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
 
 跨块定位写后同步关闭并核验:
   id: v3
   generation: 3
   boundary: fsync-and-close-returned
-  description: client1 跨块定位覆盖后执行 fsync 并关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v3 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
+  description: client1 跨块定位覆盖后执行 fsync 并关闭文件。client2 立即首次打开，先完整读取并核对 v3 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
   checks:
   - id: publish-bytes/v3
     expect: v3 发布返回的字节数等于4096，即本次跨块定位覆盖的字节数。
   - id: writer-size/v3
     expect: v3：写端 stat 的大小等于该版本的预期文件长度。
   - id: first-open/v3
-    expect: v3：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+    expect: v3：写端关闭成功后立即首次打开文件，在 stat 前完整读取一次。
   - id: content/v3
     expect: v3：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
   - id: metadata/v3
@@ -158,20 +158,20 @@
   - id: read/v3
     expect: v3：整文件摘要读取返回 errno 0。
   - id: stable/v3
-    expect: v3：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+    expect: v3：首次打开这一轮的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
 
 扩展文件后关闭并核验:
   id: v2
   generation: 2
   boundary: close-returned
-  description: client1 扩展文件后关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v2 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
+  description: client1 扩展文件后关闭文件。client2 立即首次打开，先完整读取并核对 v2 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
   checks:
   - id: publish-bytes/v2
     expect: v2 发布返回的字节数等于0，扩展操作只改变长度。
   - id: writer-size/v2
     expect: v2：写端 stat 的大小等于该版本的预期文件长度。
   - id: first-open/v2
-    expect: v2：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+    expect: v2：写端关闭成功后立即首次打开文件，在 stat 前完整读取一次。
   - id: content/v2
     expect: v2：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
   - id: metadata/v2
@@ -181,20 +181,20 @@
   - id: read/v2
     expect: v2：整文件摘要读取返回 errno 0。
   - id: stable/v2
-    expect: v2：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+    expect: v2：首次打开这一轮的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
 
 扩展文件后同步关闭并核验:
   id: v3
   generation: 3
   boundary: fsync-and-close-returned
-  description: client1 扩展文件后执行 fsync 并关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v3 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
+  description: client1 扩展文件后执行 fsync 并关闭文件。client2 立即首次打开，先完整读取并核对 v3 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
   checks:
   - id: publish-bytes/v3
     expect: v3 发布返回的字节数等于0，扩展操作只改变长度。
   - id: writer-size/v3
     expect: v3：写端 stat 的大小等于该版本的预期文件长度。
   - id: first-open/v3
-    expect: v3：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+    expect: v3：写端关闭成功后立即首次打开文件，在 stat 前完整读取一次。
   - id: content/v3
     expect: v3：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
   - id: metadata/v3
@@ -204,20 +204,20 @@
   - id: read/v3
     expect: v3：整文件摘要读取返回 errno 0。
   - id: stable/v3
-    expect: v3：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+    expect: v3：首次打开这一轮的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
 
 缩小文件后关闭并核验:
   id: v2
   generation: 2
   boundary: close-returned
-  description: client1 缩小文件后关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v2 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
+  description: client1 缩小文件后关闭文件。client2 立即首次打开，先完整读取并核对 v2 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
   checks:
   - id: publish-bytes/v2
     expect: v2 发布返回的字节数等于0，截短操作只改变长度。
   - id: writer-size/v2
     expect: v2：写端 stat 的大小等于该版本的预期文件长度。
   - id: first-open/v2
-    expect: v2：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+    expect: v2：写端关闭成功后立即首次打开文件，在 stat 前完整读取一次。
   - id: content/v2
     expect: v2：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
   - id: metadata/v2
@@ -227,20 +227,20 @@
   - id: read/v2
     expect: v2：整文件摘要读取返回 errno 0。
   - id: stable/v2
-    expect: v2：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+    expect: v2：首次打开这一轮的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
 
 缩小文件后同步关闭并核验:
   id: v3
   generation: 3
   boundary: fsync-and-close-returned
-  description: client1 缩小文件后执行 fsync 并关闭文件。满 10 秒后，client2 重新打开，先完整读取并核对 v3 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
+  description: client1 缩小文件后执行 fsync 并关闭文件。client2 立即首次打开，先完整读取并核对 v3 的长度和 SHA-256，再核对 stat 的大小、修改时间和文件末尾的 EOF。
   checks:
   - id: publish-bytes/v3
     expect: v3 发布返回的字节数等于0，截短操作只改变长度。
   - id: writer-size/v3
     expect: v3：写端 stat 的大小等于该版本的预期文件长度。
   - id: first-open/v3
-    expect: v3：等到本阶段的 10 秒观察边界后重新打开文件，在 stat 前完整读取一次。
+    expect: v3：写端关闭成功后立即首次打开文件，在 stat 前完整读取一次。
   - id: content/v3
     expect: v3：整文件 SHA-256 等于本阶段预期数据的摘要，实际读取字节数等于预期长度。
   - id: metadata/v3
@@ -250,13 +250,13 @@
   - id: read/v3
     expect: v3：整文件摘要读取返回 errno 0。
   - id: stable/v3
-    expect: v3：边界这一次观察的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
+    expect: v3：首次打开这一轮的读取、整文件摘要、长度、元数据及 EOF 全部匹配。
 
 准备定位写文件:
   id: prepare
   actor: client1
   boundary: initial-file
-  description: 创建 32 KiB 的全零文件，等待 10 秒后开始定位写。
+  description: 创建 32 KiB 的全零文件，创建成功后开始定位写。
   checks:
   - id: initial-size
     expect: 创建全零文件返回的写入字节数等于全部定位写区段的总长度。
@@ -275,12 +275,12 @@
   actor: client2
   boundary: reader-observed
   after: concurrent-write
-  description: 从全部写请求成功完成后计时。到达 10 秒边界时，第二个客户端核验文件长度为 32 KiB、整文件 SHA-256 与按段顺序拼接的预期数据一致，再按偏移读回八段并逐段比较内容。
+  description: 全部写请求成功返回后，第二个客户端核验文件长度为 32 KiB、整文件 SHA-256 与按段顺序拼接的预期数据一致，再按偏移读回八段并逐段比较内容。
   checks:
   - id: final-digest
     expect: 整文件 SHA-256 与按区段拼接的数据一致，读取长度等于所有区段总长。
   - id: reader-converged
-    expect: 到达本阶段的 10 秒观察边界时，读端可读到完整预期数据。
+    expect: 写请求全部返回后立即读到完整预期数据。
   - id: block-content
     expect: 从每个区段的偏移读回的数据均与分配给该段的数据相同。
 
@@ -294,12 +294,12 @@
 
 写入并读回截断前文件:
   id: baseline
-  description: 写端写入 initial_size 字节。读端在 10 秒内轮询，读取长度和完整内容与基线匹配后才继续。
+  description: 写端写入 initial_size 字节。读端在用例观察窗口内轮询，读取长度和完整内容与基线匹配后才继续。
   checks:
   - id: write-complete
     expect: 实际写入字节数等于提交的全部数据长度。
   - id: reader-baseline-converged
-    expect: 写入后 10 秒内轮询，至少一次读回完整的初始版本。
+    expect: 写入后在用例观察窗口内轮询，至少一次读回完整的初始版本。
   - id: reader-baseline-length
     expect: 读端读取初始文件得到 initial_size 字节。
   - id: reader-baseline-content
@@ -312,7 +312,7 @@
   - id: truncate-complete
     expect: 写端将文件缩至 truncated_size 字节，操作返回 errno 0。
   - id: reader-truncate-converged
-    expect: 截断成功后的 10 秒边界，读端可见截断后的完整版本。
+    expect: 截断成功后的用例观察窗口结束时，读端可见截断后的完整版本。
   - id: reader-truncated-size
     expect: 读端 stat 的文件大小等于 truncated_size。
   - id: reader-truncated-length
@@ -322,10 +322,10 @@
 
 删除并确认读端不可见:
   id: cleanup
-  description: 删除成功后等待 10 秒，读端确认原路径已消失。
+  description: 删除成功后等待本用例的观察窗口结束，读端确认原路径已消失。
   checks:
   - id: reader-delete-converged
-    expect: 删除成功后到达 10 秒边界时，读端查不到原路径。
+    expect: 删除成功后观察窗口结束时，读端查不到原路径。
   - id: reader-deleted
     expect: 读端检查原路径，结果为不存在。
 
@@ -348,7 +348,7 @@
 核验文件身份和属性:
   id: observe
   actor: client2
-  description: 变更成功满 10 秒后，读端通过新路径核验文件身份和属性。
+  description: 变更成功并等待用例观察窗口结束后，读端通过新路径核验文件身份和属性。
   checks:
   - id: inode-preserved
     expect: 操作后文件 inode 编号与操作前相同且非零。
@@ -374,7 +374,7 @@
 核验文件身份、属性和长度:
   id: observe
   actor: client2
-  description: 变更成功满 10 秒后从 payload 核验文件身份、属性和长度。
+  description: 变更成功并等待用例观察窗口结束后从 payload 核验文件身份、属性和长度。
   checks:
   - id: inode-preserved
     expect: 操作后文件 inode 编号与操作前相同且非零。

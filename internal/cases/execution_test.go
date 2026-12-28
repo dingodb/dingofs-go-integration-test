@@ -41,11 +41,11 @@ func TestRegisteredResourceRequirements(t *testing.T) {
 		t.Fatal("cache member requirement aliases registration")
 	}
 	strict, _ := ExecutionFor("data.close_to_open_overwrite_visibility")
-	if len(strict.ConsistencyContracts) != 1 || strict.ConsistencyContracts[0] != "final-consistency" {
+	if len(strict.ConsistencyContracts) != 1 || strict.ConsistencyContracts[0] != CloseToOpen {
 		t.Fatalf("strict contract missing: %+v", strict)
 	}
 	bounded, _ := ExecutionFor("data.unlink_open_fd")
-	if len(bounded.ConsistencyContracts) != 1 || bounded.ConsistencyContracts[0] != "final-consistency" {
+	if len(bounded.ConsistencyContracts) != 1 || bounded.ConsistencyContracts[0] != FileHandle {
 		t.Fatalf("bounded contract missing: %+v", bounded)
 	}
 }

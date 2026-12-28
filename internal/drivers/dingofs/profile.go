@@ -88,11 +88,23 @@ func ProfileFlags(profile environment.ProfileSpec) map[string]string {
 	if profile.EntryCacheTimeoutS != nil {
 		flags["fuse_entry_cache_timeout_s"] = fmt.Sprint(*profile.EntryCacheTimeoutS)
 	}
+	if profile.DirectIO != nil {
+		flags["fuse_enable_direct_io"] = fmt.Sprint(*profile.DirectIO)
+	}
+	if profile.KeepCache != nil {
+		flags["fuse_enable_keep_cache"] = fmt.Sprint(*profile.KeepCache)
+	}
+	if profile.WarmupSmallFile != nil {
+		flags["vfs_meta_warmup_small_file_enable"] = fmt.Sprint(*profile.WarmupSmallFile)
+	}
 	if profile.ReaddirCache != nil {
 		flags["fuse_enable_readdir_cache"] = fmt.Sprint(*profile.ReaddirCache)
 	}
 	if profile.DentryCacheTTLS != nil {
 		flags["vfs_meta_dentry_cache_ttl_s"] = fmt.Sprint(*profile.DentryCacheTTLS)
+	}
+	if profile.ChunkFreshTimeS != nil {
+		flags["vfs_meta_chunk_fresh_time_s"] = fmt.Sprint(*profile.ChunkFreshTimeS)
 	}
 	if profile.InodeAttrTTLS != nil {
 		flags["vfs_meta_inode_attr_ttl_s"] = fmt.Sprint(*profile.InodeAttrTTLS)

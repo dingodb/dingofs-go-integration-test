@@ -1,0 +1,10 @@
+# 同一组严格 CTO 操作供两种客户端拓扑共用。
+version: 1
+cases:
+  - data.close_to_open_visibility
+  - data.close_to_open_overwrite_visibility
+  - data.close_to_open_shrink_visibility
+  - data.close_to_open_extend_visibility
+  - data.close_to_open_append_visibility
+  - data.close_to_open_chunk_visibility
+  - data.overwrite_reopen_visibility

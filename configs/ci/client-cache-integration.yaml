@@ -90,8 +90,6 @@ environment_profiles:
         profile: remote-fill-on-write
       client2:
         profile: remote-fill-on-write
-    consistency_contract: final-consistency
-    consistency_window: 10s
     mode: managed
     resources:
       cache:

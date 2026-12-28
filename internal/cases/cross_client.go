@@ -17,6 +17,13 @@ const defaultConsistencyWindow = 10 * time.Second
 const maxConsistencyWindow = 60 * time.Second
 const visibilityPollInterval = 100 * time.Millisecond
 
+func (c *CaseContext) renameWindow(ordinaryWindow time.Duration) time.Duration {
+	if c.ConsistencyContract != FinalConsistency {
+		return ordinaryWindow
+	}
+	return c.cacheWindow("client2", DentryTTLFlag)
+}
+
 // Base final-consistency cases do not touch the reader during the window.
 func waitBeforeObservation(ctx context.Context, contract string, start time.Time, window time.Duration) error {
 	if contract != "final-consistency" {

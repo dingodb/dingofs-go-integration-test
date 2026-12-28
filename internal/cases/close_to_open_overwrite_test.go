@@ -126,3 +126,32 @@ func TestCloseToOpenOverwriteRejectsBoundedContract(t *testing.T) {
 		t.Fatalf("bounded CTO downgrade accepted: writes=%d err=%v", writer.writes, err)
 	}
 }
+
+// Both executor processes use the same DingoFS mount. A writer-side lookup
+// after close can refresh the path before the first reader open.
+type sharedCTOMetadata struct {
+	localMetadata
+	r *ctoWarmedReader
+}
+
+func (m sharedCTOMetadata) Stat(ctx context.Context, name string) (executor.FileMetadata, executor.OpResult, error) {
+	if m.r.reads[m.r.writer.writes] != 1 {
+		return executor.FileMetadata{}, executor.OpResult{}, os.ErrInvalid
+	}
+	return m.localMetadata.Stat(ctx, name)
+}
+
+func TestSameMountCTOFirstOpenPrecedesEitherStat(t *testing.T) {
+	c, _ := Lookup("data.close_to_open_overwrite_visibility")
+	for _, stale := range []int{0, 2} {
+		base := localMetadata{localClient{t.TempDir()}}
+		w := &ctoPublishingWriter{localMetadata: base, warmed: map[int]bool{}}
+		r := &ctoWarmedReader{localMetadata: base, writer: w, stalePhase: stale, seen: map[int][]byte{}, reads: map[int]int{}}
+		meta := sharedCTOMetadata{base, r}
+		ledger, _ := check.New(c.Spec)
+		err := c.Run(context.Background(), &CaseContext{SameMountCTO: true, Client: w, Reader: r, WriterSync: w, WriterMetadata: meta, ReaderMetadata: meta, Checks: ledger, Seed: 7, ConsistencyContract: CloseToOpen})
+		if r.readWhileOpen || r.reads[1] != 1 || r.reads[2] != 1 || stale == 0 && (err != nil || ledger.Finish().Status != report.Pass || r.reads[3] != 1) || stale != 0 && (err == nil || ledger.Finish().Status != report.Fail || w.writes != 2) {
+			t.Fatalf("stale phase %d, reads=%v, err=%v", stale, r.reads, err)
+		}
+	}
+}

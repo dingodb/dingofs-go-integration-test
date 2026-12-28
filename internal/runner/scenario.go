@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/environment"
@@ -101,6 +102,7 @@ func scenarioProfile(p environment.ProfileSpec, flags map[string]string) (enviro
 	p.AttrCacheTimeoutS = intDefault("fuse_attr_cache_timeout_s", p.AttrCacheTimeoutS)
 	p.EntryCacheTimeoutS = intDefault("fuse_entry_cache_timeout_s", p.EntryCacheTimeoutS)
 	p.DentryCacheTTLS = intDefault("vfs_meta_dentry_cache_ttl_s", p.DentryCacheTTLS)
+	p.ChunkFreshTimeS = intDefault("vfs_meta_chunk_fresh_time_s", p.ChunkFreshTimeS)
 	p.InodeAttrTTLS = intDefault("vfs_meta_inode_attr_ttl_s", p.InodeAttrTTLS)
 	p.CacheShards = uintDefault("shards", p.CacheShards)
 	p.UploadStageInflights = uintDefault("upload_stage_max_inflights", p.UploadStageInflights)
@@ -108,7 +110,12 @@ func scenarioProfile(p environment.ProfileSpec, flags map[string]string) (enviro
 	if suffix, ok := flags["vfs_data_writeback_suffix"]; ok && p.WritebackSuffix == nil {
 		p.WritebackSuffix = &suffix
 	}
-	return p, boolDefault("fuse_enable_keep_cache", nil)
+	p.DirectIO = boolDefault("fuse_enable_direct_io", p.DirectIO)
+	p.WarmupSmallFile = boolDefault("vfs_meta_warmup_small_file_enable", p.WarmupSmallFile)
+	// Preserve the v1 location of KeepCache for equivalent overrides.
+	keep := boolDefault("fuse_enable_keep_cache", p.KeepCache)
+	p.KeepCache = nil
+	return p, keep
 }
 
 func scenarioID(cfg environment.Config, g environment.GroupSpec, id string) string {
@@ -116,6 +123,12 @@ func scenarioID(cfg environment.Config, g environment.GroupSpec, id string) stri
 		Case: id, Mode: g.Mode, Consistency: g.ConsistencyContract, WindowNS: int64(g.ConsistencyWindow),
 		CreateFilesystem: g.FilesystemLifecycle != nil && g.FilesystemLifecycle.Mode == "create",
 		DirectoryMode:    uint32(g.CrossHostDirectoryMode), FileMode: uint32(g.CrossHostFileMode),
+	}
+	// Keep the v1 scenario key stable for the existing client configuration.
+	// The assertion contract is independently versioned by ContractDigest.
+	if len(g.Clients) >= 2 && s.Consistency == "" {
+		s.Consistency = cases.FinalConsistency
+		s.WindowNS = int64(10 * time.Second)
 	}
 	hosts, bindings := ordinals{}, ordinals{}
 	clients := slices.Clone(g.Clients)

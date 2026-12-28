@@ -29,7 +29,7 @@ func phasesNegativeDentryCreatePublish(ctx context.Context, c *CaseContext, begi
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, metadata clients and checks are required")
 	}
-	window, err := visibilityWindow(c.ConsistencyWindow)
+	window, err := c.observationWindow("")
 	if err != nil {
 		return err
 	}

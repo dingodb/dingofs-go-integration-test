@@ -2,14 +2,15 @@ version: 2
 id: data.overwrite_reopen_visibility
 features: [overwrite, close-to-open]
 name: 覆盖写后关闭旧句柄并重新打开可见性
-description: 打开并读取旧版本的少量数据，覆盖写后等待 10 秒，关闭旧句柄并重新打开，必须读到完整新版。
+description: 打开并读取旧版本的少量数据，覆盖写成功后，关闭旧句柄并重新打开，必须读到完整新版。
 category: data-consistency
 run_level: regression
+publication: {cache_layers: [inode, dentry, chunk], updates: [held-rewrite]}
 parameters: {filename: payload, version_size: 4MiB}
 steps:
   - id: open-read-v1
     operation: 打开并读取旧版本
-    description: client1 写入 v1。发布满 10 秒后，client2 打开旧版本，读取最多 64 KiB 并保留句柄。
+    description: client1 写入 v1。发布成功后，client2 打开旧版本，读取最多 64 KiB 并保留句柄。
     checks:
       - expect: 首次读取的字节与 v1 的前 64 KiB 一致，文件更小时核对整个文件。
         id: v1-prefix-content
@@ -24,8 +25,8 @@ steps:
   - id: reopen-after-window
     actor: client2
     after: overwrite-v2
-    operation: 等待观察窗口并重新打开
-    description: 从覆盖写完成起满 10 秒后，读端关闭旧句柄并重新打开同一路径。
+    operation: 关闭旧句柄并立即重新打开
+    description: 到达本次判定时刻后，读端关闭旧句柄并立即重新打开同一路径。
     checks:
       - expect: 旧句柄成功关闭，重新打开路径返回成功。
         id: reopened

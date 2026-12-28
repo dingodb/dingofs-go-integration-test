@@ -2,7 +2,7 @@ version: 2
 id: data.truncate_visibility
 features: [truncate]
 name: 跨客户端截断缩小可见性
-description: 读端在 10 秒内轮询确认初始文件。截断成功后，在 10 秒边界核验缩小后的文件，整文件读取须恰好结束于截断位置。
+description: 读端在用例观察窗口内轮询确认初始文件。截断成功后，在用例观察窗口结束时核验缩小后的文件，整文件读取须恰好结束于截断位置。
 category: data-consistency
 run_level: regression
 parameters: {filename: payload, initial_size: 4MiB, truncated_size: 1MiB+1}
@@ -11,15 +11,15 @@ steps:
     checks:
       - 写入成功
       - 写入长度正确
-      - 10秒内可见
+      - 观察窗口内可见
       - 读取长度正确
       - 完整内容一致
   - operation: 截断并校验大小和内容
     checks:
       - 截断成功
-      - 截断完成满10秒后检查
+      - 截断观察窗口结束后检查
       - 文件大小等于截断目标长度
       - 读取长度正确
       - 完整内容等于原文件保留的前缀
   - operation: 删除并确认读端不可见
-    checks: [删除成功, 删除完成满10秒后检查, 原路径不存在]
+    checks: [删除成功, 删除观察窗口结束后检查, 原路径不存在]

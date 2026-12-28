@@ -147,7 +147,7 @@ func verifyDisjointBlocks(ctx context.Context, c *CaseContext, digestKey, timeKe
 	if err != nil {
 		return err
 	}
-	window, err := visibilityWindow(c.ConsistencyWindow)
+	window, err := c.observationWindow("")
 	if err != nil {
 		return err
 	}
@@ -189,7 +189,7 @@ func verifyDisjointBlocks(ctx context.Context, c *CaseContext, digestKey, timeKe
 		if c.ConsistencyContract == "final-consistency" {
 			elapsed = window
 		}
-		if err := c.Checks.Duration(timeKey, window, elapsed); err != nil {
+		if err := c.checkBoundary(timeKey, window, elapsed, digestErr == nil); err != nil {
 			return err
 		}
 	}

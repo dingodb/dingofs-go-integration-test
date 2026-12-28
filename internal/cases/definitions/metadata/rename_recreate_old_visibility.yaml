@@ -2,7 +2,7 @@ version: 2
 id: meta.rename_recreate_old_visibility
 features: [rename, dentry-cache]
 name: 改名后旧路径重建的双路径可见性
-description: 读端先读到旧路径的 v1。写端将它改名后，须等读端确认旧路径消失、新路径可读 v1，才在旧路径创建 v2。每个阶段分别在发布后的 10 秒边界核验，最终同一轮中旧路径须为 v2、新路径仍为 v1。
+description: 读端先读到旧路径的 v1。写端改名后，读端等待自身 vfs_meta_dentry_cache_ttl_s + 1 秒，确认旧名消失且新名可读 v1。写端再在旧路径创建 v2，读端同轮核对旧名为 v2、新名仍为 v1。基线、重建和清理沿用本用例的普通观察窗口。
 category: metadata-consistency
 run_level: regression
 parameters: {source: old, destination: new, v1_size: 64KiB, v2_size: 96KiB}
@@ -47,9 +47,9 @@ steps:
   - id: verify-rename
     actor: client2
     operation: 确认旧名消失且新名可读
-    description: 同轮确认旧路径不存在，新路径的属性和完整内容对应 v1。
+    description: 改名完成后，读端静默等待 vfs_meta_dentry_cache_ttl_s + 1 秒，同轮确认旧路径不存在，新路径的属性和完整内容对应 v1。
     checks:
-      - expect: 一致性窗口结束时，旧路径消失，新路径的属性和内容符合改名前的文件。
+      - expect: 读端 Dentry TTL 加 1 秒的边界到达时，旧路径消失，新路径的属性和内容符合改名前的文件。
         id: rename/converged
       - expect: 读端目录清单仅包含新名。
         id: rename/directory

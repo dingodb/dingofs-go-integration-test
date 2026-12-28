@@ -4,6 +4,7 @@ import (
 	"dingofs-test/internal/cachepath"
 	"fmt"
 	"slices"
+	"time"
 )
 
 type ClientMode string
@@ -12,6 +13,7 @@ type CrossClientAccess string
 const (
 	NoClients        ClientMode        = "none"
 	SingleClient     ClientMode        = "single"
+	SameMountCTO     ClientMode        = "same-mount-cto"
 	WriterReader     ClientMode        = "writer-reader"
 	WriterReaders    ClientMode        = "writer-readers"
 	CrossClientRead  CrossClientAccess = "read"
@@ -31,6 +33,7 @@ type RoleCacheRequirement struct {
 }
 
 type ExecutionRequirements struct {
+	ConsistencyWindow    time.Duration          `json:"consistency_window,omitempty"`
 	RoleCaches           []RoleCacheRequirement `json:"role_caches,omitempty"`
 	SharedCacheGroup     bool                   `json:"shared_cache_group,omitempty"`
 	CacheMemberFault     string                 `json:"cache_member_fault,omitempty"`
@@ -126,6 +129,10 @@ func (e ExecutionRequirements) Validate() error {
 		if c.MinReaders != 0 || c.IndependentMounts || c.SameFilesystem || c.SameNamespaceRoot {
 			return fmt.Errorf("single/no-client contract has invalid relations")
 		}
+	case SameMountCTO:
+		if c.MinReaders != 0 || c.IndependentMounts || c.SameFilesystem || c.SameNamespaceRoot || !slices.Equal(e.ConsistencyContracts, []string{CloseToOpen}) {
+			return fmt.Errorf("same-mount execution requires strict CTO on one client")
+		}
 	case WriterReader:
 		if c.MinReaders != 0 || !c.IndependentMounts || !c.SameFilesystem {
 			return fmt.Errorf("pair requires independent same-filesystem mounts")
@@ -178,7 +185,7 @@ func (e ExecutionRequirements) Validate() error {
 	}
 	seen = map[string]bool{}
 	for _, contract := range e.ConsistencyContracts {
-		if !contains([]string{"close-to-open", "bounded-convergence", "final-consistency"}, contract) || seen[contract] {
+		if !contains([]string{CloseToOpen, "bounded-convergence", FinalConsistency, CacheExpiry, Atomicity, FileHandle}, contract) || seen[contract] {
 			return fmt.Errorf("unknown or duplicate consistency contract %q", contract)
 		}
 		seen[contract] = true
@@ -205,9 +212,21 @@ func (e ExecutionRequirements) Validate() error {
 	}
 	return nil
 }
+
+// BindSameMountCTO changes only the physical client requirement on this copy.
+// The writer and reader stay separate executor processes with their own FDs.
+func (c Case) BindSameMountCTO() (Case, error) {
+	if CaseContract(c.ID) != CloseToOpen || c.Execution.Clients.Mode != WriterReader {
+		return Case{}, fmt.Errorf("same_client_cto requires a two-actor strict CTO case, got %s", c.ID)
+	}
+	c.Execution.Clients = ClientRequirements{Mode: SameMountCTO}
+	c.Execution.CrossClientAccess = ""
+	return c, c.Execution.Validate()
+}
+
 func (e ExecutionRequirements) RequiredRoles() []string {
 	switch e.Clients.Mode {
-	case SingleClient:
+	case SingleClient, SameMountCTO:
 		return []string{"client1"}
 	case WriterReader:
 		return []string{"client1", "client2"}
@@ -222,6 +241,9 @@ func (e ExecutionRequirements) RequiredRoles() []string {
 }
 func (c ClientRequirements) BindRoles(available []string) ([]string, error) {
 	e := ExecutionRequirements{Clients: c}
+	if c.Mode == SameMountCTO {
+		e.ConsistencyContracts = []string{CloseToOpen}
+	}
 	if c.Mode == WriterReader || c.Mode == WriterReaders {
 		e.ConsistencyContracts = []string{"close-to-open"}
 		e.CrossClientAccess = CrossClientRead

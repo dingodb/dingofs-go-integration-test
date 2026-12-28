@@ -420,7 +420,7 @@ func TestRegisteredExecutionPresentationAndYAMLReload(t *testing.T) {
 		t.Fatalf("cache requirements absent: %s", out)
 	}
 	code, out = runCLI("cases", "show", "data.close_to_open_overwrite_visibility")
-	if code != 0 || !strings.Contains(out, "consistency contracts: final-consistency") || strings.Contains(out, "consistency contracts: close-to-open") {
-		t.Fatalf("final contract presentation incorrect: %s", out)
+	if code != 0 || !strings.Contains(out, "consistency contracts: close-to-open") || strings.Contains(out, "consistency contracts: final-consistency") {
+		t.Fatalf("CTO contract presentation incorrect: %s", out)
 	}
 }

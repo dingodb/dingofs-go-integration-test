@@ -21,7 +21,7 @@ steps:
         expect: 每轮至少有一对同块写请求的调用区间重叠。
   - id: verify
     operation: 第三端按历史验证块版本
-    description: 发布窗口结束后由独立第三端首次打开，检查长度、块内容与请求先后。
+    description: 写入返回后立即由独立第三端首次打开，检查长度、块内容与请求先后。
     checks:
       - id: round-1
         expect: 第一轮八个块均匹配合法的最后写入版本，无短读、拼接或回退。

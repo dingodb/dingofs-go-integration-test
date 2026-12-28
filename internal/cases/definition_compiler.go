@@ -389,14 +389,17 @@ func executableRegistration(d CaseDefinition) Registration {
 	if isOverwritePlan(plan) {
 		return pairRegistration(run)
 	}
-	if publicationKind(plan) != "" || isInodePlan(plan) {
+	if publicationKind(plan) != "" {
+		return withContracts(pairRegistration(run), CloseToOpen)
+	}
+	if isInodePlan(plan) {
 		return withContracts(pairRegistration(run), "final-consistency")
 	}
 	for _, step := range plan.Steps {
 		if operations[step.Operation].model == positionedFile {
 			pair := withCrossClientAccess(pairRegistration(run), CrossClientWrite)
 			pair.Execution.Clients.SameNamespaceRoot = true
-			return pair
+			return withContracts(pair, Atomicity)
 		}
 	}
 	for _, step := range plan.Steps {

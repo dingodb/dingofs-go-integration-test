@@ -30,10 +30,6 @@ func groupEvidence(ctx context.Context, o Options, g environment.GroupSpec, outp
 	if g.ExpectedMountSource != "" {
 		r.Environment[g.ID+".expected_mount"] = g.ExpectedMountSource + " " + g.ExpectedMountRoot
 	}
-	if len(g.Clients) >= 2 {
-		r.Environment[g.ID+".consistency_window"] = g.ConsistencyWindow.String()
-		r.Environment[g.ID+".consistency_contract"] = g.ConsistencyContract
-	}
 	if g.Mode == "attached" {
 		r.ClientConfigs = append(r.ClientConfigs, collectAttachedClientConfigs(ctx, o.HelperPath, g)...)
 		identities, processes, e := probeAttachedGroup(ctx, o, g, output)

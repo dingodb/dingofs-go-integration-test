@@ -2,6 +2,10 @@
 
 这里维护客户端启动参数、角色组合和缓存磁盘布局。要添加测试，先在[环境组合列表](#选择环境组合)找能复用的组合，在 [Suite](../suites/README.md) 中选取它，再用 [Environment](../environments/README.md) 提供实际挂载、主机、程序和缓存池。
 
+## 复用双端用例清单
+
+[快速检查](cases/dual-quick.yaml)和[双端回归](cases/dual-regression.yaml)仅维护有序的用例 ID。v4 Suite 可在 `matrix` 行中使用 `cases_file: ../../profiles/cases/dual-regression.yaml`，同一行不能再声明 `cases`、`categories` 或 `tags`。引用相对于 Suite 文件解析，必须位于 `profiles` 目录内。清单使用 `version: 1` 和非空的 `cases` 列表。Runner 记录清单来源和摘要，按各自的 Profile 验证用例适用性。
+
 ## 选择客户端参数
 
 `profile_files` 可以导入多份 `version: 1` 文件。每份文件通过 `profiles` 定义单个客户端的启动参数。角色通过 `clients.<角色>.profile` 选择预设。

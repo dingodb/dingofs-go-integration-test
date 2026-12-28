@@ -121,8 +121,8 @@ func RenderMarkdown(r Report) string {
 		fmt.Fprintf(&b, "已进入 %d 个环境批次，客户端批次准备 %d 次。%d 个客户端任务中，%d 个在同一会话的首个任务之后开始。确认就绪挂载 %d 次，释放挂载 %d 次。用例内客户端重启周期 %d 次。\n\n", e.Batches, e.ClientPreparations, e.DispatchedClientTasks, e.TasksAfterFirstInSession, e.ReadyMounts, e.ReleasedMounts, e.ClientRestarts)
 	}
 	for _, c := range r.Cases {
-		if c.ConsistencyContract == "final-consistency" {
-			b.WriteString("跨客户端采用 10 秒最终一致性：发布后 10 秒边界启动最终观察。静默等待或持续采样的方式以本次用例定义为准，不能将两种负载的结果混同。结果不证明严格 CTO。历史 first-open/stable/converged 检查键表示边界样本或逻辑窗口，真实读取起止时间见 observations；边界读取的 RPC 可以稍后完成。\n\n")
+		if c.ConsistencyContract != "" {
+			b.WriteString("普通最终一致性用例按用例自身的观察窗口判定。专项用例各自按首次打开、读端缓存过期、并发采样或句柄操作判定。实际观察时间见 observations。\n\n")
 			break
 		}
 	}
@@ -205,6 +205,31 @@ func RenderMarkdown(r Report) string {
 		}
 		if ev := c.ServerFlush; ev != nil {
 			fmt.Fprintf(&b, "节点上传 %s · %s · 预期 %d 字节，共 %d 个样本。%s\n\n", md(ev.FaultWindow), md(ev.Status), ev.ExpectedBytes, len(ev.Samples), md(ev.Reason))
+		}
+		if c.ConsistencyContract != "" {
+			fmt.Fprintf(&b, "判定契约 %s\n\n", md(c.ConsistencyContract))
+		}
+		if p := c.CTOPolicy; p != nil {
+			fmt.Fprintf(&b, "CTO 模式 %s，%s。首次创建立即检查。", md(p.Mode), md(p.Reason))
+			if len(p.Updates) > 0 {
+				fmt.Fprintf(&b, "更新阶段 %s 从写端关闭后等待 %d 秒。", md(strings.Join(p.Updates, ", ")), p.WindowS)
+			}
+			fmt.Fprint(&b, "\n\n")
+		}
+		if c.PublicationWindow > 0 {
+			fmt.Fprintf(&b, "普通步骤观察窗口 %s\n\n", c.PublicationWindow)
+		}
+		for _, boundary := range c.CacheBoundaries {
+			fmt.Fprintf(&b, "%s 的 %s 为 %d 秒，来源 %s，判定时间为操作完成后 %d 秒。\n\n", md(boundary.Role), md(boundary.Flag), boundary.TTLS, md(boundary.Source), boundary.WindowS)
+		}
+		if len(c.CTOExpiryControls) > 0 {
+			fmt.Fprint(&b, "缓存过期对照仅用于诊断，严格 CTO 仍以首次打开为准。时间从写端关闭成功算起。\n\n")
+			fmt.Fprint(&b, "| 阶段 | 对照 | 目标秒数 | 发起秒数 | 内容版本 | 实读字节 | SHA-256 | 结果 | 详情 |\n|---|---|---:|---:|---|---:|---|---|---|\n")
+			for _, v := range c.CTOExpiryControls {
+				mode := map[string]string{"same-file": "原文件重读", "delayed-only": "独立文件延迟首读", "setup": "参数检查"}[v.Mode]
+				fmt.Fprintf(&b, "| %s | %s | %d | %.6f | %s | %d | %s | %s | %s |\n", md(v.Phase), mode, v.WindowS, v.Started.Seconds(), md(v.Version), v.Length, md(v.Digest), v.Status, md(v.Detail))
+			}
+			fmt.Fprintln(&b)
 		}
 		snapshot := c.DefinitionSnapshot
 		if snapshot != nil {

@@ -2,7 +2,7 @@ version: 2
 id: data.hardlink_open_fd_lifecycle
 features: [hardlink, open-fd]
 name: hardlink 与打开句柄生命周期
-description: client2 通过硬链接打开文件。client1 删除两个目录项后满 10 秒，client2 仍应能通过原句柄读回原始数据。
+description: client2 通过硬链接打开文件。client1 删除两个目录项后，client2 仍应能通过原句柄读回原始数据。
 category: data-consistency
 run_level: regression
 steps:
@@ -17,7 +17,7 @@ steps:
     actor: client2
     after: create-links
     operation: 通过别名保留读句柄
-    description: 硬链接发布满观察窗口后打开 alias 并持有句柄。
+    description: 硬链接发布后立即打开 alias 并持有句柄。
     checks:
       - expect: 通过 alias 打开读句柄成功。
         id: opened
@@ -35,7 +35,7 @@ steps:
     actor: client2
     after: unlink-paths
     operation: 删除后从原句柄读回数据
-    description: 删除操作满观察窗口后，通过原句柄读取并比对原始数据。
+    description: 删除成功后，立即通过原句柄读取并比对原始数据。
     checks:
       - expect: 从变更前保持打开的文件描述符读回的全部字节等于原始内容。
         id: held-content

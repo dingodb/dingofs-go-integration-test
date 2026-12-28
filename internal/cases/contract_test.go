@@ -8,11 +8,26 @@ import (
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
 	"dingofs-test/internal/steptrace"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 )
+
+// Separate the baseline timestamp from the next write even on coarse local
+// filesystems. The zero-TTL case must not depend on a sleep or retry.
+type mtimeFixture struct{ *heldLocal }
+
+func (f mtimeFixture) WriteFile(ctx context.Context, name string, data []byte) (executor.OpResult, error) {
+	op, err := f.heldLocal.WriteFile(ctx, name, data)
+	if err == nil && string(data) == "v1" {
+		baseline := time.Unix(1000, 0)
+		err = os.Chtimes(filepath.Join(f.dir, name), baseline, baseline)
+	}
+	return op, err
+}
 
 type rsyncFixture struct{ Client }
 
@@ -106,6 +121,21 @@ func TestWriteDuringReadRequiresReopenChecks(t *testing.T) {
 
 func successfulCaseContext(t *testing.T, id string, ledger *check.Ledger) *CaseContext {
 	t.Helper()
+	common := caseFixture(t, id, ledger)
+	if rule := CaseContract(id); rule != FinalConsistency {
+		common.ConsistencyContract = rule
+		for _, flag := range CacheFlags(id) {
+			common.CacheBoundaries = append(common.CacheBoundaries, NewCacheBoundary("client2", flag, 0, "test"))
+			if flag == ChunkTTLFlag {
+				common.CacheBoundaries = append(common.CacheBoundaries, NewCacheBoundary("client3", flag, 0, "test"))
+			}
+		}
+	}
+	return common
+}
+
+func caseFixture(t *testing.T, id string, ledger *check.Ledger) *CaseContext {
+	t.Helper()
 	switch id {
 	case "cache.remote_group_isolation", "cache.layered_peer_handoff", "cache.remote_node_reuse", "cache.remote_lazy_reuse", "cache.remote_peer_handoff", "cache.remote_path_isolation", "cache.layered_path_isolation":
 		return peerCacheContext(t, ledger, id)
@@ -185,11 +215,13 @@ func successfulCaseContext(t *testing.T, id string, ledger *check.Ledger) *CaseC
 		common.WriterDirectory, common.ReaderDirectory = h, h
 		return common
 	case "metadata.ctime_cross_client", "metadata.mtime_cross_client", "metadata.directory_attr_roundtrip", "metadata.rename_overwrite_identity", "metadata.unlink_recreate_identity":
-		common.ConsistencyContract, common.ConsistencyWindow = "final-consistency", 10*time.Millisecond
 		h := &heldLocal{localClient: baseClient}
 		common.Client, common.Reader = h, h
 		common.WriterMetadata, common.ReaderMetadata, common.WriterRenameReplace, common.WriterMutation = h, h, h, h
 		common.WriterMode, common.WriterDirectory = h, h
+		if id == "metadata.mtime_cross_client" {
+			common.Client = mtimeFixture{h}
+		}
 		return common
 	case "data.write_during_read_consistency", "data.overwrite_reopen_visibility", "data.rename_open_fd_persistence", "data.truncate_open_fd_visibility", "data.hardlink_open_fd_lifecycle":
 		h := &heldLocal{localClient: baseClient}

@@ -86,7 +86,7 @@ func phasesRenameRecreateOldVisibility(ctx context.Context, c *CaseContext, begi
 	if phaseErr != nil {
 		return phaseErr
 	}
-	if err = observeRenameRecreate(ctx, c, "rename", map[string][]byte{c.paramString("source", "old"): nil, c.paramString("destination", "new"): v1}, map[string]uint32{c.paramString("destination", "new"): mode1}, window, start, nil); err != nil {
+	if err = observeRenameRecreate(ctx, c, "rename", map[string][]byte{c.paramString("source", "old"): nil, c.paramString("destination", "new"): v1}, map[string]uint32{c.paramString("destination", "new"): mode1}, c.renameWindow(window), start, nil); err != nil {
 		return err
 	}
 	ctx, phaseErr = begin("在旧路径重建第二版文件")
@@ -149,6 +149,7 @@ func observeRenameRecreate(ctx context.Context, c *CaseContext, phase string, ex
 	var names []string
 	var elapsed time.Duration
 	var progress visibilityProgress
+	var boundaryErr error
 	for attempt := 1; ; attempt++ {
 		if err := waitBeforeObservation(ctx, c.ConsistencyContract, start, window); err != nil {
 			return err
@@ -216,18 +217,18 @@ func observeRenameRecreate(ctx context.Context, c *CaseContext, phase string, ex
 			}
 		}
 		done, e := progress.advance(correct && slices.Equal(names, wantNames), elapsed, window, c.ConsistencyContract)
+		if done {
+			boundaryErr = e
+			break
+		}
 		if e != nil {
 			return e
-		}
-		if done {
-			elapsed = progress.elapsed(elapsed)
-			break
 		}
 		if err = pauseForVisibility(ctx, progress.remaining(elapsed, window)); err != nil {
 			return err
 		}
 	}
-	errs := []error{c.Checks.Duration(phase+"/converged", window, elapsed), c.Checks.Bool(phase+"/directory", true, slices.Equal(names, wantNames))}
+	errs := []error{boundaryErr, progress.checkConvergence(c, phase, window, elapsed), c.Checks.Bool(phase+"/directory", true, slices.Equal(names, wantNames))}
 	for _, path := range paths {
 		s := snapshots[path]
 		key := phase + "/" + renameRecreateCheckPath(c, path)

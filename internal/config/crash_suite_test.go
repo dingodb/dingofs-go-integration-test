@@ -22,7 +22,7 @@ func TestCrashRecoverySuiteFourIsolatedModes(t *testing.T) {
 			}
 			continue
 		}
-		if g.Mode != "managed" || g.ConsistencyContract != "final-consistency" || !slices.Equal(g.Cases, []string{"data.fsync_crash_recovery"}) || len(g.Clients) != 2 {
+		if g.Mode != "managed" || g.ConsistencyContract != "" || !slices.Equal(g.Cases, []string{"data.fsync_crash_recovery"}) || len(g.Clients) != 2 {
 			t.Fatalf("unsafe group: %+v", g)
 		}
 

@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/check"
@@ -112,7 +113,7 @@ var registrations = map[string]Registration{
 	"data.writeback_remote_persistence":                  withRoleCache(pairRegistration(WritebackRemotePersistence, "client.remount", "cache.observe"), "client1", "local-read-writeback"),
 	"data.truncate_append_continuous_visibility":         pairRegistration(TruncateAppendContinuousVisibility),
 	"data.truncate_append_visibility":                    pairRegistration(TruncateAppendVisibility),
-	"meta.directory_tree_rename_visibility":              pairRegistration(DirectoryTreeRenameVisibility),
+	"meta.directory_tree_rename_visibility":              withBehaviorRevision(pairRegistration(DirectoryTreeRenameVisibility), 2),
 	"meta.deep_path_functionality":                       pairRegistration(DeepPathFunctionality),
 	"data.unlink_recreate_visibility":                    pairRegistration(UnlinkRecreateVisibility),
 	"cache.remote_read":                                  withAttachedMetrics(cacheReadRegistration(RemoteCacheRead, "remote-fill"), "client1"),
@@ -130,8 +131,8 @@ var registrations = map[string]Registration{
 	"meta.remote_cache_rename_overwrite_atomicity":       pairRegistration(RemoteCacheRenameOverwriteAtomicity, "cache.observe"),
 	"meta.rename_visibility":                             pairRegistration(RenameVisibility),
 	"meta.rename_overwrite_atomicity":                    pairRegistration(RenameOverwriteAtomicity),
-	"meta.batch_namespace_visibility":                    pairRegistration(BatchNamespaceVisibility),
-	"meta.rename_recreate_old_visibility":                pairRegistration(RenameRecreateOldVisibility),
+	"meta.batch_namespace_visibility":                    withBehaviorRevision(pairRegistration(BatchNamespaceVisibility), 2),
+	"meta.rename_recreate_old_visibility":                withBehaviorRevision(pairRegistration(RenameRecreateOldVisibility), 2),
 	"meta.negative_dentry_rename_publish":                pairRegistration(NegativeDentryRenamePublish),
 
 	"data.truncate_extend_zero_fill": pairRegistration(TruncateExtendZeroFill),
@@ -262,6 +263,19 @@ func compileCase(definition CaseDefinition, data []byte, registered map[string]R
 	} else if !ok || registration.Handler == nil {
 		return Case{}, fmt.Errorf("case %q has no handler", definition.ID)
 	}
+	if contract := CaseContract(definition.ID); contract != FinalConsistency {
+		registration = withContracts(registration, contract)
+	}
+	if err := validateCTOPublication(definition); err != nil {
+		return Case{}, fmt.Errorf("case %s: %w", definition.ID, err)
+	}
+	if definition.ConsistencyWindow != "" {
+		window, err := time.ParseDuration(definition.ConsistencyWindow)
+		if err != nil || window <= 0 || window > maxConsistencyWindow || len(registration.Execution.ConsistencyContracts) != 1 || registration.Execution.ConsistencyContracts[0] != FinalConsistency {
+			return Case{}, fmt.Errorf("case %s: consistency_window requires a final-consistency case and a duration in (0,60s]", definition.ID)
+		}
+		registration.Execution.ConsistencyWindow = window
+	}
 	if err := validateRegisteredDefinition(definition, registration.Execution); err != nil {
 		return Case{}, fmt.Errorf("case %s: %w", definition.ID, err)
 	}
@@ -275,7 +289,7 @@ func compileCase(definition CaseDefinition, data []byte, registered map[string]R
 		ID:               definition.ID,
 		Execution:        registration.Execution.Clone(),
 		Spec:             check.Spec{Required: required},
-		Run:              bindParameters(registration.Handler, definition.Parameters),
+		Run:              bindParameters(definition.ID, registration.Execution, registration.Handler, definition.Parameters),
 		Definition:       definition,
 		DefinitionDigest: fmt.Sprintf("%x", digest),
 		ContractDigest:   contractDigest,
@@ -290,12 +304,13 @@ func (r Registration) contractDigest(d CaseDefinition, required []string) (strin
 			Checks                                []string
 		}
 		contract := struct {
-			Version    int
-			ID         string
-			Parameters map[string]string
-			Execution  ExecutionRequirements
-			Steps      []action
-		}{Version: d.Version, ID: d.ID, Parameters: d.Parameters, Execution: r.Execution}
+			Publication *PublicationDefinition `json:",omitempty"`
+			Version     int
+			ID          string
+			Parameters  map[string]string
+			Execution   ExecutionRequirements
+			Steps       []action
+		}{Publication: d.Publication, Version: d.Version, ID: d.ID, Parameters: d.Parameters, Execution: r.Execution}
 		for _, step := range d.Steps {
 			revision := operations[step.Operation].revision
 			if _, ok := workflows[d.ID]; ok || d.Category == FaultCategory {
@@ -333,6 +348,9 @@ func hashContract(contract any) (string, error) {
 }
 
 func cloneDefinition(d CaseDefinition) CaseDefinition {
+	if p := d.Publication; p != nil {
+		d.Publication = &PublicationDefinition{CacheLayers: slices.Clone(p.CacheLayers), Updates: slices.Clone(p.Updates)}
+	}
 	d.Tags = slices.Clone(d.Tags)
 	d.Features = slices.Clone(d.Features)
 	d.CacheLayers = slices.Clone(d.CacheLayers)
@@ -358,14 +376,26 @@ func cloneMap[K comparable, V any](in map[K]V) map[K]V {
 	return out
 }
 
-func bindParameters(handler Handler, parameters map[string]string) Handler {
+func bindParameters(id string, execution ExecutionRequirements, handler Handler, parameters map[string]string) Handler {
 	bound := cloneMap(parameters)
+	window, contract := execution.ConsistencyWindow, execution.Contract()
 	return func(ctx context.Context, c *CaseContext) error {
 		if c == nil {
 			return fmt.Errorf("case context is required")
 		}
 		local := *c
 		local.parameters = cloneMap(bound)
+		local.caseID = id
+		if window > 0 {
+			local.ConsistencyWindow = window
+		}
+		// The existing final-consistency engine performs a single round at
+		// the supplied boundary, including a zero-delay round. Preserve the
+		// legacy polling modes used by direct, unbound compatibility tests.
+		if contract != "" && (local.ConsistencyContract == FinalConsistency || local.ConsistencyContract == contract || (local.ConsistencyContract == "" && contract != FinalConsistency)) {
+			local.rule = contract
+			local.ConsistencyContract = FinalConsistency
+		}
 		return handler(ctx, &local)
 	}
 }

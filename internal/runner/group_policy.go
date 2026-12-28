@@ -40,19 +40,19 @@ func groupCaseIsolated(c cases.Case) bool {
 // The approval is for independent managed groups only. It does not make the
 // case eligible for concurrent use of one mount or for sharing evidence.
 var managedNamespaceContracts = map[string]string{
-	"data.close_to_open_append_visibility":    "47596004dee969a3509311e276eb2828175fe8caca09284f15783f48e89fa738",
-	"data.close_to_open_chunk_visibility":     "be706c5b5e5de6e3265676c689513d71c31e47a35dba2b62b9b61ef0a942f6b4",
-	"data.close_to_open_extend_visibility":    "0bfb31f48fcbe0eb7de8b9098427a696438a4d71bb7ecc624ac0a64014a8e838",
-	"data.close_to_open_overwrite_visibility": "add4d7c61a939e6b20cf1a3cf6997ca61e7d9001b8306846d6f35cf38aef04e1",
-	"data.close_to_open_shrink_visibility":    "606599a77d391368991aa69c8deb20c61b1e39fd6fd0253c94701d08892afdb2",
-	"data.overwrite_reopen_visibility":        "9b8c02aa9e2f1b7cb04a20627b69333e88a9aa4e63317f9be9282d9f0899ee31",
-	"data.chunk_cache_matrix":                 "474541c7b5d8d75e78c4856bcec4031303e2e4b1fccd5b7db5dcbb5f295bef0c",
+	"data.close_to_open_append_visibility":    "cdcd22af3ed14040cedba9ad16bcdbe9bb00be6041786282ff8ec08d39eaf15f",
+	"data.close_to_open_chunk_visibility":     "3ad6e3c88b454875fe0d51700c4f3cb956ef7d3caa482b039984268b7957ada8",
+	"data.close_to_open_extend_visibility":    "492f84e513212c6d120f9a6e375b3a98b18945981c6982ef90577978f688ead0",
+	"data.close_to_open_overwrite_visibility": "5842a25074ef39be8a4c173681d52c88a2eb5977be4b1299d192f4ea2eb76dbd",
+	"data.close_to_open_shrink_visibility":    "763d2d7dfad8d2e7fd61750d28bfa1fed14a3022e5069ce9e3b06c8d84055e91",
+	"data.overwrite_reopen_visibility":        "f03ebe1582a40a4dc7e5e5e536beadf01f8577c280b7d2214408c72ba48142ba",
+	"data.chunk_cache_matrix":                 "22697cd833690aa2edd1ac35f3e1f62687630cc809b7ff93295dab3a19b8e1ea",
 	"data.serial_strict_matrix":               "ffc413f9fce82af6ad07587b9bc97d350e791b57f666d7e06a862e83822641ed",
 	"data.size_transition_matrix":             "e0153d5f648fc8d0d37fd5d204a4d685137ca5e09ad0aa1179f63aeb37a6c2d7",
 	"data.writeback_recreate_inode":           "427b3e80f01505225ea5536b22eccaae7950ce0424405c34bd212345955fd920",
-	"data.writeback_rename_held_fd":           "7185d211dad93fccc8f104a0b3912d3751b0c8b06baf5e09e8ae5f92e4b6b6a1",
+	"data.writeback_rename_held_fd":           "b23d011f97be9f0f87467630e8ed085386497e4e7e6439881cfb6b273e6aff5f",
 	"data.writeback_rename_publish":           "3b11b1162711cc9d6ab93f077efc81d92fe3a67a5b73ee3d3719e4fb2289dc38",
-	"meta.remote_metadata_matrix":             "70e5ad7233b97cd1d5dae5e59111848887035f51d09f103b58cd934ba7ffb28f",
+	"meta.remote_metadata_matrix":             "c872817e859d8321efcf8356580705742c57b1d817e333ff4522f514f5b7f901",
 }
 
 func reviewedManagedGroup(g environment.GroupSpec, c cases.Case) bool {
@@ -61,7 +61,7 @@ func reviewedManagedGroup(g environment.GroupSpec, c cases.Case) bool {
 	}
 	digest, ok := managedNamespaceContracts[c.ID]
 	if !ok || c.Definition.Version != 2 || c.ContractDigest != digest || c.Definition.FreshClientSession ||
-		g.Mode != "managed" || g.ConsistencyContract != "final-consistency" || len(g.Clients) < 2 ||
+		g.Mode != "managed" || g.ConsistencyContract != "" && g.ConsistencyContract != "final-consistency" || len(g.Clients) < 2 ||
 		g.FilesystemLifecycle != nil && g.FilesystemLifecycle.Mode != "existing" {
 		return false
 	}

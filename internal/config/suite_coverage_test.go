@@ -82,7 +82,7 @@ suites: {regular: {groups: [second, local]}}
 		for _, want := range []string{
 			`<a id="suite-1"></a>`, "[second](#group-2)<br>[local](#group-1)",
 			`<a id="group-1"></a>`, `<a id="group-2"></a>`,
-			"| `fs.smoke` |\n| `data.overwrite` |",
+			"| `fs.smoke` | — |\n| `data.overwrite` | — |",
 		} {
 			if !strings.Contains(detail, want) {
 				t.Errorf("group details missing %q", want)
@@ -198,7 +198,7 @@ func TestFilesystemFeaturesOwnsMountAndControlCases(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(cfg.Groups) != 1 || !reflect.DeepEqual(cfg.Groups[0].Cases, expected.cases) || cfg.Groups[0].ConsistencyContract != expected.contract {
+		if len(cfg.Groups) != 1 || !reflect.DeepEqual(cfg.Groups[0].Cases, expected.cases) || cfg.Groups[0].ConsistencyContract != "" {
 			t.Fatalf("%s: unexpected selection: %+v", expected.name, cfg.Groups)
 		}
 		var roles []string

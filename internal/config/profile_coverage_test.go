@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestMetadataSingleChangesOnlyReaderFlag(t *testing.T) {
@@ -21,7 +20,7 @@ func TestMetadataSingleChangesOnlyReaderFlag(t *testing.T) {
 	}
 	var baseline environment.ProfileSpec
 	for i, g := range cfg.Groups {
-		if len(g.Clients) != 2 || g.Clients[0].Role != "client1" || g.Clients[1].Role != "client2" || g.Clients[0].Profile != "local-writeback-default-suffix" || g.ConsistencyWindow != 10*time.Second || g.ConsistencyContract != "final-consistency" || !slices.Equal(g.Cases, []string{"meta.remote_metadata_matrix", "meta.negative_dentry_create_publish", "meta.negative_dentry_rename_publish"}) {
+		if len(g.Clients) != 2 || g.Clients[0].Role != "client1" || g.Clients[1].Role != "client2" || g.Clients[0].Profile != "local-writeback-default-suffix" || g.ConsistencyWindow != 0 || g.ConsistencyContract != "" || !slices.Equal(g.Cases, []string{"meta.remote_metadata_matrix", "meta.negative_dentry_create_publish", "meta.negative_dentry_rename_publish"}) {
 			t.Fatalf("unexpected comparison %s", g.ID)
 		}
 		reader := g.Profiles[g.Clients[1].Profile]

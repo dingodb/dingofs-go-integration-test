@@ -34,8 +34,8 @@
 文件系统接口与元数据,文件与目录操作,namespace,meta.parallel_rename,同目录双端并发改名,M11,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.readdir_mutation,目录改名、删除和创建后的跨端分页遍历与最终收敛,M12,d3e4251,4,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.readdir_pagination_large_dir,大目录 readdir 分页正确性,M12,d3e4251,1,0,0
-文件系统接口与元数据,文件与目录操作,namespace,meta.remote_cache_rename_overwrite_atomicity,远程缓存下并发 rename 覆盖最终一致性,M09,d3e4251,2,0,0
-文件系统接口与元数据,文件与目录操作,namespace,meta.rename_overwrite_atomicity,并发 rename 覆盖最终一致性,M09,d3e4251,3,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.remote_cache_rename_overwrite_atomicity,远程缓存下并发 rename 覆盖原子性,M09,d3e4251,2,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.rename_overwrite_atomicity,并发 rename 覆盖原子性,M09,d3e4251,3,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.rename_overwrite_strict,并发 rename 覆盖期间的逐次读取完整性,M10,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.rename_unlink_race,跨端改名与删除竞争,M25,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.replace_open_snapshot,覆盖改名期间读取完整版本,M10,新增,1,0,0

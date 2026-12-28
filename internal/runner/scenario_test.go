@@ -232,3 +232,33 @@ func TestScenarioSeparatesClientAndMemberStartup(t *testing.T) {
 		t.Fatal("binary control merged with CLI startup")
 	}
 }
+
+func TestScenarioCTOLaunchFlags(t *testing.T) {
+	cfg := environment.Config{}
+	const id = "data.close_to_open_visibility"
+	g := environment.GroupSpec{Mode: "managed", Clients: []environment.ClientSpec{{Role: "client1", Profile: "test"}}, Profiles: map[string]environment.ProfileSpec{"test": {}}}
+	base := scenarioID(cfg, g, id)
+	on, off := true, false
+	seen := map[string]bool{base: true}
+	for _, tc := range []struct {
+		key, val string
+		p        environment.ProfileSpec
+	}{
+		{"fuse_enable_direct_io", "true", environment.ProfileSpec{DirectIO: &on}},
+		{"fuse_enable_keep_cache", "false", environment.ProfileSpec{KeepCache: &off}},
+		{"vfs_meta_warmup_small_file_enable", "false", environment.ProfileSpec{WarmupSmallFile: &off}},
+	} {
+		g.Profiles["test"] = environment.ProfileSpec{}
+		g.Clients[0].OverrideFlags = map[string]string{tc.key: tc.val}
+		override := scenarioID(cfg, g, id)
+		if seen[override] {
+			t.Fatalf("scenario collision for %s", tc.key)
+		}
+		seen[override] = true
+		g.Profiles["test"] = tc.p
+		g.Clients[0].OverrideFlags = nil
+		if scenarioID(cfg, g, id) != override {
+			t.Fatalf("profile and equivalent override differ for %s", tc.key)
+		}
+	}
+}

@@ -126,7 +126,7 @@ func phasesBatchNamespaceVisibility(ctx context.Context, c *CaseContext, begin w
 	if phaseErr != nil {
 		return phaseErr
 	}
-	if err = observeBatchNamespace(ctx, c, "mutate", expected, modes, window, start, &trace); err != nil {
+	if err = observeBatchNamespace(ctx, c, "mutate", expected, modes, c.renameWindow(window), start, &trace); err != nil {
 		return err
 	}
 	ctx, phaseErr = begin("删除剩余的新文件")
@@ -174,6 +174,7 @@ func observeBatchNamespace(ctx context.Context, c *CaseContext, phase string, ex
 	var round batchRound
 	var elapsed time.Duration
 	var progress visibilityProgress
+	var boundaryErr error
 	for attempt := 1; ; attempt++ {
 		if err := waitBeforeObservation(ctx, c.ConsistencyContract, start, window); err != nil {
 			return err
@@ -267,18 +268,18 @@ func observeBatchNamespace(ctx context.Context, c *CaseContext, phase string, ex
 			trace.record(c.Observations, report.VisibilityObservation{PhaseStartedUnixNano: start.UnixNano(), RoundStartedElapsed: progress.roundStarted, Phase: phase, Attempt: attempt, Elapsed: elapsed, Length: len(round.actual), Digest: hex.EncodeToString(digest[:]), Names: slices.Clone(round.names), MetadataSize: round.metadataSize, PathMismatches: slices.Clone(round.mismatches)})
 		}
 		done, e := progress.advance(len(round.mismatches) == 0 && slices.Equal(round.names, wantNames), elapsed, window, c.ConsistencyContract)
+		if done {
+			boundaryErr = e
+			break
+		}
 		if e != nil {
 			return e
-		}
-		if done {
-			elapsed = progress.elapsed(elapsed)
-			break
 		}
 		if err = pauseForVisibility(ctx, progress.remaining(elapsed, window)); err != nil {
 			return err
 		}
 	}
-	errs := []error{c.Checks.Duration(phase+"/converged", window, elapsed), c.Checks.Bool(phase+"/directory", true, slices.Equal(round.names, wantNames)), c.Checks.Bool(phase+"/paths", true, round.paths)}
+	errs := []error{boundaryErr, progress.checkConvergence(c, phase, window, elapsed), c.Checks.Bool(phase+"/directory", true, slices.Equal(round.names, wantNames)), c.Checks.Bool(phase+"/paths", true, round.paths)}
 	if phase != "cleanup" {
 		errs = append(errs, c.Checks.Bool(phase+"/sizes", true, round.sizes), c.Checks.Bool(phase+"/modes", true, round.modes), c.Checks.Bool(phase+"/open", true, round.open), c.Checks.Bool(phase+"/lengths", true, round.lengths), c.Checks.Content(phase+"/content", round.expected, round.actual))
 	}

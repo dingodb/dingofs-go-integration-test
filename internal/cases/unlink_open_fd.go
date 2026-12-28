@@ -70,14 +70,9 @@ func unlinkOpenFDPhases(ctx context.Context, c *CaseContext, begin workflowBegin
 	if e = operation("writer unlink", removed, e); e != nil {
 		return e
 	}
-	window, e := visibilityWindow(c.ConsistencyWindow)
+	window, e := c.observationWindow("")
 	if e != nil {
 		return e
-	}
-	if c.ConsistencyContract == "final-consistency" {
-		if e = waitFinalBoundary(ctx, mutationDone, window); e != nil {
-			return e
-		}
 	}
 	actual, read, e := held.ReadHeld(ctx)
 	if e = operation("reader held read", read, e); e != nil {
@@ -85,6 +80,11 @@ func unlinkOpenFDPhases(ctx context.Context, c *CaseContext, begin workflowBegin
 	}
 	if e = c.Checks.Content("held-content", payload, actual); e != nil {
 		return e
+	}
+	// Check the held descriptor immediately. Only the path lookup
+	// depends on directory-entry expiry.
+	if c.rule == FileHandle {
+		window = c.cacheWindow("client2", DentryTTLFlag)
 	}
 	var progress visibilityProgress
 	var errno int

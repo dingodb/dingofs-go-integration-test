@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 )
 
 func TestResourceConcurrencyPilotsUseExistingIndependentResources(t *testing.T) {
@@ -40,7 +39,7 @@ func TestResourceConcurrencyPilotsUseExistingIndependentResources(t *testing.T) 
 					"pilot--metadata": {"meta.single_dir_create_visibility", "meta.rename_visibility", "meta.rename_recreate_old_visibility"},
 				}
 				for _, g := range cfg.Groups {
-					if len(g.Clients) != 2 || g.ConsistencyWindow != 10*time.Second || g.ConsistencyContract != "final-consistency" ||
+					if len(g.Clients) != 2 || g.ConsistencyWindow != 0 || g.ConsistencyContract != "" ||
 						!slices.Equal(g.Cases, want[g.ID]) || len(g.Cases) == 0 {
 						t.Fatalf("unexpected visibility group %s: %v", g.ID, g.Cases)
 					}

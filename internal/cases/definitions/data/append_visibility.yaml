@@ -2,7 +2,7 @@ version: 2
 id: data.append_visibility
 features: [append]
 name: 跨客户端追加写入可见性
-description: 读端在初始文件关闭后 10 秒内轮询确认基线。写端随后追加数据并关闭文件，读端在关闭后的 10 秒边界核验文件大小和完整内容；写端删除文件后，读端在删除成功后的 10 秒边界确认原路径已消失。
+description: 读端在初始文件关闭后的观察窗口内轮询确认基线。写端随后追加数据并关闭文件，读端在关闭后的观察窗口结束时核验文件大小和完整内容；写端删除文件后，读端在删除成功后的观察窗口结束时确认原路径已消失。
 category: data-consistency
 run_level: regression
 parameters: {filename: payload, initial_size: 64KiB, append_size: 96KiB}
@@ -11,7 +11,7 @@ steps:
     checks:
       - 写入成功
       - 写入长度正确
-      - 10秒内可见
+      - 观察窗口内可见
       - 文件大小正确
       - 读取长度正确
       - 完整内容一致
@@ -19,11 +19,11 @@ steps:
     checks:
       - 追加成功
       - 追加长度正确
-      - 追加完成满10秒后检查
+      - 追加观察窗口结束后检查
       - 文件大小等于追加前后两段长度之和
       - 读取长度正确
       - 原有内容不变
       - 追加内容正确
       - 完整内容一致
   - operation: 删除并观察消失
-    checks: [删除成功, 删除完成满10秒后检查, 查询属性和读取文件均返回ENOENT]
+    checks: [删除成功, 删除观察窗口结束后检查, 查询属性和读取文件均返回ENOENT]

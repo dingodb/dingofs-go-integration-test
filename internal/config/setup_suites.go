@@ -120,6 +120,11 @@ func expandSetupSuites(root *yaml.Node, source string) (map[string]setupOrigin, 
 		if err != nil {
 			return nil, fmt.Errorf("suite %q: %w", name, err)
 		}
+		caseSources, err := expandCaseFiles(suite, source)
+		if err != nil {
+			return nil, fmt.Errorf("suite %q: %w", name, err)
+		}
+		matrix.source = append(slices.Clip(matrix.source), caseSources...)
 		plan, err := selectCasesByProfile(suite, setups, defaultProfile)
 		if err != nil {
 			return nil, fmt.Errorf("suite %q: %w", name, err)

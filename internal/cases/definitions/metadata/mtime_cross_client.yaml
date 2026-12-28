@@ -2,13 +2,13 @@ version: 2
 id: metadata.mtime_cross_client
 features: [overwrite]
 name: 跨客户端覆盖写后的 mtime
-description: client1 覆盖文件后，client2 在 10 秒观察窗口结束时应看到原 inode、新长度和严格前进的 mtime。
+description: client1 覆盖文件后，client2 在读端 vfs_meta_inode_attr_ttl_s 到期时应看到原 inode、新长度和严格前进的 mtime。
 category: metadata-consistency
 run_level: regression
 steps:
   - id: read-mtime-baseline
     operation: 记录覆盖前的文件属性
-    description: client1 写入 v1，client2 在观察窗口后记录基准长度、inode 和 mtime。
+    description: client1 写入 v1，client2 在读端 Inode TTL 到期时记录基准长度、inode 和 mtime。
     checks:
       - expect: 初始文件内容 v1 的长度为 2 字节。
         id: baseline
@@ -24,7 +24,7 @@ steps:
     after: rewrite
     actor: client2
     operation: 核验覆盖后的 mtime 和长度
-    description: client2 在覆盖写的观察窗口后读取属性，与初始 inode 和时间比较。
+    description: client2 在覆盖写的读端 Inode TTL 到期时读取属性，与初始 inode 和时间比较。
     checks:
       - expect: 修改后观察到的 inode 编号与修改前相同。
         id: same-inode

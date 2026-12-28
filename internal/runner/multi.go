@@ -19,6 +19,7 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 	ctx, journal, journalErr := newStepJournal(ctx, journalSpec, testCase, ledger)
 	dispatched := false
 	var observations []report.VisibilityObservation
+	var boundaries []report.CacheBoundary
 	var trace stageTrace
 	defer trace.close()
 	finish := func(err error) report.CaseResult {
@@ -28,6 +29,7 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 		r.InstanceID = instanceID
 		r.SessionID = g.SessionID
 		r.Observations = observations
+		r.CacheBoundaries = boundaries
 		r.StageFiles = trace.evidence
 		r = applyCaseError(r, err)
 		journal.finish(ctx, &r, dispatched)
@@ -49,6 +51,16 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 	for _, client := range g.Clients {
 		clients[client.Role] = client
 		crossHost = crossHost || resources[client.Role].HostID != resources["client1"].HostID
+	}
+	for _, role := range roles {
+		if role == "client1" {
+			continue
+		}
+		b, err := readerCacheBoundaries(ctx, testCase.ID, g, clients[role], resources[role])
+		if err != nil {
+			return finish(err), nil, nil
+		}
+		boundaries = append(boundaries, b...)
 	}
 	started := map[string]*executor.Supervisor{}
 	startSpecs := map[string]executor.StartSpec{}
@@ -178,7 +190,7 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 			return client, nil
 		}
 		dispatched = true
-		runErr = testCase.Run(ctx, attachControlContext(ctx, &cases.CaseContext{Clients: caseClients, Client: caseClients["client1"], Reader: caseClients["client2"], StopClient: stopClient, StageFileCheckpoint: stageCheckpoint, PrepareOwnerTransfer: prepareOwnerTransfer, TransferOwner: transferOwner, RestartClient: restartClient, Checks: ledger, Seed: seed, ConsistencyWindow: g.ConsistencyWindow, ConsistencyContract: g.ConsistencyContract, Observations: &observations}))
+		runErr = testCase.Run(ctx, attachControlContext(ctx, &cases.CaseContext{Clients: caseClients, Client: caseClients["client1"], Reader: caseClients["client2"], StopClient: stopClient, StageFileCheckpoint: stageCheckpoint, PrepareOwnerTransfer: prepareOwnerTransfer, TransferOwner: transferOwner, RestartClient: restartClient, Checks: ledger, Seed: seed, CacheBoundaries: boundaries, ConsistencyWindow: testCase.PublicationWindow(), ConsistencyContract: testCase.Execution.Contract(), Observations: &observations}))
 	}
 	if runErr != nil && started[ownerRole] != nil {
 		started[ownerRole].Retain()

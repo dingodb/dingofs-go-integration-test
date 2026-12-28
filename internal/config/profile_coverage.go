@@ -53,6 +53,13 @@ func (m *profileCoverage) record(g groupDocument, ids []string, label, suite, an
 		if !ok {
 			return fmt.Errorf("unknown case %s", id)
 		}
+		if g.SameClientCTO {
+			var err error
+			tc, err = tc.BindSameMountCTO()
+			if err != nil {
+				return err
+			}
+		}
 		roles, err := tc.Execution.Clients.BindRoles(available)
 		if err != nil {
 			return fmt.Errorf("profile coverage %s/%s %s: %w", label, suite, id, err)
@@ -121,12 +128,21 @@ func presetOverrides(p profileDocument) string {
 		name string
 		ttl  *int
 	}{
-		{"VFS 目录项", p.DentryCacheTTLS}, {"VFS inode", p.InodeAttrTTLS},
+		{"VFS 目录项", p.DentryCacheTTLS}, {"VFS inode", p.InodeAttrTTLS}, {"VFS Chunk", p.ChunkFreshTimeS},
 		{"FUSE 属性", p.AttrCacheTimeoutS}, {"FUSE 目录项", p.EntryCacheTimeoutS},
 	} {
 		if v.ttl != nil {
 			values = append(values, fmt.Sprintf("%s %d 秒", v.name, *v.ttl))
 		}
+	}
+	if p.DirectIO != nil {
+		values = append(values, "FUSE 直接 I/O "+flagText(p.DirectIO))
+	}
+	if p.KeepCache != nil {
+		values = append(values, "FUSE 保留页缓存 "+flagText(p.KeepCache))
+	}
+	if p.WarmupSmallFile != nil {
+		values = append(values, "小文件预热 "+flagText(p.WarmupSmallFile))
 	}
 	if p.ReaddirCache != nil {
 		values = append(values, "FUSE readdir "+flagText(p.ReaddirCache))

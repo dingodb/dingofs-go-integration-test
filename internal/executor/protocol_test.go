@@ -113,6 +113,9 @@ func TestWriteSyncOpenKeepsDescriptorUntilRelease(t *testing.T) {
 	if err != nil || !bytes.Equal(actual, data) {
 		t.Fatalf("read while writer descriptor open: %v", err)
 	}
+	if meta, op, err := s.Stat(ctx, "payload"); err != nil || op.Errno != 0 || meta.Size != int64(len(data)) || meta.ModTimeUnixNano <= 0 {
+		t.Fatalf("synced descriptor metadata before close: %+v %+v %v", meta, op, err)
+	}
 	result, err = s.ReleaseFile(ctx)
 	if err != nil || result.Errno != 0 {
 		t.Fatalf("release: %+v %v", result, err)

@@ -9,7 +9,7 @@ parameters: {filename: payload, version_size: 4MiB}
 steps:
   - id: open-read-v1
     operation: 打开并读取旧版本
-    description: client1 写入 v1。发布满 10 秒后，client2 打开旧版本，读取最多 64 KiB 并保留句柄。
+    description: client1 写入 v1。发布成功后，client2 打开旧版本，读取最多 64 KiB 并保留句柄。
     checks:
       - expect: 首次读取的字节与 v1 的前 64 KiB 一致，文件更小时核对整个文件。
         id: v1-prefix-content
@@ -25,7 +25,7 @@ steps:
     actor: client2
     after: overwrite-v2
     operation: 观察覆盖后的旧句柄
-    description: 覆盖写成功满 10 秒后，通过旧句柄读取。报告 observations 中的 held-fd-diagnostic 记录读回长度、SHA-256 和版本分类；分类只供诊断。
+    description: 覆盖写成功后，通过旧句柄读取。报告 observations 中的 held-fd-diagnostic 记录读回长度、SHA-256 和版本分类；分类只供诊断。
     checks:
       - expect: 旧句柄读取完成，允许观察到不同版本内容。
         id: held-read

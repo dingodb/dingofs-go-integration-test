@@ -43,7 +43,7 @@ func TestCheckModulesOffline(t *testing.T) {
 		}
 		counts[row.Module+"/"+row.Mode] = len(row.Cases)
 	}
-	for key, n := range map[string]int{"io/attached": 5, "io/integration": 2, "io/dev": 3, "distributed-cache/dev": 4} {
+	for key, n := range map[string]int{"io/attached": 5, "io/integration": 2, "io/dev": 7, "distributed-cache/dev": 4} {
 		if counts[key] != n {
 			t.Error(key, counts[key])
 		}

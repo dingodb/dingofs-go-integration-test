@@ -22,11 +22,11 @@ type devRunScope struct {
 func resolveDevRun(ctx context.Context, f *flag.FlagSet, name string) (*devRunScope, error) {
 	name = strings.TrimSuffix(name, ".yaml")
 	if !oneOf(name, "smoke", "regular", "full") {
-		return nil, fmt.Errorf("--attached/--dev 仅支持 --run smoke、regular 或 full，发布验收须使用集成环境")
+		return nil, fmt.Errorf("--attached/--mount/--dev 仅支持 --run smoke、regular 或 full，发布验收须使用集成环境")
 	}
 	var conflict string
 	f.Visit(func(opt *flag.Flag) {
-		if oneOf(opt.Name, "attached", "dev", "run", "target", "environment", "summary", "require-all", "dry-run", "lock-wait", "worker", "client-binary") {
+		if oneOf(opt.Name, "attached", "mount", "dev", "run", "target", "environment", "summary", "require-all", "dry-run", "lock-wait", "worker", "client-binary") {
 			return
 		}
 		conflict = opt.Name

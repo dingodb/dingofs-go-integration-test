@@ -112,7 +112,7 @@ func phasesDirectoryTreeRenameVisibility(ctx context.Context, c *CaseContext, be
 	if phaseErr != nil {
 		return phaseErr
 	}
-	if err = observeTree(ctx, c, "rename", renamed, absent, files, dirs, treeListings(c.paramString("destination", "new-tree")), window, start); err != nil {
+	if err = observeTree(ctx, c, "rename", renamed, absent, files, dirs, treeListings(c.paramString("destination", "new-tree")), c.renameWindow(window), start); err != nil {
 		return err
 	}
 	ctx, phaseErr = begin("删除新树的文件和目录")
@@ -192,6 +192,7 @@ func observeTree(ctx context.Context, c *CaseContext, phase string, present map[
 	var elapsed time.Duration
 	var roundStarted time.Duration
 	var progress visibilityProgress
+	var boundaryErr error
 	var attempt int
 	recorded := false
 	record := func(errno int) {
@@ -337,18 +338,18 @@ func observeTree(ctx context.Context, c *CaseContext, phase string, present map[
 		elapsed = time.Since(start)
 		record(0)
 		done, e := progress.advance(len(round.mismatches) == 0, elapsed, window, c.ConsistencyContract)
+		if done {
+			boundaryErr = e
+			break
+		}
 		if e != nil {
 			return e
-		}
-		if done {
-			elapsed = progress.elapsed(elapsed)
-			break
 		}
 		if e := pauseForVisibility(ctx, progress.remaining(elapsed, window)); e != nil {
 			return e
 		}
 	}
-	errs := []error{c.Checks.Duration(phase+"/converged", window, elapsed), c.Checks.Bool(phase+"/directories", true, round.directories)}
+	errs := []error{boundaryErr, progress.checkConvergence(c, phase, window, elapsed), c.Checks.Bool(phase+"/directories", true, round.directories)}
 	if phase == "cleanup" {
 		errs = append(errs, c.Checks.Bool("cleanup/paths", true, round.absent), c.Checks.Bool("cleanup/open", true, round.absentOpen))
 	} else {

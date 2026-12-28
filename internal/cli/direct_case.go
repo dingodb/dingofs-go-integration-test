@@ -110,7 +110,7 @@ func validateDirectCase(f *flag.FlagSet, b businessFlags, o runner.Options) erro
 	var conflict string
 	f.Visit(func(x *flag.Flag) {
 		switch x.Name {
-		case "environment", "case", "profile", "environment-profile", "all-profiles", "dry-run", "describe", "summary", "run-name", "run-type", "keep-report", "lock-wait", "task-id", "report-context", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "fsync-execution":
+		case "environment", "case", "profile", "environment-profile", "all-profiles", "dry-run", "describe", "summary", "run-name", "run-type", "keep-report", "lock-wait", "task-id", "report-context", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "fsync-execution", "cto-expiry-control", "cto-mode":
 		case "timeout":
 			if o.Timeout <= 0 {
 				conflict = x.Name

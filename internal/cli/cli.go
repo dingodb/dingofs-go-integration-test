@@ -22,7 +22,7 @@ import (
 	"time"
 )
 
-const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --environment FILE --case ID [--profile NAME | --all-profiles]\n       dingofs-test-runner run|plan --attached [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]\n       dingofs-test-runner run|plan --mount PATH [--case ID | --suite smoke] [--output DIR] [--seed N] [--timeout 30s]\n       dingofs-test-runner run|plan --config FILE [--suite NAME] [--timeout 30s]\n       dingofs-test-runner plan --config FILE [--suite NAME] --dry-run [--describe | --summary]\n       dingofs-test-runner plan|run --run-file FILE --environment FILE\n       dingofs-test-runner resume --run-id ID [--retry-failed] [--allow-disk-fixture] [--allow-process-fault] [--allow-filesystem-control]\n" + casesUsage + "       dingofs-test-runner audit --report PATH\n       dingofs-test-runner cache recover --journal ABSOLUTE_PATH\n       dingofs-test-runner environment init --id ID [--mode attached|managed|both|cache] [--config FILE [--suite NAME] | --run-file FILE] [--cache-host NAME --cache-ip IP --cache-ports LIST --cache-work-root DIR] --output FILE\n       dingofs-test-runner environment inspect --environment FILE [--summary] [--config FILE [--suite NAME] | --run-file FILE]\n       dingofs-test-runner environment diff --environment FILE --other FILE\n       dingofs-test-runner environment migrate --environment FILE --lock-dir OLD_DIR\n       dingofs-test-runner environment status|recover (--environment FILE | --id ID [--lock-dir DIR]) [--summary] [--expected-run ID --reason TEXT]\n       dingofs-test-runner validate --environment FILE (shared inventory v2/v3/v4)\n       dingofs-test-runner validate --config FILE [--environment FILE]\n       dingofs-test-runner validate --run-file FILE [--environment FILE]\n       dingofs-test-runner suites list --config FILE\nOptions: --run-name LABEL, --run-type dev|smoke|integration|fault, --keep-report, --failed-from PATH|NAME|ID [--history-root DIR], --report-context FILE (build information and known issues), --strict-coverage (complete suite or run file), --allow-disk-fixture (run only, dedicated disk fixtures), --allow-process-fault (run only, owned processes), --task-id NAME, --lock-wait 10m, --auto-recover (run only, verify a matching interrupted managed run), --environment FILE, --upgrade (explicit unified upgrade), --allow-filesystem-control (explicit per-run filesystem management permission), --case ID (with --environment, --suite or --mount), --tag TAG, --environment-profile NAME, --client-profile ROLE=PRESET (Suite filters), --fsync-execution operations|stages (data.fsync_visibility)\n"
+const usage = "DingoFS Test Runner\nUsage: dingofs-test-runner run|plan --environment FILE --case ID [--profile NAME | --all-profiles]\n       dingofs-test-runner run|plan --attached [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]\n       dingofs-test-runner run|plan --mount PATH [--case ID | --suite smoke] [--output DIR] [--seed N] [--timeout 30s]\n       dingofs-test-runner run|plan --config FILE [--suite NAME] [--timeout 30s]\n       dingofs-test-runner plan --config FILE [--suite NAME] --dry-run [--describe | --summary]\n       dingofs-test-runner plan|run --run-file FILE --environment FILE\n       dingofs-test-runner resume --run-id ID [--retry-failed] [--allow-disk-fixture] [--allow-process-fault] [--allow-filesystem-control]\n" + casesUsage + "       dingofs-test-runner audit --report PATH\n       dingofs-test-runner cache recover --journal ABSOLUTE_PATH\n       dingofs-test-runner environment init --id ID [--mode attached|managed|both|cache] [--config FILE [--suite NAME] | --run-file FILE] [--cache-host NAME --cache-ip IP --cache-ports LIST --cache-work-root DIR] --output FILE\n       dingofs-test-runner environment inspect --environment FILE [--summary] [--config FILE [--suite NAME] | --run-file FILE]\n       dingofs-test-runner environment diff --environment FILE --other FILE\n       dingofs-test-runner environment migrate --environment FILE --lock-dir OLD_DIR\n       dingofs-test-runner environment status|recover (--environment FILE | --id ID [--lock-dir DIR]) [--summary] [--expected-run ID --reason TEXT]\n       dingofs-test-runner validate --environment FILE (shared inventory v2/v3/v4)\n       dingofs-test-runner validate --config FILE [--environment FILE]\n       dingofs-test-runner validate --run-file FILE [--environment FILE]\n       dingofs-test-runner suites list --config FILE\nOptions: --run-name LABEL, --run-type dev|smoke|integration|fault, --keep-report, --failed-from PATH|NAME|ID [--history-root DIR], --report-context FILE (build information and known issues), --strict-coverage (complete suite or run file), --allow-disk-fixture (run only, dedicated disk fixtures), --allow-process-fault (run only, owned processes), --task-id NAME, --lock-wait 10m, --auto-recover (run only, verify a matching interrupted managed run), --environment FILE, --upgrade (explicit unified upgrade), --allow-filesystem-control (explicit per-run filesystem management permission), --case ID (with --environment, --suite or --mount), --tag TAG, --environment-profile NAME, --client-profile ROLE=PRESET (Suite filters), --cto-mode strict_cto|auto, --cto-expiry-control (cross-client CTO failure diagnostics), --fsync-execution operations|stages (data.fsync_visibility)\n"
 
 func suitePathArgs(args []string) []string {
 	var suite, suitePrefix string
@@ -221,6 +221,8 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		return nil
 	})
 	f.StringVar(&o.FailedFrom, "failed-from", "", "select failed or incomplete tasks from an original report with identical configuration and seed")
+	f.StringVar(&o.CTOMode, "cto-mode", "strict_cto", "CTO checks: strict_cto or auto (delay cached cross-client updates)")
+	f.BoolVar(&o.CTOExpiryControl, "cto-expiry-control", false, "compare failed cross-client CTO reads at cache expiry on the original and a separately warmed file")
 	f.StringVar(&o.FsyncExecution, "fsync-execution", "operations", "execution mode for data.fsync_visibility: operations or stages")
 	f.StringVar(&o.RunFile, "run-file", "", "multi-suite run selection file")
 	bindProgress(&o, stderr)
@@ -259,7 +261,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 	f.StringVar(&o.ConfigPath, "config", "", "explicit YAML config")
 	f.StringVar(&o.SuiteName, "suite", "", "select a suite (optional for a single suite), or smoke with --mount")
 	f.BoolVar(&o.Describe, "describe", false, "include case descriptions, parameters and expanded steps in plan output")
-	for _, name := range []string{"run", "profile", "all-profiles", "dev", "integration", "managed", "attached", "require-all", "work-root", "client-binary", "cache-binary", "smoke", "run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "target", "config", "suite", "describe", "dry-run", "summary", "environment", "server-inventory", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution"} {
+	for _, name := range []string{"run", "profile", "all-profiles", "dev", "integration", "managed", "attached", "require-all", "work-root", "client-binary", "cache-binary", "smoke", "run-name", "run-type", "keep-report", "history-root", "report-context", "tag", "environment-profile", "failed-from", "run-file", "target", "config", "suite", "describe", "dry-run", "summary", "environment", "server-inventory", "upgrade", "strict-coverage", "allow-process-fault", "allow-filesystem-control", "allow-disk-fixture", "task-id", "lock-wait", "auto-recover", "fsync-execution", "cto-expiry-control", "cto-mode"} {
 		count := 0
 		for _, arg := range args[1:] {
 			if arg == "--"+name || strings.HasPrefix(arg, "--"+name+"=") || arg == "-"+name || strings.HasPrefix(arg, "-"+name+"=") {
@@ -277,9 +279,9 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		}
 		return 2
 	}
-	if devtest && shortRun != "" && (dev || mounts.attached) {
-		if args[0] == "preflight" || dev && mounts.attached {
-			fmt.Fprintln(stderr, "--run requires plan/run and one execution mode")
+	if devtest && shortRun != "" && (dev || mounts.attached || mounts.mount != "") {
+		if dev && (mounts.attached || mounts.mount != "") {
+			fmt.Fprintln(stderr, "--dev conflicts with --attached or --mount")
 			return 2
 		}
 		scope, err := resolveDevRun(ctx, f, shortRun)
@@ -290,7 +292,7 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		mounts.runScope = scope
 		shortRun = ""
 		if dev {
-			o.SuiteName = "full"
+			o.SuiteName = "extended"
 		} else {
 			o.RunName = "attached-" + scope.name
 		}

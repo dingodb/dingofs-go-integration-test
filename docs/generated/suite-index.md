@@ -2,7 +2,7 @@
 
 > 由 `go run ./cmd/dingofs-test-runner-suite-doc` 生成。用 `--check` 检查是否过期。只做离线解析，执行前仍需核实环境、能力和权限。
 
-共 73 个正式 Suite、18 份常规 Run，7 份开发自测 Run 和 5 份缓存矩阵 Run。按目标选择见[选择指南](../suite-selection.md)，逐项配置见[覆盖清单](suite-coverage.md)。可用 `suites find --case ID` 查询某个用例进入哪些常规 Run。
+共 78 个正式 Suite、18 份常规 Run，9 份开发自测 Run 和 5 份缓存矩阵 Run。按目标选择见[选择指南](../suite-selection.md)，逐项配置见[覆盖清单](suite-coverage.md)。可用 `suites find --case ID` 查询某个用例进入哪些常规 Run。
 
 ## Run
 
@@ -28,9 +28,11 @@
 | [startup/recovery](../../configs/runs/startup/recovery.yaml) v4 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 3 / 3 | 2 / 0 | 0 / 0 | 0 | `pool=member-tests` | `--allow-process-fault` |
 | [startup/regression](../../configs/runs/startup/regression.yaml) v4 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 7 / 16 / 16 | 12 / 10 | 0 / 0 | 1 | `pool=lifecycle-tests`<br>`pool=member-tests` | — |
 | [startup/smoke](../../configs/runs/startup/smoke.yaml) v4 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 6 / 6 | 6 / 4 | 0 / 0 | 1 | `pool=lifecycle-tests`<br>`pool=member-tests` | — |
+| [selftest/extended](../../configs/runs/selftest/extended.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 57 / 57 / 57 | 5 / 9 | 0 / 0 | 3 | `same-host` | — |
 | [selftest/full](../../configs/runs/selftest/full.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 19 / 19 / 19 | 5 / 9 | 0 / 0 | 3 | `same-host` | — |
 | [selftest/quick](../../configs/runs/selftest/quick.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 6 / 6 | 1 / 2 | 0 / 0 | 2 | `same-host` | — |
 | [selftest/recovery](../../configs/runs/selftest/recovery.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 / 1 | 1 / 2 | 0 / 0 | 2 | `same-host` | — |
+| [selftest/regression](../../configs/runs/selftest/regression.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 52 / 52 / 52 | 1 / 2 | 0 / 0 | 2 | `same-host` | — |
 | [selftest/smoke-cache-consistency](../../configs/runs/selftest/smoke-cache-consistency.yaml) v2 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 21 / 29 / 29 | 18 / 27 | 0 / 0 | 2 | `pool=lifecycle-tests`<br>`shared` | — |
 | [selftest/smoke-distributed-cache](../../configs/runs/selftest/smoke-distributed-cache.yaml) v2 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 15 / 20 / 20 | 9 / 14 | 0 / 0 | 2 | `pool=lifecycle-tests`<br>`shared` | — |
 | [selftest/smoke](../../configs/runs/selftest/smoke.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 2 / 2 | 1 / 1 | 0 / 0 | 1 | — | — |
@@ -89,14 +91,19 @@ v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统�
 
 | 配置与 Suite | 参考环境 | Group / 任务 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 | Run |
 | --- | --- | ---: | ---: | ---: | --- | --- | --- |
+| [consistency/cache-expiry#cache-expiry](../../configs/suites/consistency/cache-expiry.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 3 | 0 / 0 | 3 | `same-host` | — | — |
 | [consistency/client-p0#client-p0](../../configs/suites/consistency/client-p0.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 5 / 9 | 0 / 0 | 3 | `rsync`<br>`shared` | — | `client/p0` |
 | [consistency/close-to-open#close-to-open](../../configs/suites/consistency/close-to-open.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 5 / 35 | 0 / 0 | 2 | `shared` | — | `full`<br>`release` |
 | [consistency/concurrent#continuous](../../configs/suites/consistency/concurrent.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 | 0 / 0 | 2 | — | — | `full`<br>`release` |
 | [consistency/convergence#integration](../../configs/suites/consistency/convergence.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 1 / 3 | 0 / 0 | 3 | `same-host` | — | `client/integration` |
+| [consistency/cto-matrix#cto-baseline](../../configs/suites/consistency/cto-matrix.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 9 | 0 / 0 | 2 | — | — | — |
+| [consistency/cto-matrix#cto-matrix](../../configs/suites/consistency/cto-matrix.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 28 | 0 / 0 | 2 | — | — | — |
 | [consistency/links-and-attributes#convergence](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 2 | 0 / 0 | 3 | `same-host` | — | — |
+| [consistency/links-and-attributes#dual-regression](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 52 | 0 / 0 | 2 | `same-host` | — | — |
 | [consistency/links-and-attributes#links](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 4 | 0 / 0 | 2 | `same-host` | — | — |
 | [consistency/links-and-attributes#metadata](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 3 | 0 / 0 | 2 | `same-host` | — | — |
 | [consistency/links-and-attributes#quick](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 6 | 0 / 0 | 2 | `same-host` | — | — |
+| [consistency/links-and-attributes#three-client](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 | 0 / 0 | 3 | `same-host` | — | — |
 | [consistency/metadata-isolation#remote-metadata](../../configs/suites/consistency/metadata-isolation.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 | 0 / 0 | 2 | `pool=lifecycle-tests` | — | `cache/observation`<br>`full`<br>`release` |
 | [consistency/metadata#diagnostics](../../configs/suites/consistency/metadata.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 9 / 18 | 0 / 0 | 2 | `shared`<br>`tar` | — | — |
 | [consistency/metadata#metadata-cache](../../configs/suites/consistency/metadata.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 13 / 13 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |

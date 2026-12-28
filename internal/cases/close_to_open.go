@@ -1,6 +1,7 @@
 package cases
 
 import (
+	"bytes"
 	"context"
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
@@ -23,7 +24,7 @@ func closeToOpenVisibilityPhases(ctx context.Context, c *CaseContext, begin work
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterSync == nil || c.WriterMetadata == nil || c.ReaderMetadata == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, sync and metadata clients and checks required")
 	}
-	window, err := visibilityWindow(c.ConsistencyWindow)
+	window, err := c.observationWindow("")
 	if err != nil {
 		return err
 	}
@@ -47,21 +48,26 @@ func closeToOpenVisibilityPhases(ctx context.Context, c *CaseContext, begin work
 	if err = c.Checks.Length("write-complete", int64(len(data)), written.Bytes); err != nil {
 		return err
 	}
+	// On a shared mount even a writer path lookup can refresh the reader.
+	// Capture the synced file's metadata before closing the writer FD.
+	var source executor.FileMetadata
+	if c.SameMountCTO {
+		source, err = c.ctoWriterStat(ctx, "writer-size", int64(len(data)))
+		if err != nil {
+			return err
+		}
+	}
 	released, e := c.WriterSync.ReleaseFile(ctx)
 	if err = operation("writer close", released, e); err != nil {
 		return err
 	}
 	closed = true
 	start := time.Now()
-	source, statResult, e := c.WriterMetadata.Stat(ctx, c.paramString("filename", "payload"))
-	if err = operation("writer stat", statResult, e); err != nil {
-		return err
-	}
-	if err = c.Checks.Length("writer-size", int64(len(data)), source.Size); err != nil {
-		return err
-	}
-	if source.ModTimeUnixNano <= 0 {
-		return fmt.Errorf("writer mtime unavailable")
+	if !c.SameMountCTO {
+		source, err = c.ctoWriterStat(ctx, "writer-size", int64(len(data)))
+		if err != nil {
+			return err
+		}
 	}
 	ctx, phaseErr = begin("重新打开并核对属性与内容")
 	if phaseErr != nil {
@@ -73,5 +79,19 @@ func closeToOpenVisibilityPhases(ctx context.Context, c *CaseContext, begin work
 	if err != nil {
 		return err
 	}
-	return errors.Join(c.Checks.Duration("reader-converged", window, elapsed), c.Checks.Length("reader-length", int64(len(data)), int64(len(round.data))), c.Checks.Content("reader-content", data, round.data), c.Checks.Length("reader-size", int64(len(data)), round.meta.Size), c.Checks.Bool("reader-mtime", true, fileObservationPresent(round) && round.meta.ModTimeUnixNano == source.ModTimeUnixNano))
+	return errors.Join(c.checkBoundary("reader-converged", window, elapsed, fileObservationPresent(round) && bytes.Equal(round.data, data) && round.meta.Size == int64(len(data)) && round.meta.ModTimeUnixNano == source.ModTimeUnixNano), c.Checks.Length("reader-length", int64(len(data)), int64(len(round.data))), c.Checks.Content("reader-content", data, round.data), c.Checks.Length("reader-size", int64(len(data)), round.meta.Size), c.Checks.Bool("reader-mtime", true, fileObservationPresent(round) && round.meta.ModTimeUnixNano == source.ModTimeUnixNano))
+}
+
+func (c *CaseContext) ctoWriterStat(ctx context.Context, key string, size int64) (executor.FileMetadata, error) {
+	source, statResult, err := c.WriterMetadata.Stat(ctx, c.paramString("filename", "payload"))
+	if err = operation("writer stat "+key, statResult, err); err != nil {
+		return source, err
+	}
+	if err = c.Checks.Length(key, size, source.Size); err != nil {
+		return source, err
+	}
+	if source.ModTimeUnixNano <= 0 {
+		return source, fmt.Errorf("writer mtime unavailable for %s", key)
+	}
+	return source, nil
 }

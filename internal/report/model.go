@@ -76,7 +76,52 @@ type SelectionSource struct {
 	Group              string        `json:"group"`
 }
 
+// CTOExpiryControl is diagnostic only. It cannot replace a first-open verdict.
+type CTOExpiryControl struct {
+	Phase          string        `json:"phase"`
+	Mode           string        `json:"mode"`
+	Status         Status        `json:"status"`
+	WindowS        int           `json:"window_s"`
+	Published      int64         `json:"published_unix_nano,omitempty"`
+	Started        time.Duration `json:"started_elapsed_ns,omitempty"`
+	Version        string        `json:"version,omitempty"`
+	Digest         string        `json:"sha256,omitempty"`
+	ExpectedDigest string        `json:"expected_sha256"`
+	Length         int64         `json:"length"`
+	ExpectedSize   int64         `json:"expected_size"`
+	MetadataSize   int64         `json:"metadata_size"`
+	Mtime          int64         `json:"mtime_ns,omitempty,string"`
+	ExpectedMtime  int64         `json:"expected_mtime_ns,omitempty,string"`
+	Detail         string        `json:"detail,omitempty"`
+}
+
+type CacheBoundary struct {
+	Role    string `json:"role"`
+	Flag    string `json:"flag"`
+	TTLS    int    `json:"ttl_s"`
+	WindowS int    `json:"window_s"`
+	Source  string `json:"source"`
+}
+
+type RenameBoundary struct {
+	ReaderDentryTTLS int    `json:"reader_dentry_ttl_s"`
+	WindowS          int    `json:"window_s"`
+	Source           string `json:"source"`
+}
+
+type CTOPolicy struct {
+	Mode    string   `json:"mode"`
+	Reason  string   `json:"reason"`
+	Updates []string `json:"updates,omitempty"`
+	WindowS int      `json:"window_s"`
+}
+
 type CaseResult struct {
+	CTOPolicy                      *CTOPolicy                     `json:"cto_policy,omitempty"`
+	PublicationWindow              time.Duration                  `json:"publication_window,omitempty"`
+	CTOExpiryControls              []CTOExpiryControl             `json:"cto_expiry_controls,omitempty"`
+	CacheBoundaries                []CacheBoundary                `json:"cache_boundaries,omitempty"`
+	RenameBoundary                 *RenameBoundary                `json:"rename_boundary,omitempty"`
 	ClientWindowStart              time.Time                      `json:"client_window_start,omitzero"`
 	ClientWindowEnd                time.Time                      `json:"client_window_end,omitzero"`
 	BusinessDomain                 string                         `json:"business_domain,omitempty"`

@@ -22,7 +22,7 @@ steps:
     expect: 控制端至少一轮请求区间重叠。
 - id: final
   operation: 核对三端目录和对象身份
-  description: 等待一致性窗口后三端分别核对精确目录集合、对象类型、inode、文件长度和内容，复查应消失的路径。
+  description: 操作返回后三端立即分别核对精确目录集合、对象类型、inode、文件长度和内容，复查应消失的路径。
   checks:
   - id: owner
     expect: 第一端符合预期。

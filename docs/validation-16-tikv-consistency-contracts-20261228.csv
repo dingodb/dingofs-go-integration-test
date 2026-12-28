@@ -1,0 +1,138 @@
+﻿轮次,运行 ID,用例,结果,契约,普通窗口秒数,读端 TTL 来源及判定秒数,各阶段采样起点相对秒数,失败检查
+regression,54ba373e5303a2bf00e18614a430cd22,data.overwrite_visibility,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.append_visibility,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.truncate_visibility,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.unlink_recreate_visibility,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.rename_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=10 (runtime) -> 11,baseline-metadata=10.000881 | rename=11.000633 | delete=10.000339,
+regression,54ba373e5303a2bf00e18614a430cd22,data.sparse_seek_write,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.disjoint_pwrite,PASS,atomicity,,,initial-create=0.000001,
+regression,54ba373e5303a2bf00e18614a430cd22,data.unlink_open_fd,PASS,file-handle,,client2 vfs_meta_dentry_cache_ttl_s=10 (runtime) -> 11,created=0.000001 | path-open-after-unlink=11.000286,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.readdir_mutation,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.readdir_pagination_large_dir,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.single_dir_create_visibility,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.close_to_open_visibility,PASS,close-to-open,,,after-close=0.023706,
+regression,54ba373e5303a2bf00e18614a430cd22,data.fsync_visibility,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.truncate_append_visibility,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.truncate_append_continuous_visibility,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.truncate_extend_zero_fill,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,io.block_size_integrity_matrix,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,io.random_sequential_pattern_matrix,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.batch_namespace_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=10 (runtime) -> 11,baseline=10.000224 | mutate=11.000960 | cleanup=10.000680,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.deep_path_functionality,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.directory_tree_rename_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=10 (runtime) -> 11,baseline=10.000215 | rename=11.000783 | cleanup=10.000960,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.negative_dentry_create_publish,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.negative_dentry_rename_publish,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.rename_overwrite_atomicity,PASS,atomicity,,,baseline=0.000002 | final=0.000002,
+regression,54ba373e5303a2bf00e18614a430cd22,meta.rename_recreate_old_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=10 (runtime) -> 11,baseline=10.000470 | rename=11.000963 | recreate=10.000257 | cleanup=10.000310,
+regression,54ba373e5303a2bf00e18614a430cd22,metadata.ctime_cross_client,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=10 (runtime) -> 10,"inode_metadata_semantics=10.000462,10.000510",
+regression,54ba373e5303a2bf00e18614a430cd22,metadata.mtime_cross_client,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=10 (runtime) -> 10,"inode_metadata_semantics=10.000531,10.001028",
+regression,54ba373e5303a2bf00e18614a430cd22,metadata.directory_attr_roundtrip,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=10 (runtime) -> 10,"inode_metadata_semantics=10.000335,10.000473",
+regression,54ba373e5303a2bf00e18614a430cd22,metadata.rename_overwrite_identity,PASS,cache-expiry,,client2 vfs_meta_dentry_cache_ttl_s=10 (runtime) -> 11,inode_metadata_semantics=11.000251,
+regression,54ba373e5303a2bf00e18614a430cd22,metadata.unlink_recreate_identity,PASS,cache-expiry,,client2 vfs_meta_dentry_cache_ttl_s=10 (runtime) -> 11,"inode_metadata_semantics=11.000553,11.000613",
+regression,54ba373e5303a2bf00e18614a430cd22,xattr.cross_client_visibility,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,xattr.rename_preservation,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,xattr.cross_directory_move_preservation,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,xattr.truncate_preservation,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,xattr.hardlink_inode_sharing,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.close_to_open_append_visibility,FAIL,close-to-open,,,v1=0.003435 | v2=0.003442,"first-open/v2,content/v2"
+regression,54ba373e5303a2bf00e18614a430cd22,data.close_to_open_chunk_visibility,FAIL,close-to-open,,,v1=0.019606 | v2=0.003867,"first-open/v2,content/v2"
+regression,54ba373e5303a2bf00e18614a430cd22,data.close_to_open_extend_visibility,FAIL,close-to-open,,,v1=0.003428 | v2=0.003050,"first-open/v2,content/v2"
+regression,54ba373e5303a2bf00e18614a430cd22,data.close_to_open_overwrite_visibility,FAIL,close-to-open,,,v1=0.003412 | v2=0.003194,"reader-converged/v2,reader-content/v2,reader-mtime/v2"
+regression,54ba373e5303a2bf00e18614a430cd22,data.close_to_open_shrink_visibility,FAIL,close-to-open,,,v1=0.003213 | v2=0.003104,"first-open/v2,content/v2"
+regression,54ba373e5303a2bf00e18614a430cd22,data.serial_strict_matrix,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.size_transition_matrix,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.writeback_rename_publish,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.hardlink_inode_coherence,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.hardlink_open_fd_lifecycle,PASS,file-handle,,,"held_fd_semantics=0.015078,0.015365",
+regression,54ba373e5303a2bf00e18614a430cd22,data.rename_open_fd_persistence,PASS,file-handle,,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.symlink_semantics,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,data.truncate_open_fd_visibility,FAIL,file-handle,,,"held_fd_semantics=0.000001,0.015461","truncated-content,truncated-size"
+regression,54ba373e5303a2bf00e18614a430cd22,data.write_during_read_consistency,FAIL,file-handle,,,held_fd_semantics=0.000001 | held-rewrite=0.018530 | held-fd-diagnostic=0.018531 | reopened-fd-diagnostic=0.366056,reopen-content
+regression,54ba373e5303a2bf00e18614a430cd22,meta.remote_metadata_matrix,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=10 (runtime) -> 10 | client2 vfs_meta_dentry_cache_ttl_s=10 (runtime) -> 11,created=10.000425 | overwritten=10.000738 | truncated=10.000605 | renamed=11.000185,
+regression,54ba373e5303a2bf00e18614a430cd22,metadata.cross_client_manifest_10k,PASS,final-consistency,10.0,,,
+regression,54ba373e5303a2bf00e18614a430cd22,metadata.readdir_stat_manifest_consistency,PASS,final-consistency,10.0,,,
+retest,6f6d302b2667bf5e387c393a68196d3f,data.overwrite_visibility,PASS,final-consistency,10.0,,,
+retest,6f6d302b2667bf5e387c393a68196d3f,data.append_visibility,PASS,final-consistency,10.0,,,
+retest,6f6d302b2667bf5e387c393a68196d3f,data.truncate_visibility,PASS,final-consistency,10.0,,,
+retest,6f6d302b2667bf5e387c393a68196d3f,data.unlink_open_fd,PASS,file-handle,,client2 vfs_meta_dentry_cache_ttl_s=10 (runtime) -> 11,created=0.000001 | path-open-after-unlink=11.000837,
+retest,6f6d302b2667bf5e387c393a68196d3f,metadata.ctime_cross_client,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=10 (runtime) -> 10,"inode_metadata_semantics=10.000764,10.000836",
+retest,6f6d302b2667bf5e387c393a68196d3f,metadata.mtime_cross_client,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=10 (runtime) -> 10,"inode_metadata_semantics=10.000503,10.000745",
+retest,6f6d302b2667bf5e387c393a68196d3f,metadata.directory_attr_roundtrip,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=10 (runtime) -> 10,"inode_metadata_semantics=10.000071,10.000786",
+retest,6f6d302b2667bf5e387c393a68196d3f,metadata.rename_overwrite_identity,PASS,cache-expiry,,client2 vfs_meta_dentry_cache_ttl_s=10 (runtime) -> 11,inode_metadata_semantics=11.000728,
+retest,6f6d302b2667bf5e387c393a68196d3f,data.close_to_open_append_visibility,FAIL,close-to-open,,,v1=0.003636 | v2=0.003363,"first-open/v2,content/v2"
+retest,6f6d302b2667bf5e387c393a68196d3f,data.close_to_open_chunk_visibility,FAIL,close-to-open,,,v1=0.018907 | v2=0.002764,"first-open/v2,content/v2"
+retest,6f6d302b2667bf5e387c393a68196d3f,data.close_to_open_extend_visibility,FAIL,close-to-open,,,v1=0.002896 | v2=0.002813,"first-open/v2,content/v2"
+retest,6f6d302b2667bf5e387c393a68196d3f,data.close_to_open_overwrite_visibility,FAIL,close-to-open,,,v1=0.002979 | v2=0.003014,"reader-converged/v2,reader-content/v2,reader-mtime/v2"
+retest,6f6d302b2667bf5e387c393a68196d3f,data.close_to_open_shrink_visibility,FAIL,close-to-open,,,v1=0.003008 | v2=0.002832,"first-open/v2,content/v2"
+retest,6f6d302b2667bf5e387c393a68196d3f,data.hardlink_open_fd_lifecycle,PASS,file-handle,,,"held_fd_semantics=0.005280,0.005284",
+retest,6f6d302b2667bf5e387c393a68196d3f,data.truncate_open_fd_visibility,FAIL,file-handle,,,"held_fd_semantics=0.000001,0.005455","truncated-content,truncated-size"
+retest,6f6d302b2667bf5e387c393a68196d3f,data.write_during_read_consistency,FAIL,file-handle,,,held_fd_semantics=0.000001 | held-rewrite=0.008390 | held-fd-diagnostic=0.008391 | reopened-fd-diagnostic=0.327408,reopen-content
+zero,366395df70102ce4636996ab38a4fe24,metadata.ctime_cross_client,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=0 (config) -> 0,"inode_metadata_semantics=0.000001,0.000192",
+zero,366395df70102ce4636996ab38a4fe24,meta.rename_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=0 (config) -> 1,baseline-metadata=10.000962 | rename=1.000636 | delete=10.000377,
+ttl5,270355964e3b9c56b014e44501bc1218,metadata.ctime_cross_client,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=5 (config) -> 5,"inode_metadata_semantics=5.000013,5.000710",
+ttl5,270355964e3b9c56b014e44501bc1218,meta.rename_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=5 (config) -> 6,baseline-metadata=10.000986 | rename=6.000860 | delete=10.000319,
+ttl10,b34c4ced1af69fa14670ded4a2c52939,metadata.ctime_cross_client,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=10 (config) -> 10,"inode_metadata_semantics=10.000543,10.000978",
+ttl10,b34c4ced1af69fa14670ded4a2c52939,meta.rename_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=10 (config) -> 11,baseline-metadata=10.000060 | rename=11.000375 | delete=10.000616,
+ttl30,88502d1ccfbdfd4749b577eef72279bb,metadata.ctime_cross_client,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=30 (config) -> 30,"inode_metadata_semantics=30.000893,30.000897",
+ttl30,88502d1ccfbdfd4749b577eef72279bb,meta.rename_visibility,FAIL,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=30 (config) -> 31,baseline-metadata=10.000219 | rename=31.000628 | delete=10.000386,
+chunk,446754b7366e1fdd56282f92cc9ab076,data.chunk_cache_matrix,PASS,cache-expiry,,client2 vfs_meta_chunk_fresh_time_s=10 (default) -> 11 | client3 vfs_meta_chunk_fresh_time_s=10 (default) -> 11,hot-v1=11.000031 | hot-v2=11.001016 | hot-v3=11.000820 | hot-v4=11.000660 | cold-v4=11.675118,
+dev,61539b4657c3faab88501b93dac3906e,data.close_to_open_visibility,PASS,close-to-open,,,after-close=0.009948,
+dev,61539b4657c3faab88501b93dac3906e,meta.batch_namespace_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=10 (default) -> 11,baseline=10.000795 | mutate=11.001028 | cleanup=10.000243,
+dev,61539b4657c3faab88501b93dac3906e,meta.rename_overwrite_atomicity,FAIL,atomicity,,,baseline=0.000002 | final=0.000001,final-visible
+dev,61539b4657c3faab88501b93dac3906e,metadata.ctime_cross_client,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=10 (default) -> 10,"inode_metadata_semantics=10.000426,10.000802",
+dev,61539b4657c3faab88501b93dac3906e,data.close_to_open_append_visibility,FAIL,close-to-open,,,v1=0.003838 | v2=0.003408,"first-open/v2,content/v2"
+dev,61539b4657c3faab88501b93dac3906e,data.close_to_open_chunk_visibility,FAIL,close-to-open,,,v1=0.017622 | v2=0.003287,"first-open/v2,content/v2"
+dev,61539b4657c3faab88501b93dac3906e,data.close_to_open_extend_visibility,FAIL,close-to-open,,,v1=0.003110 | v2=0.002888,"first-open/v2,content/v2"
+dev,61539b4657c3faab88501b93dac3906e,data.close_to_open_overwrite_visibility,FAIL,close-to-open,,,v1=0.003398 | v2=0.003542,"reader-converged/v2,reader-content/v2,reader-mtime/v2"
+dev,61539b4657c3faab88501b93dac3906e,data.close_to_open_shrink_visibility,FAIL,close-to-open,,,v1=0.003063 | v2=0.002793,"first-open/v2,content/v2"
+dev,61539b4657c3faab88501b93dac3906e,data.rename_open_fd_persistence,PASS,file-handle,,,,
+cto,34fad8096445d213a575415e996b928c,data.close_to_open_visibility,PASS,close-to-open,,,after-close=0.007579,
+cto,34fad8096445d213a575415e996b928c,data.close_to_open_overwrite_visibility,FAIL,close-to-open,,,v1=0.001899 | v2=0.003091,"reader-converged/v2,reader-content/v2,reader-mtime/v2"
+cto,34fad8096445d213a575415e996b928c,data.close_to_open_shrink_visibility,FAIL,close-to-open,,,v1=0.003402 | v2=0.004271,"first-open/v2,content/v2"
+cto,34fad8096445d213a575415e996b928c,data.close_to_open_extend_visibility,FAIL,close-to-open,,,v1=0.003755 | v2=0.002827,"first-open/v2,content/v2"
+cto,34fad8096445d213a575415e996b928c,data.close_to_open_append_visibility,FAIL,close-to-open,,,v1=0.003204 | v2=0.003213,"first-open/v2,content/v2"
+cto,34fad8096445d213a575415e996b928c,data.close_to_open_chunk_visibility,FAIL,close-to-open,,,v1=0.018379 | v2=0.002945,"first-open/v2,content/v2"
+cto,34fad8096445d213a575415e996b928c,data.overwrite_reopen_visibility,FAIL,close-to-open,,,held_fd_semantics=0.000001 | held-rewrite=0.000503 | reopened-fd-diagnostic=0.005130,reopen-content
+keepoff,4e14f2be7d0b5103e8121320511bdb64,data.close_to_open_visibility,PASS,close-to-open,,,after-close=0.007481,
+keepoff,4e14f2be7d0b5103e8121320511bdb64,data.close_to_open_overwrite_visibility,PASS,close-to-open,,,v1=0.003331 | v2=0.003490 | v3=0.003023,
+keepoff,4e14f2be7d0b5103e8121320511bdb64,data.close_to_open_shrink_visibility,FAIL,close-to-open,,,v1=0.002926 | v2=0.002652,"first-open/v2,content/v2"
+keepoff,4e14f2be7d0b5103e8121320511bdb64,data.close_to_open_extend_visibility,FAIL,close-to-open,,,v1=0.003843 | v2=0.002931,"first-open/v2,content/v2"
+keepoff,4e14f2be7d0b5103e8121320511bdb64,data.close_to_open_append_visibility,FAIL,close-to-open,,,v1=0.005131 | v2=0.002867,"first-open/v2,content/v2"
+keepoff,4e14f2be7d0b5103e8121320511bdb64,data.close_to_open_chunk_visibility,PASS,close-to-open,,,v1=0.017370 | v2=0.002742 | v3=0.002875,
+keepoff,4e14f2be7d0b5103e8121320511bdb64,data.overwrite_reopen_visibility,PASS,close-to-open,,,held_fd_semantics=0.000002 | held-rewrite=0.000468 | reopened-fd-diagnostic=0.004953,
+inodeoff,db248f837ee666828ebc322019750d8b,data.close_to_open_visibility,PASS,close-to-open,,,after-close=0.008298,
+inodeoff,db248f837ee666828ebc322019750d8b,data.close_to_open_overwrite_visibility,FAIL,close-to-open,,,v1=0.003311 | v2=0.003542,"reader-converged/v2,reader-content/v2,reader-mtime/v2"
+inodeoff,db248f837ee666828ebc322019750d8b,data.close_to_open_shrink_visibility,FAIL,close-to-open,,,v1=0.003309 | v2=0.002619,"first-open/v2,content/v2"
+inodeoff,db248f837ee666828ebc322019750d8b,data.close_to_open_extend_visibility,FAIL,close-to-open,,,v1=0.004126 | v2=0.002975,"first-open/v2,content/v2"
+inodeoff,db248f837ee666828ebc322019750d8b,data.close_to_open_append_visibility,FAIL,close-to-open,,,v1=0.003306 | v2=0.003182,"first-open/v2,content/v2"
+inodeoff,db248f837ee666828ebc322019750d8b,data.close_to_open_chunk_visibility,FAIL,close-to-open,,,v1=0.017360 | v2=0.002722,"first-open/v2,content/v2"
+inodeoff,db248f837ee666828ebc322019750d8b,data.overwrite_reopen_visibility,PASS,close-to-open,,,held_fd_semantics=0.000001 | held-rewrite=0.000473 | reopened-fd-diagnostic=0.005856,
+bothoff,00f5821842cd00119568a022161a30d5,data.close_to_open_visibility,PASS,close-to-open,,,after-close=0.007417,
+bothoff,00f5821842cd00119568a022161a30d5,data.close_to_open_overwrite_visibility,PASS,close-to-open,,,v1=0.003495 | v2=0.003527 | v3=0.003195,
+bothoff,00f5821842cd00119568a022161a30d5,data.close_to_open_shrink_visibility,PASS,close-to-open,,,v1=0.003356 | v2=0.002770 | v3=0.003786,
+bothoff,00f5821842cd00119568a022161a30d5,data.close_to_open_extend_visibility,FAIL,close-to-open,,,v1=0.003359 | v2=0.002797,"first-open/v2,content/v2"
+bothoff,00f5821842cd00119568a022161a30d5,data.close_to_open_append_visibility,FAIL,close-to-open,,,v1=0.005811 | v2=0.003266,"first-open/v2,content/v2"
+bothoff,00f5821842cd00119568a022161a30d5,data.close_to_open_chunk_visibility,PASS,close-to-open,,,v1=0.020006 | v2=0.003510 | v3=0.003453,
+bothoff,00f5821842cd00119568a022161a30d5,data.overwrite_reopen_visibility,PASS,close-to-open,,,held_fd_semantics=0.000001 | held-rewrite=0.000683 | reopened-fd-diagnostic=0.006188,
+isolate,b9a1cc73d77f5fe0b85eff73cd8584ca,data.close_to_open_visibility,PASS,close-to-open,,,after-close=0.012016,
+isolate,b9a1cc73d77f5fe0b85eff73cd8584ca,data.close_to_open_overwrite_visibility,PASS,close-to-open,,,v1=0.003343 | v2=0.002949 | v3=0.002890,
+isolate,b9a1cc73d77f5fe0b85eff73cd8584ca,data.close_to_open_shrink_visibility,PASS,close-to-open,,,v1=0.004299 | v2=0.002780 | v3=0.002705,
+isolate,b9a1cc73d77f5fe0b85eff73cd8584ca,data.close_to_open_extend_visibility,PASS,close-to-open,,,v1=0.003461 | v2=0.003351 | v3=0.003170,
+isolate,b9a1cc73d77f5fe0b85eff73cd8584ca,data.close_to_open_append_visibility,PASS,close-to-open,,,v1=0.005487 | v2=0.002985 | v3=0.003366,
+isolate,b9a1cc73d77f5fe0b85eff73cd8584ca,data.close_to_open_chunk_visibility,PASS,close-to-open,,,v1=0.020467 | v2=0.003672 | v3=0.002949,
+isolate,b9a1cc73d77f5fe0b85eff73cd8584ca,data.overwrite_reopen_visibility,PASS,close-to-open,,,held_fd_semantics=0.000001 | held-rewrite=0.000500 | reopened-fd-diagnostic=0.005687,
+fdkeepoff,3d38f72f7767c1b171687a44292eba3e,data.truncate_open_fd_visibility,FAIL,file-handle,,,"held_fd_semantics=0.000002,0.000212","truncated-content,truncated-size"
+fdkeepoff,3d38f72f7767c1b171687a44292eba3e,data.write_during_read_consistency,PASS,file-handle,,,held_fd_semantics=0.000002 | held-rewrite=0.000738 | held-fd-diagnostic=0.000739 | reopened-fd-diagnostic=0.314160,
+fdkeepoff,3d38f72f7767c1b171687a44292eba3e,data.overwrite_reopen_visibility,PASS,close-to-open,,,held_fd_semantics=0.000001 | held-rewrite=0.000501 | reopened-fd-diagnostic=0.005097,
+fdisolate,fa96dda4d1de3136e87b11e33d80300c,data.truncate_open_fd_visibility,PASS,file-handle,,,"held_fd_semantics=0.000002,0.000233",
+fdisolate,fa96dda4d1de3136e87b11e33d80300c,data.write_during_read_consistency,PASS,file-handle,,,held_fd_semantics=0.000001 | held-rewrite=0.000632 | held-fd-diagnostic=0.000633 | reopened-fd-diagnostic=0.367044,
+fdisolate,fa96dda4d1de3136e87b11e33d80300c,data.overwrite_reopen_visibility,PASS,close-to-open,,,held_fd_semantics=0.000001 | held-rewrite=0.000598 | reopened-fd-diagnostic=0.006041,
+del0,cbc25d43194373b6c717760dde99fe5c,meta.rename_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=0 (config) -> 1,baseline-metadata=10.000052 | rename=1.000730 | delete=1.000670,
+del5,5b19b2b1239704907e8daf48246a61c7,meta.rename_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=5 (config) -> 6,baseline-metadata=10.001012 | rename=6.000784 | delete=6.000966,
+del10,5ba75a5611bd1e8883feea01e87f6aa0,meta.rename_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=10 (config) -> 11,baseline-metadata=10.000671 | rename=11.000007 | delete=11.000440,
+del30,44441e88ac0b4e42cae8754e0cd2f750,meta.rename_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=30 (config) -> 31,baseline-metadata=10.000967 | rename=31.000891 | delete=31.000880,
+ttlverify,a08402e7e7d630b8b4e2086c40a29975,metadata.ctime_cross_client,PASS,cache-expiry,,client2 vfs_meta_inode_attr_ttl_s=5 (launch) -> 5,"inode_metadata_semantics=5.000146,5.001028",
+ttlverify,a08402e7e7d630b8b4e2086c40a29975,meta.rename_visibility,PASS,cache-expiry,10.0,client2 vfs_meta_dentry_cache_ttl_s=5 (launch) -> 6,baseline-metadata=10.000606 | rename=6.000593 | delete=6.000697,
+chunklaunch,af7265cd641b437bb1c4ebb8940a62be,data.chunk_cache_matrix,PASS,cache-expiry,,client2 vfs_meta_chunk_fresh_time_s=10 (launch) -> 11 | client3 vfs_meta_chunk_fresh_time_s=10 (launch) -> 11,hot-v1=11.000702 | hot-v2=11.000191 | hot-v3=11.000166 | hot-v4=11.000139 | cold-v4=11.650535,
+atomcontrol,1601328d18741213588e5e73ff8d505c,meta.rename_overwrite_atomicity,FAIL,atomicity,,,baseline=0.000002 | final=0.000002,final-visible
+atomcontrol,1601328d18741213588e5e73ff8d505c,meta.rename_overwrite_atomicity,PASS,atomicity,,,baseline=0.000001 | final=0.000001,

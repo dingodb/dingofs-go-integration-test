@@ -1,0 +1,18 @@
+# 直接 I/O 基线。两端启动时设置相同的 8 个参数，Chunk 新鲜期只在启动时配置。
+version: 1
+profiles:
+  cto-direct:
+    cache_store: none
+    enable_cache: false
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+    fuse_enable_direct_io: true
+    fuse_enable_keep_cache: false
+    fuse_attr_cache_timeout_s: 0
+    fuse_entry_cache_timeout_s: 0
+    vfs_meta_inode_attr_ttl_s: 0
+    vfs_meta_dentry_cache_ttl_s: 0
+    vfs_meta_chunk_fresh_time_s: 0
+    vfs_meta_warmup_small_file_enable: false

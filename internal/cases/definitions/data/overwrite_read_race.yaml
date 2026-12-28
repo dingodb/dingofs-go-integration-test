@@ -8,7 +8,7 @@ run_level: regression
 steps:
 - id: baseline
   operation: 建立基线并预读
-  description: 创建8份4096字节基线，等待一致性窗口后由第二端逐字节核对。
+  description: 创建8份4096字节基线，立即由第二端逐字节核对。
   checks:
   - id: baseline
     expect: 预读内容和文件大小均符合基线。
@@ -20,7 +20,7 @@ steps:
     expect: 每次读到完整旧版或新版，无短读和混代。至少一次请求区间重叠。
 - id: reopen
   operation: 跨端重新打开并比对完整内容
-  description: 等待一致性窗口后，第二端和第三端分别按名重新打开，读取到EOF并核对stat大小。
+  description: 操作返回后，第二端和第三端分别按名重新打开，读取到EOF并核对stat大小。
   checks:
   - id: participant
     expect: 第二端全量内容和大小正确。

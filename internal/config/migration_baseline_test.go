@@ -145,8 +145,8 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 				want.Lifecycle.CleanupTimeout = 5 * time.Minute
 				want.SlotID = ""
 				if name != "smoke--single-client" {
-					want.ConsistencyContract = "final-consistency"
-					want.ConsistencyWindow = 10 * time.Second
+					want.ConsistencyContract = ""
+					want.ConsistencyWindow = 0
 				}
 				for i := range want.Clients {
 					c := &want.Clients[i]
@@ -198,8 +198,8 @@ func TestUnifiedPreservesActiveExecutionBaseline(t *testing.T) {
 			got := cfg.Groups[0]
 			// Approved migration: every cross-client group uses the final 10s boundary.
 			if want.ConsistencyContract != "" {
-				want.ConsistencyContract = "final-consistency"
-				want.ConsistencyWindow = 10 * time.Second
+				want.ConsistencyContract = ""
+				want.ConsistencyWindow = 0
 			}
 			// Host authentication belongs to the environment inventory, not to
 			// the suite execution baseline. Avoid embedding credentials in this

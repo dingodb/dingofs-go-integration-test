@@ -310,3 +310,22 @@ func TestRegressionHistoryComparisonScope(t *testing.T) {
 		t.Fatalf("lost task dispositions: %+v", v.Tasks)
 	}
 }
+
+func TestCTOExpiryControlRendering(t *testing.T) {
+	r := regressionRun("example", time.Now(), Fail)
+	c := &r.Cases[0]
+	c.CTOExpiryControls = []CTOExpiryControl{
+		{Mode: "same-file", Phase: "v2", WindowS: 11, Started: 11 * time.Second, Status: Pass, Version: "current"},
+		{Mode: "delayed-only", Phase: "v2", WindowS: 11, Started: 11 * time.Second, Status: Fail, Version: "previous"},
+	}
+	task := portalSnapshot(r, r.Summary(), "").Tasks[0]
+	if task.Status != Fail || !slices.Equal(task.CTOExpiryControls, c.CTOExpiryControls) {
+		t.Fatal("diagnostic data changed or obscured the verdict")
+	}
+	md := RenderMarkdown(r)
+	for _, s := range []string{"原文件重读", "独立文件延迟首读", "11.000000", "current", "previous"} {
+		if !strings.Contains(md, s) {
+			t.Errorf("missing %s", s)
+		}
+	}
+}

@@ -97,7 +97,7 @@ func runSubdirCase(ctx context.Context, helper string, g environment.GroupSpec, 
 		}
 		return reader, true, nil
 	}
-	caseContext := &cases.CaseContext{Clients: map[string]cases.Client{"client1": writer, "client2": reader}, Client: writer, Reader: reader, WriterMetadata: writer, WriterRenameReplace: writer, ReaderMetadata: reader, WriterMutation: writer, WriterMode: writer, WriterCTOMutation: writer, WriterBoundary: writer, ReaderBoundary: reader, ReaderCTO: reader, WriterAppend: writer, WriterSync: writer, WriterDirectory: writer, ReaderDirectory: reader, Cache: reader, Checks: ledger, Seed: seed, ConsistencyWindow: g.ConsistencyWindow, ConsistencyContract: g.ConsistencyContract, Observations: &observations, CacheEvidence: &pathEvidence, BaselineCacheEvidence: &baselineEvidence}
+	caseContext := &cases.CaseContext{Clients: map[string]cases.Client{"client1": writer, "client2": reader}, Client: writer, Reader: reader, WriterMetadata: writer, WriterRenameReplace: writer, ReaderMetadata: reader, WriterMutation: writer, WriterMode: writer, WriterCTOMutation: writer, WriterBoundary: writer, ReaderBoundary: reader, ReaderCTO: reader, WriterAppend: writer, WriterSync: writer, WriterDirectory: writer, ReaderDirectory: reader, Cache: reader, Checks: ledger, Seed: seed, ConsistencyWindow: testCase.PublicationWindow(), ConsistencyContract: testCase.Execution.Contract(), Observations: &observations, CacheEvidence: &pathEvidence, BaselineCacheEvidence: &baselineEvidence}
 	if testCase.ID == "mount_subdir.remount_persistence" {
 		caseContext.Remount = remount
 	}

@@ -15,8 +15,8 @@ func (d devOptions) devBuildCommand(ctx context.Context, f *flag.FlagSet, b busi
 		fmt.Fprintln(log, "--dev requires --client-binary PATH (local build)")
 		return 2
 	}
-	if f.NArg() != 0 || len(b.modules) > 1 || len(b.caseIDs) > 1 || d.wait < 0 {
-		fmt.Fprintln(log, "--dev accepts one worker, module and case and a nonnegative --lock-wait")
+	if f.NArg() != 0 || len(b.modules) > 1 || d.wait < 0 {
+		fmt.Fprintln(log, "--dev accepts one worker, one module and a nonnegative --lock-wait")
 		return 2
 	}
 	var invalid string
@@ -46,9 +46,7 @@ func (d devOptions) devBuildCommand(ctx context.Context, f *flag.FlagSet, b busi
 	if len(b.modules) == 1 {
 		d.module = b.modules[0]
 	}
-	if len(b.caseIDs) == 1 {
-		d.testCase = b.caseIDs[0]
-	}
+	d.testCases = b.caseIDs
 	selected, err := d.validateSelection()
 	if err != nil {
 		fmt.Fprintln(log, err)

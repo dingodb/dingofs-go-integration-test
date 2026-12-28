@@ -1,0 +1,9 @@
+# 与已有双挂载共用一份双端回归清单。
+version: 1
+selections:
+  - config: ../../suites/consistency/links-and-attributes.yaml
+    suite: dual-regression
+run:
+  timeout: 360m
+  group_jobs: 1
+  seed: 1

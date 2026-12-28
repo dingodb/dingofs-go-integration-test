@@ -57,11 +57,11 @@ const devUsage = `  选测范围 · --module 为默认样本，--case 可能选�
   ./devtest plan|run --mount [HOST:]PATH [--mount [HOST:]PATH] [--worker HOST ...] [--environment FILE | --target NAME] [--smoke] [--module ID] [--case ID ...]
   ./devtest plan|run [--smoke] [--module ID] [--case ID ...] [--environment FILE] [--client-binary PATH] [--cache-binary PATH] [--client-flag KEY=VALUE] [--cache-flag KEY=VALUE] [--work-root DIR]
   ./devtest plan|run --target NAME --integration --run NAME
-  ./devtest plan|run --target NAME (--attached | --dev --client-binary PATH) --run smoke|regular|full [--require-all]
-  ./devtest plan|run --dev --client-binary PATH --target NAME [--module ID | --case ID | --smoke]
+  ./devtest plan|run --target NAME (--attached | --mount PATH [--mount PATH] | --dev --client-binary PATH) --run smoke|regular|full [--require-all]
+  ./devtest plan|run --dev --client-binary PATH --target NAME [--module ID | --case ID ... | --smoke]
   ./devtest attached|integration --target NAME [--smoke | --module ID]
-  ./devtest [dev] CLIENT [--cache-binary CACHE --module distributed-cache] [--target NAME] [--mds-target NAME] [--module ID] [--worker HOST] [--suite quick|smoke|standard|recovery|full] [--case ID] [--dry-run | --preflight] [--baseline CLIENT]
-  ./devtest --mount PATH [--mount PATH] [--worker HOST [--worker HOST]] [--target NAME] [--suite smoke|quick|integration] [--case ID] [--dry-run | --preflight]
+  ./devtest [dev] CLIENT [--cache-binary CACHE --module distributed-cache] [--target NAME] [--mds-target NAME] [--module ID] [--worker HOST] [--suite quick|smoke|standard|recovery|full|regression|extended] [--case ID ...] [--dry-run | --preflight] [--baseline CLIENT]
+  ./devtest --mount PATH [--mount PATH] [--worker HOST [--worker HOST]] [--target NAME] [--suite smoke|quick|regression|integration] [--case ID ...] [--dry-run | --preflight]
 `
 
 const (
@@ -70,13 +70,14 @@ const (
 )
 
 type devOptions struct {
-	cacheBuild, mdsTarget, module                     string
-	wait                                              time.Duration
-	runScope                                          *devRunScope
-	attached, explicitDev, requireAll                 bool
-	client, target, worker, suite, testCase, baseline string
-	mount, secondMount, secondWorker                  string
-	dry, preflight                                    bool
+	cacheBuild, mdsTarget, module           string
+	wait                                    time.Duration
+	runScope                                *devRunScope
+	attached, explicitDev, requireAll       bool
+	client, target, worker, suite, baseline string
+	testCases                               []string
+	mount, secondMount, secondWorker        string
+	dry, preflight                          bool
 }
 
 var targetName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$`)
@@ -112,7 +113,13 @@ func parseDev(args []string, stderr io.Writer) (devOptions, error) {
 	f.StringVar(&o.module, "module", "", "filter same-host cases by business module")
 	f.DurationVar(&o.wait, "lock-wait", 0, "wait for a busy environment (default fail fast)")
 	f.StringVar(&o.suite, "suite", "", "default smoke for one mount, quick for two mounts or a binary")
-	f.StringVar(&o.testCase, "case", "", "one case in the selected suite")
+	f.Func("case", "case ID in the selected suite (repeatable)", func(id string) error {
+		if strings.TrimSpace(id) == "" {
+			return fmt.Errorf("--case requires a nonempty Case ID")
+		}
+		o.testCases = append(o.testCases, id)
+		return nil
+	})
 	f.StringVar(&o.baseline, "baseline", "", "on an assertion failure only, compare with this client build")
 	f.BoolVar(&o.dry, "dry-run", false, "offline selection without SSH or execution")
 	f.BoolVar(&o.preflight, "preflight", false, "probe existing mounts or publish and check a client, without creating a filesystem")
@@ -126,12 +133,12 @@ func parseDev(args []string, stderr io.Writer) (devOptions, error) {
 	if o.wait < 0 {
 		return o, fmt.Errorf("--lock-wait must not be negative")
 	}
-	if duplicateOption(args, "cache-binary", "lock-wait", "mds-target", "module", "target", "suite", "case", "baseline", "dry-run", "preflight") {
+	if duplicateOption(args, "cache-binary", "lock-wait", "mds-target", "module", "target", "suite", "baseline", "dry-run", "preflight") {
 		return o, fmt.Errorf("duplicate devtest option")
 	}
 	var missing string
 	f.Visit(func(opt *flag.Flag) {
-		if opt.Name != "worker" && opt.Name != "mount" && strings.TrimSpace(opt.Value.String()) == "" {
+		if !oneOf(opt.Name, "worker", "mount", "case") && strings.TrimSpace(opt.Value.String()) == "" {
 			missing = opt.Name
 		}
 	})
@@ -179,20 +186,21 @@ func (o devOptions) validateSelection() (devOptions, error) {
 			o.suite = fast
 			// Without an explicit suite let --case select any compatible
 			// case, including cases outside the short default.
-			if o.testCase != "" {
+			if len(o.testCases) > 0 {
 				o.suite = "integration"
 			}
 		}
+		o.suite = borrowedSuite(o.suite, o.secondMount != "")
 		if o.suite != fast && o.suite != "integration" {
 			return o, fmt.Errorf("selected mounts support --suite %s or integration", fast)
 		}
 	} else if o.suite == "" {
 		o.suite = "quick"
-		if o.module != "" || o.testCase != "" {
-			o.suite = "full"
+		if o.module != "" || len(o.testCases) > 0 {
+			o.suite = "extended"
 		}
 	}
-	if o.mount == "" && o.cacheBuild == "" && !oneOf(o.suite, "smoke", "quick", "standard", "recovery", "full") {
+	if o.mount == "" && o.cacheBuild == "" && !oneOf(o.suite, "smoke", "quick", "standard", "recovery", "full", "regression", "extended") {
 		return o, fmt.Errorf("devtest BLOCKED [suite] unknown dev suite %q", o.suite)
 	}
 	if o.target != "" && !targetName.MatchString(o.target) {
@@ -319,7 +327,7 @@ func (o devOptions) runSelection(ctx context.Context, stdout, stderr io.Writer) 
 		if o.module != "" {
 			name = o.module
 		}
-		ctx, finish = beginExecution(ctx, "", "dev", name, o.target, time.Now().UTC(), stderr, "devtest", selectionScope(o.testCase != "", false))
+		ctx, finish = beginExecution(ctx, "", "dev", name, o.target, time.Now().UTC(), stderr, "devtest", selectionScope(len(o.testCases) > 0, false))
 		defer finish(&code)
 	}
 	return o.compare(ctx, stderr, func(options devOptions) int {
@@ -465,8 +473,8 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 	if d.target != "" {
 		args = append(args, "--target", d.target)
 	}
-	if d.testCase != "" {
-		args = append(args, "--case", d.testCase)
+	for _, id := range d.testCases {
+		args = append(args, "--case", id)
 	}
 	o := runner.Options{LockWaitSet: true, LockWait: d.wait,
 		CommandArgs:           args,
@@ -474,9 +482,8 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 		EnvironmentPath:       envPath,
 		ConfigPath:            configPath,
 		SuiteName:             d.suite,
-		CaseName:              d.testCase,
 		RequireSuite:          true,
-		StrictCoverage:        d.testCase == "" && d.module == "",
+		StrictCoverage:        len(d.testCases) == 0 && d.module == "",
 		DryRun:                true,
 		HelperPath:            helper,
 		RunType:               "dev",
@@ -500,11 +507,18 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 		if err != nil {
 			return blocked("module", err)
 		}
-		if d.testCase != "" && !slices.Contains(ids, d.testCase) {
-			return blocked("module", fmt.Errorf("case %s does not belong to module %s", d.testCase, d.module))
+		for _, id := range d.testCases {
+			if !slices.Contains(ids, id) {
+				return blocked("module", fmt.Errorf("case %s does not belong to module %s", id, d.module))
+			}
 		}
 		o.BusinessCases = ids
 		o.CommandArgs = append(o.CommandArgs, "--module", d.module)
+	}
+	if len(d.testCases) == 1 {
+		o.CaseName = d.testCases[0]
+	} else if len(d.testCases) > 1 {
+		o.BusinessCases = d.testCases
 	}
 	if d.runScope != nil {
 		o.BusinessCases = d.runScope.ids
@@ -525,7 +539,7 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 	plan, err := runner.Plan(ctx, o)
 	if err != nil {
 		var empty runner.NoMatchingTasks
-		if d.module != "" && d.testCase == "" && errors.As(err, &empty) {
+		if d.module != "" && len(d.testCases) == 0 && errors.As(err, &empty) {
 			if d.module == "distributed-cache" && d.cacheBuild == "" {
 				return blocked("plan", fmt.Errorf("模块 %s 需要同时提供 --client-binary 和 --cache-binary", d.module))
 			}
@@ -549,18 +563,24 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 	if plan.DryRun == nil || plan.DryRun.SelectedTasks == 0 || plan.DryRun.InapplicableTasks > 0 || len(plan.ProcessFaultCases) > 0 || plan.UsesDiskFixture {
 		return blocked("plan", fmt.Errorf("expected a nonempty, applicable devtest selection without faults or disk fixtures"))
 	}
+	// A partial explicit list must never start a client or touch a borrowed mount.
+	available := map[string]bool{}
+	for _, item := range plan.Items {
+		if item.Applicability != "SKIP" && item.Applicability != "BLOCKED" {
+			available[item.CaseID] = true
+		}
+	}
+	for _, id := range d.testCases {
+		if !available[id] {
+			return blocked("coverage", fmt.Errorf("case %s is unavailable in suite %s", id, d.suite))
+		}
+	}
 	if x := recording(ctx); x != nil && !x.Frozen {
-		x.ByCase = d.runScope != nil || d.module != "" && d.testCase == ""
+		x.ByCase = d.runScope != nil || len(d.testCases) > 1 || d.module != "" && len(d.testCases) == 0
 		x.rememberPlan(1, plan)
 		x.Frozen = true
 	}
 	if d.runScope != nil {
-		available := map[string]bool{}
-		for _, item := range plan.Items {
-			if item.Applicability != "SKIP" {
-				available[item.CaseID] = true
-			}
-		}
 		_, gaps, e := d.runScope.coverage("dev", available, d.requireAll, stdout)
 		if x := recording(ctx); x != nil {
 			x.Outside = append(x.Outside, gaps...)
@@ -569,16 +589,12 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 			return blocked("coverage", e)
 		}
 	}
-	if d.module != "" && d.testCase == "" {
+	if d.module != "" && len(d.testCases) == 0 {
 		fmt.Fprintf(stdout, "同机套件 %s · 模块 %s 选中 %d/%d 个用例，未选用例不计入覆盖\n", d.suite, d.module, plan.DryRun.UniqueCases, len(o.BusinessCases))
 		if d.explicitDev || recording(ctx) != nil {
-			selected := map[string]bool{}
-			for _, item := range plan.Items {
-				selected[item.CaseID] = true
-			}
 			missing := 0
 			for _, id := range o.BusinessCases {
-				if !selected[id] {
+				if !available[id] {
 					missing++
 					gap := scopeGap{d.module, id, "同机计划 " + d.suite + " 未选择该用例"}
 					if x := recording(ctx); x != nil {

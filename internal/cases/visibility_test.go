@@ -388,6 +388,7 @@ func TestFinalConsistencySharedCaseLoops(t *testing.T) {
 			c := successfulCaseContext(t, id, ledger)
 			c.ConsistencyContract = "final-consistency"
 			c.ConsistencyWindow = 5 * time.Millisecond
+			c.CacheBoundaries = []report.CacheBoundary{NewCacheBoundary("client2", DentryTTLFlag, 0, "test")}
 			if err := testCase.Run(context.Background(), c); err != nil {
 				t.Fatal(err)
 			}

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -51,6 +52,8 @@ func TestDevOfflinePlan(t *testing.T) {
 	}{
 		{"quick", "", 0, "选中 6 项"}, {"quick", "data.fsync_visibility", 0, "选中 1 项"},
 		{"smoke", "", 0, "选中 2 项"}, {"standard", "", 0, "选中 16 项"},
+		{"regression", "", 0, "选中 52 项"}, {"extended", "", 0, "选中 57 项"},
+		{"regression", "data.remount_persistence", 2, "BLOCKED"},
 		{"full", "", 0, "选中 19 项"}, {"recovery", "", 0, "选中 1 项"}, {"quick", "fs.smoke", 2, "BLOCKED"},
 		{"unknown", "", 2, "BLOCKED"},
 	} {
@@ -68,19 +71,19 @@ func TestDevOfflinePlan(t *testing.T) {
 
 func TestDevCompareOnlyAfterAssertionFailure(t *testing.T) {
 	for _, code := range []int{0, 1, 2, 3, 130} {
-		o := devOptions{client: "new", baseline: "stable", suite: "quick", target: "development", worker: "testnode", testCase: "data.fsync_visibility"}
+		o := devOptions{client: "new", baseline: "stable", suite: "quick", target: "development", worker: "testnode", testCases: []string{"data.fsync_visibility"}}
 		calls := 0
 		ret := o.compare(t.Context(), io.Discard, func(actual devOptions) int {
 			calls++
 			if calls == 1 {
-				if actual != o {
+				if !reflect.DeepEqual(actual, o) {
 					t.Fatal("candidate changed")
 				}
 				return code
 			}
 			want := o
 			want.client, want.baseline = "stable", ""
-			if actual != want {
+			if !reflect.DeepEqual(actual, want) {
 				t.Fatalf("baseline changed selection: %+v", actual)
 			}
 			return 0
@@ -181,6 +184,7 @@ func TestDevPublicBinarySelections(t *testing.T) {
 		{"--target 40-dingofs-DingoStore --worker node41 --module consistency", 0, "mds_environment=16-tikv"},
 		{"--target 16-tikv --worker node17 --mds-target 40-dingofs-DingoStore", 0, "mds_environment=40-dingofs"},
 		{"--mds-target missing", 2, "mds-target"},
+		{"--case io.block_size_integrity_matrix", 0, "选中 1 项"},
 		{"--module consistency --case fs.smoke", 2, "does not belong"},
 		{"--mds-target 16-tikv --mds-target 40-dingofs-DingoStore", 2, "duplicate"},
 		{"--module consistency --suite recovery", 2, "BLOCKED"},

@@ -174,7 +174,10 @@ func TestStrictCTOMutationsFirstReadAndBoundaries(t *testing.T) {
 						t.Fatalf("unexpected step trace: %+v", records)
 					}
 				}
-				if mode == "ok" {
+				if mode == "ok" || mode == "regress" {
+					if f.reads[1] != 1 || f.reads[2] != 1 || f.reads[3] != 1 {
+						t.Fatalf("unexpected repeated opens: %v", f.reads)
+					}
 					if err != nil || result.Status != report.Pass || len(f.mutations) != 2 || f.mutations[0].Sync || !f.mutations[1].Sync {
 						t.Fatalf("boundaries/checks %+v err=%v", result, err)
 					}
@@ -204,4 +207,24 @@ func TestStrictCTOMutationsFirstReadAndBoundaries(t *testing.T) {
 
 func (f *ctoMutationFixture) DigestFile(context.Context, string) (string, int64, executor.OpResult, error) {
 	panic("strict CTO must use first-open digest")
+}
+
+func TestSameMountCTOMutationStatCannotPrewarmDigest(t *testing.T) {
+	c, _ := Lookup("data.close_to_open_append_visibility")
+	for _, mode := range []string{"ok", "stale"} {
+		f := &ctoMutationFixture{localMetadata: localMetadata{localClient{t.TempDir()}}, reads: map[int]int{}, seen: map[int][]byte{}, mode: mode}
+		ledger, _ := check.New(c.Spec)
+		err := c.Run(context.Background(), &CaseContext{SameMountCTO: true, Client: f, Reader: f, WriterMetadata: f, ReaderMetadata: f, WriterCTOMutation: f, ReaderBoundary: f, ReaderCTO: f, Checks: ledger, Seed: 7, ConsistencyContract: CloseToOpen})
+		// Both actors use the same recorder, so a stat by either actor before
+		// digest_first_open would be visible in this trace.
+		const round = "digest,stat,stat,eof"
+		got := strings.Join(f.calls, ",")
+		if mode == "ok" {
+			if err != nil || ledger.Finish().Status != report.Pass || got != round+","+round+","+round {
+				t.Fatalf("operations %s, error %v", got, err)
+			}
+		} else if err == nil || ledger.Finish().Status != report.Fail || got != round+",digest" {
+			t.Fatalf("stale first open must stop the case, got %s, error %v", got, err)
+		}
+	}
 }

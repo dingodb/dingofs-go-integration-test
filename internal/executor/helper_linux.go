@@ -230,6 +230,9 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				if e == nil && f.Op == "write_sync" && f.Final {
 					e = file.Sync()
 					record("File.Sync", int(file.Fd()), e)
+					if e == nil {
+						mode = "synced:" + f.Path
+					}
 				}
 				if e == nil && f.Op == "write_datasync" && f.Final {
 					e = syscall.Fdatasync(int(file.Fd()))
@@ -261,7 +264,7 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					}
 				}
 			case "release_file":
-				if file == nil || !(mode == "write_seeded_sync_open" || strings.HasPrefix(mode, "write_sync:") || strings.HasPrefix(mode, "write_datasync:")) || f.Path != "" {
+				if file == nil || !(mode == "write_seeded_sync_open" || strings.HasPrefix(mode, "synced:") || strings.HasPrefix(mode, "write_datasync:")) || f.Path != "" {
 					return fmt.Errorf("invalid release state")
 				}
 				fd := int(file.Fd())
@@ -486,12 +489,20 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				r.Exists, e = root.Exists(f.Path)
 				record("Root.Exists", -1, e).Value = fmt.Sprint(r.Exists)
 			case "stat":
-				if root == nil || file != nil {
+				if root == nil || (file != nil && mode != "synced:"+f.Path) {
 					return fmt.Errorf("invalid stat state")
 				}
 				var info os.FileInfo
-				info, e = root.Stat(f.Path)
-				statCall := record("Root.Stat", -1, e)
+				var statCall *steptrace.FileCall
+				if file != nil {
+					// Same-mount CTO captures the synced writer's attributes before
+					// close. No lookup can intervene between close and the first open.
+					info, e = file.Stat()
+					statCall = record("File.Stat", int(file.Fd()), e)
+				} else {
+					info, e = root.Stat(f.Path)
+					statCall = record("Root.Stat", -1, e)
+				}
 				if e == nil {
 					r.Metadata = metadataFromFileInfo(info)
 					statCall.Value = fmt.Sprintf("inode=%d size=%d mode=%04o uid=%d gid=%d nlink=%d", r.Metadata.Inode, r.Metadata.Size, r.Metadata.Mode, r.Metadata.UID, r.Metadata.GID, r.Metadata.Nlink)

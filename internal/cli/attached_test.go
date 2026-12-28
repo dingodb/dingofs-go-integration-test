@@ -43,6 +43,9 @@ func TestUnifiedAttachedPlans(t *testing.T) {
 		{"devtest plan --mount /m --mount /n --module consistency --case data.fsync_visibility", 1, "local local", "data.fsync_visibility"},
 		{"plan --mount /m --mount /n --worker node40 --module consistency --case data.fsync_visibility --case data.append_visibility --case data.fsync_visibility --smoke", 7, "node40 node40", "data.append_visibility data.fsync_visibility"},
 		{"devtest plan --mount /m --mount /m --worker node40 --worker node41 --module consistency --case data.fsync_visibility", 1, "node40 node41", "data.fsync_visibility"},
+		{"devtest plan --mount /m --mount /n --suite regression", 52, "local local", "io.block_size_integrity_matrix"},
+		{"devtest plan --attached --target 16-tikv --suite regression", 52, "node16 node17", "data.append_visibility"},
+		{"devtest plan --mount /m --mount /n --run smoke", 8, "local local", "data.fsync_visibility"},
 		{"devtest plan --mount /m --mount /n --suite integration", 52, "local local", "data.append_visibility"},
 		{"devtest plan --mount /m --module attr", 4, "local", "xattr.lifecycle_matrix"},
 	} {
@@ -109,6 +112,7 @@ func TestUnifiedAttachedRejectsConflicts(t *testing.T) {
 		{"--attached --client-binary /opt/client", "--client-binary"},
 		{"--attached --cache-flag log_v=1", "--cache-flag"},
 		{"--attached --work-root /tmp/dev", "--work-root"},
+		{"--mount /m --suite regression", "support --suite"},
 		{"--mount /m --module consistency --case data.fsync_visibility", "requires 2"},
 		{"--mount /m --mount /n --smoke --case data.append_visibility --case data.remount_persistence", "data.remount_persistence"},
 		{"--mount /m --smoke --module distributed-cache", "no compatible cases"},
