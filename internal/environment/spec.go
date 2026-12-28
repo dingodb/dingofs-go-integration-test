@@ -70,8 +70,10 @@ type ProfileSpec struct {
 	FillGroupCache                        *bool
 	WritebackSuffix                       *string
 	AttrCacheTimeoutS, EntryCacheTimeoutS *int
+	DirectIO, KeepCache, WarmupSmallFile  *bool `json:",omitempty"`
 	ReaddirCache                          *bool
 	DentryCacheTTLS, InodeAttrTTLS        *int
+	ChunkFreshTimeS                       *int `json:",omitempty"`
 }
 type ProfileSource = report.ProfileSource
 
@@ -99,11 +101,13 @@ type GroupSpec struct {
 	Clients                                                    []ClientSpec
 	Cases                                                      []string
 	Profiles                                                   map[string]ProfileSpec
-	ConsistencyWindow                                          time.Duration
-	ConsistencyContract                                        string
-	CrossHostDirectoryMode, CrossHostFileMode                  os.FileMode
-	CrossHostPermissionsExplicit                               bool
-	Lifecycle                                                  LifecycleSpec
+	SameClientCTO                                              bool `json:",omitempty"`
+	// Legacy report decoding only. Active groups do not define case semantics.
+	ConsistencyWindow                         time.Duration `json:",omitempty"`
+	ConsistencyContract                       string        `json:",omitempty"`
+	CrossHostDirectoryMode, CrossHostFileMode os.FileMode
+	CrossHostPermissionsExplicit              bool
+	Lifecycle                                 LifecycleSpec
 	// RestartCacheDirs is populated only after owned clients have stopped.
 	// It lets a restart recover staged writeback blocks from the prior writer.
 	RestartCacheDirs      map[string]string
@@ -114,7 +118,12 @@ type GroupSpec struct {
 // LookupCase keeps planning, resource checks and dispatch on the same
 // immutable catalog view for the lifetime of a group.
 func (g GroupSpec) LookupCase(id string) (cases.Case, bool) {
-	return g.Draft.Lookup(id)
+	c, ok := g.Draft.Lookup(id)
+	if ok && g.SameClientCTO {
+		bound, err := c.BindSameMountCTO()
+		return bound, err == nil
+	}
+	return c, ok
 }
 
 type SubdirTopology struct {
@@ -163,6 +172,7 @@ func (g GroupSpec) DeferredClient(role string) bool {
 type ProfileExclusion = report.ProfileExclusion
 
 type Config struct {
+	CTOMode             string                        `json:"-"`
 	Retention           *configfile.Retention         `json:",omitempty"`
 	RunType             string                        `json:"-"`
 	KeepReport          bool                          `json:"-"`

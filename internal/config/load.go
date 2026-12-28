@@ -38,12 +38,16 @@ type profileDocument struct {
 	WritebackSuffix      *string `yaml:"vfs_data_writeback_suffix"`
 	AttrCacheTimeoutS    *int    `yaml:"fuse_attr_cache_timeout_s"`
 	EntryCacheTimeoutS   *int    `yaml:"fuse_entry_cache_timeout_s"`
+	DirectIO             *bool   `yaml:"fuse_enable_direct_io"`
+	KeepCache            *bool   `yaml:"fuse_enable_keep_cache"`
+	WarmupSmallFile      *bool   `yaml:"vfs_meta_warmup_small_file_enable"`
 	ReaddirCache         *bool   `yaml:"fuse_enable_readdir_cache"`
 	WriteBandwidthMB     *uint32 `yaml:"io_bandwidth_write_mb"`
 	CacheShards          *uint32 `yaml:"shards"`
 	UploadStageInflights *uint32 `yaml:"upload_stage_max_inflights"`
 	DentryCacheTTLS      *int    `yaml:"vfs_meta_dentry_cache_ttl_s"`
 	InodeAttrTTLS        *int    `yaml:"vfs_meta_inode_attr_ttl_s"`
+	ChunkFreshTimeS      *int    `yaml:"vfs_meta_chunk_fresh_time_s"`
 }
 
 type clientRuntimeDocument struct {
@@ -160,6 +164,7 @@ type clientDocument struct {
 	Subdir            string `yaml:"subdir"`
 }
 type groupDocument struct {
+	SameClientCTO        bool                        `yaml:"same_client_cto,omitempty"`
 	Startup              configfile.StartupSelection `yaml:"startup,omitempty"`
 	Resources            resourceDocument            `yaml:"resources"`
 	CacheMetricsServers  []string                    `yaml:"cache_metrics_servers"`
@@ -512,7 +517,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 		if err != nil {
 			return out, err
 		}
-		for _, timeout := range []*int{p.AttrCacheTimeoutS, p.EntryCacheTimeoutS, p.DentryCacheTTLS, p.InodeAttrTTLS} {
+		for _, timeout := range []*int{p.AttrCacheTimeoutS, p.EntryCacheTimeoutS, p.DentryCacheTTLS, p.InodeAttrTTLS, p.ChunkFreshTimeS} {
 			if timeout != nil && (*timeout < 0 || *timeout > 3600) {
 				return out, fmt.Errorf("profile %q metadata cache timeout must be within [0, 3600] seconds", name)
 			}
@@ -599,8 +604,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 				}
 			}
 		}
-		contract, consistencyWindow, err := g.consistency()
-		if err != nil {
+		if err := g.validateLegacyConsistency(); err != nil {
 			return out, err
 		}
 		roles := make([]string, 0, len(g.Clients))
@@ -623,7 +627,7 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 		sort.SliceStable(roles, func(i, j int) bool {
 			return g.Clients[roles[j]].SubdirSourceRole == roles[i]
 		})
-		group := environment.GroupSpec{Draft: cfg.draft, FilesystemLifecycle: filesystemPolicy, MutableTestFilesystem: e.MutableTestFilesystem, DingoBinary: e.DingoBinary, CacheMetricsServers: g.CacheMetricsServers, ClientBaseConfig: e.ClientBaseConfig, ID: g.Name, Mode: e.Mode, Filesystem: e.filesystemName(), ClientBinary: clientBinary, WorkRoot: e.WorkRoot, RemoteHelper: e.RemoteHelper, MDS: append([]string{}, e.MDS...), ConsistencyWindow: consistencyWindow, ConsistencyContract: contract, ExpectedMountSource: expectedSource, ExpectedMountRoot: expectedRoot, TestSubdir: g.TestSubdir, Profiles: profiles, CrossHostDirectoryMode: dirMode, CrossHostFileMode: fileMode, CrossHostPermissionsExplicit: g.CrossHostPermissions != nil, Lifecycle: lifecycle}
+		group := environment.GroupSpec{SameClientCTO: g.SameClientCTO, Draft: cfg.draft, FilesystemLifecycle: filesystemPolicy, MutableTestFilesystem: e.MutableTestFilesystem, DingoBinary: e.DingoBinary, CacheMetricsServers: g.CacheMetricsServers, ClientBaseConfig: e.ClientBaseConfig, ID: g.Name, Mode: e.Mode, Filesystem: e.filesystemName(), ClientBinary: clientBinary, WorkRoot: e.WorkRoot, RemoteHelper: e.RemoteHelper, MDS: append([]string{}, e.MDS...), ExpectedMountSource: expectedSource, ExpectedMountRoot: expectedRoot, TestSubdir: g.TestSubdir, Profiles: profiles, CrossHostDirectoryMode: dirMode, CrossHostFileMode: fileMode, CrossHostPermissionsExplicit: g.CrossHostPermissions != nil, Lifecycle: lifecycle}
 		if len(g.Clients) == 0 {
 			group.FilesystemLifecycle = nil
 		}
@@ -795,8 +799,17 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 				return out, fmt.Errorf("joint client/cache group requires exactly one case")
 			}
 		}
+		if g.SameClientCTO && (len(group.Clients) != 1 || group.Clients[0].Role != "client1" || group.Mode != "managed") {
+			return out, fmt.Errorf("group %s: same_client_cto requires one managed client1", name)
+		}
 		for _, testCase := range selectedCases {
 			c := testCase.ID
+			if g.SameClientCTO {
+				testCase, err = testCase.BindSameMountCTO()
+				if err != nil {
+					return out, fmt.Errorf("group %s: %w", name, err)
+				}
+			}
 			if err := validateCacheCase(testCase, group); err != nil {
 				return out, fmt.Errorf("group %s case %s: %w", name, c, err)
 			}
@@ -822,9 +835,6 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 			sameRoot := testCase.Execution.Clients.SameNamespaceRoot
 			if sameRoot && (group.DeferredClient("client1") || group.DeferredClient("client2")) {
 				return out, fmt.Errorf("group %q case %q requires client1 and client2 to open the same filename at the same namespace root; a deferred subdirectory mount changes that root", name, c)
-			}
-			if multiClient && !slices.Contains(testCase.Execution.ConsistencyContracts, contract) {
-				return out, fmt.Errorf("group %q case %q does not support consistency_contract %q", g.Name, c, contract)
 			}
 			group.Cases = append(group.Cases, c)
 		}
@@ -865,34 +875,19 @@ func hasDifferentHosts(clients map[string]clientDocument) bool {
 	return false
 }
 
-func (g groupDocument) consistency() (string, time.Duration, error) {
-	multiClient := len(g.Clients) >= 2
-	var consistencyWindow time.Duration
-	if multiClient {
-		consistencyWindow = 10 * time.Second
+// Only accept the former defaults for old inventories. Neither field is
+// propagated to the execution group. New definitions declare case semantics.
+func (g groupDocument) validateLegacyConsistency() error {
+	if g.ConsistencyContract != "" && (len(g.Clients) < 2 || g.ConsistencyContract != "final-consistency") {
+		return fmt.Errorf("invalid consistency_contract %q: contracts belong to cases", g.ConsistencyContract)
 	}
 	if g.ConsistencyWindow != "" {
-		if !multiClient {
-			return "", 0, fmt.Errorf("consistency_window requires a writer and reader group")
-		}
-		var err error
-		consistencyWindow, err = time.ParseDuration(g.ConsistencyWindow)
-		if err != nil || consistencyWindow != 10*time.Second {
-			return "", 0, fmt.Errorf("cross-client consistency_window must be exactly 10s: %q", g.ConsistencyWindow)
+		legacy, err := time.ParseDuration(g.ConsistencyWindow)
+		if len(g.Clients) < 2 || err != nil || legacy != 10*time.Second {
+			return fmt.Errorf("group consistency_window %q is obsolete; configure the case instead", g.ConsistencyWindow)
 		}
 	}
-	contract := g.ConsistencyContract
-	if multiClient {
-		if contract == "" {
-			contract = "final-consistency"
-		}
-		if contract != "final-consistency" {
-			return "", 0, fmt.Errorf("invalid consistency_contract %q", contract)
-		}
-	} else if contract != "" {
-		return "", 0, fmt.Errorf("consistency_contract requires writer and reader")
-	}
-	return contract, consistencyWindow, nil
+	return nil
 }
 
 func (cfg document) groupCases(name string) ([]cases.Case, error) {
@@ -954,5 +949,5 @@ func (cfg document) validateSelectionReferences() error {
 }
 
 func (p profileDocument) spec(cacheGroup string) environment.ProfileSpec {
-	return environment.ProfileSpec{CacheShards: p.CacheShards, UploadStageInflights: p.UploadStageInflights, WriteBandwidthMB: p.WriteBandwidthMB, CacheStore: p.CacheStore, EnableCache: *p.EnableCache, EnableStage: *p.EnableStage, CacheGroup: cacheGroup, Writeback: *p.VFSDataWriteback, FillGroupCache: p.FillGroupCache, WritebackSuffix: p.WritebackSuffix, AttrCacheTimeoutS: p.AttrCacheTimeoutS, EntryCacheTimeoutS: p.EntryCacheTimeoutS, ReaddirCache: p.ReaddirCache, DentryCacheTTLS: p.DentryCacheTTLS, InodeAttrTTLS: p.InodeAttrTTLS}
+	return environment.ProfileSpec{CacheShards: p.CacheShards, UploadStageInflights: p.UploadStageInflights, WriteBandwidthMB: p.WriteBandwidthMB, CacheStore: p.CacheStore, EnableCache: *p.EnableCache, EnableStage: *p.EnableStage, CacheGroup: cacheGroup, Writeback: *p.VFSDataWriteback, FillGroupCache: p.FillGroupCache, WritebackSuffix: p.WritebackSuffix, AttrCacheTimeoutS: p.AttrCacheTimeoutS, EntryCacheTimeoutS: p.EntryCacheTimeoutS, ReaddirCache: p.ReaddirCache, DirectIO: p.DirectIO, KeepCache: p.KeepCache, WarmupSmallFile: p.WarmupSmallFile, DentryCacheTTLS: p.DentryCacheTTLS, InodeAttrTTLS: p.InodeAttrTTLS, ChunkFreshTimeS: p.ChunkFreshTimeS}
 }

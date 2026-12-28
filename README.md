@@ -23,6 +23,13 @@ DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模�
 
 ## 选择测试范围
 
+开发自测和已有双挂载可[复用双端回归用例](docs/dev-selftest.md#双端回归复用)。默认 `quick` 验证 6 项，`--suite regression` 验证同一份 52 项清单。也可以在下面两条命令中把 `--suite regression` 换成相同的一个或多个 `--case ID`。
+
+```bash
+./devtest plan --target 16-tikv --dev --client-binary ./build/dingo-client --suite regression --summary
+./devtest plan --target 16-tikv --mount /mnt/dingo1 --mount /mnt/dingo2 --suite regression --summary
+```
+
 [环境清单](configs/environments/README.md)与[部署清单](configs/deployments/)按部署 ID 同名配对。用 `./devtest environments list` 查看可选模式和资源。`40-dingofs` 和 `40` 是不同部署，使用前请核对目标。
 
 [Run 与模式选择指南](configs/runs/README.md#先预览测试范围)说明不同环境的可执行项、缺口和正式验收要求。
@@ -127,7 +134,7 @@ go run ./cmd/dingofs-test-runner plan --dry-run --run-file configs/runs/client/p
 | 测试一个模块 | [模块索引](docs/generated/module-index.md) · [选测与完整验收](docs/functional-test-workflow.md#单项功能与模块选测) | 快速检查用 `--module`。完整验收按目标套件核对必测场景和未覆盖项 |
 | 测试缓存命中、刷新、清理后回读 | [客户端缓存专项](configs/suites/cache/README.md) | 用 `suites list --domain cache` 查三个入口，按文件执行 `plan --summary` |
 | 验证多组件协作 | [日常集成](configs/runs/regular.yaml) · [集成测试指南](docs/functional-test-workflow.md) | 核对跨客户端可见性、缓存路径和资源回收 |
-| 40 集群普通回归 | [两小时实测及复现步骤](DingoFS-周末回归与耗时分析.md) | `python3 tools/ordinary40.py --optimized` 离线核对 370 项，加 `--execute` 执行。排除故障、管理变更和磁盘夹具 |
+| 40 集群普通回归 | [普通回归调度脚本](tools/ordinary40.py) | `python3 tools/ordinary40.py --optimized` 离线核对 361 项，加 `--execute` 执行。排除故障、管理变更和磁盘夹具 |
 | 全量回归与发布验收 | [全量回归](docs/full-regression.md) · [发布必测](docs/regression-quality.md) | 按固定清单审计覆盖和结果 |
 | POSIX 外部工具 | [xfstests、fsx、fsstress](docs/posix-tools.md) | 使用 `posix plan` 查看清单，按专用环境执行预检和测试 |
 | 独立环境故障注入 | [env_79 故障专项](docs/fault-testing.md) · [独立 YAML](configs/environments/dedicated/79-dingostore.yaml) | 用 `cases list --category fault` 查看 [96 项 YAML 用例](internal/cases/definitions/fault/)，按[专项套件索引](configs/specials/README.md)选择原六条、冒烟、回归或主题套件。`fault precheck` 检查环境，`fault baseline` 验证双端读写，`fault run` 需单独授权 |

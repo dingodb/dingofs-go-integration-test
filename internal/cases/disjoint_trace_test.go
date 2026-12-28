@@ -51,7 +51,7 @@ func TestDisjointTraceShowsWaitingWriterBeforeFinalObservation(t *testing.T) {
 	lastWrite, digestRead := make(chan time.Time, 1), make(chan time.Time, 1)
 	c.ReaderBoundary = heldPeerWrite{c.ReaderBoundary.(sparseLocal), release, lastWrite, digestRead}
 	c.ConsistencyContract = "final-consistency"
-	c.ConsistencyWindow = 15 * time.Millisecond
+	c.ConsistencyWindow = time.Minute
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	records := make(chan steptrace.Record, 128)
 	ctx = steptrace.WithRecorder(ctx, &steptrace.Recorder{Checks: l.StepChecks, Emit: func(r steptrace.Record) error { records <- r; return nil }})
@@ -107,8 +107,8 @@ func TestDisjointTraceShowsWaitingWriterBeforeFinalObservation(t *testing.T) {
 	if len(digestRead) != 1 || len(lastWrite) != 1 {
 		t.Fatalf("missing boundary evidence: digest calls=%d held write returns=%d", len(digestRead), len(lastWrite))
 	}
-	if observed := (<-digestRead).Sub(<-lastWrite); observed < c.ConsistencyWindow {
-		t.Fatalf("digest read %v after last write, minimum %v", observed, c.ConsistencyWindow)
+	if observed := (<-digestRead).Sub(<-lastWrite); observed < 0 || observed >= c.ConsistencyWindow {
+		t.Fatalf("digest read %v after last write, must be non-negative and less than %v", observed, c.ConsistencyWindow)
 	}
 	close(records)
 	waiterEnded, verifyStarted, digestCompleted, readBlocks := false, false, false, 0

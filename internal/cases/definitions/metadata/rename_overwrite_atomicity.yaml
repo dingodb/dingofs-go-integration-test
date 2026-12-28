@@ -1,8 +1,8 @@
 version: 2
 id: meta.rename_overwrite_atomicity
 features: [rename]
-name: 并发 rename 覆盖最终一致性
-description: writer 反复 rename 覆盖目标，reader 并发采样记录中间状态；最后一次发布后 10 秒边界验证完整最终版本。
+name: 并发 rename 覆盖原子性
+description: 写端反复原子替换目标，读端每次打开都应读到已开始发布的完整版本。最后一次覆盖返回后立即核验最终版本。
 category: metadata-consistency
 run_level: regression
 parameters: {target: target, staged: staged, rounds: "200", version_size: 1MiB}
@@ -22,16 +22,16 @@ steps:
     operation: 并发改名覆盖与读端采样
     after: baseline
     boundary: reader-open-overlaps-rename-loop
-    description: writer 反复发布完整版本，reader 并发采样；窗口内暂时缺失或内容不一致只记录，权限和传输错误立即失败。
+    description: writer 反复发布完整版本，reader 并发采样；缺失、短读、混合内容及尚未开始发布的版本均判失败。
     checks:
-      - expect: 并发读取完成且没有传输错误，返回码为成功或最终一致性契约允许的 ENOENT。
+      - expect: 并发读取完成且没有传输错误，每次都返回完整合法版本。
         id: concurrent-reads-recorded
       - expect: 至少一次读操作在写端执行覆盖循环期间开始。
         id: concurrent-read-sampled
   - id: final
     operation: 核验最终覆盖版本
     after: concurrent-overwrite
-    description: writer 完成后，reader 在一致性窗口内读到最后一个完整版本。
+    description: writer 完成后，reader 立即读到最后一个完整版本。
     checks:
       - expect: 读端在最后一次覆盖后的最终状态检查中读到最终版本。
         id: final-visible

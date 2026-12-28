@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"syscall"
 	"time"
 
 	"dingofs-test/internal/executor"
@@ -136,7 +137,10 @@ func (j *journal) runRolling(ctx context.Context, c *client, w *workload) error 
 			if wait != nil {
 				<-done
 			}
-			return errors.Join(runErr, c.env.checkMetadataRoles(ctx))
+			if err := errors.Join(runErr, c.env.checkMetadataRoles(ctx)); err != nil {
+				return err
+			}
+			return w.reconcileRace(ctx)
 		},
 		Verify: func(ctx context.Context) error {
 			if err := w.verify(ctx, "baseline", "baseline", baselineSize); err != nil {
@@ -148,19 +152,59 @@ func (j *journal) runRolling(ctx context.Context, c *client, w *workload) error 
 	return s.Run(ctx)
 }
 
+type raceRecovery struct {
+	Inodes   [3]uint64
+	Truncate bool
+	Verified bool
+}
+
+// A failed settlement can leave the writer tracking the old target of
+// rename. Only recheck the retained links after MDS recovery. Never replay
+// either mutation or turn a failed workload into a pass.
+func (w *workload) reconcileRace(ctx context.Context) error {
+	r := w.record.RaceRecovery
+	if r == nil || r.Verified {
+		return nil
+	}
+	err := op(w.writer.IntegrityMutation(ctx, "settle", r.Inodes[0], r.Inodes[1], r.Inodes[2]))
+	if err != nil {
+		return err
+	}
+	if err = w.verifyRace(ctx, r.Inodes, r.Truncate); err != nil {
+		return err
+	}
+	r.Verified = true
+	return nil
+}
+
 func (w *workload) race(ctx context.Context, truncate bool) error {
+	inos, mutationErr := w.mutateRace(ctx, truncate)
+	if inos == [3]uint64{} {
+		return mutationErr
+	}
+	result, transportErr := w.writer.IntegrityMutation(ctx, "settle", inos[0], inos[1], inos[2])
+	if mutationErr == nil && transportErr == nil && result.Errno == int(syscall.EIO) {
+		w.record.RaceRecovery = &raceRecovery{Inodes: inos, Truncate: truncate}
+	}
+	if err := errors.Join(mutationErr, op(result, transportErr)); err != nil {
+		return err
+	}
+	return w.verifyRace(ctx, inos, truncate)
+}
+
+func (w *workload) mutateRace(ctx context.Context, truncate bool) ([3]uint64, error) {
 	var inos [3]uint64
 	names := []string{"x", "y", "t"}
 	for i, k := range names {
 		if err := op(w.writer.WriteFile(ctx, k, bytes.Repeat([]byte(k), 4096))); err != nil {
-			return err
+			return [3]uint64{}, err
 		}
 		if err := op(w.writer.Link(ctx, k, k+"0")); err != nil {
-			return err
+			return [3]uint64{}, err
 		}
 		st, r, e := w.writer.Stat(ctx, k)
 		if err := op(r, e); err != nil {
-			return err
+			return [3]uint64{}, err
 		}
 		inos[i] = st.Inode
 	}
@@ -173,9 +217,11 @@ func (w *workload) race(ctx context.Context, truncate bool) error {
 	}
 	peer := make(chan error, 1)
 	go func() { peer <- act(w.reader, second) }()
-	if err := errors.Join(act(w.writer, "x"), <-peer, act(w.writer, "settle")); err != nil {
-		return err
-	}
+	return inos, errors.Join(act(w.writer, "x"), <-peer)
+}
+
+func (w *workload) verifyRace(ctx context.Context, inos [3]uint64, truncate bool) error {
+	names := []string{"x", "y", "t"}
 	for _, actor := range []*executor.Supervisor{w.writer, w.reader} {
 		target, r, e := actor.Stat(ctx, "t")
 		if err := op(r, e); err != nil {

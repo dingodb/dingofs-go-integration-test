@@ -2,6 +2,7 @@ package external
 
 import (
 	"context"
+	"dingofs-test/internal/cases"
 	"errors"
 	"os/exec"
 	"strings"
@@ -138,5 +139,85 @@ with TemporaryDirectory() as tmp:
 `)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
+	}
+}
+
+func TestReadHoldNeedsTwoMatchingProofs(t *testing.T) {
+	t.Setenv("DINGOFS_FAULT_VERIFY_RECOVERY", "1")
+	for _, failure := range []string{"", "different", "unrecovered", "unknown", "bad digest"} {
+		t.Run(failure, func(t *testing.T) {
+			j := &journal{dir: t.TempDir(), HoldReason: "data integrity requires review", Actions: []faultAction{{Status: "recovered"}}, Events: []event{{StepID: "s01", Action: "result", Error: "rewrite: stale_base=True, size=1"}}}
+			j.Plan.ID = "TC-FAULT-EXTERNAL-CHAOS-002"
+			j.Plan.Steps = []cases.StepDefinition{{ID: "s01"}}
+			j.Plan.workflow = &workflow{Steps: []instruction{{Operation: "dfs_cross_client_cache_invalidation", Parameter: attributes{"writer_client": "fs1", "reader_client": "fs2", "size": "1M"}}}}
+			if failure == "unknown" {
+				j.Events[0].Error = "unexpected data"
+			}
+			if failure == "unrecovered" {
+				j.Actions[0].Status = "active"
+			}
+			f := flow{j: j, opened: map[string]bool{"fs1": true, "fs2": true}}
+			cleaned := 0
+			f.remote = func(ctx context.Context, role, op string, a, v attributes) (attributes, error) {
+				switch op {
+				case "drain":
+					return attributes{"mounted": true}, nil
+				case "verify_recovered_read":
+					digest := strings.Repeat("a", 64)
+					r := attributes{"inode": "42", "bytes": float64(1 << 20), "sha256": digest, "expected": digest}
+					if role == "fs2" && failure == "different" {
+						r["inode"] = "43"
+					}
+					if failure == "bad digest" {
+						r["expected"] = strings.Repeat("b", 64)
+					}
+					return r, nil
+				case "cleanup":
+					cleaned++
+				}
+				return nil, nil
+			}
+			err := f.drain(context.Background(), false)
+			if (err == nil) != (failure == "") || j.ReadRecoveryVerified != (failure == "") || cleaned != map[bool]int{true: 2}[failure == ""] || j.HoldReason == "" {
+				t.Fatalf("unexpected release %v %d", err, cleaned)
+			}
+		})
+	}
+}
+
+func TestRejectedCreateIdentity(t *testing.T) {
+	cmd := exec.Command("python3", "-B", "-")
+	cmd.Stdin = strings.NewReader(probeCleanup + "\n" + `
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from contextlib import redirect_stdout
+import io
+with TemporaryDirectory() as tmp:
+    token="A"*26
+    root=Path(tmp)/".dingofs-test-cross-host"/token/"fault"
+    root.mkdir(parents=True)
+    b=b"a"*4194304
+    (root/"baseline").write_bytes(b)
+    def probe(phase, ids):
+        out=io.StringIO()
+        with patch.object(Path,"read_text",return_value="5 1 2 3 "+tmp), redirect_stdout(out):
+            inspect(tmp,5,token,hashlib.sha256(b).hexdigest(),phase,ids)
+        return json.loads(out.getvalue())
+    before=probe("before",[])
+    path=root/"active"
+    path.touch()
+    current=probe("inspect",before)
+    for data,ids in [(b"",before+[0]),(b"x",current)]:
+        path.write_bytes(data)
+        try: probe("remove",ids)
+        except RuntimeError: pass
+        else: raise AssertionError("unsafe cleanup")
+        assert path.exists()
+    path.write_bytes(b"")
+    probe("remove",current)
+    assert probe("absent",before)==before
+`)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s: %v", out, err)
 	}
 }

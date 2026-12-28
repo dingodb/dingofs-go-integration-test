@@ -95,7 +95,7 @@ func publishCTOVersion(ctx context.Context, c *CaseContext, plan ctoMutationPlan
 	if c.ConsistencyContract != "close-to-open" && c.ConsistencyContract != "final-consistency" {
 		return fmt.Errorf("strict CTO mutation requires close-to-open contract")
 	}
-	window, e := visibilityWindow(c.ConsistencyWindow)
+	window, e := c.observationWindow("")
 	if e != nil {
 		return e
 	}
@@ -121,20 +121,22 @@ func publishCTOVersion(ctx context.Context, c *CaseContext, plan ctoMutationPlan
 	if e = c.Checks.Length("publish-bytes/"+phase, expectedBytes, result.Bytes); e != nil {
 		return e
 	}
-	meta, stat, e := c.WriterMetadata.Stat(ctx, c.paramString("filename", "payload"))
-	if e = operation("writer stat "+phase, stat, e); e != nil {
+	if c.SameMountCTO {
+		// Delay the writer's lookup until the reader has opened and read the file.
+		return observeFinalPublication(ctx, c, phase, digest, size, 0, published, window)
+	}
+	meta, e := c.ctoWriterStat(ctx, "writer-size/"+phase, size)
+	if e != nil {
 		return e
 	}
-	if e = c.Checks.Length("writer-size/"+phase, size, meta.Size); e != nil {
-		return e
+	if err := c.waitForUpdate(ctx, phase, published); err != nil {
+		return err
 	}
-	if meta.ModTimeUnixNano <= 0 {
-		return fmt.Errorf("writer mtime unavailable for %s", phase)
+	err := observeStrictCTO(ctx, c, phase, digest, size, meta.ModTimeUnixNano, published, window)
+	if err != nil && i > 0 && c.CTOExpiryControls != nil {
+		c.checkCTOExpiry(ctx, phase, published, meta.ModTimeUnixNano, plan.versions[i-1], data, &plan.mutations[i-1])
 	}
-	if e = observeStrictCTO(ctx, c, phase, digest, size, meta.ModTimeUnixNano, published, window); e != nil {
-		return e
-	}
-	return nil
+	return err
 }
 
 func observeStrictCTO(ctx context.Context, c *CaseContext, phase, digest string, size, mtime int64, start time.Time, window time.Duration) error {

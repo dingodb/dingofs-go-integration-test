@@ -2,6 +2,8 @@
 
 2026-12-22 · 本地 v4 配置 · 仅核对离线计划
 
+> 以下评审记录保留当时的统计。2026-12-28 起，全量和发布必测改用 [28 项 CTO 矩阵和 3 项缓存过期检查](full-regression.md#一致性检查)。当前重复来源与严格专项补测范围见[覆盖表](generated/coverage-matrix.html)和[补测策略](cache-coverage-strategy.md)。
+
 **新建套件优先使用单 Suite 文件。已有套件先按测试目的选入口，保留独立的资源、授权和执行边界。** [缓存成员](../configs/suites/cache/member.yaml)和[三个客户端缓存专项](../configs/suites/cache/README.md)使用单 Suite 文件。发布验收范围保持不变。
 
 [缓存矩阵 Run](../configs/runs/cache/README.md) 可单独预览，按[覆盖策略](cache-coverage-strategy.md)补齐全量基线之外的 18 个基础可见性场景、7 个分层关闭重开场景和 30 个文件 I/O 场景。

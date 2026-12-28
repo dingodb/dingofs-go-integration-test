@@ -175,7 +175,7 @@ func TestMetadataAtomicityParametersDriveVersions(t *testing.T) {
 	client.observations = &observations
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	err = c.Run(ctx, &CaseContext{Client: client, Reader: client, WriterRenameReplace: client, Checks: ledger, Seed: 7, ConsistencyContract: "close-to-open", Observations: &observations})
+	err = c.Run(ctx, &CaseContext{Client: client, Reader: client, WriterRenameReplace: client, Checks: ledger, Seed: 7, ConsistencyContract: Atomicity, Observations: &observations})
 	if result := ledger.Finish(); err != nil || result.Status != report.Pass || result.VerifiedBytes != 8192 || client.stages != 3 || len(client.inFlightData) != 4096 {
 		t.Fatalf("err=%v stages=%d in-flight bytes=%d result=%+v", err, client.stages, len(client.inFlightData), result)
 	}

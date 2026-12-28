@@ -40,7 +40,7 @@ R=./bin/dingofs-test-runner
 
 1. **查哪些配置适用。** 在源文件的 `matrix` 中找到 `data.close_to_open_shrink_visibility`。同一条规则列出 5 个 Profile，所以该用例有 5 个组合。
 2. **查环境参数。** 从 `environment_profiles_file` 进入[客户端拓扑](../profiles/topologies/dual-client.yaml)，找到 `dual.layered-cache`，再按角色查看客户端预设。
-3. **查本次跑哪些组合。** [Full](../runs/full.yaml) 选 4 种配置，[缓存补测](../runs/cache/full.yaml) 选出基线未覆盖的分层配置。可在[覆盖表](../../docs/generated/cache-coverage.md)搜索用例名。新增组合只改源 Suite，再检查 Run 的筛选范围。
+3. **查本次跑哪些组合。** [Full](../runs/full.yaml) 在 [CTO 矩阵](consistency/cto-matrix.yaml)中按挂载和缓存配置运行该用例。[缓存补测](../runs/cache/full.yaml)另选该用例在原 5 种配置下的严格检查。可在[覆盖表](../../docs/generated/cache-coverage.md)搜索用例名。新增组合只改源 Suite，再检查 Run 的筛选范围。
 
 ## 选择挂载方式
 
@@ -230,7 +230,7 @@ matrix:
 
 [recovery/writeback.yaml](recovery/writeback.yaml) 的 `integration` 覆盖正常停止后的写回与恢复。同步写崩溃验证使用 [client-crash.yaml](recovery/client-crash.yaml) 的 `fault`，单测 fsync 加 `--case data.fsync_crash_recovery`。旧入口与新命令的对应关系见[迁移表](topics.md#旧入口迁移)。
 
-[关闭重开专项](consistency/close-to-open.yaml) 的 `close-to-open` 使用无缓存、本地读缓存、共享远程缓存、写回和分层缓存 5 种配置。写端覆盖写时读端持有旧句柄，等待 10 秒后关闭并重新打开，核对完整新版。只复测该项可加 `--case data.overwrite_reopen_visibility`，完整入口另测首次打开的六个场景。
+[关闭重开专项](consistency/close-to-open.yaml) 的 `close-to-open` 使用无缓存、本地读缓存、共享远程缓存、写回和分层缓存 5 种配置。写端覆盖写时读端持有旧句柄，写端成功关闭后，读端立即关闭旧句柄并重新打开，核对完整新版。只复测该项可加 `--case data.overwrite_reopen_visibility`，完整入口另测首次打开的六个场景。
 
 文件工具统一使用 [application/tools.yaml](application/tools.yaml)。用 `--suite tools` 共用一组客户端执行全部 3 项。单独复测用 `--tag rsync` 或 `--tag tar`。默认输出到 `output/runs/<RunID>/`，超时 10 分钟。
 

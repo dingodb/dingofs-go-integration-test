@@ -43,7 +43,7 @@ func init() {
 	registerWorkflow("data.overwrite_reopen_visibility", []string{"multi-client", "held-fd", "normal-operation"}, []workflowStep{
 		{Operation: "打开并读取旧版本", Checks: []string{"v1-prefix-content"}},
 		{Operation: "覆盖写入新版本", Checks: []string{"overwrite-length"}},
-		{Operation: "等待观察窗口并重新打开", Checks: []string{"reopened"}},
+		{Operation: "关闭旧句柄并立即重新打开", Checks: []string{"reopened"}},
 		{Operation: "通过新句柄校验新版", Checks: []string{"reopen-length", "reopen-content"}},
 	}, func(c *CaseContext) workflowRun {
 		return workflowPhases(c, func(_ context.Context, begin workflowBegin) error {

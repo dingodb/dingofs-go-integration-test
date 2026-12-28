@@ -20,11 +20,7 @@ type unpublishedVersionReader struct {
 }
 
 func baselineVisibilityConfirmed(observations *[]report.VisibilityObservation) bool {
-	if observations == nil || len(*observations) < 2 {
-		return false
-	}
-	items := *observations
-	return items[len(items)-1].Phase == "baseline" && items[len(items)-1].Elapsed-items[0].Elapsed >= visibilityStabilityPeriod
+	return observations != nil && len(*observations) == 1 && (*observations)[0].Phase == "baseline"
 }
 
 func (r *unpublishedVersionReader) ReadFile(ctx context.Context, path string) ([]byte, executor.OpResult, error) {
@@ -51,7 +47,7 @@ func TestRenameOverwriteRejectsUnpublishedVersion(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	err = testCase.Run(ctx, &CaseContext{Client: base, Reader: reader, WriterRenameReplace: base, Checks: ledger, Seed: 7, ConsistencyContract: "close-to-open", Observations: &observations})
+	err = testCase.Run(ctx, &CaseContext{Client: base, Reader: reader, WriterRenameReplace: base, Checks: ledger, Seed: 7, ConsistencyContract: Atomicity, Observations: &observations})
 	result := ledger.Finish()
 	if err == nil || !strings.Contains(err.Error(), "unpublished version") || result.Status != report.Fail {
 		t.Fatalf("unpublished version accepted: err=%v status=%s checks=%+v", err, result.Status, result.Checks)
@@ -131,7 +127,7 @@ func TestRenameOverwriteAllowsInFlightVersion(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	err = testCase.Run(ctx, &CaseContext{Client: client, Reader: client, WriterRenameReplace: client, Checks: ledger, Seed: 7, ConsistencyContract: "close-to-open", Observations: &observations})
+	err = testCase.Run(ctx, &CaseContext{Client: client, Reader: client, WriterRenameReplace: client, Checks: ledger, Seed: 7, ConsistencyContract: Atomicity, Observations: &observations})
 	if result := ledger.Finish(); err != nil || result.Status != report.Pass {
 		t.Fatalf("overlapping publication rejected: err=%v status=%s checks=%+v", err, result.Status, result.Checks)
 	}
@@ -184,7 +180,7 @@ func TestRenameOverwriteAtomicity(t *testing.T) {
 			err = testCase.Run(context.Background(), &CaseContext{
 				Client: base, Reader: reader,
 				WriterMetadata: base, WriterRenameReplace: base, Checks: ledger, Seed: 7,
-				ConsistencyWindow: time.Second, ConsistencyContract: "close-to-open",
+				ConsistencyWindow: time.Second, ConsistencyContract: Atomicity,
 				Observations: &observations,
 			})
 			result := ledger.Finish()

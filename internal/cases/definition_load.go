@@ -86,6 +86,9 @@ func decodeStrictYAML(name string, data []byte, out any) error {
 // Check the schema before decoding: yaml.v3 otherwise coerces floats to
 // integers and numbers/booleans to strings, weakening the static contract.
 func validateYAMLType(node *yaml.Node, typ reflect.Type, path string) error {
+	if typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
 	if typ == reflect.TypeFor[yamlCheck]() && node.Kind == yaml.ScalarNode {
 		typ = reflect.TypeFor[string]()
 	}

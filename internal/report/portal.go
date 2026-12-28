@@ -62,11 +62,16 @@ type portalGroup struct {
 }
 
 type portalTask struct {
-	Proof                                                              *SemanticEvidence `json:",omitempty"`
-	ClientIndexes                                                      []int             `json:",omitempty"`
-	SessionOnly                                                        bool              `json:",omitempty"`
-	BusinessDomain, BusinessModule                                     string            `json:",omitempty"`
-	Observation                                                        bool              `json:",omitempty"`
+	PublicationMillis                                                  int64              `json:",omitempty"`
+	CTOPolicy                                                          *CTOPolicy         `json:",omitempty"`
+	CTOExpiryControls                                                  []CTOExpiryControl `json:",omitempty"`
+	CacheBoundaries                                                    []CacheBoundary    `json:",omitempty"`
+	RenameWindowMillis                                                 int64              `json:",omitempty"`
+	Proof                                                              *SemanticEvidence  `json:",omitempty"`
+	ClientIndexes                                                      []int              `json:",omitempty"`
+	SessionOnly                                                        bool               `json:",omitempty"`
+	BusinessDomain, BusinessModule                                     string             `json:",omitempty"`
+	Observation                                                        bool               `json:",omitempty"`
 	Started                                                            bool
 	ScenarioID                                                         string
 	Description                                                        string              `json:",omitempty"`

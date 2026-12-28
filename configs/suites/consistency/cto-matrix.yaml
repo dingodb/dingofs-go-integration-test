@@ -1,0 +1,20 @@
+# 关闭后立即首次打开。文件句柄对照单列，不计入 CTO 场景数。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/cto.yaml
+environment_profiles_file: ../../profiles/topologies/cto.yaml
+suites:
+  cto-baseline:
+    description: 跨客户端直接 I/O 基线与两个文件句柄对照
+    matrix:
+      - profiles: [dual.cto.direct]
+        cases_file: ../../profiles/cases/cto.yaml
+      - profiles: [dual.cto.direct]
+        cases: [data.truncate_open_fd_visibility, data.write_during_read_consistency]
+  cto-matrix:
+    description: 严格 CTO 的直接 I/O 与缓存对照
+    matrix:
+      - profiles: [single.cto.direct, dual.cto.direct, single.cto.cached, dual.cto.cached]
+        cases_file: ../../profiles/cases/cto.yaml
+run: {timeout: 60m, seed: 1, jobs: 1, group_jobs: 1}

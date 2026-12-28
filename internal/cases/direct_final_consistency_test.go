@@ -65,6 +65,12 @@ func TestDirectFinalBoundaries(t *testing.T) {
 					t.Fatalf("reopened diagnostic = %+v", reopened)
 				}
 				diagnostic := observations[len(observations)-2]
+				boundary := observations[1]
+				if diagnostic.PhaseStartedUnixNano != boundary.PhaseStartedUnixNano || reopened.PhaseStartedUnixNano != boundary.PhaseStartedUnixNano ||
+					diagnostic.RoundStartedElapsed < boundary.Elapsed || diagnostic.Elapsed < diagnostic.RoundStartedElapsed ||
+					reopened.RoundStartedElapsed < diagnostic.Elapsed || reopened.Elapsed < reopened.RoundStartedElapsed {
+					t.Fatalf("invalid overwrite observation timing: %+v", observations)
+				}
 				if diagnostic.Phase != "held-fd-diagnostic" || len(diagnostic.PathMismatches) != 1 || diagnostic.PathMismatches[0] != "outcome=FULL_V1" || diagnostic.Digest == "" {
 					t.Fatalf("held diagnostic = %+v", diagnostic)
 				}

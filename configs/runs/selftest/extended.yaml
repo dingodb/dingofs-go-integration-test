@@ -1,0 +1,17 @@
+# 开发选测范围。双端回归已包含改名身份检查，仅追加尚未覆盖的单端、三端、重挂和本地缓存用例。
+version: 1
+selections:
+  - config: ../../suites/data/overwrite.yaml
+    suite: smoke
+  - config: ../../suites/consistency/links-and-attributes.yaml
+    suite: dual-regression
+  - config: ../../suites/consistency/links-and-attributes.yaml
+    suite: three-client
+  - config: ../../suites/recovery/remount.yaml
+    suite: remount
+  - config: ../../suites/cache/local-hit.yaml
+    suite: local-read
+run:
+  timeout: 390m
+  group_jobs: 1
+  seed: 1

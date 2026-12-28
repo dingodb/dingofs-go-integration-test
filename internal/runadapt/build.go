@@ -13,6 +13,7 @@ import (
 )
 
 type selection struct {
+	CTOMode  string `yaml:"cto_mode,omitempty"`
 	Config   string
 	Suite    string   `yaml:"suite,omitempty"`
 	Suites   []string `yaml:"suites,omitempty"`

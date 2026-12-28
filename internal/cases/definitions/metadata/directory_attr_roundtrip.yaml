@@ -2,13 +2,13 @@ version: 2
 id: metadata.directory_attr_roundtrip
 features: [permission]
 name: 跨客户端目录权限与 inode
-description: client1 将目录权限改为 0750。10 秒后，client2 应看到原目录的 inode 和新权限。
+description: client1 将目录权限改为 0750。等待读端 vfs_meta_inode_attr_ttl_s 秒后，client2 应看到原目录的 inode 和新权限。
 category: metadata-consistency
 run_level: regression
 steps:
   - id: read-directory-baseline
     operation: 记录目录初始属性
-    description: client1 创建目录，client2 在可见性窗口后读取目录类型和 inode。
+    description: client1 创建目录，client2 在读端 Inode TTL 到期时读取目录类型和 inode。
     checks:
       - expect: 基准对象为目录。
         id: baseline
@@ -24,7 +24,7 @@ steps:
     after: chmod-directory
     actor: client2
     operation: 核验目录身份和权限
-    description: client2 在发布窗口结束后读取属性并与基准比较。
+    description: client2 在读端 Inode TTL 到期时读取属性并与基准比较。
     checks:
       - expect: 读端 stat 确认该路径为目录。
         id: directory

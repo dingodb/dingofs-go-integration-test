@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 )
@@ -61,7 +62,13 @@ func (f *flow) drain(ctx context.Context, explicit bool) error {
 		return err
 	}
 	if !explicit && f.j.HoldReason != "" {
-		return fmt.Errorf("preserving evidence: %s", f.j.HoldReason)
+		if os.Getenv("DINGOFS_FAULT_VERIFY_RECOVERY") != "1" || !f.verifyReads(ctx) {
+			return fmt.Errorf("preserving evidence: %s", f.j.HoldReason)
+		}
+		f.j.ReadRecoveryVerified = true
+		if err := f.j.save(); err != nil {
+			return err
+		}
 	}
 	for _, r := range workflowHosts {
 		if !f.opened[r] {
@@ -83,4 +90,75 @@ func holdReason(err error) string {
 		}
 	}
 	return ""
+}
+
+// Only the failed step can define the expected final version. Never use
+// agreement between readers alone as proof that a write survived.
+func (j *journal) recoveryProbe() attributes {
+	if len(j.Events) == 0 || len(j.Actions) == 0 || j.Plan.workflow == nil {
+		return nil
+	}
+	for _, a := range j.Actions {
+		if a.Status != "recovered" {
+			return nil
+		}
+	}
+	ev := j.Events[len(j.Events)-1]
+	if ev.Action != "result" || ev.Error == "" {
+		return nil
+	}
+	for i, step := range j.Plan.Steps {
+		if step.ID != ev.StepID || i >= len(j.Plan.workflow.Steps) {
+			continue
+		}
+		s := j.Plan.workflow.Steps[i]
+		a := s.Parameter
+		switch j.Plan.ID {
+		case "TC-FAULT-BACKEND-FAULT-01":
+			if s.Operation != "s3_io_verify_error_or_valid_data" || !strings.HasPrefix(ev.Error, "silent corruption: GET returned ") || len(j.Reads) != 1 || j.Actions[0].Hits < 1 {
+				return nil
+			}
+			r := j.Reads[0]
+			if r.Name != a.str("filename") || r.Size != 16<<20 || r.ExpectedSize != r.Size || r.SHA256 == r.ExpectedSHA256 || len(r.ExpectedSHA256) != 64 {
+				return nil
+			}
+			return attributes{"folder": "files", "file": r.Name, "length": r.Size, "digest": r.ExpectedSHA256, "timeout": float64(60)}
+		case "TC-FAULT-EXTERNAL-CHAOS-002", "TC-FAULT-EXTERNAL-CHAOS-005", "TC-FAULT-EXTERNAL-CHAOS-036", "TC-FAULT-CONSISTENCY-003":
+			if s.Operation != "dfs_cross_client_cache_invalidation" || a.str("writer_client") != "fs1" || a.str("reader_client") != "fs2" {
+				return nil
+			}
+			for _, r := range j.Reads {
+				if r.Size != r.ExpectedSize || r.SHA256 != r.ExpectedSHA256 {
+					return nil
+				}
+			}
+			length := a.str("size")
+			if strings.Contains(ev.Error, "truncate: truncate mismatch:") {
+				length = a.str("truncate_size")
+			} else if !strings.Contains(ev.Error, "rewrite: stale_base=True,") {
+				return nil
+			}
+			return attributes{"folder": a.str("scenario_root"), "file": a.str("filename"), "length": length, "timeout": float64(60)}
+		}
+	}
+	return nil
+}
+
+func (f *flow) verifyReads(ctx context.Context) bool {
+	probe := f.j.recoveryProbe()
+	if probe == nil || !f.opened["fs1"] || !f.opened["fs2"] {
+		return false
+	}
+	var first attributes
+	for _, role := range []string{"fs1", "fs2"} {
+		r, err := f.recoveryCall(ctx, role, "verify_recovered_read", probe)
+		if err != nil || r.str("inode") == "" || r.number("bytes", 0) <= 0 || len(r.str("sha256")) != 64 || r.str("sha256") != r.str("expected") {
+			return false
+		}
+		if first != nil && (first["inode"] != r["inode"] || first["bytes"] != r["bytes"] || first["sha256"] != r["sha256"]) {
+			return false
+		}
+		first = r
+	}
+	return true
 }

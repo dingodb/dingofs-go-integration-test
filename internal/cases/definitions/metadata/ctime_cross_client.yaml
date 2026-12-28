@@ -2,13 +2,13 @@ version: 2
 id: metadata.ctime_cross_client
 features: [permission]
 name: 跨客户端权限变更后的 ctime
-description: client1 修改权限后，client2 在 10 秒观察窗口结束时应看到原 inode、新权限和不早于基准的 ctime。
+description: client1 修改权限后，client2 在读端 vfs_meta_inode_attr_ttl_s 到期时应看到原 inode、新权限和不早于基准的 ctime。
 category: metadata-consistency
 run_level: regression
 steps:
   - id: read-ctime-baseline
     operation: 记录权限修改前的文件属性
-    description: client1 创建文件，client2 在可见性窗口后记录 inode、ctime 和权限。
+    description: client1 创建文件，client2 在读端 Inode TTL 到期时记录 inode、ctime 和权限。
     checks:
       - expect: 基准对象为文件。
         id: baseline
@@ -24,7 +24,7 @@ steps:
     after: chmod
     actor: client2
     operation: 核验读端 ctime 和权限
-    description: client2 在发布窗口结束后读取属性并与基准比较。
+    description: client2 在读端 Inode TTL 到期时读取属性并与基准比较。
     checks:
       - expect: 修改后观察到的 inode 编号与修改前相同。
         id: same-inode

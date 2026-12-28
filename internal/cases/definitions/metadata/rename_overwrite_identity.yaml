@@ -2,7 +2,7 @@ version: 2
 id: metadata.rename_overwrite_identity
 features: [rename]
 name: rename 覆盖 inode 身份
-description: 写端创建两个文件并分别记录 inode，然后以源文件覆盖目标路径。rename 成功后的 10 秒边界，读端对目标路径执行 stat，所得 inode 须等于原源文件 inode 且不同于原目标 inode。
+description: 写端创建两个文件并分别记录 inode，然后以源文件覆盖目标路径。rename 成功后满读端 Dentry TTL 加 1 秒时，读端对目标路径执行 stat，所得 inode 须等于原源文件 inode 且不同于原目标 inode。
 category: metadata-consistency
 run_level: regression
 steps:
@@ -25,7 +25,7 @@ steps:
     after: rename-replace
     actor: client2
     operation: 核验覆盖后的目标 inode
-    description: client2 在发布窗口结束后读取属性并与基准比较。
+    description: client2 在操作返回满读端 Dentry TTL 加 1 秒后读取属性并与基准比较。
     checks:
       - expect: 覆盖改名后目标路径的 inode 等于原源文件的 inode。
         id: source-identity

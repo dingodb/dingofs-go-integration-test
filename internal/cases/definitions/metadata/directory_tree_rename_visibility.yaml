@@ -2,7 +2,7 @@ version: 2
 id: meta.directory_tree_rename_visibility
 features: [rename]
 name: 跨客户端目录树改名与子路径可见性
-description: 写端改名包含三个文件的目录树，独立读端分别在基线建立、改名和清理后的 10 秒边界核验整棵树。改名后须同时确认旧子路径消失、新目录结构正确以及每个文件的内容完整。
+description: 写端将包含三个文件的目录树改名。读端在改名后等待自身 vfs_meta_dentry_cache_ttl_s + 1 秒，再检查旧子路径消失、新树结构正确且文件内容完整。基线和清理沿用本用例的普通观察窗口。
 category: metadata-consistency
 run_level: regression
 parameters: {source: old-tree, destination: new-tree, file_sizes: "4KiB,8KiB,12KiB"}
@@ -52,9 +52,9 @@ steps:
   - id: verify-rename
     actor: client2
     operation: 核验改名后的新旧目录树
-    description: 同轮检查旧树的路径、文件和目录均不可访问，核对新树结构、属性及文件内容。
+    description: 改名完成后，读端静默等待 vfs_meta_dentry_cache_ttl_s + 1 秒，同轮检查旧树的路径、文件和目录均不可访问，核对新树结构、属性及文件内容。
     checks:
-      - expect: 一致性窗口结束时，旧路径消失，新路径的属性和内容符合改名前的文件。
+      - expect: 读端 Dentry TTL 加 1 秒的边界到达时，旧路径消失，新路径的属性和内容符合改名前的文件。
         id: rename/converged
       - expect: 读端枚举各目录得到的条目与对应目录的预期清单完全一致。
         id: rename/directories

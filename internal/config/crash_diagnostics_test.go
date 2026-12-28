@@ -23,7 +23,7 @@ func TestCrashDiagnosticsAndCombinedSuitesIsolateBoundaries(t *testing.T) {
 		counts := map[string]int{}
 		diag := 0
 		for _, g := range cfg.Groups {
-			if g.Mode != "managed" || g.ConsistencyContract != "final-consistency" || len(g.Cases) != 1 || len(g.Clients) != 2 {
+			if g.Mode != "managed" || g.ConsistencyContract != "" || len(g.Cases) != 1 || len(g.Clients) != 2 {
 				t.Fatalf("unsafe group: %+v", g)
 			}
 			counts[g.Cases[0]]++

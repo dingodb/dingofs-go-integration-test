@@ -8,7 +8,7 @@ run_level: regression
 steps:
   - id: hold-old
     operation: 记录并持有旧 inode
-    description: client1 写入旧文件，client2 在窗口结束后记录 inode 并打开旧句柄。
+    description: client1 写入旧文件，client2 在读端 Dentry TTL 加 1 秒后记录 inode 并打开旧句柄。
     checks:
       - expect: 旧文件为 3 字节且句柄已打开。
         id: baseline

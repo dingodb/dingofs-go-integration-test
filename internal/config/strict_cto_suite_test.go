@@ -4,10 +4,9 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 )
 
-func TestFormerCTOSuiteUsesFinalConsistencyContract(t *testing.T) {
+func TestCTOSuiteUsesFirstOpenContract(t *testing.T) {
 	path := filepath.Join("..", "..", "configs", "suites", "consistency/close-to-open.yaml")
 	if _, err := loadFormalSuite(path, "strict-cto-all"); err == nil {
 		t.Fatal("retired suite name accepted")
@@ -20,8 +19,14 @@ func TestFormerCTOSuiteUsesFinalConsistencyContract(t *testing.T) {
 		t.Fatalf("strict CTO cache-mode coverage incomplete: %+v", cfg)
 	}
 	for _, group := range cfg.Groups {
-		if group.ConsistencyContract != "final-consistency" || group.ConsistencyWindow != 10*time.Second || !slices.Equal(group.Cases, []string{"data.close_to_open_visibility", "data.close_to_open_overwrite_visibility", "data.close_to_open_shrink_visibility", "data.close_to_open_extend_visibility", "data.close_to_open_append_visibility", "data.close_to_open_chunk_visibility", "data.overwrite_reopen_visibility"}) || !slices.Equal(cfg.Required[group.ID], group.Cases) {
-			t.Fatalf("final consistency contract incorrect: %+v", group)
+		for _, id := range group.Cases {
+			c, ok := group.LookupCase(id)
+			if !ok || !slices.Equal(c.Execution.ConsistencyContracts, []string{"close-to-open"}) || c.PublicationWindow() != 0 {
+				t.Errorf("not a first-open case: %s", id)
+			}
+		}
+		if group.ConsistencyContract != "" || group.ConsistencyWindow != 0 || !slices.Equal(group.Cases, []string{"data.close_to_open_visibility", "data.close_to_open_overwrite_visibility", "data.close_to_open_shrink_visibility", "data.close_to_open_extend_visibility", "data.close_to_open_append_visibility", "data.close_to_open_chunk_visibility", "data.overwrite_reopen_visibility"}) || !slices.Equal(cfg.Required[group.ID], group.Cases) {
+			t.Fatalf("unexpected group contract: %+v", group)
 		}
 	}
 }
@@ -33,7 +38,7 @@ func TestReopenAcrossFiveCacheModes(t *testing.T) {
 	}
 	var profiles []string
 	for _, g := range cfg.Groups {
-		if g.ConsistencyContract != "final-consistency" || g.ConsistencyWindow != 10*time.Second || !slices.Contains(g.Cases, "data.overwrite_reopen_visibility") || len(g.Clients) != 2 {
+		if g.ConsistencyContract != "" || g.ConsistencyWindow != 0 || !slices.Contains(g.Cases, "data.overwrite_reopen_visibility") || len(g.Clients) != 2 {
 			t.Fatalf("unexpected reopen task %s", g.ID)
 		}
 		profiles = append(profiles, cfg.GroupSources[g.ID].EnvironmentProfile)

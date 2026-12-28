@@ -2,18 +2,19 @@ version: 2
 id: data.close_to_open_shrink_visibility
 features: [truncate, close-to-open]
 name: 缩小文件后重新打开的跨客户端可见性
-description: 在同一路径上先写入基线，再分别以关闭、fsync 后关闭的方式发布两次缩小文件操作的结果。读端在每次关闭成功后满 10 秒时重新打开文件，核对该版本。
+description: 在同一路径上先写入基线，再分别以关闭、fsync 后关闭的方式发布两次缩小文件操作的结果。读端立即核验基线，后续版本按本次判定契约首次打开并核对。
 category: data-consistency
 run_level: regression
+publication: {cache_layers: [inode, dentry, chunk], updates: [v2, v3]}
 parameters: {filename: payload, version_sizes: "1048576,262144,65536"}
-design: {final_consistency_boundary: 10s}
+design: {observation: first-open}
 steps:
   - operation: 写入基线并核验
     generation: 1
     checks:
       - 操作返回字节数正确
       - 写端文件大小正确
-      - 关闭满10秒后首次打开
+      - 按判定契约首次打开
       - 整文件长度与SHA-256正确
       - 读端文件大小和修改时间与写端一致
       - 文件末尾再读1字节返回0字节
@@ -24,7 +25,7 @@ steps:
     checks:
       - 操作返回字节数正确
       - 写端文件大小正确
-      - 关闭满10秒后首次打开
+      - 按判定契约首次打开
       - 整文件长度与SHA-256正确
       - 读端文件大小和修改时间与写端一致
       - 文件末尾再读1字节返回0字节
@@ -35,7 +36,7 @@ steps:
     checks:
       - 操作返回字节数正确
       - 写端文件大小正确
-      - 关闭满10秒后首次打开
+      - 按判定契约首次打开
       - 整文件长度与SHA-256正确
       - 读端文件大小和修改时间与写端一致
       - 文件末尾再读1字节返回0字节

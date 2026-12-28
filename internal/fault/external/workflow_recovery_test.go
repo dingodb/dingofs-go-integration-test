@@ -111,3 +111,24 @@ func TestWorkflowFractionalDelay(t *testing.T) {
 		t.Fatal("unexpected delay at workload boundary")
 	}
 }
+
+func TestPartitionWindowIndependentOfCreate(t *testing.T) {
+	start := time.Now()
+	if partitionDeadline("host1_to_host2_one_way_partition", start).Sub(start) != 60*time.Second {
+		t.Fatal("partition shortened to create deadline")
+	}
+	if !partitionDeadline("metadata_cluster_all_hosts_all_roles_sigkill", start).IsZero() {
+		t.Fatal("extended unrelated outage")
+	}
+}
+
+func TestStagePathLossBoundaries(t *testing.T) {
+	for _, phase := range []string{"before_fsync", "after_fsync", "during_write"} {
+		if stagePathLoss(attributes{"target_kind": "local", "phase": phase}) != (phase != "during_write") {
+			t.Fatal("wrong recovery boundary", phase)
+		}
+		if stagePathLoss(attributes{"target_kind": "remote", "phase": phase}) {
+			t.Fatal("remote uses a different disk")
+		}
+	}
+}

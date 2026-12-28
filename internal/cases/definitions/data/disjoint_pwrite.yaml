@@ -1,7 +1,7 @@
 version: 2
 id: data.disjoint_pwrite
 name: 双客户端不重叠定位写
-description: 两个独立客户端并发发起定位写，各写同一文件中的四个不同区段。全部写入成功后等待 10 秒，核验八段数据是否各自在正确的位置。
+description: 两个独立客户端并发发起定位写，各写同一文件中的四个不同区段。全部写入成功后立即核验八段数据是否各自在正确的位置。
 category: data-consistency
 run_level: regression
 parameters: {filename: disjoint}
@@ -13,4 +13,4 @@ steps:
     checks: [两端共8次定位写均写满4KiB]
   - actor: client2
     operation: 校验定位写结果
-    checks: [整文件长度与SHA-256正确, 最后一次写入完成满10秒后检查, 8个区段内容逐字节一致]
+    checks: [整文件长度与SHA-256正确, 所有写入返回后立即检查, 8个区段内容逐字节一致]

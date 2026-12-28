@@ -20,7 +20,19 @@ def recover_eviction(root, cache, block, backup, state):
                 or digest(copy) != state["sha256"]):
             raise RuntimeError("invalid recovery copy")
     try:
-        block.lstat()
+        observed = block.lstat()
     except FileNotFoundError:
         return dict(status="recovered", state=dict(state, evicted=True))
-    raise RuntimeError("block reappeared during recovery")
+    # A client may immediately refill the evicted block from the backend.
+    # Only attest an identical private replacement. Never write to it.
+    with checked_open(block, os.O_RDONLY) as current:
+        before = os.fstat(current.fileno())
+        if (before.st_dev != state["dev"] or before.st_ino == state["inode"]
+                or not os.path.samestat(observed, before)
+                or before.st_size != state["size"] or digest(current) != state["sha256"]):
+            raise RuntimeError("unexpected replacement block")
+        after = block.lstat()
+        if (not os.path.samestat(before, after) or after.st_nlink != 1
+                or before.st_ctime_ns != after.st_ctime_ns or before.st_size != after.st_size):
+            raise RuntimeError("replacement changed during verification")
+        return dict(status="recovered", state=dict(state, refilled_inode=before.st_ino))

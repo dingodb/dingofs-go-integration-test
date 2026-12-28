@@ -55,6 +55,16 @@ func readCacheMetrics(ctx context.Context, endpoint, path string) ([]byte, error
 	return raw, err
 }
 
+func clientMetricsEndpoint(host string, port int) string {
+	if _, address, found := strings.Cut(host, "@"); found {
+		host = address
+	}
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(strings.Trim(host, "[]"), strconv.Itoa(port))
+}
+
 func probeAttachedCacheMetrics(ctx context.Context, g environment.GroupSpec, identities map[string]executor.Identity) ([]attachedCacheMetrics, error) {
 	roles := map[string]bool{}
 	for _, id := range g.Cases {
@@ -68,14 +78,7 @@ func probeAttachedCacheMetrics(ctx context.Context, g environment.GroupSpec, ide
 		if !roles[c.Role] || c.CacheMetricsPort == 0 {
 			continue
 		}
-		host := c.Host
-		if _, address, found := strings.Cut(host, "@"); found {
-			host = address
-		}
-		if host == "" {
-			host = "127.0.0.1"
-		}
-		endpoint := net.JoinHostPort(strings.Trim(host, "[]"), strconv.Itoa(c.CacheMetricsPort))
+		endpoint := clientMetricsEndpoint(c.Host, c.CacheMetricsPort)
 		item := attachedCacheMetrics{Endpoint: endpoint, Role: c.Role}
 		snapshot, err := probeClientCacheMetrics(ctx, endpoint, c.Mount, identities[c.Role])
 		if err == nil {

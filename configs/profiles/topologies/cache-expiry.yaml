@@ -1,0 +1,9 @@
+# 与跨主机的 triple.local-read.stage-off 使用相同客户端参数。
+# 过期专项由 Suite 指定 same-host，独立名称区分两种部署位置。
+version: 1
+environment_profiles:
+  triple.same-host-local-read.stage-off:
+    clients:
+      client1: {profile: local-read-cache-stage-off}
+      client2: {profile: local-read-cache-stage-off}
+      client3: {profile: local-read-cache-stage-off}

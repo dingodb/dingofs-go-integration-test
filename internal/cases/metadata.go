@@ -132,6 +132,7 @@ func phasesRenameVisibility(ctx context.Context, c *CaseContext, begin workflowB
 	var newNames []string
 	var renameElapsed time.Duration
 	attempt := 0
+	window = c.renameWindow(window)
 	var renameProgress visibilityProgress
 	for {
 		if err := waitBeforeObservation(ctx, c.ConsistencyContract, mutationDone, window); err != nil {
@@ -217,8 +218,14 @@ func phasesRenameVisibility(ctx context.Context, c *CaseContext, begin workflowB
 	if err = operation("writer remove", removed, err); err != nil {
 		return err
 	}
+	// The rename checks just warmed the destination on this reader.
+	// Start a new Dentry expiry interval when unlink returns.
 	exists, elapsed, err := waitDeleted(ctx, c.Reader, c.paramString("destination", "new"), window, mutationDone, c.ConsistencyContract, "delete", c.Observations)
 	if err != nil {
+		var mismatch *ConsistencyError
+		if errors.As(err, &mismatch) {
+			return errors.Join(err, c.Checks.Bool("reader-delete-converged", true, false), c.Checks.Bool("reader-deleted", false, exists))
+		}
 		return err
 	}
 	return errors.Join(c.Checks.Duration("reader-delete-converged", window, elapsed), c.Checks.Bool("reader-deleted", false, exists))

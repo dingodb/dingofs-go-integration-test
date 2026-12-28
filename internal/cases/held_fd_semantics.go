@@ -63,10 +63,11 @@ func classifyHeldVersion(actual, v1, v2 []byte) (string, int) {
 	return "OTHER", 0
 }
 
-func recordHeldDiagnostic(c *CaseContext, phase string, actual, v1, v2 []byte) {
+func recordHeldDiagnostic(c *CaseContext, phase string, published, started time.Time, actual, v1, v2 []byte) {
 	if c.Observations == nil {
 		return
 	}
+	elapsed := time.Since(published)
 	outcome, firstOther := classifyHeldVersion(actual, v1, v2)
 	digest := sha256.Sum256(actual)
 	detail := "outcome=" + outcome
@@ -74,11 +75,14 @@ func recordHeldDiagnostic(c *CaseContext, phase string, actual, v1, v2 []byte) {
 		detail += fmt.Sprintf(" first_other_offset=%d", firstOther)
 	}
 	*c.Observations = append(*c.Observations, report.VisibilityObservation{
-		Phase:          phase,
-		Attempt:        1,
-		Length:         len(actual),
-		Digest:         hex.EncodeToString(digest[:]),
-		PathMismatches: []string{detail},
+		Phase:                phase,
+		PhaseStartedUnixNano: published.UnixNano(),
+		RoundStartedElapsed:  started.Sub(published),
+		Elapsed:              elapsed,
+		Attempt:              1,
+		Length:               len(actual),
+		Digest:               hex.EncodeToString(digest[:]),
+		PathMismatches:       []string{detail},
 	})
 }
 
@@ -144,7 +148,7 @@ func runOverwriteReopen(c *CaseContext, readOld bool, begin workflowBegin) (resu
 		if err := c.Checks.Length("overwrite-length", int64(len(v2)), r.Bytes); err != nil {
 			return err
 		}
-		windowOperation := "等待观察窗口并重新打开"
+		windowOperation := "关闭旧句柄并立即重新打开"
 		if readOld {
 			windowOperation = "观察覆盖后的旧句柄"
 		}
@@ -152,15 +156,19 @@ func runOverwriteReopen(c *CaseContext, readOld bool, begin workflowBegin) (resu
 		if err != nil {
 			return err
 		}
+		if err := c.waitForUpdate(ctx, "held-rewrite", published); err != nil {
+			return err
+		}
 		if err := finalConsistencyBarrierAt(ctx, c, "held-rewrite", published); err != nil {
 			return err
 		}
 		if readOld {
+			heldStart := time.Now()
 			held, err := readWholeHeld(ctx, h, int(sz))
 			if err != nil {
 				return err
 			}
-			recordHeldDiagnostic(c, "held-fd-diagnostic", held, v1, v2)
+			recordHeldDiagnostic(c, "held-fd-diagnostic", published, heldStart, held, v1, v2)
 			if err = c.Checks.Bool("held-read", true, true); err != nil {
 				return err
 			}
@@ -174,6 +182,7 @@ func runOverwriteReopen(c *CaseContext, readOld bool, begin workflowBegin) (resu
 			return err
 		}
 		opened = false
+		reopenStart := time.Now()
 		r, err = h.OpenHeld(ctx, name, false)
 		opened = err == nil && r.Errno == 0
 		if err == nil {
@@ -193,7 +202,7 @@ func runOverwriteReopen(c *CaseContext, readOld bool, begin workflowBegin) (resu
 		if err != nil {
 			return err
 		}
-		recordHeldDiagnostic(c, "reopened-fd-diagnostic", got, v1, v2)
+		recordHeldDiagnostic(c, "reopened-fd-diagnostic", published, reopenStart, got, v1, v2)
 		return errorsJoin(
 			c.Checks.Length("reopen-length", int64(len(v2)), int64(len(got))),
 			c.Checks.Content("reopen-content", v2, got),

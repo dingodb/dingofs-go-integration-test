@@ -29,6 +29,7 @@ type DevTarget struct {
 	snapshot                             []byte
 	reserved                             []int
 	mounts                               []DevMount
+	readerMount                          attachedMount
 	expected                             *mountExpectation
 }
 

@@ -82,7 +82,7 @@ func TestFsyncJournalPersistsStartupFailure(t *testing.T) {
 	dir := t.TempDir()
 	spec := phaseSpec(dir)
 	c, _ := cases.Lookup("data.fsync_visibility")
-	result, _, cleanup := runDualCase(context.Background(), filepath.Join(dir, "missing-helper"), executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, c, 1, time.Second, "final-consistency", time.Second, "stages")
+	result, _, cleanup := runDualCase(context.Background(), filepath.Join(dir, "missing-helper"), executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, c, 1, time.Second, "final-consistency", nil, time.Second, "stages")
 	if result.Status != report.Error || result.PhaseJournal != "instance-phases.jsonl" || result.FsyncExecution != "stages" || cleanup != nil {
 		t.Fatalf("startup failure: %+v, cleanup=%v", result, cleanup)
 	}
@@ -100,7 +100,7 @@ func TestFsyncJournalExistingInstanceRetainsEarlierEvidence(t *testing.T) {
 	}
 	spec := phaseSpec(dir)
 	c, _ := cases.Lookup("data.fsync_visibility")
-	result, events, cleanup := runDualCase(context.Background(), "missing-helper", executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, c, 1, time.Second, "final-consistency", time.Second, "")
+	result, events, cleanup := runDualCase(context.Background(), "missing-helper", executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, c, 1, time.Second, "final-consistency", nil, time.Second, "")
 	data, err := os.ReadFile(path)
 	if err != nil || string(data) != "previous run\n" || result.Status != report.Error || result.PhaseJournal != "" || events != nil || cleanup != nil {
 		t.Fatalf("journal collision: %q err=%v result=%+v cleanup=%v", data, err, result, cleanup)
@@ -152,7 +152,7 @@ func TestFsyncJournalCancelledBeforeHandshakeDispatch(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	// /bin/true exits immediately; the cancelled handshake cannot send a frame.
-	r, _, cleanup := runDualCase(ctx, "/bin/true", executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, c, 1, time.Second, "final-consistency", time.Second, "stages")
+	r, _, cleanup := runDualCase(ctx, "/bin/true", executor.RemoteEndpoint{}, executor.RemoteEndpoint{}, spec, spec, c, 1, time.Second, "final-consistency", nil, time.Second, "stages")
 	records := readPhaseJournal(t, dir)
 	if r.Status != report.CancelledStatus || cleanup != nil || len(records) != 2 || records[1].State != "failed" || records[1].Error == "" {
 		t.Fatalf("confirmed pre-dispatch cancellation: %+v cleanup=%v records=%+v", r, cleanup, records)

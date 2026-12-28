@@ -85,6 +85,10 @@ func resolveSelection(cfg *environment.Config, o Options) error {
 		return err
 	}
 	digest, err := selectionDigest(*cfg, o.FsyncExecution)
+	if o.CTOMode == ctoAuto {
+		cfg.CTOMode = o.CTOMode
+		digest = fmt.Sprintf("%x", sha256.Sum256([]byte(digest+"|cto-mode=auto")))
+	}
 	if err != nil {
 		return err
 	}

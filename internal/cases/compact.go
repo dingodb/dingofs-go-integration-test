@@ -61,7 +61,7 @@ func expandCompact(d *CaseDefinition) error {
 	if d.Description == "" {
 		d.Description = d.Name
 		if isOverwritePlan(*d) {
-			d.Description = "写端在同一路径发布长度相同、内容不同的 v1 和 v2，随后删除文件。读端在 10 秒内轮询确认 v1，在覆盖和删除成功后的各自 10 秒边界核验结果。"
+			d.Description = "写端在同一路径发布长度相同、内容不同的 v1 和 v2，随后删除文件。读端在用例观察窗口内轮询确认 v1，在覆盖和删除成功后的各自窗口结束时核验结果。"
 		}
 	}
 	if _, ok := workflows[d.ID]; ok {

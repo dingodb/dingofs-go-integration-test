@@ -40,7 +40,7 @@
 | 参数 | 资源来源 | 选测范围 |
 |---|---|---|
 | `--attached` | 已有挂载，保留原有客户端和 MDS | [已有挂载组合](../configs/suites/filesystem/existing-mounts.yaml) |
-| `--dev` | 将本地二进制部署到 `dev.client`，连接 `dev.mds`，使用临时卷 | [同机组合](../configs/runs/selftest/full.yaml)，可指定一个模块和一个 Case |
+| `--dev` | 将本地二进制部署到 `dev.client`，连接 `dev.mds`，使用临时卷 | [同机选测范围](../configs/runs/selftest/extended.yaml)，可指定一个模块和多个 Case |
 | `--integration` | `integration.client` 与 `integration.mds`，兼容原有 `--managed` | 集成环境的业务选测，完整回归另用 Full 计划 |
 
 三种参数互斥。指定 `--dev` 时必须提供本地客户端文件，预演也会读取文件计算摘要。单独传入 `--client-binary` 不会切换到开发 MDS。模块选测只执行对应入口支持的用例，具体范围以预演为准。
@@ -48,6 +48,33 @@
 在 16-tikv 环境中，先用 `./devtest plan --target 16-tikv --integration --module io --summary` 检查可执行样本。默认模块选测会把需要更多独立主机或缺少共享缓存绑定的样本列入“未覆盖”，并说明具体原因。其余样本可继续执行。显式指定 Case、标签、冒烟测试、严格覆盖或失败重跑时，原请求范围保持不变。完整模块覆盖仍需核对未选中项。
 
 Dev 新建临时卷需要[本机 MinIO 凭据](../configs/environments/README.md)。运行时将 `--client-binary` 指向要验证的本地版本。开发分布式缓存自测还需同时提供 `--cache-binary`，例如 `./devtest plan --target 16-tikv --dev --client-binary ./build/dingo-client --cache-binary ./build/dingo-cache --module distributed-cache --summary`。
+
+## 双端回归复用
+
+想在新构建和现有挂载上复查同一组问题时，两边选同一个 Suite 或同一组 Case ID。默认 `quick` 共 6 项，包含覆盖写、fsync、截断、删除重建、改名和关闭重开。`regression` 共 52 项，包含 quick 的全部用例，以及并发读写、扩展属性、目录遍历和万文件清单等检查。已有双挂载的 `regression` 使用原 `integration` 双端组，保留原报告和复测标识。
+
+```bash
+# 使用同一份双端清单，按实际资源选择一个入口
+./devtest plan --target 16-tikv --dev --client-binary ./build/dingo-client --suite regression --summary
+./devtest plan --target 16-tikv --mount /mnt/dingo1 --mount /mnt/dingo2 --suite regression --summary
+./devtest plan --target 16-tikv --attached --suite regression --summary
+
+# 只复查两个用例。需要两种模式选中完全相同的子集时，保留 --suite regression
+./devtest plan --target 16-tikv --dev --client-binary ./build/dingo-client \
+  --suite regression --case data.append_visibility --case io.block_size_integrity_matrix --summary
+./devtest plan --target 16-tikv --mount /mnt/dingo1 --mount /mnt/dingo2 \
+  --suite regression --case data.append_visibility --case io.block_size_integrity_matrix --summary
+```
+
+预检用 `preflight`，执行用 `run`，两者都去掉 `--summary`。重复 ID 只执行一次。显式列表中任何一项超出套件或模块范围时，整组在资源操作前退出。仅指定 `--module` 时会按当前模式选取适用项。
+
+- **新构建**使用临时卷和同一台机器上的两个独立受控挂载。双端回归采用 `dual.no-cache.stage-off`。未限定套件的开发选测还可以使用单端、三端、重挂和本地缓存用例。
+- **已有挂载**用两次 `--mount` 指定同一测试卷的两个独立挂载根。路径默认在控制机，远程同机可补一个 `--worker node16`。也可用 `--attached` 直接读取环境清单中的一对挂载，其节点可能不同。执行会写入隔离测试目录并清理本次数据，保留原客户端、参数和挂载。
+- **结果对照**以用例 ID 和检查项为准，另核对构建、拓扑和缓存参数。双端清单不会为已有挂载开启写回或切换缓存。同组用例按各自的[一致性契约](environment-yaml-configuration.md#一致性契约)判断。CTO 看首次打开，缓存过期看读端 TTL，并发原子性看每次采样，文件句柄与路径分别核验。
+
+两端从[快速清单](../configs/profiles/cases/dual-quick.yaml)和[回归清单](../configs/profiles/cases/dual-regression.yaml)读取相同顺序的 Case ID。维护时只改对应清单，挂载策略仍分别由[开发自测套件](../configs/suites/consistency/links-and-attributes.yaml)和[已有挂载套件](../configs/suites/filesystem/existing-mounts.yaml)指定。
+
+[16-tikv 实测记录](validation-16-tikv-dual-regression-20261228.md)包含同机开发自测、已有挂载的执行命令、52 项回归对照和失败项复测结果。
 
 ## 按回归范围自测
 
@@ -59,15 +86,15 @@ Dev 新建临时卷需要[本机 MinIO 凭据](../configs/environments/README.md
 ./devtest plan --target 40-dingofs --integration --run smoke --summary
 ```
 
-`--attached` 和 `--dev` 支持按 `smoke`、`regular`、`full` 选测。Runner 从参考计划提取去重后的 Case ID，分别与[已有双端挂载](../configs/suites/filesystem/existing-mounts.yaml)或[同机自测全集](../configs/runs/selftest/full.yaml)求交集。参考环境只用于离线解析。实际测试使用 `--target` 选择的资源及对应模式的 Profile，保留各自的场景 ID。以下为当前 16 和 40 环境的离线预演结果。
+`--attached`、显式 `--mount` 和 `--dev` 支持按 `smoke`、`regular`、`full` 选测。Runner 从参考计划提取去重后的 Case ID，分别与[已有双端挂载](../configs/suites/filesystem/existing-mounts.yaml)或[开发扩展范围](../configs/runs/selftest/extended.yaml)求交集。参考环境只用于离线解析。实际测试使用 `--target` 选择的资源及对应模式的 Profile，保留各自的场景 ID。以下为当前 16 和 40 环境的离线预演结果。
 
 | 回归范围 | 参考 Case 数 | 已有双端挂载选中 Case | 开发同机选中 Case | 40 集成参考计划执行项 |
 | --- | ---: | ---: | ---: | ---: |
 | smoke | 11 | 8 | 8 | 16 |
-| regular | 48 | 25 | 16 | 81 |
-| full | 236 | 52 | 19 | 401 |
+| regular | 48 | 25 | 29 | 81 |
+| full | 240 | 52 | 57 | 398 |
 
-选测结果只能说明本模式下实际执行的场景。即使两个模式选中的 Case 数量相同，挂载方式、缓存配置和测试契约也可能不同。查看计划中的“未覆盖”条目或在执行后用 `./devtest report --execution <执行ID>` 查看缺口。加 `--require-all` 要求每个目标 Case 都有可用的自测场景，缺项时在资源操作前退出 2。空交集始终阻止执行。
+单挂载按单端清单选测，只有一个挂载时 `--run smoke` 没有交集，基础读写可用 `--suite smoke`。按 Run 选测时，Dev 比已有双挂载多出的用例来自单端、三端、重挂和本地缓存组合。选测结果只能说明本模式下实际执行的场景。即使两个模式选中的 Case 数量相同，挂载方式、缓存配置和测试契约也可能不同。查看计划中的“未覆盖”条目或在执行后用 `./devtest report --execution <执行ID>` 查看缺口。加 `--require-all` 要求每个目标 Case 都有可用的自测场景，缺项时在资源操作前退出 2。空交集始终阻止执行。
 
 - 选测时不要叠加 `--suite`、`--module`、`--case`、故障授权或磁盘夹具授权。开发分布式缓存联合验证仍使用上文的模块入口。
 - `--integration --run NAME` 按原 Run 编排执行。指定 `--run` 且省略模式时沿用该行为。发布验收使用 `--run release`，已有挂载或开发二进制选测不能替代发布必测。
@@ -400,7 +427,7 @@ python3 tools/check_dev_acceptance.py --client-binary "$client" --cache-binary "
 ```
 
 - 省略 `--case` 时执行模块默认样本。指定后只选这些 ID 对应的常规场景，包括默认样本之外的用例。一个 ID 可能有多种配置，例如 `cache.remote_read` 同时覆盖共享缓存和独立缓存。重复 ID 及与冒烟重叠的相同场景只执行一次。
-- 多个 `--module` 或 `--domain` 共同限定可选范围。所有指定 ID 都要属于这个范围，并匹配显式传入的 `--tag`。额外指定 `--smoke` 时，通用冒烟保持完整。旧版 `--config --suite` 入口和省略子命令的 `./devtest --mount` 快速自测仍只支持一个 `--case`。
+- 多个 `--module` 或 `--domain` 共同限定可选范围。所有指定 ID 都要属于这个范围，并匹配显式传入的 `--tag`。额外指定 `--smoke` 时，通用冒烟保持完整。旧版 `--config --suite` 入口仍只支持一个 `--case`。
 - 模块列表包含部分需要专项环境或授权的用例。只要有一个 ID 未知、超出范围或缺少常规执行配置，整个请求会在分发和执行前退出，返回码为 2。可用 `./bin/dingofs-test-runner suites find --case ID` 查询专项套件。选例不会自动授予进程故障、专用磁盘或文件系统管理权限。
 
 ## 快速自测
@@ -463,8 +490,10 @@ Runner 负责分发构建、预检目标、在已有开发 MDS 上创建临时�
 | standard | quick 加文件语义、元数据、三端收敛和本地读缓存 | 16 | 5 | 10 |
 | recovery | fsync 后重挂本次启动的两个客户端，再核对数据 | 1 | 1 | 2 |
 | full | 上述开发自测用例的并集 | 19 | 7 | 13 |
+| regression | 与已有双挂载共用的双端回归 | 52 | 1 | 2 |
+| extended | regression 与原 full 按 Case ID 去重，改名身份检查使用双端 | 57 | 5 | 9 |
 
-初始挂载不包括用例内部的重挂。每批一个新文件系统，各角色使用同一份客户端构建和同一个命名空间，独立进程、挂载、工作目录和端口。批内串行复用挂载，每例数据目录独立。同机多端和 10 秒最终一致性检查不能证明跨主机权限、网络故障恢复或关闭后的立即可见性。发布验收、完整分布式缓存回归和进程故障注入继续走[正式回归入口](full-regression.md)。
+初始挂载不包括用例内部的重挂。每批一个新文件系统，各角色使用同一份客户端构建和同一个命名空间，独立进程、挂载、工作目录和端口。批内串行复用挂载，每例数据目录独立。同机多端和最终一致性检查不能证明跨主机权限、网络故障恢复或关闭后的立即可见性。发布验收、完整分布式缓存回归和进程故障注入继续走[正式回归入口](full-regression.md)。
 
 ```bash
 # 离线查看选择范围。只在控制端读取文件，检查 ELF、计算摘要和解析配置。
@@ -475,7 +504,7 @@ Runner 负责分发构建、预检目标、在已有开发 MDS 上创建临时�
 ./devtest ./dingo-client --suite smoke
 ./devtest ./dingo-client --case data.fsync_visibility
 ./devtest ./dingo-client --suite standard --case xattr.cross_client_visibility
-# 选择同机 full 中的 consistency 用例，在 node41 执行，使用 16 的 MDS
+# 选择同机 extended 中的 consistency 用例，在 node41 执行，使用 16 的 MDS
 ./devtest ./dingo-client --target 40-dingofs --worker node41 --mds-target 16-tikv --module consistency --dry-run
 # 只有候选版本出现经审计的断言失败时，才用对照版本独立复测。
 ./devtest ./dingo-client --baseline /opt/known-good/dingo-client

@@ -190,7 +190,7 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 			return nil, err
 		}
 	}
-	type key struct{ file, suite, profile string }
+	type key struct{ file, suite, profile, ctoMode string }
 	byKey := map[key]int{}
 	var steps []sequenceStep
 	hit := map[string]bool{}
@@ -225,12 +225,12 @@ func selectBusiness(c testscope.Catalog, routes []testscope.Route, b businessFla
 		if !match && !(smoke && r.Smoke) {
 			continue
 		}
-		k := key{r.Config, r.Suite, r.Profile}
+		k := key{r.Config, r.Suite, r.Profile, r.CTOMode}
 		i, ok := byKey[k]
 		if !ok {
 			i = len(steps)
 			byKey[k] = i
-			steps = append(steps, sequenceStep{RunSequenceSelection: config.RunSequenceSelection{Config: r.Config, Suite: r.Suite, Environment: environment}, profile: r.Profile, reasons: map[string][]string{}})
+			steps = append(steps, sequenceStep{RunSequenceSelection: config.RunSequenceSelection{Config: r.Config, Suite: r.Suite, Environment: environment}, profile: r.Profile, ctoMode: r.CTOMode, reasons: map[string][]string{}})
 		}
 		if steps[i].reasons[r.Case] == nil {
 			steps[i].ids = append(steps[i].ids, r.Case)
@@ -350,7 +350,7 @@ func businessCommand(ctx context.Context, command string, b businessFlags, smoke
 		b.sampleGap = func(r testscope.Route) string {
 			var step sequenceStep
 			step.Config, step.Suite, step.Environment = r.Config, r.Suite, o.EnvironmentPath
-			step.profile, step.ids = r.Profile, []string{r.Case}
+			step.ctoMode, step.profile, step.ids = r.CTOMode, r.Profile, []string{r.Case}
 			_, err := runner.Plan(ctx, step.options(preview))
 			var gap config.ResourceGap
 			if errors.As(err, &gap) {

@@ -54,7 +54,7 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, opts re
 	if c == nil || c.Client == nil || c.Reader == nil || c.WriterRenameReplace == nil || c.Checks == nil {
 		return fmt.Errorf("writer, reader, writer metadata and checks are required")
 	}
-	window, err := visibilityWindow(c.ConsistencyWindow)
+	window, err := c.observationWindow("")
 	if err != nil {
 		return err
 	}
@@ -76,9 +76,13 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, opts re
 	}
 	baseline, read, elapsed, err := waitContent(ctx, c.Reader, c.paramString("target", "target"), versions[0], window, time.Now(), c.ConsistencyContract, "baseline", c.Observations)
 	if err != nil {
+		var mismatch *ConsistencyError
+		if c.rule == Atomicity && errors.As(err, &mismatch) {
+			return errors.Join(err, c.Checks.Bool("baseline-visible", true, false))
+		}
 		return err
 	}
-	if err = errors.Join(c.Checks.Duration("baseline-visible", window, elapsed), c.Checks.Content("baseline-content", versions[0], baseline)); err != nil {
+	if err = errors.Join(c.checkBoundary("baseline-visible", window, elapsed, read.Errno == 0 && bytes.Equal(baseline, versions[0])), c.Checks.Content("baseline-content", versions[0], baseline)); err != nil {
 		return err
 	}
 	if read.Errno != 0 {
@@ -89,9 +93,8 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, opts re
 	if phaseErr != nil {
 		return phaseErr
 	}
-	// The strict variant keeps the normal publication window for the baseline
-	// and final version, but never excuses a torn or missing concurrent read.
-	strict := opts.strictReads || c.ConsistencyContract != "final-consistency"
+	// All registered atomicity cases reject a single invalid concurrent read.
+	strict := opts.strictReads || c.rule == Atomicity || c.ConsistencyContract != "final-consistency"
 	readCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ready := make(chan struct{})
@@ -140,7 +143,7 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, opts re
 				out.bad = &TargetError{Op: "concurrent read", Errno: op.Errno}
 				return
 			}
-			if opts.strictReads && op.Bytes != int64(size) {
+			if (opts.strictReads || c.rule == Atomicity) && op.Bytes != int64(size) {
 				out.bad = fmt.Errorf("concurrent read returned %d bytes, expected %d", op.Bytes, size)
 				return
 			}
@@ -218,9 +221,13 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, opts re
 	}
 	final, op, elapsed, err := waitPublishedContent(ctx, c.Reader, c.paramString("target", "target"), versions[rounds], window, time.Now(), c.ConsistencyContract, "final", c.Observations, versions[:rounds]...)
 	if err != nil {
+		var mismatch *ConsistencyError
+		if c.rule == Atomicity && errors.As(err, &mismatch) {
+			return errors.Join(err, c.Checks.Bool("final-visible", true, false))
+		}
 		return err
 	}
-	if err = errors.Join(c.Checks.Duration("final-visible", window, elapsed), c.Checks.Length("final-length", int64(size), int64(len(final))), c.Checks.Content("final-content", versions[rounds], final)); err != nil {
+	if err = errors.Join(c.checkBoundary("final-visible", window, elapsed, op.Errno == 0 && bytes.Equal(final, versions[rounds])), c.Checks.Length("final-length", int64(size), int64(len(final))), c.Checks.Content("final-content", versions[rounds], final)); err != nil {
 		return err
 	}
 	if op.Errno != 0 {

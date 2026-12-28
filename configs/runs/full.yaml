@@ -42,10 +42,13 @@ selections:
     suites: [data-transitions]
   - config: ../suites/consistency/multi-reader.yaml
     suites: [multi-reader]
-  - config: ../suites/consistency/close-to-open.yaml
-    suites: [close-to-open]
-    # Full 保留四档基线，分层缓存由缓存回归补齐。
-    profiles: [dual.no-cache.stage-on, dual.local-read.stage-off, dual.shared-remote.fill-on-write, dual.local-writeback.default-suffix]
+  # 同一份用例在四组挂载配置下执行。严格首次打开对照保留在独立专项。
+  - config: ../suites/consistency/cto-matrix.yaml
+    suites: [cto-matrix]
+    cto_mode: auto
+  - config: ../suites/consistency/cache-expiry.yaml
+    suites: [cache-expiry]
+    route: same-host
   - config: ../suites/consistency/visibility.yaml
     suites: [cache-consistency]
   - config: ../suites/consistency/metadata.yaml
@@ -54,8 +57,6 @@ selections:
     suites: [metadata-single]
   - config: ../suites/consistency/namespace.yaml
     suites: [smoke]
-  - config: ../suites/consistency/visibility.yaml
-    suites: [cache-smoke]
   - config: ../suites/recovery/writeback.yaml
     suites: [integration]
   - config: ../suites/recovery/writeback.yaml

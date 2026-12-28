@@ -25,6 +25,7 @@ class OrdinaryScope(unittest.TestCase):
         self.assertEqual("special", phase_for(dict(self.batch, profile="constrained")))
         self.assertEqual("special", phase_for(dict(self.batch, route="same-host")))
         self.assertEqual("cto", phase_for(dict(self.batch, config="suites/consistency/close-to-open.yaml")))
+        self.assertEqual("special", phase_for(dict(self.batch, config="suites/consistency/cto-matrix.yaml")))
         self.task["isolation"]["group_access"] = "exclusive"
         self.assertEqual("barriers", phase_for(self.batch))
 

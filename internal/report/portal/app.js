@@ -1991,6 +1991,18 @@
     return div('semantic-proof',el('b','',title),facts.map(line => div('',line)),
       rows.length ? el('details','',el('summary','',columns.join(' · ')), table(columns,rows)) : null);
   }
+  function ctoExpiryControls(t) {
+    if (!t.CTOExpiryControls?.length) return null;
+    const modes = { 'same-file': '原文件重读', 'delayed-only': '独立文件延迟首读', setup: '参数检查' };
+    const versions = { current: '目标版本', previous: '上一版本', other: '其他内容' };
+    return el('details', '',
+      el('summary', '', '缓存过期对照 · ' + t.CTOExpiryControls.length),
+      note('仅用于诊断，严格 CTO 仍以首次打开为准。时间从每个文件写端关闭成功算起。'),
+      table(['阶段', '对照', '目标秒数', '发起秒数', '内容版本', '实读字节', 'SHA-256', '结果', '详情'],
+        t.CTOExpiryControls.map(v => [v.phase, modes[v.mode] || v.mode, v.window_s,
+          v.started_elapsed_ns ? (v.started_elapsed_ns / 1e9).toFixed(6) : '—',
+          versions[v.version] || '—', v.length, mono(v.sha256 || '—'), badge(v.status), v.detail || '—'])));
+  }
   function observations(t) {
     if (!t.Observations?.length) return null;
     return el(
@@ -2343,7 +2355,10 @@
           modeName(t.Mode),
           t.Profile,
           t.Contract,
-          g?.Window > 0 ? '观测窗口 ' + duration(g.Window) : '',
+          t.CTOPolicy ? t.CTOPolicy.mode + ' · ' + t.CTOPolicy.reason + (t.CTOPolicy.updates?.length ? ' · ' + t.CTOPolicy.updates.join(', ') + ' 等待 ' + t.CTOPolicy.window_s + 's' : ' · 立即校验') : '',
+          t.RenameWindowMillis > 0 && !t.CacheBoundaries?.length ? '改名后 ' + duration(t.RenameWindowMillis) : '',
+          t.CacheBoundaries?.map(b => b.role + ' ' + b.flag + '=' + b.ttl_s + 's → ' + b.window_s + 's (' + b.source + ')').join(' · '),
+          (t.PublicationMillis || g?.Window) > 0 && (t.RenameWindowMillis > 0 || t.Contract === 'final-consistency') ? (t.RenameWindowMillis > 0 ? '其他阶段 ' : '观测窗口 ') + duration(t.PublicationMillis || g.Window) : '',
           review?.Full ? t.Execution === 'started' ? '已执行 · ' + duration(t.Millis)
             : t.Execution === 'not-started' ? '未执行' : '执行状态待核实'
             : t.r ? duration(t.Millis) : '未执行',
@@ -2376,6 +2391,7 @@
       clientInstances(t),
       t.Mount ? el('details', '', el('summary', '', '重挂前后对照'), mountRows(t)) : null,
       useCache ? el('details', '', el('summary', '', '缓存与对象路径证据'), cacheTable(t)) : null,
+      ctoExpiryControls(t),
       observations(t),
       replay(t),
       t.Steps?.length
@@ -3101,6 +3117,7 @@
                 '没有采集到步骤证据',
               ),
               t.Mount ? mountRows(t) : null,
+              ctoExpiryControls(t),
               observations(t),
               div('inset', evidence(t)),
             );

@@ -68,8 +68,8 @@ func scenarioIsolation(g environment.GroupSpec, c cases.Case, parallelJoint bool
 			p.Client = "group-exclusive"
 		}
 	}
-	if g.ConsistencyContract != "" {
-		pre = append(pre, g.ConsistencyContract)
+	if len(c.Execution.ConsistencyContracts) > 0 {
+		pre = append(pre, c.Execution.ConsistencyContracts...)
 	}
 	if c.Execution.ProcessFault() {
 		fx = append(fx, "process-fault")

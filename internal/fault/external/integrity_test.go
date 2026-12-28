@@ -2,7 +2,9 @@ package external
 
 import (
 	"context"
+	"dingofs-test/internal/cases"
 	"dingofs-test/internal/executor"
+	"dingofs-test/internal/fault"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -93,6 +95,19 @@ func TestIntegrityLocalActors(t *testing.T) {
 	if err := w.writeProbe(t.Context(), 80<<20); err == nil {
 		t.Fatal("ordinary writer accepted oversized probe")
 	}
+	// Leave the target ledger stale as in a failed settlement, then
+	// reconcile both race variants without replaying any mutation.
+	for _, truncate := range []bool{true, false} {
+		ids, err := w.mutateRace(t.Context(), truncate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := &raceRecovery{Inodes: ids, Truncate: truncate}
+		w.record.RaceRecovery = r
+		if err := w.reconcileRace(t.Context()); err != nil || !r.Verified {
+			t.Fatalf("reconcile: %v", err)
+		}
+	}
 	for i := 0; i < 10; i++ {
 		if err := w.race(t.Context(), i%2 == 0); err != nil {
 			t.Fatal(i, err)
@@ -149,5 +164,38 @@ func TestRollingReleaseEvidence(t *testing.T) {
 		if j.rollingReleased() != (i == 5) {
 			t.Fatal(i)
 		}
+	}
+}
+
+func TestCorruptGETEvidenceAfterRecovery(t *testing.T) {
+	j := journal{Plan: Plan{Case: Case{Plan: cases.IntegrityS3Plan, Scene: "s3_get_corrupt_middle"}}, ProxyHits: 1,
+		Reads:  []readCheck{{"probe", "expected", "bad", 16 << 20, 16 << 20}},
+		Events: []event{{Phase: fault.Recover, Action: "result", Error: "failed"}}}
+	if j.needsGETDiagnostics() {
+		t.Fatal("unsafe diagnostic before recovery")
+	}
+	j.Events[0].Error = ""
+	if !j.needsGETDiagnostics() {
+		t.Fatal("missing diagnostics")
+	}
+	bad := errors.New("bad digest")
+	restarted := false
+	verify := func(_ context.Context, name, original string, size int) error {
+		if name != "probe" || original != "probe" || size != 16<<20 {
+			t.Fatal("wrong target")
+		}
+		r := j.Reads[0]
+		if restarted {
+			r.SHA256 = r.ExpectedSHA256
+		}
+		j.Reads = append(j.Reads, r)
+		if !restarted {
+			return bad
+		}
+		return nil
+	}
+	err := j.diagnoseGET(context.Background(), verify, func(context.Context) error { restarted = true; return nil })
+	if !errors.Is(err, bad) || len(j.Reads) != 3 || j.Reads[0].Name != "probe" || j.Reads[1].Name != "probe-after-recovery" || j.Reads[2].Name != "probe-after-restart" || j.needsGETDiagnostics() {
+		t.Fatal(err, j.Reads)
 	}
 }

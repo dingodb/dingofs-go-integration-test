@@ -2,7 +2,7 @@ version: 2
 id: meta.rename_overwrite_strict
 features: [rename]
 name: 并发 rename 覆盖期间的逐次读取完整性
-description: writer 反复 rename 覆盖目标，reader 每次打开都必须读到已开始发布的完整版本；最后一次发布后 10 秒边界验证完整最终版本。
+description: 写端反复原子替换目标，读端每次打开都应读到已开始发布的完整版本。最后一次覆盖返回后立即核验最终版本。
 category: metadata-consistency
 run_level: regression
 parameters: {target: target, staged: staged, rounds: "200", version_size: 1MiB}
@@ -22,7 +22,7 @@ steps:
     operation: 并发改名覆盖与读端采样
     after: baseline
     boundary: reader-open-overlaps-rename-loop
-    description: writer 反复发布完整版本，reader 并发采样；窗口内缺失、短读、混合、未知版本和提前出现的未来版本均失败。
+    description: writer 反复发布完整版本，reader 并发采样，采样中缺失、短读、混合、未知版本和提前出现的未来版本均失败。
     checks:
       - expect: 每次读取成功、返回长度正确且内容为基线或已发起改名的一份完整版本。
         id: concurrent-reads-recorded
@@ -31,7 +31,7 @@ steps:
   - id: final
     operation: 核验最终覆盖版本
     after: concurrent-overwrite
-    description: writer 完成后，reader 在一致性窗口内读到最后一个完整版本。
+    description: writer 完成后，reader 立即读到最后一个完整版本。
     checks:
       - expect: 读端在最后一次覆盖后的最终状态检查中读到最终版本。
         id: final-visible

@@ -2,7 +2,7 @@ version: 2
 id: meta.batch_namespace_visibility
 features: [readdir, rename]
 name: 批量创建改名删除后的目录集合一致性
-description: writer 按 file_count 和 file_size 创建不同内容的文件，改名前 rename_count 个并删除剩余文件；reader 验证精确目录集合、旧路径消失、剩余文件属性与完整内容一致。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 写端创建 file_count 个文件，将前 rename_count 个改名并删除其余文件。读端在批量变更完成后等待自身 vfs_meta_dentry_cache_ttl_s + 1 秒，再检查所有旧路径消失、新目录清单精确匹配、文件属性及内容正确。基线和清理沿用本用例的普通观察窗口。
 category: metadata-consistency
 run_level: regression
 parameters: {file_count: "32", file_size: 4KiB, rename_count: "16"}
@@ -50,9 +50,9 @@ steps:
   - id: verify-mutate
     actor: client2
     operation: 核验改名后的目录和数据
-    description: 确认所有旧路径消失、新名集合准确，并读取各新文件比对属性和内容。
+    description: 批量变更完成后，读端静默等待 vfs_meta_dentry_cache_ttl_s + 1 秒，确认所有旧路径消失、新名集合准确，并读取各新文件比对属性和内容。
     checks:
-      - expect: 一致性窗口结束时，目录只包含已改名保留的文件，各路径的属性和内容符合预期。
+      - expect: 读端 Dentry TTL 加 1 秒的边界到达时，目录只包含已改名保留的文件，各路径的属性和内容符合预期。
         id: mutate/converged
       - expect: 读端目录清单与本阶段预期保留的文件名集合完全一致。
         id: mutate/directory

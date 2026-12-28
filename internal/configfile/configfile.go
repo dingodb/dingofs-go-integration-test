@@ -35,7 +35,7 @@ var keyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0
 var forbidden = map[string]bool{"conf": true, "config": true, "flagfile": true, "fromenv": true, "tryfromenv": true, "undefok": true}
 var publicKeys = func() map[string]bool {
 	m := make(map[string]bool)
-	for _, k := range strings.Fields("cache_store enable_cache enable_stage cache_group fill_group_cache vfs_data_writeback vfs_data_writeback_suffix vfs_dummy_server_port cache_dir log_dir log_level log_v daemonize fuse_attr_cache_timeout_s fuse_enable_readdir_cache fuse_entry_cache_timeout_s vfs_meta_dentry_cache_ttl_s vfs_meta_inode_attr_ttl_s group_name listen_ip listen_port id") {
+	for _, k := range strings.Fields("cache_store enable_cache enable_stage cache_group fill_group_cache vfs_data_writeback vfs_data_writeback_suffix vfs_dummy_server_port cache_dir log_dir log_level log_v daemonize fuse_attr_cache_timeout_s fuse_enable_readdir_cache fuse_entry_cache_timeout_s vfs_meta_dentry_cache_ttl_s vfs_meta_inode_attr_ttl_s vfs_meta_chunk_fresh_time_s group_name listen_ip listen_port id") {
 		m[k] = true
 	}
 	return m
@@ -160,7 +160,7 @@ var decimal = regexp.MustCompile(`^[0-9]{1,12}([.][0-9]{1,12})?$`)
 
 func PublicTuning(key, value string) bool {
 	switch key {
-	case "fuse_enable_keep_cache":
+	case "fuse_enable_keep_cache", "fuse_enable_direct_io", "vfs_meta_warmup_small_file_enable":
 		return value == "true" || value == "false"
 	case "cache_size_mb", "cache_expire_s", "free_space_ratio", "log_v", "shards", "upload_stage_max_inflights", "io_bandwidth_write_mb":
 		return decimal.MatchString(value)

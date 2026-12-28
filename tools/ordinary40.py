@@ -49,6 +49,9 @@ def plan(name, rotate=False):
 
 def phase_for(b):
     path, suite = fast.suite_key(b)
+    if path == "suites/consistency/cto-matrix.yaml":
+        # Preserve the strict CTO matrix as a single serial regression batch.
+        return "special"
     if path == "suites/consistency/close-to-open.yaml":
         return "cto"
     if b.get("profile") or b["route"] != "main":
@@ -324,7 +327,7 @@ def new_snapshot():
     write(root / ENV, config)
     os.chdir(root)
     full = plan("full")
-    require(full["matrix_sha256"] == "ed83501ef36689781e59133e2d1430852a965dc564e0394f9ee51beb8f5bd020",
+    require(full["matrix_sha256"] == "2bb06a03f28126280d85fb3a4fe6ea672457a831c70a45595b2939a3bdb64ef8",
             "Full matrix has changed; review resource and coverage assumptions before reusing this layout")
     baseline = root / "round-1"
     baseline.mkdir()
@@ -337,7 +340,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path, nargs="?")
     parser.add_argument("round_name", nargs="?")
-    parser.add_argument("--optimized", action="store_true", help="freeze the local 40 inventory and plan 370 ordinary tasks")
+    parser.add_argument("--optimized", action="store_true", help="freeze the local 40 inventory and plan 361 ordinary tasks")
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--balanced", action="store_true", help="overlap independent groups, verify against round-1")
     parser.add_argument("--rotate-clients", action="store_true", help="prefer node41 and node42 for ordinary client groups")

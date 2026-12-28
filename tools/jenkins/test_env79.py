@@ -22,6 +22,11 @@ class CampaignTest(unittest.TestCase):
         self.health = True
         self.probes = 0
         self.members = [dict(id=str(i), endpoint=str(i), weight=100, state=1) for i in range(3)]
+        job.INITIAL = job.E / "initial"
+        job.INITIAL.mkdir()
+        (job.INITIAL / "run").mkdir()
+        (job.INITIAL / "run/fault.json").write_text(json.dumps(dict(
+            Status="passed", Plan=dict(ID="env79-baseline"), Inspection=dict(Cache=dict(members=self.members)))))
         self.journal = dict(Plan=dict(ID="case", Workflow={"Source": "test"}, Steps=[dict(checks=["read"])],
                                      Environment="env_79_dingofs", ContractDigest="sha"),
                             OwnerRunID="id", Status="failed", WorkflowReleased=True,
@@ -61,14 +66,58 @@ class CampaignTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             choose("A,B", "smoke")
 
+    def test_full_stop_last(self):
+        keys = ["a", job.FULL_STOP, "b"]
+        for target in ("", ",".join(keys)):
+            self.assertEqual(job.select_cases(keys, {}, "all", target), ["a", "b", job.FULL_STOP])
+
+    def test_dispatch_first_failure(self):
+        for stop, count in (("true", 1), ("false", 2)):
+            job.results = {"a": dict(result="FAIL"), "b": dict(result="PASS")}
+            with patch.dict(os.environ, STOP_ON_FAILURE=stop), patch.object(job, "execute", side_effect=[False, True]) as run:
+                with self.assertRaises(SystemExit):
+                    job.dispatch(["a", "b"], job.E, job.now()+job.dt.timedelta(hours=1))
+                self.assertEqual(run.call_count, count)
+
+    def test_stopped_batch_marks_remainder(self):
+        job.results["case"].update(result="PLANNED")
+        job.save()
+        job.finish_interrupted()
+        self.assertEqual(self.saved()["result"], "SKIPPED")
+
+    def test_probe_requires_recovery_and_restart(self):
+        reads = [dict(Name=name, Size=n<<20, ExpectedSize=n<<20, SHA256="a"*64, ExpectedSHA256="a"*64)
+                 for name,n in [("baseline",4),("probe",16),("probe-after-recovery",16),("probe-after-restart",16)]]
+        reads[1]["SHA256"]="b"*64
+        data=dict(Status="failed", FinishedAt="now", Plan=dict(ID="TC-FAULT-INTEGRITY-005"), Reads=reads,
+                  ProxyHits=1, Error="fault workload: probe: got 16777216 bytes",
+                  Events=[dict(Phase=p, Action="result", Error="") for p in ("recover","cleanup")])
+        self.assertTrue(job.verified_read_recovery(data))
+        for key,val in (("ProxyHits",0),("Reads",reads[:-1]),("HoldReason","unknown")):
+            self.assertFalse(job.verified_read_recovery(dict(data, **{key: val})))
+        reads[3]["SHA256"]="b"*64
+        self.assertFalse(job.verified_read_recovery(data))
+
+    def test_two_readers_must_agree(self):
+        self.journal.update(HoldReason="data integrity requires review", ReadRecoveryVerified=True,
+                            FinishedAt="now", Actions=[dict(Status="recovered")],
+                            Recovery=[dict(Operation="verify_recovered_read", Role=r,
+                                           Evidence=dict(inode="1", bytes=100, sha256="a"*64, expected="a"*64))
+                                      for r in ("fs1","fs2")])
+        self.assertTrue(job.verified_read_recovery(self.journal))
+        self.journal["Recovery"][1]["Evidence"]["inode"]="2"
+        self.assertFalse(job.verified_read_recovery(self.journal))
+
     def test_dirty_stop_preserves_failure(self):
         self.dirty = True
-        self.journal["WorkflowReleased"] = False
+        self.journal["WorkflowReleased"] = True
         with self.assertRaises(SystemExit):
             job.execute("case")
         self.assertEqual(self.saved()["result"], "FAIL")
         self.assertEqual(self.saved()["health"], "DIRTY")
         self.assertTrue(self.saved()["timeout"])
+        self.assertFalse(self.saved()["released"])
+        self.assertEqual(self.saved()["recovery"],"UNCONFIRMED")
         self.assertEqual(self.probes, 0)
 
     def test_recovered_timeout_stays_failed(self):

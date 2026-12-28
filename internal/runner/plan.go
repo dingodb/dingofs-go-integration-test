@@ -88,6 +88,7 @@ func usesDiskFixture(cfg environment.Config) bool {
 }
 
 type PlanReport struct {
+	CTOMode            string                       `json:"cto_mode,omitempty"`
 	MountPair          *report.MountPair            `json:"mount_pair,omitempty"`
 	DevelopmentTargets []DevelopmentTarget          `json:"development_targets,omitempty"`
 	ResourcePreview    *ResourcePreview             `json:"resource_preview,omitempty"`
@@ -306,6 +307,9 @@ func (engine Engine) Plan(ctx context.Context, options Options) (result PlanRepo
 	result.Seed = cfg.Seed
 	result.GroupSources = cfg.GroupSources
 	result.EffectiveTimeout = effectiveTimeout(o.Timeout, cfg.Timeout)
+	if options.CTOMode == ctoAuto {
+		result.CTOMode = options.CTOMode
+	}
 	result.SelectionDigest = cfg.SelectionDigest
 	result.Sources = append([]report.ProfileSource{cfg.SuiteSource, cfg.EnvironmentSource}, cfg.ProfileSources...)
 	if err != nil {

@@ -183,6 +183,9 @@ func verifyGeneration(ctx context.Context, c *CaseContext, client Client, name s
 		started = published[0]
 	}
 	if c.ConsistencyContract == "final-consistency" {
+		if c.rule == FileHandle {
+			window = 0
+		}
 		if err := waitFinalBoundary(ctx, started, window); err != nil {
 			return err
 		}

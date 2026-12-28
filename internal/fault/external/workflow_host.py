@@ -617,7 +617,7 @@ def guarded_dispatch(op, args, verify):
         return snapshot()
     fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        if op in ("drain", "cleanup"):
+        if op in ("drain", "cleanup", "verify_recovered_read"):
             require((root / "draining").is_file(), "missing drain fence")
             def idle():
                 try:
@@ -626,6 +626,13 @@ def guarded_dispatch(op, args, verify):
                 except BlockingIOError:
                     return False
             wait(idle, args.get("timeout", 90))
+            if op == "verify_recovered_read":
+                require(req["restoring"] and not list(root.glob("uncertain-*"))
+                        and not list(root.glob("worker-*.json")), "unsafe read recovery")
+                check_mount()
+                result = recovered_read(args)
+                check_mount()
+                return result
             if op == "drain":
                 if not args.get("explicit"):
                     require(not list(root.glob("uncertain-*")) and not list(root.glob("worker-*.json")),
@@ -763,7 +770,7 @@ def dispatch(op, a, v):
                     and all(str(i) in states and states[str(i)] != "UP"
                             for i in a.get("down_indexes", [])))
         wait(disk_ok, a.get("timeout", 120))
-        if req["id"] == "TC-FAULT-CLIENT-CACHE-002":
+        if not a.get("down_indexes") and req["id"] in ("TC-FAULT-CLIENT-CACHE-002", "TC-FAULT-CLIENT-CACHE-003"):
             # Stage returns before the background PUT. Do not destroy the only
             # copy of pending data when staging disks are replaced on remount.
             def drained():
@@ -819,6 +826,8 @@ def entry(raw):
             require(not mounted() and not disk.parent.exists(), "untracked resources")
             print(json.dumps(dict(ok=True, absent=True)))
             return
+        if req["op"] == "verify_recovered_read":
+            require(root.exists(), "missing run directory")
         if not root.exists():
             root.mkdir(mode=0o700)
             (root / "owner").write_text(token)

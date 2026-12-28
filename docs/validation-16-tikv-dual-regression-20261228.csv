@@ -1,0 +1,53 @@
+﻿序号,用例 ID,用例名称,定义与契约相同,跨机已有挂载回归,开发自测回归,跨机已有挂载复测,开发自测复测,跨机已有挂载 quick,开发自测 quick,同机已有挂载 quick,同机已有挂载回归选测
+1,data.overwrite_visibility,跨客户端覆盖写可见性,是,PASS,PASS,—,—,PASS,PASS,PASS,—
+2,data.append_visibility,跨客户端追加写入可见性,是,PASS,PASS,—,—,—,—,—,—
+3,data.truncate_visibility,跨客户端截断缩小可见性,是,PASS,PASS,—,—,PASS,PASS,PASS,—
+4,data.unlink_recreate_visibility,删除后同路径重建可见性,是,PASS,PASS,—,—,PASS,PASS,PASS,—
+5,meta.rename_visibility,跨客户端改名与元数据可见性,是,PASS,PASS,—,—,PASS,PASS,PASS,—
+6,data.sparse_seek_write,稀疏文件 seek 写与空洞一致性,是,PASS,PASS,—,—,—,—,—,—
+7,data.disjoint_pwrite,双客户端不重叠定位写,是,PASS,PASS,—,—,—,—,—,—
+8,data.unlink_open_fd,unlink 后打开 FD 保持可读,是,PASS,PASS,—,—,—,—,—,—
+9,meta.readdir_mutation,目录改名、删除和创建后的跨端分页遍历与最终收敛,是,PASS,PASS,—,—,—,—,—,—
+10,meta.readdir_pagination_large_dir,大目录 readdir 分页正确性,是,PASS,PASS,—,—,—,—,—,—
+11,meta.single_dir_create_visibility,单目录创建过程跨客户端可见性,是,PASS,PASS,—,—,—,—,—,—
+12,data.close_to_open_visibility,fsync 并关闭文件后的跨客户端可见性,是,PASS,PASS,—,—,PASS,PASS,PASS,—
+13,data.fsync_visibility,fsync 后跨客户端可见性,是,PASS,PASS,—,—,PASS,PASS,PASS,—
+14,data.truncate_append_visibility,截断重写后追加的跨客户端可见性,是,PASS,PASS,—,—,—,—,—,—
+15,data.truncate_append_continuous_visibility,活跃读端下截断重写的跨客户端可见性,是,PASS,PASS,—,—,—,—,—,—
+16,data.truncate_extend_zero_fill,跨客户端扩展零填充,是,PASS,PASS,—,—,—,—,—,—
+17,io.block_size_integrity_matrix,块大小完整性矩阵,是,PASS,PASS,—,—,—,—,—,—
+18,io.random_sequential_pattern_matrix,跨客户端校验四种写入模式的文件长度和内容,是,PASS,PASS,—,—,—,—,—,—
+19,meta.batch_namespace_visibility,批量创建改名删除后的目录集合一致性,是,FAIL,FAIL,PASS,FAIL,—,—,—,FAIL
+20,meta.deep_path_functionality,深目录路径、改名与重建可见性,是,PASS,PASS,—,—,—,—,—,—
+21,meta.directory_tree_rename_visibility,跨客户端目录树改名与子路径可见性,是,FAIL,FAIL,FAIL,FAIL,—,—,—,FAIL
+22,meta.negative_dentry_create_publish,负目录项预热后的跨客户端直接创建,是,PASS,PASS,—,—,—,—,—,—
+23,meta.negative_dentry_rename_publish,负目录项预热后的跨客户端改名发布,是,PASS,PASS,—,—,—,—,—,—
+24,meta.rename_overwrite_atomicity,并发 rename 覆盖最终一致性,是,PASS,PASS,—,—,—,—,—,—
+25,meta.rename_recreate_old_visibility,改名后旧路径重建的双路径可见性,是,FAIL,FAIL,FAIL,FAIL,—,—,—,FAIL
+26,metadata.ctime_cross_client,跨客户端权限变更后的 ctime,是,PASS,PASS,—,—,—,—,—,—
+27,metadata.mtime_cross_client,跨客户端覆盖写后的 mtime,是,PASS,PASS,—,—,—,—,—,—
+28,metadata.directory_attr_roundtrip,跨客户端目录权限与 inode,是,PASS,PASS,—,—,—,—,—,—
+29,metadata.rename_overwrite_identity,rename 覆盖 inode 身份,是,PASS,PASS,—,—,—,—,—,—
+30,metadata.unlink_recreate_identity,unlink 重建 inode 身份,是,PASS,PASS,—,—,—,—,—,—
+31,xattr.cross_client_visibility,扩展属性跨客户端可见性,是,PASS,PASS,—,—,—,—,—,—
+32,xattr.rename_preservation,rename 保留 xattr,是,PASS,PASS,—,—,—,—,—,—
+33,xattr.cross_directory_move_preservation,跨目录移动保留 xattr,是,PASS,PASS,—,—,—,—,—,—
+34,xattr.truncate_preservation,truncate 保留 xattr,是,PASS,PASS,—,—,—,—,—,—
+35,xattr.hardlink_inode_sharing,hardlink 共享 inode xattr,是,PASS,PASS,—,—,—,—,—,—
+36,data.close_to_open_append_visibility,追加数据后重新打开的跨客户端可见性,是,PASS,PASS,—,—,—,—,—,—
+37,data.close_to_open_chunk_visibility,跨块定位覆盖后重新打开的跨客户端可见性,是,PASS,PASS,—,—,—,—,—,—
+38,data.close_to_open_extend_visibility,扩展文件后重新打开的跨客户端可见性,是,PASS,PASS,—,—,—,—,—,—
+39,data.close_to_open_overwrite_visibility,预热后 close 与 fsync+close 覆盖写一致性,是,PASS,PASS,—,—,—,—,—,—
+40,data.close_to_open_shrink_visibility,缩小文件后重新打开的跨客户端可见性,是,PASS,PASS,—,—,—,—,—,—
+41,data.serial_strict_matrix,跨客户端串行操作最终可见性矩阵,是,PASS,PASS,—,—,—,—,—,—
+42,data.size_transition_matrix,文件长度转换最终可见性矩阵,是,PASS,PASS,—,—,—,—,—,—
+43,data.writeback_rename_publish,写回缓存改名最终发布,是,PASS,PASS,—,—,—,—,—,—
+44,data.hardlink_inode_coherence,硬链接 inode 一致性,是,PASS,PASS,—,—,—,—,—,—
+45,data.hardlink_open_fd_lifecycle,hardlink 与打开句柄生命周期,是,PASS,PASS,—,—,—,—,—,—
+46,data.rename_open_fd_persistence,改名前打开的句柄仍指向原文件,是,PASS,PASS,—,—,—,—,—,—
+47,data.symlink_semantics,符号链接基础语义,是,PASS,PASS,—,—,—,—,—,—
+48,data.truncate_open_fd_visibility,truncate 对打开句柄可见,是,PASS,PASS,—,—,—,—,—,—
+49,data.write_during_read_consistency,覆盖写后重新打开可见性,是,FAIL,FAIL,FAIL,FAIL,—,—,—,FAIL
+50,meta.remote_metadata_matrix,远端缓存元数据矩阵,是,PASS,PASS,—,—,—,—,—,—
+51,metadata.cross_client_manifest_10k,跨客户端万文件清单一致性,是,PASS,PASS,—,—,—,—,—,—
+52,metadata.readdir_stat_manifest_consistency,readdir stat manifest 一致性,是,PASS,PASS,—,—,—,—,—,—

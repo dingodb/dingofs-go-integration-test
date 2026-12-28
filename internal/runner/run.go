@@ -58,6 +58,8 @@ type Options struct {
 	ClientProfiles                                                 map[string]string
 	FailedFrom                                                     string
 	OnStep                                                         func(steptrace.Record)
+	CTOMode                                                        string
+	CTOExpiryControl                                               bool
 	FsyncExecution                                                 string // data.fsync_visibility only; empty selects operations.
 	RunFile                                                        string
 	MatrixRun                                                      *config.MatrixRun `json:"-"`
@@ -107,6 +109,15 @@ func defaults(o Options) (Options, error) {
 	}
 	if o.StrictCoverage && (o.Mount != "" || o.GroupName != "" || o.FailedFrom != "" || o.CaseName != "" || o.hasSuiteFilters()) {
 		return o, fmt.Errorf("--strict-coverage requires a complete suite or run file")
+	}
+	if o.CTOMode == "" {
+		o.CTOMode = ctoStrict
+	}
+	if o.CTOMode != ctoStrict && o.CTOMode != ctoAuto {
+		return o, fmt.Errorf("--cto-mode must be auto or strict_cto")
+	}
+	if o.CTOMode == ctoAuto && o.CTOExpiryControl {
+		return o, fmt.Errorf("--cto-expiry-control requires --cto-mode strict_cto")
 	}
 	if err := cases.ValidateFsyncExecution(o.FsyncExecution); err != nil {
 		return o, err
@@ -829,6 +840,10 @@ func addCaseMetadata(result *report.CaseResult, testCase cases.Case) {
 	d := testCase.Definition
 	snapshot := &report.DefinitionSnapshot{Description: d.Description, CacheLayers: append([]string(nil), d.CacheLayers...), Parameters: make(map[string]string)}
 	clients := testCase.Execution.Clients
+	if clients.Mode == cases.SameMountCTO {
+		result.CaseName = "同客户端 · " + strings.ReplaceAll(result.CaseName, "跨客户端", "")
+		snapshot.Description = "client1 和 client2 为同一挂载上的写、读进程。" + snapshot.Description
+	}
 	snapshot.Execution = &report.ExecutionSnapshot{
 		AttachedMetricsRole: testCase.Execution.AttachedMetricsRole,
 		Clients: report.ClientRequirementsSnapshot{

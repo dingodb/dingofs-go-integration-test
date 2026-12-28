@@ -1,6 +1,7 @@
 package cases
 
 import (
+	"bytes"
 	"context"
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
@@ -27,7 +28,7 @@ func closeToOpenOverwriteVisibilityPhases(ctx context.Context, c *CaseContext, b
 	if c.ConsistencyContract != "close-to-open" && c.ConsistencyContract != "final-consistency" {
 		return fmt.Errorf("close-to-open overwrite requires the close-to-open contract")
 	}
-	window, err := visibilityWindow(c.ConsistencyWindow)
+	window, err := c.observationWindow("")
 	if err != nil {
 		return err
 	}
@@ -78,29 +79,38 @@ func closeToOpenOverwriteVisibilityPhases(ctx context.Context, c *CaseContext, b
 		if e = c.Checks.Length("write-complete/"+phase, int64(len(data)), written.Bytes); e != nil {
 			return e
 		}
-		source, result, e := c.WriterMetadata.Stat(ctx, c.paramString("filename", "payload"))
-		if e = operation("writer stat "+phase, result, e); e != nil {
+		var source executor.FileMetadata
+		var matches func(executor.FileMetadata) bool
+		if !c.SameMountCTO {
+			source, e = c.ctoWriterStat(ctx, "writer-size/"+phase, int64(len(data)))
+			if e != nil {
+				return e
+			}
+			matches = func(meta executor.FileMetadata) bool { return meta.ModTimeUnixNano == source.ModTimeUnixNano }
+		}
+		if e = c.waitForUpdate(ctx, phase, published); e != nil {
 			return e
 		}
-		if e = c.Checks.Length("writer-size/"+phase, int64(len(data)), source.Size); e != nil {
-			return e
-		}
-		if source.ModTimeUnixNano <= 0 {
-			return fmt.Errorf("writer mtime unavailable for %s", phase)
-		}
-		round, elapsed, e := waitFileObservation(ctx, c.Reader, c.ReaderMetadata, c.paramString("filename", "payload"), data, checkVisibleWriteContent, func(meta executor.FileMetadata) bool {
-			return meta.ModTimeUnixNano == source.ModTimeUnixNano
-		}, window, published, c.ConsistencyContract, phase, c.Observations, previous)
+		round, elapsed, e := waitFileObservation(ctx, c.Reader, c.ReaderMetadata, c.paramString("filename", "payload"), data, checkVisibleWriteContent, matches, window, published, c.ConsistencyContract, phase, c.Observations, previous)
 		if e != nil {
 			return e
 		}
+		if c.SameMountCTO {
+			source, e = c.ctoWriterStat(ctx, "writer-size/"+phase, int64(len(data)))
+			if e != nil {
+				return e
+			}
+		}
 		if e = errors.Join(
-			c.Checks.Duration("reader-converged/"+phase, window, elapsed),
+			c.checkBoundary("reader-converged/"+phase, window, elapsed, fileObservationPresent(round) && bytes.Equal(round.data, data) && round.meta.Size == int64(len(data)) && round.meta.ModTimeUnixNano == source.ModTimeUnixNano),
 			c.Checks.Length("reader-length/"+phase, int64(len(data)), int64(len(round.data))),
 			c.Checks.Content("reader-content/"+phase, data, round.data),
 			c.Checks.Length("reader-size/"+phase, int64(len(data)), round.meta.Size),
 			c.Checks.Bool("reader-mtime/"+phase, true, fileObservationPresent(round) && round.meta.ModTimeUnixNano == source.ModTimeUnixNano),
 		); e != nil {
+			if generation > 1 && c.CTOExpiryControls != nil {
+				c.checkCTOExpiry(ctx, phase, published, source.ModTimeUnixNano, previous, data, nil)
+			}
 			return fmt.Errorf("first reader open after %s publication: %w", phase, e)
 		}
 		previous = data

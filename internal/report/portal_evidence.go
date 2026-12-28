@@ -62,6 +62,13 @@ type portalPath struct {
 }
 
 func (t *portalTask) addEvidence(c CaseResult) {
+	t.PublicationMillis = c.PublicationWindow.Milliseconds()
+	t.CTOPolicy = c.CTOPolicy
+	t.CTOExpiryControls = c.CTOExpiryControls
+	t.CacheBoundaries = c.CacheBoundaries
+	if c.RenameBoundary != nil {
+		t.RenameWindowMillis = int64(c.RenameBoundary.WindowS) * 1000
+	}
 	if c.DefinitionSnapshot != nil {
 		t.Description = c.DefinitionSnapshot.Description
 	}

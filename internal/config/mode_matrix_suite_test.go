@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-	"time"
 )
 
 func TestFortyActiveLegacyProfilesHaveExplicitNamesAndSameSettings(t *testing.T) {
@@ -141,7 +140,7 @@ func TestFortyDualClientModeMatrix(t *testing.T) {
 				t.Fatalf("wrong group: %+v", cfg)
 			}
 			group := cfg.Groups[0]
-			if group.ID != tc.name || group.ClientBinary != "/home/dingofs/.dingo/components/dingo-client/main/dingo-client" || group.ConsistencyContract != "final-consistency" || group.ConsistencyWindow != 10*time.Second || !reflect.DeepEqual(group.Cases, tc.want) || !reflect.DeepEqual(cfg.Required[group.ID], tc.want) {
+			if group.ID != tc.name || group.ClientBinary != "/home/dingofs/.dingo/components/dingo-client/main/dingo-client" || group.ConsistencyContract != "" || group.ConsistencyWindow != 0 || !reflect.DeepEqual(group.Cases, tc.want) || !reflect.DeepEqual(cfg.Required[group.ID], tc.want) {
 				t.Fatalf("wrong group: %+v", group)
 			}
 			roles := map[string]struct {
@@ -200,7 +199,7 @@ func TestFortyLifecycleModeMatrix(t *testing.T) {
 				t.Fatalf("wrong group: %+v", cfg)
 			}
 			group := cfg.Groups[0]
-			if group.ID != tc.name || group.ClientBinary != "/home/dingofs/.dingo/components/dingo-client/main/dingo-client" || group.ConsistencyContract != "final-consistency" || group.ConsistencyWindow != 10*time.Second || !slices.Contains(group.Cases, tc.id) || !reflect.DeepEqual(cfg.Required[group.ID], group.Cases) {
+			if group.ID != tc.name || group.ClientBinary != "/home/dingofs/.dingo/components/dingo-client/main/dingo-client" || group.ConsistencyContract != "" || group.ConsistencyWindow != 0 || !slices.Contains(group.Cases, tc.id) || !reflect.DeepEqual(cfg.Required[group.ID], group.Cases) {
 				t.Fatalf("wrong lifecycle group: %+v", group)
 			}
 			roles := map[string]struct {

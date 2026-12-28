@@ -387,7 +387,7 @@ func phasesRemoteMetadataMatrix(ctx context.Context, c *CaseContext, begin workf
 	if e = c.Checks.Bool("rename-published", true, true); e != nil {
 		return e
 	}
-	if e = finalConsistencyBarrier(ctx, c, "renamed"); e != nil {
+	if e = finalConsistencyBarrierAt(ctx, c, "renamed", renamedAt); e != nil {
 		return e
 	}
 	_, probe, x := readerMeta.Stat(ctx, name)
@@ -414,27 +414,7 @@ func phasesRemoteMetadataMatrix(ctx context.Context, c *CaseContext, begin workf
 		*c.Observations = append(*c.Observations, opened)
 	}
 	if c.Observations != nil {
-		deadline, cancel := context.WithDeadline(ctx, firstProbeAt.Add(10*time.Second))
-		probedAt := firstProbeAt
-		for attempt := 1; ; attempt++ {
-			*c.Observations = append(*c.Observations, report.VisibilityObservation{Phase: "old-path-stat", Attempt: attempt, PhaseStartedUnixNano: renamedAt.UnixNano(), Elapsed: probedAt.Sub(renamedAt), Errno: probe.Errno})
-			if probe.Errno != 0 || deadline.Err() != nil {
-				break
-			}
-			select {
-			case <-deadline.Done():
-			case <-time.After(100 * time.Millisecond):
-			}
-			if deadline.Err() != nil {
-				break
-			}
-			_, probe, x = readerMeta.Stat(deadline, name)
-			probedAt = time.Now()
-			if x != nil {
-				break
-			}
-		}
-		cancel()
+		*c.Observations = append(*c.Observations, report.VisibilityObservation{Phase: "old-path-stat", Attempt: 1, PhaseStartedUnixNano: renamedAt.UnixNano(), Elapsed: firstProbeAt.Sub(renamedAt), Errno: firstErrno})
 	}
 	observation.Capture(ctx, "after-rename", "")
 	if e = c.Checks.Errno("old-path-enoent", int(syscall.ENOENT), firstErrno); e != nil {

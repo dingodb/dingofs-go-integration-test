@@ -121,7 +121,7 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 	var eventFiles map[string][]executor.Event
 	if testCase.Execution.Clients.Mode == cases.WriterReaders {
 		result, eventFiles, cleanupErr = runMultiCase(ctx, helper, g, byRole, output, runID, instanceID, timeout, testCase, seed, session)
-	} else if testCase.Execution.Clients.Mode == cases.WriterReader {
+	} else if testCase.Execution.Clients.Mode == cases.WriterReader || testCase.Execution.Clients.Mode == cases.SameMountCTO {
 		writer, reader := byRole["client1"], byRole["client2"]
 		var writerClient, readerClient environment.ClientSpec
 		for _, client := range g.Clients {
@@ -130,6 +130,9 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 			} else if client.Role == "client2" {
 				readerClient = client
 			}
+		}
+		if testCase.Execution.Clients.Mode == cases.SameMountCTO {
+			reader, readerClient = writer, writerClient
 		}
 		if readerClient.SubdirSourceRole != "" {
 			result, eventFiles, cleanupErr = runSubdirCase(ctx, helper, g, session, writerClient, readerClient, writer, output, runID, instanceID, timeout, testCase, seed)
@@ -140,9 +143,17 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 			writerSpec.ExpectedIdentity = &writer.Identity
 			readerSpec.ExpectedIdentity = &reader.Identity
 			if usesRemountRunner(task) {
-				result, eventFiles, cleanupErr = runRemountCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, g.ConsistencyWindow, g.ConsistencyContract, session, g.Profiles[writerClient.Profile].Writeback, g.Lifecycle.WithDefaults().CleanupTimeout)
+				result, eventFiles, cleanupErr = runRemountCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, testCase.PublicationWindow(), testCase.Execution.Contract(), session, g.Profiles[writerClient.Profile].Writeback, g.Lifecycle.WithDefaults().CleanupTimeout)
 			} else {
-				result, eventFiles, cleanupErr = runDualCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, g.ConsistencyWindow, g.ConsistencyContract, g.Lifecycle.WithDefaults().CleanupTimeout, options.FsyncExecution)
+				policy, err := resolveReaderPolicy(ctx, options, testCase, g, readerClient, reader)
+				if err != nil {
+					outcome.Result = blocked(err.Error())
+					return outcome
+				}
+				result, eventFiles, cleanupErr = runDualCase(ctx, helper, remoteEndpoint(g, writerClient), remoteEndpoint(g, readerClient), writerSpec, readerSpec, testCase, seed, testCase.PublicationWindow(), testCase.Execution.Contract(), policy, g.Lifecycle.WithDefaults().CleanupTimeout, options.FsyncExecution)
+				if policy.diagnosticErr != nil && result.Status == report.Fail {
+					result.CTOExpiryControls = []report.CTOExpiryControl{{Mode: "setup", Status: report.Error, Detail: policy.diagnosticErr.Error()}}
+				}
 			}
 		}
 	} else if testCase.Execution.Clients.Mode == cases.SingleClient {
@@ -173,7 +184,13 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 		result = blocked("client-free cases require the cache-resource runner")
 	}
 	result.GroupID = g.ID
-	result.ConsistencyContract = g.ConsistencyContract
+	if len(testCase.Execution.ConsistencyContracts) == 1 {
+		result.ConsistencyContract = testCase.Execution.Contract()
+		result.PublicationWindow = testCase.PublicationWindow()
+		if result.CTOPolicy != nil && result.CTOPolicy.WindowS > 0 {
+			result.ConsistencyContract = cases.CacheExpiry
+		}
+	}
 	outcome.Result, outcome.Events, outcome.CleanupErr = result, eventFiles, cleanupErr
 	return outcome
 }

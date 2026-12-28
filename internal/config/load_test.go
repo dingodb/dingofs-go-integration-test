@@ -136,8 +136,8 @@ run: {output: /tmp/results}
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := cfg.Groups[0].ConsistencyContract; got != tc.wantContract {
-				t.Fatalf("contract=%q, want %q", got, tc.wantContract)
+			if got := cfg.Groups[0].ConsistencyContract; got != "" {
+				t.Fatalf("contract leaked into group: %q", got)
 			}
 		})
 	}
@@ -180,7 +180,7 @@ func TestLoadManagedTwoClientVisibility(t *testing.T) {
 		"      client1: {profile: \"test:local-read-on\"}\n    cases: [fs.smoke]",
 		"      client1: {profile: \"test:local-read-on\", dummy_server_port: 11021}\n      client2: {profile: \"test:local-read-on\", dummy_server_port: 11022}\n    consistency_window: 10s\n    cases: [data.overwrite_visibility]", 1)
 	cfg, err := Load(strings.NewReader(writerReader))
-	if err != nil || len(cfg.Groups) != 1 || len(cfg.Groups[0].Clients) != 2 || cfg.Groups[0].ConsistencyWindow != 10*time.Second || cfg.Groups[0].Clients[0].DummyServerPort == cfg.Groups[0].Clients[1].DummyServerPort {
+	if err != nil || len(cfg.Groups) != 1 || len(cfg.Groups[0].Clients) != 2 || cfg.Groups[0].ConsistencyWindow != 0 || cfg.Groups[0].Clients[0].DummyServerPort == cfg.Groups[0].Clients[1].DummyServerPort {
 		t.Fatalf("managed pair rejected: %+v %v", cfg, err)
 	}
 	for _, bad := range []string{
@@ -401,8 +401,8 @@ run:
   output: /tmp/results
 `
 	cfg, err := Load(strings.NewReader(writerReader))
-	if err != nil || cfg.Groups[0].ConsistencyWindow != 10*time.Second {
-		t.Fatalf("ten-second window was lost: %+v %v", cfg, err)
+	if err != nil || cfg.Groups[0].ConsistencyWindow != 0 {
+		t.Fatalf("legacy group window propagated: %+v %v", cfg, err)
 	}
 	for _, value := range []string{"0s", "5s", "15s", "60s", "60.000000001s", "bad", "-1s"} {
 		bad := strings.Replace(writerReader, "consistency_window: 10s", "consistency_window: "+value, 1)
@@ -412,8 +412,8 @@ run:
 	}
 	without := strings.Replace(writerReader, "    consistency_window: 10s\n", "", 1)
 	cfg, err = Load(strings.NewReader(without))
-	if err != nil || cfg.Groups[0].ConsistencyWindow != 10*time.Second {
-		t.Fatalf("default window not ten seconds: %+v %v", cfg, err)
+	if err != nil || cfg.Groups[0].ConsistencyWindow != 0 {
+		t.Fatalf("unexpected group window: %+v %v", cfg, err)
 	}
 }
 
@@ -437,7 +437,7 @@ run:
   output: /tmp/results
 `
 	cfg, err := Load(strings.NewReader(writerReader))
-	if err != nil || cfg.Groups[0].ConsistencyContract != "final-consistency" {
+	if err != nil || cfg.Groups[0].ConsistencyContract != "" {
 		t.Fatalf("contract lost: %+v %v", cfg, err)
 	}
 	for _, bad := range []string{

@@ -35,6 +35,7 @@ type manifest struct {
 	Retries    int  `yaml:"startup_retries"`
 	Routes     map[string]route
 	Selections []struct {
+		CTOMode          string `yaml:"cto_mode,omitempty"`
 		Config           string
 		Suites, Profiles []string
 		Route            string
@@ -95,6 +96,7 @@ type Plan struct {
 	lock          envlock.Spec
 }
 type Batch struct {
+	CTOMode           string                  `json:"cto_mode,omitempty"`
 	ResourcePreview   *runner.ResourcePreview `json:"resource_preview,omitempty"`
 	Seed              uint64                  `json:"seed"`
 	EnvironmentSHA256 string                  `json:"environment_sha256"`
@@ -221,7 +223,7 @@ func (r *route) resolve(base inventory, dir, main string) error {
 }
 
 func (b Batch) options() runner.Options {
-	return runner.Options{ConfigPath: b.Config, EnvironmentPath: b.target.Environment, SuiteName: b.Suite, EnvironmentProfile: b.Profile, RequireSuite: true, StrictCoverage: b.Profile == "", KeepReport: true}
+	return runner.Options{CTOMode: b.CTOMode, ConfigPath: b.Config, EnvironmentPath: b.target.Environment, SuiteName: b.Suite, EnvironmentProfile: b.Profile, RequireSuite: true, StrictCoverage: b.Profile == "", KeepReport: true}
 }
 
 func (b *Batch) compile(ctx context.Context) error {
@@ -454,7 +456,7 @@ func build(ctx context.Context, path, environment string, fullSource bool) (Plan
 		}
 		for _, suite := range s.Suites {
 			for _, profile := range s.Profiles {
-				b := Batch{EnvironmentSHA256: p.Hashes[r.Environment], Config: filepath.Join(dir, s.Config), Suite: suite, Route: s.Route, Controller: r.Controller, Profile: profile, target: r}
+				b := Batch{CTOMode: s.CTOMode, EnvironmentSHA256: p.Hashes[r.Environment], Config: filepath.Join(dir, s.Config), Suite: suite, Route: s.Route, Controller: r.Controller, Profile: profile, target: r}
 				if err = b.compile(ctx); err != nil {
 					return p, fmt.Errorf("%s/%s/%s: %w", s.Config, suite, profile, err)
 				}

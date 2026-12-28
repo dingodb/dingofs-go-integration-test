@@ -2,11 +2,12 @@ version: 2
 id: data.close_to_open_overwrite_visibility
 features: [overwrite, close-to-open]
 name: 预热后 close 与 fsync+close 覆盖写一致性
-description: 写端在同一路径依次发布 v1、v2 和 v3。每次关闭成功后分别计时，读端在各自的 10 秒边界先完整读取，再执行 stat。每个版本核验通过后才进入下一阶段。
+description: 写端在同一路径依次发布 v1、v2 和 v3。每次关闭成功后分别计时，读端按本次判定契约首次打开并完整读取，再执行 stat。每个版本核验通过后才进入下一阶段。
 category: data-consistency
 run_level: regression
+publication: {cache_layers: [inode, dentry, chunk], updates: [v2, v3]}
 parameters: {filename: payload, version_size: 1MiB}
-design: {versions: "3", final_consistency_boundary: 10s}
+design: {versions: "3", observation: first-open}
 steps:
   - id: warm-v1
     operation: 写入并预热原版本
@@ -17,7 +18,7 @@ steps:
         id: write-complete/v1
       - expect: v1：写端 stat 的大小等于该版本的预期文件长度。
         id: writer-size/v1
-      - expect: 到达本阶段的 10 秒观察边界时，读端可读到v1 的完整预期数据。
+      - expect: 写端关闭成功后的首次打开时，读端可读到v1 的完整预期数据。
         id: reader-converged/v1
       - expect: v1：整文件实际读取长度等于写入数据的长度。
         id: reader-length/v1
@@ -31,13 +32,13 @@ steps:
     operation: 关闭文件后核对覆盖版本
     after: warm-v1
     boundary: close-returned
-    description: 写端覆盖为 v2，直接关闭文件。读端在本次边界须读到完整 v2，并核对读取长度、两端文件大小和 mtime。通过后才允许写入 v3。
+    description: 写端覆盖为 v2，直接关闭文件。读端在首次打开时须读到完整 v2，并核对读取长度、两端文件大小和 mtime。通过后才允许写入 v3。
     checks:
       - expect: v2：实际写入字节数等于提交的全部数据长度。
         id: write-complete/v2
       - expect: v2：写端 stat 的大小等于该版本的预期文件长度。
         id: writer-size/v2
-      - expect: 到达本阶段的 10 秒观察边界时，读端可读到v2 的完整预期数据。
+      - expect: 写端关闭成功后的首次打开时，读端可读到v2 的完整预期数据。
         id: reader-converged/v2
       - expect: v2：整文件实际读取长度等于写入数据的长度。
         id: reader-length/v2
@@ -51,13 +52,13 @@ steps:
     operation: 同步关闭后核对覆盖版本
     after: close-v2
     boundary: fsync-and-close-returned
-    description: 写端覆盖为 v3，执行 fsync 后关闭文件。读端在本次边界须读到完整 v3，并按前两阶段相同的长度、大小和 mtime 条件核验。
+    description: 写端覆盖为 v3，执行 fsync 后关闭文件。读端在首次打开时须读到完整 v3，并按前两阶段相同的长度、大小和 mtime 条件核验。
     checks:
       - expect: v3：实际写入字节数等于提交的全部数据长度。
         id: write-complete/v3
       - expect: v3：写端 stat 的大小等于该版本的预期文件长度。
         id: writer-size/v3
-      - expect: 到达本阶段的 10 秒观察边界时，读端可读到v3 的完整预期数据。
+      - expect: 写端关闭成功后的首次打开时，读端可读到v3 的完整预期数据。
         id: reader-converged/v3
       - expect: v3：整文件实际读取长度等于写入数据的长度。
         id: reader-length/v3

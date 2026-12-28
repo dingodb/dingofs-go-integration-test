@@ -127,7 +127,8 @@ func runBatches(ctx context.Context, command string, options runner.Options, std
 }
 
 type sequenceStep struct {
-	byCase bool
+	ctoMode string
+	byCase  bool
 	config.RunSequenceSelection
 	expected []string
 	reasons  map[string][]string
@@ -139,6 +140,9 @@ type sequenceStep struct {
 }
 
 func (s sequenceStep) options(o runner.Options) runner.Options {
+	if s.ctoMode != "" {
+		o.CTOMode = s.ctoMode
+	}
 	o.RunFile, o.ConfigPath, o.EnvironmentPath, o.SuiteName = "", s.Config, s.Environment, s.Suite
 	if len(s.Cases) > 0 {
 		o.SequenceCases = s.Cases

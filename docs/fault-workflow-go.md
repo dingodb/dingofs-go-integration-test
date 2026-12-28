@@ -48,7 +48,15 @@ Go workflow 的远端操作持有本轮本地目录的共享文件锁。dd、fio
 
 查看本次运行目录的 fault.json 中的 Recovery、HoldReason、WorkflowReleased 和 Error。完整性告警、写入超时状态不明、进程未退出或资源归属不符时保留 Pending。处理前先保全数据和日志。明确授权的 fault recover 会重新核对身份并尝试清理，包括删除留存的本轮数据。必须使用与原运行匹配的版本、工作流和配置。不要手动删除标记。Runner 异常退出时，未完成的日志可能需要人工核验。
 
-Jenkins 05-fault-test 的 env79 分支运行 tools/jenkins/env79.py。失败结果先写入 evidence/results.json 和 CSV。health=DIRTY 或 UNKNOWN 时禁止继续。普通失败且释放已确认时，额外执行一次无注入双客户端基线，对比可用的缓存成员及权重快照。仅基线通过、状态再次干净且调度策略允许时继续，原用例仍为 FAIL，批次最终仍报失败。首轮首例失败保护继续生效。PLAN 只验证计划，不能放行历史 Pending。FINALIZE 仅修正中断的统计，不执行远端清理。
+Jenkins 05-fault-test 的 env79 分支运行 tools/jenkins/env79.py。失败结果先写入 evidence/results.json 和 CSV。health=DIRTY 或 UNKNOWN 时禁止继续。普通失败且释放已确认时，额外执行一次无注入双客户端基线，对比可用的缓存成员及权重快照。仅基线通过、状态再次干净且调度策略允许时继续，原用例仍为 FAIL，批次最终仍报失败。STOP_ON_FAILURE 默认关闭，首例与后续用例按同一规则处理。开启后首个失败即停止。每次构建统一归档 report.md、results.json、results.csv 和 summary.json。中断后未启动项标为 SKIPPED。PLAN 只验证计划，不能放行历史 Pending。FINALIZE 仅修正中断的统计，不执行远端清理。
+
+仅 env79 的 RUN 进程启用 `DINGOFS_FAULT_VERIFY_RECOVERY=1`。除以下经过复核的情况外，完整性保护仍保留现场。任一恢复证明不完整、待回收记录未清空或双端基线未通过，均停止派发。
+
+- INTEGRITY-005 至 009 只接受代理命中、注入期等长错读、撤销后和重启后两次原摘要均正确的记录。
+- EXTERNAL-CHAOS-002、005、036 和 CONSISTENCY-003 的覆盖写旧读或截断不一致，以及 BACKEND-FAULT-01 的错误 GET，在故障撤销、工作进程排空后，从两个原挂载直接读同一文件，验证 inode、长度和预期 SHA-256，证明持久化后才清理。原错误和 HoldReason 保留。
+- EXTERNAL-CHAOS-015、016 在注入前核对私有目录、基线和 active 不存在。仅当独占创建返回 EEXIST、故障已撤销、两个挂载看到同一新增空文件且目录与基线身份未变时，重新核验后清理该文件，双端复核消失。未重放创建或写入。
+
+INTEGRITY-013 在两个变更操作均成功、仅归属核对返回 EIO 时保存三个源 inode。MDS 滚动重启完成并确认角色健康后，再通过保留的硬链接核对身份，双端检查目标、链接数、长度和内容。核对失败仍保留待恢复标记。只重做归属核对，不重放 rename 或 truncate，原来的 EIO 仍算失败。即使客户端已关闭，只要环境有待回收记录，报告也标为 UNCONFIRMED。
 
 离线验证可运行 `go test -race ./internal/fault/external` 和 `python3 -B tools/jenkins/test_env79.py`。
 
@@ -62,7 +70,7 @@ fs1 用临时文件、fsync 和 rename 分别发布 8 MiB 的 v1、v2。fs2 从 
 
 ### env79 分批执行与权重证据
 
-Jenkins 的 `CASE_ID` 接受一个用例 ID 或逗号分隔的完整 ID 列表。按输入顺序串行执行。未知、重复、空条目或不属于当前套件和级别的 ID 会使整批在注入前停止。字段留空时仍按套件和级别筛选。跨版本挑选未执行项时，先核对原构建的清理和健康记录，再用显式列表启动新批次。原有 `RESUME_FROM` 仍要求源码和执行器摘要相同。
+Jenkins 的 `CASE_ID` 接受一个用例 ID 或逗号分隔的完整 ID 列表。按输入顺序串行执行，全停用例 EXTERNAL-CHAOS-039 始终移到最后。未知、重复、空条目或不属于当前套件和级别的 ID 会使整批在注入前停止。字段留空时仍按套件和级别筛选。跨版本挑选未执行项时，先核对原构建的清理和健康记录，再用显式列表启动新批次。原有 `RESUME_FROM` 仍要求源码和执行器摘要相同。
 
 `CACHE-CLUSTER-002` 和 `005` 使用固定版本的故障工具及每次调用专用的兼容脚本。成员在线、ID 唯一、组名和端点匹配后才允许调权。记录并复核加入组时的锁状态，不会解锁。零权重在成员 JSON 中可能省略。发现身份、锁状态或非预期权重变化时停止，保留恢复记录。
 

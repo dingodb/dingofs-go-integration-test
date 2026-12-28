@@ -31,7 +31,7 @@ func (c *client) blockCatalog(dir string) error {
 			if bytes.Count(raw, anchor) != 1 {
 				return fmt.Errorf("unexpected block path guard")
 			}
-			branch := []byte(`    if action == "recover" and not os.path.lexists(block):
+			branch := []byte(`    if action == "recover" and (not os.path.lexists(block) or block.lstat().st_ino != state["inode"]):
         return recover_eviction(root, cache, block, backup, state)
 `)
 			raw = bytes.Replace(raw, anchor, append(branch, anchor...), 1)

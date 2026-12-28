@@ -9,6 +9,15 @@ import (
 	"time"
 )
 
+// The create observation window is shorter than the partition in scene 005.
+// Lifecycle injection returns immediately, unlike the standalone chaos script.
+func partitionDeadline(scene string, active time.Time) time.Time {
+	if scene == "host1_to_host2_one_way_partition" {
+		return active.Add(time.Minute)
+	}
+	return time.Time{}
+}
+
 func (f *flow) pending(ctx context.Context, s instruction) error {
 	a := s.Parameter
 	alias := a.str("alias")
@@ -26,6 +35,7 @@ func (f *flow) pending(ctx context.Context, s instruction) error {
 	if err := f.status(ctx, alias, 0); err != nil {
 		return err
 	}
+	until := partitionDeadline(f.j.Actions[f.active[alias].index].Scene, time.Now())
 	role := roles(a)[0]
 	f.opened[role] = true
 	done := make(chan error, 1)
@@ -41,6 +51,16 @@ func (f *flow) pending(ctx context.Context, s instruction) error {
 	case result = <-done:
 		finished = true
 	case <-time.After(time.Duration(a.number("pending_seconds", 60)) * time.Second):
+	}
+	if !until.IsZero() {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Until(until)):
+		}
+		if err := f.status(ctx, alias, 1); err != nil {
+			return fmt.Errorf("partition end evidence: %w", err)
+		}
 	}
 	if err := f.recover(ctx, alias); err != nil {
 		return err
@@ -154,7 +174,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	switch {
 	case op == "dur_mds_single_file_history":
 		gateActors = append(roles(args), args.str("verifier_client"))
-	case strings.HasPrefix(op, "fault_mds_restart_during_"):
+	case strings.HasPrefix(op, "fault_mds_restart_during_"), op == "chaos_run_during_dfs" && workload == "dfs_rename_atomicity":
 		// Each participant has an independent, owner-scoped gate outside FUSE.
 		gateActors = actors(args)
 		args["local_restart_gate"] = true
@@ -222,6 +242,14 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 		if err == nil {
 			err = f.status(ctx, "path", 0)
 		}
+		if err == nil && stagePathLoss(a) {
+			// Observe the hidden disk while the writer is still at its fsync
+			// boundary. A fast release can otherwise pass without a DOWN sample.
+			_, err = f.rpc(ctx, role, "verify_local_disk_cache_status", attributes{
+				"expected_count": 2, "down_indexes": []int{a.number("cache_index", 0)},
+				"timeout": a.number("fault_down_timeout", 15),
+			}, nil)
+		}
 	default:
 		err = f.restart(ctx, restart, links[0])
 	}
@@ -247,7 +275,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 			if sha := reply.str("sha256"); sha != "" {
 				f.checks[a.str("checksum_key")] = sha
 			}
-			if op == "fault_path_loss_during_write" && (a.str("target_kind") == "remote" || a.str("phase") == "before_fsync") {
+			if op == "fault_path_loss_during_write" && (a.str("target_kind") == "remote" || stagePathLoss(a)) {
 				return f.recover(ctx, "path")
 			}
 			return nil
@@ -264,4 +292,9 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 			}
 		}
 	}
+}
+
+func stagePathLoss(a attributes) bool {
+	phase := a.str("phase")
+	return a.str("target_kind") == "local" && (phase == "before_fsync" || phase == "after_fsync")
 }

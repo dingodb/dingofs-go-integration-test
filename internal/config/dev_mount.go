@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 
+	"dingofs-test/internal/cases"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/envlock"
 	"dingofs-test/internal/report"
@@ -123,6 +124,14 @@ func projectDevMounts(e *environmentDocument, mounts []DevMount) (*DevTarget, er
 		}
 		instances[fmt.Sprintf("client%d", i+1)] = entry
 		d.mounts = append(d.mounts, m)
+		if i == 1 && e.Clients != nil {
+			for _, a := range e.Clients.Attached {
+				if a.Host == m.Worker && a.Mount == m.Path {
+					d.readerMount = a
+					break
+				}
+			}
+		}
 	}
 	// The existing instances layout supports local as well as remote mounts.
 	// Keep the projection in memory so that all plan/run phases bind the same
@@ -166,6 +175,12 @@ func (d *DevTarget) checkMounts(g *environment.GroupSpec) error {
 		if c.Role != fmt.Sprintf("client%d", i+1) || c.Mount != m.Path || c.HostName != m.Worker ||
 			(c.Host == "") != (m.Worker == "") || c.ClientBinary != "" || len(c.PortRange) != 0 {
 			return fmt.Errorf("devtest attached binding mismatch for %s/%s", g.ID, c.Role)
+		}
+	}
+	if len(g.Clients) == 2 && slices.ContainsFunc(g.Cases, func(id string) bool { return len(cases.CacheFlags(id)) > 0 }) {
+		g.Clients[1].CacheMetricsPort = d.readerMount.CacheMetricsPort
+		if d.readerMount.CacheMetricsPort == 0 {
+			g.Clients[1].ConfigFile = d.readerMount.ConfigFile
 		}
 	}
 	if d.expected != nil {

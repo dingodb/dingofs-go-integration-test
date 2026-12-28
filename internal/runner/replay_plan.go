@@ -51,6 +51,12 @@ func replayPlan(o Options, r report.Report) []string {
 	}
 	add("--environment", o.EnvironmentPath)
 	add("--case", o.CaseName)
+	if o.CTOMode == ctoAuto {
+		add("--cto-mode", o.CTOMode)
+	}
+	if o.CTOExpiryControl {
+		args = append(args, "--cto-expiry-control")
+	}
 	if o.FsyncExecution == "stages" {
 		add("--fsync-execution", o.FsyncExecution)
 	}

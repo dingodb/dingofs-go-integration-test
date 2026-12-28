@@ -135,6 +135,7 @@ type DirectoryClient interface {
 	Rmdir(context.Context, string) (executor.OpResult, error)
 }
 type CaseContext struct {
+	SameMountCTO          bool
 	recoveryBegin         func(int) (context.Context, error)
 	workflowCleanup       []func() error
 	workflowLast          bool
@@ -185,6 +186,10 @@ type CaseContext struct {
 	Seed                  uint64
 	disjointPublished     time.Time
 	ConsistencyWindow     time.Duration
+	CTOPolicy             *report.CTOPolicy
+	CTOExpiryControls     *[]report.CTOExpiryControl
+	CacheBoundaries       []report.CacheBoundary
+	caseID, rule          string
 	ConsistencyContract   string
 	Observations          *[]report.VisibilityObservation
 	CacheQuietPeriod      time.Duration

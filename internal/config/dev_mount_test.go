@@ -153,8 +153,8 @@ func TestAttachedDefaultRoles(t *testing.T) {
 	const base = devInventoryFixture + `  attached:
     expected_mount: {source: "DingoFS:demo", root: /}
     clients:
-      client1: {host: first, mount: /mnt/a}
-      client2: {host: second, mount: /mnt/b}
+      client1: {host: first, mount: /mnt/a, cache_metrics_port: 10861}
+      client2: {host: second, mount: /mnt/b, cache_metrics_port: 10862}
 devtest:
   attached:
     writer: {host: second, mount: /mnt/b}
@@ -180,6 +180,13 @@ devtest:
 		if err != nil {
 			t.Fatal(err)
 		}
+		cfg, err := target.Load(devDual, "integration", path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if clients := cfg.Groups[0].Clients; clients[1].CacheMetricsPort != 10861 || clients[0].CacheMetricsPort != 0 {
+			t.Errorf("unexpected writer/reader ports %d/%d", clients[0].CacheMetricsPort, clients[1].CacheMetricsPort)
+		}
 		pair := target.MountPair()
 		if pair == nil || pair.Writer.Host != "second" || pair.Reader.Host != "first" || pair.ExpectedSource != "DingoFS:demo" {
 			t.Fatal(pair)
@@ -190,5 +197,61 @@ devtest:
 func TestStandaloneDevPairInventory(t *testing.T) {
 	if err := ValidateInventory("testdata/legacy/dev-selftest-attached.yaml"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSameHostRegressionReusesBorrowedCases(t *testing.T) {
+	const inventory = "testdata/legacy/dev-selftest.yaml"
+	const runs = "../../configs/runs/selftest/"
+	dev, err := NewDevTarget(inventory, "", strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair, err := NewDevMountTarget(inventory, []DevMount{{Path: "/mnt/a"}, {Path: "/mnt/b"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	load := func(name string) []string {
+		t.Helper()
+		cfg, err := dev.Load(runs+name+".yaml", name, inventory, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, g := range cfg.Groups {
+			for _, id := range g.Cases {
+				if slices.Contains(ids, id) {
+					t.Fatalf("%s repeats %s", name, id)
+				}
+				ids = append(ids, id)
+			}
+		}
+		return ids
+	}
+	for name, attached := range map[string]string{"quick": "quick", "regression": "integration"} {
+		got, err := dev.Load(runs+name+".yaml", name, inventory, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := pair.Load(devDual, attached, inventory, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Groups) != 1 || len(want.Groups) != 1 {
+			t.Fatal("expected one batch per topology")
+		}
+		a, b := got.Groups[0], want.Groups[0]
+		if !slices.Equal(a.Cases, b.Cases) || len(a.Cases) == 0 || a.ConsistencyContract != b.ConsistencyContract || a.ConsistencyWindow != b.ConsistencyWindow {
+			t.Fatalf("%s coverage or contract diverged: %v vs %v", name, a.Cases, b.Cases)
+		}
+		if len(a.Clients) != 2 || a.Clients[0].Host != a.Clients[1].Host || a.Mode != "managed" || a.FilesystemLifecycle == nil || b.Mode != "attached" || b.FilesystemLifecycle != nil || b.CrossHostPermissionsExplicit {
+			t.Fatal("resource lifecycle changed during case reuse")
+		}
+	}
+	extended := load("extended")
+	for _, id := range append(load("full"), load("regression")...) {
+		if !slices.Contains(extended, id) {
+			t.Errorf("missing %s in extended", id)
+		}
 	}
 }

@@ -12,7 +12,11 @@ import (
 	"time"
 )
 
-func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpoint executor.RemoteEndpoint, writerSpec, readerSpec executor.StartSpec, testCase cases.Case, seed uint64, window time.Duration, contract string, cleanupTimeout time.Duration, fsyncExecution string) (report.CaseResult, map[string][]executor.Event, error) {
+func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpoint executor.RemoteEndpoint, writerSpec, readerSpec executor.StartSpec, testCase cases.Case, seed uint64, window time.Duration, contract string, policy *readerPolicy, cleanupTimeout time.Duration, fsyncExecution string) (report.CaseResult, map[string][]executor.Event, error) {
+	if policy == nil {
+		policy = &readerPolicy{}
+	}
+	boundaries := policy.boundaries
 	ledger, _ := check.New(testCase.Spec)
 	ctx, journal, journalErr := newStepJournal(ctx, writerSpec, testCase, ledger)
 	dispatched := false
@@ -21,6 +25,7 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 	var pathEvidence cachepath.Evidence
 	var baselineEvidence cachepath.Evidence
 	var observations []report.VisibilityObservation
+	var controls []report.CTOExpiryControl
 	var phases *phaseJournal
 	finish := func(err error) report.CaseResult {
 		r := ledger.Finish()
@@ -29,6 +34,18 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 		r.InstanceID = writerSpec.InstanceID
 		r.SessionID = writerSpec.SessionID
 		r.Observations = observations
+		r.CTOExpiryControls = controls
+		r.CacheBoundaries = boundaries
+		r.CTOPolicy = policy.cto
+		// Keep the original rename evidence for existing report consumers.
+		switch testCase.ID {
+		case "meta.batch_namespace_visibility", "meta.directory_tree_rename_visibility", "meta.rename_recreate_old_visibility", "meta.rename_visibility":
+			for _, b := range boundaries {
+				if b.Flag == cases.DentryTTLFlag {
+					r.RenameBoundary = &report.RenameBoundary{ReaderDentryTTLS: b.TTLS, WindowS: b.WindowS, Source: b.Source}
+				}
+			}
+		}
 		r.JointPhases = cachePhases
 		r.NodeReads = nodeReads
 		if pathEvidence.Status != "" {
@@ -83,13 +100,17 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 		}
 	} else {
 		c := &cases.CaseContext{
-			Clients: map[string]cases.Client{"client1": writer, "client2": reader}, Client: writer, Reader: reader,
+			SameMountCTO: testCase.Execution.Clients.Mode == cases.SameMountCTO,
+			Clients:      map[string]cases.Client{"client1": writer, "client2": reader}, Client: writer, Reader: reader,
 			WriterMetadata: writer, WriterRenameReplace: writer, ReaderMetadata: reader,
 			WriterMutation: writer, WriterMode: writer, WriterCTOMutation: writer,
 			WriterBoundary: writer, ReaderBoundary: reader, ReaderCTO: reader,
 			WriterAppend: writer, WriterSync: writer, WriterDirectory: writer, ReaderDirectory: reader, Cache: reader,
-			Checks: ledger, Seed: seed, ConsistencyWindow: window, ConsistencyContract: contract,
+			Checks: ledger, Seed: seed, ConsistencyWindow: window, ConsistencyContract: contract, CacheBoundaries: boundaries, CTOPolicy: policy.cto,
 			NodeReads: &nodeReads, JointPhases: &cachePhases, Observations: &observations, CacheEvidence: &pathEvidence, BaselineCacheEvidence: &baselineEvidence,
+		}
+		if policy.diagnose {
+			c.CTOExpiryControls = &controls
 		}
 		if phases != nil {
 			c.RecordPhase, c.FsyncExecution, c.CleanupTimeout = phases.record, fsyncExecution, cleanupTimeout

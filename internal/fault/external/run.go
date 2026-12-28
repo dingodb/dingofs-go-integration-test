@@ -26,10 +26,13 @@ type event struct {
 }
 
 type journal struct {
-	WeightBaseline, WeightGrowth           attributes       `json:",omitempty"`
-	ReaderEvidence                         attributes       `json:",omitempty"`
-	Recovery                               []recoveryRecord `json:",omitempty"`
-	HoldReason                             string           `json:",omitempty"`
+	RaceRecovery                           *raceRecovery       `json:",omitempty"`
+	ProbeIdentity                          map[string][]uint64 `json:",omitempty"`
+	WeightBaseline, WeightGrowth           attributes          `json:",omitempty"`
+	ReaderEvidence                         attributes          `json:",omitempty"`
+	Recovery                               []recoveryRecord    `json:",omitempty"`
+	HoldReason                             string              `json:",omitempty"`
+	ReadRecoveryVerified                   bool                `json:",omitempty"`
 	StartedAt, FinishedAt                  time.Time
 	WorkflowReleased                       bool          `json:",omitempty"`
 	Actions                                []faultAction `json:",omitempty"`
@@ -190,7 +193,13 @@ func (j *journal) clients(ctx context.Context, c *client, marker string) (err er
 	w := workload{record: j}
 	defer func() {
 		intent := j.record("cleanup", "intent", nil)
-		cleanup := w.close()
+		probeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 90*time.Second)
+		var probeErr error
+		if intent == nil && !errors.Is(err, fault.ErrRecovery) {
+			probeErr = w.cleanupRejectedCreate(probeCtx)
+		}
+		cancel()
+		cleanup := errors.Join(probeErr, w.close())
 		if w.session != nil {
 			j.Group.State = w.session.State()
 			j.clientsEvidence = w.session.ClientConfigEvidence()
@@ -256,7 +265,13 @@ func (j *journal) scenario(ctx context.Context, c *client, w *workload) error {
 			if err := j.waitCache(ctx, false); err != nil {
 				return err
 			}
-			return w.publish(ctx, "baseline", baselineSize)
+			if err := w.publish(ctx, "baseline", baselineSize); err != nil {
+				return err
+			}
+			if j.trackProbe() {
+				return w.inspectProbe(ctx, "before", nil)
+			}
+			return nil
 		},
 		Inject: func(ctx context.Context) error {
 			if err := ctx.Err(); err != nil {
@@ -293,5 +308,13 @@ func (j *journal) scenario(ctx context.Context, c *client, w *workload) error {
 	if j.Plan.s3Integrity() {
 		j.s3Scenario(&s, c, w)
 	}
-	return errors.Join(s.Run(ctx), context.Cause(ctx))
+	err := s.Run(ctx)
+	if err != nil && ctx.Err() == nil && j.needsGETDiagnostics() {
+		// Verify is skipped on workload errors. Preserve the original failure
+		// while collecting evidence after a confirmed proxy recovery.
+		diag, stopDiagnostics := context.WithTimeout(ctx, 2*time.Minute)
+		defer stopDiagnostics()
+		err = errors.Join(err, j.diagnoseGET(diag, w.verify, w.restartReader))
+	}
+	return errors.Join(err, context.Cause(ctx))
 }

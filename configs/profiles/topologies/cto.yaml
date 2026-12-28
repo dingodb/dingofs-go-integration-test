@@ -1,0 +1,19 @@
+# 单挂载使用两个独立执行进程。双挂载使用两个独立的 DingoFS 实例。
+version: 1
+environment_profiles:
+  single.cto.direct:
+    same_client_cto: true
+    clients:
+      client1: {profile: cto-direct}
+  single.cto.cached:
+    same_client_cto: true
+    clients:
+      client1: {profile: local-read-cache}
+  dual.cto.direct:
+    clients:
+      client1: {profile: cto-direct}
+      client2: {profile: cto-direct}
+  dual.cto.cached:
+    clients:
+      client1: {profile: local-read-cache}
+      client2: {profile: local-read-cache}

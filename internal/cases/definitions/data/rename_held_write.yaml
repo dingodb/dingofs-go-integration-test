@@ -31,7 +31,7 @@ steps:
     expect: 中段更新且前后缀完整。
 - id: verify
   operation: 从第二端核对新旧路径
-  description: 保持写端句柄打开，等待一致性窗口后由读端检查。
+  description: 保持写端句柄打开，立即由读端检查。
   checks:
   - id: absent
     expect: 旧路径 stat 和读取均返回 ENOENT。

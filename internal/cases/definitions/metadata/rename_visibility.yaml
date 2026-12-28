@@ -2,7 +2,7 @@ version: 2
 id: meta.rename_visibility
 features: [rename]
 name: 跨客户端改名与元数据可见性
-description: 验证 writer 改名后 reader 对新旧路径、目录项、属性和内容的观察一致。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+description: 改名成功后读端等待 vfs_meta_dentry_cache_ttl_s 加 1 秒，再核验新旧路径、目录清单、属性和内容。基线使用普通观察窗口。读端已查询新路径，删除后重新按 Dentry TTL 加 1 秒检查。
 category: metadata-consistency
 run_level: regression
 parameters: {source: old, destination: new, version_size: 64KiB}
@@ -49,9 +49,9 @@ steps:
         id: reader-new-content
   - id: cleanup
     operation: 删除目标并核验不可见
-    description: 删除 new 并由 reader 确认不可见。
+    description: 写端删除 new，读端从删除成功起等待自身 Dentry TTL 加 1 秒，再确认路径消失。
     checks:
-      - expect: 一致性窗口结束时，读端查询已删除的文件时返回不存在。
+      - expect: 删除成功满读端 Dentry TTL 加 1 秒时，首次查询返回不存在。
         id: reader-delete-converged
       - expect: 读端查询已删除的路径时返回不存在。
         id: reader-deleted

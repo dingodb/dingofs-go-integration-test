@@ -2,7 +2,7 @@
 
 **先看[缓存计划表](generated/cache-coverage.md)。日常目标覆盖 46 项，完整矩阵覆盖 20 条用例、101 个场景。** 保留一条写端无缓存、仅读端使用远程组的覆盖写对照。PR 先用两条分层缓存用例补齐现有冒烟的空白。
 
-以下为 40-dingofs-DingoStore 环境的离线计划数。原有 [Run 清单](../configs/runs/README.md)和发布必测摘要保持不变。缓存补测结果单列，不参与现有发布结论。
+以下为 40-dingofs-DingoStore 环境的离线计划数。各档基线见 [Run 清单](../configs/runs/README.md)。缓存补测结果单列，不参与现有发布结论。
 
 实测见 [12 月 22 日 cluster40 报告](cache-validation-20261222.md)。完整矩阵中 96 项通过，5 项目录树改名失败，单独复测全部再现。
 
@@ -18,8 +18,8 @@ Test Plan 统一用 [Run 文件](../configs/runs/cache/)表达。Go Runner 从�
 |---|---|---:|---|---:|---:|
 | PR 快检 | [smoke](../configs/runs/smoke.yaml) | 6 / 8 | [pr.yaml](../configs/runs/cache/pr.yaml) 2 项 | 16 → 18 | 10 → 12 |
 | 日常回归 | [regular](../configs/runs/regular.yaml) | 10 / 46 | [daily.yaml](../configs/runs/cache/daily.yaml) 36 项 | 81 → 117 | 35 → 45 |
-| 全量审计 | [full](../configs/runs/full.yaml) | 46 / 101 | [full.yaml](../configs/runs/cache/full.yaml) 55 项 | 401 → 456 | 282 → 307 |
-| 发布前补测 | [release](../configs/runs/release.yaml) | 46 / 101 | [release.yaml](../configs/runs/cache/release.yaml) 55 项 | 386 → 441 | 266 → 291 |
+| 全量审计 | [full](../configs/runs/full.yaml) | 22 / 101 | [full.yaml](../configs/runs/cache/full.yaml) 79 项 | 398 → 477 | 277 → 304 |
+| 发布前补测 | [release](../configs/runs/release.yaml) | 22 / 101 | [release.yaml](../configs/runs/cache/release.yaml) 79 项 | 383 → 462 | 261 → 288 |
 
 四档补测各有一份 Run，复用已有用例和客户端参数。每份只包含对应基线缺少的场景。单独运行 `cache/all` 会执行全部 101 项，分为 7 批双端和 5 批三端，预计初始挂载 29 次。它与基线有意重叠，适合独立验证缓存矩阵。已有 full 与 release 的 24 次额外选择涉及隔离或并发约束，详见[会话评审](suite-responsibilities.md#为什么不合并重复场景)。
 
@@ -72,11 +72,11 @@ Test Plan 统一用 [Run 文件](../configs/runs/cache/)表达。Go Runner 从�
 
 ### 关闭重开
 
-[关闭重开源 Suite](../configs/suites/consistency/close-to-open.yaml) 为 7 条用例选择无缓存、本地读、共享远程、本地写回（默认后缀）和分层缓存五种配置，共 35 项。Full 和 Release 基线各选前四种，缓存补测计划从同一来源选出剩余 7 项。
+[关闭重开源 Suite](../configs/suites/consistency/close-to-open.yaml) 为 7 条用例选择无缓存、本地读、共享远程、本地写回（默认后缀）和分层缓存五种配置，共 35 项。Full 和 Release 基线各覆盖其中 4 项首次创建，缓存补测计划从同一来源选出剩余 31 项。
 
 - 日常选 [fsync 并关闭后重新打开](../internal/cases/definitions/data/close_to_open_visibility.yaml) 作为代表，在五列验证内容、大小和 mtime。
 - 全量和发布前再检查覆盖写、缩小、扩展、追加、跨块定位写以及关闭旧句柄后重新打开。
-- 沿用项目的 10 秒最终一致性观察契约。通过该检查不能证明关闭后立即可见。旧句柄重开等用例的计时起点以各自步骤为准。
+- 严格专项在写端成功关闭后立即检查。全量和发布的 [CTO 矩阵](../configs/suites/consistency/cto-matrix.yaml)按挂载及缓存配置决定检查时机，延迟检查只能证明到期后的可见性。
 
 ### 各档如何组合
 
@@ -87,7 +87,7 @@ Test Plan 统一用 [Run 文件](../configs/runs/cache/)表达。Go Runner 从�
 | 文件 I/O | 不选 | 3 × 5 项 | 7 × 5 项双端和 1 × 5 项三端 |
 | 合计目标 | 8 | 46 | 101 |
 
-PR 新增的两项共用分层缓存配置，分别检查覆盖写和关闭重开。日常新增 22 个基础组合、1 个分层关闭重开组合和 13 个文件 I/O 组合。全量与发布前新增 [18 个基础组合](suite-responsibilities.md#哪些缓存模式进入了回归)、7 个分层关闭重开组合和 30 个文件 I/O 组合。按真实场景 ID 对照各自的基线，补测没有重复选择。
+PR 新增的两项共用分层缓存配置，分别检查覆盖写和关闭重开。日常新增 22 个基础组合、1 个分层关闭重开组合和 13 个文件 I/O 组合。全量与发布前新增 [18 个基础组合](suite-responsibilities.md#哪些缓存模式进入了回归)、31 个严格关闭重开组合和 30 个文件 I/O 组合。按真实场景 ID 对照各自的基线，补测没有重复选择。
 
 ## 哪些检查留给专项
 

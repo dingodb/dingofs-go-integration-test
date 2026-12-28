@@ -175,12 +175,8 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 			ids := groupCases[name]
 			anchor := groupAnchors[name]
 			fmt.Fprintf(&detail, "\n<a id=\"%s\"></a>\n\n#### %s\n\n", anchor, name)
-			contract, window, err := g.consistency()
-			if err != nil {
+			if err := g.validateLegacyConsistency(); err != nil {
 				return nil, fmt.Errorf("%s group %s: %w", file, name, err)
-			}
-			if contract != "" {
-				fmt.Fprintf(&detail, "跨客户端判定：`%s`，窗口 `%s`。\n\n", contract, window)
 			}
 			if len(g.Clients) > 0 {
 				detail.WriteString("| 客户端角色 | Group 声明的 Profile |\n| --- | --- |\n")
@@ -193,9 +189,13 @@ func RenderSuiteCoverageMarkdown(root string) ([]byte, error) {
 				}
 				detail.WriteByte('\n')
 			}
-			detail.WriteString("| Case（展开顺序） |\n| --- |\n")
+			detail.WriteString("| Case（展开顺序） | 判定契约 |\n| --- | --- |\n")
 			for _, id := range ids {
-				fmt.Fprintf(&detail, "| `%s` |\n", id)
+				rule := "—"
+				if len(g.Clients) > 1 {
+					rule = cases.CaseContract(id)
+				}
+				fmt.Fprintf(&detail, "| `%s` | %s |\n", id, rule)
 				selected[id] = append(selected[id], fmt.Sprintf("[%s/%s](#%s)", label, name, anchor))
 			}
 		}
