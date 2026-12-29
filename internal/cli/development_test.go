@@ -12,6 +12,7 @@ import (
 
 	"dingofs-test/internal/report"
 	"dingofs-test/internal/runner"
+	"dingofs-test/internal/sshcredentials"
 )
 
 const devInventory = "configs/environments/40-dingofs.yaml"
@@ -169,6 +170,7 @@ func TestDevelopmentRunCarriesOverrides(t *testing.T) {
 // The execution callback never starts a filesystem or a real DingoFS process.
 func TestDevelopmentPublishesOnlySelectedBuildsAfterPreflight(t *testing.T) {
 	// The fake ssh command expects key authentication. Never use controller credentials.
+	t.Setenv(sshcredentials.FileEnv, "")
 	t.Setenv("DINGOFS_CREDENTIALS_DIR", t.TempDir())
 	t.Chdir("../..")
 	dir := t.TempDir()

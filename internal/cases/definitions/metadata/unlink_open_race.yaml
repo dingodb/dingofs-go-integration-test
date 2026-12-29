@@ -2,7 +2,7 @@ version: 2
 id: meta.unlink_open_race
 features: [unlink, open-fd]
 name: 跨端并发打开与删除的合法结果
-description: 写端创建八个不同文件，读端立即逐一预读。逐轮同时放行写端删除和读端新开，检查全部返回值和读到的每一字节。操作返回后双端立即重新列目录、查询并打开全部旧路径。
+description: 写端创建八个不同文件，读端立即逐一预读。逐轮同时放行写端删除和读端新开，检查全部返回值和读到的每一字节。写端立即核验删除结果，读端在相关缓存到期后首次列目录、查询并打开全部旧路径。
 category: metadata-consistency
 run_level: regression
 steps:
@@ -22,7 +22,7 @@ steps:
     expect: 每轮删除成功且读取仅允许完整原文或无数据的ENOENT。
 - id: final
   operation: 核对双端删除终态
-  description: 操作返回后双端立即重新列目录、查询并打开全部旧路径。
+  description: 写端立即核验删除结果，读端在相关缓存到期后首次列目录、查询并打开全部旧路径。
   checks:
   - id: writer
     expect: 写端目录为空且所有路径均不存在。

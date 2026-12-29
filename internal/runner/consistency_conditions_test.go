@@ -120,6 +120,42 @@ func TestConsistencyConditionDisposition(t *testing.T) {
 	}
 }
 
+func TestStrictRenameRequiresEffectiveZeroMetadataTTLs(t *testing.T) {
+	tc, _ := cases.Lookup("meta.rename_overwrite_strict")
+	g := environment.GroupSpec{Mode: "managed", Clients: []environment.ClientSpec{{Role: "client1"}, {Role: "client2"}}}
+	r := ctoReaderProof(0, 0, 0)
+	check := func() error {
+		return checkConsistencyConditions(t.Context(), Options{}, tc, g, map[string]environment.Resource{"client2": r})
+	}
+	if e := check(); e != nil {
+		t.Fatal(e)
+	}
+	for _, name := range []string{cases.FuseEntryFlag, cases.FuseAttrFlag, cases.InodeTTLFlag, cases.DentryTTLFlag} {
+		r.Launch.Observed[name] = "1"
+		if e := check(); e == nil || !strings.Contains(e.Error(), name) {
+			t.Fatalf("accepted %s=1: %v", name, e)
+		}
+		delete(r.Launch.Observed, name)
+		if e := check(); e == nil {
+			t.Fatal("missing runtime evidence", name)
+		}
+		r.Launch.Observed[name] = "0"
+	}
+}
+
+func TestWarmMutatorsNeedProofButColdObserverDoesNot(t *testing.T) {
+	tc, _ := cases.Lookup("meta.parallel_rename")
+	g := environment.GroupSpec{Mode: "managed", Clients: []environment.ClientSpec{{Role: "client1"}, {Role: "client2"}, {Role: "client3"}}}
+	resources := map[string]environment.Resource{"client1": ctoReaderProof(5, 8, 0), "client2": ctoReaderProof(5, 2, 0)}
+	if e := checkConsistencyConditions(t.Context(), Options{}, tc, g, resources); e != nil {
+		t.Fatal(e)
+	}
+	delete(resources["client1"].Launch.Observed, cases.DentryTTLFlag)
+	if e := checkConsistencyConditions(t.Context(), Options{}, tc, g, resources); e == nil || !strings.Contains(e.Error(), "client1") {
+		t.Fatal(e)
+	}
+}
+
 func TestRangeIOConditions(t *testing.T) {
 	for _, id := range []string{"io.direct_buffered", "io.zero_range", "io.mmap_msync", "io.mmap_truncate"} {
 		tc, _ := cases.Lookup(id)

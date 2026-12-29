@@ -2,7 +2,7 @@ version: 2
 id: dirstat.recursive_reconcile
 features: [dirstat]
 name: 目录统计递归校准
-description: 验证普通查询、同步和递归统计一致。
+description: 核对非空子目录的逐层在线统计与整树递归结果。
 category: filesystem-function
 run_level: regression
 steps:
@@ -14,9 +14,9 @@ steps:
         id: baseline
   - id: delta
     operation: 变更目录并核验同步统计
-    description: 在 scope 下写入一个文件并创建子目录，执行统计同步并核验各项增量。
+    description: 在根目录和子目录分别写入 1024 和 1537 字节，修复前后分别检查每层直接子项。
     checks:
-      - expect: 文件数和子目录数各增加 1，inode 数增加 2，总长度增加 1024 字节。
+      - expect: 根目录直接子项为一个文件和一个目录，子目录含一个文件，两层合计 2561 字节。
         id: delta
   - id: reconcile
     operation: 以递归扫描核验目录统计

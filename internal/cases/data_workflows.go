@@ -126,7 +126,7 @@ func init() {
 
 	registerWorkflow("data.writeback_rename_held_fd", []string{"multi-client", "final-consistency", "normal-operation"}, []workflowStep{
 		{Operation: "发布原文件并保留句柄", Checks: []string{"old-published", "old-warmed", "old-fd-held"}},
-		{Operation: "替换路径并区分新旧句柄", Checks: []string{"temporary-fsynced", "rename-published", "new-first-open", "old-fd-content"}},
+		{Operation: "替换路径并区分新旧句柄", Checks: []string{"temporary-fsynced", "rename-published", "old-fd-content", "new-first-open"}},
 	}, dataWorkflow(writebackRenameHeldFDPhases))
 
 	registerWorkflow("data.writeback_recreate_inode", []string{"multi-client", "final-consistency", "normal-operation"}, []workflowStep{

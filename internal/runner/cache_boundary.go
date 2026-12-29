@@ -14,7 +14,7 @@ import (
 // Fetch only the flags relevant to this case, and never accept runtime
 // evidence before verifying the filesystem and mount served by the endpoint.
 func readerCacheBoundaries(ctx context.Context, id string, g environment.GroupSpec, client environment.ClientSpec, reader environment.Resource) ([]report.CacheBoundary, error) {
-	return resolveCacheBoundaries(ctx, cases.CacheFlags(id), g, client, reader)
+	return resolveCacheBoundaries(ctx, cases.ObserverFlags(id, client.Role), g, client, reader)
 }
 
 func resolveCacheBoundaries(ctx context.Context, names []string, g environment.GroupSpec, client environment.ClientSpec, reader environment.Resource) ([]report.CacheBoundary, error) {
@@ -57,6 +57,10 @@ func readerTTL(name string, g environment.GroupSpec, client environment.ClientSp
 		profile := g.Profiles[client.Profile]
 		var ttl *int
 		switch name {
+		case cases.FuseAttrFlag:
+			ttl = profile.AttrCacheTimeoutS
+		case cases.FuseEntryFlag:
+			ttl = profile.EntryCacheTimeoutS
 		case cases.InodeTTLFlag:
 			ttl = profile.InodeAttrTTLS
 		case cases.DentryTTLFlag:
@@ -70,6 +74,9 @@ func readerTTL(name string, g environment.GroupSpec, client environment.ClientSp
 		if value, ok := client.OverrideFlags[name]; ok {
 			return value, "override"
 		}
+	}
+	if name == cases.FuseAttrFlag || name == cases.FuseEntryFlag {
+		return "1", "default"
 	}
 	return "10", "default"
 }

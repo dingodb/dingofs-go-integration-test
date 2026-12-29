@@ -4,7 +4,41 @@ import (
 	"context"
 	"dingofs-test/internal/check"
 	"testing"
+	"time"
 )
+
+type diskSamples struct {
+	*cacheNodeFixture
+	values []string
+}
+
+func (s *diskSamples) CacheVar(_ context.Context, _, _ string) (string, error) {
+	v := s.values[0]
+	s.values = s.values[1:]
+	return v, nil
+}
+
+func TestDiskFullStartupAndRegression(t *testing.T) {
+	for _, tc := range []struct {
+		samples []string
+		want    bool
+	}{
+		{[]string{"0", "1", "1"}, true},
+		{[]string{"0", "0", "0", "1", "1"}, true},
+		{[]string{"1", "0"}, false},
+		{[]string{"0", "0", "0", "0"}, false},
+	} {
+		d := &diskSamples{newCacheNodeFixture(), tc.samples}
+		if got, err := stableDiskFull(context.Background(), d, 0); err != nil || got != tc.want || len(d.values) != 0 {
+			t.Fatalf("samples=%v got=%v err=%v remaining=%v", tc.samples, got, err, d.values)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := stableDiskFull(ctx, &diskSamples{newCacheNodeFixture(), []string{"0"}}, time.Second); err != context.Canceled {
+		t.Fatalf("expected cancellation, got %v", err)
+	}
+}
 
 func TestCacheDiskThresholdHandlers(t *testing.T) {
 	for _, run := range []Handler{CacheNodeFreeSpaceThreshold10Pct, CacheNodeFreeSpaceThreshold5Pct} {

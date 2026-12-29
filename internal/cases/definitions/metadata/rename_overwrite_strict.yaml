@@ -2,7 +2,7 @@ version: 2
 id: meta.rename_overwrite_strict
 features: [rename]
 name: 并发 rename 覆盖期间的逐次读取完整性
-description: 写端反复原子替换目标，读端每次打开都应读到已开始发布的完整版本。最后一次覆盖返回后立即核验最终版本。
+description: 写端反复原子替换目标，读端每次打开都应读到已开始发布的完整版本。读端 FUSE 属性、目录项和 VFS inode、dentry 超时均为零，最后一次覆盖返回后立即核验最终版本。
 category: metadata-consistency
 run_level: regression
 parameters: {target: target, staged: staged, rounds: "200", version_size: 1MiB}

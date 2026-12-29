@@ -29,7 +29,7 @@ steps:
   - id: left-first/content
     expect: 读取长度和每个字节均符合当前文件的预期版本。
   - id: left-first/path
-    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。
 - id: right-first
   operation: right-first
   description: B 直接读右侧。
@@ -37,7 +37,7 @@ steps:
   - id: right-first/content
     expect: 读取长度和每个字节均符合当前文件的预期版本。
   - id: right-first/path
-    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。
 - id: left-rewrite
   operation: left-rewrite
   description: A 仅覆盖左侧并等待发布。
@@ -59,7 +59,7 @@ steps:
   - id: left-updated/content
     expect: 读取长度和每个字节均符合当前文件的预期版本。
   - id: left-updated/path
-    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。
 - id: left-repeat
   operation: left-repeat
   description: B 再读左侧新版。

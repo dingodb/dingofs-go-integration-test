@@ -17,8 +17,8 @@ var ordinaryContracts = map[string]string{
 }
 
 var dedicatedContracts = map[string]string{
-	"cache.remote_read":            "58c8d499552f97d71afa7db37262ee0385a135a1b378b755d84e284a47fdb0f8",
-	"cache.remote_read_fill_false": "682d12889d8d836d798e82070c98e58fc275e0c17523605962b5a83a256b8b9f",
+	"cache.remote_read":            "94a6c980cccf74ce3aab220774c79d8114ba8a35768cbc91d9c415f2bab7d458",
+	"cache.remote_read_fill_false": "05885781427765130bae31e0acdc2e4bf38387dcb56017d6c9108401edb6e804",
 }
 
 func OrdinaryWorkflow(g environment.GroupSpec, c cases.Case) bool {

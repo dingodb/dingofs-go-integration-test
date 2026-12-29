@@ -16,6 +16,20 @@ profiles:
     fill_group_cache: false         # 无远程组，关闭填充
     vfs_data_writeback: false       # 关闭写回
 
+  # 严格改名的独立读端。保留页缓存策略，关闭跨路径元数据复用。
+  strict-rename-reader:
+    cache_store: none
+    enable_cache: false
+    enable_stage: false
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+    fuse_attr_cache_timeout_s: 0
+    fuse_entry_cache_timeout_s: 0
+    fuse_enable_readdir_cache: false
+    vfs_meta_inode_attr_ttl_s: 0
+    vfs_meta_dentry_cache_ttl_s: 0
+
   # 2. 关闭 stage。用于 fdatasync 崩溃边界及 rsync、tar 等文件工具回归。
   no-cache-stage-off:
     cache_store: none               # 不使用本地缓存盘

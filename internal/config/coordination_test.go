@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"dingofs-test/internal/sshcredentials"
 )
 
 func TestCoordinatorPinnedAcrossSelections(t *testing.T) {
@@ -55,8 +57,20 @@ func TestCoordinatorBeforeProjectionAndLocalDefault(t *testing.T) {
 	}
 }
 
-func TestClusterCredentialDirectory(t *testing.T) {
+func isolateCredentialDirectory(t *testing.T) {
+	t.Helper()
+	// The catalog has priority over both inventory and directory credentials.
+	// Pin an empty one so neither the shell nor a local checkout affects these fixtures.
+	path := filepath.Join(t.TempDir(), "ssh.yaml")
+	if err := os.WriteFile(path, []byte("version: 1\nhosts: {}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(sshcredentials.FileEnv, path)
 	t.Setenv("DINGOFS_CREDENTIALS_DIR", "")
+}
+
+func TestClusterCredentialDirectory(t *testing.T) {
+	isolateCredentialDirectory(t)
 	dir := t.TempDir()
 	raw := expandedFixture(t, shared40)
 	inv := writeEnvFile(t, dir, "test.yaml", string(raw))
@@ -106,7 +120,7 @@ func TestClusterCredentialDirectory(t *testing.T) {
 }
 
 func TestSameIPLoginRoles(t *testing.T) {
-	t.Setenv("DINGOFS_CREDENTIALS_DIR", "")
+	isolateCredentialDirectory(t)
 	dir := t.TempDir()
 	raw := expandedFixture(t, shared40)
 	catalog, err := os.ReadFile(filepath.Join(filepath.Dir(shared40), StorageFilename))

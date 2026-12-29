@@ -131,7 +131,7 @@ func TestParallelNamespaceFailures(t *testing.T) {
 		{"mkdir_race", "client1", "denied", "results"},
 		{"file_directory_race", "client3", "wrong-inode", "cold"},
 		{"parallel_create_unlink", "client2", "drop", "results"},
-		{"parallel_rename", "client2", "drop", "owner"},
+		{"parallel_rename", "client2", "drop", "results"},
 		{"cross_parent_replace_read", "client2", "missing", "results"},
 		{"cross_parent_reuse", "client3", "wrong-inode", "cold"},
 	} {

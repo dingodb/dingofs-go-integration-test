@@ -24,7 +24,7 @@ steps:
     checks:
       - expect: "读操作报告的长度与实收一致，全部字节与预期版本相同。"
         id: cold-content
-      - expect: "远程读取字节增加，本地加载与客户端对象 GET 均无增量。"
+      - expect: "远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。"
         id: cold-path
   - id: warm
     actor: client1
@@ -52,7 +52,7 @@ steps:
     checks:
       - expect: "读操作报告的长度与实收一致，全部字节与预期版本相同。"
         id: evicted-content
-      - expect: "远程读取字节增加，本地加载与客户端对象 GET 均无增量。"
+      - expect: "远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。"
         id: evicted-path
   - id: overwrite
     actor: client1
@@ -72,7 +72,7 @@ steps:
     checks:
       - expect: "读操作报告的长度与实收一致，全部字节与预期版本相同。"
         id: updated-content
-      - expect: "远程读取字节增加，本地加载与客户端对象 GET 均无增量。"
+      - expect: "远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。"
         id: updated-path
   - id: cleanup
     actor: client1

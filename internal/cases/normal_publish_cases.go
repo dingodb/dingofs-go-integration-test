@@ -3,6 +3,7 @@ package cases
 import (
 	"context"
 	"dingofs-test/internal/check"
+	"dingofs-test/internal/executor"
 	"dingofs-test/internal/observation"
 	"dingofs-test/internal/report"
 	"fmt"
@@ -160,17 +161,21 @@ func writebackRenameHeldFDPhases(ctx context.Context, c *CaseContext, begin work
 	if e = c.Checks.Bool("rename-published", true, true); e != nil {
 		return e
 	}
-	if e = verifyGeneration(ctx, c, c.Reader, name, v2, "new", c.ConsistencyWindow, "new-first-open"); e != nil {
-		return e
-	}
-	if e = c.Checks.Bool("new-first-open", true, true); e != nil {
-		return e
-	}
+	published := time.Now()
 	old, read, x := held.ReadHeld(ctx)
 	if e = operation("read old FD", read, x); e != nil {
 		return e
 	}
 	if e = c.Checks.Content("old-fd-content", v1, old); e != nil {
+		return e
+	}
+	if e = finalConsistencyBarrierAt(ctx, c, "new", published); e != nil {
+		return e
+	}
+	if e = verifyGeneration(ctx, c, c.Reader, name, v2, "new", c.ConsistencyWindow, "new-first-open"); e != nil {
+		return e
+	}
+	if e = c.Checks.Bool("new-first-open", true, true); e != nil {
 		return e
 	}
 	closeResult, x := held.CloseReadHeld(ctx)
@@ -387,7 +392,8 @@ func phasesRemoteMetadataMatrix(ctx context.Context, c *CaseContext, begin workf
 	if e = c.Checks.Bool("rename-published", true, true); e != nil {
 		return e
 	}
-	if e = finalConsistencyBarrierAt(ctx, c, "renamed", renamedAt); e != nil {
+	written, e := writerAtPublication(ctx, c, renamed, int64(size/2), "renamed", renamedAt)
+	if e != nil {
 		return e
 	}
 	_, probe, x := readerMeta.Stat(ctx, name)
@@ -396,7 +402,7 @@ func phasesRemoteMetadataMatrix(ctx context.Context, c *CaseContext, begin workf
 	}
 	firstErrno := probe.Errno
 	firstProbeAt := time.Now()
-	if e = checkMetadataPhase(ctx, c, renamed, v2[:size/2], "renamed"); e != nil {
+	if e = checkMetadataPhase(ctx, c, renamed, v2[:size/2], "renamed", written); e != nil {
 		return e
 	}
 	if firstErrno == 0 && c.Observations != nil {
@@ -427,16 +433,26 @@ func phasesRemoteMetadataMatrix(ctx context.Context, c *CaseContext, begin workf
 	return c.Checks.Bool("directory-renamed", true, slices.Contains(names, renamed) && !slices.Contains(names, name))
 }
 func verifyMetadataPhase(ctx context.Context, c *CaseContext, name string, want []byte, phase string) error {
-	if err := finalConsistencyBarrier(ctx, c, phase); err != nil {
+	writer, err := writerAtPublication(ctx, c, name, int64(len(want)), phase, time.Now())
+	if err != nil {
 		return err
 	}
-	return checkMetadataPhase(ctx, c, name, want, phase)
+	return checkMetadataPhase(ctx, c, name, want, phase, writer)
 }
-func checkMetadataPhase(ctx context.Context, c *CaseContext, name string, want []byte, phase string) error {
+
+// Capture the writer's view immediately. Only the other mount gets a TTL window.
+func writerAtPublication(ctx context.Context, c *CaseContext, name string, size int64, phase string, published time.Time) (executor.FileMetadata, error) {
 	writer, wr, x := c.Client.(MetadataClient).Stat(ctx, name)
 	if e := operation("writer stat", wr, x); e != nil {
-		return e
+		return writer, e
 	}
+	if writer.Size != size || writer.IsDir {
+		return writer, c.Checks.Bool(phase+"-stat", true, false)
+	}
+	return writer, finalConsistencyBarrierAt(ctx, c, phase, published)
+}
+
+func checkMetadataPhase(ctx context.Context, c *CaseContext, name string, want []byte, phase string, writer executor.FileMetadata) error {
 	reader, rr, x := c.Reader.(MetadataClient).Stat(ctx, name)
 	if e := operation("reader stat", rr, x); e != nil {
 		return e

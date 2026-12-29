@@ -48,7 +48,6 @@ func checkConsistencyConditions(ctx context.Context, o Options, test cases.Case,
 	if o.RequireDirectCTO && pub != nil && (len(g.Clients) != 2 || g.Mode != "attached") {
 		return fmt.Errorf("无缓存 CTO 需要两个独立的已有挂载")
 	}
-	ttl := cases.CacheFlags(test.ID)
 	for _, c := range g.Clients {
 		direct := pub != nil && (o.RequireDirectCTO || g.Mode == "managed" && c.Profile == "cto-direct")
 		var names []string
@@ -62,8 +61,8 @@ func checkConsistencyConditions(ctx context.Context, o Options, test cases.Case,
 			for _, f := range requirements {
 				names = append(names, f.name)
 			}
-		} else if c.Role != "client1" {
-			names = ttl
+		} else {
+			names = cases.ObserverFlags(test.ID, c.Role)
 		}
 		if len(names) == 0 {
 			continue
@@ -81,6 +80,9 @@ func checkConsistencyConditions(ctx context.Context, o Options, test cases.Case,
 			_, observed := flags[name]
 			if source != "launch" && (source != "runtime" || !observed) || v == "" && name != "cache_group" {
 				return fmt.Errorf("%s 缺少有效启动或运行参数 %s", c.Role, name)
+			}
+			if test.ID == "meta.rename_overwrite_strict" && v != "0" {
+				return fmt.Errorf("%s %s=%q，严格改名要求读端元数据缓存时间为 0", c.Role, name, v)
 			}
 			if len(requirements) > 0 {
 				want := requirements[i].value

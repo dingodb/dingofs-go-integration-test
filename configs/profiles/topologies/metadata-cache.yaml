@@ -64,6 +64,14 @@ environment_profiles:
     clients:
       client1: {profile: shared-remote-fill-on-write}
       client2: {profile: shared-remote-fuse-dentry-off}
+  dual.local-writeback.reader-fuse-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-off}
+  dual.local-writeback.reader-fuse-inode-off:
+    clients:
+      client1: {profile: local-writeback-default-suffix}
+      client2: {profile: local-writeback-fuse-inode-off}
   dual.local-writeback.reader-vfs-dentry-off:
     clients:
       client1: {profile: local-writeback-default-suffix}

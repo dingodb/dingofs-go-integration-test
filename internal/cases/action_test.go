@@ -96,7 +96,7 @@ func TestDisjointShortWriteIdentifiesRoleOffsetAndByteCount(t *testing.T) {
 	tc, _ := Lookup("data.disjoint_pwrite")
 	l, _ := check.New(tc.Spec)
 	c := successfulCaseContext(t, tc.ID, l)
-	c.ReaderBoundary = shortPositionedWriter{c.ReaderBoundary.(sparseLocal)}
+	c.ReaderBoundary = shortPositionedWriter{c.ReaderBoundary.(*disjointLocal).sparseLocal}
 	err := tc.Run(context.Background(), c)
 	for _, want := range []string{"client2", "offset=4096", "expected=4096", "actual=4095"} {
 		if !strings.Contains(fmt.Sprint(err), want) {
@@ -126,7 +126,7 @@ func TestDisjointSwappedBlocksIdentifyWrongFileOffset(t *testing.T) {
 	tc, _ := Lookup("data.disjoint_pwrite")
 	l, _ := check.New(tc.Spec)
 	c := successfulCaseContext(t, tc.ID, l)
-	c.WriterBoundary = misplacedBoundaryWrite{c.WriterBoundary.(sparseLocal)}
+	c.WriterBoundary = misplacedBoundaryWrite{c.WriterBoundary.(*disjointLocal).sparseLocal}
 	c.ConsistencyContract = "final-consistency"
 	c.ConsistencyWindow = time.Millisecond
 	err := tc.Run(context.Background(), c)

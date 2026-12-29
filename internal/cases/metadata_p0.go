@@ -366,21 +366,24 @@ func unlinkOpenRace(_ context.Context, c *CaseContext, begin workflowBegin) erro
 		}
 		overlap = overlap || hit
 	}
-	if err = errors.Join(c.Checks.Bool("overlap", true, overlap), c.Checks.Bool("legal", true, true)); err != nil {
+	if err = errors.Join(requireOverlap(c, "overlap", overlap), c.Checks.Bool("legal", true, true)); err != nil {
 		return err
 	}
 	ctx, err = begin("核对双端删除终态")
 	if err != nil {
 		return err
 	}
-	if err = finalConsistencyBarrier(ctx, c, "unlink"); err != nil {
-		return err
-	}
+	published := time.Now()
 	var result error
 	for _, peer := range []struct {
 		role   string
 		client publicationClient
 	}{{"writer", w}, {"reader", r}} {
+		if peer.role == "reader" {
+			if err = finalConsistencyBarrierAt(ctx, c, "unlink", published); err != nil {
+				return errors.Join(result, err)
+			}
+		}
 		list, op, err := peer.client.ReadDir(ctx)
 		if err = operation("list "+peer.role, op, err); err != nil {
 			return err

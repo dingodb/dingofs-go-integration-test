@@ -2,6 +2,10 @@
 version: 1
 default_profile: dual.no-cache.stage-on
 environment_profiles:
+  dual.no-cache.strict-rename:
+    clients:
+      client1: {profile: no-cache-stage-off}
+      client2: {profile: strict-rename-reader}
   dual.no-cache.stage-off:
     clients:
       client1: {profile: no-cache-stage-off}

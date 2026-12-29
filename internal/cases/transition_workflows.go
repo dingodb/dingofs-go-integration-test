@@ -14,7 +14,7 @@ func init() {
 	registerConsistencyCase("data.shrink_read_race", transitionWorkflow(shrinkRead, 8, 4096, false), readersRegistration, []string{"multi-client", "data", "data-transitions", "concurrency"}, []workflowStep{
 		{Operation: "建立基线并预读", Checks: []string{"baseline"}},
 		{Operation: "执行变更并检查操作结果", Checks: []string{"mutation"}},
-		{Operation: "跨端重新打开并比对完整内容", Checks: []string{"participant", "observer"}},
+		{Operation: "跨端重新打开并比对完整内容", Checks: []string{"observer", "participant"}},
 	})
 	registerConsistencyCase("data.regrow_cycles", transitionWorkflow(shrinkRegrow, 1, 8192, false), readersRegistration, []string{"multi-client", "data", "data-transitions"}, []workflowStep{
 		{Operation: "建立基线并预读", Checks: []string{"baseline"}},

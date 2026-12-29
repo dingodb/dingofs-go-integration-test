@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"syscall"
+	"time"
 
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
@@ -97,12 +98,22 @@ func parallelWorkflow(prepare, change parallelAction) func(context.Context, *Cas
 		if e = mutationCheck(c, "results", change(ctx, t)); e != nil {
 			return e
 		}
-		if e = c.Checks.Bool("overlap", true, t.overlap); e != nil {
+		if e = requireOverlap(c, "overlap", t.overlap); e != nil {
 			return e
 		}
 		ctx, e = begin("核对三端目录和对象身份")
 		if e != nil {
 			return e
+		}
+		if c.caseID == "meta.parallel_create_unlink" || c.caseID == "meta.parallel_rename" {
+			published := time.Now()
+			if e = mutationCheck(c, "cold", t.view.verify(ctx, t.c)); e != nil {
+				return e
+			}
+			if e = finalConsistencyBarrierAt(ctx, c, "published", published); e != nil {
+				return e
+			}
+			return errors.Join(mutationCheck(c, "owner", t.view.verify(ctx, t.a)), mutationCheck(c, "peer", t.view.verify(ctx, t.b)))
 		}
 		if e = finalConsistencyBarrier(ctx, c, "published"); e != nil {
 			return e
@@ -243,6 +254,17 @@ func updateDirectory(rename bool) parallelAction {
 				if e = t.remember(ctx, t.b, b, payload); e != nil {
 					return e
 				}
+			}
+			// Verify each writer's own paths without touching its peer's warm entries.
+			if e = missingName(ctx, t.a, a); e != nil {
+				return e
+			}
+			if rename {
+				if e = errors.Join(t.view.files["to-"+a].verify(ctx, t.a, "to-"+a), missingName(ctx, t.b, b), t.view.files["to-"+b].verify(ctx, t.b, "to-"+b)); e != nil {
+					return e
+				}
+			} else if e = t.view.files[b].verify(ctx, t.b, b); e != nil {
+				return e
 			}
 			delete(t.view.files, a)
 			t.view.absent = append(t.view.absent, a)

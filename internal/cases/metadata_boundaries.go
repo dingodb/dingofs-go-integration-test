@@ -206,7 +206,7 @@ func replaceOpenSnapshot(_ context.Context, c *CaseContext, begin workflowBegin)
 			invalid = errors.Join(invalid, fmt.Errorf("%s replace errno=%d read errno=%d bytes=%d, expected complete old or new version", name, replace.Errno, read.Errno, read.Bytes))
 		}
 	}
-	if e = errors.Join(c.Checks.Bool("overlap", true, overlap), mutationCheck(c, "atomic", invalid)); e != nil {
+	if e = errors.Join(requireOverlap(c, "overlap", overlap), mutationCheck(c, "atomic", invalid)); e != nil {
 		return e
 	}
 	ctx, e = begin("核对替换后的目标集合和身份")

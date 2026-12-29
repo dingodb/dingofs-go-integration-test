@@ -2,7 +2,7 @@
 
 [模块索引](../generated/module-index.html) · [Suite 配置](../../configs/suites/filesystem/file.yaml) · [覆盖清单](coverage.csv)
 
-本批七项用例归入 `namespace` 和 `meta-cache`。三个客户端独立挂载同一文件系统，使用 `triple.no-cache.stage-off`。A、B 在每项用例开始时列目录、读取已有文件，并对预期缺失的路径检查 stat 和打开返回 ENOENT。C 不参加预热或变更，在一致性窗口结束后独立核对终态。
+本批七项用例归入 `namespace` 和 `meta-cache`。三个客户端独立挂载同一文件系统，使用 `triple.no-cache.stage-off`。A、B 在每项用例开始时列目录、读取已有文件，并对预期缺失的路径检查 stat 和打开返回 ENOENT。C 不参加预热或变更。并发新增与删除、并发改名两项中，A、B 立即验证各自的变更，C 在竞争结束后立即核验终态。A、B 按[跨端路径等待时间](../environment-yaml-configuration.md#并发和句柄用例的跨端终态)核对完整视图。
 
 ## 七项用例
 

@@ -14,7 +14,7 @@ import (
 
 // Hold one odd block inside the second helper while all other writes may finish.
 type heldPeerWrite struct {
-	sparseLocal
+	*disjointLocal
 	release    chan struct{}
 	lastWrite  chan time.Time
 	digestRead chan time.Time
@@ -28,7 +28,7 @@ func (w heldPeerWrite) WriteSharedAtSync(ctx context.Context, path string, offse
 			return executor.OpResult{}, ctx.Err()
 		}
 	}
-	r, err := w.sparseLocal.WriteSharedAtSync(ctx, path, offset, data)
+	r, err := w.disjointLocal.WriteSharedAtSync(ctx, path, offset, data)
 	if offset == 4096 {
 		w.lastWrite <- time.Now()
 	}
@@ -49,7 +49,7 @@ func TestDisjointTraceShowsWaitingWriterBeforeFinalObservation(t *testing.T) {
 	c := successfulCaseContext(t, tc.ID, l)
 	release := make(chan struct{})
 	lastWrite, digestRead := make(chan time.Time, 1), make(chan time.Time, 1)
-	c.ReaderBoundary = heldPeerWrite{c.ReaderBoundary.(sparseLocal), release, lastWrite, digestRead}
+	c.ReaderBoundary = heldPeerWrite{c.ReaderBoundary.(*disjointLocal), release, lastWrite, digestRead}
 	c.ConsistencyContract = "final-consistency"
 	c.ConsistencyWindow = time.Minute
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -20,7 +20,7 @@
 
 ## 同端热缓存一致性
 
-[本地失效专项](local-invalidation.yaml) 的 `single.local-read.stage-on` 包含等长覆盖、追加、截短、删除重建和改名后原名重建。5 项在同一受管挂载上串行执行，各自使用独立工作目录。变更后的首次读取允许复用未改变的缓存块，错误内容立即失败。详见[样本与验收记录](../../../docs/client-test-migration/validation-40.md)。
+[本地失效专项](local-invalidation.yaml) 的 `single.local-read.stage-on` 包含等长覆盖、追加、截短、删除重建和改名后原名重建。5 项在同一受管挂载上串行执行，各自使用独立工作目录。变更后的首次读取允许复用未改变的缓存块，错误内容立即失败。详见[样本与验收记录](../../../docs/scenario-design/cache-gap-plan.md)。
 
 只运行这 5 项时指定 Profile。将 `run` 换为 `plan --summary` 可以离线预览。
 

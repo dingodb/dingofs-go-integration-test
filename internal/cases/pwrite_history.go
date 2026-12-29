@@ -182,7 +182,7 @@ func pwriteHistory(_ context.Context, c *CaseContext, begin workflowBegin) error
 	}
 	for _, r := range rounds {
 		if !r.overlapped {
-			return mutationCheck(c, "overlap", fmt.Errorf("%s no overlapping same-block requests", r.path))
+			return &InconclusiveError{Reason: r.path + ": no overlapping same-block requests"}
 		}
 	}
 	if e = c.Checks.Bool("overlap", true, true); e != nil {

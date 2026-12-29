@@ -1,7 +1,7 @@
 version: 2
 id: data.disjoint_pwrite
 name: 双客户端不重叠定位写
-description: 两个独立客户端并发发起定位写，各写同一文件中的四个不同区段。全部写入成功后立即核验八段数据是否各自在正确的位置。
+description: 两个独立客户端并发发起定位写，各写同一文件中的四个不同区段。从控制端请求记录核实两端至少一对写请求在途时间交叠，核对八段数据的位置和完整性。缺少交叠证据时不计通过。
 category: data-consistency
 run_level: regression
 parameters: {filename: disjoint}

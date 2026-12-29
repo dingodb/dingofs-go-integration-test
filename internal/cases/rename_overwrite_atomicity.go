@@ -199,6 +199,7 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, opts re
 			break
 		}
 	}
+	published := time.Now()
 	writerActive.Store(false)
 	close(done)
 	readerResult := <-observed
@@ -212,12 +213,15 @@ func phasesRenameOverwriteAtomicity(ctx context.Context, c *CaseContext, opts re
 		_ = c.Checks.Bool("concurrent-reads-recorded", true, false)
 		return readerResult.bad
 	}
-	if err = errors.Join(c.Checks.Bool("concurrent-reads-recorded", true, true), c.Checks.Bool("concurrent-read-sampled", true, readerResult.overlapping > 0)); err != nil {
+	if err = errors.Join(c.Checks.Bool("concurrent-reads-recorded", true, true), requireOverlap(c, "concurrent-read-sampled", readerResult.overlapping > 0)); err != nil {
 		return err
 	}
 	ctx, phaseErr = begin("核验最终覆盖版本")
 	if phaseErr != nil {
 		return phaseErr
+	}
+	if err = finalConsistencyBarrierAt(ctx, c, "final", published); err != nil {
+		return err
 	}
 	final, op, elapsed, err := waitPublishedContent(ctx, c.Reader, c.paramString("target", "target"), versions[rounds], window, time.Now(), c.ConsistencyContract, "final", c.Observations, versions[:rounds]...)
 	if err != nil {

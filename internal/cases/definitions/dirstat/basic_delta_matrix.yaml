@@ -2,7 +2,7 @@ version: 2
 id: dirstat.basic_delta_matrix
 features: [dirstat]
 name: 目录统计基础增量矩阵
-description: 比较目录统计基线、同步值与递归真值。
+description: 修复前只读核对在线计数，再对照同步结果与递归扫描。
 category: filesystem-function
 run_level: regression
 steps:
@@ -14,9 +14,9 @@ steps:
         id: baseline
   - id: delta
     operation: 变更目录并核验同步统计
-    description: 在 scope 下写入一个文件并创建子目录，执行统计同步并核验各项增量。
+    description: 创建 1024 字节文件和空子目录，在约定窗口内先只读核对直接子项，再同步核对。
     checks:
-      - expect: 文件数和子目录数各增加 1，inode 数增加 2，总长度增加 1024 字节。
+      - expect: 修复前后均有一个文件和一个子目录，inode 数为 2，总长度为 1024 字节。
         id: delta
   - id: reconcile
     operation: 以递归扫描核验目录统计

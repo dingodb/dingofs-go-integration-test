@@ -17,6 +17,7 @@ import (
 
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
+	"dingofs-test/internal/payload"
 	"dingofs-test/internal/report"
 	"dingofs-test/internal/runner"
 )
@@ -128,7 +129,7 @@ func assertFsyncFixturePayload(t *testing.T, shared, run, instance string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := check.Payload(7, "payload", 1, 0, 4<<20)
+	want, err := check.Payload(payload.WorkloadSeed(7, "fsync", "data.fsync_visibility"), "payload", 1, 0, 4<<20)
 	if err != nil || !bytes.Equal(got, want) {
 		t.Fatalf("retained target data: got=%d want=%d err=%v", len(got), len(want), err)
 	}

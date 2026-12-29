@@ -134,7 +134,7 @@
 - [本地暂存能力已开启、填充已开启](../../../internal/cases/definitions/cache/local_stage_remote_fill_true_cto_read.yaml) 的专项要求远程填充字节增加，本地暂存和读缓存写入字节都不增加。
 - [远程缓存读取](../../../internal/cases/definitions/cache/remote_read.yaml) 先预热再测量。[关闭写入填充的连续读取](../../../internal/cases/definitions/cache/remote_read_fill_false.yaml) 检查两次直接读取时的客户端命中。客户端从远程组取得数据时，节点仍可能回源。判定节点自身命中或回源，需要节点侧指标。
 - [分层缓存的多代可见性测试](../../suites/consistency/visibility.yaml) 在 `cache-consistency` 中使用 `three-layered`。读到正确版本能证明该次可见性检查通过，区分本地命中和远程命中还需各层的读取证据。
-- [分层路径用例](../../../internal/cases/definitions/cache/layered_read.yaml) 检查对象写入和远程填充。预期首次直接读走远程，复读走本地。连续确认暂存为空后，仅清理自管客户端本地缓存，核对参数已恢复，再检查远程读取和覆盖后的新版本。各阶段的客户端证据在 `joint_phases`，清理结果在 `cache_clear`。
+- [分层路径用例](../../../internal/cases/definitions/cache/layered_read.yaml) 检查对象写入和远程填充。预期首次直接读走远程，复读走本地。首读允许一次与本地填充等长的对象预取，复读要求零 GET，详见[分层缓存专项](../../../docs/cluster40-layered-cache-20261229.md)。连续确认暂存为空后，仅清理自管客户端本地缓存，核对参数已恢复，再检查远程读取和覆盖后的新版本。各阶段的客户端证据在 `joint_phases`，清理结果在 `cache_clear`。
 - [节点读用例](../../../internal/cases/definitions/cache/joint_remote_node_read.yaml) 选择关闭写时填充的独立组。首次读要求节点未命中、对象 GET 成功且字节数覆盖载荷。复读要求节点命中且没有新 GET。`node_reads` 记录节点进程身份、静默期、读前读后样本和增量。节点缺少指标、计数回退或进程变化时，结果为 `INCONCLUSIVE`。
 
 ### 开启写回且文件符合后缀策略

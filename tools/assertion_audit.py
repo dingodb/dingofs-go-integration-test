@@ -212,6 +212,9 @@ NEGATIVE = {
     "meta.rename_visibility": "TestScenarioOracleContractRejectsCorruptionAndPreservesTransportError",
     "data.fsync_visibility": "TestScenarioOracleContractRejectsCorruptionAndPreservesTransportError",
     "cache.joint_remote_capacity_cycle": "TestCapacityCycleRejectsFalsePass",
+    "dirstat.basic_delta_matrix": "TestDirStatAccountingRejectsIncorrectCounters",
+    "dirstat.rename_accounting": "TestDirStatAccountingRejectsIncorrectCounters",
+    "dirstat.recursive_reconcile": "TestDirStatAccountingRejectsIncorrectCounters",
 }
 
 

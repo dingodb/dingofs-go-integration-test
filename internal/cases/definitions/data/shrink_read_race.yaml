@@ -20,9 +20,9 @@ steps:
     expect: 每次得到完整原文或准确的截短前缀。至少一次请求区间重叠。
 - id: reopen
   operation: 跨端重新打开并比对完整内容
-  description: 操作返回后，第二端和第三端分别按名重新打开，读取到EOF并核对stat大小。
+  description: 第三端立即按名打开。第二端等待读端 FUSE 属性和目录项缓存到期后重开。两端均读到 EOF 并核对 stat 大小。
   checks:
-  - id: participant
-    expect: 第二端全量内容和大小正确。
   - id: observer
     expect: 第三端全量内容和大小正确。
+  - id: participant
+    expect: 第二端全量内容和大小正确。

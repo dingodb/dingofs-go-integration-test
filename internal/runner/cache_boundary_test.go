@@ -97,7 +97,13 @@ func TestReaderCacheBoundariesByRoleAndFlag(t *testing.T) {
 				t.Fatalf("chunk ttl=%d: %+v %v", seconds, b, err)
 			}
 			b, err = readerCacheBoundaries(t.Context(), "meta.remote_metadata_matrix", g, client, environment.Resource{})
-			if err != nil || len(b) != 2 || b[0].Flag != cases.InodeTTLFlag || b[0].WindowS != seconds || b[1].Flag != cases.DentryTTLFlag || b[1].WindowS != 7 {
+			if role == "client3" {
+				if err != nil || len(b) != 0 {
+					t.Fatalf("unbound reader affected metadata matrix: %+v %v", b, err)
+				}
+				continue
+			}
+			if err != nil || len(b) != 4 || b[2].Flag != cases.FuseAttrFlag || b[3].Flag != cases.FuseEntryFlag || b[0].Flag != cases.InodeTTLFlag || b[0].WindowS != seconds || b[1].Flag != cases.DentryTTLFlag || b[1].WindowS != 7 {
 				t.Fatalf("mixed ttl=%d: %+v %v", seconds, b, err)
 			}
 		}

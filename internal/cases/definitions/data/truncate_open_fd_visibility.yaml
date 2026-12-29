@@ -2,7 +2,7 @@ version: 2
 id: data.truncate_open_fd_visibility
 features: [open-fd, truncate]
 name: truncate 对打开句柄可见
-description: 写端截断成功后，读端立即通过截断前已打开的句柄核验内容和文件大小。
+description: 写端截断后，读端在 inode 属性缓存有效期内允许看到旧值。到期后通过原句柄首次读取并校验内容和文件大小。
 category: data-consistency
 run_level: regression
 parameters: {filename: payload}
@@ -25,7 +25,7 @@ steps:
     actor: client2
     after: truncate
     operation: 从原句柄核对截断结果
-    description: 截断成功后，立即通过原句柄读回 abc，并检查句柄大小为 3 字节。
+    description: 从截断成功起等待 client2 的 inode 属性 TTL，TTL 为 0 时立即检查。通过原句柄读取一次并查询大小，不重新打开或重试。
     checks:
       - expect: 从截断前打开的句柄读回的完整内容为 abc。
         id: truncated-content

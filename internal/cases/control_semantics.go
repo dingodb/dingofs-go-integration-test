@@ -1,6 +1,7 @@
 package cases
 
 import (
+	"bytes"
 	"context"
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/control"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"syscall"
+	"time"
 )
 
 func QuotaFilesystemCapacity(ctx context.Context, c *CaseContext) error {
@@ -264,7 +266,7 @@ func dirStatProbe(ctx context.Context, c *CaseContext, rename, recursive bool, b
 	if err != nil {
 		return err
 	}
-	if err = c.Checks.Bool("baseline", true, before.Files == 0 && before.Directories == 0 && before.Length == 0); err != nil {
+	if err = c.Checks.Bool("baseline", true, sameDirCounts(before, control.DirStat{})); err != nil {
 		return err
 	}
 	ctx, phaseErr = begin("变更目录并核验同步统计")
@@ -275,8 +277,20 @@ func dirStatProbe(ctx context.Context, c *CaseContext, rename, recursive bool, b
 	if err != nil {
 		return err
 	}
-	r, e = c.Client.WriteFile(ctx, "scope/payload", payload)
-	if err = operation("create dirstat file", r, e); err != nil {
+	// DirInfo and DirSync count direct children. Every probe leaves the same
+	// one-file, one-directory delta at scope, even when its child is nonempty.
+	scope := control.DirStat{Path: "scope", Files: 1, Directories: 1, Inodes: 2, Length: int64(len(payload))}
+	want := []control.DirStat{scope}
+	name := "scope/payload"
+	if rename {
+		r, e = directory.Mkdir(ctx, "source")
+		if err = operation("create dirstat source", r, e); err != nil {
+			return err
+		}
+		name = "source/payload"
+	}
+	r, e = c.Client.WriteFile(ctx, name, payload)
+	if err = exactTransfer("create dirstat file", r, e, len(payload)); err != nil {
 		return err
 	}
 	r, e = directory.Mkdir(ctx, "scope/child")
@@ -290,16 +304,76 @@ func dirStatProbe(ctx context.Context, c *CaseContext, rename, recursive bool, b
 		if !ok {
 			return fmt.Errorf("metadata client required")
 		}
-		r, e = metadata.Rename(ctx, "scope/payload", "scope/renamed")
-		if err = operation("rename dirstat file", r, e); err != nil {
+		// Establish both sides before the move. A source that never counted
+		// the file would otherwise look correct when it is empty again.
+		if err = waitDirCounts(ctx, c,
+			control.DirStat{Path: "source", Files: 1, Inodes: 1, Length: scope.Length},
+			control.DirStat{Path: "scope", Directories: 1, Inodes: 1}); err != nil {
 			return err
 		}
+		want = append(want, control.DirStat{Path: "source"})
+		for _, next := range []string{"scope/payload", "scope/renamed"} {
+			r, e = metadata.Rename(ctx, name, next)
+			if err = operation("rename dirstat file", r, e); err != nil {
+				return err
+			}
+			exists, op, e := c.Client.Exists(ctx, name)
+			if err = operation("check old dirstat path", op, e); err != nil {
+				return err
+			}
+			if exists {
+				return mutationCheck(c, "delta", fmt.Errorf("old path %s still exists", name))
+			}
+			if next == "scope/payload" {
+				if err = waitDirCounts(ctx, c, want...); err != nil {
+					return err
+				}
+			}
+			name = next
+		}
+		got, op, e := c.Client.ReadFile(ctx, name)
+		if err = operation("read renamed dirstat file", op, e); err != nil {
+			return err
+		}
+		if !bytes.Equal(got, payload) || op.Bytes != scope.Length {
+			return mutationCheck(c, "delta", fmt.Errorf("incorrect contents at %s", name))
+		}
 	}
-	after, err := c.DirStat.DirSync(ctx, "scope")
-	if err != nil {
+	if recursive {
+		nested, err := check.Payload(c.Seed, "dirstat-child", 1, 0, 1537)
+		if err != nil {
+			return err
+		}
+		r, e = c.Client.WriteFile(ctx, "scope/child/nested", nested)
+		if err = exactTransfer("create nested dirstat file", r, e, len(nested)); err != nil {
+			return err
+		}
+		want = append(want, control.DirStat{Path: "scope/child", Files: 1, Inodes: 1, Length: int64(len(nested))})
+	}
+
+	// Check every affected parent before the first syncdir --repair.
+	if err = waitDirCounts(ctx, c, want...); err != nil {
 		return err
 	}
-	if err = c.Checks.Bool("delta", true, after.Files-before.Files == 1 && after.Directories-before.Directories == 1 && after.Inodes-before.Inodes == 2 && after.Length-before.Length == int64(len(payload))); err != nil {
+	var maintained control.DirStat
+	var deltaErr error
+	for _, expected := range want {
+		after, err := c.DirStat.DirSync(ctx, expected.Path)
+		if err != nil {
+			return err
+		}
+		if !sameDirCounts(after, expected) {
+			deltaErr = dirDeltaMismatch("after repair", expected, after)
+			break
+		}
+		if expected.Path == "scope" || expected.Path == "scope/child" {
+			maintained.Files += after.Files
+			maintained.Directories += after.Directories
+			maintained.Inodes += after.Inodes
+			maintained.Length += after.Length
+		}
+	}
+	if err = mutationCheck(c, "delta", deltaErr); err != nil {
 		return err
 	}
 	ctx, phaseErr = begin("以递归扫描核验目录统计")
@@ -310,16 +384,56 @@ func dirStatProbe(ctx context.Context, c *CaseContext, rename, recursive bool, b
 	if err != nil {
 		return err
 	}
-	// Recursive strict scan includes the queried directory itself, while the
-	// maintained dirstat describes only its descendants.  Normalize the scan to
-	// the maintained-counter contract before comparing the two views.
-	groundDescendants := dirStatDescendants(ground)
-	equal := groundDescendants.Files == after.Files && groundDescendants.Directories == after.Directories && groundDescendants.Inodes == after.Inodes && groundDescendants.Length == after.Length
+	// The strict scan also counts the queried directory itself.
+	equal := sameDirCounts(dirStatDescendants(ground), maintained)
 	checkErr := c.Checks.Bool("reconciled", true, equal)
 	if equal {
 		return checkErr
 	}
-	return errors.Join(checkErr, dirStatMismatch(after, ground))
+	return errors.Join(checkErr, dirStatMismatch(maintained, ground))
+}
+
+func sameDirCounts(a, b control.DirStat) bool {
+	return a.Files == b.Files && a.Directories == b.Directories && a.Inodes == b.Inodes && a.Length == b.Length
+}
+
+func dirDeltaMismatch(phase string, want, got control.DirStat) error {
+	return fmt.Errorf("dirstat %s %s: want %+v, got %+v", want.Path, phase, want, got)
+}
+
+// Accounting updates are asynchronous. Retry only valid counter snapshots,
+// never a failed query, and require all parents to agree in the same round.
+func waitDirCounts(ctx context.Context, c *CaseContext, expected ...control.DirStat) error {
+	window, err := visibilityWindow(c.ConsistencyWindow)
+	if err != nil {
+		return err
+	}
+	deadline := time.Now().Add(window)
+	for {
+		var mismatch, actual control.DirStat
+		for _, want := range expected {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			got, err := c.DirStat.DirInfo(ctx, want.Path)
+			if err != nil {
+				return err
+			}
+			if !sameDirCounts(got, want) {
+				mismatch, actual = want, got
+				break
+			}
+		}
+		if mismatch.Path == "" {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return mutationCheck(c, "delta", dirDeltaMismatch("before repair", mismatch, actual))
+		}
+		if err := pauseForVisibility(ctx, time.Until(deadline)); err != nil {
+			return err
+		}
+	}
 }
 
 func dirStatDescendants(stat control.DirStat) control.DirStat {

@@ -17,7 +17,7 @@ suites:
       meta.publish_positive: [dual.no-cache.stage-off]
       meta.publish_negative: [dual.no-cache.stage-off]
       meta.swap_layered: [dual.layered-cache]
-      meta.rename_overwrite_strict: [dual.no-cache.stage-off]
+      meta.rename_overwrite_strict: [dual.no-cache.strict-rename]
       data.hot_replace_held: [dual.local-writeback.all-suffixes]
       data.manifest_first_read: [triple.no-cache.stage-off]
       metadata.rsync_directory_mtime: [single.no-cache.stage-off]

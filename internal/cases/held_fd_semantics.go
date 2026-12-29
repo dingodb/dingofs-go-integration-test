@@ -36,31 +36,54 @@ func readWholeHeld(ctx context.Context, h HeldFileClient, size int) ([]byte, err
 	return out, nil
 }
 
-func classifyHeldVersion(actual, v1, v2 []byte) (string, int) {
+type heldVersion struct {
+	outcome                       string
+	firstOther                    int
+	v1Bytes, v2Bytes, commonBytes int
+	firstV1, firstV2, switches    int
+}
+
+func classifyHeldVersion(actual, v1, v2 []byte) heldVersion {
 	if bytes.Equal(actual, v1) {
-		return "FULL_V1", -1
+		return heldVersion{outcome: "FULL_V1", firstOther: -1}
 	}
 	if bytes.Equal(actual, v2) {
-		return "FULL_V2", -1
+		return heldVersion{outcome: "FULL_V2", firstOther: -1}
 	}
 	if len(actual) != len(v1) || len(v1) != len(v2) {
-		return "OTHER", min(len(actual), min(len(v1), len(v2)))
+		return heldVersion{outcome: "OTHER", firstOther: min(len(actual), min(len(v1), len(v2)))}
 	}
-	hasV1, hasV2 := false, false
+	// Count only unambiguous bytes. Keep the evidence bounded even if
+	// every other byte changes generation.
+	m := heldVersion{outcome: "MIXED_V1_V2", firstOther: -1, firstV1: -1, firstV2: -1}
+	last := 0
 	for i := range actual {
-		switch actual[i] {
-		case v1[i]:
-			hasV1 = true
-		case v2[i]:
-			hasV2 = true
+		switch {
+		case actual[i] == v1[i] && actual[i] == v2[i]:
+			m.commonBytes++
+		case actual[i] == v1[i]:
+			if m.firstV1 < 0 {
+				m.firstV1 = i
+			}
+			m.v1Bytes++
+			if last == 2 {
+				m.switches++
+			}
+			last = 1
+		case actual[i] == v2[i]:
+			if m.firstV2 < 0 {
+				m.firstV2 = i
+			}
+			m.v2Bytes++
+			if last == 1 {
+				m.switches++
+			}
+			last = 2
 		default:
-			return "OTHER", i
+			return heldVersion{outcome: "OTHER", firstOther: i}
 		}
 	}
-	if hasV1 && hasV2 {
-		return "MIXED_V1_V2", -1
-	}
-	return "OTHER", 0
+	return m
 }
 
 func recordHeldDiagnostic(c *CaseContext, phase string, published, started time.Time, actual, v1, v2 []byte) {
@@ -68,11 +91,16 @@ func recordHeldDiagnostic(c *CaseContext, phase string, published, started time.
 		return
 	}
 	elapsed := time.Since(published)
-	outcome, firstOther := classifyHeldVersion(actual, v1, v2)
+	version := classifyHeldVersion(actual, v1, v2)
 	digest := sha256.Sum256(actual)
-	detail := "outcome=" + outcome
-	if firstOther >= 0 {
-		detail += fmt.Sprintf(" first_other_offset=%d", firstOther)
+	detail := "outcome=" + version.outcome
+	if version.firstOther >= 0 {
+		detail += fmt.Sprintf(" first_other_offset=%d", version.firstOther)
+	}
+	details := []string{detail}
+	if version.outcome == "MIXED_V1_V2" {
+		details = append(details, fmt.Sprintf("v1_bytes=%d v2_bytes=%d common_bytes=%d first_v1=%d first_v2=%d switches=%d",
+			version.v1Bytes, version.v2Bytes, version.commonBytes, version.firstV1, version.firstV2, version.switches))
 	}
 	*c.Observations = append(*c.Observations, report.VisibilityObservation{
 		Phase:                phase,
@@ -82,7 +110,7 @@ func recordHeldDiagnostic(c *CaseContext, phase string, published, started time.
 		Attempt:              1,
 		Length:               len(actual),
 		Digest:               hex.EncodeToString(digest[:]),
-		PathMismatches:       []string{detail},
+		PathMismatches:       details,
 	})
 }
 
@@ -301,9 +329,7 @@ func truncateOpenFDPhases(ctx context.Context, c *CaseContext, begin workflowBeg
 	if err = operation("create", r, err); err != nil {
 		return err
 	}
-	if barrierErr := finalConsistencyBarrier(ctx, c, "held_fd_semantics"); barrierErr != nil {
-		return barrierErr
-	}
+	// Open before truncation. Only the mutation starts the reader's inode TTL.
 	r, err = h.OpenHeld(ctx, name, false)
 	if err = operation("open held", r, err); err != nil {
 		return err
@@ -331,7 +357,7 @@ func truncateOpenFDPhases(ctx context.Context, c *CaseContext, begin workflowBeg
 	if err != nil {
 		return err
 	}
-	if barrierErr := finalConsistencyBarrierAt(ctx, c, "held_fd_semantics", published); barrierErr != nil {
+	if barrierErr := finalConsistencyBarrierAt(ctx, c, "truncate", published); barrierErr != nil {
 		return barrierErr
 	}
 	got, err := readWholeHeld(ctx, h, len(data)+1)

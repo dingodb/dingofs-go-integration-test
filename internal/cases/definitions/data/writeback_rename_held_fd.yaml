@@ -2,7 +2,7 @@ version: 2
 id: data.writeback_rename_held_fd
 features: [rename, open-fd, writeback]
 name: 预热小文件改名与旧句柄
-description: 改名替换成功后立即重新打开目标路径核对新版，原句柄仍应指向旧文件。
+description: 替换成功后立即验证第三端原句柄仍指向旧文件，第二端在目录项和 FUSE 缓存到期后首次打开目标路径核对新版。
 category: data-consistency
 run_level: regression
 parameters: {filename: payload, version_size: 4KiB}
@@ -20,13 +20,13 @@ steps:
   - id: publish
     operation: 替换路径并区分新旧句柄
     after: baseline
-    description: 同步新版后改名替换
+    description: 同步新版后改名替换，立即读旧句柄，到期后按名打开新版
     checks:
       - expect: 新版本已写入临时文件，fsync 和关闭均成功。
         id: temporary-fsynced
       - expect: 写端成功将临时文件改名并替换目标路径。
         id: rename-published
-      - expect: 替换成功后，从目标路径读到新版本的预期摘要、长度、大小及 EOF。
-        id: new-first-open
       - expect: 通过变更前打开的旧句柄读回的全部字节仍等于旧版本。
         id: old-fd-content
+      - expect: 替换成功后，从目标路径读到新版本的预期摘要、长度、大小及 EOF。
+        id: new-first-open

@@ -185,7 +185,7 @@ type CaseContext struct {
 	Cache                 CacheClient
 	Checks                Checks
 	Seed                  uint64
-	disjointPublished     time.Time
+	disjoint              disjointBatch
 	ConsistencyWindow     time.Duration
 	CTOPolicy             *report.CTOPolicy
 	CTOExpiryControls     *[]report.CTOExpiryControl

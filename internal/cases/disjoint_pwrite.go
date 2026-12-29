@@ -17,10 +17,66 @@ import (
 )
 
 const (
-	disjointBlocks    = 8
-	disjointBlockSize = 4096
-	disjointFileSize  = disjointBlocks * disjointBlockSize
+	disjointBlocks     = 8
+	disjointBlockSize  = 4096
+	disjointFileSize   = disjointBlocks * disjointBlockSize
+	disjointWritePhase = "disjoint-pwrite"
 )
+
+type disjointBatch struct {
+	published time.Time
+	overlap   bool
+}
+
+type disjointEventSource interface {
+	Events() []executor.Event
+}
+
+// Supervisors timestamp the request after acquiring their per-client lock.
+// Only compare elapsed times from one controller's monotonic phase origin.
+// Overlapping request windows include transport and helper processing. They
+// cannot establish simultaneous filesystem calls on separate hosts.
+func disjointRequestsOverlap(writes [2][]executor.Event, path string) bool {
+	var windows [disjointBlocks]*executor.OperationTiming
+	var origin int64
+	for role, op := range []string{"pwrite_sync", "pwrite_shared_sync"} {
+		for _, e := range writes[role] {
+			if e.Phase != disjointWritePhase {
+				continue
+			}
+			i, timing := e.Attempt-1, e.Timing
+			if e.Path != path || e.Op != op || e.Unknown || e.Error != "" || e.Result.Errno != 0 || e.Result.Bytes != disjointBlockSize {
+				return false
+			}
+			if i < 0 || i >= disjointBlocks || i%2 != role || windows[i] != nil {
+				return false
+			}
+			if timing == nil || timing.Helper == nil || !timing.Helper.OperationExecuted || timing.Helper.OperationDuration <= 0 {
+				return false
+			}
+			if timing.PhaseOriginUnixNano == 0 || timing.StartedElapsed < 0 || timing.CompletedElapsed <= timing.StartedElapsed ||
+				timing.CompletedElapsed-timing.StartedElapsed != timing.Duration {
+				return false
+			}
+			if origin != 0 && origin != timing.PhaseOriginUnixNano {
+				return false
+			}
+			origin, windows[i] = timing.PhaseOriginUnixNano, timing
+		}
+	}
+	if slices.Contains(windows[:], nil) {
+		return false
+	}
+	for i := 0; i < disjointBlocks; i += 2 {
+		for j := 1; j < disjointBlocks; j += 2 {
+			a, b := windows[i], windows[j]
+			if a.StartedElapsed < b.CompletedElapsed && b.StartedElapsed < a.CompletedElapsed {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 type sharedPositionedWriter interface {
 	WriteSharedAtSync(context.Context, string, int64, []byte) (executor.OpResult, error)
@@ -44,7 +100,7 @@ func DisjointPwrite(ctx context.Context, c *CaseContext) error {
 }
 
 func prepareDisjointFile(ctx context.Context, c *CaseContext, client Client, key string) error {
-	c.disjointPublished = time.Time{}
+	c.disjoint = disjointBatch{}
 	path := c.paramString("filename", "disjoint")
 	r, err := client.WriteFile(ctx, path, make([]byte, disjointFileSize))
 	if err = operation("create disjoint file", r, err); err != nil {
@@ -77,6 +133,14 @@ func writeDisjointBlocks(ctx context.Context, c *CaseContext, key string) error 
 	}
 	results := make([]error, disjointBlocks)
 	finished := make([]time.Time, disjointBlocks)
+	var sources [2]disjointEventSource
+	var before [2]int
+	for role, client := range []BoundaryClient{c.WriterBoundary, c.ReaderBoundary} {
+		if source, ok := client.(disjointEventSource); ok {
+			sources[role], before[role] = source, len(source.Events())
+		}
+	}
+	origin := time.Now()
 	start := make(chan struct{})
 	var ready, joined sync.WaitGroup
 	ready.Add(disjointBlocks)
@@ -99,6 +163,7 @@ func writeDisjointBlocks(ctx context.Context, c *CaseContext, key string) error 
 					return err
 				}
 				offset := i * disjointBlockSize
+				ctx = executor.WithOperationTrace(ctx, disjointWritePhase, i+1, origin)
 				r, err := write(ctx, path, int64(offset), data[offset:offset+disjointBlockSize:offset+disjointBlockSize])
 				finished[i] = time.Now()
 				if err = operation(fmt.Sprintf("%s positioned write offset=%d", actor, offset), r, err); err != nil {
@@ -131,7 +196,15 @@ func writeDisjointBlocks(ctx context.Context, c *CaseContext, key string) error 
 		}
 		return err
 	}
-	c.disjointPublished = published
+	var writes [2][]executor.Event
+	for role, source := range sources {
+		if source != nil {
+			if events := source.Events(); len(events) >= before[role] {
+				writes[role] = events[before[role]:]
+			}
+		}
+	}
+	c.disjoint = disjointBatch{published: published, overlap: disjointRequestsOverlap(writes, path)}
 	return c.Checks.Length(key, disjointBlocks, int64(complete))
 }
 
@@ -139,7 +212,7 @@ func verifyDisjointBlocks(ctx context.Context, c *CaseContext, digestKey, timeKe
 	if c.ReaderBoundary == nil {
 		return fmt.Errorf("reader client must support digest and positioned read")
 	}
-	if c.disjointPublished.IsZero() {
+	if c.disjoint.published.IsZero() {
 		return fmt.Errorf("final positioned read requires completed writes")
 	}
 	path := c.paramString("filename", "disjoint")
@@ -151,7 +224,7 @@ func verifyDisjointBlocks(ctx context.Context, c *CaseContext, digestKey, timeKe
 	if err != nil {
 		return err
 	}
-	started := c.disjointPublished
+	started := c.disjoint.published
 	if c.ConsistencyContract == "final-consistency" {
 		if err := waitFinalBoundary(ctx, started, window); err != nil {
 			return err
@@ -226,6 +299,11 @@ func verifyDisjointBlocks(ctx context.Context, c *CaseContext, digestKey, timeKe
 		if err != nil {
 			return errors.Join(digestErr, err)
 		}
+	}
+	// Always check the digest and individual blocks first. A confirmed data
+	// failure must take precedence over an inconclusive concurrency sample.
+	if digestErr == nil && !c.disjoint.overlap {
+		return &InconclusiveError{Reason: "disjoint pwrite lacks evidence of overlapping client1/client2 controller request windows"}
 	}
 	return errors.Join(digestErr, c.Checks.Bool(blockKey, true, true))
 }

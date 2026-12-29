@@ -2707,6 +2707,22 @@
     },
     {
       "config": "configs/suites/consistency/metadata.yaml",
+      "suite": "metadata-cache",
+      "profile": "dual.local-writeback.reader-fuse-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/metadata.yaml",
+      "suite": "metadata-cache",
+      "profile": "dual.local-writeback.reader-fuse-inode-off",
+      "case": "meta.remote_metadata_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/metadata.yaml",
       "suite": "metadata-single",
       "profile": "dual.local-writeback.default-suffix",
       "case": "meta.remote_metadata_matrix",
@@ -3421,14 +3437,6 @@
     {
       "config": "configs/suites/consistency/publication.yaml",
       "suite": "joint-publication",
-      "profile": "dual.no-cache.stage-off",
-      "case": "meta.rename_overwrite_strict",
-      "smoke": false,
-      "sample": false
-    },
-    {
-      "config": "configs/suites/consistency/publication.yaml",
-      "suite": "joint-publication",
       "profile": "dual.local-read.stage-on",
       "case": "meta.swap_local",
       "smoke": false,
@@ -3455,6 +3463,14 @@
       "suite": "joint-publication",
       "profile": "dual.local-writeback.all-suffixes",
       "case": "data.hot_replace_held",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/publication.yaml",
+      "suite": "joint-publication",
+      "profile": "dual.no-cache.strict-rename",
+      "case": "meta.rename_overwrite_strict",
       "smoke": false,
       "sample": false
     },

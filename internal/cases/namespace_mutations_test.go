@@ -59,6 +59,9 @@ func (p *p0Fixture) MetadataProbe(ctx context.Context, op, path, target string, 
 		if err := p.syncRace(ctx); err != nil {
 			return executor.OpResult{}, err
 		}
+		if p.fault == "double-success" {
+			return executor.OpResult{}, nil
+		}
 		if p.fault == "bad-unlink" {
 			return executor.OpResult{Errno: int(syscall.EIO)}, nil
 		}
@@ -88,6 +91,7 @@ func TestNamespaceMutationOracles(t *testing.T) {
 	for _, tt := range []struct{ id, role, fault, key string }{
 		{"meta.exclusive_create_race", "client2", "bad-create", "exclusive"},
 		{"meta.rename_unlink_race", "client2", "bad-unlink", "atomic"},
+		{"meta.rename_unlink_race", "client2", "double-success", "atomic"},
 		{"metadata.denied_mutations", "client2", "allow-write", "write/errno"},
 		{"fs.rename_nonempty_integrity", "client1", "damage-target", "target"},
 		{"meta.cross_parent_subtree", "client3", "stale-subtree", "cold"},
@@ -102,5 +106,19 @@ func TestNamespaceMutationOracles(t *testing.T) {
 				t.Fatalf("expected %s: %v", tt.key, err)
 			}
 		})
+	}
+}
+
+func TestNoOverlapDoesNotClaimProductFailure(t *testing.T) {
+	ledger, err := check.New(check.Spec{Required: []string{"overlap", "atomic"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &CaseContext{Checks: ledger}
+	if _, ok := requireOverlap(c, "overlap", false).(*InconclusiveError); !ok {
+		t.Fatal("missing contention accepted")
+	}
+	if r := ledger.Finish(); r.Status != report.Inconclusive || len(r.Checks) != 0 {
+		t.Fatalf("unexpected ledger: %+v", r)
 	}
 }

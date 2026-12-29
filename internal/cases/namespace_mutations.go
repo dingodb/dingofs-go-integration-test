@@ -77,6 +77,15 @@ func mutationCheck(c *CaseContext, key string, e error) error {
 	return errors.Join(c.Checks.Bool(key, true, e == nil), e)
 }
 
+// Missing contention is a gap in the experiment. Do not write a failed
+// product assertion: the ledger gives a recorded failure precedence.
+func requireOverlap(c *CaseContext, key string, hit bool) error {
+	if !hit {
+		return &InconclusiveError{Reason: key + ": no overlapping requests observed"}
+	}
+	return c.Checks.Bool(key, true, true)
+}
+
 type namespaceCall func() (executor.OpResult, error)
 
 func compete(a, b namespaceCall) (executor.OpResult, executor.OpResult, bool, error) {
@@ -102,7 +111,11 @@ func compete(a, b namespaceCall) (executor.OpResult, executor.OpResult, bool, er
 }
 
 func verifyRace(ctx context.Context, c *CaseContext, key string, leaves map[string]expectedLeaf, absent []string) error {
-	if err := finalConsistencyBarrier(ctx, c, key); err != nil {
+	published := time.Now()
+	roles := []string{"client1", "client2", "client3"}
+	if c.caseID == "meta.rename_unlink_race" {
+		roles = []string{"client3", "client1", "client2"}
+	} else if err := finalConsistencyBarrierAt(ctx, c, key, published); err != nil {
 		return err
 	}
 	var names []string
@@ -111,7 +124,12 @@ func verifyRace(ctx context.Context, c *CaseContext, key string, leaves map[stri
 	}
 	slices.Sort(names)
 	var result error
-	for _, role := range []string{"client1", "client2", "client3"} {
+	for _, role := range roles {
+		if role == "client1" && c.caseID == "meta.rename_unlink_race" {
+			if err := finalConsistencyBarrierAt(ctx, c, key, published); err != nil {
+				return errors.Join(result, err)
+			}
+		}
 		r, ok := c.Clients[role].(publicationClient)
 		if !ok {
 			return fmt.Errorf("missing %s", role)
@@ -172,7 +190,7 @@ func exclusiveRace(_ context.Context, c *CaseContext, begin workflowBegin) error
 		}
 		leaves[path] = expectedLeaf{m.Inode, want}
 	}
-	if e = errors.Join(c.Checks.Bool("overlap", true, overlap), c.Checks.Bool("exclusive", true, len(leaves) == 8)); e != nil {
+	if e = errors.Join(requireOverlap(c, "overlap", overlap), c.Checks.Bool("exclusive", true, len(leaves) == 8)); e != nil {
 		return e
 	}
 	ctx, e = begin("三端核对唯一胜者")
@@ -230,15 +248,21 @@ func renameUnlinkRace(_ context.Context, c *CaseContext, begin workflowBegin) er
 		absent = append(absent, src)
 		switch {
 		case rename.Errno == 0 && unlink.Errno == int(syscall.ENOENT):
+			if e = errors.Join(missingName(ctx, a, src), x.verify(ctx, a, dst)); e != nil {
+				return mutationCheck(c, "atomic", e)
+			}
 			leaves[dst] = x
 		case unlink.Errno == 0 && rename.Errno == int(syscall.ENOENT):
+			if e = missingName(ctx, b, src); e != nil {
+				return mutationCheck(c, "atomic", e)
+			}
 			absent = append(absent, dst)
 		default:
 			conflict := fmt.Errorf("%s inode=%d rename errno=%d unlink errno=%d request_overlap=%t", src, x.ino, rename.Errno, unlink.Errno, hit)
 			return mutationCheck(c, "atomic", errors.Join(conflict, describeConflict(ctx, c, src, dst, x)))
 		}
 	}
-	if e = errors.Join(c.Checks.Bool("overlap", true, overlap), c.Checks.Bool("atomic", true, true)); e != nil {
+	if e = errors.Join(requireOverlap(c, "overlap", overlap), c.Checks.Bool("atomic", true, true)); e != nil {
 		return e
 	}
 	ctx, e = begin("核验改名与删除终态")

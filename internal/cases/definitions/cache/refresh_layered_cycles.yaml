@@ -20,7 +20,7 @@ steps:
   - id: v1/first/content
     expect: 返回字节数与完整内容均符合该版本。
   - id: v1/first/path
-    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。
 - id: v1-repeat
   operation: 直接读取v1/repeat
   description: 第二端重新打开并直接读取，检查本地磁盘命中。
@@ -42,7 +42,7 @@ steps:
   - id: v2/first/content
     expect: 返回字节数与完整内容均符合该版本。
   - id: v2/first/path
-    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。
 - id: v2-repeat
   operation: 直接读取v2/repeat
   description: 第二端重新打开并直接读取，检查本地磁盘命中。
@@ -64,7 +64,7 @@ steps:
   - id: v3/first/content
     expect: 返回字节数与完整内容均符合该版本。
   - id: v3/first/path
-    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。
 - id: v3-repeat
   operation: 直接读取v3/repeat
   description: 第二端重新打开并直接读取，检查本地磁盘命中。
@@ -86,7 +86,7 @@ steps:
   - id: v4/first/content
     expect: 返回字节数与完整内容均符合该版本。
   - id: v4/first/path
-    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。
 - id: v4-repeat
   operation: 直接读取v4/repeat
   description: 第二端重新打开并直接读取，检查本地磁盘命中。
@@ -108,7 +108,7 @@ steps:
   - id: v5/first/content
     expect: 返回字节数与完整内容均符合该版本。
   - id: v5/first/path
-    expect: 远端缓存命中计数覆盖载荷，未混入其他读取路径。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。
 - id: v5-repeat
   operation: 直接读取v5/repeat
   description: 第二端重新打开并直接读取，检查本地磁盘命中。

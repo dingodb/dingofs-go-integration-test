@@ -12,19 +12,25 @@ import (
 
 func TestCTOMutationsPublishExactContent(t *testing.T) {
 	for _, sync := range []bool{false, true} {
-		w, _ := startTestHelper(t)
+		// A synchronous mutation can wait for local storage under load.
+		// This test checks the published bytes and has no latency assertion.
+		w, _ := startTestHelperWithTimeout(t, 5*time.Second)
 		ctx := context.Background()
 		base := bytes.Repeat([]byte("A"), 65536)
 		if r, e := w.WriteFile(ctx, "payload", base); e != nil || r.Errno != 0 {
 			t.Fatalf("baseline %+v %v", r, e)
 		}
+		extended := append(bytes.Clone(base[:1024]), make([]byte, 1024)...)
+		appended := append(bytes.Clone(extended), "tail"...)
+		patched := bytes.Clone(appended)
+		copy(patched[1023:], "XY")
 		for _, tc := range []struct {
 			m    FileMutation
 			want []byte
 		}{
 			{FileMutation{Kind: "truncate", Size: 1024, Sync: sync}, base[:1024]},
-			{FileMutation{Kind: "truncate", Size: 2048, Sync: sync}, append(bytes.Clone(base[:1024]), make([]byte, 1024)...)},
-			{FileMutation{Kind: "append", Data: []byte("tail"), Sync: sync}, append(append(bytes.Clone(base[:1024]), make([]byte, 1024)...), []byte("tail")...)},
+			{FileMutation{Kind: "truncate", Size: 2048, Sync: sync}, extended},
+			{FileMutation{Kind: "append", Data: []byte("tail"), Sync: sync}, appended},
 		} {
 			r, e := w.PublishMutation(ctx, "payload", tc.m)
 			if e != nil || r.Errno != 0 {
@@ -39,9 +45,9 @@ func TestCTOMutationsPublishExactContent(t *testing.T) {
 		if e != nil || r.Errno != 0 || r.Bytes != 2 {
 			t.Fatalf("pwrite %+v %v", r, e)
 		}
-		got, _, _ := w.ReadFile(ctx, "payload")
-		if string(got[1023:1025]) != "XY" || got[1022] != 'A' || got[1025] != 0 {
-			t.Fatal("pwrite damaged guard")
+		got, r, e := w.ReadFile(ctx, "payload")
+		if e != nil || r.Errno != 0 || !bytes.Equal(got, patched) {
+			t.Fatalf("read after pwrite len=%d want=%d result=%+v err=%v", len(got), len(patched), r, e)
 		}
 	}
 }

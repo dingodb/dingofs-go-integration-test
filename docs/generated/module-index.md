@@ -2,14 +2,14 @@
 
 由 `tools/check_dev_modules.py --write` 生成。[交互查询](module-index.html) · [执行权限与资源](suite-index.md) · [模块配置](../../configs/modules.yaml)
 
-共 15 个模块、285 个用例。40 环境 Full 包含 443 个唯一场景。下表按正式 Suite 展开 906 个实例，包含 16 环境及重复入口。默认列仅标记模块日常抽样的实际入口。
+共 15 个模块、285 个用例。40 环境 Full 包含 445 个唯一场景。下表按正式 Suite 展开 908 个实例，包含 16 环境及重复入口。默认列仅标记模块日常抽样的实际入口。
 
 | 功能域 | 模块 | 标识 | 用例 | 默认场景 | Full 必测 / 观察 / 受阻 |
 |---|---|---|---:|---:|---|
 | 文件系统接口与元数据 | [挂载与会话](#mount) | `mount` | 6 | 3 | 7 / 0 / 0 |
 | 文件系统接口与元数据 | [文件与目录操作](#namespace) | `namespace` | 42 | 19 | 53 / 0 / 0 |
 | 文件系统接口与元数据 | [属性、权限与扩展属性](#attr) | `attr` | 20 | 4 | 21 / 0 / 0 |
-| 文件系统接口与元数据 | [元数据一致性与缓存可见性](#meta-cache) | `meta-cache` | 22 | 7 | 52 / 0 / 0 |
+| 文件系统接口与元数据 | [元数据一致性与缓存可见性](#meta-cache) | `meta-cache` | 22 | 7 | 54 / 0 / 0 |
 | 数据读写与一致性 | [基础与边界读写](#io) | `io` | 46 | 3 | 80 / 0 / 0 |
 | 数据读写与一致性 | [多端数据一致性](#consistency) | `consistency` | 53 | 7 | 115 / 0 / 0 |
 | 数据读写与一致性 | [写回、持久化与客户端恢复](#recovery) | `recovery` | 13 | 2 | 16 / 8 / 0 |
@@ -142,8 +142,8 @@
 | [`meta.rename_overwrite_atomicity`](../../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml) 并发 rename 覆盖原子性 | [consistency/visibility.yaml#cache-smoke](../../configs/suites/consistency/visibility.yaml) | `dual.local-writeback.default-suffix` | — | — | regular, smoke |
 | [`meta.rename_overwrite_atomicity`](../../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml) 并发 rename 覆盖原子性 | [consistency/visibility.yaml#visibility](../../configs/suites/consistency/visibility.yaml) | `dual.no-cache.stage-on` | — | — | client/baseline |
 | [`meta.rename_overwrite_atomicity`](../../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml) 并发 rename 覆盖原子性 | [filesystem/existing-mounts.yaml#integration](../../configs/suites/filesystem/existing-mounts.yaml) | `cross-client` | — | — | client/integration |
-| [`meta.rename_overwrite_strict`](../../internal/cases/definitions/metadata/rename_overwrite_strict.yaml) 并发 rename 覆盖期间的逐次读取完整性 | [consistency/client-p0.yaml#client-p0](../../configs/suites/consistency/client-p0.yaml) | `dual.no-cache.stage-off` | — | — | client/p0 |
-| [`meta.rename_overwrite_strict`](../../internal/cases/definitions/metadata/rename_overwrite_strict.yaml) 并发 rename 覆盖期间的逐次读取完整性 | [consistency/publication.yaml#joint-publication](../../configs/suites/consistency/publication.yaml) | `dual.no-cache.stage-off` | — | 必测 | full, release |
+| [`meta.rename_overwrite_strict`](../../internal/cases/definitions/metadata/rename_overwrite_strict.yaml) 并发 rename 覆盖期间的逐次读取完整性 | [consistency/client-p0.yaml#client-p0](../../configs/suites/consistency/client-p0.yaml) | `dual.no-cache.strict-rename` | — | — | client/p0 |
+| [`meta.rename_overwrite_strict`](../../internal/cases/definitions/metadata/rename_overwrite_strict.yaml) 并发 rename 覆盖期间的逐次读取完整性 | [consistency/publication.yaml#joint-publication](../../configs/suites/consistency/publication.yaml) | `dual.no-cache.strict-rename` | — | 必测 | full, release |
 | [`meta.rename_unlink_race`](../../internal/cases/definitions/metadata/rename_unlink_race.yaml) 跨端改名与删除竞争 | [filesystem/namespace.yaml#namespace-races](../../configs/suites/filesystem/namespace.yaml) | `triple.no-cache.stage-off` | 是 | 必测 | full, release |
 | [`meta.replace_open_snapshot`](../../internal/cases/definitions/metadata/replace_open_snapshot.yaml) 覆盖改名期间读取完整版本 | [filesystem/attribute.yaml#metadata-boundaries](../../configs/suites/filesystem/attribute.yaml) | `dual.no-cache.stage-off` | 是 | 必测 | full, release |
 | [`meta.single_dir_create_visibility`](../../internal/cases/definitions/metadata/single_dir_create_visibility.yaml) 单目录创建过程跨客户端可见性 | [consistency/links-and-attributes.yaml#dual-regression](../../configs/suites/consistency/links-and-attributes.yaml) | `dual.no-cache.stage-off` | — | — | — |
@@ -273,6 +273,8 @@
 | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) 远端缓存元数据矩阵 | [consistency/metadata.yaml#metadata-cache](../../configs/suites/consistency/metadata.yaml) | `dual.shared-remote.reader-fuse-vfs-off` | — | 必测 | full, release |
 | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) 远端缓存元数据矩阵 | [consistency/metadata.yaml#metadata-cache](../../configs/suites/consistency/metadata.yaml) | `dual.shared-remote.reader-fuse-inode-off` | — | 必测 | full, release |
 | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) 远端缓存元数据矩阵 | [consistency/metadata.yaml#metadata-cache](../../configs/suites/consistency/metadata.yaml) | `dual.shared-remote.reader-fuse-dentry-off` | — | 必测 | full, release |
+| [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) 远端缓存元数据矩阵 | [consistency/metadata.yaml#metadata-cache](../../configs/suites/consistency/metadata.yaml) | `dual.local-writeback.reader-fuse-off` | — | 必测 | full, release |
+| [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) 远端缓存元数据矩阵 | [consistency/metadata.yaml#metadata-cache](../../configs/suites/consistency/metadata.yaml) | `dual.local-writeback.reader-fuse-inode-off` | — | 必测 | full, release |
 | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) 远端缓存元数据矩阵 | [consistency/metadata.yaml#metadata-single](../../configs/suites/consistency/metadata.yaml) | `dual.local-writeback.default-suffix` | — | 必测 | full, release |
 | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) 远端缓存元数据矩阵 | [consistency/metadata.yaml#metadata-single](../../configs/suites/consistency/metadata.yaml) | `dual.local-writeback.reader-vfs-dentry-off` | — | 必测 | full, release |
 | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) 远端缓存元数据矩阵 | [consistency/metadata.yaml#metadata-single](../../configs/suites/consistency/metadata.yaml) | `dual.local-writeback.reader-vfs-inode-attr-off` | — | 必测 | full, release |

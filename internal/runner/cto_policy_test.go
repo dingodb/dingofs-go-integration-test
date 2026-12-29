@@ -89,11 +89,15 @@ func TestCTOReaderEvidence(t *testing.T) {
 	if p, err := resolve(ctoReaderProof(5, 12, 10)); err != nil || p.cto.WindowS != 5 || len(p.boundaries) != 1 {
 		t.Fatal(p, err)
 	}
-	for _, id := range []string{"data.rename_open_fd_persistence", "meta.rename_overwrite_atomicity"} {
-		test, _ = cases.Lookup(id)
-		if p, err := resolve(environment.Resource{}); err != nil || p.cto != nil || len(p.boundaries) != 0 {
-			t.Fatal(id, p, err)
-		}
+	test, _ = cases.Lookup("data.rename_open_fd_persistence")
+	if p, err := resolve(environment.Resource{}); err != nil || p.cto != nil || len(p.boundaries) != 0 {
+		t.Fatal(test.ID, p, err)
+	}
+	// An atomicity case can have a warm-path terminal window independent of CTO.
+	test, _ = cases.Lookup("meta.rename_overwrite_atomicity")
+	p, err := resolve(ctoReaderProof(5, 12, 10))
+	if err != nil || p.cto != nil || len(p.boundaries) != 3 || p.boundaries[0] != cases.NewCacheBoundary("client2", cases.DentryTTLFlag, 12, "launch") {
+		t.Fatal(test.ID, p, err)
 	}
 }
 func TestCTOOptionsAndReplay(t *testing.T) {

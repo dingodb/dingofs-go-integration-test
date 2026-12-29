@@ -134,7 +134,7 @@ go run ./cmd/dingofs-test-runner plan --dry-run --run-file configs/runs/client/p
 | 测试一个模块 | [模块索引](docs/generated/module-index.md) · [选测与完整验收](docs/functional-test-workflow.md#单项功能与模块选测) | 快速检查用 `--module`。完整验收按目标套件核对必测场景和未覆盖项 |
 | 测试缓存命中、刷新、清理后回读 | [客户端缓存专项](configs/suites/cache/README.md) | 用 `suites list --domain cache` 查三个入口，按文件执行 `plan --summary` |
 | 验证多组件协作 | [日常集成](configs/runs/regular.yaml) · [集成测试指南](docs/functional-test-workflow.md) | 核对跨客户端可见性、缓存路径和资源回收 |
-| 40 集群普通回归 | [普通回归调度脚本](tools/ordinary40.py) | `python3 tools/ordinary40.py --optimized` 离线核对 361 项，加 `--execute` 执行。排除故障、管理变更和磁盘夹具 |
+| 40 集群普通回归 | [普通回归调度脚本](tools/ordinary40.py) | `python3 tools/ordinary40.py --optimized` 离线核对 416 项，加 `--execute` 执行。排除故障、管理变更和磁盘夹具 |
 | 全量回归与发布验收 | [全量回归](docs/full-regression.md) · [发布必测](docs/regression-quality.md) | 按固定清单审计覆盖和结果 |
 | POSIX 外部工具 | [xfstests、fsx、fsstress](docs/posix-tools.md) | 使用 `posix plan` 查看清单，按专用环境执行预检和测试 |
 | 独立环境故障注入 | [env_79 故障专项](docs/fault-testing.md) · [独立 YAML](configs/environments/dedicated/79-dingostore.yaml) | 用 `cases list --category fault` 查看 [96 项 YAML 用例](internal/cases/definitions/fault/)，按[专项套件索引](configs/specials/README.md)选择原六条、冒烟、回归或主题套件。`fault precheck` 检查环境，`fault baseline` 验证双端读写，`fault run` 需单独授权 |
@@ -142,7 +142,7 @@ go run ./cmd/dingofs-test-runner plan --dry-run --run-file configs/runs/client/p
 
 已有挂载和受控启动两种模式都适用于测试人员和开发人员。需要验证新二进制或启动参数时，选择受控启动。只需在已有客户端上复现读写问题时，可复用挂载。
 
-[正常功能增量与选测命令](docs/scenario-design/normal-functions.md) · [功能覆盖审计与补测决策](docs/functional-coverage-audit.md) · [40 集群快速全量入口](docs/cluster40-weekend.md#复现与交接) · [功能与一致性测试场景总体设计](docs/scenario-design/README.md) · [三端数据一致性用例](docs/scenario-design/data-transitions.md) · [元数据并发用例](docs/scenario-design/namespace-parallel.md) · [缓存失效用例](docs/scenario-design/cache-refresh.md) · [联合一致性用例](docs/scenario-design/joint-publication.md) · [执行结果审计与发布必测](docs/regression-quality.md) · [40 集群全量回归与断点续跑](docs/full-regression.md) · [日常回归清单](configs/runs/README.md)
+[正常功能增量与选测命令](docs/scenario-design/normal-functions.md) · [功能覆盖审计与补测决策](docs/functional-coverage-audit.md) · [断言有效性与并发干扰审计](docs/assertion-audit.md) · [40 集群快速全量入口](docs/cluster40-weekend.md#复现与交接) · [功能与一致性测试场景总体设计](docs/scenario-design/README.md) · [三端数据一致性用例](docs/scenario-design/data-transitions.md) · [元数据并发用例](docs/scenario-design/namespace-parallel.md) · [缓存失效用例](docs/scenario-design/cache-refresh.md) · [联合一致性用例](docs/scenario-design/joint-publication.md) · [执行结果审计与发布必测](docs/regression-quality.md) · [40 集群全量回归与断点续跑](docs/full-regression.md) · [日常回归清单](configs/runs/README.md)
 
 [开发自测与模块划分方案](docs/dev-selftest-design/README.md) · [按五个功能域浏览用例和预览选测范围](docs/dev-selftest-design/preview.html) · [框架分工与验收清单](docs/dev-selftest-design/acceptance.md)
 

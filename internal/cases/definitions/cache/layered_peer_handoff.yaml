@@ -25,7 +25,7 @@ steps:
   - id: b-before/content
     expect: 读取长度和每个字节均符合当前文件的预期版本。
   - id: b-before/path
-    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。
 - id: b-before-warm
   operation: b-before-warm
   description: B 从本地缓存复读同一版本。
@@ -47,7 +47,7 @@ steps:
   - id: a-after/content
     expect: 读取长度和每个字节均符合当前文件的预期版本。
   - id: a-after/path
-    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于新前缀长度 4096 字节。
 - id: a-after-warm
   operation: a-after-warm
   description: A 复读局部写入后的完整版本，核验本地与远端读取量。
@@ -69,7 +69,7 @@ steps:
   - id: b-final/content
     expect: 读取长度和每个字节均符合当前文件的预期版本。
   - id: b-final/path
-    expect: 远端读取量覆盖载荷，命中增加且未命中不增加，无本地读取或对象回源。
+    expect: 远端命中且读取量等于载荷，无未命中或本地加载。若发生客户端对象 GET，仅允许一次，字节数和本地填充量均须等于载荷长度。
 - id: b-final-warm
   operation: b-final-warm
   description: B 从本地缓存复读同一版本。

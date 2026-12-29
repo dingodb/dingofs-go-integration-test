@@ -142,7 +142,7 @@ func samePageWrites(ctx context.Context, t *transitionRun) error {
 		copy(f.want[right:], b)
 	}
 	if !overlap {
-		return errors.New("no overlapping write request intervals")
+		return &InconclusiveError{Reason: "no overlapping write request intervals"}
 	}
 	return nil
 }

@@ -22,11 +22,11 @@ steps:
     expect: 控制端至少一轮请求区间重叠。
 - id: final
   operation: 核对三端目录和对象身份
-  description: 操作返回后三端立即分别核对精确目录集合、对象类型、inode、文件长度和内容，复查应消失的路径。
+  description: 每端立即校验自己的变更，第三端立即核对终态。两预热端在相关缓存到期后核对精确目录集合、对象类型、inode、文件长度和内容，复查应消失的路径。
   checks:
+  - id: cold
+    expect: 第三端首轮查询符合预期。
   - id: owner
     expect: 第一端符合预期。
   - id: peer
     expect: 第二端符合预期。
-  - id: cold
-    expect: 第三端首轮查询符合预期。

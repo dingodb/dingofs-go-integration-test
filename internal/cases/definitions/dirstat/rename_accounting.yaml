@@ -2,7 +2,7 @@ version: 2
 id: dirstat.rename_accounting
 features: [dirstat, rename]
 name: 目录统计重命名记账
-description: 验证重命名后的统计与递归结果一致。
+description: 核对跨父目录移动和同目录改名后的源、目标计数和内容。
 category: filesystem-function
 run_level: regression
 steps:
@@ -14,9 +14,9 @@ steps:
         id: baseline
   - id: delta
     operation: 变更目录并核验同步统计
-    description: 创建文件和子目录，在目录内改名文件后同步统计，核验文件数、目录数、inode 数和长度。
+    description: 先核对两侧基线，从 source 移入 scope 再改名，验证旧路径消失和内容，修复前核对两侧计数。
     checks:
-      - expect: 文件数和子目录数各增加 1，inode 数增加 2，总长度增加 1024 字节。
+      - expect: 源目录清空，目标目录保留一个文件、一个目录和 1024 字节，修复前后均符合预期。
         id: delta
   - id: reconcile
     operation: 以递归扫描核验目录统计

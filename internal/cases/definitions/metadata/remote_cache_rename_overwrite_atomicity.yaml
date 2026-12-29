@@ -2,7 +2,7 @@ version: 2
 id: meta.remote_cache_rename_overwrite_atomicity
 features: [rename]
 name: 远程缓存下并发 rename 覆盖原子性
-description: 写端反复原子替换目标，读端每次打开都应读到已开始发布的完整版本。最后一次覆盖返回后立即核验最终版本。
+description: 写端反复原子替换目标，读端每次打开都应读到已开始发布的完整版本。并发期逐次检查完整性，最后一次覆盖后按读端目录项和 FUSE 缓存时间核验最终版本。
 category: metadata-consistency
 run_level: regression
 parameters: {target: target, staged: staged, rounds: "200", version_size: 1MiB, cache_quiet_period: 1s}
@@ -31,7 +31,7 @@ steps:
   - id: final
     operation: 核验最终覆盖版本
     after: concurrent-overwrite
-    description: reader 立即读到最终完整版本。
+    description: 读端等待相关缓存到期后首次打开，逐字节核对最终版本。
     checks:
       - expect: 读端在最后一次覆盖后的最终状态检查中读到最终版本。
         id: final-visible

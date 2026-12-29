@@ -21,7 +21,7 @@ func TestSuiteLevelEntryPoints(t *testing.T) {
 		{"recovery/client-crash", fault, "fault", "--case", "data.fdatasync_open_crash_recovery", 1, 1},
 		{"consistency/close-to-open", normal, "close-to-open", "--case", "data.overwrite_reopen_visibility", 5, 0},
 		{"consistency/metadata", normal, "metadata-cache", "--case", "data.two_writer_truncate_append", 7, 0},
-		{"consistency/metadata", normal, "metadata-cache", "--case", "meta.remote_metadata_matrix", 6, 0},
+		{"consistency/metadata", normal, "metadata-cache", "--case", "meta.remote_metadata_matrix", 8, 0},
 		{"application/tools", normal, "tools", "--tag", "rsync", 2, 0},
 		{"application/tools", normal, "tools", "--tag", "tar", 1, 0},
 		{"filesystem/existing-mounts", attached, "integration", "--environment-profile", "single-client", 6, 0},

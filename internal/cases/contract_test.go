@@ -350,7 +350,8 @@ func caseFixture(t *testing.T, id string, ledger *check.Ledger, size uint64) *Ca
 		return common
 	case "data.disjoint_pwrite":
 		writer := sparseLocal{localMetadata: baseMetadata}
-		common.WriterBoundary, common.ReaderBoundary = writer, writer
+		common.WriterBoundary = &disjointLocal{sparseLocal: writer}
+		common.ReaderBoundary = &disjointLocal{sparseLocal: writer}
 		return common
 	case "meta.readdir_mutation":
 		paged := pagedLocal{treeLocal: treeLocal{baseMetadata}}

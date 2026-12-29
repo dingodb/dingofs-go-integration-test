@@ -81,7 +81,7 @@
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.publish_negative,参与端负目录项失效,M07,新增,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.publish_peer_changes,第二端增删后整树发布与冷端首查,M06,新增,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.publish_positive,参与端旧根失效,M07,新增,1,0,0
-文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.remote_metadata_matrix,远端缓存元数据矩阵,M04,d3e4251,13,0,0
+文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.remote_metadata_matrix,远端缓存元数据矩阵,M04,d3e4251,15,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.rename_recreate_old_visibility,改名后旧路径重建的双路径可见性,M02,d3e4251,1,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.rename_visibility,跨客户端改名与元数据可见性,M02,d3e4251,2,0,0
 文件系统接口与元数据,元数据一致性与缓存可见性,meta-cache,meta.swap_layered,分层缓存下热目录树同名替换,M08,新增,1,0,0

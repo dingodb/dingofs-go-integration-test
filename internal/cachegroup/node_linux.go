@@ -428,13 +428,34 @@ func readCacheLogMarkerEvidence(r *NodeResource, marker string) (bool, error) {
 			return false, e
 		}
 		for _, line := range strings.Split(string(buf[:n]), "\n") {
-			if strings.Contains(line, marker) {
+			if matchesDiskThresholdLine(line, marker) {
 				r.ObservedLogEntries = append(r.ObservedLogEntries, filepath.Join(r.Directory, name)+": "+line)
 				return true, nil
 			}
 		}
 	}
 	return false, nil
+}
+
+// A percentage in a timestamp, the current usage, or an unrelated log
+// record cannot establish the configured stop threshold.
+func matchesDiskThresholdLine(line, marker string) bool {
+	_, rest, ok := strings.Cut(line, "space%(")
+	if !ok {
+		return false
+	}
+	usage, tail, ok := strings.Cut(rest, ")")
+	if !ok || !strings.Contains(tail, "stop(cache=Y") {
+		return false
+	}
+	_, threshold, ok := strings.Cut(usage, "/")
+	if !ok {
+		return false
+	}
+	if strings.HasPrefix(marker, "stop(") {
+		return threshold == "90.00" && strings.Contains(tail, marker)
+	}
+	return threshold == marker
 }
 
 // boundedOutput prevents a faulty binary from filling controller memory.

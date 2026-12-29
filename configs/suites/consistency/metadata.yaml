@@ -30,6 +30,9 @@ suites:
         - dual.shared-remote.reader-fuse-vfs-off
         - dual.shared-remote.reader-fuse-inode-off
         - dual.shared-remote.reader-fuse-dentry-off
+        # 与共享远程读端相同，固定 FUSE 元数据缓存关闭，仅改变 inode TTL。
+        - dual.local-writeback.reader-fuse-off
+        - dual.local-writeback.reader-fuse-inode-off
 
   # 每次只调整读端的一项元数据缓存设置。
   metadata-single:

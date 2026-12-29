@@ -179,7 +179,7 @@ Group 将使用同一套配置的用例编到一起，共用挂载和资源。�
 | --- | --- |
 | `close-to-open` | 每次写端成功关闭后，读端立即首次打开目标文件。读取前不做读端 stat，不等待 TTL，不重试。首次内容、长度或同轮元数据不符即失败。 |
 | `cache-expiry` | 写端完成对应操作后开始计时，读端按下表等待并发起一轮检查。 |
-| `atomicity` | 按操作逐次判定。以并发 rename 覆盖为例，每次读取必须是已开始发布的完整版本，缺失、短读、混合内容或未知版本都会失败。循环结束立即核验最终版本。 |
+| `atomicity` | 按操作逐次判定。以并发 rename 覆盖为例，每次读取必须是已开始发布的完整版本，缺失、短读、混合内容或未知版本都会失败。循环结束后，严格改名立即核验，普通改名按读端缓存边界核验。 |
 | `file-handle` | 操作返回后立即核验原句柄的语义，另行判断重新打开的结果。`data.unlink_open_fd` 立即读旧句柄，原路径按 Dentry 边界检查 ENOENT。 |
 | `final-consistency` | 普通最终可见性用例默认等待 10 秒，可在用例 YAML 顶层写 `consistency_window: 5s` 等大于零且不超过 60 秒的时长。该设置只适用于普通最终一致性。 |
 
@@ -191,7 +191,24 @@ Group 将使用同一套配置的用例编到一起，共用挂载和资源。�
 
 Inode 在等于 TTL 时已过期。Dentry 和 Chunk 在整秒等于 TTL 时仍可能有效，需要跨过下一秒。Chunk 参数在客户端启动时确定，测试过程不修改它。默认值为 10 秒时，检查时间固定为 11 秒。`data.chunk_cache_matrix` 分别使用热读端和冷读端的配置，验证跨块读回结果。该结果本身不能证明指定缓存层发生过命中。
 
-`meta.remote_metadata_matrix` 的创建、覆盖和截断步骤使用 Inode 边界，改名使用 Dentry 边界。下表中的改名流程按指定步骤使用 Dentry 边界，其余步骤保留用例的普通窗口。预先查找不存在路径的 negative dentry 场景可能涉及 FUSE 负缓存，保留普通最终可见性判定。
+### 并发和句柄用例的跨端终态
+
+每个实例从参与端的启动记录或已核验挂载的运行参数取值，缺少证据时不能判为通过。FUSE 等待时间取 `fuse_attr_cache_timeout_s` 和 `fuse_entry_cache_timeout_s` 的较大值。下表的路径等待时间取 FUSE 等待时间和 Dentry 边界的较大值。相关缓存同时计时。等待期间不探测跨端目标，到点只检查一轮。报告的 `cache_boundaries` 记录角色、参数、时长和来源，`observations` 中的 `*/final-boundary` 记录实际等待。
+
+| 场景 | 立即检查 | 跨端终态 |
+|---|---|---|
+| `data.shrink_read_race` | 并发读只能返回完整原文或准确的截短前缀。第三端在竞争结束后立即读取 | 第二端等待 FUSE 超时后重开并检查全文和大小 |
+| `data.writeback_rename_held_fd` | 第三端通过原句柄读取旧文件 | 第二端按路径等待时间首次打开新版 |
+| 普通及远程缓存 Rename 覆盖 | 并发读取的合法版本、长度和重叠证据 | 第二端按路径等待时间核验最终版本。远程场景继续核验缓存命中 |
+| `meta.rename_overwrite_strict` | 读端的 FUSE 属性、目录项和 VFS inode、dentry 四个超时必须为 0 | 不等待，首次读取必须是最终版本 |
+| 并发创建与删除、并发改名、改名与删除竞争 | 每轮核验操作返回值和各自成功变更的路径，第三端立即核验终态。对同一源名的改名和删除只能有一方成功 | 第一端和第二端均预热过，按两端路径等待时间的较大值检查完整视图 |
+| `meta.unlink_open_race` | 每轮核验打开和删除的合法结果，写端立即核验删除终态 | 预热读端按路径等待时间核验目录、stat 和打开结果 |
+
+`meta.remote_metadata_matrix` 创建后使用 Inode 边界，覆盖和截断取 Inode 边界与 FUSE 等待时间的较大值，改名使用路径等待时间。要单独验证 inode TTL，可在 [metadata-cache](../configs/suites/consistency/metadata.yaml) 选择相同数据缓存模式下的 `reader-fuse-off` 和 `reader-fuse-inode-off`。两者都关闭读端 FUSE 属性、目录项和 readdir 缓存，后者将 inode TTL 设为 0，覆盖和截断后立即检查。保留 FUSE 缓存的组合用于端到端验证。
+
+### 其他改名流程
+
+下表中的改名流程按指定步骤使用 Dentry 边界，其余步骤保留用例的普通窗口。预先查找不存在路径的 negative dentry 场景可能涉及 FUSE 负缓存，保留普通最终可见性判定。
 
 | 用例 | 计时起点 | 检查阶段 |
 | --- | --- | --- |

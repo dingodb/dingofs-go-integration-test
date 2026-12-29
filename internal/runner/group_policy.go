@@ -50,9 +50,9 @@ var managedNamespaceContracts = map[string]string{
 	"data.serial_strict_matrix":               "ffc413f9fce82af6ad07587b9bc97d350e791b57f666d7e06a862e83822641ed",
 	"data.size_transition_matrix":             "e0153d5f648fc8d0d37fd5d204a4d685137ca5e09ad0aa1179f63aeb37a6c2d7",
 	"data.writeback_recreate_inode":           "427b3e80f01505225ea5536b22eccaae7950ce0424405c34bd212345955fd920",
-	"data.writeback_rename_held_fd":           "b23d011f97be9f0f87467630e8ed085386497e4e7e6439881cfb6b273e6aff5f",
+	"data.writeback_rename_held_fd":           "7916afdbf7a5c8187003faff53f662bc5c98f1191dcdf682d673c4614be1f398",
 	"data.writeback_rename_publish":           "3b11b1162711cc9d6ab93f077efc81d92fe3a67a5b73ee3d3719e4fb2289dc38",
-	"meta.remote_metadata_matrix":             "c872817e859d8321efcf8356580705742c57b1d817e333ff4522f514f5b7f901",
+	"meta.remote_metadata_matrix":             "eee9219fe1a2201f7828e6dbfcc064221062334e3d9ec2cf1749ca60d97beb06",
 }
 
 func reviewedManagedGroup(g environment.GroupSpec, c cases.Case) bool {

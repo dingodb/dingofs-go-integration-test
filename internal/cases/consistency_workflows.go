@@ -53,5 +53,9 @@ func peerAndCold(h Handler, caps ...string) Registration {
 // handler. Step names and check lists are validated at catalog load time.
 func registerConsistencyCase(id string, phases func(context.Context, *CaseContext, workflowBegin) error, requirements func(Handler, ...string) Registration, tags []string, steps []workflowStep) {
 	registrations[id] = requirements(func(ctx context.Context, c *CaseContext) error { return phases(ctx, c, directMetadataPhase(ctx)) })
+	switch id {
+	case "meta.rename_overwrite_strict", "meta.rename_unlink_race", "meta.unlink_open_race":
+		registrations[id] = withBehaviorRevision(registrations[id], 2)
+	}
 	registerWorkflow(id, tags, steps, metadataPhases(phases))
 }

@@ -6,6 +6,7 @@ import (
 	"dingofs-test/internal/control"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
+	"path"
 	"slices"
 	"strings"
 	"syscall"
@@ -15,6 +16,7 @@ import (
 
 type semanticsClient struct {
 	Client
+	dirs                                         map[string]bool
 	data                                         map[string][]byte
 	manifest                                     executor.ManifestSummary
 	links                                        map[string]executor.FileMetadata
@@ -51,15 +53,37 @@ func (s *semanticsControl) ClearQuota(_ context.Context, p string) (control.Quot
 	delete(s.quotas, p)
 	return control.Quota{Path: p}, nil
 }
-func (*semanticsControl) DirInfo(context.Context, string) (control.DirStat, error) {
-	return control.DirStat{}, nil
+func (s *semanticsControl) DirInfo(_ context.Context, name string) (control.DirStat, error) {
+	return s.count(name, false), nil
 }
-func (*semanticsControl) DirInfoRecursive(context.Context, string) (control.DirStat, error) {
-	// Strict recursive scans include the queried directory itself.
-	return control.DirStat{Files: 1, Directories: 2, Inodes: 3, Length: 1024}, nil
+func (s *semanticsControl) DirInfoRecursive(_ context.Context, name string) (control.DirStat, error) {
+	return s.count(name, true), nil
 }
-func (*semanticsControl) DirSync(context.Context, string) (control.DirStat, error) {
-	return control.DirStat{Files: 1, Directories: 1, Inodes: 2, Length: 1024}, nil
+func (s *semanticsControl) DirSync(ctx context.Context, name string) (control.DirStat, error) {
+	return s.DirInfo(ctx, name)
+}
+
+func (s *semanticsControl) count(name string, recursive bool) control.DirStat {
+	stat := control.DirStat{Path: name}
+	inScope := func(entry string) bool {
+		if recursive {
+			return entry == name || strings.HasPrefix(entry, name+"/")
+		}
+		return path.Dir(entry) == name
+	}
+	for file, data := range s.client.data {
+		if inScope(file) {
+			stat.Files++
+			stat.Length += int64(len(data))
+		}
+	}
+	for dir := range s.client.dirs {
+		if inScope(dir) {
+			stat.Directories++
+		}
+	}
+	stat.Inodes = stat.Files + stat.Directories
+	return stat
 }
 func (*semanticsControl) WarmupDirectory(context.Context, string) (control.WarmupResult, error) {
 	return control.WarmupResult{RequestID: "d", Files: 2}, nil
@@ -149,7 +173,11 @@ func (s *semanticsClient) Exists(_ context.Context, name string) (bool, executor
 	_, ok := s.data[name]
 	return ok, executor.OpResult{}, nil
 }
-func (s *semanticsClient) Mkdir(context.Context, string) (executor.OpResult, error) {
+func (s *semanticsClient) Mkdir(_ context.Context, name string) (executor.OpResult, error) {
+	if s.dirs == nil {
+		s.dirs = make(map[string]bool)
+	}
+	s.dirs[name] = true
 	return executor.OpResult{}, nil
 }
 func (s *semanticsClient) ReadDirAt(context.Context, string) ([]string, executor.OpResult, error) {

@@ -45,7 +45,20 @@ profiles:
 
   # 1. 按缓存层对照
 
-  # 1.1 关闭 FUSE 三项缓存，观察截断追加后的可见性。
+  # 与下方预设配对。只额外关闭 inode 属性缓存，验证覆盖和截断后立即可见。
+  local-writeback-fuse-inode-off:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: true
+    fuse_attr_cache_timeout_s: 0
+    fuse_entry_cache_timeout_s: 0
+    fuse_enable_readdir_cache: false
+    vfs_meta_inode_attr_ttl_s: 0
+
+  # 1.1 关闭 FUSE 三项元数据缓存，保留 VFS 默认 TTL。
   local-writeback-fuse-off:
     cache_store: disk                 # 使用本地磁盘存储
     enable_cache: true                # 开启本地数据读缓存

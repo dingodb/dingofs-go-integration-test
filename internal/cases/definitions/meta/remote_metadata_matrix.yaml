@@ -2,7 +2,7 @@ version: 2
 id: meta.remote_metadata_matrix
 features: [overwrite, truncate, rename]
 name: 远端缓存元数据矩阵
-description: 创建、覆盖和截断后按读端 Inode TTL 检查属性和内容，改名后按读端 Dentry TTL 加 1 秒检查新旧路径。
+description: 创建后按读端 inode TTL 检查。覆盖和截断取 inode TTL 与 FUSE 属性、目录项超时的最大值，改名取 dentry TTL 加 1 秒与 FUSE 超时的最大值。VFS 专项关闭读端 FUSE 元数据缓存。
 category: data-consistency
 run_level: regression
 parameters: {filename: payload, version_size: 4KiB}

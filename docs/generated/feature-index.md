@@ -19,18 +19,18 @@
 | [layered-cache](#layered-cache) | 分层缓存 | 6 | 6 | 6 | 1 |
 | [local-cache](#local-cache) | 本地读缓存 | 14 | 14 | 14 | 4 |
 | [open-fd](#open-fd) | 打开句柄语义 | 15 | 16 | 16 | 1 |
-| [overwrite](#overwrite) | 覆盖写 | 45 | 107 | 106 | 6 |
+| [overwrite](#overwrite) | 覆盖写 | 45 | 109 | 108 | 6 |
 | [permission](#permission) | 权限变更与拒绝 | 13 | 15 | 15 | 1 |
 | [quota](#quota) | 配额限制 | 5 | 5 | 0 | 0 |
 | [readdir](#readdir) | 目录读取 | 5 | 8 | 8 | 1 |
 | [remote-cache](#remote-cache) | 远端访问 | 30 | 39 | 39 | 6 |
 | [remount](#remount) | 重挂后持久性 | 3 | 3 | 3 | 1 |
-| [rename](#rename) | 改名及覆盖 | 46 | 86 | 85 | 8 |
+| [rename](#rename) | 改名及覆盖 | 46 | 88 | 87 | 8 |
 | [sparse-file](#sparse-file) | 稀疏文件 | 5 | 10 | 10 | 1 |
 | [subdir-mount](#subdir-mount) | 子目录挂载 | 4 | 4 | 4 | 1 |
 | [symlink](#symlink) | 符号链接 | 2 | 2 | 2 | 1 |
 | [trash](#trash) | 回收站 | 1 | 1 | 0 | 0 |
-| [truncate](#truncate) | 截断与扩展 | 34 | 74 | 74 | 1 |
+| [truncate](#truncate) | 截断与扩展 | 34 | 76 | 76 | 1 |
 | [unlink](#unlink) | 删除及重建 | 21 | 34 | 34 | 3 |
 | [warmup](#warmup) | 预热 | 1 | 1 | 0 | 0 |
 | [writeback](#writeback) | 写回 | 20 | 23 | 21 | 4 |
@@ -479,6 +479,8 @@
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.default-suffix` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-attr-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-entry-off` | 常规 |
+| meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-inode-off` | 常规 |
+| meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-readdir-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-vfs-dentry-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-vfs-inode-attr-off` | 常规 |
@@ -662,6 +664,8 @@
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.default-suffix` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-attr-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-entry-off` | 常规 |
+| meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-inode-off` | 常规 |
+| meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-readdir-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-vfs-dentry-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-vfs-inode-attr-off` | 常规 |
@@ -674,7 +678,7 @@
 | namespace | [`meta.rename_overwrite_atomicity`](../../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml) | `dual.local-read.stage-off` | 常规 |
 | namespace | [`meta.rename_overwrite_atomicity`](../../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml) | `dual.local-writeback.default-suffix` | 常规 |
 | namespace | [`meta.rename_overwrite_atomicity`](../../internal/cases/definitions/metadata/rename_overwrite_atomicity.yaml) | `dual.no-cache.stage-on` | 常规 |
-| namespace | [`meta.rename_overwrite_strict`](../../internal/cases/definitions/metadata/rename_overwrite_strict.yaml) | `dual.no-cache.stage-off` | 常规 |
+| namespace | [`meta.rename_overwrite_strict`](../../internal/cases/definitions/metadata/rename_overwrite_strict.yaml) | `dual.no-cache.strict-rename` | 常规 |
 | meta-cache | [`meta.rename_recreate_old_visibility`](../../internal/cases/definitions/metadata/rename_recreate_old_visibility.yaml) | `dual.no-cache.stage-on` | 常规 |
 | namespace | [`meta.rename_unlink_race`](../../internal/cases/definitions/metadata/rename_unlink_race.yaml) | `triple.no-cache.stage-off` | 快测候选 4 |
 | meta-cache | [`meta.rename_visibility`](../../internal/cases/definitions/metadata/rename_visibility.yaml) | `dual.no-cache.stage-off-reader-fuse-metadata-off` | 常规 |
@@ -803,6 +807,8 @@
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.default-suffix` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-attr-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-entry-off` | 常规 |
+| meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-inode-off` | 常规 |
+| meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-fuse-readdir-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-vfs-dentry-off` | 常规 |
 | meta-cache | [`meta.remote_metadata_matrix`](../../internal/cases/definitions/meta/remote_metadata_matrix.yaml) | `dual.local-writeback.reader-vfs-inode-attr-off` | 常规 |

@@ -453,9 +453,3 @@ func randomReopen(c *CaseContext, begin workflowBegin, id string) error {
 	}
 	return errors.Join(gap, c.Checks.Bool("final", true, true))
 }
-func requireOverlap(c *CaseContext, key string, hit bool) error {
-	if !hit {
-		return &InconclusiveError{Reason: key + ": no overlapping requests observed"}
-	}
-	return c.Checks.Bool(key, true, true)
-}

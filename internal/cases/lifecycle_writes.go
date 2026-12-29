@@ -34,7 +34,7 @@ func shrinkPrefixRace(ctx context.Context, t *transitionRun) error {
 		copy(f.want[offset:], data)
 	}
 	if !overlap {
-		return errors.New("no overlap between shrink and prefix write")
+		return &InconclusiveError{Reason: "no overlap between shrink and prefix write"}
 	}
 	return nil
 }
@@ -77,7 +77,7 @@ func replaceAliasRace(ctx context.Context, t *transitionRun) error {
 		return e
 	}
 	if !hit {
-		return errors.New("no overlap between replace and alias write")
+		return &InconclusiveError{Reason: "no overlap between replace and alias write"}
 	}
 	copy(dst.want[3840:], patch)
 	t.files = []transitionFile{{dst.name, src.want}, {alias, dst.want}}
@@ -157,7 +157,7 @@ func recreateDualWrite(ctx context.Context, t *transitionRun) (result error) {
 		}
 	}
 	if !overlap {
-		return errors.New("no overlap between held and new writes")
+		return &InconclusiveError{Reason: "no overlap between held and new writes"}
 	}
 	return nil
 }

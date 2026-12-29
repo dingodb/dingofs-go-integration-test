@@ -226,6 +226,22 @@ func TestCacheLogMarkerReadsOwnedLogDirectory(t *testing.T) {
 	}
 }
 
+func TestDiskThresholdMarkerBelongsToStopEvent(t *testing.T) {
+	for _, line := range []string{
+		"space%(90.00/95.00), inode%(0.01/90.00), stop(cache=Y,stage=Y)",
+		"space%(97.00/90.00), stop(cache=N,stage=N)",
+		"unrelated 90.00 stop(cache=Y,stage=Y)",
+	} {
+		if matchesDiskThresholdLine(line, "90.00") || matchesDiskThresholdLine(line, "stop(cache=Y,stage=Y)") {
+			t.Fatalf("accepted unrelated marker in %q", line)
+		}
+	}
+	line := "space%(97.00/90.00), inode%(0.01/90.00), stop(cache=Y,stage=Y)"
+	if !matchesDiskThresholdLine(line, "90.00") || !matchesDiskThresholdLine(line, "stop(cache=Y,stage=Y)") {
+		t.Fatal("missing matching stop event")
+	}
+}
+
 func TestBuiltinCacheLayers(t *testing.T) {
 	r := NodeResource{Directory: t.TempDir(), Node: Node{BaseConfig: "templates/remote-cache.conf", ListenIP: "127.0.0.1", ListenPort: 51020}, MemberID: "member", GroupName: "group", OverrideFlags: map[string]string{"log_v": "2", "id": "wrong"}}
 	flags, base, err := nodeFlags(r, []string{"127.0.0.1:6700"})

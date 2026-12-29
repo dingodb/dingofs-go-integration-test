@@ -14,6 +14,8 @@ const (
 	FileHandle       = "file-handle"
 	FinalConsistency = "final-consistency"
 
+	FuseAttrFlag  = "fuse_attr_cache_timeout_s"
+	FuseEntryFlag = "fuse_entry_cache_timeout_s"
 	InodeTTLFlag  = "vfs_meta_inode_attr_ttl_s"
 	DentryTTLFlag = "vfs_meta_dentry_cache_ttl_s"
 	ChunkTTLFlag  = "vfs_meta_chunk_fresh_time_s"
@@ -46,7 +48,7 @@ func CaseContract(id string) string {
 		"data.pwrite_history", "data.overlap_ranges", "data.overwrite_read_race", "data.shrink_read_race",
 		"data.disjoint_pwrite":
 		return Atomicity
-	case "data.unlink_open_fd", "data.rename_open_fd_persistence", "data.truncate_open_fd_visibility",
+	case "data.unlink_open_fd", "data.rename_open_fd_persistence",
 		"data.hardlink_open_fd_lifecycle", "data.write_during_read_consistency", "data.rename_held_write",
 		"data.replace_held_updates", "data.recreate_held_updates", "data.writeback_rename_held_fd",
 		"data.held_alias_rename", "meta.replace_open_snapshot", "data.hot_replace_held":
@@ -60,10 +62,15 @@ func CaseContract(id string) string {
 
 func CacheFlags(id string) []string {
 	switch id {
-	case "metadata.ctime_cross_client", "metadata.mtime_cross_client", "metadata.directory_attr_roundtrip":
+	case "data.truncate_open_fd_visibility", "metadata.ctime_cross_client", "metadata.mtime_cross_client", "metadata.directory_attr_roundtrip":
 		return []string{InodeTTLFlag}
-	case "meta.remote_metadata_matrix":
-		return []string{InodeTTLFlag, DentryTTLFlag}
+	case "data.shrink_read_race":
+		return []string{FuseAttrFlag, FuseEntryFlag}
+	case "meta.remote_metadata_matrix", "meta.rename_overwrite_strict":
+		return []string{InodeTTLFlag, DentryTTLFlag, FuseAttrFlag, FuseEntryFlag}
+	case "data.writeback_rename_held_fd", "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity",
+		"meta.parallel_create_unlink", "meta.parallel_rename", "meta.rename_unlink_race", "meta.unlink_open_race":
+		return []string{DentryTTLFlag, FuseAttrFlag, FuseEntryFlag}
 	case "data.unlink_open_fd", "meta.batch_namespace_visibility", "meta.directory_tree_rename_visibility",
 		"meta.rename_recreate_old_visibility", "meta.rename_visibility",
 		"metadata.rename_overwrite_identity", "metadata.unlink_recreate_identity":
@@ -72,6 +79,26 @@ func CacheFlags(id string) []string {
 		return []string{ChunkTTLFlag}
 	}
 	return nil
+}
+
+// Both mutators have warmed each other's paths. A cold third mount and
+// a held descriptor never need a path-expiry delay.
+func ObserverFlags(id, role string) []string {
+	switch id {
+	case "meta.parallel_create_unlink", "meta.parallel_rename", "meta.rename_unlink_race":
+		if role == "client1" || role == "client2" {
+			return CacheFlags(id)
+		}
+		return nil
+	case "data.shrink_read_race", "data.writeback_rename_held_fd", "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity", "meta.rename_overwrite_strict", "meta.unlink_open_race", "meta.remote_metadata_matrix":
+		if role != "client2" {
+			return nil
+		}
+	}
+	if role == "client1" {
+		return nil
+	}
+	return CacheFlags(id)
 }
 
 // The inode freshness predicate is strict. Dentry and read-chunk entries
@@ -101,7 +128,41 @@ func (c *CaseContext) checkBoundary(key string, window, elapsed time.Duration, m
 	return c.Checks.Duration(key, window, elapsed)
 }
 
+// No probes while waiting. All relevant caches age from the same quiet
+// boundary. The runner records and verifies the flags of each warm reader.
+func (c *CaseContext) updateWindow(vfs string) time.Duration {
+	var w time.Duration
+	for _, b := range c.CacheBoundaries {
+		if b.Flag == FuseAttrFlag || b.Flag == FuseEntryFlag || b.Flag == vfs {
+			w = max(w, time.Duration(b.WindowS)*time.Second)
+		}
+	}
+	return w
+}
+
 func (c *CaseContext) observationWindow(phase string) (time.Duration, error) {
+	switch c.caseID {
+	case "data.shrink_read_race":
+		if phase == "final" {
+			return c.updateWindow(""), nil
+		}
+	case "data.writeback_rename_held_fd":
+		if phase == "new" {
+			return c.updateWindow(DentryTTLFlag), nil
+		}
+	case "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity", "meta.rename_unlink_race":
+		if phase == "final" {
+			return c.updateWindow(DentryTTLFlag), nil
+		}
+	case "meta.parallel_create_unlink", "meta.parallel_rename":
+		if phase == "published" {
+			return c.updateWindow(DentryTTLFlag), nil
+		}
+	case "meta.unlink_open_race":
+		if phase == "unlink" {
+			return c.updateWindow(DentryTTLFlag), nil
+		}
+	}
 	switch c.rule {
 	case CloseToOpen, Atomicity, FileHandle:
 		return 0, nil
@@ -109,10 +170,13 @@ func (c *CaseContext) observationWindow(phase string) (time.Duration, error) {
 		switch c.caseID {
 		case "meta.remote_metadata_matrix":
 			if phase == "renamed" {
-				return c.cacheWindow("client2", DentryTTLFlag), nil
+				return max(c.cacheWindow("client2", DentryTTLFlag), c.updateWindow("")), nil
+			}
+			if phase == "overwritten" || phase == "truncated" {
+				return max(c.cacheWindow("client2", InodeTTLFlag), c.updateWindow("")), nil
 			}
 			return c.cacheWindow("client2", InodeTTLFlag), nil
-		case "metadata.ctime_cross_client", "metadata.mtime_cross_client", "metadata.directory_attr_roundtrip":
+		case "data.truncate_open_fd_visibility", "metadata.ctime_cross_client", "metadata.mtime_cross_client", "metadata.directory_attr_roundtrip":
 			return c.cacheWindow("client2", InodeTTLFlag), nil
 		case "metadata.rename_overwrite_identity", "metadata.unlink_recreate_identity":
 			return c.cacheWindow("client2", DentryTTLFlag), nil

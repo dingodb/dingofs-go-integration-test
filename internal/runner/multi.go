@@ -59,9 +59,6 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 		crossHost = crossHost || resources[client.Role].HostID != resources["client1"].HostID
 	}
 	for _, role := range roles {
-		if role == "client1" {
-			continue
-		}
 		b, err := readerCacheBoundaries(ctx, testCase.ID, g, clients[role], resources[role])
 		if err != nil {
 			return finish(err), nil, nil

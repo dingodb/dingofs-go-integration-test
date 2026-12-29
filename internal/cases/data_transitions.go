@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"time"
 
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/executor"
@@ -81,12 +82,26 @@ func transitionWorkflow(action transitionAction, rounds, size int, syncOpen bool
 		if e != nil {
 			return e
 		}
-		if e = mutationCheck(c, "mutation", action(ctx, t)); e != nil {
+		actionErr := action(ctx, t)
+		if _, incomplete := actionErr.(*InconclusiveError); incomplete {
+			return actionErr
+		}
+		if e = mutationCheck(c, "mutation", actionErr); e != nil {
 			return e
 		}
 		ctx, e = begin("跨端重新打开并比对完整内容")
 		if e != nil {
 			return e
+		}
+		if c.caseID == "data.shrink_read_race" {
+			published := time.Now()
+			if e = mutationCheck(c, "observer", t.verify(ctx, t.c)); e != nil {
+				return e
+			}
+			if e = finalConsistencyBarrierAt(ctx, c, "final", published); e != nil {
+				return e
+			}
+			return mutationCheck(c, "participant", t.verify(ctx, t.b))
 		}
 		if e = finalConsistencyBarrier(ctx, c, "final"); e != nil {
 			return e
@@ -206,7 +221,7 @@ func raceTransfer(ctx context.Context, t *transitionRun, mode string) error {
 		f.want = a
 	}
 	if !overlap {
-		return errors.New("no overlapping client requests in eight rounds")
+		return &InconclusiveError{Reason: "no overlapping client requests in eight rounds"}
 	}
 	if mode == "overlap" {
 		if e := finalConsistencyBarrier(ctx, t.CaseContext, "resolve"); e != nil {
@@ -357,7 +372,7 @@ func oldHandle(ctx context.Context, t *transitionRun, rename bool) (result error
 			return err
 		}
 		if !hit {
-			return errors.New("no overlap with reopen loop")
+			return &InconclusiveError{Reason: "no overlap with reopen loop"}
 		}
 	} else {
 		op, e = t.a.Remove(ctx, f.name)
