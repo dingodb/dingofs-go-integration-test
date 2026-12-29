@@ -118,7 +118,7 @@ coverage_rules:
 
 ### 验证记录
 
-- 评审期间公共环境切换到 v3，取 14:21（北京时间）的工作区副本，以同一版 Runner、相同目录与同一组环境分别展开基线和两份补丁合用的配置。核查 10 份 Suite 索引、35 个独立入口和 11 份 Run。通用 `process-fault` 使用[本机示例](../../configs/environments/dedicated/local-fault.yaml)，16 用自身环境，其他 Run 用 40。Run v1/v2 加严格覆盖，v3 走自身编排。按上述条件 11 份 Run 均可离线展开。
+- 评审期间公共环境切换到 v3，取 14:21（北京时间）的工作区副本，以同一版 Runner、相同目录与同一组环境分别展开基线和两份补丁合用的配置。核查 10 份 Suite 索引、35 个独立入口和 11 份 Run。通用 `process-fault` 使用[本机示例](../../configs/environments/templates/local-fault.yaml)，16 用自身环境，其他 Run 用 40。Run v1/v2 加严格覆盖，v3 走自身编排。按上述条件 11 份 Run 均可离线展开。
 - 直接用 40 主环境且不额外授权时，两个管理入口要求文件系统控制权限，两个客户端中断入口缺少本地控制能力。补充离线验证后，`accounting` 可规划 3 项，`recovery/fault` 和 `diagnostics` 在本机示例中分别规划 5 和 8 项。`filesystem-management/integration` 仍受配额单位限制。full 通过[分开选择各 Profile](../../configs/runs/full.yaml#L32)保留 7 项能力缺口，release 另排除 8 项观察。
 - 单独核对输入和选择摘要后，比对计划中的任务、顺序、批次、资源和调度参数，结果一致。full 的 33 个选择批次和 release 的 29 个选择批次逐项相同，[发布矩阵摘要](../../internal/regression/release.go#L37)均为 `00fb7b4c…`。两者各有 15 个选择的 `selection_digest` 改变。迁移后应新开运行，旧报告复测和续跑保留原输入。
 - 基线 [离线质量脚本](../../tools/check_regression_quality.py)、配置包测试、试验副本的覆盖文档检查及导出、CLI、回归和 Runner 相关测试通过。额外启用 `profilemigration` 运行 [TestCoverageRulesMigration](../../internal/config/topology_snapshot_test.go#L34) 时，**原始配置已失败**。12 月 14 日快照的容量套件没有当前的 30 分钟预算，缓存联测也没有 `isolated-clients`。建议冻结该次迁移前后的成对样本，当前变更另做前后计划对照，保留历史快照。

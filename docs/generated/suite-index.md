@@ -22,7 +22,7 @@
 | [client/p0](../../configs/runs/client/p0.yaml) v1 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 9 / 9 / 9 | 5 / 10 | 0 / 0 | 3 | `rsync`<br>`shared` | — |
 | [client/supplement](../../configs/runs/client/supplement.yaml) v4 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 4 / 4 | 4 / 8 | 0 / 0 | 2 | — | — |
 | [fault/diagnostics](../../configs/runs/fault/diagnostics.yaml) v3 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 8 / 8 | 1 / 16 | 8 / 0 | 2 | `local-writer`<br>`shared` | `--allow-process-fault` |
-| [fault/process-fault](../../configs/runs/fault/process-fault.yaml) v1 | [dedicated/local-fault](../../configs/environments/dedicated/local-fault.yaml) | 4 / 7 / 7 | 7 / 13 | 0 / 0 | 2 | `local-writer`<br>`pool=lifecycle-tests`<br>`shared` | `--allow-process-fault` |
+| [fault/process-fault](../../configs/runs/fault/process-fault.yaml) v1 | [templates/local-fault](../../configs/environments/templates/local-fault.yaml) | 4 / 7 / 7 | 7 / 13 | 0 / 0 | 2 | `local-writer`<br>`pool=lifecycle-tests`<br>`shared` | `--allow-process-fault` |
 | [fault/worker-process-fault](../../configs/runs/fault/worker-process-fault.yaml) v3 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 7 / 7 | 2 / 13 | 0 / 0 | 2 | `local-writer`<br>`pool=lifecycle-tests`<br>`shared` | `--allow-process-fault` |
 | [startup/full](../../configs/runs/startup/full.yaml) v4 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 8 / 24 / 24 | 18 / 15 | 0 / 0 | 1 | `pool=lifecycle-tests`<br>`pool=member-tests` | — |
 | [startup/recovery](../../configs/runs/startup/recovery.yaml) v4 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 3 / 3 | 2 / 0 | 0 / 0 | 0 | `pool=member-tests` | `--allow-process-fault` |

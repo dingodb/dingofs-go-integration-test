@@ -82,7 +82,7 @@ suites:
 		t.Run(name, func(t *testing.T) {
 			raw := header + selection
 			path := filepath.Join(t.TempDir(), "cache.yaml")
-			args := []string{"plan", "--dry-run", "--config", path, "--environment", "../../configs/environments/dedicated/local-fault.yaml", "--suite", "smoke"}
+			args := []string{"plan", "--dry-run", "--config", path, "--environment", "../../configs/environments/templates/local-fault.yaml", "--suite", "smoke"}
 			for _, bad := range []bool{false, true} {
 				content := raw
 				if bad {
@@ -112,7 +112,7 @@ suites:
 func TestFaultPlanAndMissingRunAuthorization(t *testing.T) {
 	locks := filepath.Join(t.TempDir(), "locks")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", locks)
-	args := []string{"--run-file", "../../configs/runs/fault/process-fault.yaml", "--environment", "../../configs/environments/dedicated/local-fault.yaml", "--strict-coverage"}
+	args := []string{"--run-file", "../../configs/runs/fault/process-fault.yaml", "--environment", "../../configs/environments/templates/local-fault.yaml", "--strict-coverage"}
 	plan, _ := testSelection(t, 0, append([]string{"plan", "--dry-run"}, args...)...)
 	if !plan.StrictCoverage || len(plan.ProcessFaultCases) != 4 || plan.DryRun.SelectedTasks != 7 || plan.DryRun.Batches != 7 {
 		t.Fatalf("tasks=%+v faults=%v", plan.DryRun, plan.ProcessFaultCases)
@@ -134,7 +134,7 @@ func TestFaultPlanAndMissingRunAuthorization(t *testing.T) {
 func TestFaultAuthorizationCheckedBeforeStartingFirstSelection(t *testing.T) {
 	// A local temporary sequence keeps this test fully offline even on regression.
 	dir := t.TempDir()
-	env, err := filepath.Abs("../../configs/environments/dedicated/local-fault.yaml")
+	env, err := filepath.Abs("../../configs/environments/templates/local-fault.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

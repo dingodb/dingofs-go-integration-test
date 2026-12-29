@@ -8,7 +8,7 @@ import (
 // CLI. Pin the selected count and the process-fault boundary independently.
 func TestSuiteLevelEntryPoints(t *testing.T) {
 	const normal = "../../configs/environments/40-dingofs.yaml"
-	const fault = "../../configs/environments/dedicated/local-fault.yaml"
+	const fault = "../../configs/environments/templates/local-fault.yaml"
 	const attached = "../../configs/environments/16-tikv.yaml"
 	const managed = "../../configs/environments/16-tikv.yaml"
 	for _, tc := range []struct {

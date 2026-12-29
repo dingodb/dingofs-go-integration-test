@@ -74,7 +74,7 @@ func checkRunMigration(t *testing.T, old, current string, renames topologyRename
 		}
 		env := filepath.Join(envDir, "40-dingofs.yaml")
 		if file == "process-fault.yaml" {
-			env = filepath.Join(repo, "configs/environments/dedicated/local-fault.yaml")
+			env = filepath.Join(repo, "configs/environments/templates/local-fault.yaml")
 		}
 		c, err := LoadRunFile(path, env)
 		if err != nil {

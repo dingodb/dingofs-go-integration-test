@@ -178,7 +178,7 @@ GOCACHE="$review_dir/build" GOMODCACHE="$review_dir/mod" \
 
 # 本地受控写端、共享组和独立缓存池的完整故障计划
 "$runner" plan --dry-run --strict-coverage --run-file configs/runs/fault/process-fault.yaml \
-  --environment configs/environments/dedicated/local-fault.yaml
+  --environment configs/environments/templates/local-fault.yaml
 
 # 客户端与隔离缓存组联合测试的双端中断计划
 "$runner" plan --dry-run --suite fault --case cache.member_outage_overwrite_visibility \

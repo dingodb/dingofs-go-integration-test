@@ -103,7 +103,7 @@ v4 的 `selections_from` 和 `selections` 二选一。前者只导入目标范�
 ```bash
 runner=./bin/dingofs-test-runner
 "$runner" plan --dry-run --strict-coverage --run-file configs/runs/fault/process-fault.yaml \
-  --environment configs/environments/dedicated/local-fault.yaml
+  --environment configs/environments/templates/local-fault.yaml
 "$runner" plan --dry-run --strict-coverage --config configs/suites/cache/fallback.yaml \
   --suite fault --environment configs/environments/40-dingofs.yaml
 "$runner" plan --dry-run --run-file configs/runs/fault/worker-process-fault.yaml \

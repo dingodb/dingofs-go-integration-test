@@ -268,7 +268,7 @@ runner=./bin/dingofs-test-runner
 "$runner" plan --dry-run --strict-coverage --run-file configs/runs/regular.yaml \
   --environment configs/environments/40-dingofs.yaml
 "$runner" plan --dry-run --strict-coverage --run-file configs/runs/fault/process-fault.yaml \
-  --environment configs/environments/dedicated/local-fault.yaml
+  --environment configs/environments/templates/local-fault.yaml
 ```
 
 想快速查看每批共用哪些客户端、哪些用例独占以及预计挂载次数，可将上面的 `plan --dry-run` 改为 `plan --summary`。两者都只读取配置。前者输出 JSON，后者输出中文摘要。详见[客户端生命周期与串并行验收](docs/resource-concurrency.md#受控客户端的串并行验收)。

@@ -292,7 +292,7 @@ func (x *Index) addRun(ctx context.Context, root, file string, lookup map[coordi
 	env := filepath.Join(root, "configs/environments/40-dingofs.yaml")
 	if r.Name == "fault/process-fault" {
 		// The generic v1 run requires a local writer. Cluster 40 uses a v3 route.
-		env = filepath.Join(root, "configs/environments/dedicated/local-fault.yaml")
+		env = filepath.Join(root, "configs/environments/templates/local-fault.yaml")
 	}
 	p, envs, err := offlinePlan(ctx, file, env, r.Version)
 	if err != nil {

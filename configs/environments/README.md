@@ -1,6 +1,6 @@
 # 集群公共环境清单
 
-[本机写端故障清单](dedicated/local-fault.yaml)供 [fault/process-fault](../runs/fault/process-fault.yaml) 离线索引和专用环境接入使用。文件中的回环地址、程序路径和卷名是占位值。实际运行前复制到私有位置，填入真实环境 ID、MDS、本机写端及独占缓存池，核对环境锁。40 集群使用 [fault/worker-process-fault](../runs/fault/worker-process-fault.yaml) 的节点本地路由。
+[本机写端故障环境模板](templates/local-fault.yaml)供 [fault/process-fault](../runs/fault/process-fault.yaml) 离线索引和专用环境接入使用。文件中的回环地址、程序路径和卷名是占位值。实际运行前复制到私有位置，填入真实环境 ID、MDS、本机写端及独占缓存池，核对环境锁。40 集群使用 [fault/worker-process-fault](../runs/fault/worker-process-fault.yaml) 的节点本地路由。
 
 16、40、79 和 DB 集群可选用 [v4 服务端版本核验与 MDS 升级](../../docs/server-preparation.md)。普通回归默认复用现有服务端。
 

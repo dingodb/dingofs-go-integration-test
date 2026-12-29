@@ -23,13 +23,13 @@
 
 ## 示例
 
-正式测试定义在 `configs/ci/client-cache-integration.yaml`，环境模板在 `configs/environments/dedicated/local-fault.yaml`。修改环境占位值并准备程序、专用端口和目录；此旧版模板使用未登记的环境 ID，所有控制端需指定同一共享锁目录。使用已登记的 16-tikv 或 40-dingofs 时省略下方 export。
+正式测试定义在 `configs/ci/client-cache-integration.yaml`，环境模板在 `configs/environments/templates/local-fault.yaml`。修改环境占位值并准备程序、专用端口和目录；此旧版模板使用未登记的环境 ID，所有控制端需指定同一共享锁目录。使用已登记的 16-tikv 或 40-dingofs 时省略下方 export。
 
 ```bash
 export DINGOFS_ENV_LOCK_DIR=/srv/dingofs-test-locks
-./bin/dingofs-test-runner validate --config configs/ci/client-cache-integration.yaml --environment configs/environments/dedicated/local-fault.yaml
-./bin/dingofs-test-runner plan --config configs/ci/client-cache-integration.yaml --environment configs/environments/dedicated/local-fault.yaml --suite recovery
-./bin/dingofs-test-runner run --strict-coverage --allow-process-fault --config configs/ci/client-cache-integration.yaml --environment configs/environments/dedicated/local-fault.yaml --suite recovery
+./bin/dingofs-test-runner validate --config configs/ci/client-cache-integration.yaml --environment configs/environments/templates/local-fault.yaml
+./bin/dingofs-test-runner plan --config configs/ci/client-cache-integration.yaml --environment configs/environments/templates/local-fault.yaml --suite recovery
+./bin/dingofs-test-runner run --strict-coverage --allow-process-fault --config configs/ci/client-cache-integration.yaml --environment configs/environments/templates/local-fault.yaml --suite recovery
 ```
 
 validate 仅做静态校验；plan 检查资源但不创建缓存和客户端，缓存名称以 PLAN-ONLY 标识；run 才创建实例。无需额外创建命令。示例采用已有文件系统，也可以在统一 `filesystem` 对象中选择 `mode: create`。
