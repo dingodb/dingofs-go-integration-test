@@ -25,7 +25,7 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases show TC-FAULT-EXTERNAL-CHAOS-001 --format yaml
 "$runner" cases validate --file internal/cases/definitions/fault/remote_cache_cache1_io_recovery.yaml
 "$runner" fault list
-export DINGOFS_CHAOS_TOOL_PATH=../dingofs-chaos-tool-jenkins-progress
+export DINGOFS_CHAOS_TOOL_PATH="$(realpath ../dingofs-chaos-tool)"
 env79=configs/environments/dedicated/79-dingostore.yaml
 suite=configs/specials/fault/suites/native.yaml
 "$runner" fault list --suite "$suite" --category network
@@ -52,7 +52,7 @@ suite=configs/specials/fault/suites/native.yaml
 在项目根目录执行以下测试可使用外部脚本验证恢复命令及重复恢复。测试使用模拟进程和模拟 SSH 调用，不连接集群。
 
 ```bash
-DINGOFS_CHAOS_TOOL_PATH=../dingofs-chaos-tool-jenkins-progress go test ./internal/fault/external -run TestFaultCacheRecoveryCommand -v
+DINGOFS_CHAOS_TOOL_PATH="$(realpath ../dingofs-chaos-tool)" go test ./internal/fault/external -run TestFaultCacheRecoveryCommand -v
 ```
 
 ### 网络故障与恢复

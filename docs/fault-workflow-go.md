@@ -27,7 +27,7 @@ Go Runner 内嵌展开后的步骤与参数，负责业务步骤、同步、校�
 
 ```bash
 python3 tools/fault_workflows.py
-export DINGOFS_CHAOS_TOOL_PATH="$(realpath ../dingofs-chaos-tool-jenkins-progress)"
+export DINGOFS_CHAOS_TOOL_PATH="$(realpath ../dingofs-chaos-tool)"
 runner=bin/dingofs-test-runner
 envfile=configs/environments/dedicated/79-dingostore.yaml
 suite=configs/specials/fault/suites/all.yaml
@@ -63,7 +63,7 @@ env79 RUN 在基线通过后从 `dingo cluster status -sv` 读取 MDS、Coordina
 回收已确认且恢复基线健康时，失败用例额外按节点并行采集服务端 WARN、ERROR 摘要，每个节点 SSH 限时 8 秒。窗口从用例开始前 60 秒到采集时刻，window 为 Unix 秒，使用服务所在节点本地时区解析时间。共享服务日志只能说明时间关联，各级别文件可能有重复事件。OK 表示成功读取，EMPTY 表示未选中匹配文件，PARTIAL 表示部分采集，UNAVAILABLE 表示未取得摘要。truncated 标记仅读取了文件尾部，unparsed 为未能识别时间的行数。采集状态不能作为故障恢复或数据正确性的判据。
 
 
-切换 Jenkins 任务时，将 `DINGOFS_CHAOS_TOOL_PATH` 指向从 `jenkins-chaos-progress` 分支独立检出的 `dingofs-chaos-tool-jenkins-progress`，将流水线的工具 HEAD 检查值与本文顶部的工具版本同步。旧任务继续使用原检出目录。先通过 PLAN 核对配置，PLAN 不产生注入事件。
+Jenkins 的 `05-fault-test` 在 env79 使用 `dingofs-chaos-tool` 的 `v5.2` 工作树。`DINGOFS_CHAOS_TOOL_PATH` 应指向该目录。工具 HEAD 必须与流水线和 Go 执行器固定的提交一致。更新工具后先执行 PLAN 核对配置，PLAN 不产生注入事件。
 
 ## env79 异常回收和批次放行
 
