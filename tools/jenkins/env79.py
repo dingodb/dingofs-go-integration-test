@@ -2,8 +2,10 @@
 import collections, csv, datetime as dt, fcntl, json, os, subprocess, sys
 from pathlib import Path
 import yaml
+from fault_diagnostics import Diagnostics, CaseLogs
 from fault_progress import FaultProgress, campaign_progress, position
 
+SITE = None
 E = Path('evidence')
 OUT = Path('output/fault')
 ROOT = Path(os.environ['SRC'])
@@ -23,7 +25,9 @@ def run(action, *args, log=None):
     if action in ('plan','precheck','run'):
         cmd.append('--workflow-go')
     result = subprocess.run(cmd+list(map(str,args)),capture_output=True,text=True,
-                            env=dict(os.environ,DINGOFS_FAULT_VERIFY_RECOVERY='1' if action=='run' else '0'))
+                            env=dict(os.environ,
+                                     DINGOFS_FAULT_DIAGNOSTICS='1' if SITE and action=='run' else '0',
+                                     DINGOFS_FAULT_VERIFY_RECOVERY='1' if action=='run' else '0'))
     if log:
         Path(log).write_text(result.stdout+result.stderr)
         return result.returncode
@@ -63,6 +67,10 @@ def save():
         steps = 'steps/' + cells[0] + '.log'
         if (E/steps).is_file():
             cells[0] = f'[{cells[0]}]({steps})'
+        if row.get('run_id'):
+            diagnostic = f'diagnostics/{row["case"]}/{row["run_id"]}/summary.json'
+            if (E/diagnostic).is_file():
+                cells[-1] += f' [诊断摘要]({diagnostic})'
         report.append('| ' + ' | '.join(cells) + ' |')
     (E/'report.md').write_text('\n'.join(report)+'\n')
     if not any(row.get('start') for row in rows) and set(stats) <= {'PLANNED','BLOCKED','PRECHECK_OK'}:
@@ -119,6 +127,8 @@ def baseline_members():
 def execute(key):
     row = results[key]
     progress = FaultProgress(key, catalog[key], E)
+    if SITE:
+        progress.diagnostics = CaseLogs(SITE, progress)
     try:
         ok = execute_case(key, progress)
     except (Exception, SystemExit, KeyboardInterrupt):
@@ -238,7 +248,23 @@ def finish_interrupted():
         key = row['case']
         if Path(key).name == key:
             progress = FaultProgress(key, None, E)
+            # Local-only finalization. Never contact test nodes on interruption.
+            if row.get('health') == 'UNKNOWN':
+                try:
+                    files = list((OUT/key).glob('*/fault.json'))
+                    if len(files) == 1:
+                        data = json.loads(files[0].read_bytes())
+                        if data['OwnerRunID'] == files[0].parent.name and data['Plan']['ID'] == key:
+                            case_logs = CaseLogs(Diagnostics.load(Path(CFG)), progress)
+                            target = E/'diagnostics'/key/data['OwnerRunID']/'summary.json'
+                            if not target.exists():
+                                case_logs.observe(files[0].parent, data)
+                                case_logs.finish(row, interrupted=True)
+                except Exception:
+                    print('[COLLECT] 中断诊断记录不可用', flush=True)
             progress.finalize_missing(row, position(key, results))
+    if (E/'diagnostics').is_dir():
+        save()
     campaign_progress(list(results.values()), final=True)
 
 
@@ -357,6 +383,10 @@ if __name__=='__main__':
     clean()
     print('双端基线通过',flush=True)
     baseline_members()
+    try:
+        SITE = Diagnostics.discover(Path(CFG))
+    except Exception:
+        print('[日志定位] 无法加载环境信息，继续执行测试', flush=True)
     dispatch(todo,shared,cutoff)
     if len(todo)!=len(keys):
         sys.exit(10)

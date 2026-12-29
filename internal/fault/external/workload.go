@@ -70,7 +70,12 @@ func (w *workload) start(ctx context.Context, g env.GroupSpec) error {
 	if err != nil {
 		return err
 	}
-	w.session, err = env.NewManager().Prepare(ctx, g, &dingofs.Driver{Helper: helper})
+	driver := &dingofs.Driver{Helper: helper}
+	var selected env.Driver = driver
+	if w.record.diagnosticsEnabled() {
+		selected = &diagnosticDriver{Driver: driver, j: w.record}
+	}
+	w.session, err = env.NewManager().Prepare(ctx, g, selected)
 	if err != nil {
 		return err
 	}

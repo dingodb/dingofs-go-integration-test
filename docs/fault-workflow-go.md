@@ -54,6 +54,15 @@ python3 tools/compare_fault_workflows.py old.json new.json --csv docs/generated/
 
 在构建归档中打开 `evidence/report.md`，点击用例 ID 查看 `evidence/steps/<用例ID>.log`。原始错误、SSH 输出和诊断证据仅保留在私有工作区。任务使用固定版本时，需将 REV 指向包含新脚本和执行器的提交。原有 `evidence/**` 归档规则已覆盖步骤日志。
 
+### 定位真实日志和失败摘要
+
+env79 RUN 在基线通过后从 `dingo cluster status -sv` 读取 MDS、Coordinator 和 Store 的实例及目录，按集群名和清单中的节点名匹配。用例内搜索 `[日志定位]`、`[启动输出]` 和 `[CHAOS ID]`。Workflow 根据实际启动返回值区分临时客户端、预期失败挂载和隔离缓存。受管客户端使用本轮生成配置中的 `log_dir`。客户端目录可能随清理消失，控制台的路径用于运行中定位。原始 runner.log、fault.json 和命令输出留在私有工作区。
+
+仅真实用例运行启用 `DINGOFS_FAULT_DIAGNOSTICS=1`。Workflow 在尝试恢复故障后、删除临时目录前并行读取客户端，受管客户端在驱动 Stop 前读取。每个客户端独立限时 3 秒。每个文件最多读取末尾 2 MiB，每个目录最多取 12 个文件。只返回允许的错误类别和计数，不上传原始行。PASS 删除临时摘要。失败和已知问题在 `evidence/diagnostics/<用例编号>/<Run ID>/summary.json` 保留最多 20 MiB。中断收尾仅尝试使用已落盘的本轮记录，不连接测试节点。
+
+回收已确认且恢复基线健康时，失败用例额外按节点并行采集服务端 WARN、ERROR 摘要，每个节点 SSH 限时 8 秒。窗口从用例开始前 60 秒到采集时刻，window 为 Unix 秒，使用服务所在节点本地时区解析时间。共享服务日志只能说明时间关联，各级别文件可能有重复事件。OK 表示成功读取，EMPTY 表示未选中匹配文件，PARTIAL 表示部分采集，UNAVAILABLE 表示未取得摘要。truncated 标记仅读取了文件尾部，unparsed 为未能识别时间的行数。采集状态不能作为故障恢复或数据正确性的判据。
+
+
 切换 Jenkins 任务时，将 `DINGOFS_CHAOS_TOOL_PATH` 指向从 `jenkins-chaos-progress` 分支独立检出的 `dingofs-chaos-tool-jenkins-progress`，将流水线的工具 HEAD 检查值与本文顶部的工具版本同步。旧任务继续使用原检出目录。先通过 PLAN 核对配置，PLAN 不产生注入事件。
 
 ## env79 异常回收和批次放行

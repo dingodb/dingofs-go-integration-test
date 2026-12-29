@@ -133,6 +133,14 @@ class FaultProgress:
         self.active = set()
         self.failed_step = ''
         self.ordinal = ''
+        self.diagnostics = None
+
+    def diagnostics_call(self, operation, *args):
+        if self.diagnostics is not None:
+            try:
+                getattr(self.diagnostics, operation)(*args)
+            except Exception:
+                self.emit('[COLLECT] 诊断信息不完整，请核对私有执行记录')
 
     def begin(self, row, plan, ordinal):
         self.began = time.monotonic()
@@ -148,6 +156,8 @@ class FaultProgress:
             self.phase = title
 
     def finish(self, row, interrupted=False, supplemental=False):
+        if not supplemental:
+            self.diagnostics_call('finish', row, interrupted)
         status = row.get('result')
         if status not in ('PASS', 'FAIL', 'BLOCKED', 'KNOWN_BUG') or (interrupted and status == 'PASS'):
             status = 'FAIL'
@@ -342,7 +352,9 @@ class FaultProgress:
                 stat = path.stat()
                 tool = path.parent / 'chaos-events.jsonl'
                 size = tool.stat().st_size if tool.is_file() and not tool.is_symlink() else 0
-                changed = (stat.st_ino, stat.st_mtime_ns, stat.st_size, size)
+                # A managed client can start while the same plan step is still running.
+                locations = len(list(path.parent.glob('location-*.json'))) if self.diagnostics else 0
+                changed = (stat.st_ino, stat.st_mtime_ns, stat.st_size, size, locations)
                 if self.changed != changed:
                     journal = json.loads(path.read_bytes())
                     plan = journal['Plan']
@@ -351,6 +363,7 @@ class FaultProgress:
                             or journal['OwnerRunID'] != path.parent.name):
                         self.warn()
                         return
+                    self.diagnostics_call('observe', path.parent, journal)
                     pending = self.tool_events(tool) if size > self.offset else []
                     self.update(journal, pending)
                     self.changed = changed

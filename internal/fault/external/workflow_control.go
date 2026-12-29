@@ -305,6 +305,7 @@ func (j *journal) runWorkflow(parent context.Context, c *client, marker string) 
 		f.restoring = true
 		fence := f.freeze(restore)
 		cleanup := errors.Join(fence, f.cleanup(restore))
+		f.sampleLogs(restore)
 		if cleanup == nil {
 			cleanup = f.drain(restore, false)
 		}
