@@ -174,6 +174,33 @@ def verified_read_recovery(j):
     return True
 
 
+def coordinator_create_replay(key, error, recovery):
+    # A timeout on the reader cannot explain a writer's create conflict.
+    signatures = {
+        'EXTERNAL-CHAOS-011': (r'fs1 dfs_rename_atomicity: RollingIOError: publish iteration=\d+ '
+                               r'stage=open errno=17 time_ns=\d+ name=current\.bin\.pending'),
+        'EXTERNAL-CHAOS-041': (r'fs1 dfs_small_file_storm: RollingIOError: archive round=\d+ '
+                               r'dir=restored stage=open_exclusive errno=17 time_ns=\d+ name=small-\d+'),
+    }
+    if key not in signatures:
+        return False
+    state = (r' file\[inode=[1-9]\d*,size=0,nlink=1\]'
+             r' parent\[inode=[1-9]\d*,size=\d+,nlink=[1-9]\d*\]')
+    if key == 'EXTERNAL-CHAOS-011':
+        state += r' target\[inode=[1-9]\d*,size=65536,nlink=1\]'
+    if not re.fullmatch(r's03 chaos_run_during_dfs: ' + signatures[key] + state, error):
+        return False
+    for record in recovery:
+        if record.get('Role') != 'fs1' or record.get('Operation') != 'freeze':
+            continue
+        logs = record.get('Evidence', {}).get('diagnostics', {})
+        entries = {line for lines in logs.values() for line in lines}
+        if ('create Exist (errno:10004)' in entries and
+                any(line.startswith('Reached timeout=') for line in entries)):
+            return True
+    return False
+
+
 # A known failure still fails the gate. Match the observation, not just the
 # legacy expected_failure step (e.g. a read EIO is not a replayed rename).
 def known_issue(j):
@@ -216,11 +243,14 @@ def known_issue(j):
             return None
         if verified_read_recovery(j):
             return 'YFXM31-45258', 'S3 GET 成功返回等长错误内容，恢复后复读正确'
-    if key in ('EXTERNAL-CHAOS-011', 'EXTERNAL-CHAOS-012', 'EXTERNAL-CHAOS-042'):
-        role = 'coordinator' if key == 'EXTERNAL-CHAOS-011' else 'store'
+    if key in ('EXTERNAL-CHAOS-011', 'EXTERNAL-CHAOS-012', 'EXTERNAL-CHAOS-041', 'EXTERNAL-CHAOS-042'):
+        role = 'coordinator' if key.endswith(('011', '041')) else 'store'
         if (not completed('metadata_rolling_' + role + '_restart') or not check.endswith('-chaos-run-during-dfs')
                 or not any('Reached timeout=' in entry for entry in diagnostics())):
             return None
+        if (check == 's03-chaos-run-during-dfs' and plan.get('Workflow')
+                and coordinator_create_replay(key, error, j['Recovery'])):
+            return 'YFXM31-45250', 'Coordinator 滚动重启期间写端 RPC 超时，创建返回 EEXIST 并留下空文件'
         if key.endswith(('011', '012')) and 'fs1 dfs_rename_atomicity:' in error:
             legacy = (re.search(r'publish iteration=\d+, errno=2, path=current\.bin\.pending$', error)
                       and 'rename NotExist (errno:10003)' in diagnostics())

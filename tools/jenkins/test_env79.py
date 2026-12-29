@@ -411,6 +411,40 @@ class CampaignTest(unittest.TestCase):
         j["Recovery"][0]["Evidence"]["diagnostics"]["log"].append("lookup Internal (errno:10029)")
         self.assertIsNone(job.known_issue(j))
 
+    def test_coordinator_create_replay_requires_writer_evidence(self):
+        self.rolling_failure()
+        j = self.journal
+        j["Actions"][0]["Scene"] = "metadata_rolling_coordinator_restart"
+        j["Checks"][0]["Key"] = "s03-chaos-run-during-dfs"
+        timeout = "Reached timeout=10000ms"
+        conflict = "create Exist (errno:10004)"
+        def freeze(role, *entries):
+            return dict(Operation="freeze", Role=role, Evidence=dict(diagnostics={"log": list(entries)}))
+
+        for number, operation in (
+            ("011", "dfs_rename_atomicity: RollingIOError: publish iteration=2 stage=open "
+                    "errno=17 time_ns=123 name=current.bin.pending"),
+            ("041", "dfs_small_file_storm: RollingIOError: archive round=1 dir=restored "
+                    "stage=open_exclusive errno=17 time_ns=123 name=small-29"),
+        ):
+            j["Plan"]["ID"] = "TC-FAULT-EXTERNAL-CHAOS-" + number
+            j["Recovery"] = [freeze("fs1", timeout, conflict)]
+            j["Error"] = ("s03 chaos_run_during_dfs: fs1 " + operation +
+                          " file[inode=32,size=0,nlink=1] parent[inode=5,size=4096,nlink=2]")
+            if number == "011":
+                j["Error"] += " target[inode=6,size=65536,nlink=1]"
+                self.assertIsNone(job.known_issue(dict(j, Error=j["Error"].replace("65536", "0"))))
+            self.assertIsNone(job.known_issue(dict(j, Error=j["Error"] + " unexpected")))
+            self.assertEqual(job.known_issue(j)[0], "YFXM31-45250")
+            for missing in ([freeze("fs1", timeout)], [freeze("fs2", timeout, conflict)],
+                            [freeze("fs1", conflict), freeze("fs2", timeout)]):
+                self.assertIsNone(job.known_issue(dict(j, Recovery=missing)))
+            for old, new in (("size=0", "size=1"), ("nlink=1", "nlink=2"), ("stage=open", "stage=close"),
+                             ("errno=17", "errno=5"), ("name=", "name=other"), ("fs1 ", "fs2 ")):
+                self.assertIsNone(job.known_issue(dict(j, Error=j["Error"].replace(old, new))))
+            self.assertIsNone(job.known_issue(dict(j, Actions=[dict(Scene="metadata_rolling_store_restart",
+                                                                   Status="completed")])))
+
     def test_repeated_failures_without_ticket_stay_failed(self):
         key = "TC-FAULT-MDS-002"
         job.catalog[key] = job.catalog.pop("case")

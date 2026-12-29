@@ -72,12 +72,20 @@ with TemporaryDirectory() as tmp:
         assert observed["truncate"]["reads"] == 3
         assert observed["truncate"]["first"]["sha256"] == hashlib.sha256(first).hexdigest()
         assert observed["rewrite"]["elapsed_ms"] == 50
-        for invalid in (b"x"*8, changed[:6], b"", changed[:3]):
+        for invalid in (b"x"*8, changed[:6], b"", changed[:3], changed[:4]+bytes(4),
+                        changed[:4]+bytes([0,0,1,0]), b"bad!"+bytes(4)):
             with patch.object(Path, "read_bytes", side_effect=[first,changed,invalid,changed[:4]]) as read:
                 with fails("truncate: truncate mismatch"):
                     cache()
                 assert read.call_count == 3
-                assert observed["truncate"]["unexpected"]["version"] == "unknown"
+                sample = observed["truncate"]["unexpected"]
+                assert sample["version"] == "unknown"
+                if len(invalid) > 4:
+                    assert sample["expected_size"] == 4 and sample["tail_bytes"] == len(invalid)-4
+                    assert sample["prefix_matches"] == (invalid[:4] == changed[:4])
+                    assert sample["tail_all_zero"] == (invalid[4:] == bytes(len(invalid)-4))
+                else:
+                    assert "tail_all_zero" not in sample
         with patch.object(Path, "read_bytes", side_effect=[first,b"X"*8,changed]) as read:
             with fails("rewrite: stale_base=False"):
                 cache()
