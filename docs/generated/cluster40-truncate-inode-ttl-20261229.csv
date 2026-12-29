@@ -1,0 +1,4 @@
+﻿round,run,contract,role,inode_ttl_s,source,boundary_s,truncate_step_end_utc,first_read_utc,read_bytes,content_check,fstat_size,status,duration_s,released_mounts
+ttlheld1,9d159a1b57373983bf41dc70b73c89d8,cache-expiry,client2,10,launch,10.000384,2026-12-29T06:04:51.223062326Z,2026-12-29T06:05:01.2234432Z,3,PASS,3,PASS,30.86,2
+ttlheld2,d7ff3a90b165afa9910b9882c2149e01,cache-expiry,client2,10,launch,10.000912,2026-12-29T06:05:26.869383961Z,2026-12-29T06:05:36.870295243Z,3,PASS,3,PASS,29.39,2
+ttlheldzero,c057aa53c8b8efca8b0c4a5a4824e912,cache-expiry,client2,0,launch,0.000202,2026-12-29T06:06:15.298028972Z,2026-12-29T06:06:15.298225678Z,3,PASS,3,PASS,19.356,2

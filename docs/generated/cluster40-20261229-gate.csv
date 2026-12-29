@@ -1,0 +1,5 @@
+﻿mode,run,remote,vfs,raw,case,errors
+base,ea3737da8c111ccb37bc2a55c45f4933,65536,65536,PASS,PASS,
+substitute,b8d7144efec1eb5eed1611b7bf989aab,65536,65536,PASS,INCONCLUSIVE,invalid execution evidence for PASS: unattributable direct read at measure actor=client1 seq=10
+concurrent,02a93acddced42608a826746ae0d2be5,131072,131072,INCONCLUSIVE,INCONCLUSIVE,step measure (测量远程缓存读取): unattributable remote read: measured 131072 bytes for 65536-byte payload
+restore,848bcec4561782e9dd6de79412401884,65536,65536,PASS,PASS,

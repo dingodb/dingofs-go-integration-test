@@ -1,0 +1,41 @@
+﻿case,profile,finding,category,prior,experiments
+meta.remote_metadata_matrix,dual.local-writeback.reader-vfs-inode-attr-off,八次均失败,元数据更新后内容,FAIL,metapage=FAIL metafuse=PASS metaattr=PASS metaentry=PASS
+meta.remote_metadata_matrix,dual.shared-remote.reader-vfs-off,八次均失败,元数据更新后内容,FAIL,metapage=FAIL metafuse=PASS metaattr=PASS metaentry=PASS
+cache.layered_path_isolation,dual.layered-cache,八次均失败,分层读路径,FAIL,参见六项预取开关对照
+cache.layered_peer_handoff,dual.layered-cache,八次均失败,分层读路径,FAIL,参见六项预取开关对照
+cache.layered_read,single.layered-cache,八次均失败,分层读路径,FAIL,参见六项预取开关对照
+cache.refresh_layered_cycles,dual.layered-cache,八次均失败,分层读路径,FAIL,参见六项预取开关对照
+cache.refresh_layered_recreate,dual.layered-cache,八次均失败,分层读路径,FAIL,参见六项预取开关对照
+cache.refresh_layered_replace,dual.layered-cache,八次均失败,分层读路径,FAIL,参见六项预取开关对照
+metadata.tar_backup_restore,dual.no-cache.stage-off,八次均失败,归档时间戳,FAIL,参见两轮独立 mtime 对照
+meta.remote_cache_rename_overwrite_atomicity,dual.isolated-remote.cto,八次均失败,覆盖改名后旧读,FAIL,rename=PASS
+meta.remote_cache_rename_overwrite_atomicity,dual.shared-remote.fill-on-write,八次均失败,覆盖改名后旧读,FAIL,rename=PASS
+meta.rename_overwrite_atomicity,dual.local-read.stage-off,八次均失败,覆盖改名后旧读,FAIL,rename=PASS
+meta.rename_overwrite_atomicity,dual.local-writeback.default-suffix,八次均失败,覆盖改名后旧读,FAIL,rename=PASS
+meta.rename_overwrite_atomicity,dual.no-cache.stage-on,八次均失败,覆盖改名后旧读,FAIL,rename=PASS
+meta.rename_overwrite_strict,dual.no-cache.stage-off,八次均失败,覆盖改名后旧读,FAIL,rename=PASS
+data.overwrite_read_race,triple.no-cache.stage-off,八次均失败,跨端内容与句柄,FAIL,base1=FAIL all1=PASS page1=PASS meta1=PASS fuse1=PASS vfs1=FAIL mix2=PASS all2=PASS
+data.overwrite_reopen_visibility,dual.no-cache.stage-off,八次均失败,跨端内容与句柄,FAIL,base1=FAIL all1=PASS page1=PASS meta1=PASS fuse1=PASS vfs1=PASS base2=FAIL page2=PASS base3=FAIL mix2=PASS all2=PASS
+data.shrink_read_race,triple.no-cache.stage-off,八次均失败,跨端内容与句柄,FAIL,base1=FAIL all1=PASS page1=FAIL meta1=PASS fuse1=PASS vfs1=FAIL mix2=PASS all2=PASS
+data.truncate_open_fd_visibility,dual.no-cache.stage-off,八次均失败,跨端内容与句柄,FAIL,base1=FAIL all1=PASS page1=FAIL meta1=PASS fuse1=FAIL vfs1=PASS base2=FAIL page2=FAIL base3=FAIL mix2=PASS all2=PASS
+data.write_during_read_consistency,dual.no-cache.stage-off,八次均失败,跨端内容与句柄,FAIL,base1=FAIL all1=PASS page1=PASS meta1=FAIL fuse1=PASS vfs1=PASS base2=FAIL page2=PASS base3=FAIL mix2=PASS all2=PASS
+data.writeback_rename_held_fd,triple.local-writeback.default-suffix,八次均失败,跨端内容与句柄,FAIL,remainbase=FAIL remain=PASS
+meta.parallel_create_unlink,triple.no-cache.stage-off,八次均失败,跨端目录与路径可见性,FAIL,base1=FAIL all1=PASS page1=FAIL meta1=PASS fuse1=FAIL vfs1=PASS mix2=PASS all2=PASS
+meta.parallel_rename,triple.no-cache.stage-off,八次均失败,跨端目录与路径可见性,FAIL,base1=FAIL all1=PASS page1=FAIL meta1=PASS fuse1=FAIL vfs1=FAIL mix2=PASS all2=PASS
+meta.rename_unlink_race,triple.no-cache.stage-off,八次均失败,跨端目录与路径可见性,FAIL,remainbase=FAIL remain=PASS
+meta.unlink_open_race,dual.no-cache.stage-off,八次均失败,跨端目录与路径可见性,FAIL,remainbase=FAIL remain=PASS
+meta.swap_layered,dual.layered-cache,间歇失败,分层读路径,FAIL,remainbase=FAIL remain=FAIL
+dirstat.rename_accounting,dirstat-control,间歇失败,目录统计增量,PASS,参见严格扫描与维护统计对照
+data.held_alias_rename,triple.writeback-plain-layered,间歇失败,跨端内容与句柄,FAIL,remainbase=PASS remain=PASS
+data.recreate_held_updates,triple.no-cache.stage-off,间歇失败,跨端内容与句柄,FAIL,base1=FAIL all1=PASS page1=FAIL meta1=PASS fuse1=PASS vfs1=FAIL mix2=PASS all2=PASS
+data.replace_held_updates,triple.no-cache.stage-off,间歇失败,跨端内容与句柄,FAIL,base1=FAIL all1=PASS page1=FAIL meta1=PASS fuse1=PASS vfs1=FAIL mix2=PASS all2=PASS
+meta.cross_parent_replace_read,triple.no-cache.stage-off,间歇失败,跨端目录与路径可见性,FAIL,base1=FAIL all1=PASS page1=FAIL meta1=PASS fuse1=FAIL vfs1=PASS mix2=PASS all2=PASS
+meta.cross_parent_subtree,triple.no-cache.stage-off,间歇失败,跨端目录与路径可见性,FAIL,base1=FAIL all1=PASS page1=FAIL meta1=PASS fuse1=FAIL vfs1=PASS mix2=PASS all2=PASS
+cache.joint_remote_writeback_pending_restart,single.isolated-remote.writeback,前提未稳定满足,待回放前置条件,INCONCLUSIVE,未观察到待上传块，故障未触发。先验证上传积压与故障注入时序
+data.writeback_restart_recovery,dual.local-writeback.all-suffixes,前提未稳定满足,待回放前置条件,INCONCLUSIVE,故障时确认存在待上传块，普通配置与限速或积压配置分开统计
+data.writeback_stale_stage_no_replay,triple.local-writeback.all-suffixes,前提未稳定满足,待回放前置条件,INCONCLUSIVE,故障时确认存在待上传块，普通配置与限速或积压配置分开统计
+metadata.access_revocation,dual.no-cache.stage-off,前提未稳定满足,权限测试身份,INCONCLUSIVE,改用非属主读端。独立身份对照两轮共 6/6 通过
+metadata.denied_mutations,dual.no-cache.stage-off,前提未稳定满足,权限测试身份,INCONCLUSIVE,改用非属主读端。独立身份对照两轮共 6/6 通过
+metadata.directory_access_cycle,dual.no-cache.stage-off,前提未稳定满足,权限测试身份,INCONCLUSIVE,改用非属主读端。独立身份对照两轮共 6/6 通过
+cache_node.free_space_threshold_10pct,threshold-10pct,框架已修复,监控首次采样,PASS,已修复首次采样时序，核验连续两次置位和阈值日志
+cache_node.free_space_threshold_5pct,threshold-5pct,框架已修复,监控首次采样,PASS,已修复首次采样时序，核验连续两次置位和阈值日志

@@ -194,7 +194,7 @@ IO35 使用 `dual.no-cache.range-direct`，两端均启用 FUSE 直接 I/O。A �
 
 **并发证据。** 在控制端同一单调时钟记录每个操作的发出和返回。需要三任务共同重叠时要求最大开始时刻小于最小结束时刻。只证明请求曾同时在途，不从不同主机的本地时间推断服务端同时执行。缺少重叠、身份、缓存归因时记 INCONCLUSIVE。已发现的数据错误仍为 FAIL。
 
-**首次访问证据。** 区分操作返回、首读、窗口到期三个时刻。严格首读不得自动重试。普通终态沿用各 Case 的[一致性规则](../environment-yaml-configuration.md)，按有效配置取值。40 环境曾在[部分预读后立即重开](../client-test-migration/validation-40.md#立即重开读到混合版本)连续 11 次读到旧前缀和新后缀。保留预读 64 KiB、覆盖 4 MiB、关闭旧 FD、立即重开及实际首差偏移。晚到的正确结果单独记录。
+**首次访问证据。** 区分操作返回、首读、窗口到期三个时刻。严格首读不得自动重试。普通终态沿用各 Case 的[一致性规则](../environment-yaml-configuration.md)，按有效配置取值。40 环境曾在[部分预读后立即重开](../cluster40-reopen-bug-20261229.md)连续 11 次读到旧前缀和新后缀。保留预读 64 KiB、覆盖 4 MiB、关闭旧 FD、立即重开及实际首差偏移。晚到的正确结果单独记录。
 
 ## 5. 缓存适用矩阵和运行安排
 
@@ -210,7 +210,7 @@ IO35 使用 `dual.no-cache.range-direct`，两端均启用 FUSE 直接 I/O。A �
 | X | 混合拓扑 | `triple.writeback-plain-layered` | 按 A、B、C 各自的配置和访问顺序取证 |
 | 默认 | 工具短测 | 配置文件默认挂载 | 保存工具版本、命令和有效挂载参数 |
 
-查阅[单端](../../configs/profiles/topologies/single-client.yaml)、[双端](../../configs/profiles/topologies/dual-client.yaml)和[三端配置](../../configs/profiles/topologies/triple-client.yaml)。同一个文件读对和从指定缓存层读出是两个断言。对照分层预取复测与[干扰审计](../assertion-audit.md)，不能仅凭后台 GET 计数推断前台读取路径。
+查阅[单端](../../configs/profiles/topologies/single-client.yaml)、[双端](../../configs/profiles/topologies/dual-client.yaml)和[三端配置](../../configs/profiles/topologies/triple-client.yaml)。同一个文件读对和从指定缓存层读出是两个断言。对照[分层预取复测](../cluster40-layered-cache-20261229.md)与[干扰审计](../assertion-audit.md)，不能仅凭后台 GET 计数推断前台读取路径。
 
 | 目的 | 建议安排 | 通过条件 |
 |---|---|---|
