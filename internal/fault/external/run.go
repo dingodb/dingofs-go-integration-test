@@ -174,6 +174,7 @@ func (j *journal) execute(ctx context.Context, c *client) (err error) {
 	if err = c.clean(ctx); err != nil {
 		return err
 	}
+	c.initProgress(j.dir)
 	if err = c.precheckPlan(ctx, j.Plan); err != nil {
 		return err
 	}

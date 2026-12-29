@@ -6,7 +6,7 @@
 
 Go Runner 内嵌展开后的步骤与参数，负责业务步骤、同步、校验、租约、恢复及 fault.json 记录。受管主机通过 SSH 运行内嵌的 Python 3 辅助程序，负责隔离挂载、测试盘、受管进程生命周期与 POSIX 操作。运行候选路径无需检出历史 Python 工程。更新快照和运行旧版对照仍需该工程。远端需要可用的 Python 3、pidfd、DingoFS 客户端和相应用例的系统工具。
 
-故障注入由 dingofs-chaos-tool 负责，版本固定到 3b62fc2efa31c0218a24ea8ffe2cd65a8b00a6ee。新增定向 MDS 重启、受管进程信号、固定缓存权重、指定连接断开和隔离缓存块截断。重启受管进程时先由 Runner 拉起替代进程，再由工具核验。未能确认恢复时保留 pending 标记和现场，禁止直接删除标记后重跑。中断后 recover 仅尝试恢复能核对归属的故障，无法证明客户端已清理时仍会报错。
+故障注入由 dingofs-chaos-tool 负责，版本固定到 ff1b9abf90947f6c7f4c4f01f38a3fd421c03303。新增定向 MDS 重启、受管进程信号、固定缓存权重、指定连接断开和隔离缓存块截断。重启受管进程时先由 Runner 拉起替代进程，再由工具核验。未能确认恢复时保留 pending 标记和现场，禁止直接删除标记后重跑。中断后 recover 仅尝试恢复能核对归属的故障，无法证明客户端已清理时仍会报错。
 
 ## 分批验证
 
@@ -27,7 +27,7 @@ Go Runner 内嵌展开后的步骤与参数，负责业务步骤、同步、校�
 
 ```bash
 python3 tools/fault_workflows.py
-export DINGOFS_CHAOS_TOOL_PATH="$(realpath ../dingofs-chaos-tool)"
+export DINGOFS_CHAOS_TOOL_PATH="$(realpath ../dingofs-chaos-tool-jenkins-progress)"
 runner=bin/dingofs-test-runner
 envfile=configs/environments/dedicated/79-dingostore.yaml
 suite=configs/specials/fault/suites/all.yaml
@@ -41,6 +41,20 @@ python3 tools/compare_fault_workflows.py old.json new.json --csv docs/generated/
 ## 当前差异
 
 共享缓存清空步骤只等待各成员用量不超过 1 MiB，不会驱逐其他业务的数据。若无法建立该基线，用例失败。远端并发模型与历史业务脚本独立实现，存储错误、进程重启、连接与缓存指标等断言还需逐条现场复核。尚无现场成对运行记录。
+
+## Jenkins 控制台和步骤日志
+
+`05-fault-test` 的 env79 分支执行 RUN 时，在控制台搜索用例 ID 即可查看步骤序号、操作说明、开始时间、结果和耗时。失败步骤列出检查项。控制台时间使用北京时间。连续 60 秒没有新事件时打印一次当前进度。
+
+脚本每 0.5 秒读取当前用例的 `fault.json` 和 `chaos-events.jsonl`，按时间合并新事件。执行器退出后再读取一次。故障动作单独显示注入、生效、开始恢复和确认恢复，便于追踪一个步骤内的多个故障。回收成功与用例通过分别判定。
+
+- `[CHAOS]` 显示任务、目标、操作、状态和耗时。辅助 IP 场景记录定时恢复、地址删除、验证、恢复和取消定时任务。滚动重启按实例记录停止命令、故障保持、启动命令和健康核验。定向重启记录重启命令和健康核验。其余场景提供任务级事件。命令完成时间不能证明服务实际停服时间。
+- `[BUSINESS]` 显示并发业务的角色、开始和返回时间。远端返回系统错误码时显示对应的错误名。时间取自控制器收到响应的时刻，早于整个重启任务结束的业务失败可以提前显示。
+- 事件文件仅供观察。原始命令和输出不进入公开日志。工具或日志写入中断可能导致事件缺失，最终判定仍使用执行记录、检查项、回收和环境状态。历史构建无法补录当时未采集的内部操作。
+
+在构建归档中打开 `evidence/report.md`，点击用例 ID 查看 `evidence/steps/<用例ID>.log`。原始错误、SSH 输出和诊断证据仅保留在私有工作区。任务使用固定版本时，需将 REV 指向包含新脚本和执行器的提交。原有 `evidence/**` 归档规则已覆盖步骤日志。
+
+切换 Jenkins 任务时，将 `DINGOFS_CHAOS_TOOL_PATH` 指向从 `jenkins-chaos-progress` 分支独立检出的 `dingofs-chaos-tool-jenkins-progress`，将流水线的工具 HEAD 检查值与本文顶部的工具版本同步。旧任务继续使用原检出目录。先通过 PLAN 核对配置，PLAN 不产生注入事件。
 
 ## env79 异常回收和批次放行
 

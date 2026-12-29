@@ -2,10 +2,13 @@ package external
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -102,6 +105,39 @@ func actors(a attributes) []string {
 	return list
 }
 
+// A rolling command can continue for minutes after a worker fails. Record
+// the response when it reaches the controller, before waiting for recovery.
+func (f *flow) concurrentWorker(ctx context.Context, role, op string, a, v attributes) (attributes, error) {
+	if f.c == nil || f.c.progressFile == "" || a["barrier"] == nil {
+		return f.remote(ctx, role, op, a, v)
+	}
+	start := time.Now()
+	emit := func(state string, errno int) {
+		now := time.Now()
+		entry := attributes{"at": now.UTC(), "operation": "workload", "task": op,
+			"target": role, "state": state, "elapsed_ms": now.Sub(start).Milliseconds()}
+		if errno > 0 {
+			entry["errno"] = errno
+		}
+		file, err := os.OpenFile(f.c.progressFile, os.O_APPEND|os.O_WRONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		if err == nil {
+			defer file.Close()
+			_ = json.NewEncoder(file).Encode(entry)
+		}
+	}
+	emit("start", 0)
+	reply, err := f.remote(ctx, role, op, a, v)
+	switch {
+	case err == nil:
+		emit("ok", 0)
+	case errors.Is(err, context.Canceled):
+		emit("cancelled", 0)
+	default:
+		emit("failed", reply.number("errno", 0))
+	}
+	return reply, err
+}
+
 func (f *flow) multi(ctx context.Context, op string, a, v attributes) error {
 	list := actors(a)
 	if len(list) == 0 {
@@ -120,7 +156,7 @@ func (f *flow) multi(ctx context.Context, op string, a, v attributes) error {
 		args := maps.Clone(a)
 		args["cohort"] = list
 		args["token"] = token
-		go func() { _, err := f.remote(child, r, op, args, v); done <- err }()
+		go func() { _, err := f.concurrentWorker(child, r, op, args, v); done <- err }()
 	}
 	var err error
 	for range seen {
@@ -192,7 +228,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 		defer close(exited)
 		var err error
 		if op == "kill_client_during_write" || op == "kill_isolated_cache_during_eviction_write" || op == "fault_path_loss_during_write" {
-			reply, err = f.remote(child, role, op, args, nil)
+			reply, err = f.concurrentWorker(child, role, op, args, nil)
 		} else {
 			err = f.multi(child, workload, args, nil)
 		}

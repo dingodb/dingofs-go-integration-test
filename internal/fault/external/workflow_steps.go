@@ -66,7 +66,7 @@ func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes
 	}
 	var result attributes
 	if json.Unmarshal(raw, &result) != nil || result["ok"] != true {
-		return nil, fmt.Errorf("%s %s: %s", role, op, result.str("error"))
+		return result, fmt.Errorf("%s %s: %s", role, op, result.str("error"))
 	}
 	return result, nil
 }

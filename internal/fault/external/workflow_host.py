@@ -843,7 +843,12 @@ def entry(raw):
         if read_only(req["op"], args):
             signal.setitimer(signal.ITIMER_REAL, 1, 1)
         result = guarded_dispatch(req["op"], args, req["verify"] or {})
-        signal.alarm(0)
-        print(json.dumps(dict(result or {}, ok=True)))
+        reply = dict(result or {}, ok=True)
     except Exception as exc:
-        print(json.dumps(dict(ok=False, error=type(exc).__name__ + ": " + str(exc)[:200])))
+        reply = dict(ok=False, error=type(exc).__name__ + ": " + str(exc)[:200])
+        cause = exc.__cause__ or exc
+        if isinstance(cause, OSError) and cause.errno:
+            reply["errno"] = cause.errno
+    finally:
+        signal.alarm(0)
+    print(json.dumps(reply))

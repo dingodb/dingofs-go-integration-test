@@ -2,6 +2,7 @@
 import collections, csv, datetime as dt, fcntl, json, os, subprocess, sys
 from pathlib import Path
 import yaml
+from fault_progress import FaultProgress
 
 E = Path('evidence')
 OUT = Path('output/fault')
@@ -57,8 +58,11 @@ def save():
             '| 用例 | 结果 | 失败检查 | 回收 | 环境 | 说明 |',
             '|---|---|---|---|---|---|']
     for row in rows:
-        cells = (str(row.get(k,'')).replace('|','/').replace('\n',' ') for k in
-                 ('case','result','failed_checks','recovery','health','note'))
+        cells = [str(row.get(k,'')).replace('|','/').replace('\n',' ') for k in
+                 ('case','result','failed_checks','recovery','health','note')]
+        steps = 'steps/' + cells[0] + '.log'
+        if (E/steps).is_file():
+            cells[0] = f'[{cells[0]}]({steps})'
         report.append('| ' + ' | '.join(cells) + ' |')
     (E/'report.md').write_text('\n'.join(report)+'\n')
     print(now().isoformat(timespec='seconds'),stats,flush=True)
@@ -111,6 +115,19 @@ def baseline_members():
 
 
 def execute(key):
+    progress=FaultProgress(key,catalog[key],E)
+    progress.emit('用例开始')
+    try:
+        ok=execute_case(key,progress)
+    except (Exception,SystemExit,KeyboardInterrupt):
+        progress.emit('用例中止，请核对执行结果及回收状态')
+        raise
+    row=results[key]
+    progress.emit(f"用例结束 {row['result']}  检查 {row['passed_checks']}/{row['checks']}  "
+                  f"回收 {row['recovery']}  环境 {row['health']}")
+    return ok
+
+def execute_case(key,progress):
     row=results[key]
     dest=OUT/key
     dest.mkdir(parents=True,exist_ok=False)
@@ -119,7 +136,8 @@ def execute(key):
     flags=['--allow-external-fault']
     if catalog[key]['HighRisk']:
         flags.append('--allow-high-risk')
-    rc=run('run','--case',key,'--output',dest,*flags,log=dest/'runner.log')
+    with progress.follow(dest):
+        rc=run('run','--case',key,'--output',dest,*flags,log=dest/'runner.log')
     row.update(exit_code=rc,end=now().isoformat(timespec='seconds'))
     files=list(dest.glob('*/fault.json'))
     if len(files)!=1:
@@ -162,6 +180,7 @@ def execute(key):
                failed_checks=failed,recovery=recovery, health='UNKNOWN',
                timeout=any(t in message for t in ('deadline exceeded','timeouterror')))
     save()
+    progress.emit(f'执行器结束  回收 {recovery}  开始检查环境残留')
     clean(row)
     require((not hold or reviewed) and released,'Recovery or integrity review required: '+key)
     if not ok:
@@ -170,6 +189,7 @@ def execute(key):
         row.update(health='CHECKING')
         save()
         output=dest/'health'
+        progress.emit('开始无注入双客户端恢复基线检查')
         rc=run('baseline','--output',output,log=dest/'health.log')
         files=list(output.glob('*/fault.json'))
         verified=False
@@ -179,6 +199,7 @@ def execute(key):
             verified=(baseline['Status']=='passed' and baseline['Plan']['ID']=='env79-baseline'
                       and members(baseline)==original and (not members(j) or members(j)==original))
         row.update(health='HEALTHY' if verified else 'FAILED')
+        progress.emit('恢复基线检查' + ('通过' if verified else '失败'))
         save()
         require(verified,'Recovery baseline failed: '+key)
         clean(row)

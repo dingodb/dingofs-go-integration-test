@@ -50,6 +50,7 @@ func (c *client) startOneShot(ctx context.Context, steps, seconds int) (func() e
 		cmd.Args = append(cmd.Args, "--vars", c.variables)
 	}
 	cmd.Dir = dir
+	c.progressEnv(cmd)
 	if err = ctx.Err(); err == nil {
 		err = cmd.Start()
 	}

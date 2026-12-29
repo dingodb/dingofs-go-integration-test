@@ -39,11 +39,28 @@ type response struct {
 
 type client struct {
 	root, run, id string
+	progressFile  string
 	inventory     string
 	variables     string
 	scenario      Case
 	env           environment
 	invoke        func(context.Context, ...string) ([]byte, error)
+}
+
+// Both lifecycle commands and one-shot tasks append to this run's private
+// event stream. Never trust an inherited file name or reuse an earlier run.
+func (c *client) initProgress(dir string) {
+	path := filepath.Join(dir, "chaos-events.jsonl")
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err == nil {
+		file.Close()
+		c.progressFile = path
+	}
+}
+
+func (c *client) progressEnv(cmd *exec.Cmd) {
+	cmd.Env = append(cmd.Environ(), "DINGOFS_CHAOS_PROGRESS_FILE="+c.progressFile,
+		"DINGOFS_CHAOS_PROGRESS_SCENE="+c.scenario.Scene)
 }
 
 func (c *client) call(ctx context.Context, action string, extra ...string) (response, error) {
@@ -132,6 +149,7 @@ func (c *client) call(ctx context.Context, action string, extra ...string) (resp
 		invoke = func(ctx context.Context, args ...string) ([]byte, error) {
 			cmd := exec.CommandContext(ctx, "python3", append([]string{"-B", "-m", "chaos_clients.chaos_tool"}, args...)...)
 			cmd.Dir = c.root
+			c.progressEnv(cmd)
 			cmd.WaitDelay = 2 * time.Second
 			return cmd.Output()
 		}

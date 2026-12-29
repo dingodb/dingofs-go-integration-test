@@ -16,7 +16,7 @@
 
 ## 离线查看
 
-在项目根目录执行。清单查询不需要外部仓库。计划校验需要 Git、Python 3、安装了工具依赖的 Python 环境和工具源码。适配器核对工具提交 `3b62fc2efa31c0218a24ea8ffe2cd65a8b00a6ee`、受版本管理的配置和脚本、协议 v2 及目标映射，并执行 `validate` 和 `dry-run`。这一步不登录集群。
+在项目根目录执行。清单查询不需要外部仓库。计划校验需要 Git、Python 3、安装了工具依赖的 Python 环境和工具源码。适配器核对工具提交 `ff1b9abf90947f6c7f4c4f01f38a3fd421c03303`、受版本管理的配置和脚本、协议 v2 及目标映射，并执行 `validate` 和 `dry-run`。这一步不登录集群。
 
 ```bash
 runner=./bin/dingofs-test-runner
@@ -25,7 +25,7 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases show TC-FAULT-EXTERNAL-CHAOS-001 --format yaml
 "$runner" cases validate --file internal/cases/definitions/fault/remote_cache_cache1_io_recovery.yaml
 "$runner" fault list
-export DINGOFS_CHAOS_TOOL_PATH=../dingofs-chaos-tool
+export DINGOFS_CHAOS_TOOL_PATH=../dingofs-chaos-tool-jenkins-progress
 env79=configs/environments/dedicated/79-dingostore.yaml
 suite=configs/specials/fault/suites/native.yaml
 "$runner" fault list --suite "$suite" --category network
@@ -52,7 +52,7 @@ suite=configs/specials/fault/suites/native.yaml
 在项目根目录执行以下测试可使用外部脚本验证恢复命令及重复恢复。测试使用模拟进程和模拟 SSH 调用，不连接集群。
 
 ```bash
-DINGOFS_CHAOS_TOOL_PATH=../dingofs-chaos-tool go test ./internal/fault/external -run TestFaultCacheRecoveryCommand -v
+DINGOFS_CHAOS_TOOL_PATH=../dingofs-chaos-tool-jenkins-progress go test ./internal/fault/external -run TestFaultCacheRecoveryCommand -v
 ```
 
 ### 网络故障与恢复

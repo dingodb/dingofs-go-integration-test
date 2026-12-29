@@ -18,6 +18,7 @@ import (
 type faultAction struct {
 	Alias, Plan, Scene, ExecutionID, Status string
 	StartedAt                               time.Time
+	ActiveAt, RecoveryStartedAt             time.Time `json:",omitzero"`
 	FinishedAt                              time.Time
 	Hits                                    int
 }
@@ -136,6 +137,7 @@ func (f *flow) inject(ctx context.Context, alias, binding, vars, target string, 
 	}
 	x.stop = t.renew(f.cancel)
 	j.Actions[n].Status = "active"
+	j.Actions[n].ActiveAt = time.Now().UTC()
 	return j.save()
 }
 func (f *flow) status(ctx context.Context, alias string, minHits int) error {
@@ -192,6 +194,12 @@ func (f *flow) recover(ctx context.Context, alias string) error {
 		return fmt.Errorf("unknown fault %q", alias)
 	}
 	action := &f.j.Actions[a.index]
+	if action.RecoveryStartedAt.IsZero() {
+		action.RecoveryStartedAt = time.Now().UTC()
+		// Publishing progress must never block recovery on a failed write.
+		// The mandatory save after the transition persists the timestamp too.
+		_ = f.j.save()
+	}
 	var restore attributes
 	if action.Scene == "remote_cache_test_path_hide" && action.ExecutionID != "" {
 		var err error
