@@ -1,4 +1,5 @@
 """Offline checks for the Jenkins gate. Never call a runner or an SSH client."""
+import io
 import json
 import os
 import tempfile
@@ -287,6 +288,108 @@ class CampaignTest(unittest.TestCase):
         self.journal.update(Status="passed", Checks=[dict(Key="read", Passed=True)], FinishedAt="now", Error="")
         self.assertTrue(job.execute("case"))
         self.assertEqual(self.probes, 0)
+
+
+
+class PresentationTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.plan = dict(Environment="env", ContractDigest="sha", RunLevel="regression", Steps=[
+            dict(id="s01", operation="dfs_read", checks=["size"])])
+        self.log = job.FaultProgress("case", self.plan, self.root)
+        self.row = dict(case="case", name="测试用例", result="FAIL", start="now", run_id="run-123",
+                        recovery="RELEASED", health="HEALTHY", checks=1, passed_checks=0)
+
+    def test_case_boundaries_and_safe_failure(self):
+        with patch("sys.stdout", new_callable=io.StringIO) as console:
+            self.log.begin(self.row, self.plan, "002/003")
+            self.log.update(dict(Events=[
+                dict(StepID="s01", Action="result", At=StepLogTest.at(2), Error="EIO SECRET 10.0.0.1")]))
+            self.log.finish(dict(self.row, note="SECRET"))
+        text = self.log.path.read_text()
+        self.assertEqual(console.getvalue(), text)
+        self.assertIn("CASE START | 002/003", text)
+        self.assertIn("测试用例 | 环境 env | 级别 regression | 计划步骤 1", text)
+        self.assertIn("失败摘要 01/01 s01", text)
+        self.assertIn("EIO", text)
+        self.assertIn("Run ID run-123", text)
+        self.assertIn("!!!!!!!!!! CASE END | FAIL | 002/003", text)
+        self.assertNotIn("SECRET", text)
+        self.assertNotIn("10.0.0.1", text)
+
+    def test_multiple_actions_and_workload(self):
+        at = StepLogTest.at
+        self.log.begin(self.row, self.plan, "001/001")
+        data = dict(Actions=[
+            dict(Scene="first", Status="recovered", StartedAt=at(1), ActiveAt=at(2),
+                 RecoveryStartedAt=at(4), FinishedAt=at(5)),
+            dict(Scene="second", Status="completed", StartedAt=at(6), FinishedAt=at(7))],
+            Events=[dict(StepID="s01", Action="intent", At=at(3))])
+        self.log.update(data)
+        self.log.update(data)
+        text = self.log.path.read_text()
+        self.assertEqual(text.count("故障注入 · 动作 1"), 1)
+        self.assertIn("故障期间业务验证", text)
+        self.assertIn("故障恢复 · 动作 1", text)
+        self.assertIn("故障任务 · 动作 2", text)
+        self.assertNotIn("故障恢复 · 动作 2", text)
+
+    def test_summary_denominator_and_issue(self):
+        rows = [dict(case=str(i), result="BLOCKED") for i in range(6)]
+        rows += [dict(case=str(i+6), result="PASS" if i < 7 else "PLANNED") for i in range(102)]
+        rows.append(dict(self.row, result="KNOWN_BUG", known_issue="YFXM31-45250"))
+        with patch("sys.stdout", new_callable=io.StringIO) as console:
+            job.campaign_progress(rows, final=True)
+        text = console.getvalue()
+        self.assertIn("8/103 (7.77%) | 总计 109 | 受限 6 | 待执行 95", text)
+        self.assertIn("PASS 7 | FAIL 0 | KNOWN_BUG 1", text)
+        self.assertIn("[KNOWN_BUG] case  YFXM31-45250", text)
+        self.assertEqual(job.position("6", {r["case"]: r for r in rows}), "001/103")
+
+    def test_runtime_block_and_empty_selection(self):
+        blocked = dict(self.row, result="BLOCKED")
+        with patch("sys.stdout", new_callable=io.StringIO) as console:
+            job.campaign_progress([blocked, dict(case="b", result="SKIPPED")], final=True)
+            job.campaign_progress([dict(blocked, start="")])
+        self.assertIn("1/2 (50.00%)", console.getvalue())
+        self.assertIn("执行受阻 1", console.getvalue())
+        self.assertIn("[CAMPAIGN STOPPED] 未启动 1", console.getvalue())
+        self.assertIn("0/0 (无可执行项)", console.getvalue())
+
+    def test_finalize_only_missing_footer(self):
+        for result in ("PASS", "VERIFYING"):
+            with self.subTest(result=result), patch.object(job, "E", self.root):
+                self.log.path.unlink(missing_ok=True)
+                self.log.begin(self.row, self.plan, "001/002")
+                data = [dict(self.row, result=result, note=""), dict(case="b", result="PLANNED")]
+                (self.root / "results.json").write_text(json.dumps(data))
+                with patch.object(job, "run", side_effect=AssertionError):
+                    job.finish_interrupted()
+                    job.finish_interrupted()
+                text = self.log.path.read_text()
+                self.assertEqual(text.count("CASE END"), 1)
+                self.assertIn("FINALIZE 补记", text)
+                self.assertIn("CASE END | " + ("PASS" if result == "PASS" else "FAIL"), text)
+                self.assertFalse((self.root / "steps/b.log").exists())
+
+    def test_dispatch_only_announces_actual_continuation(self):
+        rows = {"a": dict(self.row, case="a"), "b": dict(self.row, case="b", result="PASS")}
+        for reason in ("policy", "dirty", "pause", "continue"):
+            def execute(key):
+                if reason == "pause":
+                    (self.root / "STOP").touch()
+                return key == "b"
+            (self.root / "STOP").unlink(missing_ok=True)
+            checks = [None, SystemExit("dirty") if reason == "dirty" else None]
+            with patch.object(job, "results", rows, create=True), patch.object(job, "E", self.root), \
+                    patch.dict(os.environ, STOP_ON_FAILURE=str(reason == "policy").lower()), \
+                    patch.object(job, "execute", side_effect=execute), patch.object(job, "clean", side_effect=checks), \
+                    patch("sys.stdout", new_callable=io.StringIO) as console, self.assertRaises(SystemExit):
+                job.dispatch(list(rows), self.root, job.now()+job.dt.timedelta(hours=1))
+            self.assertEqual("[调度] CONTINUE" in console.getvalue(), reason == "continue")
+            self.assertEqual("[调度] STOP" in console.getvalue(), reason != "continue")
 
 
 if __name__ == "__main__":

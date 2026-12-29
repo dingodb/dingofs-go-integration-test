@@ -1,4 +1,5 @@
 """Read atomic fault.json snapshots without coupling injection or recovery to console I/O."""
+from collections import Counter
 import datetime as dt
 import errno
 import json
@@ -49,10 +50,72 @@ def public_text(value):
     return ' '.join(''.join(c if c.isprintable() else ' ' for c in value).split())[:160]
 
 
+def restricted(row):
+    # A missing journal can also produce BLOCKED, but only after dispatch.
+    return row.get('result') == 'BLOCKED' and not row.get('start')
+
+
+def position(key, results):
+    keys = [k for k, r in results.items() if not restricted(r)]
+    return f'{keys.index(key) + 1:03d}/{len(keys):03d}' if key in keys else '---/---'
+
+
+def issue_id(row):
+    issue = row.get('known_issue') or ''
+    return issue if re.fullmatch(r'[A-Z][A-Z0-9]*-[0-9]+', issue) else '缺陷编号未记录'
+
+
+def failure_summary(row):
+    # Never copy runner errors, arbitrary notes or paths to the console.
+    if row.get('result') == 'KNOWN_BUG':
+        return issue_id(row)
+    if row.get('result') == 'BLOCKED':
+        return '执行记录缺失或不唯一'
+    if row.get('note') in ('data integrity requires review', 'read verification failed'):
+        return '数据完整性需复核'
+    if row.get('recovery') == 'STAGE_ARCHIVED':
+        return '暂存块未清零，已归档，后端持久化未验证'
+    if row.get('health') == 'DIRTY':
+        return '存在待回收资源或未解除故障'
+    if row.get('health') == 'FAILED':
+        return '恢复基线检查失败'
+    if row.get('timeout'):
+        return '执行超时'
+    if row.get('health') == 'UNKNOWN':
+        return '执行或恢复状态待核查'
+    return '请核对私有执行记录'
+
+
+def campaign_progress(rows, final=False):
+    counts = Counter(r['result'] for r in rows)
+    excluded = sum(map(restricted, rows))
+    total = len(rows) - excluded
+    blocked = counts['BLOCKED'] - excluded
+    done = counts['PASS'] + counts['FAIL'] + counts['KNOWN_BUG'] + blocked
+    percent = f'{done / total:.2%}' if total else '无可执行项'
+    lines = [
+        f'[总体进度] 已结束 {done}/{total} ({percent}) | 总计 {len(rows)} | 受限 {excluded} | '
+        f'待执行 {counts["PLANNED"]} | 跳过 {counts["SKIPPED"]}',
+        f'[结果统计] PASS {counts["PASS"]} | FAIL {counts["FAIL"]} | KNOWN_BUG {counts["KNOWN_BUG"]} | '
+        f'执行受阻 {blocked}',
+    ]
+    if final:
+        lines.insert(0, '=' * 24 + ' FAULT TEST SUMMARY ' + '=' * 24)
+        if counts['SKIPPED']:
+            lines.append(f'[CAMPAIGN STOPPED] 未启动 {counts["SKIPPED"]} 条，请核对调度停止记录')
+        for row in rows:
+            if row['result'] in ('FAIL', 'KNOWN_BUG', 'BLOCKED') and not restricted(row):
+                lines.append(f'[{row["result"]}] {row["case"]}  {failure_summary(row)}')
+        lines.append('=' * 68)
+    print('\n'.join(lines), flush=True)
+
+
 class FaultProgress:
     def __init__(self, key, plan, evidence):
         self.key = key
-        self.digest = plan['ContractDigest']
+        # FINALIZE has persisted results but no plan and must not consume events.
+        self.digest = plan['ContractDigest'] if plan is not None else None
+        plan = plan or {}
         self.environment = plan.get('Environment')
         steps = plan.get('Steps') or []
         self.steps = {s['id']: (i, s) for i, s in enumerate(steps, 1)}
@@ -64,6 +127,64 @@ class FaultProgress:
         self.offset = 0
         self.current = '等待执行记录'
         self.warned = False
+        self.began = None
+        self.pending_phase = None
+        self.phase = None
+        self.active = set()
+        self.failed_step = ''
+        self.ordinal = ''
+
+    def begin(self, row, plan, ordinal):
+        self.began = time.monotonic()
+        self.ordinal = ordinal
+        name = public_text(row.get('name') or plan.get('Name') or self.key)
+        level = row.get('level') or plan.get('RunLevel') or '-'
+        self.emit(f'########## CASE START | {ordinal} | 用例开始 ##########')
+        self.emit(f'{name} | 环境 {self.environment or "-"} | 级别 {level} | 计划步骤 {len(self.steps)}')
+
+    def section(self, title, at=None):
+        if self.began is not None and title != self.phase:
+            self.emit(f'---------- {title} ----------', at)
+            self.phase = title
+
+    def finish(self, row, interrupted=False, supplemental=False):
+        status = row.get('result')
+        if status not in ('PASS', 'FAIL', 'BLOCKED', 'KNOWN_BUG') or (interrupted and status == 'PASS'):
+            status = 'FAIL'
+        border = '##########' if status == 'PASS' else '!!!!!!!!!!'
+        if status != 'PASS':
+            reason = failure_summary(row)
+            if self.failed_step:
+                reason = self.failed_step + ' | ' + reason
+            self.emit(f'失败摘要 {reason}')
+        elapsed = f'{time.monotonic() - self.began:.3f}s' if self.began is not None else '未知'
+        rid = row.get('run_id') or ''
+        if not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', rid):
+            rid = '未记录'
+        checks = f'{row["passed_checks"]}/{row["checks"]}' if row.get('checks') else '未记录'
+        health = row.get('health') or 'UNKNOWN'
+        if interrupted and health in ('CHECKING', 'CLEAN'):
+            health = 'UNKNOWN'
+        self.emit(f'检查 {checks} | 回收 {row.get("recovery") or "UNCONFIRMED"} | 环境 {health} | '
+                  f'耗时 {elapsed} | Run ID {rid}')
+        note = ' | 调度 STOP，执行或核验中断' if interrupted else ''
+        if supplemental:
+            note += ' | FINALIZE 补记'
+        self.emit(f'{border} CASE END | {status} | {self.ordinal} | 用例结束 {status}{note} {border}')
+
+    def finalize_missing(self, row, ordinal):
+        # Jenkins finally runs in a new process. Only append a missing footer.
+        try:
+            if self.path.is_file():
+                with self.path.open(encoding='utf-8', errors='replace') as stream:
+                    if any(f'[{self.key}] {border} CASE END | ' in line
+                           for line in stream for border in ('##########', '!!!!!!!!!!')):
+                        return
+        except OSError:
+            self.warn()
+            return
+        self.ordinal = ordinal
+        self.finish(row, interrupted=row.get('health') == 'UNKNOWN', supplemental=True)
 
     def emit(self, message, at=None):
         at = at or dt.datetime.now(ZONE)
@@ -130,12 +251,12 @@ class FaultProgress:
             scene = action['Scene']
             if not re.fullmatch(r'[a-zA-Z0-9_.-]{1,100}', scene):
                 scene = '未标识场景'
-            label = f'动作 {i} {scene}'
-            add('start', i, action['StartedAt'], label + (' 启动故障任务' if once else ' 开始注入'))
+            label = f'动作 {i} {public_text(scene)}'
+            add('task_start' if once else 'start', i, action['StartedAt'], label + (' 启动故障任务' if once else ' 开始注入'))
             add('active', i, action.get('ActiveAt'), label + ' 已确认生效')
             add('recover', i, action.get('RecoveryStartedAt'), label + ' 开始恢复')
             if action['Status'] in ('completed', 'recovered'):
-                add('end', i, action['FinishedAt'], label + (' 故障任务完成' if once else ' 已确认恢复'))
+                add('task_end' if once else 'end', i, action['FinishedAt'], label + (' 故障任务完成' if once else ' 已确认恢复'))
         for i, record in enumerate(journal.get('Recovery') or []):
             op = RECOVERY.get(record['Operation'])
             if op and record['Role'] in ('fs1', 'fs2', 'fs3'):
@@ -145,6 +266,25 @@ class FaultProgress:
             if kind == 'step':
                 self.step(at, data)
             else:
+                if kind in ('start', 'recover', 'task_start'):
+                    title, tag = {
+                        'start': ('故障注入', 'INJECT'),
+                        'recover': ('故障恢复', 'RECOVER'),
+                        'task_start': ('故障任务', 'TASK'),
+                    }[kind]
+                    if self.pending_phase != title:
+                        self.section(f'{title} · 动作 {index}', at)
+                    self.pending_phase = None
+                    data = f'[{tag}] ' + data
+                elif kind == 'active':
+                    self.active.add(index)
+                    data = '[INJECT] ' + data
+                elif kind in ('end', 'task_end'):
+                    self.active.discard(index)
+                    data = ('[TASK] ' if kind == 'task_end' else '[RECOVER] ') + data
+                elif kind == 'cleanup':
+                    self.section('环境清理', at)
+                    data = '[CLEANUP] ' + data
                 self.emit(data, at)
                 if kind == 'cleanup':
                     self.current = '执行回收与环境核验'
@@ -159,6 +299,15 @@ class FaultProgress:
         if op != stage:
             title += ' ' + op
         if event['Action'] == 'intent':
+            self.pending_phase = stage if op in ('chaos_inject', 'chaos_recover') else None
+            if self.pending_phase or op == 'chaos_precheck':
+                self.section(stage, at)
+            elif stage in ('清理数据', '卸载'):
+                self.section('环境清理', at)
+            elif stage in ('故障与业务并发', '故障期间业务恢复'):
+                self.section(stage, at)
+            elif not op.startswith('chaos_'):
+                self.section('故障期间业务验证' if self.active else '业务操作与验证', at)
             self.started[sid] = at
             self.current = title
             self.emit(f'{title} 开始  {public_text(step.get("description", ""))}'.rstrip(), at)
@@ -171,6 +320,11 @@ class FaultProgress:
             detail = '  检查项 ' + public_text(checks) if checks else ''
             backlog = re.fullmatch(r'fs1 verify_local_disk_cache_status: StageBacklog: stage blocks not drained: \[(\d+), (\d+)\]',
                                    event.get('Error') or '')
+            if failed and not self.failed_step:
+                error = event.get('Error') or ''
+                code = re.search(r'\b(EIO|ENOENT|EEXIST|ETIMEDOUT|ENOSPC|ESTALE)\b', error)
+                category = '暂存块未清零' if backlog else (code[1] if code else '步骤失败')
+                self.failed_step = f'{title} · {category}'
             if backlog:
                 detail += f'  暂存块未清零  data0={backlog[1]}  data1={backlog[2]}'
             self.emit(f'{title} {status}{elapsed}{detail}', at)
@@ -179,6 +333,8 @@ class FaultProgress:
             self.warn()
 
     def poll(self, dest):
+        if self.digest is None:
+            return
         try:
             files = list(dest.glob('*/fault.json'))
             if len(files) == 1:

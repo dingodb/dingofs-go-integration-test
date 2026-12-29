@@ -64,6 +64,10 @@ Go workflow 的远端操作持有本轮本地目录的共享文件锁。dd、fio
 
 Jenkins 05-fault-test 的 env79 分支运行 tools/jenkins/env79.py。失败结果先写入 evidence/results.json 和 CSV。health=DIRTY 或 UNKNOWN 时禁止继续。普通失败且释放已确认时，额外执行一次无注入双客户端基线，对比可用的缓存成员及权重快照。仅基线通过、状态再次干净且调度策略允许时继续，原用例仍为 FAIL，批次最终仍报失败。STOP_ON_FAILURE 默认关闭，首例与后续用例按同一规则处理。开启后首个失败即停止。每次构建统一归档 report.md、results.json、results.csv 和 summary.json。中断后未启动项标为 SKIPPED。PLAN 只验证计划，不能放行历史 Pending。FINALIZE 仅修正中断的统计，不执行远端清理。
 
+在 Jenkins 控制台搜索 `CASE START`、`CASE END | FAIL` 或用例编号可定位单例。头部序号按本批可执行用例计算，记录用例名、环境、级别和计划步骤数。阶段标题随实际事件变化。尾部记录检查点、回收、环境、耗时和 Run ID。失败摘要只展示已识别的错误类别和计划步骤。已标记为 `KNOWN_BUG` 的结果单列缺陷编号。每个用例的日志归档到 `evidence/steps/<用例编号>.log`。
+
+控制台仅在下一例通过派发检查后打印 `[调度] CONTINUE`。预先受限的用例不计入可执行数，启动后缺少执行记录的用例单列为执行受阻。RUN 收尾时由 FINALIZE 打印 `FAULT TEST SUMMARY`，列出失败和已知问题，并根据落盘状态补记缺失的最后一个用例结束标志。若 Jenkins 无法执行 FINALIZE，请以私有执行记录和环境状态为准。
+
 仅 env79 的 RUN 进程启用 `DINGOFS_FAULT_VERIFY_RECOVERY=1`。除以下经过复核的情况外，完整性保护仍保留现场。任一恢复证明不完整、待回收记录未清空或双端基线未通过，均停止派发。
 
 - INTEGRITY-005 至 009 只接受代理命中、注入期等长错读、撤销后和重启后两次原摘要均正确的记录。

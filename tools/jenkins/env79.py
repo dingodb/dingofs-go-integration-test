@@ -2,7 +2,7 @@
 import collections, csv, datetime as dt, fcntl, json, os, subprocess, sys
 from pathlib import Path
 import yaml
-from fault_progress import FaultProgress
+from fault_progress import FaultProgress, campaign_progress, position
 
 E = Path('evidence')
 OUT = Path('output/fault')
@@ -65,7 +65,9 @@ def save():
             cells[0] = f'[{cells[0]}]({steps})'
         report.append('| ' + ' | '.join(cells) + ' |')
     (E/'report.md').write_text('\n'.join(report)+'\n')
-    print(now().isoformat(timespec='seconds'),stats,flush=True)
+    if not any(row.get('start') for row in rows) and set(stats) <= {'PLANNED','BLOCKED','PRECHECK_OK'}:
+        print(f'[批次] 总计 {len(rows)} | 计划 {stats.get("PLANNED", 0)} | '
+              f'受限 {stats.get("BLOCKED", 0)} | 预检通过 {stats.get("PRECHECK_OK", 0)}', flush=True)
 def verified_read_recovery(j):
     if j.get('Status') != 'failed' or not j.get('FinishedAt'):
         return False
@@ -115,17 +117,17 @@ def baseline_members():
 
 
 def execute(key):
-    progress=FaultProgress(key,catalog[key],E)
-    progress.emit('用例开始')
+    row = results[key]
+    progress = FaultProgress(key, catalog[key], E)
     try:
-        ok=execute_case(key,progress)
-    except (Exception,SystemExit,KeyboardInterrupt):
-        progress.emit('用例中止，请核对执行结果及回收状态')
+        ok = execute_case(key, progress)
+    except (Exception, SystemExit, KeyboardInterrupt):
+        if progress.began is not None:
+            progress.finish(row, interrupted=True)
         raise
-    row=results[key]
-    progress.emit(f"用例结束 {row['result']}  检查 {row['passed_checks']}/{row['checks']}  "
-                  f"回收 {row['recovery']}  环境 {row['health']}")
+    progress.finish(row)
     return ok
+
 
 def execute_case(key,progress):
     row=results[key]
@@ -133,6 +135,7 @@ def execute_case(key,progress):
     dest.mkdir(parents=True,exist_ok=False)
     row.update(result='RUNNING',start=now().isoformat(timespec='seconds'))
     save()
+    progress.begin(row, catalog[key], position(key, results))
     flags=['--allow-external-fault']
     if catalog[key]['HighRisk']:
         flags.append('--allow-high-risk')
@@ -180,7 +183,8 @@ def execute_case(key,progress):
                failed_checks=failed,recovery=recovery, health='UNKNOWN',
                timeout=any(t in message for t in ('deadline exceeded','timeouterror')))
     save()
-    progress.emit(f'执行器结束  回收 {recovery}  开始检查环境残留')
+    progress.section('环境核验')
+    progress.emit(f'[HEALTH] 执行器结束  回收 {recovery}  开始检查环境残留')
     clean(row)
     require((not hold or reviewed) and released,'Recovery or integrity review required: '+key)
     if not ok:
@@ -216,7 +220,10 @@ def finish_interrupted():
         return
     results={r['case']:r for r in json.loads(path.read_text())}
     changed=False
+    last_started = None
     for row in results.values():
+        if row.get('start') or row['result'] in ('RUNNING','VERIFYING') or row.get('health')=='CHECKING':
+            last_started = row
         if row['result'] in ('RUNNING','VERIFYING') or row.get('health')=='CHECKING':
             row.update(result='FAIL',health='UNKNOWN',note='interrupted, verify pending state and resources')
             changed=True
@@ -225,6 +232,14 @@ def finish_interrupted():
             changed=True
     if changed:
         save()
+    # Serial dispatch means only the last started case can have an open log.
+    if last_started is not None:
+        row = last_started
+        key = row['case']
+        if Path(key).name == key:
+            progress = FaultProgress(key, None, E)
+            progress.finalize_missing(row, position(key, results))
+    campaign_progress(list(results.values()), final=True)
 
 
 def select_cases(selected, catalog, level, target):
@@ -238,9 +253,15 @@ def select_cases(selected, catalog, level, target):
 def dispatch(todo, shared, cutoff):
     for pos,key in enumerate(todo,1):
         if (shared/'env79.stop').exists() or (E/'STOP').exists() or now()>=cutoff:
+            print('[调度] STOP | 收到停止请求或已超出调度时间窗口', flush=True)
             raise SystemExit('stop requested or dispatch window ended')
-        clean()
-        print(pos,'/',len(todo),key,flush=True)
+        try:
+            clean()
+        except (Exception, SystemExit, KeyboardInterrupt):
+            print('[调度] STOP | 派发前环境检查未通过', flush=True)
+            raise
+        if pos > 1:
+            print(f'[调度] CONTINUE | 环境检查通过，派发 {key}', flush=True)
         try:
             passed=execute(key)
         except (Exception,SystemExit,KeyboardInterrupt):
@@ -249,7 +270,9 @@ def dispatch(todo, shared, cutoff):
                 row.update(result='FAIL',note='execution or status verification interrupted',health='UNKNOWN')
                 save()
             raise
+        campaign_progress(list(results.values()))
         if not passed and os.environ['STOP_ON_FAILURE']=='true':
+            print('[调度] STOP | 已启用失败即停止', flush=True)
             raise SystemExit('Gate failed: '+key)
     require(all(results[k]['result']=='PASS' for k in todo),'Fault test failures')
 
