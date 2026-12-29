@@ -184,7 +184,7 @@ devtest:
 		if err != nil {
 			t.Fatal(err)
 		}
-		if clients := cfg.Groups[0].Clients; clients[1].CacheMetricsPort != 10861 || clients[0].CacheMetricsPort != 0 {
+		if clients := cfg.Groups[0].Clients; clients[1].CacheMetricsPort != 10861 || clients[0].CacheMetricsPort != 10862 {
 			t.Errorf("unexpected writer/reader ports %d/%d", clients[0].CacheMetricsPort, clients[1].CacheMetricsPort)
 		}
 		pair := target.MountPair()

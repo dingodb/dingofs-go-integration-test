@@ -129,6 +129,26 @@ Dev 新建临时卷需要[本机 MinIO 凭据](../configs/environments/README.md
 
 `./devtest report 执行编号` 和执行级 HTML 报告列出未覆盖项。未覆盖项不计入通过率。已有挂载和集成模式的失败复测使用报告提供的 `./devtest rerun 执行编号`。Dev 断言失败时按报告中的单用例命令复测，会使用当前路径下的二进制重新创建临时卷。
 
+### 判断 CTO 与缓存过期用例能否执行
+
+先用 `./devtest cases profiles data.close_to_open_overwrite_visibility --target 16-tikv` 查看可规划的配置。受控客户端的 `single.cto.direct` 使用一个挂载，`dual.cto.direct` 使用两个独立挂载。两者自动核验[无缓存基线的八项参数](../configs/profiles/clients/cto.yaml)。需要缓存对照时分别选择 `single.cto.cached` 或 `dual.cto.cached`。
+
+已有双挂载默认沿用现场配置。严格 CTO 约束首次打开时机，带缓存时也可以运行。若还要证明无缓存条件成立，加 `--cto-require-direct`。该选项只核验所选 CTO 用例，不会重挂或修改客户端。已有挂载无法代替单挂载 CTO 专项。
+
+```bash
+# 精确预检。缺少条件会报告 BLOCKED 及具体原因
+./devtest preflight --target 16-tikv --attached --cto-require-direct \
+  --case data.close_to_open_overwrite_visibility
+
+# 模块预检。部分可执行时列出每个 SKIP 的原因及可执行数量
+./devtest preflight --target 16-tikv --attached --cto-require-direct --module consistency
+```
+
+将 `preflight` 换成 `run` 才会执行用例。离线 `plan` 仅列出候选。在线预检先比对挂载路径和文件系统，再通过环境清单中匹配的 `cache_metrics_port` 读取运行参数。无缓存 CTO 需要两端的端口，缓存过期检查需要相关读端的端口。执行前再次核对。TTL 缺失或无效时不使用默认 10 秒兜底。
+
+- 默认模块抽样允许跳过缺少条件的场景。部分可用时预检显示 `PARTIAL`，全部不可用时阻塞。运行时跳过的已选项保留在报告中，只有通过和这类跳过时结果为 `INCOMPLETE`。
+- 显式用例、严格覆盖和发布验收不允许用缺条件的场景充抵通过。客户端启动失败、挂载身份异常、实际读写失败和数据不符不会作为成功处理。
+
 ### 16-tikv 各模块的适用范围
 
 | 模块 | 选择建议 |

@@ -30,6 +30,7 @@ const (
 
 type retryKey struct{}
 type retryRecipe struct {
+	RequireDirectCTO                          bool `json:"require_direct_cto,omitempty"`
 	reportRoot                                string
 	Source, MountRoot                         string
 	previousBuilds                            []retryBuild
@@ -91,7 +92,7 @@ func retryFlags(c config.Component) retryComponent {
 }
 
 func captureRetry(o runner.Options, steps []sequenceStep) *retryRecipe {
-	r := &retryRecipe{Environment: o.EnvironmentPath}
+	r := &retryRecipe{Environment: o.EnvironmentPath, RequireDirectCTO: o.RequireDirectCTO}
 	if o.DevTarget != nil {
 		r.Mounts, r.Binding = o.DevTarget.BorrowedBinding()
 	} else if d := o.Development; d != nil {

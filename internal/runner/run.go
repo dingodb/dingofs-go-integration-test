@@ -30,6 +30,10 @@ import (
 )
 
 type Options struct {
+	// Only implicit development scopes may skip a missing prerequisite.
+	AllowConditionSkip bool `json:"-"`
+	RequireDirectCTO   bool `json:"require_direct_cto,omitempty"`
+
 	Draft           *cases.Draft        `json:"-"`
 	DraftProfile    string              `json:"-"`
 	ServerInventory string              `json:"-"`
@@ -115,6 +119,9 @@ func defaults(o Options) (Options, error) {
 	}
 	if o.CTOMode != ctoStrict && o.CTOMode != ctoAuto {
 		return o, fmt.Errorf("--cto-mode must be auto or strict_cto")
+	}
+	if o.RequireDirectCTO && o.CTOMode != ctoStrict {
+		return o, fmt.Errorf("--cto-require-direct requires strict_cto")
 	}
 	if o.CTOMode == ctoAuto && o.CTOExpiryControl {
 		return o, fmt.Errorf("--cto-expiry-control requires --cto-mode strict_cto")

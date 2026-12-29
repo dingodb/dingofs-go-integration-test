@@ -484,6 +484,7 @@ func (d devOptions) execute(ctx context.Context, stdout, stderr io.Writer) int {
 		SuiteName:             d.suite,
 		RequireSuite:          true,
 		StrictCoverage:        len(d.testCases) == 0 && d.module == "",
+		AllowConditionSkip:    !d.requireAll && len(d.testCases) == 0 && (d.module != "" || d.runScope != nil) && d.suite != "smoke",
 		DryRun:                true,
 		HelperPath:            helper,
 		RunType:               "dev",

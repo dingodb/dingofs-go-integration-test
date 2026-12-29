@@ -124,10 +124,14 @@ func projectDevMounts(e *environmentDocument, mounts []DevMount) (*DevTarget, er
 		}
 		instances[fmt.Sprintf("client%d", i+1)] = entry
 		d.mounts = append(d.mounts, m)
-		if i == 1 && e.Clients != nil {
+		if e.Clients != nil {
 			for _, a := range e.Clients.Attached {
 				if a.Host == m.Worker && a.Mount == m.Path {
-					d.readerMount = a
+					if i == 0 {
+						d.writerMount = a
+					} else {
+						d.readerMount = a
+					}
 					break
 				}
 			}
@@ -182,6 +186,10 @@ func (d *DevTarget) checkMounts(g *environment.GroupSpec) error {
 		if d.readerMount.CacheMetricsPort == 0 {
 			g.Clients[1].ConfigFile = d.readerMount.ConfigFile
 		}
+	}
+	if len(g.Clients) == 2 && slices.ContainsFunc(g.Cases, func(id string) bool { c, ok := g.LookupCase(id); return ok && c.Definition.Publication != nil }) {
+		g.Clients[0].CacheMetricsPort = d.writerMount.CacheMetricsPort
+		g.Clients[1].CacheMetricsPort = d.readerMount.CacheMetricsPort
 	}
 	if d.expected != nil {
 		g.ExpectedMountSource, g.ExpectedMountRoot = d.expected.Source, d.expected.Root

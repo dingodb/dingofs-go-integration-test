@@ -85,6 +85,25 @@ func resolveSelection(cfg *environment.Config, o Options) error {
 		return err
 	}
 	digest, err := selectionDigest(*cfg, o.FsyncExecution)
+	if o.RequireDirectCTO {
+		found := false
+		for _, g := range cfg.Groups {
+			if g.Mode != "attached" || len(g.Clients) != 2 {
+				return fmt.Errorf("--cto-require-direct requires two attached mounts")
+			}
+			for _, id := range g.Cases {
+				c, ok := g.LookupCase(id)
+				if ok && c.Definition.Publication != nil {
+					found = true
+				}
+			}
+		}
+		if !found {
+			return fmt.Errorf("--cto-require-direct requires a CTO case")
+		}
+		cfg.CTOMode = attachedDirect
+		digest = fmt.Sprintf("%x", sha256.Sum256([]byte(digest+"|attached-direct")))
+	}
 	if o.CTOMode == ctoAuto {
 		cfg.CTOMode = o.CTOMode
 		digest = fmt.Sprintf("%x", sha256.Sum256([]byte(digest+"|cto-mode=auto")))
