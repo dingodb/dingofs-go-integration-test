@@ -82,6 +82,7 @@ func (h *handoffEvidence) close() error {
 }
 
 type Root struct {
+	mapped                *mappedHandle
 	handoff               *handoffEvidence
 	root, run             *os.Root
 	instance              string
@@ -545,7 +546,9 @@ func ReadCacheStats(mount string) ([]byte, error) {
 		"dingofs_disk_cache_group_load_total_bytes":      true,
 		"dingofs_disk_cache_group_cache_total_bytes":     true,
 		"dingofs_disk_cache_group_stage_total_bytes":     true,
+		"dingofs_vfs_read_bps_total_count":               true,
 		"dingofs_block_read_block_bps_total_count":       true,
+		"dingofs_block_read_block_qps_total_count":       true,
 		"dingofs_block_write_block_bps_total_count":      true,
 	}
 	var filtered strings.Builder
@@ -719,6 +722,10 @@ func (r *Root) Truncate(name string, size int64) error {
 }
 func (r *Root) Close(clean bool) error {
 	var errs []error
+	if r.mapped != nil {
+		errs = append(errs, r.mapped.close())
+		r.mapped = nil
+	}
 	if r.handoff != nil {
 		errs = append(errs, r.handoff.close())
 		r.handoff = nil

@@ -1,0 +1,27 @@
+version: 2
+id: io.mixed_partitions
+name: 三端交错分区写与尾部保护区读
+description: 每次请求 1 MiB。要求三个助手请求有共同在途区间，并在发布窗口到期后核对内容。
+category: data-consistency
+run_level: regression
+steps:
+- id: prepare
+  operation: 准备混合读写文件
+  description: A 写满 64 MiB 底稿并同步关闭，保留末 16 MiB 只读。
+  checks:
+  - id: prepared
+    expect: A 写满 64 MiB 底稿并同步关闭，保留末 16 MiB 只读。
+- id: transfer
+  operation: 同步放行三个客户端
+  description: 端号 k 为 0 至 2。打乱 i 为 0 至 15 的次序，每轮写第 3i+k 块并核对第 48+i 块原文。
+  checks:
+  - id: transfers
+    expect: 每次调用返回完整的 1 MiB，读取字节匹配，写入同步并关闭。
+- id: verify
+  operation: 到期复查内容和并发证据
+  description: 三端分别重读全部 64 MiB，前 48 块与对应写端的确定性内容一致，尾部 16 块不变，inode 不变。
+  checks:
+  - id: final
+    expect: 三端分别重读全部 64 MiB，前 48 块与对应写端的确定性内容一致，尾部 16 块不变，inode 不变。文件长度和 EOF 正确。
+  - id: overlap
+    expect: 控制端记录三个请求共同在途区间，未交叠记无结论。

@@ -1,6 +1,7 @@
 package posix
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -117,3 +119,40 @@ func (f *orderedFirstOpenReader) Stat() (os.FileInfo, error) {
 	return f.info, nil
 }
 func (f *orderedFirstOpenReader) Close() error { f.closed = true; return nil }
+
+func TestBoundaryIOGuardedRewrite(t *testing.T) {
+	owner, mount := newLinkXattrRoot(t)
+	original := bytes.Repeat([]byte{1}, 4096)
+	writeOwnedFile(t, owner, "payload", original)
+	peer, err := OpenShared(mount, "run", "link-xattr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close(false)
+	info, err := owner.Lstat("payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ino := info.Sys().(*syscall.Stat_t).Ino
+	next := bytes.Repeat([]byte{2}, 2048)
+	for _, p := range []struct {
+		r     *Root
+		inode uint64
+		b     []byte
+	}{{owner, ino, next}, {peer, ino + 1, next}, {peer, ino, next[:2047]}} {
+		if _, e := p.r.RewriteSharedSync(p.inode, p.b); e == nil {
+			t.Fatal("unexpected rewrite")
+		}
+	}
+	path := filepath.Join(mount, ".dingofs-test", "run", "link-xattr", "payload")
+	if err = os.Link(path, path+".other"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = peer.RewriteSharedSync(ino, next); err == nil {
+		t.Fatal("changed linked file")
+	}
+	b, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(b, original) {
+		t.Fatal("original file changed", err)
+	}
+}

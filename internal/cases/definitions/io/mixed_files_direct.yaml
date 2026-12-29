@@ -1,0 +1,27 @@
+version: 2
+id: io.mixed_files_direct
+name: 三端异文件并发直接读写
+description: 每次请求 1 MiB。要求三个助手请求有共同在途区间，并在发布窗口到期后核对内容。
+category: data-consistency
+run_level: regression
+steps:
+- id: prepare
+  operation: 准备混合读写文件
+  description: A、B 分别以 O_DIRECT 写入两个 8 MiB 旧文件，C 保留新路径。
+  checks:
+  - id: prepared
+    expect: A、B 分别以 O_DIRECT 写入两个 8 MiB 旧文件，C 保留新路径。
+- id: transfer
+  operation: 同步放行三个客户端
+  description: A、B 直接读各自旧文件，C 排他创建新文件并直接写满 8 MiB。
+  checks:
+  - id: transfers
+    expect: 每次调用返回完整的 1 MiB，读取字节匹配，写入同步并关闭。
+- id: verify
+  operation: 到期复查内容和并发证据
+  description: A 直接重读三个文件，C 回读新文件，三个 inode 各不相同且稳定，旧文件不变，新文件完整。
+  checks:
+  - id: final
+    expect: A 直接重读三个文件，C 回读新文件，三个 inode 各不相同且稳定，旧文件不变，新文件完整。文件长度和 EOF 正确。
+  - id: overlap
+    expect: 控制端记录三个请求共同在途区间，未交叠记无结论。

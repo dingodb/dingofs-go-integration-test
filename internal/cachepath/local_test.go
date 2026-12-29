@@ -17,16 +17,28 @@ func TestEvaluateLocalReadRequiresFirstCacheAndSecondLoad(t *testing.T) {
 	filled, _ := ParseLocal(localMetrics(0, 65536, 0), "host:mount")
 	loaded, _ := ParseLocal(localMetrics(65536, 65536, 0), "host:mount")
 	remote, _ := ParseLocal(localMetrics(0, 65536, 65536), "host:mount")
-	if got := EvaluateLocal(base, base, base, filled, true); got.Status != Pass || got.CacheBytes != 65536 {
+	if got := EvaluateLocal(base, base, base, filled, true, 65536); got.Status != Pass || got.CacheBytes != 65536 {
 		t.Fatalf("first read: %+v", got)
 	}
-	if got := EvaluateLocal(filled, filled, filled, loaded, false); got.Status != Pass || got.LoadBytes != 65536 {
+	if got := EvaluateLocal(filled, filled, filled, loaded, false, 65536); got.Status != Pass || got.LoadBytes != 65536 {
 		t.Fatalf("second read: %+v", got)
 	}
-	if got := EvaluateLocal(base, base, base, remote, true); got.Status != Fail {
+	if got := EvaluateLocal(base, base, base, remote, true, 65536); got.Status != Fail {
 		t.Fatalf("remote read accepted: %+v", got)
 	}
-	if got := EvaluateLocal(base, filled, filled, loaded, false); got.Status != Inconclusive {
+	if got := EvaluateLocal(base, filled, filled, loaded, false, 65536); got.Status != Inconclusive {
 		t.Fatalf("busy window accepted: %+v", got)
+	}
+}
+
+func TestLocalActivityMustMatchReadSize(t *testing.T) {
+	base, _ := ParseLocal(localMetrics(0, 0, 0), "host:mount")
+	for _, n := range []uint64{1, 65537} {
+		fill, _ := ParseLocal(localMetrics(0, n, 0), "host:mount")
+		load, _ := ParseLocal(localMetrics(n, 0, 0), "host:mount")
+		if EvaluateLocal(base, base, base, fill, true, 65536).Status != Inconclusive ||
+			EvaluateLocalRead(base, base, base, load, 65536).Status != Inconclusive {
+			t.Fatalf("accepted %d bytes of unrelated traffic", n)
+		}
 	}
 }

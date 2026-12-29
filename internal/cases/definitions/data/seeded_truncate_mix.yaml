@@ -1,0 +1,34 @@
+version: 2
+id: data.seeded_truncate_mix
+name: 带种子的随机覆盖与截断交替
+description: A 在同一 inode 上混合四种修改，B 每次到期后重开。预期内容只由种子和操作序列推导。
+category: data-consistency
+run_level: regression
+features: [overwrite, truncate, fsync]
+steps:
+- id: baseline
+  operation: 预读随机底稿
+  description: A 写入 64 KiB 种子数据，同步关闭后 B 到期按名打开。
+  checks:
+  - id: baseline
+    expect: 两端 inode 一致且非零，B 的摘要、长度和 EOF 正确。
+- id: mix
+  after: baseline
+  operation: 按种子交替修改文件
+  description: 两轮分别打乱缩短、扩展、文件内覆盖及超 EOF 回写的顺序。每次同步关闭后 B 到期重开，先读至 EOF 计算摘要，再复核属性及末尾。
+  checks:
+  - id: mix/1
+    expect: 第一轮四次均保留有效前缀，扩展区和空洞读零，覆盖字节、inode、长度及摘要正确。
+  - id: mix/2
+    expect: 第二轮继续使用上一轮模型，四次重开均未出现旧内容回流、丢写或多余尾部。
+- id: discard
+  after: mix
+  operation: 截去已验证补丁再扩回
+  description: A 在末尾覆盖 4096 字节非零数据，截去整段后恢复原长。B 分三次重开核对。
+  checks:
+  - id: patch
+    expect: 截断前 B 确认完整补丁已经可见。
+  - id: cut
+    expect: 截断后长度精确，末尾为 EOF，保留前缀未变。
+  - id: regrow
+    expect: 扩回后的 4096 字节全部为零，原 inode、长度、整文件 SHA-256 和 EOF 正确。

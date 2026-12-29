@@ -15,16 +15,22 @@ import (
 // nonblocking. Reads are bounded; type validation occurs after content/EOF so
 // getattr cannot repair stale data or a stale length before observation.
 func (r *Root) DigestFirstOpen(name string) (string, int64, error) {
-	parent, leaf, err := r.boundPath(name, false)
-	if err != nil {
-		return "", 0, err
-	}
-	defer parent.Close()
-	f, err := parent.OpenFile(leaf, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	f, err := r.OpenFirst(name)
 	if err != nil {
 		return "", 0, err
 	}
 	return digestFirstOpenHandle(f)
+}
+
+// OpenFirst leaves type validation to the reader after EOF. A pre-read
+// getattr could refresh a stale client view and hide a first-open defect.
+func (r *Root) OpenFirst(name string) (*os.File, error) {
+	parent, leaf, err := r.boundPath(name, false)
+	if err != nil {
+		return nil, err
+	}
+	defer parent.Close()
+	return parent.OpenFile(leaf, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 }
 
 type firstOpenFile interface {

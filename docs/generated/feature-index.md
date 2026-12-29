@@ -4,37 +4,37 @@
 
 | 功能 | 名称 | 用例 | 场景 | 常规 | 快测候选 |
 |---|---|---:|---:|---:|---:|
-| [append](#append) | 追加写 | 5 | 14 | 14 | 1 |
+| [append](#append) | 追加写 | 7 | 17 | 17 | 1 |
 | [cache-capacity](#cache-capacity) | 缓存容量与水位 | 7 | 7 | 5 | 0 |
 | [cache-fill](#cache-fill) | 远端填充 | 8 | 11 | 11 | 1 |
 | [cache-member](#cache-member) | 缓存成员管理 | 12 | 14 | 4 | 0 |
 | [cache-node-read](#cache-node-read) | 节点冷热读 | 2 | 2 | 2 | 1 |
-| [cache-refresh](#cache-refresh) | 缓存刷新 | 17 | 19 | 19 | 2 |
+| [cache-refresh](#cache-refresh) | 缓存刷新 | 23 | 25 | 25 | 2 |
 | [chunk-boundary](#chunk-boundary) | 跨块读写 | 8 | 15 | 15 | 1 |
-| [close-to-open](#close-to-open) | 关闭重开可见性 | 12 | 42 | 42 | 1 |
+| [close-to-open](#close-to-open) | 关闭重开可见性 | 13 | 43 | 43 | 1 |
 | [dentry-cache](#dentry-cache) | 目录项缓存可见性 | 9 | 25 | 25 | 1 |
 | [dirstat](#dirstat) | 目录统计 | 3 | 3 | 0 | 0 |
-| [fsync](#fsync) | 文件同步可见性 | 6 | 10 | 6 | 2 |
+| [fsync](#fsync) | 文件同步可见性 | 12 | 20 | 16 | 2 |
 | [hardlink](#hardlink) | 硬链接 | 11 | 14 | 14 | 1 |
 | [layered-cache](#layered-cache) | 分层缓存 | 6 | 6 | 6 | 1 |
-| [local-cache](#local-cache) | 本地读缓存 | 6 | 6 | 6 | 4 |
+| [local-cache](#local-cache) | 本地读缓存 | 13 | 13 | 13 | 4 |
 | [open-fd](#open-fd) | 打开句柄语义 | 15 | 16 | 16 | 1 |
-| [overwrite](#overwrite) | 覆盖写 | 37 | 92 | 91 | 6 |
+| [overwrite](#overwrite) | 覆盖写 | 45 | 107 | 106 | 6 |
 | [permission](#permission) | 权限变更与拒绝 | 13 | 15 | 15 | 1 |
 | [quota](#quota) | 配额限制 | 5 | 5 | 0 | 0 |
 | [readdir](#readdir) | 目录读取 | 5 | 8 | 8 | 1 |
-| [remote-cache](#remote-cache) | 远端访问 | 28 | 37 | 37 | 6 |
+| [remote-cache](#remote-cache) | 远端访问 | 29 | 38 | 38 | 6 |
 | [remount](#remount) | 重挂后持久性 | 3 | 3 | 3 | 1 |
-| [rename](#rename) | 改名及覆盖 | 44 | 80 | 79 | 8 |
+| [rename](#rename) | 改名及覆盖 | 46 | 86 | 85 | 8 |
 | [sparse-file](#sparse-file) | 稀疏文件 | 5 | 10 | 10 | 1 |
 | [subdir-mount](#subdir-mount) | 子目录挂载 | 4 | 4 | 4 | 1 |
 | [symlink](#symlink) | 符号链接 | 2 | 2 | 2 | 1 |
 | [trash](#trash) | 回收站 | 1 | 1 | 0 | 0 |
-| [truncate](#truncate) | 截断与扩展 | 28 | 62 | 62 | 1 |
-| [unlink](#unlink) | 删除及重建 | 19 | 28 | 28 | 3 |
+| [truncate](#truncate) | 截断与扩展 | 34 | 74 | 74 | 1 |
+| [unlink](#unlink) | 删除及重建 | 21 | 34 | 34 | 3 |
 | [warmup](#warmup) | 预热 | 1 | 1 | 0 | 0 |
-| [writeback](#writeback) | 写回 | 17 | 20 | 18 | 4 |
-| [writeback-recovery](#writeback-recovery) | 写回恢复 | 5 | 7 | 5 | 1 |
+| [writeback](#writeback) | 写回 | 20 | 23 | 21 | 4 |
+| [writeback-recovery](#writeback-recovery) | 写回恢复 | 6 | 8 | 6 | 1 |
 | [xattr](#xattr) | 扩展属性 | 9 | 9 | 9 | 1 |
 
 ## append
@@ -43,12 +43,15 @@
 
 | 主模块 | 用例 | 挂载组合 | 选测范围 |
 |---|---|---|---|
+| client-cache | [`cache.local_hot_append`](../../internal/cases/definitions/cache/local_hot_append.yaml) | `single.local-read.stage-on` | 常规 |
 | consistency | [`data.alias_append_after_cut`](../../internal/cases/definitions/data/alias_append_after_cut.yaml) | `triple.writeback-plain-layered` | 常规 |
 | consistency | [`data.append_visibility`](../../internal/cases/definitions/data/append_visibility.yaml) | `dual.no-cache.stage-on` | 快测候选 1 |
 | consistency | [`data.close_to_open_append_visibility`](../../internal/cases/definitions/data/close_to_open_append_visibility.yaml) | `dual.cto.cached` | 常规 |
 | consistency | [`data.close_to_open_append_visibility`](../../internal/cases/definitions/data/close_to_open_append_visibility.yaml) | `dual.cto.direct` | 常规 |
 | consistency | [`data.close_to_open_append_visibility`](../../internal/cases/definitions/data/close_to_open_append_visibility.yaml) | `single.cto.cached` | 常规 |
 | consistency | [`data.close_to_open_append_visibility`](../../internal/cases/definitions/data/close_to_open_append_visibility.yaml) | `single.cto.direct` | 常规 |
+| consistency | [`data.truncate_append_handoff`](../../internal/cases/definitions/data/truncate_append_handoff.yaml) | `dual.cto.direct` | 常规 |
+| consistency | [`data.truncate_append_handoff`](../../internal/cases/definitions/data/truncate_append_handoff.yaml) | `dual.no-cache.stage-off` | 常规 |
 | consistency | [`data.truncate_append_visibility`](../../internal/cases/definitions/data/truncate_append_visibility.yaml) | `dual.no-cache.stage-on` | 常规 |
 | consistency | [`data.two_writer_truncate_append`](../../internal/cases/definitions/data/two_writer_truncate_append.yaml) | `triple.local-writeback.client2-fuse-attr-off` | 常规 |
 | consistency | [`data.two_writer_truncate_append`](../../internal/cases/definitions/data/two_writer_truncate_append.yaml) | `triple.local-writeback.client2-fuse-entry-off` | 常规 |
@@ -130,6 +133,11 @@
 | distributed-cache | [`cache.joint_remote_truncate_refresh`](../../internal/cases/definitions/cache/joint_remote_truncate_refresh.yaml) | `single.isolated-remote.fill-on-write` | 常规 |
 | distributed-cache | [`cache.layered_path_isolation`](../../internal/cases/definitions/cache/layered_path_isolation.yaml) | `dual.layered-cache` | 常规 |
 | distributed-cache | [`cache.layered_peer_handoff`](../../internal/cases/definitions/cache/layered_peer_handoff.yaml) | `dual.layered-cache` | 常规 |
+| client-cache | [`cache.local_hot_append`](../../internal/cases/definitions/cache/local_hot_append.yaml) | `single.local-read.stage-on` | 常规 |
+| client-cache | [`cache.local_hot_overwrite`](../../internal/cases/definitions/cache/local_hot_overwrite.yaml) | `single.local-read.stage-on` | 常规 |
+| client-cache | [`cache.local_hot_rename_recreate`](../../internal/cases/definitions/cache/local_hot_rename_recreate.yaml) | `single.local-read.stage-on` | 常规 |
+| client-cache | [`cache.local_hot_truncate`](../../internal/cases/definitions/cache/local_hot_truncate.yaml) | `single.local-read.stage-on` | 常规 |
+| client-cache | [`cache.local_hot_unlink_recreate`](../../internal/cases/definitions/cache/local_hot_unlink_recreate.yaml) | `single.local-read.stage-on` | 常规 |
 | distributed-cache | [`cache.refresh_layered_cycles`](../../internal/cases/definitions/cache/refresh_layered_cycles.yaml) | `dual.layered-cache` | 常规 |
 | distributed-cache | [`cache.refresh_layered_recreate`](../../internal/cases/definitions/cache/refresh_layered_recreate.yaml) | `dual.layered-cache` | 常规 |
 | distributed-cache | [`cache.refresh_layered_replace`](../../internal/cases/definitions/cache/refresh_layered_replace.yaml) | `dual.layered-cache` | 常规 |
@@ -145,6 +153,7 @@
 | distributed-cache | [`cache.remote_path_isolation`](../../internal/cases/definitions/cache/remote_path_isolation.yaml) | `dual.shared-remote.fill-on-write` | 常规 |
 | consistency | [`cache.remote_peer_handoff`](../../internal/cases/definitions/cache/remote_peer_handoff.yaml) | `dual.isolated-remote.fill-on-write` | 常规 |
 | consistency | [`cache.remote_peer_handoff`](../../internal/cases/definitions/cache/remote_peer_handoff.yaml) | `dual.shared-remote.fill-on-write` | 常规 |
+| client-cache | [`cache.writeback_hot_mutation`](../../internal/cases/definitions/cache/writeback_hot_mutation.yaml) | `single.local-writeback.all-suffixes` | 常规 |
 
 ## chunk-boundary
 
@@ -203,6 +212,7 @@
 | consistency | [`data.close_to_open_visibility`](../../internal/cases/definitions/data/close_to_open_visibility.yaml) | `single.cto.cached` | 常规 |
 | consistency | [`data.close_to_open_visibility`](../../internal/cases/definitions/data/close_to_open_visibility.yaml) | `single.cto.direct` | 常规 |
 | consistency | [`data.fdatasync_replace`](../../internal/cases/definitions/data/fdatasync_replace.yaml) | `triple.writeback-plain-layered` | 常规 |
+| consistency | [`data.held_reopen_first`](../../internal/cases/definitions/data/held_reopen_first.yaml) | `dual.no-cache.stage-off` | 常规 |
 | consistency | [`data.mixed_tail_handoff`](../../internal/cases/definitions/data/mixed_tail_handoff.yaml) | `triple.writeback-plain-layered` | 常规 |
 | consistency | [`data.overwrite_reopen_visibility`](../../internal/cases/definitions/data/overwrite_reopen_visibility.yaml) | `dual.cto.cached` | 常规 |
 | consistency | [`data.overwrite_reopen_visibility`](../../internal/cases/definitions/data/overwrite_reopen_visibility.yaml) | `dual.cto.direct` | 常规 |
@@ -269,12 +279,22 @@
 | recovery | [`data.fsync_crash_recovery`](../../internal/cases/definitions/data/fsync_crash_recovery.yaml) | `dual.local-writeback.default-suffix` | 专项或受限 --allow-process-fault node-local |
 | recovery | [`data.fsync_crash_recovery`](../../internal/cases/definitions/data/fsync_crash_recovery.yaml) | `dual.no-cache.stage-on` | 专项或受限 --allow-process-fault node-local |
 | recovery | [`data.fsync_crash_recovery`](../../internal/cases/definitions/data/fsync_crash_recovery.yaml) | `dual.shared-remote.fill-on-write` | 专项或受限 --allow-process-fault node-local |
+| consistency | [`data.fsync_open_sample`](../../internal/cases/definitions/data/fsync_open_sample.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
+| consistency | [`data.fsync_open_sample`](../../internal/cases/definitions/data/fsync_open_sample.yaml) | `dual.no-cache.stage-off` | 常规 |
 | consistency | [`data.fsync_two_readers`](../../internal/cases/definitions/data/fsync_two_readers.yaml) | `triple.no-cache.stage-off` | 常规 |
 | consistency | [`data.fsync_visibility`](../../internal/cases/definitions/data/fsync_visibility.yaml) | `dual.local-writeback.default-suffix` | 常规 |
 | consistency | [`data.fsync_visibility`](../../internal/cases/definitions/data/fsync_visibility.yaml) | `dual.no-cache.stage-on` | 快测候选 1 |
+| mount | [`data.random_overwrite_remount`](../../internal/cases/definitions/data/random_overwrite_remount.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
+| mount | [`data.random_overwrite_remount`](../../internal/cases/definitions/data/random_overwrite_remount.yaml) | `dual.no-cache.stage-off` | 常规 |
 | mount | [`data.remount_persistence`](../../internal/cases/definitions/data/remount_persistence.yaml) | `dual.no-cache.stage-on` | 快测候选 1 |
 | namespace | [`data.rename_held_write`](../../internal/cases/definitions/data/rename_held_write.yaml) | `dual.no-cache.stage-off` | 常规 |
+| io | [`data.seeded_truncate_mix`](../../internal/cases/definitions/data/seeded_truncate_mix.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
+| io | [`data.seeded_truncate_mix`](../../internal/cases/definitions/data/seeded_truncate_mix.yaml) | `dual.no-cache.stage-off` | 常规 |
+| io | [`data.size_boundary_transitions`](../../internal/cases/definitions/data/size_boundary_transitions.yaml) | `dual.no-cache.stage-off` | 常规 |
 | consistency | [`data.sync_rename_close`](../../internal/cases/definitions/data/sync_rename_close.yaml) | `triple.writeback-plain-layered` | 常规 |
+| consistency | [`data.truncate_append_handoff`](../../internal/cases/definitions/data/truncate_append_handoff.yaml) | `dual.cto.direct` | 常规 |
+| consistency | [`data.truncate_append_handoff`](../../internal/cases/definitions/data/truncate_append_handoff.yaml) | `dual.no-cache.stage-off` | 常规 |
+| consistency | [`data.writeback_close_history`](../../internal/cases/definitions/data/writeback_close_history.yaml) | `triple.local-writeback.history` | 常规 |
 
 ## hardlink
 
@@ -319,9 +339,16 @@
 | distributed-cache | [`cache.layered_read`](../../internal/cases/definitions/cache/layered_read.yaml) | `single.layered-cache` | 快测候选 3 |
 | client-cache | [`cache.local_disk_read`](../../internal/cases/definitions/cache/local_disk_read.yaml) | `single.local-read.stage-on` | 快测候选 1 |
 | client-cache | [`cache.local_disk_writeback_read`](../../internal/cases/definitions/cache/local_disk_writeback_read.yaml) | `single.local-writeback.all-suffixes` | 快测候选 1 |
+| client-cache | [`cache.local_hot_append`](../../internal/cases/definitions/cache/local_hot_append.yaml) | `single.local-read.stage-on` | 常规 |
+| client-cache | [`cache.local_hot_overwrite`](../../internal/cases/definitions/cache/local_hot_overwrite.yaml) | `single.local-read.stage-on` | 常规 |
+| client-cache | [`cache.local_hot_rename_recreate`](../../internal/cases/definitions/cache/local_hot_rename_recreate.yaml) | `single.local-read.stage-on` | 常规 |
+| client-cache | [`cache.local_hot_truncate`](../../internal/cases/definitions/cache/local_hot_truncate.yaml) | `single.local-read.stage-on` | 常规 |
+| client-cache | [`cache.local_hot_unlink_recreate`](../../internal/cases/definitions/cache/local_hot_unlink_recreate.yaml) | `single.local-read.stage-on` | 常规 |
 | client-cache | [`cache.refresh_local_cycles`](../../internal/cases/definitions/cache/refresh_local_cycles.yaml) | `dual.local-read.stage-on` | 常规 |
 | client-cache | [`cache.refresh_local_overwrite`](../../internal/cases/definitions/cache/refresh_local_overwrite.yaml) | `dual.local-read.stage-on` | 快测候选 2 |
 | client-cache | [`cache.refresh_local_recreate`](../../internal/cases/definitions/cache/refresh_local_recreate.yaml) | `dual.local-read.stage-on` | 常规 |
+| client-cache | [`cache.writeback_hot_mutation`](../../internal/cases/definitions/cache/writeback_hot_mutation.yaml) | `single.local-writeback.all-suffixes` | 常规 |
+| client-cache | [`cache.writeback_suffix`](../../internal/cases/definitions/cache/writeback_suffix.yaml) | `single.local-writeback.selected-suffixes` | 常规 |
 
 ## open-fd
 
@@ -355,6 +382,7 @@
 | distributed-cache | [`cache.joint_remote_overwrite_refresh`](../../internal/cases/definitions/cache/joint_remote_overwrite_refresh.yaml) | `single.isolated-remote.fill-on-write` | 快测候选 4 |
 | distributed-cache | [`cache.layered_path_isolation`](../../internal/cases/definitions/cache/layered_path_isolation.yaml) | `dual.layered-cache` | 常规 |
 | distributed-cache | [`cache.layered_peer_handoff`](../../internal/cases/definitions/cache/layered_peer_handoff.yaml) | `dual.layered-cache` | 常规 |
+| client-cache | [`cache.local_hot_overwrite`](../../internal/cases/definitions/cache/local_hot_overwrite.yaml) | `single.local-read.stage-on` | 常规 |
 | cache-member | [`cache.member_outage_overwrite_visibility`](../../internal/cases/definitions/cache/member_outage_overwrite_visibility.yaml) | `dual.isolated-remote.fill-on-write` | 专项或受限 --allow-process-fault |
 | client-cache | [`cache.refresh_local_cycles`](../../internal/cases/definitions/cache/refresh_local_cycles.yaml) | `dual.local-read.stage-on` | 常规 |
 | client-cache | [`cache.refresh_local_overwrite`](../../internal/cases/definitions/cache/refresh_local_overwrite.yaml) | `dual.local-read.stage-on` | 快测候选 2 |
@@ -365,6 +393,7 @@
 | namespace | [`data.alias_patch_refresh`](../../internal/cases/definitions/data/alias_patch_refresh.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
 | namespace | [`data.alias_patch_refresh`](../../internal/cases/definitions/data/alias_patch_refresh.yaml) | `triple.no-cache.stage-off` | 常规 |
 | io | [`data.chunk_boundary_partial_overwrite`](../../internal/cases/definitions/data/chunk_boundary_partial_overwrite.yaml) | `dual.no-cache.stage-on` | 快测候选 2 |
+| consistency | [`data.chunk_remote_first`](../../internal/cases/definitions/data/chunk_remote_first.yaml) | `triple.shared-remote.fill-on-write` | 常规 |
 | consistency | [`data.close_to_open_chunk_visibility`](../../internal/cases/definitions/data/close_to_open_chunk_visibility.yaml) | `dual.cto.cached` | 常规 |
 | consistency | [`data.close_to_open_chunk_visibility`](../../internal/cases/definitions/data/close_to_open_chunk_visibility.yaml) | `dual.cto.direct` | 常规 |
 | consistency | [`data.close_to_open_chunk_visibility`](../../internal/cases/definitions/data/close_to_open_chunk_visibility.yaml) | `single.cto.cached` | 常规 |
@@ -373,8 +402,16 @@
 | consistency | [`data.close_to_open_overwrite_visibility`](../../internal/cases/definitions/data/close_to_open_overwrite_visibility.yaml) | `dual.cto.direct` | 常规 |
 | consistency | [`data.close_to_open_overwrite_visibility`](../../internal/cases/definitions/data/close_to_open_overwrite_visibility.yaml) | `single.cto.cached` | 常规 |
 | consistency | [`data.close_to_open_overwrite_visibility`](../../internal/cases/definitions/data/close_to_open_overwrite_visibility.yaml) | `single.cto.direct` | 常规 |
+| consistency | [`data.fsync_open_sample`](../../internal/cases/definitions/data/fsync_open_sample.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
+| consistency | [`data.fsync_open_sample`](../../internal/cases/definitions/data/fsync_open_sample.yaml) | `dual.no-cache.stage-off` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.layered-cache` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.local-read.stage-off` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.no-cache.stage-off` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.shared-remote.fill-on-write` | 常规 |
 | consistency | [`data.generation_invalidation_matrix`](../../internal/cases/definitions/data/generation_invalidation_matrix.yaml) | `triple.layered-cache` | 常规 |
 | consistency | [`data.generation_invalidation_matrix`](../../internal/cases/definitions/data/generation_invalidation_matrix.yaml) | `triple.local-writeback.default-suffix` | 常规 |
+| consistency | [`data.held_reopen_first`](../../internal/cases/definitions/data/held_reopen_first.yaml) | `dual.no-cache.stage-off` | 常规 |
 | io | [`data.mixed_seam_swap`](../../internal/cases/definitions/data/mixed_seam_swap.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
 | io | [`data.mixed_seam_swap`](../../internal/cases/definitions/data/mixed_seam_swap.yaml) | `triple.no-cache.stage-off` | 常规 |
 | consistency | [`data.mixed_tail_handoff`](../../internal/cases/definitions/data/mixed_tail_handoff.yaml) | `triple.writeback-plain-layered` | 常规 |
@@ -397,6 +434,9 @@
 | consistency | [`data.overwrite_reopen_visibility`](../../internal/cases/definitions/data/overwrite_reopen_visibility.yaml) | `single.cto.direct` | 常规 |
 | consistency | [`data.overwrite_visibility`](../../internal/cases/definitions/data/overwrite_visibility.yaml) | `dual.local-read.stage-off` | 快测候选 3 |
 | consistency | [`data.overwrite_visibility`](../../internal/cases/definitions/data/overwrite_visibility.yaml) | `dual.writer-no-cache.reader-shared-remote` | 常规 |
+| recovery | [`data.random_overwrite_drained`](../../internal/cases/definitions/data/random_overwrite_drained.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
+| mount | [`data.random_overwrite_remount`](../../internal/cases/definitions/data/random_overwrite_remount.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
+| mount | [`data.random_overwrite_remount`](../../internal/cases/definitions/data/random_overwrite_remount.yaml) | `dual.no-cache.stage-off` | 常规 |
 | consistency | [`data.recreate_dual_write`](../../internal/cases/definitions/data/recreate_dual_write.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
 | consistency | [`data.recreate_dual_write`](../../internal/cases/definitions/data/recreate_dual_write.yaml) | `triple.no-cache.stage-off` | 常规 |
 | consistency | [`data.remote_cache_overwrite_visibility`](../../internal/cases/definitions/data/remote_cache_overwrite_visibility.yaml) | `dual.isolated-remote.cto` | 常规 |
@@ -418,6 +458,8 @@
 | io | [`data.seam_handoff`](../../internal/cases/definitions/data/seam_handoff.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
 | io | [`data.seam_handoff`](../../internal/cases/definitions/data/seam_handoff.yaml) | `triple.no-cache.stage-off` | 常规 |
 | io | [`data.seeded_boundary_patches`](../../internal/cases/definitions/data/seeded_boundary_patches.yaml) | `triple.no-cache.stage-off` | 常规 |
+| io | [`data.seeded_truncate_mix`](../../internal/cases/definitions/data/seeded_truncate_mix.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
+| io | [`data.seeded_truncate_mix`](../../internal/cases/definitions/data/seeded_truncate_mix.yaml) | `dual.no-cache.stage-off` | 常规 |
 | consistency | [`data.serial_strict_matrix`](../../internal/cases/definitions/data/serial_strict_matrix.yaml) | `dual.local-read.stage-off` | 常规 |
 | consistency | [`data.serial_strict_matrix`](../../internal/cases/definitions/data/serial_strict_matrix.yaml) | `dual.local-writeback.default-suffix` | 常规 |
 | consistency | [`data.serial_strict_matrix`](../../internal/cases/definitions/data/serial_strict_matrix.yaml) | `dual.shared-remote.fill-on-write` | 常规 |
@@ -533,6 +575,7 @@
 | distributed-cache | [`cache.remote_read_fill_false`](../../internal/cases/definitions/cache/remote_read_fill_false.yaml) | `single.shared-remote.fill-on-read` | 常规 |
 | distributed-cache | [`cache.remote_writeback_read`](../../internal/cases/definitions/cache/remote_writeback_read.yaml) | `single.shared-remote.writeback-fill-off` | 常规 |
 | distributed-cache | [`cache.remote_writeback_read`](../../internal/cases/definitions/cache/remote_writeback_read.yaml) | `single.shared-remote.writeback-fill-on` | 常规 |
+| consistency | [`data.chunk_remote_first`](../../internal/cases/definitions/data/chunk_remote_first.yaml) | `triple.shared-remote.fill-on-write` | 常规 |
 | consistency | [`data.remote_cache_overwrite_visibility`](../../internal/cases/definitions/data/remote_cache_overwrite_visibility.yaml) | `dual.isolated-remote.cto` | 常规 |
 | consistency | [`data.remote_cache_overwrite_visibility`](../../internal/cases/definitions/data/remote_cache_overwrite_visibility.yaml) | `dual.writer-no-cache.reader-shared-remote` | 常规 |
 | consistency | [`data.remote_shared_cache_overwrite_visibility`](../../internal/cases/definitions/data/remote_shared_cache_overwrite_visibility.yaml) | `dual.isolated-remote.cto` | 常规 |
@@ -555,9 +598,15 @@
 | 主模块 | 用例 | 挂载组合 | 选测范围 |
 |---|---|---|---|
 | distributed-cache | [`cache.joint_remote_rename_visibility`](../../internal/cases/definitions/cache/joint_remote_rename_visibility.yaml) | `single.isolated-remote.fill-on-write` | 常规 |
+| client-cache | [`cache.local_hot_rename_recreate`](../../internal/cases/definitions/cache/local_hot_rename_recreate.yaml) | `single.local-read.stage-on` | 常规 |
 | namespace | [`data.deep_tree_move`](../../internal/cases/definitions/data/deep_tree_move.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
 | namespace | [`data.deep_tree_move`](../../internal/cases/definitions/data/deep_tree_move.yaml) | `triple.no-cache.stage-off` | 常规 |
 | consistency | [`data.fdatasync_replace`](../../internal/cases/definitions/data/fdatasync_replace.yaml) | `triple.writeback-plain-layered` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.layered-cache` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.local-read.stage-off` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.no-cache.stage-off` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.shared-remote.fill-on-write` | 常规 |
 | consistency | [`data.generation_invalidation_matrix`](../../internal/cases/definitions/data/generation_invalidation_matrix.yaml) | `triple.layered-cache` | 常规 |
 | consistency | [`data.generation_invalidation_matrix`](../../internal/cases/definitions/data/generation_invalidation_matrix.yaml) | `triple.local-writeback.default-suffix` | 常规 |
 | namespace | [`data.held_alias_rename`](../../internal/cases/definitions/data/held_alias_rename.yaml) | `triple.writeback-plain-layered` | 常规 |
@@ -687,6 +736,7 @@
 | 主模块 | 用例 | 挂载组合 | 选测范围 |
 |---|---|---|---|
 | distributed-cache | [`cache.joint_remote_truncate_refresh`](../../internal/cases/definitions/cache/joint_remote_truncate_refresh.yaml) | `single.isolated-remote.fill-on-write` | 常规 |
+| client-cache | [`cache.local_hot_truncate`](../../internal/cases/definitions/cache/local_hot_truncate.yaml) | `single.local-read.stage-on` | 常规 |
 | distributed-cache | [`cache.refresh_layered_cycles`](../../internal/cases/definitions/cache/refresh_layered_cycles.yaml) | `dual.layered-cache` | 常规 |
 | distributed-cache | [`cache.refresh_remote_cycles`](../../internal/cases/definitions/cache/refresh_remote_cycles.yaml) | `dual.shared-remote.fill-on-write` | 常规 |
 | distributed-cache | [`cache.refresh_remote_shorten`](../../internal/cases/definitions/cache/refresh_remote_shorten.yaml) | `dual.shared-remote.fill-on-write` | 常规 |
@@ -696,6 +746,7 @@
 | consistency | [`data.chunk_cache_matrix`](../../internal/cases/definitions/data/chunk_cache_matrix.yaml) | `triple.local-writeback.default-suffix` | 常规 |
 | consistency | [`data.chunk_cache_matrix`](../../internal/cases/definitions/data/chunk_cache_matrix.yaml) | `triple.same-host-local-read.stage-off` | 常规 |
 | io | [`data.chunk_cut_regrow`](../../internal/cases/definitions/data/chunk_cut_regrow.yaml) | `triple.writeback-plain-layered` | 常规 |
+| consistency | [`data.chunk_remote_first`](../../internal/cases/definitions/data/chunk_remote_first.yaml) | `triple.shared-remote.fill-on-write` | 常规 |
 | consistency | [`data.close_to_open_extend_visibility`](../../internal/cases/definitions/data/close_to_open_extend_visibility.yaml) | `dual.cto.cached` | 常规 |
 | consistency | [`data.close_to_open_extend_visibility`](../../internal/cases/definitions/data/close_to_open_extend_visibility.yaml) | `dual.cto.direct` | 常规 |
 | consistency | [`data.close_to_open_extend_visibility`](../../internal/cases/definitions/data/close_to_open_extend_visibility.yaml) | `single.cto.cached` | 常规 |
@@ -706,9 +757,16 @@
 | consistency | [`data.close_to_open_shrink_visibility`](../../internal/cases/definitions/data/close_to_open_shrink_visibility.yaml) | `single.cto.direct` | 常规 |
 | consistency | [`data.empty_peer_rewrite`](../../internal/cases/definitions/data/empty_peer_rewrite.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
 | consistency | [`data.empty_peer_rewrite`](../../internal/cases/definitions/data/empty_peer_rewrite.yaml) | `triple.no-cache.stage-off` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.layered-cache` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.local-read.stage-off` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.no-cache.stage-off` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.shared-remote.fill-on-write` | 常规 |
 | consistency | [`data.generation_invalidation_matrix`](../../internal/cases/definitions/data/generation_invalidation_matrix.yaml) | `triple.layered-cache` | 常规 |
 | consistency | [`data.generation_invalidation_matrix`](../../internal/cases/definitions/data/generation_invalidation_matrix.yaml) | `triple.local-writeback.default-suffix` | 常规 |
 | consistency | [`data.regrow_cycles`](../../internal/cases/definitions/data/regrow_cycles.yaml) | `triple.no-cache.stage-off` | 常规 |
+| io | [`data.seeded_truncate_mix`](../../internal/cases/definitions/data/seeded_truncate_mix.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
+| io | [`data.seeded_truncate_mix`](../../internal/cases/definitions/data/seeded_truncate_mix.yaml) | `dual.no-cache.stage-off` | 常规 |
 | consistency | [`data.serial_strict_matrix`](../../internal/cases/definitions/data/serial_strict_matrix.yaml) | `dual.local-read.stage-off` | 常规 |
 | consistency | [`data.serial_strict_matrix`](../../internal/cases/definitions/data/serial_strict_matrix.yaml) | `dual.local-writeback.default-suffix` | 常规 |
 | consistency | [`data.serial_strict_matrix`](../../internal/cases/definitions/data/serial_strict_matrix.yaml) | `dual.shared-remote.fill-on-write` | 常规 |
@@ -717,9 +775,12 @@
 | consistency | [`data.shrink_read_race`](../../internal/cases/definitions/data/shrink_read_race.yaml) | `triple.no-cache.stage-off` | 常规 |
 | io | [`data.shrink_sparse_patch`](../../internal/cases/definitions/data/shrink_sparse_patch.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
 | io | [`data.shrink_sparse_patch`](../../internal/cases/definitions/data/shrink_sparse_patch.yaml) | `triple.no-cache.stage-off` | 常规 |
+| io | [`data.size_boundary_transitions`](../../internal/cases/definitions/data/size_boundary_transitions.yaml) | `dual.no-cache.stage-off` | 常规 |
 | io | [`data.size_transition_matrix`](../../internal/cases/definitions/data/size_transition_matrix.yaml) | `dual.local-writeback.default-suffix` | 常规 |
 | io | [`data.size_transition_matrix`](../../internal/cases/definitions/data/size_transition_matrix.yaml) | `dual.no-cache.stage-off` | 常规 |
 | consistency | [`data.truncate_append_continuous_visibility`](../../internal/cases/definitions/data/truncate_append_continuous_visibility.yaml) | `dual.no-cache.stage-off` | 常规 |
+| consistency | [`data.truncate_append_handoff`](../../internal/cases/definitions/data/truncate_append_handoff.yaml) | `dual.cto.direct` | 常规 |
+| consistency | [`data.truncate_append_handoff`](../../internal/cases/definitions/data/truncate_append_handoff.yaml) | `dual.no-cache.stage-off` | 常规 |
 | consistency | [`data.truncate_append_visibility`](../../internal/cases/definitions/data/truncate_append_visibility.yaml) | `dual.no-cache.stage-on` | 常规 |
 | consistency | [`data.truncate_extend_zero_fill`](../../internal/cases/definitions/data/truncate_extend_zero_fill.yaml) | `dual.no-cache.stage-on` | 常规 |
 | namespace | [`data.truncate_open_fd_visibility`](../../internal/cases/definitions/data/truncate_open_fd_visibility.yaml) | `dual.no-cache.stage-off` | 常规 |
@@ -756,8 +817,14 @@
 | 主模块 | 用例 | 挂载组合 | 选测范围 |
 |---|---|---|---|
 | distributed-cache | [`cache.joint_remote_delete_recreate`](../../internal/cases/definitions/cache/joint_remote_delete_recreate.yaml) | `single.isolated-remote.fill-on-write` | 常规 |
+| client-cache | [`cache.local_hot_unlink_recreate`](../../internal/cases/definitions/cache/local_hot_unlink_recreate.yaml) | `single.local-read.stage-on` | 常规 |
 | distributed-cache | [`cache.refresh_layered_recreate`](../../internal/cases/definitions/cache/refresh_layered_recreate.yaml) | `dual.layered-cache` | 常规 |
 | client-cache | [`cache.refresh_local_recreate`](../../internal/cases/definitions/cache/refresh_local_recreate.yaml) | `dual.local-read.stage-on` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.layered-cache` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.local-read.stage-off` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.no-cache.stage-off` | 常规 |
+| consistency | [`data.generation_first_open`](../../internal/cases/definitions/data/generation_first_open.yaml) | `triple.shared-remote.fill-on-write` | 常规 |
 | consistency | [`data.generation_invalidation_matrix`](../../internal/cases/definitions/data/generation_invalidation_matrix.yaml) | `triple.layered-cache` | 常规 |
 | consistency | [`data.generation_invalidation_matrix`](../../internal/cases/definitions/data/generation_invalidation_matrix.yaml) | `triple.local-writeback.default-suffix` | 常规 |
 | namespace | [`data.linked_name_reuse`](../../internal/cases/definitions/data/linked_name_reuse.yaml) | `triple.no-cache.stage-off` | 常规 |
@@ -808,8 +875,11 @@
 | client-cache | [`cache.refresh_writeback_shorten`](../../internal/cases/definitions/cache/refresh_writeback_shorten.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
 | distributed-cache | [`cache.remote_writeback_read`](../../internal/cases/definitions/cache/remote_writeback_read.yaml) | `single.shared-remote.writeback-fill-off` | 常规 |
 | distributed-cache | [`cache.remote_writeback_read`](../../internal/cases/definitions/cache/remote_writeback_read.yaml) | `single.shared-remote.writeback-fill-on` | 常规 |
+| client-cache | [`cache.writeback_hot_mutation`](../../internal/cases/definitions/cache/writeback_hot_mutation.yaml) | `single.local-writeback.all-suffixes` | 常规 |
+| client-cache | [`cache.writeback_suffix`](../../internal/cases/definitions/cache/writeback_suffix.yaml) | `single.local-writeback.selected-suffixes` | 常规 |
 | recovery | [`data.hot_replace`](../../internal/cases/definitions/data/hot_replace.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
 | recovery | [`data.hot_replace_held`](../../internal/cases/definitions/data/hot_replace_held.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
+| recovery | [`data.random_overwrite_drained`](../../internal/cases/definitions/data/random_overwrite_drained.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
 | recovery | [`data.writeback_recreate_inode`](../../internal/cases/definitions/data/writeback_recreate_inode.yaml) | `triple.local-writeback.default-suffix` | 常规 |
 | recovery | [`data.writeback_remote_persistence`](../../internal/cases/definitions/data/writeback_remote_persistence.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
 | recovery | [`data.writeback_rename_held_fd`](../../internal/cases/definitions/data/writeback_rename_held_fd.yaml) | `triple.local-writeback.default-suffix` | 常规 |
@@ -827,6 +897,7 @@
 |---|---|---|---|
 | distributed-cache | [`cache.joint_remote_writeback_flushed_restart`](../../internal/cases/definitions/cache/joint_remote_writeback_flushed_restart.yaml) | `single.isolated-remote.writeback` | 专项或受限 --allow-process-fault |
 | distributed-cache | [`cache.joint_remote_writeback_pending_restart`](../../internal/cases/definitions/cache/joint_remote_writeback_pending_restart.yaml) | `single.isolated-remote.writeback` | 专项或受限 --allow-process-fault |
+| recovery | [`data.random_overwrite_drained`](../../internal/cases/definitions/data/random_overwrite_drained.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
 | recovery | [`data.writeback_remote_persistence`](../../internal/cases/definitions/data/writeback_remote_persistence.yaml) | `dual.local-writeback.all-suffixes` | 常规 |
 | recovery | [`data.writeback_restart_recovery`](../../internal/cases/definitions/data/writeback_restart_recovery.yaml) | `dual.local-writeback.all-suffixes` | 快测候选 1 |
 | recovery | [`data.writeback_restart_recovery`](../../internal/cases/definitions/data/writeback_restart_recovery.yaml) | `dual.local-writeback.writer-backlog` | 常规 |

@@ -4,6 +4,9 @@ version: 1
 selections:
   - config: ../suites/cache/read-path.yaml
     suite: cache-read-path
+  - config: ../suites/cache/local-invalidation.yaml
+    suite: cache-local-invalidation
+    profiles: [single.local-read.stage-on]
   - config: ../suites/consistency/namespace.yaml
     suite: integration
   - config: ../suites/consistency/visibility.yaml
@@ -13,6 +16,10 @@ selections:
   - config: ../suites/filesystem/file.yaml
     suite: regression
   - config: ../suites/consistency/visibility.yaml
+    suite: regression
+  - config: ../suites/data/client-io.yaml
+    suite: regression
+  - config: ../suites/data/file-patterns.yaml
     suite: regression
 run:
   type: integration

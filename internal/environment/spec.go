@@ -62,6 +62,7 @@ func (l LifecycleSpec) WithDefaults() LifecycleSpec {
 }
 
 type ProfileSpec struct {
+	PrefetchBlocks                        *uint32 `json:",omitempty"`
 	CacheShards                           *uint32 `json:",omitempty"`
 	UploadStageInflights                  *uint32 `json:",omitempty"`
 	WriteBandwidthMB                      *uint32 `json:",omitempty"`

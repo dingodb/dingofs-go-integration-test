@@ -1,0 +1,24 @@
+version: 2
+id: data.held_reopen_first
+name: 预读旧句柄后立即重开核验新版
+description: 覆盖关闭时 B 仍持有预读旧句柄。关闭旧句柄后立即按名读取一次，在读取前不查询文件属性。
+category: data-consistency
+run_level: regression
+fresh_client_session: true
+features: [overwrite, close-to-open]
+steps:
+- id: warm
+  operation: 预读并保留旧句柄
+  description: A 创建 4 MiB 旧版，等待基线可见。B 预读后持有旧句柄。
+  checks:
+  - id: prefix
+    expect: B 读到完整且正确的前 64 KiB。
+- id: first
+  after: warm
+  operation: 覆盖关闭后立即重开
+  description: A 等长覆盖并关闭，B 关闭旧句柄后立即按名打开，读取至 EOF，记录前缀与后缀摘要。
+  checks:
+  - id: written
+    expect: A 完整写入 4 MiB 并关闭。
+  - id: first
+    expect: 窗口内发起首次读取，全部字节均为新版，无旧前缀和多余尾部。

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"syscall"
 )
 
 // FileMutation is a bounded in-place change of an existing owned file.
@@ -91,4 +92,34 @@ func ValidateFileMutation(m FileMutation) error {
 		return fmt.Errorf("unknown publication mutation %q", m.Kind)
 	}
 	return nil
+}
+
+// RewriteSharedSync is restricted to the peer's single-link handoff file.
+// Reopen the verified descriptor so a path replacement cannot redirect O_TRUNC.
+func (r *Root) RewriteSharedSync(inode uint64, data []byte) (n int64, err error) {
+	if !r.readOnly || inode == 0 || len(data) != 2048 {
+		return 0, fmt.Errorf("invalid shared rewrite")
+	}
+	pin, err := r.OpenFirst("payload")
+	if err != nil {
+		return 0, err
+	}
+	defer func() { err = errors.Join(err, pin.Close()) }()
+	info, err := pin.Stat()
+	if err != nil {
+		return 0, err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || !info.Mode().IsRegular() || st.Ino != inode || st.Nlink != 1 || info.Size() != 4096 {
+		return 0, fmt.Errorf("unexpected shared rewrite target")
+	}
+	f, err := os.OpenFile(fmt.Sprintf("/proc/self/fd/%d", pin.Fd()), os.O_WRONLY|os.O_TRUNC, 0)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	if n, err = FullWrite(f, data); err != nil {
+		return n, err
+	}
+	return n, f.Sync()
 }

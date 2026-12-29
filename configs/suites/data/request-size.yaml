@@ -1,0 +1,27 @@
+# 按应用层单次调用长度分组。大请求可独立选择，完整回归只跑无缓存配置。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+suites:
+  request-size:
+    description: 单端和三端按 4 KiB、128 KiB、256 KiB 和 4 MiB 直接读写
+    matrix:
+      - profiles: [single.no-cache.stage-off, single.local-writeback.all-suffixes, single.shared-remote.fill-on-write]
+        cases: [io.request_sizes_single]
+      - profiles: [triple.no-cache.stage-off, triple.local-writeback.all-suffixes, triple.shared-remote.fill-on-write]
+        cases: [io.request_sizes_triple]
+  large-requests:
+    description: 单端和三端按 16 MiB、64 MiB 直接读写
+    matrix:
+      - profiles: [single.no-cache.stage-off, single.local-writeback.all-suffixes, single.shared-remote.fill-on-write]
+        cases: [io.large_requests_single]
+      - profiles: [triple.no-cache.stage-off, triple.local-writeback.all-suffixes, triple.shared-remote.fill-on-write]
+        cases: [io.large_requests_triple]
+run:
+  timeout: 60m
+  seed: 1

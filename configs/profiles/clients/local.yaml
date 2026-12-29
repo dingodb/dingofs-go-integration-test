@@ -50,6 +50,16 @@ profiles:
   # （三）开启本地磁盘读缓存和写回，按文件后缀选择
   # ──────────────────────────────────────────────
 
+  # 全局关，指定后缀仍暂存。与全局写回分开验证。
+  local-selective-writeback:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: false
+    vfs_data_writeback_suffix: '.txt:.yaml'
+
   # 1. 显式空后缀。无扩展名测试文件也能进入写回路径，检查本地暂存和连续读取。
   local-writeback:
     cache_store: disk               # 使用本地磁盘存储
@@ -96,3 +106,19 @@ profiles:
     io_bandwidth_write_mb: 1        # 限制写入带宽，制造上传积压
     shards: 1                       # 只使用一个分片
     upload_stage_max_inflights: 1   # 限制为一个并发上传任务
+
+  # 对齐写回历史的读端条件。关闭预取和 FUSE 元数据缓存，使用缓冲读写。
+  local-writeback-history:
+    cache_store: disk
+    enable_cache: true
+    enable_stage: true
+    cache_group: ''
+    fill_group_cache: false
+    vfs_data_writeback: true
+    vfs_data_writeback_suffix: ''
+    fuse_enable_direct_io: false
+    fuse_enable_keep_cache: false
+    fuse_attr_cache_timeout_s: 0
+    fuse_entry_cache_timeout_s: 0
+    fuse_enable_readdir_cache: false
+    vfs_prefetch_blocks: 0

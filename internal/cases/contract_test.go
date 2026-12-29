@@ -121,7 +121,12 @@ func TestWriteDuringReadRequiresReopenChecks(t *testing.T) {
 
 func successfulCaseContext(t *testing.T, id string, ledger *check.Ledger) *CaseContext {
 	t.Helper()
-	common := caseFixture(t, id, ledger)
+	return sizedCaseContext(t, id, ledger, 65536)
+}
+
+func sizedCaseContext(t *testing.T, id string, ledger *check.Ledger, size uint64) *CaseContext {
+	t.Helper()
+	common := caseFixture(t, id, ledger, size)
 	if rule := CaseContract(id); rule != FinalConsistency {
 		common.ConsistencyContract = rule
 		for _, flag := range CacheFlags(id) {
@@ -134,14 +139,30 @@ func successfulCaseContext(t *testing.T, id string, ledger *check.Ledger) *CaseC
 	return common
 }
 
-func caseFixture(t *testing.T, id string, ledger *check.Ledger) *CaseContext {
+func caseFixture(t *testing.T, id string, ledger *check.Ledger, size uint64) *CaseContext {
 	t.Helper()
+	if IsLocalHotCase(id) {
+		return hotContext(t, ledger)
+	}
 	switch id {
 	case "cache.remote_group_isolation", "cache.layered_peer_handoff", "cache.remote_node_reuse", "cache.remote_lazy_reuse", "cache.remote_peer_handoff", "cache.remote_path_isolation", "cache.layered_path_isolation":
 		return peerCacheContext(t, ledger, id)
 	case "metadata.group_mask", "metadata.setgid_directory", "metadata.creation_mask", "metadata.alias_permission", "metadata.replace_permission":
 		return maskContext(t, ledger, id)
-	case "fs.open_offsets_eof", "data.rename_held_write", "meta.publish_peer_changes", "data.reopen_quiet", "data.reopen_sample":
+	case "data.seeded_truncate_mix", "data.random_overwrite_remount", "data.random_overwrite_drained":
+		return randomMutationContext(t, ledger)
+	case "data.chunk_remote_first", "data.size_boundary_transitions", "data.truncate_append_handoff":
+		return boundaryIOContext(t, ledger)
+	case "data.held_reopen_first", "data.fsync_open_sample", "data.writeback_close_history":
+		return publicationReadContext(t, ledger, id)
+	case "io.mmap_msync", "io.mmap_truncate",
+		"io.direct_buffered", "io.fallocate_extend", "io.fallocate_keep_size", "io.punch_hole", "io.zero_range", "io.zero_range_keep_size",
+		"io.random_write_sequential_read", "io.random_write_peer_read", "io.parallel_files_single", "io.parallel_files_triple",
+		"io.request_sizes_single", "io.request_sizes_triple", "io.large_requests_single", "io.large_requests_triple",
+		"io.random_reopen_hot", "io.random_reopen_cold", "io.random_reopen_quiet", "io.mixed_files_direct", "io.mixed_partitions", "io.rotate_direct":
+		return clientIOContext(t, ledger)
+	case "io.sequential_write_random_read", "io.random_write_random_read", "io.sequential_mixed", "io.random_mixed",
+		"fs.open_offsets_eof", "data.rename_held_write", "meta.publish_peer_changes", "data.reopen_quiet", "data.reopen_sample":
 		return functionalContext(t, ledger, id)
 	case "meta.publish_add", "meta.publish_delete", "meta.publish_edit", "meta.publish_positive", "meta.publish_negative", "meta.publish_first", "meta.swap_plain", "meta.swap_local", "meta.swap_layered", "data.hot_replace", "data.hot_replace_held", "data.overlap_serial":
 		return jointPublicationContext(t, ledger, id)
@@ -280,6 +301,10 @@ func caseFixture(t *testing.T, id string, ledger *check.Ledger) *CaseContext {
 		common.Clients = map[string]Client{"client1": writer, "client2": hot, "client3": cold}
 		common.ConsistencyWindow = 10 * time.Second
 		return common
+	case "data.generation_first_open":
+		return generationSampleContext(t, ledger)
+	case "cache.writeback_hot_mutation", "cache.writeback_suffix":
+		return localProbeContext(t, ledger, id)
 	case "data.generation_invalidation_matrix":
 		writer := serialMatrixWriter{&stageSyncClient{localClient: baseClient}}
 		hot := &sizeTransitionReader{serialMatrixReader: &serialMatrixReader{localMetadata: baseMetadata}}
@@ -433,68 +458,68 @@ func caseFixture(t *testing.T, id string, ledger *check.Ledger) *CaseContext {
 		common.WriterAppend = writer
 		return common
 	case "cache.remote_read":
-		fixture := &cacheFixture{stats: [][]byte{cacheMetrics(100, 1, 0, 0), cacheMetrics(100, 1, 0, 0), cacheMetrics(65636, 3, 0, 0)}}
+		fixture := &cacheFixture{stats: [][]byte{cacheMetrics(100, 1, 0, 0), cacheMetrics(100, 1, 0, 0), cacheMetrics(100+size, 3, 0, 0)}}
 		return &CaseContext{Client: fixture, Cache: fixture, Checks: ledger, Seed: 11, CacheQuietPeriod: time.Millisecond, CacheEvidence: &cachepath.Evidence{}}
 	case "cache.remote_read_fill_false":
 		initial := cacheMetrics(100, 1, 0, 0)
-		first := cacheMetrics(65636, 3, 0, 0)
-		fixture := &cacheFixture{stats: [][]byte{initial, initial, initial, initial, first, first, first, cacheMetrics(131172, 5, 0, 0)}}
+		first := cacheMetrics(100+size, 3, 0, 0)
+		fixture := &cacheFixture{stats: [][]byte{initial, initial, initial, initial, first, first, first, cacheMetrics(100+2*size, 5, 0, 0)}}
 		return &CaseContext{Client: fixture, Cache: fixture, Checks: ledger, Seed: 11, CacheQuietPeriod: time.Millisecond, BaselineCacheEvidence: &cachepath.Evidence{}, CacheEvidence: &cachepath.Evidence{}}
 	case "cache.no_cache_read":
 		initial := withObjectMetrics(localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 0), 0, 0)
-		written := withObjectMetrics(localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 0), 0, 65536)
-		read := withObjectMetrics(localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 0), 65536, 65536)
+		written := withObjectMetrics(localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 0), 0, size)
+		read := withObjectMetrics(localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 0), size, size)
 		fixture := &cacheFixture{stats: [][]byte{initial, initial, written, written, written, read}}
 		return &CaseContext{Client: fixture, Cache: fixture, Checks: ledger, Seed: 11, CacheQuietPeriod: time.Millisecond, LocalWriteEvidence: &cachepath.LocalWriteEvidence{}, CacheEvidence: &cachepath.Evidence{}, ObjectWriteEvidence: &cachepath.ObjectEvidence{}, ObjectReadEvidence: &cachepath.ObjectEvidence{}}
 	case "cache.remote_writeback_read":
 		initial := withObjectMetrics(localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 0), 0, 0)
-		written := withObjectMetrics(localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 65536), 0, 0)
-		first := withObjectMetrics(localStageRemoteMetrics(0, 0, 65636, 3, 0, 0, 0, 65536), 0, 0)
-		second := withObjectMetrics(localStageRemoteMetrics(0, 0, 131172, 5, 0, 0, 0, 65536), 0, 0)
+		written := withObjectMetrics(localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, size), 0, 0)
+		first := withObjectMetrics(localStageRemoteMetrics(0, 0, 100+size, 3, 0, 0, 0, size), 0, 0)
+		second := withObjectMetrics(localStageRemoteMetrics(0, 0, 100+2*size, 5, 0, 0, 0, size), 0, 0)
 		fixture := &cacheFixture{stats: [][]byte{initial, written, written, written, first, first, first, second, second}}
 		return &CaseContext{Client: fixture, Cache: fixture, Checks: ledger, Seed: 11, CacheQuietPeriod: time.Millisecond, LocalWriteEvidence: &cachepath.LocalWriteEvidence{}, BaselineCacheEvidence: &cachepath.Evidence{}, CacheEvidence: &cachepath.Evidence{}, ObjectWriteEvidence: &cachepath.ObjectEvidence{}, ObjectReadEvidence: &cachepath.ObjectEvidence{}}
 	case "cache.local_stage_remote_fill_false_cto_read":
 		initial := localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 0)
-		first := localStageRemoteMetrics(0, 0, 65636, 3, 0, 0, 0, 0)
-		fixture := &cacheFixture{stats: [][]byte{initial, initial, initial, initial, first, first, first, localStageRemoteMetrics(0, 0, 131172, 5, 0, 0, 0, 0)}}
+		first := localStageRemoteMetrics(0, 0, 100+size, 3, 0, 0, 0, 0)
+		fixture := &cacheFixture{stats: [][]byte{initial, initial, initial, initial, first, first, first, localStageRemoteMetrics(0, 0, 100+2*size, 5, 0, 0, 0, 0)}}
 		return &CaseContext{Client: fixture, Cache: fixture, Checks: ledger, Seed: 11, CacheQuietPeriod: time.Millisecond, LocalWriteEvidence: &cachepath.LocalWriteEvidence{}, BaselineCacheEvidence: &cachepath.Evidence{}, CacheEvidence: &cachepath.Evidence{}}
 	case "cache.local_stage_remote_fill_true_cto_read":
 		initial := localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 0)
-		written := localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 65536, 0)
-		first := localStageRemoteMetrics(0, 0, 65636, 3, 0, 0, 65536, 0)
-		fixture := &cacheFixture{stats: [][]byte{initial, written, written, written, first, first, first, localStageRemoteMetrics(0, 0, 131172, 5, 0, 0, 65536, 0)}}
+		written := localStageRemoteMetrics(0, 0, 100, 1, 0, 0, size, 0)
+		first := localStageRemoteMetrics(0, 0, 100+size, 3, 0, 0, size, 0)
+		fixture := &cacheFixture{stats: [][]byte{initial, written, written, written, first, first, first, localStageRemoteMetrics(0, 0, 100+2*size, 5, 0, 0, size, 0)}}
 		return &CaseContext{Client: fixture, Cache: fixture, Checks: ledger, Seed: 11, CacheQuietPeriod: time.Millisecond, LocalWriteEvidence: &cachepath.LocalWriteEvidence{}, BaselineCacheEvidence: &cachepath.Evidence{}, CacheEvidence: &cachepath.Evidence{}}
 	case "cache.local_stage_remote_fill_false_writeback_read":
 		initial := withStageBlocks(localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 0), 0)
-		staged := withStageBlocks(localStageRemoteMetrics(65536, 0, 100, 1, 0, 0, 0, 0), 1)
-		first := withStageBlocks(localStageRemoteMetrics(65536, 0, 100, 1, 0, 65536, 0, 0), 1)
-		drained := withStageBlocks(localStageRemoteMetrics(65536, 65536, 100, 1, 0, 65536, 0, 0), 0)
-		latest := withStageBlocks(localStageRemoteMetrics(65536, 65536, 65636, 3, 0, 65536, 0, 0), 0)
+		staged := withStageBlocks(localStageRemoteMetrics(size, 0, 100, 1, 0, 0, 0, 0), 1)
+		first := withStageBlocks(localStageRemoteMetrics(size, 0, 100, 1, 0, size, 0, 0), 1)
+		drained := withStageBlocks(localStageRemoteMetrics(size, size, 100, 1, 0, size, 0, 0), 0)
+		latest := withStageBlocks(localStageRemoteMetrics(size, size, 100+size, 3, 0, size, 0, 0), 0)
 		fixture := &cacheFixture{stats: [][]byte{initial, staged, staged, staged, first, drained, drained, drained, drained, latest}}
 		return &CaseContext{Client: fixture, Cache: fixture, Checks: ledger, Seed: 11, CacheQuietPeriod: time.Millisecond, LocalWriteEvidence: &cachepath.LocalWriteEvidence{}, BaselineLocalEvidence: &cachepath.LocalEvidence{}, CacheEvidence: &cachepath.Evidence{}, ClearLocalCache: func(context.Context) (cachepath.CacheClearEvidence, error) {
-			return cachepath.CacheClearEvidence{Port: 11505, BeforeBytes: 65536, AfterBytes: 0, FlagsRestored: true}, nil
+			return cachepath.CacheClearEvidence{Port: 11505, BeforeBytes: size, AfterBytes: 0, FlagsRestored: true}, nil
 		}, ClearEvidence: &cachepath.CacheClearEvidence{}}
 	case "cache.local_stage_remote_fill_true_writeback_read":
 		initial := withStageBlocks(localStageRemoteMetrics(0, 0, 100, 1, 0, 0, 0, 0), 0)
-		staged := withStageBlocks(localStageRemoteMetrics(65536, 0, 100, 1, 0, 0, 0, 0), 1)
-		first := withStageBlocks(localStageRemoteMetrics(65536, 0, 100, 1, 0, 65536, 0, 0), 1)
-		second := withStageBlocks(localStageRemoteMetrics(65536, 0, 100, 1, 0, 131072, 0, 0), 1)
-		drained := withStageBlocks(localStageRemoteMetrics(65536, 65536, 100, 1, 0, 131072, 0, 0), 0)
-		latest := withStageBlocks(localStageRemoteMetrics(65536, 65536, 65636, 3, 0, 131072, 0, 0), 0)
+		staged := withStageBlocks(localStageRemoteMetrics(size, 0, 100, 1, 0, 0, 0, 0), 1)
+		first := withStageBlocks(localStageRemoteMetrics(size, 0, 100, 1, 0, size, 0, 0), 1)
+		second := withStageBlocks(localStageRemoteMetrics(size, 0, 100, 1, 0, 2*size, 0, 0), 1)
+		drained := withStageBlocks(localStageRemoteMetrics(size, size, 100, 1, 0, 2*size, 0, 0), 0)
+		latest := withStageBlocks(localStageRemoteMetrics(size, size, 100+size, 3, 0, 2*size, 0, 0), 0)
 		fixture := &cacheFixture{stats: [][]byte{initial, staged, staged, staged, first, first, first, second, drained, drained, drained, drained, latest}}
 		return &CaseContext{Client: fixture, Cache: fixture, Checks: ledger, Seed: 11, CacheQuietPeriod: time.Millisecond, LocalWriteEvidence: &cachepath.LocalWriteEvidence{}, BaselineLocalEvidence: &cachepath.LocalEvidence{}, LocalEvidence: &cachepath.LocalEvidence{}, CacheEvidence: &cachepath.Evidence{}, ClearLocalCache: func(context.Context) (cachepath.CacheClearEvidence, error) {
-			return cachepath.CacheClearEvidence{Port: 11506, BeforeBytes: 65536, AfterBytes: 0, FlagsRestored: true}, nil
+			return cachepath.CacheClearEvidence{Port: 11506, BeforeBytes: size, AfterBytes: 0, FlagsRestored: true}, nil
 		}, ClearEvidence: &cachepath.CacheClearEvidence{}}
 	case "cache.local_disk_read":
 		initial := localCaseMetrics(0, 0, 0)
-		first := localCaseMetrics(0, 65536, 0)
-		fixture := &cacheFixture{stats: [][]byte{initial, initial, initial, initial, first, first, first, localCaseMetrics(65536, 65536, 0)}}
+		first := localCaseMetrics(0, size, 0)
+		fixture := &cacheFixture{stats: [][]byte{initial, initial, initial, initial, first, first, first, localCaseMetrics(size, size, 0)}}
 		return &CaseContext{Client: fixture, Cache: fixture, Checks: ledger, Seed: 11, CacheQuietPeriod: time.Millisecond, BaselineLocalEvidence: &cachepath.LocalEvidence{}, LocalEvidence: &cachepath.LocalEvidence{}}
 	case "cache.local_disk_writeback_read":
 		initial := localWritebackMetrics(0, 0, 0, 0, 0)
-		staged := localWritebackMetrics(65536, 0, 0, 0, 0)
-		first := localWritebackMetrics(65536, 65536, 0, 0, 0)
-		fixture := &cacheFixture{stats: [][]byte{initial, staged, staged, staged, first, first, first, localWritebackMetrics(65536, 131072, 0, 0, 0)}}
+		staged := localWritebackMetrics(size, 0, 0, 0, 0)
+		first := localWritebackMetrics(size, size, 0, 0, 0)
+		fixture := &cacheFixture{stats: [][]byte{initial, staged, staged, staged, first, first, first, localWritebackMetrics(size, 2*size, 0, 0, 0)}}
 		return &CaseContext{Client: fixture, Cache: fixture, Checks: ledger, Seed: 11, CacheQuietPeriod: time.Millisecond, LocalWriteEvidence: &cachepath.LocalWriteEvidence{}, BaselineLocalEvidence: &cachepath.LocalEvidence{}, LocalEvidence: &cachepath.LocalEvidence{}}
 	case "data.remote_cache_overwrite_visibility":
 		shared := &visibilityData{}

@@ -1,0 +1,21 @@
+version: 2
+id: io.sequential_write_random_read
+name: 顺序写后两轮随机读
+description: 单客户端使用运行种子生成 1 MiB 文件，按 4 KiB 请求执行并逐次核验，再重开检查终态。
+category: filesystem-function
+run_level: regression
+steps:
+- id: exercise
+  operation: 逐次核验读写
+  description: 顺序写满并关闭，再按两个独立排列读取全部块，重复读取首尾。
+  checks:
+  - id: writes
+    expect: 256 次顺序写各返回 4096。
+  - id: reads
+    expect: 两个排列不同，每轮覆盖所有块，含首尾重读共 514 次，长度和内容逐次正确。
+- id: reopen
+  operation: 重开核对整文件
+  description: 同步并关闭写入句柄后，独立重开并顺序读完整文件。
+  checks:
+  - id: final
+    expect: 文件长度为 1048576 字节，SHA-256 与按成功写入构建的模型一致。

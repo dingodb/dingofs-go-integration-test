@@ -28,7 +28,7 @@ func TestCacheConsistencySelectionsAndSessionBoundaries(t *testing.T) {
 	const path = "../../configs/suites/consistency/namespace.yaml"
 	type task struct{ setup, id string }
 	members := map[string]map[task]bool{}
-	for suite, want := range map[string]int{"smoke": 12, "integration": 40} {
+	for suite, want := range map[string]int{"smoke": 12, "integration": 45} {
 		var cfg environment.Config
 		var err error
 		if suite == "smoke" {

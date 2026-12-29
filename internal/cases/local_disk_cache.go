@@ -196,9 +196,9 @@ func localDiskReadWorkflow(c *CaseContext, writeback bool) workflowRun {
 					return &InconclusiveError{Reason: e.Error()}
 				}
 				if writeback {
-					*evidence = cachepath.EvaluateLocalRead(qb, qa, qa, a)
+					*evidence = cachepath.EvaluateLocalRead(qb, qa, qa, a, len(data))
 				} else {
-					*evidence = cachepath.EvaluateLocal(qb, qa, qa, a, first)
+					*evidence = cachepath.EvaluateLocal(qb, qa, qa, a, first, len(data))
 					// A miss may return the block before asynchronous disk fill finishes.
 					// Keep the original baseline and never repeat the direct read.
 					for poll := 0; first && poll < 5 && evidence.Status == cachepath.Fail && a.Counters == qa.Counters; poll++ {
@@ -210,7 +210,7 @@ func localDiskReadWorkflow(c *CaseContext, writeback bool) workflowRun {
 							*evidence = cachepath.LocalEvidence{Status: cachepath.Inconclusive, Reason: e.Error(), QuietBefore: qb, QuietAfter: qa, Before: qa}
 							return &InconclusiveError{Reason: e.Error()}
 						}
-						*evidence = cachepath.EvaluateLocal(qb, qa, qa, a, first)
+						*evidence = cachepath.EvaluateLocal(qb, qa, qa, a, first, len(data))
 					}
 				}
 				if evidence.Status == cachepath.Inconclusive {

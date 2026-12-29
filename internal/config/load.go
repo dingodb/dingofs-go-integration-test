@@ -28,6 +28,7 @@ import (
 )
 
 type profileDocument struct {
+	PrefetchBlocks       *uint32 `yaml:"vfs_prefetch_blocks"`
 	CacheStore           string  `yaml:"cache_store"`
 	EnableCache          *bool   `yaml:"enable_cache"`
 	EnableStage          *bool   `yaml:"enable_stage"`
@@ -523,7 +524,15 @@ func validateMode(cfg document, inventoryOnly bool) (environment.Config, error) 
 			}
 		}
 		if p.WritebackSuffix != nil && !*p.VFSDataWriteback {
-			return out, fmt.Errorf("profile %q writeback suffix requires vfs_data_writeback", name)
+			// With global writeback off, the client still stages matching suffixes.
+			if p.CacheStore != "disk" || !*p.EnableStage || !*p.EnableCache || cacheGroup != "" {
+				return out, fmt.Errorf("profile %q selective writeback requires local disk cache and stage", name)
+			}
+			for _, suffix := range strings.Split(*p.WritebackSuffix, ":") {
+				if len(suffix) < 2 || suffix[0] != '.' || strings.ContainsAny(suffix, " /\\\t\r\n") {
+					return out, fmt.Errorf("profile %q invalid writeback suffix", name)
+				}
+			}
 		}
 		if !usedProfiles[name] {
 			continue
@@ -949,5 +958,5 @@ func (cfg document) validateSelectionReferences() error {
 }
 
 func (p profileDocument) spec(cacheGroup string) environment.ProfileSpec {
-	return environment.ProfileSpec{CacheShards: p.CacheShards, UploadStageInflights: p.UploadStageInflights, WriteBandwidthMB: p.WriteBandwidthMB, CacheStore: p.CacheStore, EnableCache: *p.EnableCache, EnableStage: *p.EnableStage, CacheGroup: cacheGroup, Writeback: *p.VFSDataWriteback, FillGroupCache: p.FillGroupCache, WritebackSuffix: p.WritebackSuffix, AttrCacheTimeoutS: p.AttrCacheTimeoutS, EntryCacheTimeoutS: p.EntryCacheTimeoutS, ReaddirCache: p.ReaddirCache, DirectIO: p.DirectIO, KeepCache: p.KeepCache, WarmupSmallFile: p.WarmupSmallFile, DentryCacheTTLS: p.DentryCacheTTLS, InodeAttrTTLS: p.InodeAttrTTLS, ChunkFreshTimeS: p.ChunkFreshTimeS}
+	return environment.ProfileSpec{CacheShards: p.CacheShards, UploadStageInflights: p.UploadStageInflights, WriteBandwidthMB: p.WriteBandwidthMB, CacheStore: p.CacheStore, EnableCache: *p.EnableCache, EnableStage: *p.EnableStage, CacheGroup: cacheGroup, Writeback: *p.VFSDataWriteback, FillGroupCache: p.FillGroupCache, WritebackSuffix: p.WritebackSuffix, AttrCacheTimeoutS: p.AttrCacheTimeoutS, EntryCacheTimeoutS: p.EntryCacheTimeoutS, ReaddirCache: p.ReaddirCache, PrefetchBlocks: p.PrefetchBlocks, DirectIO: p.DirectIO, KeepCache: p.KeepCache, WarmupSmallFile: p.WarmupSmallFile, DentryCacheTTLS: p.DentryCacheTTLS, InodeAttrTTLS: p.InodeAttrTTLS, ChunkFreshTimeS: p.ChunkFreshTimeS}
 }

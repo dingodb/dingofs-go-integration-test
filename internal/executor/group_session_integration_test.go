@@ -5,6 +5,7 @@ import (
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/drivers/dingofs"
 	"dingofs-test/internal/environment"
+	"dingofs-test/internal/evidence"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/portlease"
 	"dingofs-test/internal/report"
@@ -28,9 +29,11 @@ type matrixDriver struct {
 	changeMount   bool
 	invalidMount  bool
 	cacheStats    bool
+	readFixture   string
 }
 
 type remountDriver struct {
+	random        bool
 	ports         map[string][]int
 	base          string
 	starts, stops int
@@ -48,7 +51,30 @@ func (d *remountDriver) Start(_ context.Context, g environment.GroupSpec, c envi
 		id = 100
 	}
 	identity := environment.Resource{Kind: "fixture-client", CacheGroup: g.Profiles[c.Profile].CacheGroup, ID: g.SessionID + "-" + c.Role, Role: c.Role, Path: filepath.Join(d.base, c.Role), HostID: "fixture-host", MountID: id, PID: 1000 + d.starts, StartToken: fmt.Sprintf("fixture-%d", d.starts), Executable: "/fixture/client", Owned: true}
+	// The local fixture has no metadata cache. Supply the same process-bound
+	// TTL evidence as a managed client, including after a restart.
+	identity.Launch = &executor.LaunchProof{PID: identity.PID, Token: identity.StartToken, Observed: map[string]string{
+		cases.InodeTTLFlag: "0", cases.DentryTTLFlag: "0", cases.ChunkTTLFlag: "0",
+	}}
 	identity.Identity = executor.Identity{MountID: id, Root: "/", FSType: "fuse.dingofs", Source: "DingoFS:fixture", Device: fmt.Sprintf("0:%d", id), HostID: "fixture-host"}
+	if d.random {
+		root := filepath.Join(d.base, fmt.Sprintf("session-%d", d.starts))
+		name := "mount"
+		if c.Role == "client2" {
+			name = c.Role
+		}
+		identity.Path = filepath.Join(root, name)
+		identity.CacheDir = filepath.Join(root, "cache")
+		if err := os.MkdirAll(filepath.Join(identity.CacheDir, "uuid", "stage"), 0700); err != nil {
+			return identity, err
+		}
+		if err := os.MkdirAll(filepath.Join(root, "log"), 0700); err != nil {
+			return identity, err
+		}
+		if err := os.Symlink(filepath.Join(d.base, "shared-fs"), identity.Path); err != nil {
+			return identity, err
+		}
+	}
 	if c.SubdirSource != nil {
 		// Expose the case-owned subtree as the deferred helper's mount view.
 		if err := os.Remove(identity.Path); err != nil {
@@ -76,6 +102,10 @@ func runRemountFixtureRuntime(t *testing.T, failAt int, dynamic bool) (report.Re
 }
 
 func runMountFixture(t *testing.T, failAt int, dynamic, subdir bool) (report.Report, *remountDriver, string, error) {
+	return runMountScenario(t, failAt, dynamic, subdir, "")
+}
+
+func runMountScenario(t *testing.T, failAt int, dynamic, subdir bool, scenario string) (report.Report, *remountDriver, string, error) {
 	base, output := t.TempDir(), t.TempDir()
 	fsroot := filepath.Join(base, "shared-fs")
 	if err := os.Mkdir(fsroot, 0700); err != nil {
@@ -87,6 +117,12 @@ func runMountFixture(t *testing.T, failAt int, dynamic, subdir bool) (report.Rep
 		}
 	}
 	cases := "data.remount_persistence"
+	if scenario != "" {
+		cases = scenario
+		if err := os.WriteFile(filepath.Join(fsroot, ".stats"), []byte("dingofs_disk_cache_0_stage_blocks: 0\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if subdir {
 		cases = "mount_subdir.bidirectional_visibility"
 	}
@@ -120,6 +156,9 @@ run:
   jobs: 1
   group_jobs: 1
 `, filepath.Join(base, "work"), cases, output)
+	if scenario == "data.random_overwrite_drained" {
+		conf = strings.Replace(conf, "enable_cache: false, enable_stage: false, cache_group: \"\", vfs_data_writeback: false", "enable_cache: true, enable_stage: true, cache_group: \"\", fill_group_cache: false, vfs_data_writeback: true, vfs_data_writeback_suffix: ''", 1)
+	}
 	if subdir {
 		conf = strings.Replace(conf, "dummy_server_port: 11102}", "dummy_server_port: 11102, subdir_source_role: client1, subdir: scope}", 1)
 	}
@@ -145,7 +184,7 @@ run:
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := &remountDriver{base: base, failAt: failAt}
+	d := &remountDriver{base: base, failAt: failAt, random: scenario != ""}
 	engine := runner.Engine{DriverFactory: func(environment.GroupSpec) environment.Driver { return d }}
 	result, err := engine.Run(context.Background(), runner.Options{ConfigPath: path, GroupName: "remount", HelperPath: bin})
 	return result, d, fsroot, err
@@ -217,6 +256,15 @@ func (d *matrixDriver) Start(ctx context.Context, g environment.GroupSpec, c env
 			"dingofs_remote_cache_hit_count : 1\n" +
 			"dingofs_remote_cache_miss_count : 0\n" +
 			"dingofs_disk_cache_group_load_total_bytes : 0\n"
+		if d.readFixture != "" {
+			stats = normalStats
+			if err := os.WriteFile(filepath.Join(root, ".fixture-joint-normal"), []byte(d.readFixture), 0600); err != nil {
+				return environment.Resource{}, err
+			}
+			if err := os.WriteFile(filepath.Join(root, ".fixture-neighbour"), make([]byte, 65536), 0600); err != nil {
+				return environment.Resource{}, err
+			}
+		}
 		if err := os.WriteFile(filepath.Join(root, ".stats"), []byte(stats), 0600); err != nil {
 			return environment.Resource{}, err
 		}
@@ -449,6 +497,26 @@ func TestManagedGroupRunsAuditedCasesWithJobsTwo(t *testing.T) {
 	if !r.Passed() || !r.SuiteComplete || r.SelectionScope != "suite" || r.SchemaVersion != 3 || len(r.Groups) != 2 || len(r.Cases) != 4 || len(d.starts) != 2 || len(d.stops) != 2 {
 		t.Fatalf("run=%+v starts=%d stops=%d", r, len(d.starts), len(d.stops))
 	}
+	seen := make(map[uint64]bool)
+	for _, c := range r.Cases {
+		if seen[c.WorkloadSeed] || c.WorkloadSeed == 0 {
+			t.Fatalf("missing or duplicate workload seed for %s/%s", c.GroupID, c.ID)
+		}
+		seen[c.WorkloadSeed] = true
+		if err := evidence.Verdict(r, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	foreign := r.Cases[0]
+	foreign.WorkloadSeed = r.Cases[1].WorkloadSeed
+	if evidence.Verdict(r, foreign) == nil {
+		t.Fatal("accepted workload seed from sibling case")
+	}
+	foreign = r.Cases[0]
+	foreign.ClientWindowStart = foreign.ClientWindowEnd.Add(-time.Nanosecond)
+	if evidence.Verdict(r, foreign) == nil {
+		t.Fatal("accepted client window excluding actual steps")
+	}
 	for i, g := range r.Groups {
 		if g.Jobs != 2 || g.PeakJobs != 2 || g.PrepareCount != 1 || g.CloseCount != 1 {
 			t.Fatalf("group %d: %+v", i, g)
@@ -473,6 +541,72 @@ func TestPrepareFailureRetainsAllSelectedCases(t *testing.T) {
 }
 
 func TestRemoteCacheReportKeepsDataPassAndPathInconclusive(t *testing.T) {
+	r := runRemoteReadFixture(t, "")
+	c := r.Cases[0]
+	if c.Status != report.Inconclusive || c.CachePath == nil || c.CachePath.Status != "INCONCLUSIVE" || c.CachePath.Reason != "no attributable remote cache read" || len(r.CacheGroups) != 1 || r.CacheGroups[0].Status != "READY" || r.ExitCode() != 3 {
+		t.Fatalf("cache path not separated: %+v", c)
+	}
+	for _, check := range c.Checks {
+		if !check.Passed {
+			t.Fatalf("data check failed: %+v", c.Checks)
+		}
+	}
+	stored, err := os.ReadFile(filepath.Join(r.Environment["output"], "report.json"))
+	if err != nil || !strings.Contains(string(stored), `"cache_path"`) || !strings.Contains(string(stored), `"cache_groups"`) {
+		t.Fatalf("cache evidence missing from report.json: %s %v", stored, err)
+	}
+}
+
+func TestCacheReadAttributionWithRealHelper(t *testing.T) {
+	for _, mode := range []string{"isolated", "neighbour-hit", "missing-vfs", "object-fallback"} {
+		t.Run(mode, func(t *testing.T) {
+			r := runRemoteReadFixture(t, mode)
+			c := r.Cases[0]
+			if c.CachePath == nil || c.CachePath.RemoteBytes != 65536 || c.CachePath.Hits != 1 {
+				t.Fatalf("need exactly one plausible hit for the entire payload: %+v", c.CachePath)
+			}
+			for _, ch := range c.Checks {
+				if !ch.Passed {
+					t.Fatal(ch)
+				}
+			}
+			if mode == "isolated" {
+				// Release and replay import serialized evidence, not the live struct.
+				raw, err := os.ReadFile(filepath.Join(r.Environment["output"], "report.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var imported report.Report
+				if err = json.Unmarshal(raw, &imported); err != nil {
+					t.Fatal(err)
+				}
+				if err = evidence.Verdict(imported, imported.Cases[0]); err != nil {
+					t.Fatal(err)
+				}
+				imported.Cases[0].CachePath.After.Meter.VFSBytes += 65536
+				if err = evidence.Verdict(imported, imported.Cases[0]); err == nil {
+					t.Fatal("accepted unrelated VFS traffic on import")
+				}
+				if !r.Passed() || c.Status != report.Pass {
+					t.Fatalf("isolated read: %s %v", c.Status, c.Errors)
+				}
+				return
+			}
+			if c.Status != report.Inconclusive || r.ExitCode() != 3 || r.Passed() {
+				t.Fatalf("foreign activity was accepted: %s %v", c.Status, c.Errors)
+			}
+			if mode == "neighbour-hit" && c.CachePath.After.Meter.VFSBytes-c.CachePath.Before.Meter.VFSBytes != 131072 {
+				t.Fatal("fixture failed to inject same-sized second read")
+			}
+			if mode == "object-fallback" && c.CachePath.After.Meter.ObjectBytes-c.CachePath.Before.Meter.ObjectBytes != 65536 {
+				t.Fatal("missing fallback evidence")
+			}
+		})
+	}
+}
+
+func runRemoteReadFixture(t *testing.T, mode string) report.Report {
+	t.Helper()
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
 	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
 	work, output := t.TempDir(), t.TempDir()
@@ -523,25 +657,13 @@ run:
 	if err != nil {
 		t.Fatal(err)
 	}
-	driver := &matrixDriver{root: work, cacheStats: true}
+	driver := &matrixDriver{root: work, cacheStats: true, readFixture: mode}
 	engine := runner.Engine{Kind: "fixture", DriverFactory: func(environment.GroupSpec) environment.Driver { return driver }}
 	r, err := engine.Run(context.Background(), runner.Options{ConfigPath: configPath, GroupName: "remote", HelperPath: bin, Timeout: 15 * time.Second})
 	if err != nil || len(r.Cases) != 1 {
 		t.Fatalf("report=%+v err=%v", r, err)
 	}
-	c := r.Cases[0]
-	if c.Status != report.Inconclusive || c.CachePath == nil || c.CachePath.Status != "INCONCLUSIVE" || c.CachePath.Reason != "no attributable remote cache read" || len(r.CacheGroups) != 1 || r.CacheGroups[0].Status != "READY" || r.ExitCode() != 3 {
-		t.Fatalf("cache path not separated: %+v", c)
-	}
-	for _, check := range c.Checks {
-		if !check.Passed {
-			t.Fatalf("data check failed: %+v", c.Checks)
-		}
-	}
-	stored, err := os.ReadFile(filepath.Join(r.Environment["output"], "report.json"))
-	if err != nil || !strings.Contains(string(stored), `"cache_path"`) || !strings.Contains(string(stored), `"cache_groups"`) {
-		t.Fatalf("cache evidence missing from report.json: %s %v", stored, err)
-	}
+	return r
 }
 
 func TestCacheGroupMismatchStopsBeforeClientStart(t *testing.T) {
@@ -624,7 +746,7 @@ environment:
   clients:
     instances:
       client1: {mount: %s}
-      client2: {mount: %s}
+      client2: {mount: %s, cache_metrics_port: %d}
 groups:
   visibility:
     clients:
@@ -633,7 +755,7 @@ groups:
     cases: [data.overwrite_visibility, meta.negative_dentry_rename_publish, meta.rename_recreate_old_visibility, meta.batch_namespace_visibility, meta.directory_tree_rename_visibility]
 run:
   output: %s
-`, writerMount, readerMount, output)
+`, writerMount, readerMount, fixtureReaderPort(t, readerMount), output)
 	if err := os.WriteFile(configPath, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -995,5 +1117,72 @@ func TestDynamicManagedRemountPortsSurviveRestartAndUnsafeCleanup(t *testing.T) 
 				}
 			}
 		})
+	}
+}
+
+func TestRandomMutationManagedRemount(t *testing.T) {
+	for _, id := range []string{cases.RandomOverwriteRemount, cases.RandomOverwriteDrained} {
+		t.Run(id, func(t *testing.T) {
+			t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
+			t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
+			t.Setenv("DINGOFS_TEST_FIXTURE_DINGOFS", "1")
+			if id == cases.RandomOverwriteDrained {
+				t.Setenv("DINGOFS_TEST_RANDOM_PUT", "1")
+			}
+			r, d, root, err := runMountScenario(t, 0, false, false, id)
+			if err != nil || len(r.Cases) != 1 {
+				t.Fatalf("run err=%v cases=%d cleanup=%v", err, len(r.Cases), r.CleanupErrors)
+			}
+			c := r.Cases[0]
+			if c.Status != report.Pass || d.starts != 4 || d.stops != 4 || r.Groups[0].RestartCount != 1 {
+				t.Fatalf("status=%s starts=%d stops=%d err=%v cleanup=%v", c.Status, d.starts, d.stops, c.Errors, r.CleanupErrors)
+			}
+			requireHelperStep(t, c, "write", "client1", "publish_mutation")
+			requireHelperStep(t, c, "remount", "client2", "hello")
+			requireHelperStep(t, c, "verify", "client2", "read_at")
+			requireHelperStep(t, c, "verify", "client2", "digest_first_open")
+			if err = evidence.Verdict(r, c); err != nil {
+				t.Fatal(err)
+			}
+			// Replaying the same data with missing or foreign lifecycle evidence
+			// must not certify the remount.
+			rejected := func(change func(*report.RemountEvidence)) {
+				m := *c.Remount
+				change(&m)
+				other := c
+				other.Remount = &m
+				if evidence.Verdict(r, other) == nil {
+					t.Fatal("accepted invalid lifecycle evidence")
+				}
+			}
+			rejected(func(m *report.RemountEvidence) { m.ReaderCacheAfter = m.CacheBefore })
+			rejected(func(m *report.RemountEvidence) { m.AfterReader = m.BeforeReader })
+			rejected(func(m *report.RemountEvidence) { m.AfterWriter.MountPath = m.BeforeWriter.MountPath })
+			if id == cases.RandomOverwriteDrained {
+				rejected(func(m *report.RemountEvidence) { m.StageAfter = nil })
+				c.StageFiles[1].Uploaded = c.StageFiles[0].Uploaded
+				if evidence.Verdict(r, c) == nil {
+					t.Fatal("accepted empty stage without a new upload")
+				}
+			}
+			if _, err = os.Stat(filepath.Join(root, ".dingofs-test", r.RunID, c.InstanceID)); !os.IsNotExist(err) {
+				t.Fatalf("retained data not reclaimed: %v", err)
+			}
+		})
+	}
+}
+
+func TestRandomMutationMissingUpload(t *testing.T) {
+	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
+	t.Setenv("DINGOFS_ENV_LOCK_DIR", t.TempDir())
+	t.Setenv("DINGOFS_TEST_FIXTURE_DINGOFS", "1")
+	t.Setenv("DINGOFS_TEST_RANDOM_PUT", "0")
+	r, _, _, err := runMountScenario(t, 0, false, false, cases.RandomOverwriteDrained)
+	if len(r.Cases) != 1 {
+		t.Fatalf("expected a remount result: %v", err)
+	}
+	c := r.Cases[0]
+	if c.Status != report.Inconclusive || !strings.Contains(strings.Join(c.Errors, " "), "no confirmed new writer PUT") {
+		t.Fatalf("empty stage without upload: %s %v", c.Status, c.Errors)
 	}
 }

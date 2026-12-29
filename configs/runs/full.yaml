@@ -36,6 +36,8 @@ selections:
     suites: [cache-layered-read]
   - config: ../suites/cache/invalidation.yaml
     suites: [cache-refresh]
+  - config: ../suites/cache/local-invalidation.yaml
+    suites: [cache-local-invalidation]
   - config: ../suites/consistency/namespace.yaml
     suites: [integration]
   - config: ../suites/data/concurrent-io.yaml
@@ -119,3 +121,27 @@ selections:
     suites: [integration]
   - config: ../suites/consistency/publication.yaml
     suites: [joint-publication]
+  - config: ../suites/data/client-io.yaml
+    suites: [client-io]
+    profiles: [dual.no-cache.stage-off, triple.no-cache.stage-off]
+  - config: ../suites/data/request-size.yaml
+    suites: [request-size, large-requests]
+    profiles: [single.no-cache.stage-off, triple.no-cache.stage-off]
+  - config: ../suites/consistency/publication-reads.yaml
+    suites: [publication-reads]
+    profiles: [dual.no-cache.stage-off, dual.local-writeback.all-suffixes, triple.local-writeback.history]
+  - config: ../suites/data/file-patterns.yaml
+    suites: [file-patterns]
+    profiles: [single.no-cache.stage-off, dual.no-cache.stage-off, triple.no-cache.stage-off]
+  - config: ../suites/data/boundary-io.yaml
+    suites: [boundary-io]
+    profiles: [dual.no-cache.stage-off, dual.cto.direct, triple.shared-remote.fill-on-write]
+  - config: ../suites/data/random-mutation.yaml
+    suites: [random-mutation]
+    profiles: [dual.no-cache.stage-off, dual.local-writeback.all-suffixes]
+  - config: ../suites/data/range-io.yaml
+    suites: [range-io]
+    profiles: [dual.no-cache.direct-buffered, dual.no-cache.range-direct]
+  - config: ../suites/data/mapped-io.yaml
+    suites: [mapped-io]
+    profiles: [dual.no-cache.mapped]

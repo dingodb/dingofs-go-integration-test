@@ -1,4 +1,5 @@
 ﻿功能域,测试模块,模块标识,Case,名称,设计编号,来源,必测场景,观察场景,受阻场景
+文件系统接口与元数据,挂载与会话,mount,data.random_overwrite_remount,随机覆盖同步关闭后直接重挂,D22,新增,2,0,0
 文件系统接口与元数据,挂载与会话,mount,data.remount_persistence,fsync 后重挂载持久性,D22,d3e4251,1,0,0
 文件系统接口与元数据,挂载与会话,mount,mount_subdir.bidirectional_visibility,子目录挂载双向可见性,F10,d3e4251,1,0,0
 文件系统接口与元数据,挂载与会话,mount,mount_subdir.nested_mapping,嵌套子目录映射,F10,d3e4251,1,0,0
@@ -100,8 +101,10 @@
 数据读写与一致性,基础与边界读写,io,data.same_page_writes,页内不相交并发定位写与单字节保护,D19,新增,2,0,0
 数据读写与一致性,基础与边界读写,io,data.seam_handoff,跨 4 MiB 边界换端局部覆盖,D04,新增,2,0,0
 数据读写与一致性,基础与边界读写,io,data.seeded_boundary_patches,随机跨边界局部覆盖,D04,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,data.seeded_truncate_mix,带种子的随机覆盖与截断交替,D03,新增,2,0,0
 数据读写与一致性,基础与边界读写,io,data.shrink_prefix_race,截短与保留区并发定位写,D19,新增,2,0,0
 数据读写与一致性,基础与边界读写,io,data.shrink_sparse_patch,截短后跨页稀疏回写,D03,新增,2,0,0
+数据读写与一致性,基础与边界读写,io,data.size_boundary_transitions,空文件与三个尺寸边界的逐字节扩缩,D03,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,data.size_transition_matrix,文件长度转换最终可见性矩阵,D03,d3e4251,2,0,0
 数据读写与一致性,基础与边界读写,io,data.sparse_double_seam,逆序跨 64 MiB 与 4 MiB 边界稀疏写,D04,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,data.sparse_seek_write,稀疏文件 seek 写与空洞一致性,D03,d3e4251,4,0,0
@@ -109,11 +112,34 @@
 数据读写与一致性,基础与边界读写,io,fs.open_offsets_eof,打开模式、独立偏移及 EOF,F06,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,fs.smoke,基本文件读写,F01,d3e4251,11,0,0
 数据读写与一致性,基础与边界读写,io,io.block_size_integrity_matrix,块大小完整性矩阵,F05,d3e4251,1,0,0
+数据读写与一致性,基础与边界读写,io,io.direct_buffered,直接与缓冲读写双向交接,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.fallocate_extend,普通预分配扩展,D03,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.fallocate_keep_size,预分配保持长度,D03,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.large_requests_single,单端大请求直接读写,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.large_requests_triple,三端大请求直接读写,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.mixed_files_direct,三端异文件并发直接读写,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.mixed_partitions,三端交错分区写与尾部保护区读,D19,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.mmap_msync,共享映射同步后跨端重开,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.mmap_truncate,共享映射保留区写与并发截短,D19,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.parallel_files_single,单端三任务独立文件并行读写,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.parallel_files_triple,三端独立文件并行读写,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.punch_hole,内部打洞保留两侧数据,D03,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.random_mixed,同一描述符随机读写与重复覆盖,F05,新增,1,0,0
 数据读写与一致性,基础与边界读写,io,io.random_sequential_pattern_matrix,跨客户端校验四种写入模式的文件长度和内容,F05,d3e4251,1,0,0
+数据读写与一致性,基础与边界读写,io,io.random_write_peer_read,随机写后另一端顺序读回,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.random_write_random_read,随机写后换序随机读及 EOF,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.random_write_sequential_read,随机写后顺序读回,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.request_sizes_single,单端多档请求直接读写,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.request_sizes_triple,三端多档请求直接读写,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.sequential_mixed,同一描述符顺序写与定位读交替,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.sequential_write_random_read,顺序写后两轮随机读,F05,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.zero_range,区间置零及跨尾扩展,D03,新增,1,0,0
+数据读写与一致性,基础与边界读写,io,io.zero_range_keep_size,跨尾置零保持长度,D03,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,cache.remote_peer_handoff,双端交替写与对端远端缓存刷新,D15,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.alias_append_after_cut,单写端截短后经硬链接交替追加,D02,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.append_visibility,跨客户端追加写入可见性,D02,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.chunk_cache_matrix,64MiB 边界缓存失效矩阵,D12,d3e4251,3,0,0
+数据读写与一致性,多端数据一致性,consistency,data.chunk_remote_first,共享远端缓存跨块覆盖后的冷热首读,D12,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_append_visibility,追加数据后重新打开的跨客户端可见性,D05,d3e4251,4,0,0
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_chunk_visibility,跨块定位覆盖后重新打开的跨客户端可见性,D05,d3e4251,4,0,0
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_extend_visibility,扩展文件后重新打开的跨客户端可见性,D05,d3e4251,4,0,0
@@ -122,9 +148,12 @@
 数据读写与一致性,多端数据一致性,consistency,data.close_to_open_visibility,fsync 并关闭文件后的跨客户端可见性,D05,d3e4251,8,0,0
 数据读写与一致性,多端数据一致性,consistency,data.empty_peer_rewrite,清零后由预读端短写发布,D14,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.fdatasync_replace,fdatasync 保持打开后关闭并替换已预读目标,D07,新增,1,0,0
+数据读写与一致性,多端数据一致性,consistency,data.fsync_open_sample,原地覆盖并同步后保持写句柄采样,D07,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.fsync_two_readers,同步未关闭时两端反复重开,D07,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.fsync_visibility,fsync 后跨客户端可见性,D07,d3e4251,2,0,0
+数据读写与一致性,多端数据一致性,consistency,data.generation_first_open,同路径五代首开采样与终态校验,D13,新增,5,0,0
 数据读写与一致性,多端数据一致性,consistency,data.generation_invalidation_matrix,50 代版本缓存失效,D13,d3e4251,2,0,0
+数据读写与一致性,多端数据一致性,consistency,data.held_reopen_first,预读旧句柄后立即重开核验新版,D08,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.mixed_tail_handoff,混合挂载换端扩尾后跨原 EOF 回写,D14,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.multi_reader_visibility,多个独立读端的跨客户端可见性,D12,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.overwrite_read_race,定位覆盖与读取竞争,D01,新增,1,0,0
@@ -144,6 +173,7 @@
 数据读写与一致性,多端数据一致性,consistency,data.sliding_handoff,双端交替滑动覆盖与逐代交接,D14,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.sync_rename_close,写回文件同步后保持打开、关闭改名与重开,D07,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.truncate_append_continuous_visibility,活跃读端下截断重写的跨客户端可见性,D02,d3e4251,1,0,0
+数据读写与一致性,多端数据一致性,consistency,data.truncate_append_handoff,两端交替截断重写与重新追加,D14,新增,2,0,0
 数据读写与一致性,多端数据一致性,consistency,data.truncate_append_visibility,截断重写后追加的跨客户端可见性,D02,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.truncate_extend_zero_fill,跨客户端扩展零填充,D02,d3e4251,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.truncate_visibility,跨客户端截断缩小可见性,D02,d3e4251,1,0,0
@@ -151,7 +181,12 @@
 数据读写与一致性,多端数据一致性,consistency,data.unlink_recreate_immediate,不等待旧名消失的同名重建,D11,新增,4,0,0
 数据读写与一致性,多端数据一致性,consistency,data.unlink_recreate_visibility,删除后同路径重建可见性,D11,d3e4251,3,0,0
 数据读写与一致性,多端数据一致性,consistency,data.write_during_read_consistency,覆盖写后重新打开可见性,D08,d3e4251,1,0,0
+数据读写与一致性,多端数据一致性,consistency,data.writeback_close_history,三端写回同步关闭与新进程读取历史,D14,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,data.writer_return,双写端交替覆盖与回接,D14,新增,2,0,0
+数据读写与一致性,多端数据一致性,consistency,io.random_reopen_cold,冷读端在覆盖关闭后首次随机读,D06,新增,1,0,0
+数据读写与一致性,多端数据一致性,consistency,io.random_reopen_hot,预热读端在覆盖关闭后立即随机读,D06,新增,1,0,0
+数据读写与一致性,多端数据一致性,consistency,io.random_reopen_quiet,预热读端在覆盖关闭后静默至到期随机读,D06,新增,1,0,0
+数据读写与一致性,多端数据一致性,consistency,io.rotate_direct,三端轮换直接写与双读端交叉验证,D12,新增,1,0,0
 数据读写与一致性,多端数据一致性,consistency,metadata.cross_client_manifest_10k,跨客户端万文件清单一致性,M14,d3e4251,1,0,0
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.close_only_crash_diagnostic,close-only writer 崩溃恢复诊断,D24,d3e4251,0,4,0
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.fdatasync_open_crash_recovery,fdatasync 后打开 FD 时 writer 崩溃持久性,D23,d3e4251,1,0,0
@@ -159,6 +194,7 @@
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.hot_replace,写回热小文件替换后按名重开,D18,新增,1,0,0
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.hot_replace_held,写回热小文件替换并区分同端新旧句柄,D18,新增,1,0,0
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.open_unsynced_crash_diagnostic,open-unsynced writer 崩溃恢复诊断,D24,d3e4251,0,4,0
+数据读写与一致性,写回、持久化与客户端恢复,recovery,data.random_overwrite_drained,随机覆盖写回排空后重挂,D25,新增,1,0,0
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.writeback_recreate_inode,删除重建新 inode,D17,d3e4251,1,0,0
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.writeback_remote_persistence,writeback 上传完成后全新缓存重挂载,D25,d3e4251,1,0,0
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.writeback_rename_held_fd,预热小文件改名与旧句柄,D17,d3e4251,1,0,0
@@ -167,12 +203,19 @@
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.writeback_stale_stage_no_replay,writeback 旧 stage 不得回放旧版本,D26,d3e4251,2,0,0
 缓存系统,客户端本地缓存,client-cache,cache.local_disk_read,本地磁盘缓存连续直接读取,F15,d3e4251,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.local_disk_writeback_read,本地磁盘缓存 writeback 写入及连续读取,F15,d3e4251,1,0,0
+缓存系统,客户端本地缓存,client-cache,cache.local_hot_append,本地热缓存追加后同端直读,F15,新增,1,0,0
+缓存系统,客户端本地缓存,client-cache,cache.local_hot_overwrite,本地热缓存覆盖写后同端直读,F15,新增,1,0,0
+缓存系统,客户端本地缓存,client-cache,cache.local_hot_rename_recreate,本地热缓存改名后原名重建后同端直读,F15,新增,1,0,0
+缓存系统,客户端本地缓存,client-cache,cache.local_hot_truncate,本地热缓存截短后同端直读,F15,新增,1,0,0
+缓存系统,客户端本地缓存,client-cache,cache.local_hot_unlink_recreate,本地热缓存删除同名重建后同端直读,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.no_cache_read,无缓存模式直接读取,F15,d3e4251,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.refresh_local_cycles,本地读缓存连续覆盖与同名重建五代验证,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.refresh_local_overwrite,本地读缓存等长覆盖后双端验证,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.refresh_local_recreate,本地读缓存删除同名重建后双端验证,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.refresh_writeback_replace,本地写回改名覆盖后双端验证,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.refresh_writeback_shorten,本地写回缩短覆盖后双端验证,F15,新增,1,0,0
+缓存系统,客户端本地缓存,client-cache,cache.writeback_hot_mutation,写回热块同端变更,F15,新增,1,0,0
+缓存系统,客户端本地缓存,client-cache,cache.writeback_suffix,指定后缀暂存与透写对照,F15,新增,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_delete_recreate,远端删除重建隔离,D16,d3e4251,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_direct_read,远端边界直接读取,F18,d3e4251,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_fill_write_read,远端填充读写,F18,d3e4251,1,0,0

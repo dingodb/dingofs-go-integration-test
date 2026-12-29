@@ -1,0 +1,155 @@
+version: 2
+id: data.writeback_close_history
+name: 三端写回同步关闭与新进程读取历史
+description: A 和 B 串行定位写、调整长度，每次变更同步关闭。各读阶段均使用新进程，最后由 C 独立复核。
+category: data-consistency
+run_level: regression
+fresh_client_session: true
+features: [fsync]
+steps:
+- id: prepare
+  operation: 同步四块基线
+  description: A 写入四个 4 KiB 块，代次依次为 1000 至 1003，同步后关闭。
+  checks:
+  - id: baseline
+    expect: 普通文件的 inode 非零且长度为 16384 字节。
+- id: phase-01
+  after: prepare
+  operation: 定位写一块并同步关闭
+  description: A 在偏移 4096 写入第 1 代的 4 KiB 数据。
+  checks:
+  - id: phase/01
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-02
+  after: phase-01
+  operation: 新进程首次打开并读取
+  description: B 在原挂载启动新的只读助手，仅打开一次并读取至 EOF。
+  checks:
+  - id: phase/02
+    expect: 记录独立进程号，文件大小和每个 4 KiB 块均与此前成功操作生成的模型一致。
+- id: phase-03
+  after: phase-02
+  operation: 调整文件长度并同步关闭
+  description: A 将原文件长度设置为 8 KiB。
+  checks:
+  - id: phase/03
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-04
+  after: phase-03
+  operation: 新进程首次打开并读取
+  description: B 在原挂载启动新的只读助手，仅打开一次并读取至 EOF。
+  checks:
+  - id: phase/04
+    expect: 记录独立进程号，文件大小和每个 4 KiB 块均与此前成功操作生成的模型一致。
+- id: phase-05
+  after: phase-04
+  operation: 定位写一块并同步关闭
+  description: A 在偏移 8192 写入第 2 代的 4 KiB 数据。
+  checks:
+  - id: phase/05
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-06
+  after: phase-05
+  operation: 新进程首次打开并读取
+  description: B 在原挂载启动新的只读助手，仅打开一次并读取至 EOF。
+  checks:
+  - id: phase/06
+    expect: 记录独立进程号，文件大小和每个 4 KiB 块均与此前成功操作生成的模型一致。
+- id: phase-07
+  after: phase-06
+  operation: 定位写一块并同步关闭
+  description: A 在偏移 0 写入第 3 代的 4 KiB 数据。
+  checks:
+  - id: phase/07
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-08
+  after: phase-07
+  operation: 调整文件长度并同步关闭
+  description: B 将原文件长度设置为 4 KiB。
+  checks:
+  - id: phase/08
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-09
+  after: phase-08
+  operation: 新进程首次打开并读取
+  description: A 在原挂载启动新的只读助手，仅打开一次并读取至 EOF。
+  checks:
+  - id: phase/09
+    expect: 记录独立进程号，文件大小和每个 4 KiB 块均与此前成功操作生成的模型一致。
+- id: phase-10
+  after: phase-09
+  operation: 定位写一块并同步关闭
+  description: A 在偏移 4096 写入第 4 代的 4 KiB 数据。
+  checks:
+  - id: phase/10
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-11
+  after: phase-10
+  operation: 定位写一块并同步关闭
+  description: B 在偏移 4096 写入第 5 代的 4 KiB 数据。
+  checks:
+  - id: phase/11
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-12
+  after: phase-11
+  operation: 新进程首次打开并读取
+  description: A 在原挂载启动新的只读助手，仅打开一次并读取至 EOF。
+  checks:
+  - id: phase/12
+    expect: 记录独立进程号，文件大小和每个 4 KiB 块均与此前成功操作生成的模型一致。
+- id: phase-13
+  after: phase-12
+  operation: 调整文件长度并同步关闭
+  description: A 将原文件长度设置为 8 KiB。
+  checks:
+  - id: phase/13
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-14
+  after: phase-13
+  operation: 新进程首次打开并读取
+  description: B 在原挂载启动新的只读助手，仅打开一次并读取至 EOF。
+  checks:
+  - id: phase/14
+    expect: 记录独立进程号，文件大小和每个 4 KiB 块均与此前成功操作生成的模型一致。
+- id: phase-15
+  after: phase-14
+  operation: 调整文件长度并同步关闭
+  description: A 将原文件长度设置为 4 KiB。
+  checks:
+  - id: phase/15
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-16
+  after: phase-15
+  operation: 定位写一块并同步关闭
+  description: B 在偏移 4096 写入第 6 代的 4 KiB 数据。
+  checks:
+  - id: phase/16
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-17
+  after: phase-16
+  operation: 新进程首次打开并读取
+  description: A 在原挂载启动新的只读助手，仅打开一次并读取至 EOF。
+  checks:
+  - id: phase/17
+    expect: 记录独立进程号，文件大小和每个 4 KiB 块均与此前成功操作生成的模型一致。
+- id: phase-18
+  after: phase-17
+  operation: 定位写一块并同步关闭
+  description: A 在偏移 0 写入第 7 代的 4 KiB 数据。
+  checks:
+  - id: phase/18
+    expect: 原 inode 上的操作完整成功，fsync 和 close 均已确认。
+- id: phase-19
+  after: phase-18
+  operation: 新进程首次打开并读取
+  description: B 在原挂载启动新的只读助手，仅打开一次并读取至 EOF。
+  checks:
+  - id: phase/19
+    expect: 记录独立进程号，文件大小和每个 4 KiB 块均与此前成功操作生成的模型一致。
+- id: phase-20
+  after: phase-19
+  operation: 新进程首次打开并读取
+  description: C 在原挂载启动新的只读助手，仅打开一次并读取至 EOF。
+  checks:
+  - id: phase/20
+    expect: 记录独立进程号，文件大小和每个 4 KiB 块均与此前成功操作生成的模型一致。

@@ -83,11 +83,14 @@ var registrations = map[string]Registration{
 	"warmup.directory_filelist_matrix":           singleRegistration(WarmupDirectoryFilelistMatrix, "control.warmup"),
 	"trash.delete_restore_integrity":             singleRegistration(TrashDeleteRestoreIntegrity, "control.trash"),
 
-	"data.multi_reader_visibility":                       readersRegistration(MultiReaderVisibility),
-	"data.writeback_stale_stage_no_replay":               withContracts(withRoleCache(readersRegistration(WritebackStaleStageNoReplay, "client.role-stop", "client.role-restart", "cache.observe"), "client1", "local-read-writeback"), "final-consistency"),
-	"data.serial_strict_matrix":                          withContracts(pairRegistration(SerialStrictMatrix), "final-consistency"),
-	"data.size_transition_matrix":                        withContracts(pairRegistration(SizeTransitionMatrix), "final-consistency"),
-	"data.generation_invalidation_matrix":                withContracts(readersRegistration(GenerationMatrix, "client.role-restart"), "final-consistency"),
+	"data.multi_reader_visibility":         readersRegistration(MultiReaderVisibility),
+	"data.writeback_stale_stage_no_replay": withContracts(withRoleCache(readersRegistration(WritebackStaleStageNoReplay, "client.role-stop", "client.role-restart", "cache.observe"), "client1", "local-read-writeback"), "final-consistency"),
+	"data.serial_strict_matrix":            withContracts(pairRegistration(SerialStrictMatrix), "final-consistency"),
+	"data.size_transition_matrix":          withContracts(pairRegistration(SizeTransitionMatrix), "final-consistency"),
+	"data.generation_invalidation_matrix":  withContracts(readersRegistration(GenerationMatrix, "client.role-restart"), "final-consistency"),
+	"data.generation_first_open": withContracts(readersRegistration(func(ctx context.Context, c *CaseContext) error {
+		return generationFirstPhases(ctx, c, directDataPhases(ctx))
+	}, "client.role-restart"), "final-consistency"),
 	"data.chunk_cache_matrix":                            withContracts(readersRegistration(ChunkCacheMatrix), "final-consistency"),
 	"data.writeback_rename_publish":                      withContracts(pairRegistration(WritebackRenamePublish), "final-consistency"),
 	"data.writeback_rename_held_fd":                      withContracts(readersRegistration(WritebackRenameHeldFD), "final-consistency"),

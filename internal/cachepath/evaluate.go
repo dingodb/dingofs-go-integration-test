@@ -32,6 +32,7 @@ type Counters struct {
 }
 
 type Snapshot struct {
+	Meter      ReadMeter `json:"read_meter"`
 	Epoch      string    `json:"epoch"`
 	Version    string    `json:"version"`
 	CapturedAt time.Time `json:"captured_at"`
@@ -88,6 +89,7 @@ func Parse(raw []byte, epoch string) (Snapshot, error) {
 		return value, nil
 	}
 	var s Snapshot
+	s.Meter = readMeter(raw)
 	s.Epoch, s.Version, s.CapturedAt = epoch, version, time.Now().UTC()
 	var err error
 	if s.Counters.RemoteBytes, err = parse(remoteBytesKey); err != nil {
@@ -117,7 +119,9 @@ func delta(before, after Counters) (Counters, bool) {
 	}, true
 }
 
-func Evaluate(quietBefore, quietAfter, before, after Snapshot) Evidence {
+// Evaluate checks a complete direct read. The range counter sums successful
+// remote Get lengths, so extra traffic is as ambiguous as a partial hit.
+func Evaluate(quietBefore, quietAfter, before, after Snapshot, expectedBytes int) Evidence {
 	e := Evidence{Status: Inconclusive, QuietBefore: quietBefore, QuietAfter: quietAfter, Before: before, After: after}
 	if quietBefore.Epoch == "" || quietBefore.Version == "" {
 		e.Reason = "missing cache metric identity"
@@ -152,6 +156,8 @@ func Evaluate(quietBefore, quietAfter, before, after Snapshot) Evidence {
 		e.Reason = "measured read used local cache or missed remote cache"
 	} else if measured.RemoteBytes == 0 || measured.Hits == 0 {
 		e.Reason = "no attributable remote cache read"
+	} else if expectedBytes <= 0 || measured.RemoteBytes != uint64(expectedBytes) {
+		e.Reason = fmt.Sprintf("unattributable remote read: measured %d bytes for %d-byte payload", measured.RemoteBytes, expectedBytes)
 	} else {
 		e.Status = Pass
 		e.Reason = "measured read served by remote cache"

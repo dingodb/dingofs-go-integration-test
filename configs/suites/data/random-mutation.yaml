@@ -1,0 +1,17 @@
+# 混合变更每次重开验证。正常重挂分别覆盖直接重挂和写回排空后重挂。
+version: 4
+name: random-mutation
+description: 随机覆盖、截断扩展及双端换新缓存后的持久性
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+matrix:
+  - profiles: [dual.no-cache.stage-off, dual.local-writeback.all-suffixes]
+    cases: [data.seeded_truncate_mix, data.random_overwrite_remount]
+  - profiles: [dual.local-writeback.all-suffixes]
+    cases: [data.random_overwrite_drained]
+run:
+  timeout: 60m
+  seed: 20260811

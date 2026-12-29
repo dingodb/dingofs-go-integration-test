@@ -1,0 +1,32 @@
+version: 2
+id: data.truncate_append_handoff
+name: 两端交替截断重写与重新追加
+description: B 为 client1，A 为 client2。B 建文件后由 A 截断重写，B 重新打开追加。每次发布均同步并关闭。
+category: data-consistency
+run_level: regression
+features: [truncate, append, fsync]
+steps:
+- id: original
+  operation: 原写端建立文件
+  description: B 建立 4096 字节文件，A 到期后重开读取。
+  checks:
+  - id: original
+    expect: 两端 inode 相同且非零，原内容、长度及 EOF 正确。
+- id: rewrite
+  after: original
+  operation: 对端截断打开并重写
+  description: A 核对原文件身份，通过 O_TRUNC 打开并写入 2048 字节。B 到期后重新打开。
+  checks:
+  - id: rewrite
+    expect: B 只读到完整新版，没有原文件尾部，inode 不变。
+- id: append
+  after: rewrite
+  operation: 原写端重开追加并双端复核
+  description: B 用 O_APPEND 重开，写入 128 字节独立尾部。到期后双方均首次打开读取至 EOF。
+  checks:
+  - id: append
+    expect: 追加写满 128 字节，fsync 和关闭成功。
+  - id: owner
+    expect: B 看到原 inode 下的新版与追加尾部，长度为 2176 字节且无空洞。
+  - id: peer
+    expect: A 的摘要、长度、inode 及 EOF 与预期相符。

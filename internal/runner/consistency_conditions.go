@@ -6,17 +6,36 @@ import (
 	"strconv"
 
 	"dingofs-test/internal/cases"
+	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/report"
 )
 
 const attachedDirect = "attached-direct"
 
-var directRequirements = []struct{ name, value string }{
+type flagRequirement struct{ name, value string }
+
+var directRequirements = []flagRequirement{
 	{"fuse_enable_direct_io", "true"}, {"fuse_enable_keep_cache", "false"},
 	{"fuse_attr_cache_timeout_s", "0"}, {"fuse_entry_cache_timeout_s", "0"},
 	{cases.InodeTTLFlag, "0"}, {cases.DentryTTLFlag, "0"}, {cases.ChunkTTLFlag, "0"},
 	{"vfs_meta_warmup_small_file_enable", "false"},
+}
+
+func rangeRequirements(id, role string) []flagRequirement {
+	flags := append([]flagRequirement(nil), directRequirements...)
+	if posix.IsMappedIO(id) || id == posix.DirectBuffered && role == "client2" {
+		for i, f := range flags {
+			if f.name == "fuse_enable_direct_io" {
+				flags[i].value = "false"
+			}
+		}
+	}
+	return append(flags, []flagRequirement{
+		{"cache_store", "none"}, {"enable_cache", "false"}, {"enable_stage", "false"},
+		{"vfs_data_writeback", "false"}, {"fill_group_cache", "false"}, {"cache_group", ""},
+		{"fuse_enable_readdir_cache", "false"}, {"vfs_prefetch_blocks", "0"},
+	}...)
 }
 
 // A successful immediate read alone does not establish the direct baseline.
@@ -33,8 +52,14 @@ func checkConsistencyConditions(ctx context.Context, o Options, test cases.Case,
 	for _, c := range g.Clients {
 		direct := pub != nil && (o.RequireDirectCTO || g.Mode == "managed" && c.Profile == "cto-direct")
 		var names []string
-		if direct {
-			for _, f := range directRequirements {
+		var requirements []flagRequirement
+		if posix.IsRangeIO(test.ID) {
+			requirements = rangeRequirements(test.ID, c.Role)
+		} else if direct {
+			requirements = directRequirements
+		}
+		if len(requirements) > 0 {
+			for _, f := range requirements {
 				names = append(names, f.name)
 			}
 		} else if c.Role != "client1" {
@@ -53,11 +78,12 @@ func checkConsistencyConditions(ctx context.Context, o Options, test cases.Case,
 		}
 		for i, name := range names {
 			v, source := readerTTL(name, g, c, r, flags)
-			if (source != "launch" && source != "runtime") || v == "" {
+			_, observed := flags[name]
+			if source != "launch" && (source != "runtime" || !observed) || v == "" && name != "cache_group" {
 				return fmt.Errorf("%s 缺少有效启动或运行参数 %s", c.Role, name)
 			}
-			if direct {
-				want := directRequirements[i].value
+			if len(requirements) > 0 {
+				want := requirements[i].value
 				if v != want {
 					return fmt.Errorf("%s %s=%q，严格无缓存基线要求 %s", c.Role, name, v, want)
 				}

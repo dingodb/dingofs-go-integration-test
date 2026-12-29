@@ -119,8 +119,8 @@ func TestManagedRegularBatchPlanRetainsCacheAndLifecycleIsolation(t *testing.T) 
 			target = item.GroupID
 		}
 	}
-	if p.Jobs != 2 || p.GroupJobs != 2 || p.DryRun.SelectedTasks != 81+newSelected || p.DryRun.InapplicableTasks != 89+newSkipped ||
-		reasons[""] != 56 || reasons[unreviewedReason] != 6+newSelected || reasons[sharedObservationReason] != 16 || reasons[clientLifecycleReason] != 2 || reasons[metadataLoadReason] != 1 {
+	if p.Jobs != 2 || p.GroupJobs != 2 || p.DryRun.SelectedTasks != 95+newSelected || p.DryRun.InapplicableTasks != 89+newSkipped ||
+		reasons[""] != 56 || reasons[unreviewedReason] != 12+newSelected || reasons[sharedObservationReason] != 21 || reasons[clientLifecycleReason] != 5 || reasons[metadataLoadReason] != 1 {
 		t.Fatalf("unexpected selected policies %+v", reasons)
 	}
 	total, mounts, observed := 0, 0, 0

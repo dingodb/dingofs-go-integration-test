@@ -8,6 +8,7 @@ import (
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/filesystem"
+	"dingofs-test/internal/payload"
 	"dingofs-test/internal/report"
 	"encoding/json"
 	"errors"
@@ -410,7 +411,9 @@ func (engine Engine) executeGroup(ctx context.Context, cfg environment.Config, g
 				o.ClientNotify(fmt.Sprintf("用例 %s  session=%s  instance=%s", task.Case.ID, g.SessionID, task.InstanceID))
 			}
 			windowStart := time.Now().UTC()
-			outcome := executeGroupCase(caseCtx, task, cfg, g, byRole, o, output, r.RunID, cfg.Seed, session)
+			seed := payload.WorkloadSeed(cfg.Seed, g.ID, task.Case.ID)
+			outcome := executeGroupCase(caseCtx, task, cfg, g, byRole, o, output, r.RunID, seed, session)
+			outcome.Result.WorkloadSeed = seed
 			afterLifecycleCase(task, &outcome, byRole, session)
 			outcome.Result.ClientWindowStart = windowStart
 			outcome.Result.ClientWindowEnd = time.Now().UTC()

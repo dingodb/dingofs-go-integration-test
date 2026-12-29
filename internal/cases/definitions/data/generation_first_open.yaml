@@ -1,0 +1,40 @@
+version: 2
+id: data.generation_first_open
+features: [overwrite, truncate, rename, unlink]
+feature_exception_reason: 同一路径的复合矩阵逐代检查覆盖、截断、改名、删除重建后的版本，拆分会丢失连续状态。
+fresh_client_session: true
+name: 同路径五代首开采样与终态校验
+description: writer 对同一路径完成 五代原地覆盖、截断重写、收缩、删除重建和改名替换；热读端每代10 秒边界打开校验，冷读端和保留缓存重挂载的热读端验证最终版。 跨客户端可见性按发布后 10 秒最终状态判定；单端及持久性检查保持原义。
+category: data-consistency
+run_level: nightly
+parameters: {filename: payload, version_size: 4MiB, shrink_size: 1MiB, iterations: '5'}
+steps:
+  - id: initial
+    operation: 发布初始版本并预热
+    description: 同步写入初始版本并由热读端10 秒边界打开。
+    checks:
+      - expect: 写端成功同步写入并关闭初始版本。
+        id: initial-published
+  - id: generations
+    operation: 逐代更新并从热读端校验
+    after: initial
+    description: 每代立即打开一次并记录偏差，再从发布时刻计算终态边界，复查 inode、字节数、摘要和 EOF。
+    checks:
+      - expect: 每代保留首开样本，核对写端 inode 延续或替换，热读端逐代在观察边界按对应 inode 读到对应版本的整文件摘要、读取长度、文件大小及 EOF。
+        id: hot-all-generations
+  - id: cold
+    operation: 冷读端校验最终版本
+    after: generations
+    description: 未预热的独立冷读端10 秒边界打开最终版。
+    checks:
+      - expect: 冷读端在最终边界读到最后一代的预期摘要、长度、大小和 EOF。
+        id: cold-final
+  - id: remount
+    operation: 重挂载后核对最终版本
+    after: cold
+    description: 热读端复用原缓存目录正常重挂载，10 秒边界打开仍是最终版。
+    checks:
+      - expect: 热读端受控重挂载成功，取得新的读端句柄。
+        id: hot-remounted
+      - expect: 重挂载后的热读端在边界读到最后一代的预期摘要、长度、大小和 EOF。
+        id: hot-after-remount

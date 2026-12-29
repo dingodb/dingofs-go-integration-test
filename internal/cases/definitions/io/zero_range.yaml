@@ -1,0 +1,39 @@
+version: 2
+id: io.zero_range
+name: 区间置零及跨尾扩展
+description: 两端分别在独立文件上执行 fallocate，对端重开核验逻辑内容与长度。只验证可观察的文件语义。
+category: data-consistency
+run_level: regression
+steps:
+- id: forward
+  operation: A 操作后 B 重开
+  description: A 新建 64 KiB 底稿并同步，B 预读。从 16 KiB 起执行 16 KiB 的 ZERO_RANGE，同步关闭后对端立即打开。
+  checks:
+  - id: forward/base
+    expect: 底稿与种子模型一致，B 读到原长度和 EOF。
+  - id: forward/change
+    expect: fallocate 模式、偏移、长度正确，调用、同步与关闭成功，操作后长度正确。
+  - id: forward/read
+    expect: 长度仍为 64 KiB，16 至 32 KiB 区间全零，两侧未变，全文摘要、inode 和 EOF 正确。
+- id: reverse
+  after: forward
+  operation: B 操作后 A 重开
+  description: A 新建 64 KiB 底稿并同步，B 预读。从 16 KiB 起执行 16 KiB 的 ZERO_RANGE，同步关闭后对端立即打开。
+  checks:
+  - id: reverse/base
+    expect: 底稿与种子模型一致，B 读到原长度和 EOF。
+  - id: reverse/change
+    expect: fallocate 模式、偏移、长度正确，调用、同步与关闭成功，操作后长度正确。
+  - id: reverse/read
+    expect: 长度仍为 64 KiB，16 至 32 KiB 区间全零，两侧未变，全文摘要、inode 和 EOF 正确。
+- id: extend
+  after: reverse
+  operation: 跨文件尾部置零并扩展
+  description: A 新建 64 KiB 底稿并同步，B 预读。A 从 56 KiB 起执行 16 KiB 的 ZERO_RANGE，同步关闭后对端立即打开。
+  checks:
+  - id: extend/base
+    expect: 底稿与种子模型一致，B 读到原长度和 EOF。
+  - id: extend/change
+    expect: fallocate 模式、偏移、长度正确，调用、同步与关闭成功，操作后长度正确。
+  - id: extend/read
+    expect: 长度增至 72 KiB，末尾 16 KiB 全零，前缀未变，全文摘要、inode 和 EOF 正确。

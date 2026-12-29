@@ -85,7 +85,9 @@ func cacheReadMatches(path string, p environment.ProfileSpec, c environment.Clie
 	case "remote-writeback":
 		return remoteOnly && p.Writeback && allSuffixes
 	case "local-read-cto":
-		return localRead && !p.Writeback
+		return localRead && !p.Writeback && p.WritebackSuffix == nil
+	case "local-selective-writeback":
+		return localRead && !p.Writeback && p.WritebackSuffix != nil && *p.WritebackSuffix == ".txt:.yaml"
 	case "local-read-writeback":
 		return localRead && p.Writeback && allSuffixes
 	case "local-stage-remote-no-fill-cto":

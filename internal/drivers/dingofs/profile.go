@@ -97,6 +97,9 @@ func ProfileFlags(profile environment.ProfileSpec) map[string]string {
 	if profile.WarmupSmallFile != nil {
 		flags["vfs_meta_warmup_small_file_enable"] = fmt.Sprint(*profile.WarmupSmallFile)
 	}
+	if profile.PrefetchBlocks != nil {
+		flags["vfs_prefetch_blocks"] = fmt.Sprint(*profile.PrefetchBlocks)
+	}
 	if profile.ReaddirCache != nil {
 		flags["fuse_enable_readdir_cache"] = fmt.Sprint(*profile.ReaddirCache)
 	}

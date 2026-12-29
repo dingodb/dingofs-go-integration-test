@@ -1,0 +1,23 @@
+version: 2
+id: io.rotate_direct
+name: 三端轮换直接写与双读端交叉验证
+description: 每组由 A、B、C 依次写入 64 MiB，另两端在发布窗口到期后并发直接读，每次请求 1 MiB。
+category: data-consistency
+run_level: regression
+steps:
+- id: separate
+  operation: 三端轮换写独立文件
+  description: 每端独占一条新路径，每轮核对两个独立读端。
+  checks:
+  - id: separate
+    expect: 三轮均使用 O_DIRECT，每次读写长度正确，两端逐块匹配本轮内容、inode 和 EOF。
+  - id: separate-overlap
+    expect: 每轮两个读请求窗口均有交叠。
+- id: shared
+  operation: 三端轮换覆盖同一文件
+  description: 另建一个文件，后两轮使用同一 inode 原位覆盖，逐轮验证。
+  checks:
+  - id: shared
+    expect: 三轮均使用 O_DIRECT，每次读写长度正确，两端逐块匹配本轮内容、同一 inode 和 EOF。
+  - id: shared-overlap
+    expect: 每轮两个读请求窗口均有交叠。

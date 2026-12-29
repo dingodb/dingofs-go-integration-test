@@ -6,6 +6,7 @@
 |---|---|---|
 | read-path · 读取路径 | [read-path.yaml](read-path.yaml) | 首读填充、复读命中，核对本地和远程的字节增量 |
 | fill-policy · 填充策略 | [fill-policy.yaml](fill-policy.yaml) 的 integration | 对照写入时填充和首次读填充 |
+| local-invalidation · 同端热缓存变更 | [local-invalidation.yaml](local-invalidation.yaml) | 先确认旧版本已命中本地磁盘，再由同一客户端变更文件并立即直读，检查内容、长度和 EOF |
 | invalidation · 失效与刷新 | [invalidation.yaml](invalidation.yaml) | 使旧版本进入缓存，覆盖或重建后验证新版本及路径 |
 | layered · 多级协同 | [layered.yaml](layered.yaml) | 远程首读、本地复读、清理后切回远程 |
 | writeback · 写回与暂存 | [read-path.yaml](read-path.yaml) 的 cache.local_disk_writeback_read 等 | 检查暂存和读取计数。重启后的持久性见 [writeback.yaml](../recovery/writeback.yaml) |
@@ -16,6 +17,20 @@
 | fallback · 异常回退 | [fallback.yaml](fallback.yaml) 的 fault | 已检查成员离线和恢复期间的读写正确性，具体回退来源仍需路径证据 |
 
 组间或同名路径互不影响见 [isolation.yaml](isolation.yaml)。同机自测见 [local-hit.yaml](local-hit.yaml) 和 [member-lifecycle.yaml](member-lifecycle.yaml)。缓存成员重启后检查写回是否恢复，见 [cache-restart.yaml](../recovery/cache-restart.yaml)。
+
+## 同端热缓存一致性
+
+[本地失效专项](local-invalidation.yaml) 的 `single.local-read.stage-on` 包含等长覆盖、追加、截短、删除重建和改名后原名重建。5 项在同一受管挂载上串行执行，各自使用独立工作目录。变更后的首次读取允许复用未改变的缓存块，错误内容立即失败。详见[样本与验收记录](../../../docs/client-test-migration/validation-40.md)。
+
+只运行这 5 项时指定 Profile。将 `run` 换为 `plan --summary` 可以离线预览。
+
+```bash
+./bin/dingofs-test-runner run --environment configs/environments/40-dingofs.yaml \
+  --config configs/suites/cache/local-invalidation.yaml \
+  --environment-profile single.local-read.stage-on
+```
+
+[regular](../../runs/regular.yaml) 选取上述 5 项。完整 Suite 另外包含两个写回场景，由 [full](../../runs/full.yaml) 和 [release](../../runs/release.yaml) 一并选取。
 
 ## 客户端三个常用入口
 
@@ -73,3 +88,8 @@ env40=configs/environments/40-dingofs.yaml
 | `--config …/cache.yaml --suite integration` | `--config …/read-path.yaml` |
 | `--config …/cache.yaml --suite cache-refresh` | `--config …/invalidation.yaml` |
 | `--config …/cache.yaml --suite local-remote-cache` | `--config …/layered.yaml` |
+
+
+### 同端写回与后缀对照
+
+[本地失效套件](local-invalidation.yaml)的全量选择另含两项。用 `single.local-writeback.all-suffixes` 选择同端写回热块的五种变更，用 `single.local-writeback.selected-suffixes` 验证指定后缀命中与未命中。两者均按写入、首读、复读分别保存计数。常规透写、无缓存和远端对照继续使用 [read-path.yaml](read-path.yaml)。

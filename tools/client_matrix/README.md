@@ -58,7 +58,8 @@ python3 tools/client_matrix/run.py --run-40-dingofs --profiles pressure \
 - [用例](scenarios.py)校验每代完整字节、长度和对象身份。publication 区分热端首读、另一端首读及复读，首次错误即使重试成功也保留为失败。记录的耗时含两次远程读取及复读，不能当作单次客户端延迟。
 - 历史检查在控制机同一单调时钟下记录 RPC 起止，枚举满足不重叠先后关系的串行顺序，同时核对返回值与终态。窗口包含 SSH 开销，可能放宽对重叠的判断。单文件读取用一次 pread。同名竞争另验成功创建数与删除数守恒。80 步状态机种子为 20261223。
 - 每个客户端使用自己的指标端口。只对实际采样的阶段判定命中或写回路径。共享组使用客户端传输量，无法据此断言共享组磁盘净增长。压力扫描采用 384 项和 12 次扫描。文件树与构建缓存是小型工作负载，未跑长稳压测。
-- 系统调用级验证包括 O_DIRECT、打洞、预分配、MAP_SHARED、并发截断和 SIGBUS。SIGBUS 探针在关闭 core dump 的子进程中访问失效页。
+- 系统调用级验证包括 O_DIRECT、打洞、预分配、MAP_SHARED、并发截断和 SIGBUS。`mapped_truncate` 在原 `none` 配置下先做同端对照，再观察跨端截短。子进程关闭 core dump，先校验保留前缀，再访问原 32 KiB 映射的 24 KiB 位置。同端截至 16 KiB 后必须触发 SIGBUS。跨端触发 SIGBUS 或返回一个字节时记 OBSERVED，详情中的 `active_mmap_invalidation_supported` 分别为 true 或 false。新开读取错误、异常信号、控制或清理失败均记 FAIL。旧报告中该专项的 PASS 沿用历史判据。
+- `local_hot` 保留原先的 A、B、A 复读顺序。改名后重建原路径，再分别读取 saved 和 move，核对前者的旧 inode 和内容、后者的新 inode 和内容。
 
 ## 隔离缓存组
 

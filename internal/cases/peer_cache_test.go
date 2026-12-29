@@ -17,9 +17,9 @@ import (
 
 type peerCacheFixture struct {
 	*refreshFixture
-	misses, put, disk uint64
-	layered, fill     bool
-	hot               map[string]string
+	misses, put, disk, gets  uint64
+	layered, fill, fillPatch bool
+	hot                      map[string]string
 }
 
 func (f *peerCacheFixture) Mkdir(_ context.Context, p string) (executor.OpResult, error) {
@@ -41,13 +41,18 @@ func (f *peerCacheFixture) ReadFileDirect(ctx context.Context, p string) ([]byte
 	if f.fault == "failed-get" {
 		f.remote += n
 		f.misses++
-	} else if f.layered && f.hot[p] == string(b) && f.fault != "bypass" {
+	} else if f.layered && f.hot[p] == string(b) && f.fault != "bypass" && f.fault != "no-fill" {
 		f.load += n
 	} else {
 		f.remote += n
 		f.hits++
-		if f.layered {
-			f.disk += n
+		if f.layered && f.fault != "no-fill" {
+			f.gets++
+			if f.reads == 1 && f.fillPatch {
+				f.disk += 4096
+			} else {
+				f.disk += n
+			}
 		}
 	}
 	f.hot[p] = string(b)
@@ -58,7 +63,11 @@ func (f *peerCacheFixture) CacheStats(context.Context) ([]byte, executor.OpResul
 	if f.fill {
 		fill = f.put
 	}
-	return withObjectMetrics(localStageRemoteMetrics(0, f.disk, f.remote, f.hits, f.misses, f.load, fill, 0), 0, f.put), executor.OpResult{}, nil
+	raw := withObjectMetrics(localStageRemoteMetrics(0, f.disk, f.remote, f.hits, f.misses, f.load, fill, 0), f.disk, f.put)
+	if f.layered {
+		raw = withLayeredMeters(raw, f.remote+f.load, f.gets)
+	}
+	return raw, executor.OpResult{}, nil
 }
 func peerCacheContext(t *testing.T, l *check.Ledger, id string) *CaseContext {
 	base := localMetadata{localClient{t.TempDir()}}
@@ -68,6 +77,7 @@ func peerCacheContext(t *testing.T, l *check.Ledger, id string) *CaseContext {
 	a, b := client(), client()
 
 	a.layered = id == "cache.layered_peer_handoff"
+	a.fillPatch = a.layered
 	b.layered = a.layered || id == "cache.layered_path_isolation"
 	c := &CaseContext{Client: a, Reader: b, Cache: b, Checks: l, Seed: 11, ConsistencyContract: "final-consistency", ConsistencyWindow: time.Millisecond, CacheQuietPeriod: time.Millisecond, JointPhases: &[]cachepath.JointPhaseEvidence{}}
 	a.fill = id == "cache.remote_group_isolation"
@@ -88,6 +98,7 @@ func TestPeerCacheEvidence(t *testing.T) {
 		{"remote_path_isolation", "sibling", "right-unchanged/content"},
 		{"layered_path_isolation", "bypass", "right-unchanged/path"},
 		{"layered_peer_handoff", "bypass", "b-before-warm/path"},
+		{"layered_peer_handoff", "no-fill", "b-before-warm/path"},
 		{"layered_peer_handoff", "drop", "a-after/content"},
 		{"remote_peer_handoff", "drop", "a-after/content"},
 	} {
@@ -104,6 +115,9 @@ func TestPeerCacheEvidence(t *testing.T) {
 			c.Reader.(*peerCacheFixture).fault = tc.fault
 			if err = test.Run(t.Context(), c); err == nil || !strings.Contains(err.Error(), tc.key) || l.Finish().Status != report.Fail {
 				t.Fatalf("expected %s rejection, got %v", tc.key, err)
+			}
+			if tc.fault == "no-fill" && c.Reader.(*peerCacheFixture).reads != 2 {
+				t.Fatal("expected one cold read and one measured warm read")
 			}
 		})
 	}

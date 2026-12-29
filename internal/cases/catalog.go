@@ -135,6 +135,7 @@ type DirectoryClient interface {
 	Rmdir(context.Context, string) (executor.OpResult, error)
 }
 type CaseContext struct {
+	FreshHistoryRead      func(context.Context, string, int) (executor.HistoryRead, error)
 	SameMountCTO          bool
 	recoveryBegin         func(int) (context.Context, error)
 	workflowCleanup       []func() error

@@ -1,0 +1,30 @@
+version: 2
+id: io.parallel_files_single
+name: 单端三任务独立文件并行读写
+description: 一个挂载上三个任务各持独立文件，分阶段同时放行。每份文件 8 MiB，核对整文件 SHA-256 和 MD5。
+category: filesystem-function
+run_level: regression
+steps:
+- id: random
+  operation: 随机写后顺序读回
+  description: 每份文件按独立种子以缓冲方式乱序写入 2048 个 4 KiB 块，fsync 后关闭，再重开顺序读至 EOF。
+  checks:
+  - id: random/write
+    expect: 每个对齐偏移恰好写入一次，每次写满 4 KiB 且同步关闭成功。
+  - id: random/read
+    expect: 顺序读遍所有偏移，逐块内容、整文件摘要、inode、长度和 EOF 均正确。
+  - id: random/shuffled
+    expect: 再次重开按另一排列读遍全部块，核对每次读取及最终摘要。
+  - id: random/overlap
+    expect: 写、顺序读、乱序读三个阶段分别观察到三任务的读写循环有共同在途区间。
+- id: direct
+  after: random
+  operation: 并行顺序直接读写
+  description: 新建三份不同文件，每份用 O_DIRECT 顺序写入八个 1 MiB 块，fsync 后关闭并按原请求大小直接读回。
+  checks:
+  - id: direct/write
+    expect: 三份文件 inode 与摘要各异，顺序写满且同步关闭成功。
+  - id: direct/read
+    expect: 直接读取的偏移、逐块内容、整文件摘要、长度和 EOF 均正确。
+  - id: direct/overlap
+    expect: 写和读阶段分别观察到三任务的读写循环有共同在途区间。

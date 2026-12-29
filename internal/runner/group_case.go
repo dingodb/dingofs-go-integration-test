@@ -5,6 +5,7 @@ import (
 	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/control"
+	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/observation"
@@ -182,7 +183,7 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 			spec.CacheAPIPort = binding.DummyServerPort
 		}
 		spec.ExpectedIdentity = &client.Identity
-		if testCase.ID == "fs.rename_nonempty_integrity" || testCase.ID == "fs.open_offsets_eof" {
+		if posix.IsSingleClientIO(testCase.ID) || cases.IsBasicIO(testCase.ID) || testCase.ID == "fs.rename_nonempty_integrity" || testCase.ID == "fs.open_offsets_eof" {
 			spec.MetadataCase = testCase.ID
 		}
 		var events []executor.Event

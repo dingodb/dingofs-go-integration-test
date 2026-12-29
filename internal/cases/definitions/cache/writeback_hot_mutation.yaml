@@ -1,0 +1,104 @@
+version: 2
+id: cache.writeback_hot_mutation
+features: [local-cache, cache-refresh, writeback]
+name: 写回热块同端变更
+description: 每个独立文件先证明本地加载，再在同一挂载变更并立即复读，逐项核对文件身份、大小和内容。
+category: cache
+run_level: nightly
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: append
+    actor: client1
+    operation: 核验append
+    description: 追加。先验证本地暂存完整载荷，首读本地加载，复读本地命中。
+    checks:
+      - id: append/written
+        expect: 写入返回完整的 64 KiB。
+      - id: append/placement
+        expect: 本地暂存完整载荷，无远端填充或暂存。
+      - id: append/first/content
+        expect: 首次直接读长度和字节与载荷一致。
+      - id: append/first/path
+        expect: 本地加载覆盖全部载荷，无远端读取。
+      - id: append/repeat/content
+        expect: 再次直接读长度和字节与载荷一致。
+      - id: append/repeat/path
+        expect: 逐字节计量本地加载，无回源和远端读取。
+      - id: append/mutation
+        expect: 追加成功，立即复读两次，路径身份、长度和全部字节符合预期。
+  - id: overwrite
+    actor: client1
+    operation: 核验overwrite
+    description: 原地局部覆盖。先验证本地暂存完整载荷，首读本地加载，复读本地命中。
+    checks:
+      - id: overwrite/written
+        expect: 写入返回完整的 64 KiB。
+      - id: overwrite/placement
+        expect: 本地暂存完整载荷，无远端填充或暂存。
+      - id: overwrite/first/content
+        expect: 首次直接读长度和字节与载荷一致。
+      - id: overwrite/first/path
+        expect: 本地加载覆盖全部载荷，无远端读取。
+      - id: overwrite/repeat/content
+        expect: 再次直接读长度和字节与载荷一致。
+      - id: overwrite/repeat/path
+        expect: 逐字节计量本地加载，无回源和远端读取。
+      - id: overwrite/mutation
+        expect: 原地局部覆盖成功，立即复读两次，路径身份、长度和全部字节符合预期。
+  - id: truncate
+    actor: client1
+    operation: 核验truncate
+    description: 截短。先验证本地暂存完整载荷，首读本地加载，复读本地命中。
+    checks:
+      - id: truncate/written
+        expect: 写入返回完整的 64 KiB。
+      - id: truncate/placement
+        expect: 本地暂存完整载荷，无远端填充或暂存。
+      - id: truncate/first/content
+        expect: 首次直接读长度和字节与载荷一致。
+      - id: truncate/first/path
+        expect: 本地加载覆盖全部载荷，无远端读取。
+      - id: truncate/repeat/content
+        expect: 再次直接读长度和字节与载荷一致。
+      - id: truncate/repeat/path
+        expect: 逐字节计量本地加载，无回源和远端读取。
+      - id: truncate/mutation
+        expect: 截短成功，立即复读两次，路径身份、长度和全部字节符合预期。
+  - id: recreate
+    actor: client1
+    operation: 核验recreate
+    description: 删除重建。先验证本地暂存完整载荷，首读本地加载，复读本地命中。
+    checks:
+      - id: recreate/written
+        expect: 写入返回完整的 64 KiB。
+      - id: recreate/placement
+        expect: 本地暂存完整载荷，无远端填充或暂存。
+      - id: recreate/first/content
+        expect: 首次直接读长度和字节与载荷一致。
+      - id: recreate/first/path
+        expect: 本地加载覆盖全部载荷，无远端读取。
+      - id: recreate/repeat/content
+        expect: 再次直接读长度和字节与载荷一致。
+      - id: recreate/repeat/path
+        expect: 逐字节计量本地加载，无回源和远端读取。
+      - id: recreate/mutation
+        expect: 删除重建成功，立即复读两次，路径身份、长度和全部字节符合预期。
+  - id: rename
+    actor: client1
+    operation: 核验rename
+    description: 改名后复用旧名。先验证本地暂存完整载荷，首读本地加载，复读本地命中。
+    checks:
+      - id: rename/written
+        expect: 写入返回完整的 64 KiB。
+      - id: rename/placement
+        expect: 本地暂存完整载荷，无远端填充或暂存。
+      - id: rename/first/content
+        expect: 首次直接读长度和字节与载荷一致。
+      - id: rename/first/path
+        expect: 本地加载覆盖全部载荷，无远端读取。
+      - id: rename/repeat/content
+        expect: 再次直接读长度和字节与载荷一致。
+      - id: rename/repeat/path
+        expect: 逐字节计量本地加载，无回源和远端读取。
+      - id: rename/mutation
+        expect: 改名后复用旧名成功，立即复读两次，路径身份、长度和全部字节符合预期。

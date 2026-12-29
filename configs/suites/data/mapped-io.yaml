@@ -1,0 +1,14 @@
+# 双端关闭 FUSE 直接 I/O。共享映射的尾页失效能力另由客户端专项观察。
+version: 4
+name: mapped-io
+description: 共享映射同步可见性、并发截短与保留区检查
+profile_files:
+  - ../../profiles/clients/range-io.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/range-io.yaml
+matrix:
+  - profiles: [dual.no-cache.mapped]
+    cases: [io.mmap_msync, io.mmap_truncate]
+run:
+  timeout: 15m
+  seed: 20260811

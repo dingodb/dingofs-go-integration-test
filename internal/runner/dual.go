@@ -6,6 +6,7 @@ import (
 	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/check"
+	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
 	"errors"
@@ -73,6 +74,9 @@ func runDualCase(ctx context.Context, helper string, writerEndpoint, readerEndpo
 		if err != nil {
 			return finish(err), nil, nil
 		}
+	}
+	if testCase.ID == cases.TruncateAppendHandoff || testCase.ID == posix.RandomWritePeerRead || testCase.ID == cases.HeldReopenFirst || testCase.ID == cases.FsyncOpenSample || posix.IsRangeIO(testCase.ID) || posix.IsRandomReopen(testCase.ID) {
+		writerSpec.MetadataCase, readerSpec.MetadataCase = testCase.ID, testCase.ID
 	}
 	if testCase.ID == "metadata.creation_mask" || testCase.ID == "metadata.group_mask" || testCase.ID == "metadata.setgid_directory" {
 		writerSpec.MetadataCase = testCase.ID

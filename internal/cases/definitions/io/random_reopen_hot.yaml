@@ -1,0 +1,28 @@
+version: 2
+id: io.random_reopen_hot
+name: 预热读端在覆盖关闭后立即随机读
+description: 独立会话比较顺序写、随机定位写与 close、fsync 后 close 的四种组合。按最终一致性逐文件验收。
+category: data-consistency
+run_level: regression
+fresh_client_session: true
+steps:
+- id: prepare
+  operation: 建立四份旧版
+  description: A 写入四份不同的 1 MiB 文件，按 4 KiB 分块。基线发布后 B 逐块读遍旧版再关闭。
+  checks:
+  - id: baseline
+    expect: 四份文件均完整同步关闭。基线发布后 B 逐块读遍旧版再关闭。
+- id: publish
+  operation: 逐文件发布并执行首读策略
+  description: A 依次原位覆盖，前两份只关闭，后两份同步再关闭，每对分别顺序和乱序写。B 在窗口内无前置 stat 首开乱序读取，保留每块代次或打开错误，首读仅作诊断。
+  checks:
+  - id: published
+    expect: 四份均写满 256 块，写入顺序与同步方式正确。
+  - id: first
+    expect: B 在窗口内无前置 stat 首开乱序读取，保留每块代次或打开错误，首读仅作诊断。
+- id: check
+  operation: 到期重开逐块核验
+  description: 每份从各自发布完成时刻计时，到期后 B 不做预查，独立打开定位读取。
+  checks:
+  - id: final
+    expect: 四份文件均按乱序各读遍 256 块，长度、字节、inode 及 EOF 符合新版。

@@ -212,7 +212,7 @@ func remoteCacheFillFalseReadWorkflow(c *CaseContext, localStage, fill, writebac
 					*evidence = cachepath.Evidence{Status: cachepath.Inconclusive, Reason: e.Error()}
 					return &InconclusiveError{Reason: e.Error()}
 				}
-				*evidence = cachepath.Evaluate(quietBefore, quietAfter, quietAfter, after)
+				*evidence = cachepath.Evaluate(quietBefore, quietAfter, quietAfter, after, len(data))
 				switch evidence.Status {
 				case cachepath.Inconclusive:
 					return &InconclusiveError{Reason: evidence.Reason}

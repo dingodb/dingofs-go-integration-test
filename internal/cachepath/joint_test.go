@@ -80,3 +80,61 @@ func TestJointCounterResetIsInconclusive(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestCacheReadAttributionLayeredPrefetch(t *testing.T) {
+	before := jointBase()
+	before.Read.Meter = ReadMeter{Valid: true, HasGetCount: true, GetCount: 3}
+	after := before
+	after.Read.Counters = Counters{RemoteBytes: 65536, Hits: 2}
+	after.Read.Meter.VFSBytes = 65536
+	after.Read.Meter.GetCount++
+	setFill := func(s *JointSnapshot, n uint64) {
+		s.Write.CacheBytes, s.Object.GetBytes, s.Read.Meter.ObjectBytes = n, n, n
+	}
+	setFill(&after, 65536)
+	check := func(phase JointPhase, s JointSnapshot, want Status) {
+		t.Helper()
+		if got := EvaluateJointPhase(JointLayeredCTO, phase, before, s); got.Status != want {
+			t.Fatalf("%s want %s got %+v", phase, want, got)
+		}
+	}
+	check(JointLayeredRead, after, Pass)
+	check(JointLayeredPatchRead, after, Fail)
+	check(JointHitRead, after, Fail)
+	patch := after
+	setFill(&patch, 4096)
+	check(JointLayeredPatchRead, patch, Pass)
+	check(JointLayeredRead, patch, Fail)
+	if got := EvaluateJointPhase(JointFillCTO, JointLayeredRead, before, after); got.Status != Fail {
+		t.Fatal(got)
+	}
+	for name, edit := range map[string]func(*JointSnapshot){
+		"foreign VFS read":       func(s *JointSnapshot) { s.Read.Meter.VFSBytes += 65536 },
+		"remote undercount":      func(s *JointSnapshot) { s.Read.Counters.RemoteBytes-- },
+		"local load":             func(s *JointSnapshot) { s.Read.Counters.LocalBytes++ },
+		"miss":                   func(s *JointSnapshot) { s.Read.Counters.Misses++ },
+		"no hits":                func(s *JointSnapshot) { s.Read.Counters.Hits = 0 },
+		"no fill":                func(s *JointSnapshot) { s.Write.CacheBytes = 0 },
+		"short fill":             func(s *JointSnapshot) { s.Write.CacheBytes-- },
+		"extra fill":             func(s *JointSnapshot) { s.Write.CacheBytes++ },
+		"extra GET":              func(s *JointSnapshot) { s.Read.Meter.GetCount++ },
+		"no GET counted":         func(s *JointSnapshot) { s.Read.Meter.GetCount-- },
+		"oversized GET":          func(s *JointSnapshot) { setFill(s, 131072) },
+		"partial GET":            func(s *JointSnapshot) { setFill(s, 32768) },
+		"background PUT":         func(s *JointSnapshot) { s.Object.PutBytes++ },
+		"background stage":       func(s *JointSnapshot) { s.Write.StageBytes++ },
+		"background remote fill": func(s *JointSnapshot) { s.Write.RemoteCacheBytes++ },
+	} {
+		t.Run(name, func(t *testing.T) { s := after; edit(&s); check(JointLayeredRead, s, Fail) })
+	}
+	s := after
+	s.Read.Meter.HasGetCount = false
+	check(JointLayeredRead, s, Inconclusive)
+	s = after
+	s.Read.Meter.GetCount = 1
+	check(JointLayeredRead, s, Inconclusive)
+	s = after
+	s.Read.Counters = Counters{LocalBytes: 65536}
+	check(JointLocalRead, s, Fail)
+	check(JointPatchedRead, s, Fail)
+}

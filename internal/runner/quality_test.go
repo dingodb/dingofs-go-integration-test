@@ -148,3 +148,218 @@ func TestResolvedSuiteSubsets(t *testing.T) {
 		})
 	}
 }
+
+func TestBasicIOProfiles(t *testing.T) {
+	const plain = "single.no-cache.stage-off"
+	profiles := map[string][]string{
+		"io.sequential_write_random_read": {plain, "single.local-read.stage-on", "single.local-writeback.all-suffixes"},
+		"io.random_write_random_read":     {plain, "single.local-read.stage-on", "single.local-writeback.all-suffixes", "single.shared-remote.fill-on-write"},
+		"io.sequential_mixed":             {plain, "single.local-read.stage-on", "single.local-writeback.all-suffixes"},
+		"io.random_mixed":                 {plain, "single.local-read.stage-on", "single.local-writeback.all-suffixes", "single.shared-remote.fill-on-write", "single.layered-cache"},
+	}
+	for _, regular := range []bool{true, false} {
+		o := Options{DryRun: true, StrictCoverage: true, EnvironmentPath: "../../configs/environments/40-dingofs.yaml"}
+		if regular {
+			o.RunFile = "../../configs/runs/regular.yaml"
+		} else {
+			o.ConfigPath, o.SuiteName = "../../configs/suites/data/basic-io.yaml", "basic-io"
+		}
+		p, err := Plan(t.Context(), o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string][]string{}
+		for _, item := range p.Items {
+			if item.Applicability == "PENDING_PROBE" && (!regular || cases.IsBasicIO(item.CaseID)) {
+				got[item.CaseID] = append(got[item.CaseID], item.EnvironmentProfile)
+			}
+		}
+		if len(got) != len(profiles) {
+			t.Fatalf("regular=%t: %v", regular, got)
+		}
+		for id, want := range profiles {
+			if regular {
+				want = []string{plain}
+			}
+			slices.Sort(want)
+			slices.Sort(got[id])
+			if !slices.Equal(got[id], want) {
+				t.Errorf("%s regular=%t: got %v, want %v", id, regular, got[id], want)
+			}
+		}
+	}
+}
+
+func TestClientIOProfiles(t *testing.T) {
+	const dual, triple = "dual.no-cache.stage-off", "triple.no-cache.stage-off"
+	reopen := []string{dual, "dual.local-read.stage-off", "dual.local-writeback.all-suffixes", "dual.shared-remote.fill-on-write", "dual.layered-cache"}
+	mixed := []string{triple, "triple.local-writeback.all-suffixes"}
+	all := map[string][]string{
+		"io.random_reopen_hot": reopen, "io.random_reopen_cold": reopen, "io.random_reopen_quiet": reopen,
+		"io.mixed_files_direct": mixed, "io.mixed_partitions": mixed,
+		"io.rotate_direct": {triple, "triple.local-writeback.all-suffixes", "triple.local-read.stage-off", "triple.shared-remote.fill-on-write"},
+	}
+	daily := map[string][]string{
+		"io.random_reopen_hot": {dual}, "io.random_reopen_cold": {dual}, "io.random_reopen_quiet": {dual}, "io.mixed_files_direct": {triple},
+	}
+	for _, regular := range []bool{false, true} {
+		o := Options{DryRun: true, StrictCoverage: true, EnvironmentPath: "../../configs/environments/40-dingofs.yaml"}
+		expected := all
+		if regular {
+			o.RunFile = "../../configs/runs/regular.yaml"
+			expected = daily
+		} else {
+			o.ConfigPath, o.SuiteName = "../../configs/suites/data/client-io.yaml", "client-io"
+		}
+		p, err := Plan(t.Context(), o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string][]string{}
+		groups := map[string]bool{}
+		for _, item := range p.Items {
+			if item.Applicability != "PENDING_PROBE" || regular && all[item.CaseID] == nil {
+				continue
+			}
+			got[item.CaseID] = append(got[item.CaseID], item.EnvironmentProfile)
+			if strings.HasPrefix(item.CaseID, "io.random_reopen_") {
+				if groups[item.GroupID] || item.GroupID == "" {
+					t.Fatalf("reopen cases share session %s", item.GroupID)
+				}
+				groups[item.GroupID] = true
+			}
+		}
+		if len(got) != len(expected) {
+			t.Fatalf("regular=%t: %v", regular, got)
+		}
+		for id, want := range expected {
+			slices.Sort(want)
+			slices.Sort(got[id])
+			if !slices.Equal(want, got[id]) {
+				t.Errorf("regular=%t %s got %v want %v", regular, id, got[id], want)
+			}
+		}
+	}
+}
+
+func TestRequestSizeProfiles(t *testing.T) {
+	for suite, prefix := range map[string]string{"request-size": "io.request_sizes_", "large-requests": "io.large_requests_"} {
+		p, err := Plan(t.Context(), Options{DryRun: true, StrictCoverage: true, EnvironmentPath: "../../configs/environments/40-dingofs.yaml", ConfigPath: "../../configs/suites/data/request-size.yaml", SuiteName: suite})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[[2]string]bool{}
+		for _, role := range []string{"single", "triple"} {
+			for _, profile := range []string{".no-cache.stage-off", ".local-writeback.all-suffixes", ".shared-remote.fill-on-write"} {
+				want[[2]string{prefix + role, role + profile}] = true
+			}
+		}
+		for _, item := range p.Items {
+			if item.Applicability != "PENDING_PROBE" {
+				continue
+			}
+			pair := [2]string{item.CaseID, item.EnvironmentProfile}
+			if !want[pair] {
+				t.Errorf("unexpected selection %v", pair)
+			}
+			delete(want, pair)
+		}
+		if len(want) != 0 {
+			t.Errorf("missing selections %v", want)
+		}
+	}
+}
+
+func TestFilePatternProfiles(t *testing.T) {
+	const single = "single.no-cache.stage-off"
+	want := map[string][]string{
+		"io.random_write_sequential_read": {single, "single.local-read.stage-on", "single.local-writeback.all-suffixes", "single.shared-remote.fill-on-write", "single.layered-cache"},
+		"io.random_write_peer_read":       {"dual.no-cache.stage-off", "dual.local-read.stage-off", "dual.local-writeback.all-suffixes", "dual.shared-remote.fill-on-write", "dual.layered-cache"},
+		"io.parallel_files_single":        {single, "single.local-read.stage-on", "single.local-writeback.all-suffixes", "single.shared-remote.fill-on-write"},
+		"io.parallel_files_triple":        {"triple.no-cache.stage-off", "triple.local-read.stage-off", "triple.local-writeback.all-suffixes", "triple.shared-remote.fill-on-write"},
+	}
+	for _, daily := range []bool{false, true} {
+		o := Options{DryRun: true, StrictCoverage: true, EnvironmentPath: "../../configs/environments/40-dingofs.yaml"}
+		expected := want
+		if daily {
+			o.RunFile = "../../configs/runs/regular.yaml"
+			expected = map[string][]string{"io.random_write_sequential_read": {single}}
+		} else {
+			o.ConfigPath = "../../configs/suites/data/file-patterns.yaml"
+			o.SuiteName = "file-patterns"
+		}
+		p, err := Plan(t.Context(), o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string][]string{}
+		for _, item := range p.Items {
+			if item.Applicability == "PENDING_PROBE" && (!daily || want[item.CaseID] != nil) {
+				got[item.CaseID] = append(got[item.CaseID], item.EnvironmentProfile)
+			}
+		}
+		if len(got) != len(expected) {
+			t.Fatalf("daily=%t selected %v", daily, got)
+		}
+		for id, profiles := range expected {
+			slices.Sort(profiles)
+			slices.Sort(got[id])
+			if !slices.Equal(profiles, got[id]) {
+				t.Errorf("daily=%t %s got %v want %v", daily, id, got[id], profiles)
+			}
+		}
+	}
+}
+
+func TestBoundaryIOProfiles(t *testing.T) {
+	want := map[string][]string{
+		"data.chunk_remote_first":        {"triple.shared-remote.fill-on-write"},
+		"data.size_boundary_transitions": {"dual.no-cache.stage-off", "dual.local-read.stage-off", "dual.local-writeback.all-suffixes", "dual.shared-remote.fill-on-write", "dual.layered-cache"},
+		"data.truncate_append_handoff":   {"dual.no-cache.stage-off", "dual.local-read.stage-off", "dual.local-writeback.all-suffixes", "dual.shared-remote.fill-on-write", "dual.cto.direct"},
+	}
+	p, err := Plan(t.Context(), Options{DryRun: true, StrictCoverage: true, EnvironmentPath: "../../configs/environments/40-dingofs.yaml", ConfigPath: "../../configs/suites/data/boundary-io.yaml", SuiteName: "boundary-io"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, item := range p.Items {
+		if item.Applicability == "PENDING_PROBE" {
+			got[item.CaseID] = append(got[item.CaseID], item.EnvironmentProfile)
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for id, profiles := range want {
+		slices.Sort(profiles)
+		slices.Sort(got[id])
+		if !slices.Equal(profiles, got[id]) {
+			t.Errorf("%s got %v want %v", id, got[id], profiles)
+		}
+	}
+}
+
+func TestRandomMutationProfiles(t *testing.T) {
+	p, e := Plan(t.Context(), Options{DryRun: true, StrictCoverage: true, EnvironmentPath: "../../configs/environments/40-dingofs.yaml", ConfigPath: "../../configs/suites/data/random-mutation.yaml", SuiteName: "random-mutation"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	const n, w = "dual.no-cache.stage-off", "dual.local-writeback.all-suffixes"
+	want := map[string][]string{cases.SeededTruncateMix: {n, w}, cases.RandomOverwriteRemount: {n, w}, cases.RandomOverwriteDrained: {w}}
+	got := map[string][]string{}
+	for _, v := range p.Items {
+		if v.Applicability == "PENDING_PROBE" {
+			got[v.CaseID] = append(got[v.CaseID], v.EnvironmentProfile)
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("selected %v", got)
+	}
+	for id, profiles := range want {
+		slices.Sort(profiles)
+		slices.Sort(got[id])
+		if !slices.Equal(got[id], profiles) {
+			t.Errorf("%s got %v want %v", id, got[id], profiles)
+		}
+	}
+}

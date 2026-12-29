@@ -11,6 +11,7 @@ import (
 
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/envlock"
+	"dingofs-test/internal/payload"
 	"dingofs-test/internal/report"
 	"dingofs-test/internal/runadapt"
 	"dingofs-test/internal/runner"
@@ -63,6 +64,8 @@ func TestTargetCoverageStrictEvidence(t *testing.T) {
 	tc, _ := cases.Lookup("fs.smoke")
 	r.Groups = []report.GroupResult{{GroupID: "g", SessionID: "s", State: "Closed"}}
 	item := report.CaseResult{ID: tc.ID, GroupID: "g", SessionID: "s", InstanceID: "i", ScenarioID: "smoke", Status: report.Pass, CaseDefinitionVersion: tc.Definition.Version, CaseDefinitionSHA256: tc.DefinitionDigest, CaseContractSHA256: tc.ContractDigest, Required: tc.Spec.Required}
+	item.WorkloadSeed = payload.WorkloadSeed(r.Seed, item.GroupID, item.ID)
+	item.ClientWindowStart, item.ClientWindowEnd = now, x.Finished
 	for i := range tc.Definition.Steps {
 		step := steptrace.Record{Identity: steptrace.Identity{RunID: id, GroupID: "g", CaseID: item.ID, InstanceID: "i", SessionID: "s"}, Info: tc.Definition.StepInfo(i), Status: "PASS", StartedAt: now, At: now}
 		for _, key := range step.Checks {
@@ -172,7 +175,7 @@ func TestModuleDetailUsesIndividualPlans(t *testing.T) {
 		target, module           string
 		sample, available, total int
 	}{
-		{"16-tikv", "io", 2, 5, 22}, {"40-dingofs", "io", 3, 22, 22}, {"40-dingofs", "quota-stat", 0, 0, 8},
+		{"16-tikv", "io", 2, 24, 46}, {"40-dingofs", "io", 3, 46, 46}, {"40-dingofs", "quota-stat", 0, 0, 8},
 	} {
 		var rows []modulePlan
 		s := directQuery(t, "devtest modules check --target "+tc.target+" --module "+tc.module+" --format json", 0)
@@ -198,7 +201,7 @@ func TestTargetCoveragePlans(t *testing.T) {
 		args, unit       string
 		target, selected int
 	}{
-		{"--module io", "case", 22, 2},
+		{"--module io", "case", 46, 2},
 		{"--attached --run smoke", "case", 11, 8},
 		{"--case data.fsync_visibility", "task", 2, 2},
 		{"--case data.overwrite_visibility --profile dual.no-cache.stage-off", "task", 1, 1},

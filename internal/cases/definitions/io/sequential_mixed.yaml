@@ -1,0 +1,21 @@
+version: 2
+id: io.sequential_mixed
+name: 同一描述符顺序写与定位读交替
+description: 单客户端使用运行种子生成 1 MiB 文件，按 4 KiB 请求执行并逐次核验，再重开检查终态。
+category: filesystem-function
+run_level: regression
+steps:
+- id: exercise
+  operation: 逐次核验读写
+  description: 顺序写满并关闭，读写重开后每写一块即定位读本块与存在的下一块，查询当前偏移再继续写。
+  checks:
+  - id: writes
+    expect: 初始写和覆盖写各 256 次，逐次顺序写满 4096 字节。
+  - id: reads
+    expect: 511 次定位读逐次匹配当前块新内容和相邻块旧内容，256 次查询顺序偏移均停在刚写完的块末。
+- id: reopen
+  operation: 重开核对整文件
+  description: 同步并关闭写入句柄后，独立重开并顺序读完整文件。
+  checks:
+  - id: final
+    expect: 文件长度为 1048576 字节，SHA-256 与按成功写入构建的模型一致。

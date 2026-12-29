@@ -1,0 +1,29 @@
+# 按读写语义核验，缓存命中率和吞吐量不参与判定。
+version: 4
+name: basic-io
+description: 单端随机读与混合读写的逐次内容、偏移和终态检查
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
+
+matrix:
+  - profiles:
+      - single.no-cache.stage-off
+      - single.local-read.stage-on
+      - single.local-writeback.all-suffixes
+    cases:
+      - io.sequential_write_random_read
+      - io.random_write_random_read
+      - io.sequential_mixed
+      - io.random_mixed
+  - profiles: [single.shared-remote.fill-on-write]
+    cases: [io.random_write_random_read, io.random_mixed]
+  - profiles: [single.layered-cache]
+    cases: [io.random_mixed]
+
+run:
+  serial_cases: true
+  timeout: 30m
+  seed: 1

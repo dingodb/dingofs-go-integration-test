@@ -88,6 +88,16 @@ func (f ownedFixture) Mkdir(_ context.Context, p string) (executor.OpResult, err
 func (f ownedFixture) Rename(_ context.Context, p, q string) (executor.OpResult, error) {
 	return executor.OpResult{}, f.root.Rename(p, q)
 }
+func (f ownedFixture) ProbeBasicIO(_ context.Context, id string, seed uint64) (posix.BasicIOEvidence, executor.OpResult, error) {
+	v, err := f.root.ProbeBasicIO(id, seed)
+	return v, executor.OpResult{}, err
+}
+
+func (f ownedFixture) DigestFile(_ context.Context, name string) (string, int64, executor.OpResult, error) {
+	digest, n, err := f.root.DigestFile(name)
+	return digest, n, executor.OpResult{Bytes: n}, err
+}
+
 func (f ownedFixture) ProbeOffsets(context.Context) (posix.OffsetProbe, executor.OpResult, error) {
 	evidence, e := f.root.ProbeOffsets()
 	return evidence, executor.OpResult{}, e

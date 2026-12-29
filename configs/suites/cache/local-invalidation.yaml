@@ -1,0 +1,22 @@
+# 同一挂载的热缓存失效。独占客户端计数器，不清理缓存。
+version: 4
+name: cache-local-invalidation
+description: 本地磁盘缓存命中后由同一客户端修改并立即直读，另验后缀暂存与透写
+profile_files:
+  - ../../profiles/clients/local.yaml
+environment_profiles_file: ../../profiles/topologies/single-client.yaml
+matrix:
+  - profiles: [single.local-read.stage-on]
+    cases:
+      - cache.local_hot_overwrite
+      - cache.local_hot_append
+      - cache.local_hot_truncate
+      - cache.local_hot_unlink_recreate
+      - cache.local_hot_rename_recreate
+  - profiles: [single.local-writeback.all-suffixes]
+    cases: [cache.writeback_hot_mutation]
+  - profiles: [single.local-writeback.selected-suffixes]
+    cases: [cache.writeback_suffix]
+run:
+  timeout: 30m
+  seed: 1

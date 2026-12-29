@@ -3,8 +3,10 @@ package runner
 import (
 	"context"
 	"crypto/sha256"
+	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/check"
+	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/environment"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
@@ -19,6 +21,7 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 	ctx, journal, journalErr := newStepJournal(ctx, journalSpec, testCase, ledger)
 	dispatched := false
 	var observations []report.VisibilityObservation
+	var pathEvidence cachepath.Evidence
 	var boundaries []report.CacheBoundary
 	var trace stageTrace
 	defer trace.close()
@@ -29,6 +32,9 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 		r.InstanceID = instanceID
 		r.SessionID = g.SessionID
 		r.Observations = observations
+		if pathEvidence.Status != "" {
+			r.CachePath = &pathEvidence
+		}
 		r.CacheBoundaries = boundaries
 		r.StageFiles = trace.evidence
 		r = applyCaseError(r, err)
@@ -71,7 +77,7 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 	for _, role := range roles {
 		resource := resources[role]
 		spec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, ActorID: role, Mount: resource.Path, OutputDir: output, TestSubdir: g.TestSubdir, RequestTimeout: timeout, ExpectedMountID: resource.MountID, ExpectedIdentity: &resource.Identity, JoinExisting: role != "client1", CrossHost: crossHost, CrossHostDirectoryMode: g.CrossHostDirectoryMode, CrossHostFileMode: g.CrossHostFileMode}
-		if testCase.ID == "data.pwrite_history" || testCase.ID == "meta.rename_unlink_race" || testCase.ID == "meta.publish_peer_changes" {
+		if testCase.ID == posix.CloseHistory || posix.IsTripleIO(testCase.ID) || testCase.ID == "data.pwrite_history" || testCase.ID == "meta.rename_unlink_race" || testCase.ID == "meta.publish_peer_changes" {
 			spec.MetadataCase = testCase.ID
 		}
 		switch testCase.ID {
@@ -189,8 +195,14 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 			started[role], caseClients[role] = client, client
 			return client, nil
 		}
+		freshRead := func(ctx context.Context, role string, phase int) (executor.HistoryRead, error) {
+			v, trace, readErr, closeErr := started[role].ReadHistoryOnEndpoint(ctx, helper, remoteEndpoint(g, clients[role]), g.Lifecycle.WithDefaults().CleanupTimeout)
+			events[fmt.Sprintf("%s-read-%02d", role, phase)] = trace
+			cleanupErr = errors.Join(cleanupErr, closeErr)
+			return v, errors.Join(readErr, closeErr)
+		}
 		dispatched = true
-		runErr = testCase.Run(ctx, attachControlContext(ctx, &cases.CaseContext{Clients: caseClients, Client: caseClients["client1"], Reader: caseClients["client2"], StopClient: stopClient, StageFileCheckpoint: stageCheckpoint, PrepareOwnerTransfer: prepareOwnerTransfer, TransferOwner: transferOwner, RestartClient: restartClient, Checks: ledger, Seed: seed, CacheBoundaries: boundaries, ConsistencyWindow: testCase.PublicationWindow(), ConsistencyContract: testCase.Execution.Contract(), Observations: &observations}))
+		runErr = testCase.Run(ctx, attachControlContext(ctx, &cases.CaseContext{CacheEvidence: &pathEvidence, FreshHistoryRead: freshRead, Clients: caseClients, Client: caseClients["client1"], Reader: caseClients["client2"], StopClient: stopClient, StageFileCheckpoint: stageCheckpoint, PrepareOwnerTransfer: prepareOwnerTransfer, TransferOwner: transferOwner, RestartClient: restartClient, Checks: ledger, Seed: seed, CacheBoundaries: boundaries, ConsistencyWindow: testCase.PublicationWindow(), ConsistencyContract: testCase.Execution.Contract(), Observations: &observations}))
 	}
 	if runErr != nil && started[ownerRole] != nil {
 		started[ownerRole].Retain()

@@ -11,6 +11,9 @@ import (
 // A successful read alone cannot establish that the intended fault or replay
 // occurred. Cross-check the recorded boundary against the original writer.
 func recovery(c report.CaseResult) error {
+	if c.ID == cases.RandomOverwriteRemount || c.ID == cases.RandomOverwriteDrained {
+		return randomRemountEvidence(c)
+	}
 	m := c.Remount
 	if cases.CrashBoundary(c.ID) != "" {
 		if m == nil || m.Crash == nil {
@@ -74,4 +77,64 @@ func recovery(c report.CaseResult) error {
 		return errors.New("no confirmed block handoff and replay by replacement writer")
 	}
 	return nil
+}
+
+// A new mount number by itself says nothing about cache reuse. A mount ID
+// can also be recycled after a successful unmount, so check process lifetimes,
+// paths and both cache directories independently.
+func randomRemountEvidence(c report.CaseResult) error {
+	m := c.Remount
+	if m == nil || m.Crash != nil {
+		return errors.New("missing normal remount evidence")
+	}
+	type client struct {
+		report.ClientLifecycleIdentity
+		cache string
+	}
+	seen := map[string]bool{}
+	for _, pair := range [][2]client{
+		{{m.BeforeWriter, m.CacheBefore}, {m.AfterWriter, m.CacheAfter}},
+		{{m.BeforeReader, m.ReaderCacheBefore}, {m.AfterReader, m.ReaderCacheAfter}},
+	} {
+		a, b := pair[0], pair[1]
+		if a.HostID != b.HostID || a.Source != b.Source || a.PID == b.PID && a.StartToken == b.StartToken {
+			return errors.New("remount did not replace both clients on the original filesystem")
+		}
+		for _, v := range pair {
+			if v.HostID == "" || v.PID <= 0 || v.StartToken == "" || v.MountID == 0 || v.Source == "" {
+				return errors.New("missing remount identity")
+			}
+			for _, path := range []string{v.MountPath, v.cache} {
+				key := v.HostID + "\x00" + path
+				if path == "" || seen[key] {
+					return errors.New("missing or reused mount/cache path")
+				}
+				seen[key] = true
+			}
+		}
+	}
+	if c.ID == cases.RandomOverwriteRemount {
+		if m.CacheMode != "fresh-on-close" || m.StageBefore != nil || m.StageAfter != nil || len(c.StageFiles) > 0 {
+			return errors.New("unexpected stage wait in close-only remount")
+		}
+		return nil
+	}
+	if m.CacheMode != "fresh-after-stage-drain" || m.StageBefore == nil || *m.StageBefore != 0 || m.StageAfter == nil || *m.StageAfter != 0 || len(c.StageFiles) != 2 {
+		return errors.New("missing empty stage before or after remount")
+	}
+	for i, s := range c.StageFiles {
+		if s.Phase != []string{"writer-before-publish", "writer-drained"}[i] || s.At.IsZero() || s.Error != "" || s.HostID != m.BeforeWriter.HostID || s.PID != m.BeforeWriter.PID || s.StartToken != m.BeforeWriter.StartToken || s.CacheDir != m.CacheBefore || len(s.Pending) != 0 {
+			return errors.New("invalid writer drain evidence")
+		}
+	}
+	before, after := c.StageFiles[0], c.StageFiles[1]
+	if !after.At.After(before.At) {
+		return errors.New("out-of-order stage snapshots")
+	}
+	for _, k := range after.Uploaded {
+		if k != "" && !slices.Contains(before.Uploaded, k) {
+			return nil
+		}
+	}
+	return errors.New("no new writer upload before remount")
 }

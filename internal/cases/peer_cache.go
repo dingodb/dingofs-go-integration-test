@@ -21,10 +21,14 @@ type peerCacheStep struct {
 
 // A quiet sample immediately after a remote hit can precede asynchronous
 // disk fill. Poll counters only and issue exactly one measured warm read.
+// The fill counter is a readiness hint, not the verdict. If it stays flat,
+// the warm read must still prove a local hit or fail its path assertion.
 func waitPeerDiskFill(ctx context.Context, c *CaseContext, first cachepath.JointSnapshot, size uint64) error {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
+	deadline := time.Now().Add(15 * time.Second)
 	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		current, e := jointSnapshot(ctx, c)
 		if e != nil {
 			return e
@@ -32,13 +36,11 @@ func waitPeerDiskFill(ctx context.Context, c *CaseContext, first cachepath.Joint
 		if current.Read.Epoch != first.Read.Epoch || current.Write.Version != first.Write.Version || current.Write.CacheBytes < first.Write.CacheBytes {
 			return &InconclusiveError{Reason: "client changed or cache counter reset before local reread"}
 		}
-		if current.Write.CacheBytes-first.Write.CacheBytes >= size {
+		remaining := time.Until(deadline)
+		if current.Write.CacheBytes-first.Write.CacheBytes >= size || remaining <= 0 {
 			return nil
 		}
-		if e = jointPause(ctx, 100*time.Millisecond); e != nil {
-			if ctx.Err() != nil && e == context.DeadlineExceeded {
-				return fmt.Errorf("local fill incomplete: %d of %d bytes", current.Write.CacheBytes-first.Write.CacheBytes, size)
-			}
+		if e = jointPause(ctx, min(remaining, 100*time.Millisecond)); e != nil {
 			return e
 		}
 	}
@@ -88,14 +90,14 @@ func registerPeerCache(id, profile string, sequence []peerCacheStep) {
 				}
 				view := &CaseContext{Cache: observer, CacheQuietPeriod: c.CacheQuietPeriod, JointPhases: c.JointPhases, Checks: c.Checks}
 				// A previous remote read may still be filling the local disk.
-				if mode == cachepath.JointLayeredCTO && s.phase == cachepath.JointHitRead && i > 0 && sequence[i-1].phase == cachepath.JointHitRead {
+				if s.phase.IsLayeredRemote() && i > 0 && sequence[i-1].phase.IsLayeredRemote() {
 					if _, err := waitRefreshQuiet(ctx, view); err != nil {
 						return err
 					}
 				}
 				if id == "cache.layered_peer_handoff" && (s.phase == cachepath.JointLocalRead || s.phase == cachepath.JointPatchedRead) {
 					phases := *c.JointPhases
-					if len(phases) == 0 || phases[len(phases)-1].Phase != cachepath.JointHitRead {
+					if len(phases) == 0 || !phases[len(phases)-1].Phase.IsLayeredRemote() {
 						return fmt.Errorf("missing preceding remote read for %s", s.key)
 					}
 					size := uint64(len(data))
@@ -106,7 +108,7 @@ func registerPeerCache(id, profile string, sequence []peerCacheStep) {
 						return e
 					}
 				}
-				e = p.measure(ctx, view, s.key+"/path", mode, s.phase, data, func() error { return checkDirectPayload(ctx, view, name, data, s.key+"/content") })
+				e = p.measure(ctx, view, s.key+"/path", name, mode, s.phase, data, func() error { return checkDirectPayload(ctx, view, name, data, s.key+"/content") })
 				if e != nil {
 					return e
 				}
@@ -165,25 +167,25 @@ func init() {
 	registerLazyPeer("cache.remote_node_reuse", true)
 	registerLazyPeer("cache.remote_group_isolation", true)
 	registerPeerCache("cache.layered_peer_handoff", "layered-fill-cto", []peerCacheStep{
-		{key: "a-initial"}, {key: "b-before", peer: true, phase: hit}, {key: "b-before-warm", peer: true, phase: cachepath.JointLocalRead},
-		{key: "b-patch", peer: true}, {key: "a-after", phase: hit}, {key: "a-after-warm", phase: cachepath.JointPatchedRead},
-		{key: "a-rewrite"}, {key: "b-final", peer: true, phase: hit}, {key: "b-final-warm", peer: true, phase: cachepath.JointLocalRead},
+		{key: "a-initial"}, {key: "b-before", peer: true, phase: cachepath.JointLayeredRead}, {key: "b-before-warm", peer: true, phase: cachepath.JointLocalRead},
+		{key: "b-patch", peer: true}, {key: "a-after", phase: cachepath.JointLayeredPatchRead}, {key: "a-after-warm", phase: cachepath.JointPatchedRead},
+		{key: "a-rewrite"}, {key: "b-final", peer: true, phase: cachepath.JointLayeredRead}, {key: "b-final-warm", peer: true, phase: cachepath.JointLocalRead},
 	})
 	registerPeerCache("cache.remote_peer_handoff", "remote-fill-cto", []peerCacheStep{
 		{key: "a-initial"}, {key: "b-before", peer: true, phase: hit}, {key: "b-patch", peer: true}, {key: "a-after", phase: hit}, {key: "a-rewrite"}, {key: "b-final", peer: true, phase: hit},
 	})
 	for _, p := range []struct {
 		id, profile string
-		warm        cachepath.JointPhase
+		cold, warm  cachepath.JointPhase
 	}{
-		{"cache.remote_path_isolation", "remote-fill-cto", hit},
-		{"cache.layered_path_isolation", "layered-fill-cto", cachepath.JointLocalRead},
+		{"cache.remote_path_isolation", "remote-fill-cto", hit, hit},
+		{"cache.layered_path_isolation", "layered-fill-cto", cachepath.JointLayeredRead, cachepath.JointLocalRead},
 	} {
 		registerPeerCache(p.id, p.profile, []peerCacheStep{
 			{key: "left-create", dir: "left"}, {key: "right-create", dir: "right"},
-			{"left-first", "left", true, hit}, {"right-first", "right", true, hit},
+			{"left-first", "left", true, p.cold}, {"right-first", "right", true, p.cold},
 			{key: "left-rewrite", dir: "left"},
-			{"right-unchanged", "right", true, p.warm}, {"left-updated", "left", true, hit}, {"left-repeat", "left", true, p.warm},
+			{"right-unchanged", "right", true, p.warm}, {"left-updated", "left", true, p.cold}, {"left-repeat", "left", true, p.warm},
 		})
 	}
 }
@@ -233,7 +235,7 @@ func registerLazyPeer(id string, node bool) {
 			return e
 		}
 		p := invalidationPlan{}
-		e = p.measure(ctx, writer, "write-path", mode, cachepath.JointWrite, data, func() error {
+		e = p.measure(ctx, writer, "write-path", name, mode, cachepath.JointWrite, data, func() error {
 			op, e := c.Client.WriteFile(ctx, name, data)
 			if e = operation("write "+name, op, e); e != nil {
 				return e
@@ -253,7 +255,7 @@ func registerLazyPeer(id string, node bool) {
 				readMode = mode
 				observer = writer
 			}
-			return p.measure(ctx, observer, phase+"-path", readMode, cachepath.JointHitRead, data, func() error {
+			return p.measure(ctx, observer, phase+"-path", name, readMode, cachepath.JointHitRead, data, func() error {
 				return checkDirectPayload(ctx, observer, name, data, phase+"-content")
 			})
 		}

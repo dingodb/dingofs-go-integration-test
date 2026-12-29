@@ -1,0 +1,42 @@
+version: 2
+id: io.direct_buffered
+name: 直接与缓冲读写双向交接
+description: 两端关闭数据缓存和元数据 TTL，仅 A 启用 FUSE 直接 I/O。每轮独立文件，两次同步关闭后由对端立即重开。
+category: data-consistency
+run_level: regression
+steps:
+- id: size4
+  operation: 4 KiB 双向交接
+  description: A 对齐直接写 4 KiB，B 普通读后原位覆盖同样长度的第二代，A 对齐直接读。
+  checks:
+  - id: direct/4
+    expect: A 以 O_DIRECT 写满并同步，B 无该标志，首读长度、第一代摘要、inode 和 EOF 正确。
+  - id: buffered/4
+    expect: B 普通写满并同步，A 以 O_DIRECT 对齐读回第二代，长度、摘要、inode 和 EOF 正确。
+- id: size8
+  after: size4
+  operation: 8 KiB 双向交接
+  description: A 对齐直接写 8 KiB，B 普通读后原位覆盖同样长度的第二代，A 对齐直接读。
+  checks:
+  - id: direct/8
+    expect: A 以 O_DIRECT 写满并同步，B 无该标志，首读长度、第一代摘要、inode 和 EOF 正确。
+  - id: buffered/8
+    expect: B 普通写满并同步，A 以 O_DIRECT 对齐读回第二代，长度、摘要、inode 和 EOF 正确。
+- id: size16
+  after: size8
+  operation: 16 KiB 双向交接
+  description: A 对齐直接写 16 KiB，B 普通读后原位覆盖同样长度的第二代，A 对齐直接读。
+  checks:
+  - id: direct/16
+    expect: A 以 O_DIRECT 写满并同步，B 无该标志，首读长度、第一代摘要、inode 和 EOF 正确。
+  - id: buffered/16
+    expect: B 普通写满并同步，A 以 O_DIRECT 对齐读回第二代，长度、摘要、inode 和 EOF 正确。
+- id: size32
+  after: size16
+  operation: 32 KiB 双向交接
+  description: A 对齐直接写 32 KiB，B 普通读后原位覆盖同样长度的第二代，A 对齐直接读。
+  checks:
+  - id: direct/32
+    expect: A 以 O_DIRECT 写满并同步，B 无该标志，首读长度、第一代摘要、inode 和 EOF 正确。
+  - id: buffered/32
+    expect: B 普通写满并同步，A 以 O_DIRECT 对齐读回第二代，长度、摘要、inode 和 EOF 正确。

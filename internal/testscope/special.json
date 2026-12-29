@@ -3,7 +3,7 @@
     "id": "fault",
     "name": "故障恢复测试",
     "status": "available",
-    "scope": "使用 fault list、fault plan 和 fault run 在 env_79_dingofs 独立执行，真实注入需单独授权"
+    "scope": "使用 fault matrix 核对环境适用范围，默认 DingoStore，TiKV 仅供离线规划。真实注入需使用已接入的独立环境并单独授权"
   },
   {
     "id": "performance",

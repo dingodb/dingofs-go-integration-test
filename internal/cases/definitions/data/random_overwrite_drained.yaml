@@ -1,0 +1,45 @@
+version: 2
+id: data.random_overwrite_drained
+name: 随机覆盖写回排空后重挂
+description: A 重复定位覆盖两个边界文件，确认写端 stage 连续清零且有新增上传记录，再受控重挂，检查新写端 stage 为空。B 在新挂载先抽读再读完整文件。
+category: data-consistency
+run_level: regression
+fresh_client_session: true
+features: [overwrite, writeback, writeback-recovery]
+design: {lifecycle: managed, writer_cache: fresh}
+steps:
+- id: prepare
+  operation: 建立重挂前的文件模型
+  description: 按种子构造 4 MiB 加 1 字节和 64 MiB 加 1 字节底稿，独立计算各次覆盖后的预期数据及摘要，提前准备清理标记。
+  checks:
+  - id: models
+    expect: 两个模型大小和摘要各异，重挂清单取自预期数据。
+- id: write
+  after: prepare
+  operation: 两档文件反复定位覆盖
+  description: 每份底稿写满后执行十二次 4 KiB 定位写，包括同一随机块三次写入、末尾两次覆盖。每次同步并关闭。
+  checks:
+  - id: write/block
+    expect: 4 MiB 边界文件的底稿和所有补丁完整写入、同步并关闭。
+  - id: write/chunk
+    expect: 64 MiB 边界文件的底稿和所有补丁完整写入、同步并关闭。
+- id: remount
+  after: write
+  operation: 更换两端挂载和缓存目录
+  description: 确认写端 stage 连续清零且有新增上传记录，再受控重挂，检查新写端 stage 为空。原写端在新读端验证完成前不读文件内容。
+  checks:
+  - id: restarted
+    expect: 同一文件系统的两端进程已换代，分别使用新挂载路径和新缓存目录。
+- id: verify
+  after: remount
+  operation: 新读端乱序抽查后全量校验
+  description: B 对每份文件按种子乱序抽查十二处，包含重复覆盖块、末尾保护字节及跨界尾字节，再逐份顺读到 EOF。
+  checks:
+  - id: sample/block
+    expect: 4 MiB 边界文件各次抽读的返回长度和内容符合独立模型。
+  - id: sample/chunk
+    expect: 64 MiB 边界文件各次抽读均为最后一代内容。
+  - id: digest/block
+    expect: 4 MiB 加 1 字节文件的整文件 SHA-256、实际长度、属性及 EOF 正确。
+  - id: digest/chunk
+    expect: 64 MiB 加 1 字节文件的整文件 SHA-256、实际长度、属性及 EOF 正确。

@@ -96,6 +96,9 @@ func TestCacheVariantsUseParameterizedPayloads(t *testing.T) {
 				t.Fatal(err)
 			}
 			changed := strings.NewReplacer("filename: payload", "filename: custom.bin", "version_size: 64KiB", "version_size: 8KiB").Replace(string(raw))
+			if IsLocalHotCase(original.ID) {
+				changed = strings.NewReplacer("8MiB", "32KiB", "6MiB", "24KiB", "4MiB", "16KiB", "3MiB", "12KiB").Replace(changed)
+			}
 			catalog, err := LoadCatalog(fstest.MapFS{original.Definition.SourcePath: &fstest.MapFile{Data: []byte(changed)}}, map[string]Registration{original.ID: registrations[original.ID]})
 			if err != nil {
 				t.Fatal(err)
@@ -105,7 +108,7 @@ func TestCacheVariantsUseParameterizedPayloads(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ctx := successfulCaseContext(t, c.ID, ledger)
+			ctx := sizedCaseContext(t, c.ID, ledger, 8192)
 			err = c.Run(context.Background(), ctx)
 			result := ledger.Finish()
 			if err != nil || result.Status != report.Pass {
@@ -113,6 +116,17 @@ func TestCacheVariantsUseParameterizedPayloads(t *testing.T) {
 			}
 			expected := int64(16384)
 			switch original.ID {
+			case "cache.writeback_hot_mutation":
+				expected = 10 * 8192
+			case "cache.writeback_suffix":
+				expected = 6 * 8192
+			case "cache.local_hot_overwrite", "cache.local_hot_append", "cache.local_hot_truncate", "cache.local_hot_rename_recreate", "cache.local_hot_unlink_recreate":
+				old, _ := parseParameterSize(c.Definition.Parameters["version_size"])
+				next, _ := parseParameterSize(c.Definition.Parameters["updated_size"])
+				expected = int64(2 * (old + next))
+				if original.ID == "cache.local_hot_rename_recreate" {
+					expected += int64(2 * old)
+				}
 			case "cache.no_cache_read":
 				expected = 8192
 			case "cache.member_outage_overwrite_visibility", "cache.member_outage_read", "data.remote_cache_overwrite_visibility", "cache.local_stage_remote_fill_true_writeback_read":

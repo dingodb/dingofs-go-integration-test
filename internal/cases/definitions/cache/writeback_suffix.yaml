@@ -1,0 +1,60 @@
+version: 2
+id: cache.writeback_suffix
+features: [local-cache, writeback]
+name: 指定后缀暂存与透写对照
+description: 同一挂载分别检查 .dat 透写和 .txt、.yaml 暂存。分段核验写入、首读、复读的计数与内容。
+category: cache
+run_level: nightly
+parameters: {filename: payload, version_size: 64KiB}
+steps:
+  - id: dat
+    actor: client1
+    operation: 核验dat
+    description: 透写未命中后缀。先验证透写完整载荷且不暂存，首读对象存储回源，复读本地命中。
+    checks:
+      - id: dat/written
+        expect: 写入返回完整的 64 KiB。
+      - id: dat/placement
+        expect: 透写完整载荷且不暂存，无远端填充或暂存。
+      - id: dat/first/content
+        expect: 首次直接读长度和字节与载荷一致。
+      - id: dat/first/path
+        expect: VFS 读和本地填充各一份载荷，回源为一份或含预取的两份载荷，无远端缓存读取。
+      - id: dat/repeat/content
+        expect: 再次直接读长度和字节与载荷一致。
+      - id: dat/repeat/path
+        expect: 逐字节计量本地加载，无回源和远端读取。
+  - id: txt
+    actor: client1
+    operation: 核验txt
+    description: 暂存第一种后缀。先验证本地暂存完整载荷，首读本地加载，复读本地命中。
+    checks:
+      - id: txt/written
+        expect: 写入返回完整的 64 KiB。
+      - id: txt/placement
+        expect: 本地暂存完整载荷，无远端填充或暂存。
+      - id: txt/first/content
+        expect: 首次直接读长度和字节与载荷一致。
+      - id: txt/first/path
+        expect: 本地加载覆盖全部载荷，无远端读取。
+      - id: txt/repeat/content
+        expect: 再次直接读长度和字节与载荷一致。
+      - id: txt/repeat/path
+        expect: 逐字节计量本地加载，无回源和远端读取。
+  - id: yaml
+    actor: client1
+    operation: 核验yaml
+    description: 暂存第二种后缀。先验证本地暂存完整载荷，首读本地加载，复读本地命中。
+    checks:
+      - id: yaml/written
+        expect: 写入返回完整的 64 KiB。
+      - id: yaml/placement
+        expect: 本地暂存完整载荷，无远端填充或暂存。
+      - id: yaml/first/content
+        expect: 首次直接读长度和字节与载荷一致。
+      - id: yaml/first/path
+        expect: 本地加载覆盖全部载荷，无远端读取。
+      - id: yaml/repeat/content
+        expect: 再次直接读长度和字节与载荷一致。
+      - id: yaml/repeat/path
+        expect: 逐字节计量本地加载，无回源和远端读取。

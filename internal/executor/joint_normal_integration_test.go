@@ -4,12 +4,14 @@ import (
 	"context"
 	"dingofs-test/internal/cachegroup"
 	"dingofs-test/internal/environment"
+	"dingofs-test/internal/evidence"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
 	"dingofs-test/internal/runner"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,6 +19,7 @@ import (
 )
 
 const normalStats = `dingo_version: fixture
+dingofs_vfs_read_bps_total_count: 0
 dingofs_remote_cache_cluster_range_total_bytes: 0
 dingofs_remote_cache_hit_count: 0
 dingofs_remote_cache_miss_count: 0
@@ -164,6 +167,19 @@ run: {output: %s/output, jobs: 1, timeout: 20s}
 			}
 			if _, err := os.Stat(instance); !os.IsNotExist(err) {
 				t.Fatalf("reclaimed directory not cleaned: %v", err)
+			}
+			for _, change := range []func(*report.CaseResult){
+				func(v *report.CaseResult) { v.JointPhases[2].After.Read.Meter.VFSBytes += 65536 },
+				func(v *report.CaseResult) { v.JointPhases[2].Path = "neighbour" },
+				func(v *report.CaseResult) { v.JointPhases[2].Before = v.JointPhases[1].Before },
+				func(v *report.CaseResult) { v.JointPhases = v.JointPhases[:2] },
+			} {
+				v := c
+				v.JointPhases = slices.Clone(c.JointPhases)
+				change(&v)
+				if err := evidence.Verdict(r, v); err == nil {
+					t.Fatal("accepted foreign or missing remount evidence")
+				}
 			}
 			if len(base.actions) != 1 || base.actions[0] != "close" {
 				t.Fatalf("cache cleanup: %v", base.actions)

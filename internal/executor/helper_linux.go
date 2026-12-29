@@ -129,6 +129,9 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 			case "append":
 				api = "Root.AppendFile"
 				file, e = root.AppendFileWithFlags(f.Path, &flags)
+			case "read_first":
+				api = "Root.OpenFirst"
+				file, e = root.OpenFirst(f.Path)
 			case "read_direct":
 				api = "Root.OpenFileDirect"
 				file, e = root.OpenFileDirectWithFlags(f.Path, &flags)
@@ -172,6 +175,7 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				identity = current
 				r.Identity = identity
 				r.ProcessIdentity = currentProcessIdentity()
+				r.HelperPID = os.Getpid()
 				if !spec.ProbeOnly {
 					dirMode, fileMode := spec.CrossHostDirectoryMode, spec.CrossHostFileMode
 					if dirMode == 0 && fileMode == 0 {
@@ -376,6 +380,48 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				default:
 					return fmt.Errorf("invalid masked creation case")
 				}
+			case "client_io":
+				if root == nil || held != nil || file != nil || spec.OperationViewRoot || spec.Reclaim || spec.AllowSharedMutation || spec.JoinExisting != (spec.ActorID != "client1") || f.ClientIO == nil || f.Pattern != spec.MetadataCase {
+					return fmt.Errorf("invalid client I/O state")
+				}
+				var v posix.ClientIOEvidence
+				v, e = root.RunClientIO(spec.MetadataCase, spec.ActorID, *f.ClientIO)
+				r.ClientIOResult = &v
+				r.Result.Bytes = v.Bytes
+				call := record("Root.RunClientIO", -1, e)
+				call.Flags = &v.Flags
+				call.Value = fmt.Sprintf("case=%s stage=%s round=%d seed=%d inode=%d synced=%t writes=%v reads=%v versions=%s eof=%t digest=%s mismatch=%s",
+					f.Pattern, f.ClientIO.Stage, f.ClientIO.Round, f.ClientIO.Seed, v.Inode, v.Synced, v.Writes, v.Reads, v.Versions, v.EOF, v.Digest, v.Mismatch)
+				if posix.IsRangeIO(f.Pattern) {
+					call.Value += fmt.Sprintf(" size=%d aligned4096=%t failed_call=%q", v.FileSize, v.Aligned4096, v.FailedCall)
+					if v.Mapping != nil {
+						call.Value += fmt.Sprintf(" mapping=%+v", *v.Mapping)
+					}
+					if v.Range != nil {
+						call.Value += fmt.Sprintf(" fallocate(mode=%#x offset=%d length=%d)", v.Range.Mode, v.Range.Offset, v.Range.Length)
+					}
+				}
+				if len(v.Workers) > 0 {
+					call.Flags = nil
+					call.Value = fmt.Sprintf("case=%s stage=%s round=%d seed=%d", f.Pattern, f.ClientIO.Stage, f.ClientIO.Round, f.ClientIO.Seed)
+					for i, w := range v.Workers {
+						call.Value += fmt.Sprintf(" worker=%d file=%s inode=%d flags=%d interval=[%s,%s] bytes=%d sync=%v eof=%v sha256=%s md5=%s mismatch=%q writes=%v reads=%v", i+1, posix.PatternFileName(f.ClientIO.Round, i), w.Inode, w.Flags, w.Started, w.Completed, w.Bytes, w.Synced, w.EOF, w.Digest, w.MD5, w.Mismatch, w.Writes, w.Reads)
+					}
+				}
+				if v.MD5 != "" {
+					call.Value += " md5=" + v.MD5
+				}
+				if len(v.Transfers) > 0 {
+					call.Value += fmt.Sprintf(" transfers(offset,requested,returned)=%v", v.Transfers)
+				}
+			case "probe_basic_io":
+				if root == nil || held != nil || file != nil || spec.JoinExisting || spec.OperationViewRoot || spec.Reclaim || spec.ActorID != "client1" || f.Pattern != spec.MetadataCase || f.Path != posix.BasicIOFile {
+					return fmt.Errorf("invalid basic I/O probe state")
+				}
+				var probe posix.BasicIOEvidence
+				probe, e = root.ProbeBasicIO(f.Pattern, f.Seed)
+				r.BasicIO = &probe
+				record("Root.ProbeBasicIO", -1, e).Value = fmt.Sprintf("case=%s seed=%d writes=%v reads=%v positions=%d", f.Pattern, f.Seed, probe.Writes, probe.Reads, probe.Positions)
 			case "probe_offsets":
 				if root == nil || held != nil || file != nil || spec.JoinExisting || spec.OperationViewRoot || spec.Reclaim || spec.MetadataCase != "fs.open_offsets_eof" || spec.ActorID != "client1" {
 					return fmt.Errorf("invalid offset probe state")
@@ -417,7 +463,11 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				e = held.Close()
 				record("HeldFile.Close", fd, e)
 				held = nil
-			case "read", "read_direct":
+			case "read", "read_direct", "read_first":
+				if f.Op == "read_first" && (f.Path != "payload" || !spec.JoinExisting || held != nil ||
+					(spec.MetadataCase != "data.held_reopen_first" && spec.MetadataCase != "data.fsync_open_sample" && spec.MetadataCase != posix.CloseHistory)) {
+					return fmt.Errorf("invalid first-open reader")
+				}
 				if root == nil || !posix.SafeRelativePath(f.Path) {
 					return fmt.Errorf("invalid read")
 				}
@@ -458,6 +508,14 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				if file != nil && (e != nil || r.Final) {
 					fd := int(file.Fd())
+					if f.Op == "read_first" && e == nil {
+						var info os.FileInfo
+						info, e = file.Stat()
+						if e == nil && !info.Mode().IsRegular() {
+							e = errors.New("first-open target not regular")
+						}
+						record("File.Stat", fd, e)
+					}
 					closeErr := file.Close()
 					record("File.Close", fd, closeErr)
 					file = nil
@@ -694,6 +752,12 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 					r.Pages, e = root.ReadDirPagesAt(f.Path, int(f.Size))
 					record("Root.ReadDirPagesAt", -1, e)
 				}
+			case "rewrite_shared_sync":
+				if root == nil || file != nil || held != nil || spec.MetadataCase != "data.truncate_append_handoff" || spec.ActorID != "client2" || !spec.JoinExisting || spec.OperationViewRoot || spec.Reclaim || spec.AllowSharedMutation || f.Path != "payload" {
+					return fmt.Errorf("invalid peer rewrite state")
+				}
+				r.Result.Bytes, e = root.RewriteSharedSync(f.Metadata.Inode, f.Data)
+				record("Root.RewriteSharedSync", -1, e).Returned = &r.Result.Bytes
 			case "publish_mutation":
 				if root == nil || file != nil || f.Mutation == nil {
 					return fmt.Errorf("invalid publication mutation state")
@@ -713,6 +777,16 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				r.Result.Bytes, e = root.PwriteBlockOnce(f.Path, f.Offset, f.Data)
 				record("Root.PwriteBlockOnce", -1, e).Returned = &r.Result.Bytes
+			case "history_commit":
+				if root == nil || file != nil || held != nil || spec.MetadataCase != posix.CloseHistory || f.History == nil || f.Path != "payload" || spec.Reclaim || spec.OperationViewRoot || spec.AllowSharedMutation || spec.JoinExisting != (spec.ActorID == "client2") {
+					return errors.New("invalid history writer")
+				}
+				var v posix.HistoryCommit
+				v, e = root.CommitHistory(spec.ActorID, *f.History, f.Data)
+				r.Commit = &v
+				r.Result.Bytes = v.Bytes
+				call := record("Root.CommitHistory", -1, e)
+				call.Value = fmt.Sprintf("phase=%d inode=%d bytes=%d synced=%t closed=%t", f.History.Phase, f.History.Inode, v.Bytes, v.Synced, v.Closed)
 			case "pwrite_sync":
 				if root == nil || file != nil {
 					return fmt.Errorf("invalid pwrite state")
@@ -778,7 +852,7 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				if root == nil || file != nil || held != nil || !posix.SafeRelativePath(f.Path) {
 					return fmt.Errorf("invalid io pattern state")
 				}
-				r.Digest, r.Result.Bytes, e = root.WriteIOPattern(f.Path, f.Size, uint64(f.Offset), f.Pattern)
+				r.Digest, r.Result.Bytes, e = root.WriteIOPattern(f.Path, f.Size, f.Seed, f.Pattern)
 				record("Root.WriteIOPattern", -1, e).Returned = &r.Result.Bytes
 			case "close":
 				if file != nil {

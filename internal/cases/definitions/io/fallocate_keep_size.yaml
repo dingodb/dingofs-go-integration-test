@@ -1,0 +1,28 @@
+version: 2
+id: io.fallocate_keep_size
+name: 预分配保持长度
+description: 两端分别在独立文件上执行 fallocate，对端重开核验逻辑内容与长度。只验证可观察的文件语义。
+category: data-consistency
+run_level: regression
+steps:
+- id: forward
+  operation: A 操作后 B 重开
+  description: A 新建 64 KiB 底稿并同步，B 预读。从 64 KiB 起预分配 16 KiB，指定 KEEP_SIZE，同步关闭后对端立即打开。
+  checks:
+  - id: forward/base
+    expect: 底稿与种子模型一致，B 读到原长度和 EOF。
+  - id: forward/change
+    expect: fallocate 模式、偏移、长度正确，调用、同步与关闭成功，操作后长度正确。
+  - id: forward/read
+    expect: 长度仍为 64 KiB，全部旧内容不变，全文摘要、inode 和 EOF 正确。
+- id: reverse
+  after: forward
+  operation: B 操作后 A 重开
+  description: A 新建 64 KiB 底稿并同步，B 预读。从 64 KiB 起预分配 16 KiB，指定 KEEP_SIZE，同步关闭后对端立即打开。
+  checks:
+  - id: reverse/base
+    expect: 底稿与种子模型一致，B 读到原长度和 EOF。
+  - id: reverse/change
+    expect: fallocate 模式、偏移、长度正确，调用、同步与关闭成功，操作后长度正确。
+  - id: reverse/read
+    expect: 长度仍为 64 KiB，全部旧内容不变，全文摘要、inode 和 EOF 正确。

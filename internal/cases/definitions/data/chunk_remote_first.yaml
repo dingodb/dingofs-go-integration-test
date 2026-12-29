@@ -1,0 +1,34 @@
+version: 2
+id: data.chunk_remote_first
+name: 共享远端缓存跨块覆盖后的冷热首读
+description: 三个独立挂载使用同一远端缓存组。B 预热旧版，C 在覆盖前不打开文件。到期核对数据，并单独测量 C 的首次读取。
+category: data-consistency
+run_level: regression
+features: [overwrite, truncate, remote-cache]
+steps:
+- id: warm
+  operation: 预热跨块旧版
+  description: A 同步写入 64 MiB 加 64 KiB 并关闭。B 到期重开读至 EOF。
+  checks:
+  - id: warm
+    expect: B 读到与 A 同 inode 的完整旧版，长度、SHA-256 和 EOF 正确。
+- id: patch
+  after: warm
+  operation: 覆盖边界并核验同组首读
+  description: A 在 64 MiB 前一字节开始覆盖 4096 字节并同步关闭。B 到期重开，C 在缓存计数静默后首次打开。
+  checks:
+  - id: hot
+    expect: B 的整文件摘要覆盖补丁和两侧未修改区，长度、inode 和 EOF 不变。
+  - id: cold
+    expect: C 首读无旧块或混合版本，整文件摘要、长度、inode 和 EOF 正确。
+  - id: cold-cache-path
+    expect: C 计数器身份稳定，远端命中增加，远端与 VFS 字节增量均等于文件长度，无本地读取、对象回源和远端未命中。
+- id: regrow
+  after: patch
+  operation: 截短再扩回并核验两端
+  description: A 截至 64 MiB 少一字节，再扩回原长。每次同步关闭后分别等待两端重开核验。
+  checks:
+  - id: cut
+    expect: 两端仅保留原前缀，inode 不变且在新末尾读到 EOF。
+  - id: regrow
+    expect: 两端被截区域全部为零，原补丁未复现，整文件摘要、长度、inode 和 EOF 正确。

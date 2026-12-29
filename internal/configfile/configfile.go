@@ -162,7 +162,7 @@ func PublicTuning(key, value string) bool {
 	switch key {
 	case "fuse_enable_keep_cache", "fuse_enable_direct_io", "vfs_meta_warmup_small_file_enable":
 		return value == "true" || value == "false"
-	case "cache_size_mb", "cache_expire_s", "free_space_ratio", "log_v", "shards", "upload_stage_max_inflights", "io_bandwidth_write_mb":
+	case "vfs_prefetch_blocks", "cache_size_mb", "cache_expire_s", "free_space_ratio", "log_v", "shards", "upload_stage_max_inflights", "io_bandwidth_write_mb":
 		return decimal.MatchString(value)
 	case "log_level":
 		return value == "INFO" || value == "WARNING" || value == "ERROR" || value == "FATAL"

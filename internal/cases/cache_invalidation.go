@@ -30,12 +30,16 @@ func waitRefreshQuiet(ctx context.Context, c *CaseContext) (cachepath.JointSnaps
 	if e != nil {
 		return a, e
 	}
+	return settleJoint(ctx, c, a)
+}
+
+func settleJoint(ctx context.Context, c *CaseContext, a cachepath.JointSnapshot) (cachepath.JointSnapshot, error) {
 	d := c.CacheQuietPeriod
 	if d <= 0 {
 		d = time.Second
 	}
 	for i := 0; ; i++ {
-		if e = jointPause(ctx, d); e != nil {
+		if e := jointPause(ctx, d); e != nil {
 			return a, e
 		}
 		b, e := jointSnapshot(ctx, c)
@@ -47,7 +51,7 @@ func waitRefreshQuiet(ctx context.Context, c *CaseContext) (cachepath.JointSnaps
 		if diff.Status == cachepath.Inconclusive {
 			return b, &InconclusiveError{Reason: diff.Reason}
 		}
-		if a.Read.Counters == b.Read.Counters && a.Write == b.Write && a.Object == b.Object {
+		if a.Read.Meter == b.Read.Meter && a.Read.Counters == b.Read.Counters && a.Write == b.Write && a.Object == b.Object {
 			return b, nil
 		}
 		if i == 9 {
@@ -55,10 +59,9 @@ func waitRefreshQuiet(ctx context.Context, c *CaseContext) (cachepath.JointSnaps
 		}
 		a = b
 	}
-
 }
 
-func (p invalidationPlan) measure(ctx context.Context, c *CaseContext, key string, mode cachepath.JointMode, phase cachepath.JointPhase, data []byte, action func() error) error {
+func (p invalidationPlan) measure(ctx context.Context, c *CaseContext, key, name string, mode cachepath.JointMode, phase cachepath.JointPhase, data []byte, action func() error) error {
 	quiet := jointQuiet
 	if phase == cachepath.JointPatchedRead || phase == cachepath.JointLocalRead {
 		quiet = waitRefreshQuiet
@@ -74,6 +77,12 @@ func (p invalidationPlan) measure(ctx context.Context, c *CaseContext, key strin
 	if e != nil {
 		return e
 	}
+	if phase.IsLayeredRemote() {
+		after, e = settleJoint(ctx, c, after)
+		if e != nil {
+			return e
+		}
+	}
 	if mode == cachepath.JointFillCTO && phase == cachepath.JointWrite {
 		after, e = waitJointFill(ctx, c, before, after)
 		if e != nil {
@@ -83,7 +92,7 @@ func (p invalidationPlan) measure(ctx context.Context, c *CaseContext, key strin
 			return fmt.Errorf("%s: incomplete object write or remote fill", key)
 		}
 	}
-	if e = jointRecord(ctx, c, key, mode, phase, before, after, uint64(len(data))); e != nil {
+	if e = jointRecord(ctx, c, key, name, mode, phase, before, after, uint64(len(data))); e != nil {
 		return e
 	}
 	return c.Checks.Bool(key, true, true)
@@ -141,7 +150,7 @@ func (p invalidationPlan) run(_ context.Context, c *CaseContext, begin workflowB
 				return errors.New("missing writer counters")
 			}
 			observer := &CaseContext{Cache: writer, CacheQuietPeriod: c.CacheQuietPeriod, JointPhases: c.JointPhases, Checks: c.Checks}
-			if e = p.measure(ctx, observer, prefix+"/stage", cachepath.JointLocalWriteback, cachepath.JointWrite, data, write); e != nil {
+			if e = p.measure(ctx, observer, prefix+"/stage", name, cachepath.JointLocalWriteback, cachepath.JointWrite, data, write); e != nil {
 				return e
 			}
 		} else if e = write(); e != nil {
@@ -170,14 +179,14 @@ func (p invalidationPlan) run(_ context.Context, c *CaseContext, begin workflowB
 			case "remote-fill-cto":
 				mode, phase = cachepath.JointFillCTO, cachepath.JointHitRead
 			case "layered-fill-cto":
-				mode, phase = cachepath.JointLayeredCTO, cachepath.JointHitRead
+				mode, phase = cachepath.JointLayeredCTO, cachepath.JointLayeredRead
 			case "local-read-writeback":
 				mode = cachepath.JointLocalWriteback
 			}
 			if read == "repeat" && p.profile != "remote-fill-cto" {
 				phase = cachepath.JointLocalRead
 			}
-			if e = p.measure(ctx, c, key+"/path", mode, phase, data, func() error { return checkDirectPayload(ctx, c, name, data, key+"/content") }); e != nil {
+			if e = p.measure(ctx, c, key+"/path", name, mode, phase, data, func() error { return checkDirectPayload(ctx, c, name, data, key+"/content") }); e != nil {
 				return e
 			}
 		}

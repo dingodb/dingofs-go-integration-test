@@ -33,7 +33,7 @@ func TestHitRateUsesWholeMeasuredWindow(t *testing.T) {
 	quiet, _ := Parse(metrics("main-f018", 100, 10, 2, 0), "host:mount")
 	before, _ := Parse(metrics("main-f018", 100, 10, 2, 0), "host:mount")
 	after, _ := Parse(metrics("main-f018", 500, 13, 3, 0), "host:mount")
-	e := Evaluate(quiet, before, before, after)
+	e := Evaluate(quiet, before, before, after, 200)
 	if e.HitRate != 75 || e.Hits != 3 || e.Misses != 1 || e.Status != Fail {
 		t.Fatalf("want 75%% and FAIL for a miss, got %+v", e)
 	}
@@ -43,7 +43,7 @@ func TestValidRemoteOnlyWindowPasses(t *testing.T) {
 	quiet, _ := Parse(metrics("main-f018", 100, 10, 2, 0), "host:mount")
 	before, _ := Parse(metrics("main-f018", 100, 10, 2, 0), "host:mount")
 	after, _ := Parse(metrics("main-f018", 300, 12, 2, 0), "host:mount")
-	e := Evaluate(quiet, before, before, after)
+	e := Evaluate(quiet, before, before, after, 200)
 	if e.Status != Pass || e.HitRate != 100 || e.RemoteBytes != 200 {
 		t.Fatalf("want remote PASS, got %+v", e)
 	}
@@ -64,7 +64,7 @@ func TestUnattributableWindowIsInconclusive(t *testing.T) {
 		{"process version changed", quiet, quiet, changed},
 		{"no remote operation", quiet, quiet, quiet},
 	} {
-		if got := Evaluate(quiet, tc.q2, tc.before, tc.after); got.Status != Inconclusive {
+		if got := Evaluate(quiet, tc.q2, tc.before, tc.after, 200); got.Status != Inconclusive {
 			t.Errorf("%s: got %+v", tc.name, got)
 		}
 	}

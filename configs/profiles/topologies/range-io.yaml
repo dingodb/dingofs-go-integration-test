@@ -1,0 +1,15 @@
+# 路径互换采用非对称挂载，区间操作使用两端直接挂载。
+version: 1
+environment_profiles:
+  dual.no-cache.mapped:
+    clients:
+      client1: {profile: range-buffered}
+      client2: {profile: range-buffered}
+  dual.no-cache.direct-buffered:
+    clients:
+      client1: {profile: range-direct}
+      client2: {profile: range-buffered}
+  dual.no-cache.range-direct:
+    clients:
+      client1: {profile: range-direct}
+      client2: {profile: range-direct}

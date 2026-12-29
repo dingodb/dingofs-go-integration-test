@@ -79,7 +79,9 @@ func TestRemoteCacheCaseSeparatesDataAndPath(t *testing.T) {
 		directErrno int
 		corruptRead int
 	}{
-		{name: "remote hit", stats: [][]byte{cacheMetrics(100, 1, 0, 0), cacheMetrics(100, 1, 0, 0), cacheMetrics(165636, 2, 0, 0)}, status: report.Pass, path: cachepath.Pass, reads: 2},
+		{name: "concurrent extra remote hit", stats: [][]byte{cacheMetrics(100, 1, 0, 0), cacheMetrics(100, 1, 0, 0), cacheMetrics(165636, 2, 0, 0)}, status: report.Inconclusive, path: cachepath.Inconclusive, reads: 2},
+		{name: "unrelated small hit", stats: [][]byte{cacheMetrics(100, 1, 0, 0), cacheMetrics(100, 1, 0, 0), cacheMetrics(101, 2, 0, 0)}, status: report.Inconclusive, path: cachepath.Inconclusive, reads: 2},
+		{name: "exact remote read", stats: [][]byte{cacheMetrics(100, 1, 0, 0), cacheMetrics(100, 1, 0, 0), cacheMetrics(65636, 2, 0, 0)}, status: report.Pass, path: cachepath.Pass, reads: 2},
 		{name: "local path", stats: [][]byte{cacheMetrics(100, 1, 0, 0), cacheMetrics(100, 1, 0, 0), cacheMetrics(100, 1, 0, 65536)}, status: report.Fail, path: cachepath.Fail, reads: 2},
 		{name: "missing metric", stats: [][]byte{cacheMetrics(100, 1, 0, 0), cacheMetrics(100, 1, 0, 0), []byte("dingo_version : \"main-test\"\n")}, status: report.Inconclusive, path: cachepath.Inconclusive, reads: 2},
 		{name: "unsupported direct read", directErrno: int(syscall.EOPNOTSUPP), status: report.Inconclusive, path: cachepath.Inconclusive, reads: 1},

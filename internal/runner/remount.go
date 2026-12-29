@@ -29,7 +29,9 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 		diagnostic = &report.CrashDiagnostic{Boundary: cases.CrashDiagnosticBoundary(testCase.ID)}
 	}
 	recoveryMode := testCase.ID == "data.writeback_restart_recovery"
-	freshMode := testCase.ID == "data.writeback_remote_persistence"
+	randomRemount := testCase.ID == cases.RandomOverwriteRemount || testCase.ID == cases.RandomOverwriteDrained
+	deferReclaim := crashMode || randomRemount
+	freshMode := testCase.ID == "data.writeback_remote_persistence" || testCase.ID == cases.RandomOverwriteDrained
 	var recoveryStageBefore uint64
 	var recoveryGap string
 	var uploadedBefore []string
@@ -104,6 +106,24 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 		}
 		return closed
 	}
+	captureBaseline := func(ctx context.Context) {
+		recoveryGap = "missing original writer for stage baseline"
+		for _, resource := range session.Resources() {
+			if resource.Role != "client1" {
+				continue
+			}
+			base, err := trace.capture(ctx, writerEndpoint, resource, "writer-before-publish")
+			if err != nil {
+				recoveryGap = err.Error()
+			} else if len(base.Pending) != 0 {
+				recoveryGap = "writer stage not empty before publish"
+			} else {
+				recoveryGap, uploadedBefore = "", base.Uploaded
+			}
+			break
+		}
+	}
+
 	prepareOwnership := func(ctx context.Context) error {
 		if token != "" {
 			return fmt.Errorf("ownership already prepared")
@@ -117,14 +137,24 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 		if e != nil || released.Errno != 0 {
 			return fmt.Errorf("release fsynced remount ownership marker: result=%+v error=%w", released, e)
 		}
+		if freshMode && randomRemount {
+			// Exclude the ownership marker from the upload delta.
+			if _, e = waitStageDrained(ctx, writer); e != nil {
+				return &cases.InconclusiveError{Reason: e.Error()}
+			}
+			captureBaseline(ctx)
+		}
 		return nil
 	}
 	toEvidence := func(resource environment.Resource) report.ClientLifecycleIdentity {
-		return report.ClientLifecycleIdentity{PID: resource.PID, StartToken: resource.StartToken, MountID: resource.MountID, Source: resource.Identity.Source, HostID: resource.HostID}
+		return report.ClientLifecycleIdentity{MountPath: resource.Path, PID: resource.PID, StartToken: resource.StartToken, MountID: resource.MountID, Source: resource.Identity.Source, HostID: resource.HostID}
 	}
 	restartCore := func(ctx context.Context, expected []byte, manifest []cases.ExpectedFile) (cases.Client, bool, error) {
 		var e error
-		if !crashMode {
+		if randomRemount && (token == "" || len(manifest) != 2) {
+			return nil, false, fmt.Errorf("missing random remount marker or manifest")
+		}
+		if !crashMode && !randomRemount {
 			if e = prepareOwnership(ctx); e != nil {
 				return nil, false, e
 			}
@@ -263,6 +293,11 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 			}
 		}
 		remountEvidence = &report.RemountEvidence{BeforeWriter: toEvidence(oldByRole["client1"]), BeforeReader: toEvidence(oldByRole["client2"]), AfterWriter: toEvidence(w), AfterReader: toEvidence(r), Crash: crash}
+		if randomRemount {
+			remountEvidence.CacheMode = "fresh-on-close"
+			remountEvidence.CacheBefore, remountEvidence.CacheAfter = oldByRole["client1"].CacheDir, w.CacheDir
+			remountEvidence.ReaderCacheBefore, remountEvidence.ReaderCacheAfter = oldByRole["client2"].CacheDir, r.CacheDir
+		}
 		if recoveryMode || freshMode || crashMode {
 			remountEvidence.CacheBefore, remountEvidence.CacheAfter = oldByRole["client1"].CacheDir, w.CacheDir
 			if recoveryMode || crashMode {
@@ -293,13 +328,13 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 			setReclaimExpected(&writerSpec, name, expected)
 		}
 		nextWriterSpec := writerSpec
-		if crashMode {
-			// Observe stage without reading the payload during reclaim handshake.
+		if deferReclaim {
+			// Avoid reading either file in the writer reclaim handshake.
 			// Cleanup ownership is acquired only after the fresh reader has verified it.
 			nextWriterSpec.Reclaim, nextWriterSpec.JoinExisting = false, true
 		}
 		nextWriter, e = executor.StartOnEndpoint(ctx, helper, writerEndpoint, nextWriterSpec)
-		if crashMode && nextWriter != nil {
+		if deferReclaim && nextWriter != nil {
 			nextWriter.Retain()
 		}
 		if e != nil {
@@ -380,22 +415,8 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 		}
 		return r, changed, e
 	}
-	if freshMode {
-		recoveryGap = "missing original writer for stage baseline"
-		for _, resource := range session.Resources() {
-			if resource.Role != "client1" {
-				continue
-			}
-			base, err := trace.capture(ctx, writerEndpoint, resource, "writer-before-publish")
-			if err != nil {
-				recoveryGap = err.Error()
-			} else if len(base.Pending) != 0 {
-				recoveryGap = "writer stage not empty before publish"
-			} else {
-				recoveryGap, uploadedBefore = "", base.Uploaded
-			}
-			break
-		}
+	if freshMode && !randomRemount {
+		captureBaseline(ctx)
 	}
 	dispatched = true
 	err = testCase.Run(ctx, attachControlContext(ctx, &cases.CaseContext{Client: writer, Reader: reader, WriterMetadata: writer, ReaderMetadata: reader, PrepareRecovery: prepareOwnership, WriterSync: writer, WriterDataSync: writer, WriterUnsynced: writer, Diagnostic: diagnostic, WriterBoundary: writer, ReaderBoundary: reader, Checks: ledger, Seed: seed, ConsistencyWindow: window, ConsistencyContract: contract, Observations: &observations, Remount: wrappedRestart, RemountFiles: restartFiles}))
@@ -434,7 +455,7 @@ func runRemountCase(ctx context.Context, helper string, writerEndpoint, readerEn
 	cleanup = errors.Join(cleanup, oldCleanup)
 	cancel()
 	var reclaimEvents []executor.Event
-	if crashMode && !diagnosticMode && err == nil && cleanup == nil && nextWriter != nil && session.UnsafeReason() == nil {
+	if deferReclaim && !diagnosticMode && err == nil && cleanup == nil && nextWriter != nil && session.UnsafeReason() == nil {
 		// The reclaim handshake verifies the complete payload on a potentially
 		// cold mount. Budget it separately from closing existing helpers.
 		clean, cancel := context.WithTimeout(context.Background(), min(cleanupTimeout, time.Minute))
@@ -488,6 +509,22 @@ func validateRestartReplaced(before, after []environment.Resource, caseID string
 		}
 		if cases.CrashBoundary(caseID) != "" && (old.Path == newer.Path || old.Identity.Source != newer.Identity.Source || old.HostID != newer.HostID || role == "client2" && old.CacheDir == newer.CacheDir) {
 			return fmt.Errorf("crash recovery requires replacement mounts and a fresh reader cache on the same host/filesystem")
+		}
+		if caseID == cases.RandomOverwriteRemount || caseID == cases.RandomOverwriteDrained {
+			// The kernel can reuse mount IDs. Require replacement processes plus
+			// fresh per-role paths, rejecting even a swap of the two old caches.
+			if !old.Owned || !newer.Owned || old.PID == 0 || old.StartToken == "" || old.MountID == 0 || newer.MountID == 0 || old.Identity.Source == "" || old.HostID == "" || old.Path == "" || newer.Path == "" || newer.CacheDir == "" || old.CacheDir == "" {
+				return fmt.Errorf("incomplete remount identity for %s", role)
+			}
+			for _, prev := range before {
+				if prev.HostID == newer.HostID && (prev.Path == newer.Path || prev.CacheDir == newer.CacheDir) {
+					return fmt.Errorf("reused mount or cache for %s", role)
+				}
+			}
+			other := newByRole["client1"]
+			if role == "client2" && newer.HostID == other.HostID && newer.CacheDir == other.CacheDir {
+				return fmt.Errorf("shared replacement cache")
+			}
 		}
 		if caseID == "data.chunk_boundary_partial_overwrite" && (old.Path == newer.Path || old.Identity.Source != newer.Identity.Source || old.CacheDir == newer.CacheDir) {
 			return fmt.Errorf("restart did not replace both client processes")

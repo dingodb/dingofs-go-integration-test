@@ -22,6 +22,7 @@ import (
 )
 
 type Supervisor struct {
+	helperPID              int
 	startToken             string
 	mu                     sync.Mutex
 	cmd                    *exec.Cmd
@@ -278,6 +279,7 @@ func startCommand(ctx context.Context, cmd *exec.Cmd, spec StartSpec, remoteHost
 		return nil, fmt.Errorf("helper handshake: %w; stderr: %s", errors.Join(err, cleanupErr), s.stderr.String())
 	}
 	s.identity = r.Identity
+	s.helperPID = r.HelperPID
 	if !validProcessIdentity(r.ProcessIdentity) {
 		cleanupErr := settle(s)
 		return nil, fmt.Errorf("helper handshake: invalid process identity; stderr: %s: %w", s.stderr.String(), cleanupErr)
@@ -385,7 +387,7 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 		event.Error = err.Error()
 		if !knownResponse {
 			switch f.Op {
-			case "hello", "close", "write_sync", "write_seeded_sync_open", "release_file":
+			case "hello", "close", "rewrite_shared_sync", "history_commit", "client_io", "probe_basic_io", "write_sync", "write_seeded_sync_open", "release_file":
 				event.Unknown = mayHaveDispatched
 				if event.Unknown {
 					err = fmt.Errorf("%w: %w", ErrMutationUnknown, err)
@@ -399,13 +401,18 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 	}
 	detail := steptrace.HelperEvent{Calls: r.Calls, Started: requestStarted.UTC(), Duration: requestCompleted.Sub(requestStarted), Offset: f.Offset, Size: f.Size, InputBytes: len(f.Data), OutputBytes: len(r.Data), Permissions: f.Permissions, XattrFlags: f.XattrFlags, ResponseKnown: knownResponse, Actor: s.spec.ActorID, Seq: event.Seq, Op: event.Op, Path: event.Path, NewPath: event.NewPath, Bytes: event.Result.Bytes, Errno: event.Result.Errno, Error: event.Error, Unknown: event.Unknown}
 	switch f.Op {
-	case "read", "read_direct", "read_held", "write", "write_sync", "write_datasync":
+	case "read", "read_direct", "read_first", "read_held", "write", "write_sync", "write_datasync":
 		detail.Offset = r.Offset
 	}
 	if f.Mutation != nil {
 		detail.Offset = f.Mutation.Offset
 		detail.Size = f.Mutation.Size
 		detail.InputBytes = len(f.Mutation.Data)
+	}
+	if f.Op == "read_direct" || f.Op == "digest_first_open" {
+		id := s.identity
+		detail.ReadEpoch = fmt.Sprintf("%s/%d/%s/%s", id.HostID, id.MountID, id.Source, id.Root)
+		detail.ReadFinal = r.Final
 	}
 	steptrace.AttachEvent(ctx, detail)
 	s.events = append(s.events, event)
@@ -621,12 +628,12 @@ func (s *Supervisor) ReadAt(ctx context.Context, p string, offset int64, size in
 	return r.Data, r.Result, err
 }
 func (s *Supervisor) WriteIOPattern(ctx context.Context, p string, size int64, seed uint64, pattern string) (string, int64, OpResult, error) {
-	if !posix.SafeRelativePath(p) || size <= 0 || size > 64<<20 || seed > uint64(^uint64(0)>>1) {
+	if !posix.SafeRelativePath(p) || size <= 0 || size > 64<<20 {
 		return "", 0, OpResult{}, fmt.Errorf("invalid io pattern request")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r, err := s.exchange(ctx, frame{header: header{Op: "io_pattern_write"}, Path: p, Size: size, Offset: int64(seed), Pattern: pattern})
+	r, err := s.exchange(ctx, frame{header: header{Op: "io_pattern_write"}, Path: p, Size: size, Seed: seed, Pattern: pattern})
 	if err == nil && r.Result.Errno == 0 && (len(r.Digest) != 64 || r.Result.Bytes != size) {
 		s.broken = true
 		return "", r.Result.Bytes, r.Result, fmt.Errorf("invalid io pattern response")
@@ -1189,6 +1196,32 @@ func (s *Supervisor) CreateMaskedEntries(ctx context.Context) (OpResult, error) 
 	return r.Result, err
 }
 
+func (s *Supervisor) RunClientIO(ctx context.Context, id string, q posix.ClientIORequest, origin time.Time) (posix.ClientIOEvidence, *OperationTiming, OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	name, err := posix.ClientIOName(id, s.spec.ActorID, q)
+	if err != nil {
+		return posix.ClientIOEvidence{}, nil, OpResult{}, err
+	}
+	ctx = WithOperationTrace(ctx, id+"/"+q.Stage, q.Round+1, origin)
+	before := len(s.events)
+	r, err := s.exchange(ctx, frame{header: header{Op: "client_io"}, Path: name, Pattern: id, ClientIO: &q})
+	if r.ClientIOResult == nil || len(s.events) != before+1 {
+		return posix.ClientIOEvidence{}, nil, r.Result, errors.Join(err, errors.New("missing client I/O evidence"))
+	}
+	return *r.ClientIOResult, cloneEvent(s.events[before]).Timing, r.Result, err
+}
+
+func (s *Supervisor) ProbeBasicIO(ctx context.Context, id string, seed uint64) (posix.BasicIOEvidence, OpResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.exchange(ctx, frame{header: header{Op: "probe_basic_io"}, Path: posix.BasicIOFile, Pattern: id, Seed: seed})
+	if r.BasicIO == nil {
+		return posix.BasicIOEvidence{}, r.Result, errors.Join(err, errors.New("missing basic I/O evidence"))
+	}
+	return *r.BasicIO, r.Result, err
+}
+
 func (s *Supervisor) ProbeOffsets(ctx context.Context) (posix.OffsetProbe, OpResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1216,5 +1249,15 @@ func (s *Supervisor) IntegrityMutation(ctx context.Context, action string, x, y,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, err := s.exchange(ctx, frame{header: header{Op: "integrity_mutation"}, Path: action, IntegrityInodes: &[3]uint64{x, y, t}})
+	return r.Result, err
+}
+
+func (s *Supervisor) RewriteSharedSync(ctx context.Context, inode uint64, data []byte) (OpResult, error) {
+	if inode == 0 || len(data) != 2048 {
+		return OpResult{}, fmt.Errorf("invalid shared rewrite")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, err := s.exchange(ctx, frame{header: header{Op: "rewrite_shared_sync"}, Path: "payload", Metadata: FileMetadata{Inode: inode}, Data: data})
 	return r.Result, err
 }

@@ -20,11 +20,50 @@ DISPOSITIONS = {"已有": "required", "部分": "required", "待适配": "unsupp
                 "仅观察": "observation", "待新增": None, "产品不支持": None}
 FIELDS = ("设计编号 领域 优先级 实现状态 场景目标 客户端拓扑 缓存与前提 检查时机 关键步骤 预期结果 "
           "验证边界或待补能力 现有Case 旧P0来源").split()
+IO_FIELDS = "编号 场景 优先级 建议 角色与初态 目标缓存 操作与时机 验收判据 现状与边界 建议范围 Go参照 旧来源".split()
 
 
-def register():
+def check_basic_io(reader, cases, io_cases, legacy):
+    """Validate design references without treating an example as a coverage claim."""
+    if reader.fieldnames != IO_FIELDS:
+        raise ValueError("basic-io.csv 表头不匹配")
+    seen, referenced, sources = set(), set(), set()
+    for line, row in enumerate(reader, 2):
+        if None in row or None in row.values() or not all(row[k].strip() for k in IO_FIELDS[:-2]):
+            raise ValueError(f"basic-io.csv 第 {line} 行缺失必填字段或列数异常")
+        key, action = row["编号"], row["建议"]
+        if not re.fullmatch(r"IO[0-9]{2,}", key) or key in seen:
+            raise ValueError(f"基础 I/O 编号无效或重复 {key}")
+        seen.add(key)
+        if (row["优先级"] not in {"P0", "P1", "P2"}
+                or action not in {"复用", "增强", "新增", "专项", "合并"}
+                or row["建议范围"] not in {"smoke", "regular", "full", "专项"}
+                or set(row["目标缓存"].split()) - {"N", "L", "W", "R", "H", "X", "默认"}):
+            raise ValueError(f"{key} 分类或缓存模式无效")
+        if action in {"复用", "增强"} and not row["Go参照"].strip():
+            raise ValueError(f"{key} 未指定可复用的 Go 用例")
+        for field, known, used in (("Go参照", cases, referenced), ("旧来源", legacy, sources)):
+            values = row[field].split()
+            unknown = set(values).difference(known)
+            if unknown or len(values) != len(set(values)):
+                raise ValueError(f"{key} {field} 重复或未登记 {sorted(unknown)}")
+            used.update(values)
+    missing_cases = io_cases - referenced
+    missing_sources = {k for k, path in legacy.items() if path.startswith("client_io/")} - sources
+    if not seen or not io_cases or missing_cases or missing_sources:
+        raise ValueError(f"基础 I/O 缺少 Go 用例 {sorted(missing_cases)}，旧入口 {sorted(missing_sources)}")
+    return len(seen), len(referenced), len(sources)
+
+
+def legacy_sources():
     with (DESIGN.parent / "client-test-migration/cases.csv").open(encoding="utf-8-sig") as f:
-        expected = Counter(r["旧用例 ID"] for r in csv.DictReader(f) if r["优先级"] == "P0")
+        return list(csv.DictReader(f))
+
+
+def register(sources=None):
+    if sources is None:
+        sources = legacy_sources()
+    expected = Counter(r["旧用例 ID"] for r in sources if r["优先级"] == "P0")
     owners, ids, legacy = {}, set(), Counter()
     with (DESIGN / "scenarios.csv").open(encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
@@ -142,7 +181,14 @@ def main():
     parser.add_argument("--runner", type=Path, default=ROOT / "bin/dingofs-test-runner")
     parser.add_argument("--write", action="store_true", help="刷新 coverage.csv，默认只检查")
     args = parser.parse_args()
-    rows, owners = register()
+    sources = legacy_sources()
+    rows, owners = register(sources)
+    legacy = {r["旧用例 ID"]: r["旧路径（相对 client_test_cases）"] for r in sources}
+    with (DESIGN.parent / "dev-selftest-design/case-modules.csv").open(encoding="utf-8-sig") as f:
+        io_cases = {r["Case"] for r in csv.DictReader(f) if r["模块标识"] == "io"}
+    with (DESIGN / "basic-io.csv").open(encoding="utf-8-sig") as f:
+        counts = check_basic_io(csv.DictReader(f), owners, io_cases, legacy)
+    print("基础 I/O 设计 {} 项，引用 Go 用例 {} 个、旧入口 {} 个".format(*counts))
     for domain in DOMAINS.values():
         group = [r for r in rows if r["领域"] == domain]
         print(domain, len(group), dict(Counter(r["实现状态"] for r in group)))

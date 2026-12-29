@@ -12,7 +12,7 @@
 | 已有双端回归 | [16-TiKV Attached](../configs/suites/filesystem/existing-mounts.md) 的 `--suite integration --environment-profile cross-client` | 两个独立挂载上的可见性和文件系统语义。环境配置须匹配实际挂载 |
 | 双端基础冒烟 | [跨客户端一致性](../configs/suites/consistency/namespace.yaml) 的 `smoke` | 无数据读缓存，保留 stage，检查 rename 和 fsync 可见性。只需两端 |
 | 双端缓存冒烟 | [smoke.yaml](../configs/runs/smoke.yaml) | 40 参考环境选中 11 个用例、16 个场景、5 批次，预计初始挂载 10 次。包含无缓存、本地读、远程读端、共享远程和写回 |
-| 日常集成 | [regular.yaml](../configs/runs/regular.yaml) | 40 参考环境选中 48 个用例、81 个场景、23 批次。包含单端缓存路径、跨端可见性、重挂和多读端检查 |
+| 日常集成 | [regular.yaml](../configs/runs/regular.yaml) | 40 参考环境选中 62 个用例、95 个场景、27 批次。包含[单端随机写后顺序读、单端与跨端随机读、异文件混合读写](scenario-design/basic-io.md)、单端缓存路径与[热块变更](../configs/suites/cache/local-invalidation.yaml)、跨端可见性、重挂和多读端检查 |
 | 受控故障 | [process-fault.yaml](../configs/runs/fault/process-fault.yaml) | 使用独立资源和显式授权。检查持久化、成员中断与恢复。普通冒烟不需要故障授权 |
 
 ### 按用例直接执行

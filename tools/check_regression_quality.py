@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+from assertion_audit import NEGATIVE
 from case_matrix import case_matrix
 from functional_coverage import coverage_artifacts
 from resource_audit import resource_audit
@@ -20,6 +21,23 @@ ROOT = Path(__file__).resolve().parents[1]
 def run(*args, capture=False):
     return subprocess.run(args, cwd=ROOT, check=True, text=True,
                           stdout=subprocess.PIPE if capture else None).stdout
+
+
+def check_negative_tests(go):
+    # Go exits successfully even if -run matches no tests.
+    required = set(NEGATIVE.values())
+    pattern = "^(" + "|".join(sorted(required)) + ")$"
+    proc = subprocess.run([go, "test", "-json", "-buildvcs=false", "-count=1", "-run", pattern,
+                           "./internal/cases", "./internal/runner"],
+                          cwd=ROOT, text=True, stdout=subprocess.PIPE)
+    if proc.returncode:
+        print(proc.stdout, file=sys.stderr)
+        proc.check_returncode()
+    events = (json.loads(line) for line in proc.stdout.splitlines())
+    passed = {e.get("Test") for e in events if e["Action"] == "pass"}
+    if required - passed:
+        raise SystemExit(f"反例测试缺失或跳过 {sorted(required - passed)}")
+    print(f"已运行 {len(required)} 个具名反例测试，关联 {len(NEGATIVE)} 条用例")
 
 
 def check_plan_counts(doc, plans):
@@ -50,19 +68,23 @@ def main():
     run(sys.executable, "-m", "unittest", "discover", "-s", "tools",
         "-p", "test_check_dev*.py")
     go = shutil.which("go") or ROOT / ".tools/go1.24.13/bin/go"
+    check_negative_tests(go)
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
-        "^Test(TargetCoverage.*|TargetProfile.*|ModuleDetail.*|CaseIntegrationCheck|SevenDirectoryMigration|SuiteTopics|PeerPublication.*|FunctionalCases|FunctionalCoverage.*|Feature.*|BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
+        "^Test(BasicIO.*|ClientIO.*|RequestSize.*|FilePattern.*|BoundaryIO.*|RangeIO.*|MappedIO.*|RandomMutation.*|PublicationReads.*|TargetCoverage.*|TargetProfile.*|ModuleDetail.*|CaseIntegrationCheck|SevenDirectoryMigration|SuiteTopics|PeerPublication.*|FunctionalCases|FunctionalCoverage.*|Feature.*|BusinessCatalog|BusinessSelection|PublicationExplicitOnly|PolicyForCatalog|"
         "DevDiagnosis.*|DevInspectAndCompatibleCases|RetryMultipleProfilesAndComponents|"
         "CheckedInProjections|CaseProfiles|SharedConfigsHaveNoInlineSSHPasswords|OneSharedInventoryPerCluster|SharedRoutePlans|"
         "WorkerProjectionIsLocalAndRestricted|SharedInventoryChecksUnselectedResources|"
         "InventoryOwnershipAndPlacement|SharedInventoryNeverRunsDiskFixtureOnController|RunSequenceSharedEnvironment|"
         "WorkerRoundTripAndDroppedResponse|"
+        "CatalogRejectsEveryMissingOrFailedCheck|SiblingPayloadCannotPass|ParallelApprovalCannotCoverSharedObservations|"
+        "IsolationRejects.*|LocalActivityMustMatchReadSize|CacheReadAttribution.*|JointNormalRemountWithRealHelper|ReadCacheStatsIncludesRemoteWriteFillCounters|"
+        "NoOverlapDoesNotClaimProductFailure|DirStatAccounting.*|DisjointPwrite.*|"
         "CatalogAuditAndHistoricalRegressionCoordinates|ResolvedSuiteSubsets|"
         "FlatSingleSuiteUsesExistingMatrix|SingleSuite.*|Visibility.*|Matrix.*|FormalIndex|IndexCommands|ReadSavedPlans|DiffCountsDuplicatesAndOrder|DiffManagedSuiteMoves|"
         "FormalSuiteInventoryIgnoresHiddenFiles|FormalSuitesRequireExplicitEnvironment|"
         "ProfileLibrariesAndSuiteDescriptions|PublicTopologyNames|"
         "CacheCapacityTopologyGroupsByResourceConfiguration|PermissionFollowsBoundDiskFixture|"
-        "CatalogAuditRequiresReviewForCustomWorkflows|OverwriteVisibilityHelperEvidence|"
+        "CatalogAuditRequiresReviewForCustomWorkflows|ManagedGroupRunsAuditedCasesWithJobsTwo|OverwriteVisibilityHelperEvidence|"
         "RunSnapshotRedaction|FailureLogsBoundedOwnedOnly|FailureLogsKeepCompletedPeersOnTimeout|"
         "ConsoleCollectionVerifiesGeneratedConfigurationAndRedactsAtSource|SSHCommandRejectsInsecurePasswordFile|"
         "DiskAuthorizationBeforeRunDirectoryAndAcquire|ReleaseIsFrozenSubsetOfFull|"
@@ -70,7 +92,7 @@ def main():
         "DiagnosticOnlyRates|FullPlan|WorkerInputs|ScenarioStartsUseStepsAndAttemptKind|"
         "ReleaseRequiresExecutedPassAndConfirmedRelease|ChildCannotRewriteCheckListOrClaimAnotherLease)$",
         "./internal/cases", "./internal/config", "./internal/cli", "./internal/suiteindex", "./internal/runner", "./internal/regression",
-        "./internal/report", "./internal/executor", "./internal/drivers/posix")
+        "./internal/report", "./internal/evidence", "./internal/cachepath", "./internal/executor", "./internal/drivers/posix")
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
         "^Test(Recovery|RecoverAbandonedPort|AutoRecovery|ProgressSurvivesControllerKill|"
         "ConcurrentProgressAndPersistenceFailure|FinalProgressFailure|TimeoutRetainsProof|PureCachePilot)",

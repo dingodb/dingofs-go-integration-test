@@ -99,6 +99,7 @@ func scenarioProfile(p environment.ProfileSpec, flags map[string]string) (enviro
 		return value
 	}
 	p.FillGroupCache = boolDefault("fill_group_cache", p.FillGroupCache)
+	p.PrefetchBlocks = uintDefault("vfs_prefetch_blocks", p.PrefetchBlocks)
 	p.ReaddirCache = boolDefault("fuse_enable_readdir_cache", p.ReaddirCache)
 	p.AttrCacheTimeoutS = intDefault("fuse_attr_cache_timeout_s", p.AttrCacheTimeoutS)
 	p.EntryCacheTimeoutS = intDefault("fuse_entry_cache_timeout_s", p.EntryCacheTimeoutS)

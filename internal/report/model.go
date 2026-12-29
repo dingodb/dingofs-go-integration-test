@@ -50,6 +50,13 @@ type NamespaceOperation struct {
 }
 
 type VisibilityObservation struct {
+	ObservedInode        uint64               `json:"observed_inode,omitempty"`
+	ExpectedInode        uint64               `json:"expected_inode,omitempty"`
+	ExpectedDigest       string               `json:"expected_sha256,omitempty"`
+	ExpectedLength       int                  `json:"expected_length,omitempty"`
+	HelperPID            int                  `json:"helper_pid,omitempty"`
+	ActorID              string               `json:"actor_id,omitempty"`
+	BlockSHA256          []string             `json:"block_sha256,omitempty"`
 	NamespaceOmitted     int                  `json:"namespace_omitted,omitempty"`
 	Namespace            []NamespaceOperation `json:"namespace_operations,omitempty"`
 	PhaseStartedUnixNano int64                `json:"phase_started_unix_nano,omitempty"`
@@ -117,6 +124,8 @@ type CTOPolicy struct {
 }
 
 type CaseResult struct {
+	// String encoding preserves all 64 bits when a report passes through JavaScript.
+	WorkloadSeed                   uint64                         `json:"workload_seed,string,omitempty"`
 	CTOPolicy                      *CTOPolicy                     `json:"cto_policy,omitempty"`
 	PublicationWindow              time.Duration                  `json:"publication_window,omitempty"`
 	CTOExpiryControls              []CTOExpiryControl             `json:"cto_expiry_controls,omitempty"`
@@ -181,6 +190,7 @@ type CaseResult struct {
 	Diagnostic                     *CrashDiagnostic              `json:"diagnostic,omitempty"`
 }
 type ClientLifecycleIdentity struct {
+	MountPath  string `json:"mount_path,omitempty"`
 	PID        int    `json:"pid"`
 	StartToken string `json:"start_token"`
 	MountID    uint64 `json:"mount_id"`
@@ -188,16 +198,18 @@ type ClientLifecycleIdentity struct {
 	HostID     string `json:"host_id"`
 }
 type RemountEvidence struct {
-	Crash        *ClientCrashEvidence    `json:"crash,omitempty"`
-	BeforeWriter ClientLifecycleIdentity `json:"before_writer"`
-	BeforeReader ClientLifecycleIdentity `json:"before_reader"`
-	AfterWriter  ClientLifecycleIdentity `json:"after_writer"`
-	AfterReader  ClientLifecycleIdentity `json:"after_reader"`
-	CacheMode    string                  `json:"cache_mode,omitempty"`
-	CacheBefore  string                  `json:"cache_before,omitempty"`
-	CacheAfter   string                  `json:"cache_after,omitempty"`
-	StageBefore  *uint64                 `json:"stage_before,omitempty"`
-	StageAfter   *uint64                 `json:"stage_after,omitempty"`
+	ReaderCacheBefore string                  `json:"reader_cache_before,omitempty"`
+	ReaderCacheAfter  string                  `json:"reader_cache_after,omitempty"`
+	Crash             *ClientCrashEvidence    `json:"crash,omitempty"`
+	BeforeWriter      ClientLifecycleIdentity `json:"before_writer"`
+	BeforeReader      ClientLifecycleIdentity `json:"before_reader"`
+	AfterWriter       ClientLifecycleIdentity `json:"after_writer"`
+	AfterReader       ClientLifecycleIdentity `json:"after_reader"`
+	CacheMode         string                  `json:"cache_mode,omitempty"`
+	CacheBefore       string                  `json:"cache_before,omitempty"`
+	CacheAfter        string                  `json:"cache_after,omitempty"`
+	StageBefore       *uint64                 `json:"stage_before,omitempty"`
+	StageAfter        *uint64                 `json:"stage_after,omitempty"`
 }
 
 type StageFileEvidence struct {

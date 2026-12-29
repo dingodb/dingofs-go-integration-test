@@ -44,6 +44,10 @@ suites:
           - metadata.permission_change_visibility
       - profiles: [single.no-cache.stage-off]
         cases:
+          - io.sequential_write_random_read
+          - io.random_write_random_read
+          - io.sequential_mixed
+          - io.random_mixed
           # 单端 xattr 创建、更新、删除和长度边界。
           - xattr.lifecycle_matrix
           - xattr.namespace_mutation_matrix
@@ -55,6 +59,12 @@ suites:
     description: 跨端重开、链接、扩展属性、目录移动与归档恢复
     subset: true
     matrix:
+      - profiles: [single.no-cache.stage-off]
+        cases:
+          - io.sequential_write_random_read
+          - io.random_write_random_read
+          - io.sequential_mixed
+          - io.random_mixed
       - profiles: [dual.no-cache.stage-off]
         cases:
           - data.write_during_read_consistency

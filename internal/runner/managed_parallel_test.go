@@ -56,7 +56,7 @@ func TestManagedSuiteParallelism(t *testing.T) {
 		{"cache/read-path", "cache-read-path", 2, 11},
 		{"consistency/close-to-open", "close-to-open", 1, 5},
 		{"consistency/visibility", "cache-smoke", 2, 4},
-		{"consistency/visibility", "cache-consistency", 2, 11},
+		{"consistency/visibility", "cache-consistency", 2, 16},
 		{"consistency/metadata", "metadata-cache", 1, 13},
 		{"consistency/metadata", "metadata-single", 2, 6},
 	} {

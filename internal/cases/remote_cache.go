@@ -102,7 +102,7 @@ func remoteCacheReadWorkflow(c *CaseContext) workflowRun {
 			if err != nil {
 				return incomplete(c, err.Error())
 			}
-			*c.CacheEvidence = cachepath.Evaluate(quietBefore, quietAfter, quietAfter, after)
+			*c.CacheEvidence = cachepath.Evaluate(quietBefore, quietAfter, quietAfter, after, len(data))
 			switch c.CacheEvidence.Status {
 			case cachepath.Inconclusive:
 				return &InconclusiveError{Reason: c.CacheEvidence.Reason}

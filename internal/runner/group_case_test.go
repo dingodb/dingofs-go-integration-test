@@ -39,16 +39,20 @@ func TestCatalogLifecyclePolicyRoutesToRemountRunner(t *testing.T) {
 	for _, testCase := range cases.Catalog() {
 		task := caseTask{Case: testCase, Policy: policyFor(testCase)}
 		jointRemount := testCase.Execution.JointMode != "" && slices.Contains(testCase.Execution.Capabilities, "client.remount")
-		// D06 samples need independent sessions so one read cannot warm the
-		// other, but a remount inside either measurement would invalidate it.
-		freshOnly := testCase.ID == "data.reopen_quiet" || testCase.ID == "data.reopen_sample"
+		// These measurements require an independent session but keep their
+		// mounts throughout the read or publication history.
+		freshOnly := slices.Contains([]string{
+			"io.random_reopen_hot", "io.random_reopen_cold", "io.random_reopen_quiet",
+			"data.reopen_quiet", "data.reopen_sample", cases.HeldReopenFirst, cases.FsyncOpenSample,
+			"data.writeback_close_history",
+		}, testCase.ID)
 		if freshOnly && (!testCase.Definition.FreshClientSession || task.Policy != clientLifecyclePolicy || slices.Contains(testCase.Execution.Capabilities, "client.remount")) {
 			t.Errorf("%s: expected fresh session without remount capability", testCase.ID)
 		}
 		if got, want := usesRemountRunner(task), jointRemount || !freshOnly && task.Policy == clientLifecyclePolicy && testCase.Execution.Clients.Mode != cases.WriterReaders; got != want {
 			t.Errorf("%s: remount runner=%t, want=%t", testCase.ID, got, want)
 		}
-		if task.Policy == clientLifecyclePolicy && testCase.Execution.Clients.Mode != cases.WriterReader && testCase.ID != "data.writeback_stale_stage_no_replay" && testCase.ID != "data.generation_invalidation_matrix" && testCase.ID != "data.two_writer_truncate_append" {
+		if task.Policy == clientLifecyclePolicy && testCase.Execution.Clients.Mode != cases.WriterReader && testCase.ID != "data.writeback_stale_stage_no_replay" && testCase.ID != "data.generation_invalidation_matrix" && testCase.ID != "data.generation_first_open" && testCase.ID != "data.two_writer_truncate_append" && testCase.ID != "data.writeback_close_history" {
 			t.Errorf("%s: lifecycle case must use writer-reader-client remount runner", testCase.ID)
 		}
 	}

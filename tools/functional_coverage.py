@@ -4,6 +4,7 @@ import csv
 import json
 from pathlib import Path
 
+from assertion_audit import audit_rows
 from module_catalog import check, csv_text, read_yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,9 +94,10 @@ def coverage_artifacts(report, full):
     selected = defaultdict(list)
     for r in scenarios:
         selected[r["Case"]].append(r)
-    detail = []
+    detail, operations = [], {}
     for cid, c in sorted(cases.items()):
         doc = read_yaml(ROOT / "internal/cases" / c["source"])
+        operations[cid] = " → ".join(step["operation"] for step in doc["steps"])
         owner = owners[cid]
         gid = owner["设计编号"]
         spec = designs[gid]
@@ -125,12 +127,13 @@ def coverage_artifacts(report, full):
     check(sum(r["普通自测"] for r in detail) == len(dev), "自测选择与场景不符")
     md = render(detail, designs, groups, features, risks, full, report, statuses)
     return {"functional-coverage.csv": csv_text(detail).encode("utf-8-sig"),
+            "assertion-audit.csv": audit_rows(detail, cases, full, operations),
             "functional-coverage.md": md.encode()}
 
 
 def render(detail, designs, groups, features, risks, full, report, statuses):
     out = ["# 功能覆盖统计", "", "由 `tools/check_regression_quality.py --write-coverage-audit` 生成。"
-           "查看[逐用例清单](functional-coverage.csv)、[场景与来源](../scenario-design/coverage.csv)"
+           "查看[逐用例清单](functional-coverage.csv)、[断言与干扰风险](assertion-audit.csv)、[场景与来源](../scenario-design/coverage.csv)"
            "及[补测决策](../functional-coverage-audit.md)。", "",
            f"矩阵 `{full['matrix_sha256']}`。共 {len(detail)} 条用例，{report['required_checks']} 个注册检查项，"
            f"{full['unique_scenarios']} 个场景，{full['tasks']} 个来源执行项。"

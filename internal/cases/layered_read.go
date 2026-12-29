@@ -48,13 +48,13 @@ func layeredWorkflow(c *CaseContext) workflowRun {
 		case "覆盖写入第二版":
 			key, phase = "overwrite", cachepath.JointWrite
 		case "冷读远程组":
-			key, phase = "cold", cachepath.JointRead
+			key, phase = "cold", cachepath.JointLayeredRead
 		case "复读本地缓存":
 			key, phase = "warm", cachepath.JointLocalRead
 		case "清理后读取远程组":
-			key, phase = "evicted", cachepath.JointRead
+			key, phase = "evicted", cachepath.JointLayeredRead
 		case "校验覆盖后的新版本":
-			key, phase = "updated", cachepath.JointRead
+			key, phase = "updated", cachepath.JointLayeredRead
 		case "等待暂存清空并清理本地缓存":
 			period := c.CacheQuietPeriod
 			if period <= 0 {
@@ -99,7 +99,13 @@ func layeredWorkflow(c *CaseContext) workflowRun {
 				return err
 			}
 		}
-		if err = jointRecord(ctx, c, key+"-path", cachepath.JointLayeredCTO, phase, before, after, uint64(len(data))); err != nil {
+		if phase.IsLayeredRemote() {
+			after, err = settleJoint(ctx, c, after)
+			if err != nil {
+				return err
+			}
+		}
+		if err = jointRecord(ctx, c, key+"-path", name, cachepath.JointLayeredCTO, phase, before, after, uint64(len(data))); err != nil {
 			return err
 		}
 		return c.Checks.Bool(key+"-path", true, true)

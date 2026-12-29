@@ -271,8 +271,32 @@ func (w faultWriter) Write(b []byte) (int, error) {
 			os.Exit(9)
 		}
 	}
-	if w.spec != nil && f.Result.Errno == 0 && (f.Op == "write" || f.Op == "read_direct") {
-		if _, err := os.Stat(filepath.Join(w.spec.Mount, ".fixture-joint-normal")); err == nil {
+	// Simulate only the DingoFS upload log. The writer, restart and retained
+	// manifest verification use actual independent helpers and local files.
+	if f.Op == "publish_mutation" && w.spec != nil && f.Result.Errno == 0 && f.Error == "" && os.Getenv("DINGOFS_TEST_RANDOM_PUT") == "1" {
+		log := filepath.Join(filepath.Dir(w.spec.Mount), "log", "block_access_1001_fixture.log")
+		if err := os.WriteFile(log, []byte("async_put_block (fs/blocks/0/1/1001_0_4096, 4096) : OK <0.1>\n"), 0600); err != nil {
+			return 0, err
+		}
+	}
+	if f.Op == "rewrite_shared_sync" && w.spec != nil && w.spec.InstanceID == "handoff-lost" && f.Result.Errno == 0 && f.Error == "" {
+		os.Exit(9)
+	}
+	coldDigest := f.Op == "digest_first_open" && w.mode == "client3"
+	measuredRead := f.Op == "read_direct" || coldDigest
+	if w.spec != nil && f.Result.Errno == 0 && (f.Op == "write" || measuredRead) {
+		if mode, err := os.ReadFile(filepath.Join(w.spec.Mount, ".fixture-joint-normal")); err == nil && (!coldDigest || string(mode) == "cold-digest") {
+			// The target still returns the correct data. For neighbour-hit,
+			// credit only the second file to remote cache, and both reads to VFS.
+			remoteBytes, vfsBytes := f.Result.Bytes, f.Result.Bytes
+			if string(mode) == "neighbour-hit" && measuredRead && f.Result.Bytes > 0 {
+				other, err := os.ReadFile(filepath.Join(w.spec.Mount, ".fixture-neighbour"))
+				if err != nil {
+					return 0, err
+				}
+				remoteBytes = int64(len(other))
+				vfsBytes += remoteBytes
+			}
 			path := filepath.Join(w.spec.Mount, ".stats")
 			raw, _ := os.ReadFile(path)
 			lines := strings.Split(string(raw), "\n")
@@ -284,10 +308,23 @@ func (w faultWriter) Write(b []byte) (int, error) {
 				if f.Op == "write" && (key == "dingofs_remote_cache_cluster_cache_total_bytes" || key == "dingofs_block_write_block_bps_total_count") {
 					increment = f.Result.Bytes
 				}
-				if f.Op == "read_direct" && key == "dingofs_remote_cache_cluster_range_total_bytes" {
-					increment = f.Result.Bytes
+				if measuredRead {
+					switch key {
+					case "dingofs_remote_cache_cluster_range_total_bytes":
+						increment = remoteBytes
+					case "dingofs_vfs_read_bps_total_count":
+						if string(mode) == "missing-vfs" {
+							lines[i] = ""
+							continue
+						}
+						increment = vfsBytes
+					case "dingofs_block_read_block_bps_total_count":
+						if string(mode) == "object-fallback" {
+							increment = f.Result.Bytes
+						}
+					}
 				}
-				if f.Op == "read_direct" && key == "dingofs_remote_cache_hit_count" && f.Result.Bytes > 0 {
+				if measuredRead && key == "dingofs_remote_cache_hit_count" && f.Result.Bytes > 0 {
 					increment = 1
 				}
 				if increment > 0 {

@@ -157,7 +157,7 @@ func localStageRemoteWritebackReadWorkflow(c *CaseContext, twoLocalReads bool) w
 			if err != nil {
 				return &InconclusiveError{Reason: err.Error()}
 			}
-			*c.BaselineLocalEvidence = cachepath.EvaluateLocalRead(qb, qa, qa, afterFirst)
+			*c.BaselineLocalEvidence = cachepath.EvaluateLocalRead(qb, qa, qa, afterFirst, len(data))
 			if c.BaselineLocalEvidence.Status == cachepath.Inconclusive {
 				return &InconclusiveError{Reason: c.BaselineLocalEvidence.Reason}
 			}
@@ -192,7 +192,7 @@ func localStageRemoteWritebackReadWorkflow(c *CaseContext, twoLocalReads bool) w
 			if e != nil {
 				return &InconclusiveError{Reason: e.Error()}
 			}
-			*c.LocalEvidence = cachepath.EvaluateLocalRead(secondBefore, secondQuiet, secondQuiet, secondAfter)
+			*c.LocalEvidence = cachepath.EvaluateLocalRead(secondBefore, secondQuiet, secondQuiet, secondAfter, len(data))
 			if c.LocalEvidence.Status == cachepath.Inconclusive {
 				return &InconclusiveError{Reason: c.LocalEvidence.Reason}
 			}
@@ -235,7 +235,7 @@ func localStageRemoteWritebackReadWorkflow(c *CaseContext, twoLocalReads bool) w
 			if err != nil {
 				return &InconclusiveError{Reason: err.Error()}
 			}
-			*c.CacheEvidence = cachepath.Evaluate(rqb, rqa, rqa, ra)
+			*c.CacheEvidence = cachepath.Evaluate(rqb, rqa, rqa, ra, len(data))
 			if c.CacheEvidence.Status == cachepath.Inconclusive {
 				return &InconclusiveError{Reason: c.CacheEvidence.Reason}
 			}

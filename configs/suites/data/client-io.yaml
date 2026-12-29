@@ -1,0 +1,35 @@
+# 基础回归使用无缓存配置。按需单跑整个套件检查缓存配置下的数据正确性。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+suites:
+  client-io:
+    description: 跨端随机读、异文件与分区混合读写、轮换直接读写
+    matrix:
+      - profiles:
+          - dual.no-cache.stage-off
+          - dual.local-read.stage-off
+          - dual.local-writeback.all-suffixes
+          - dual.shared-remote.fill-on-write
+          - dual.layered-cache
+        cases: [io.random_reopen_hot, io.random_reopen_cold, io.random_reopen_quiet]
+      - profiles: [triple.no-cache.stage-off, triple.local-writeback.all-suffixes]
+        cases: [io.mixed_files_direct, io.mixed_partitions, io.rotate_direct]
+      - profiles: [triple.local-read.stage-off, triple.shared-remote.fill-on-write]
+        cases: [io.rotate_direct]
+  regression:
+    description: 跨端发布后随机读与三端异文件混合
+    subset: true
+    matrix:
+      - profiles: [dual.no-cache.stage-off]
+        cases: [io.random_reopen_hot, io.random_reopen_cold, io.random_reopen_quiet]
+      - profiles: [triple.no-cache.stage-off]
+        cases: [io.mixed_files_direct]
+run:
+  timeout: 60m
+  seed: 1

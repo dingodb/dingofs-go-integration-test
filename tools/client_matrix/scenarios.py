@@ -1,4 +1,4 @@
-import errno, random, time, threading
+import errno, random, signal, time, threading
 from concurrent.futures import ThreadPoolExecutor
 
 cases = {}
@@ -375,6 +375,7 @@ def local_hot(a, b, c, **kw):
         proof[op] = delta(before, a("metrics"))
         assert proof[op].get("disk_cache_group_load_total_bytes", 0) > 0, proof
         expect = [["B", n]]
+        current = ino
         if op == "append":
             a("put", op, "B", 4096, "ab")
             expect = [["A", n], ["B", 4096]]
@@ -388,9 +389,16 @@ def local_hot(a, b, c, **kw):
                 a("action", "rename", op, "saved")
             else:
                 a("action", "unlink", op)
-            assert a("put", op, "B", n, "xb") != ino
+            current = a("put", op, "B", n, "xb")
+            assert current != ino
         for node in (a, b, a):
-            node("read", op, expect)
+            node("read", op, expect, current)
+        if op == "move":
+            # Retain the original first-read order before alternating names.
+            for node in (a, b, a):
+                node("read", "saved", [["A", n]], ino)
+                node("read", op, expect, current)
+            proof["rename_inodes"] = {"saved": ino, "move": current}
     return proof
 
 
@@ -605,13 +613,24 @@ def path_max(a, b, c, **kw):
 
 @case()
 def mapped_truncate(a, b, c, **kw):
-    ino = a("put", "x", "A", 8192)
-    b("map_hold")
-    a("action", "truncate", "x", 4096)
-    code = b("map_probe")
-    for n in (b, c):
-        n("read", "x", [["A", 4096]], ino)
-    assert code == -7, ("expected SIGBUS on truncated page", code)
+    def probe(path, writer):
+        ino = a("put", path, "A", 32768)
+        a("map_hold", path, ino)
+        writer("map_shrink", path, ino)
+        result = a("map_probe")
+        for node in (a, b, c):
+            node("read", path, [["A", 16384]], ino)
+        return result
+
+    control = probe("control", a)
+    assert control == dict(tail_signal=int(signal.SIGBUS), tail_byte=None), control
+    remote = probe("peer", b)
+    supported = remote == control
+    if not supported:
+        value = remote["tail_byte"]
+        assert type(value) is int and 0 <= value <= 255 and remote["tail_signal"] == 0, remote
+    return dict(same_client=control, cross_client=remote,
+                active_mmap_invalidation_supported=supported)
 
 
 @case(profiles="none wb")

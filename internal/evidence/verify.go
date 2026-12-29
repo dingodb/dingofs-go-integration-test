@@ -69,8 +69,16 @@ func VerifyExecution(r report.Report, c report.CaseResult, draft *cases.Draft) e
 	} else if c.Status != report.Pass || c.Diagnostic != nil {
 		return fmt.Errorf("expected an assertion verdict")
 	}
+	if err := verifyIsolation(r, *group, c, tc, draft); err != nil {
+		return &cases.InconclusiveError{Reason: err.Error()}
+	}
 	if err := verifySteps(tc, c, identity); err != nil {
 		return err
+	}
+	if tc.ID == "data.generation_first_open" {
+		if err := cases.VerifyGenerationSamples(tc, c); err != nil {
+			return &cases.InconclusiveError{Reason: err.Error()}
+		}
 	}
 	return recovery(c)
 }

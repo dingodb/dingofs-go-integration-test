@@ -5,6 +5,7 @@
       "name": "挂载与会话",
       "id": "mount",
       "cases": [
+        "data.random_overwrite_remount",
         "data.remount_persistence",
         "mount_subdir.bidirectional_visibility",
         "mount_subdir.nested_mapping",
@@ -134,8 +135,10 @@
         "data.same_page_writes",
         "data.seam_handoff",
         "data.seeded_boundary_patches",
+        "data.seeded_truncate_mix",
         "data.shrink_prefix_race",
         "data.shrink_sparse_patch",
+        "data.size_boundary_transitions",
         "data.size_transition_matrix",
         "data.sparse_double_seam",
         "data.sparse_seek_write",
@@ -143,7 +146,29 @@
         "fs.open_offsets_eof",
         "fs.smoke",
         "io.block_size_integrity_matrix",
-        "io.random_sequential_pattern_matrix"
+        "io.direct_buffered",
+        "io.fallocate_extend",
+        "io.fallocate_keep_size",
+        "io.large_requests_single",
+        "io.large_requests_triple",
+        "io.mixed_files_direct",
+        "io.mixed_partitions",
+        "io.mmap_msync",
+        "io.mmap_truncate",
+        "io.parallel_files_single",
+        "io.parallel_files_triple",
+        "io.punch_hole",
+        "io.random_mixed",
+        "io.random_sequential_pattern_matrix",
+        "io.random_write_peer_read",
+        "io.random_write_random_read",
+        "io.random_write_sequential_read",
+        "io.request_sizes_single",
+        "io.request_sizes_triple",
+        "io.sequential_mixed",
+        "io.sequential_write_random_read",
+        "io.zero_range",
+        "io.zero_range_keep_size"
       ]
     },
     {
@@ -155,6 +180,7 @@
         "data.alias_append_after_cut",
         "data.append_visibility",
         "data.chunk_cache_matrix",
+        "data.chunk_remote_first",
         "data.close_to_open_append_visibility",
         "data.close_to_open_chunk_visibility",
         "data.close_to_open_extend_visibility",
@@ -163,9 +189,12 @@
         "data.close_to_open_visibility",
         "data.empty_peer_rewrite",
         "data.fdatasync_replace",
+        "data.fsync_open_sample",
         "data.fsync_two_readers",
         "data.fsync_visibility",
+        "data.generation_first_open",
         "data.generation_invalidation_matrix",
+        "data.held_reopen_first",
         "data.mixed_tail_handoff",
         "data.multi_reader_visibility",
         "data.overwrite_read_race",
@@ -185,6 +214,7 @@
         "data.sliding_handoff",
         "data.sync_rename_close",
         "data.truncate_append_continuous_visibility",
+        "data.truncate_append_handoff",
         "data.truncate_append_visibility",
         "data.truncate_extend_zero_fill",
         "data.truncate_visibility",
@@ -192,7 +222,12 @@
         "data.unlink_recreate_immediate",
         "data.unlink_recreate_visibility",
         "data.write_during_read_consistency",
+        "data.writeback_close_history",
         "data.writer_return",
+        "io.random_reopen_cold",
+        "io.random_reopen_hot",
+        "io.random_reopen_quiet",
+        "io.rotate_direct",
         "metadata.cross_client_manifest_10k"
       ]
     },
@@ -207,6 +242,7 @@
         "data.hot_replace",
         "data.hot_replace_held",
         "data.open_unsynced_crash_diagnostic",
+        "data.random_overwrite_drained",
         "data.writeback_recreate_inode",
         "data.writeback_remote_persistence",
         "data.writeback_rename_held_fd",
@@ -222,12 +258,19 @@
       "cases": [
         "cache.local_disk_read",
         "cache.local_disk_writeback_read",
+        "cache.local_hot_append",
+        "cache.local_hot_overwrite",
+        "cache.local_hot_rename_recreate",
+        "cache.local_hot_truncate",
+        "cache.local_hot_unlink_recreate",
         "cache.no_cache_read",
         "cache.refresh_local_cycles",
         "cache.refresh_local_overwrite",
         "cache.refresh_local_recreate",
         "cache.refresh_writeback_replace",
-        "cache.refresh_writeback_shorten"
+        "cache.refresh_writeback_shorten",
+        "cache.writeback_hot_mutation",
+        "cache.writeback_suffix"
       ]
     },
     {
@@ -706,6 +749,38 @@
       "smoke": false,
       "sample": false,
       "quick": 1
+    },
+    {
+      "config": "configs/suites/filesystem/file.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-off",
+      "case": "io.sequential_write_random_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/file.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-off",
+      "case": "io.random_write_random_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/file.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-off",
+      "case": "io.sequential_mixed",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/file.yaml",
+      "suite": "integration",
+      "profile": "single.no-cache.stage-off",
+      "case": "io.random_mixed",
+      "smoke": false,
+      "sample": false
     },
     {
       "config": "configs/suites/filesystem/file.yaml",
@@ -1378,6 +1453,62 @@
       "suite": "cache-refresh",
       "profile": "dual.layered-cache",
       "case": "cache.refresh_layered_replace",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/cache/local-invalidation.yaml",
+      "suite": "cache-local-invalidation",
+      "profile": "single.local-read.stage-on",
+      "case": "cache.local_hot_overwrite",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/cache/local-invalidation.yaml",
+      "suite": "cache-local-invalidation",
+      "profile": "single.local-read.stage-on",
+      "case": "cache.local_hot_append",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/cache/local-invalidation.yaml",
+      "suite": "cache-local-invalidation",
+      "profile": "single.local-read.stage-on",
+      "case": "cache.local_hot_truncate",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/cache/local-invalidation.yaml",
+      "suite": "cache-local-invalidation",
+      "profile": "single.local-read.stage-on",
+      "case": "cache.local_hot_unlink_recreate",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/cache/local-invalidation.yaml",
+      "suite": "cache-local-invalidation",
+      "profile": "single.local-read.stage-on",
+      "case": "cache.local_hot_rename_recreate",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/cache/local-invalidation.yaml",
+      "suite": "cache-local-invalidation",
+      "profile": "single.local-writeback.all-suffixes",
+      "case": "cache.writeback_hot_mutation",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/cache/local-invalidation.yaml",
+      "suite": "cache-local-invalidation",
+      "profile": "single.local-writeback.selected-suffixes",
+      "case": "cache.writeback_suffix",
       "smoke": false,
       "sample": false
     },
@@ -2414,8 +2545,48 @@
     {
       "config": "configs/suites/consistency/visibility.yaml",
       "suite": "cache-consistency",
+      "profile": "triple.local-read.stage-off",
+      "case": "data.generation_first_open",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/visibility.yaml",
+      "suite": "cache-consistency",
       "profile": "triple.layered-cache",
       "case": "data.generation_invalidation_matrix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/visibility.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.layered-cache",
+      "case": "data.generation_first_open",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/visibility.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.no-cache.stage-off",
+      "case": "data.generation_first_open",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/visibility.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.local-writeback.all-suffixes",
+      "case": "data.generation_first_open",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/visibility.yaml",
+      "suite": "cache-consistency",
+      "profile": "triple.shared-remote.fill-on-write",
+      "case": "data.generation_first_open",
       "smoke": false,
       "sample": false
     },
@@ -3265,6 +3436,286 @@
       "suite": "joint-publication",
       "profile": "dual.local-writeback.all-suffixes",
       "case": "data.hot_replace_held",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/client-io.yaml",
+      "suite": "client-io",
+      "profile": "dual.no-cache.stage-off",
+      "case": "io.random_reopen_hot",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/client-io.yaml",
+      "suite": "client-io",
+      "profile": "dual.no-cache.stage-off",
+      "case": "io.random_reopen_cold",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/client-io.yaml",
+      "suite": "client-io",
+      "profile": "dual.no-cache.stage-off",
+      "case": "io.random_reopen_quiet",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/client-io.yaml",
+      "suite": "client-io",
+      "profile": "triple.no-cache.stage-off",
+      "case": "io.mixed_files_direct",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/client-io.yaml",
+      "suite": "client-io",
+      "profile": "triple.no-cache.stage-off",
+      "case": "io.mixed_partitions",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/client-io.yaml",
+      "suite": "client-io",
+      "profile": "triple.no-cache.stage-off",
+      "case": "io.rotate_direct",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/request-size.yaml",
+      "suite": "request-size",
+      "profile": "single.no-cache.stage-off",
+      "case": "io.request_sizes_single",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/request-size.yaml",
+      "suite": "request-size",
+      "profile": "triple.no-cache.stage-off",
+      "case": "io.request_sizes_triple",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/request-size.yaml",
+      "suite": "large-requests",
+      "profile": "single.no-cache.stage-off",
+      "case": "io.large_requests_single",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/request-size.yaml",
+      "suite": "large-requests",
+      "profile": "triple.no-cache.stage-off",
+      "case": "io.large_requests_triple",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/publication-reads.yaml",
+      "suite": "publication-reads",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.held_reopen_first",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/publication-reads.yaml",
+      "suite": "publication-reads",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.fsync_open_sample",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/publication-reads.yaml",
+      "suite": "publication-reads",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "data.fsync_open_sample",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/consistency/publication-reads.yaml",
+      "suite": "publication-reads",
+      "profile": "triple.local-writeback.history",
+      "case": "data.writeback_close_history",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/file-patterns.yaml",
+      "suite": "file-patterns",
+      "profile": "single.no-cache.stage-off",
+      "case": "io.random_write_sequential_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/file-patterns.yaml",
+      "suite": "file-patterns",
+      "profile": "single.no-cache.stage-off",
+      "case": "io.parallel_files_single",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/file-patterns.yaml",
+      "suite": "file-patterns",
+      "profile": "dual.no-cache.stage-off",
+      "case": "io.random_write_peer_read",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/file-patterns.yaml",
+      "suite": "file-patterns",
+      "profile": "triple.no-cache.stage-off",
+      "case": "io.parallel_files_triple",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/boundary-io.yaml",
+      "suite": "boundary-io",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.size_boundary_transitions",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/boundary-io.yaml",
+      "suite": "boundary-io",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.truncate_append_handoff",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/boundary-io.yaml",
+      "suite": "boundary-io",
+      "profile": "dual.cto.direct",
+      "case": "data.truncate_append_handoff",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/boundary-io.yaml",
+      "suite": "boundary-io",
+      "profile": "triple.shared-remote.fill-on-write",
+      "case": "data.chunk_remote_first",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/random-mutation.yaml",
+      "suite": "random-mutation",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.seeded_truncate_mix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/random-mutation.yaml",
+      "suite": "random-mutation",
+      "profile": "dual.no-cache.stage-off",
+      "case": "data.random_overwrite_remount",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/random-mutation.yaml",
+      "suite": "random-mutation",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "data.seeded_truncate_mix",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/random-mutation.yaml",
+      "suite": "random-mutation",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "data.random_overwrite_remount",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/random-mutation.yaml",
+      "suite": "random-mutation",
+      "profile": "dual.local-writeback.all-suffixes",
+      "case": "data.random_overwrite_drained",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/range-io.yaml",
+      "suite": "range-io",
+      "profile": "dual.no-cache.direct-buffered",
+      "case": "io.direct_buffered",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/range-io.yaml",
+      "suite": "range-io",
+      "profile": "dual.no-cache.range-direct",
+      "case": "io.fallocate_extend",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/range-io.yaml",
+      "suite": "range-io",
+      "profile": "dual.no-cache.range-direct",
+      "case": "io.fallocate_keep_size",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/range-io.yaml",
+      "suite": "range-io",
+      "profile": "dual.no-cache.range-direct",
+      "case": "io.punch_hole",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/range-io.yaml",
+      "suite": "range-io",
+      "profile": "dual.no-cache.range-direct",
+      "case": "io.zero_range",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/range-io.yaml",
+      "suite": "range-io",
+      "profile": "dual.no-cache.range-direct",
+      "case": "io.zero_range_keep_size",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/mapped-io.yaml",
+      "suite": "mapped-io",
+      "profile": "dual.no-cache.mapped",
+      "case": "io.mmap_msync",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/data/mapped-io.yaml",
+      "suite": "mapped-io",
+      "profile": "dual.no-cache.mapped",
+      "case": "io.mmap_truncate",
       "smoke": false,
       "sample": false
     }

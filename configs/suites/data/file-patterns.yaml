@@ -1,0 +1,44 @@
+# 随机写后顺序读回和独立文件并发。日常仅选单端无缓存随机写。
+version: 4
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/single-client.yaml
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+
+suites:
+  file-patterns:
+    description: 单端与跨端随机写后顺序读、三任务与三端独立文件读写
+    matrix:
+      - profiles:
+          - single.no-cache.stage-off
+          - single.local-read.stage-on
+          - single.local-writeback.all-suffixes
+          - single.shared-remote.fill-on-write
+        cases: [io.random_write_sequential_read, io.parallel_files_single]
+      - profiles: [single.layered-cache]
+        cases: [io.random_write_sequential_read]
+      - profiles:
+          - dual.no-cache.stage-off
+          - dual.local-read.stage-off
+          - dual.local-writeback.all-suffixes
+          - dual.shared-remote.fill-on-write
+          - dual.layered-cache
+        cases: [io.random_write_peer_read]
+      - profiles:
+          - triple.no-cache.stage-off
+          - triple.local-read.stage-off
+          - triple.local-writeback.all-suffixes
+          - triple.shared-remote.fill-on-write
+        cases: [io.parallel_files_triple]
+  regression:
+    description: 单端 8 MiB 缓冲随机写后顺序读回
+    subset: true
+    matrix:
+      - profiles: [single.no-cache.stage-off]
+        cases: [io.random_write_sequential_read]
+run:
+  timeout: 60m
+  seed: 1

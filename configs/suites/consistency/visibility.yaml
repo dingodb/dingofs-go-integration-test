@@ -64,6 +64,7 @@ suites:
       meta.remote_cache_rename_overwrite_atomicity: [dual.shared-remote.fill-on-write]
       data.chunk_cache_matrix: [triple.local-writeback.default-suffix, triple.local-read.stage-off]
       data.generation_invalidation_matrix: [triple.local-writeback.default-suffix, triple.layered-cache]
+      data.generation_first_open: [triple.no-cache.stage-off, triple.local-read.stage-off, triple.local-writeback.all-suffixes, triple.shared-remote.fill-on-write, triple.layered-cache]
       data.writeback_rename_held_fd: [triple.local-writeback.default-suffix]
       data.writeback_recreate_inode: [triple.local-writeback.default-suffix]
       data.two_writer_truncate_append: [triple.local-writeback.default-suffix]

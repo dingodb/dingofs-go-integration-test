@@ -1,0 +1,41 @@
+version: 2
+id: io.mmap_truncate
+name: 共享映射保留区写与并发截短
+description: A 保持共享映射，B 保持同一文件的可写句柄，同时放行前缀更新与截短。两端全部关闭后独立验证保留区。
+category: data-consistency
+run_level: regression
+steps:
+- id: hold
+  operation: 两端持有同一文件
+  description: A 写满 32 KiB，B 预读。A 保持可写共享映射，B 打开同一 inode 等待截断。
+  checks:
+  - id: baseline
+    expect: 完整底稿、长度、inode 和 EOF 正确。
+  - id: map-ready
+    expect: A 持有 32 KiB 的可写共享映射。
+  - id: truncate-ready
+    expect: B 打开的可写文件与映射指向同一 inode。
+- id: change
+  after: hold
+  operation: 并发修改保留区和截短
+  description: 同时放行 A 的前 4 KiB 映射写及 MS_SYNC 和 B 的截短至 16 KiB 及 fsync。两端返回后才解除映射并关闭句柄。
+  checks:
+  - id: changes
+    expect: 映射同步范围、写入内容、截短目标及文件同步正确。
+  - id: unmap
+    expect: A 成功解除原映射并关闭。
+  - id: close
+    expect: B 成功关闭原截断句柄。
+- id: verify
+  after: change
+  operation: 双端重新读取截短文件
+  description: A 和 B 分别重新打开，普通读至 EOF 后关闭，再以独立只读共享映射核对整份数据。
+  checks:
+  - id: a/read
+    expect: A 读到 4 KiB 新前缀和 12 KiB 原数据，文件末尾准确。
+  - id: a/map
+    expect: A 的新映射内容、长度和 inode 正确。
+  - id: b/read
+    expect: B 重开读到相同的 16 KiB 与 EOF。
+  - id: b/map
+    expect: B 的新映射与种子模型逐代计算的摘要一致。

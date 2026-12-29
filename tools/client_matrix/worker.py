@@ -7,6 +7,7 @@ MDS = ",".join("10.220.32.%d:26900" % i for i in (40, 41, 42))
 FS = "dingofs-main-auto"
 BIN = Path.home() / ".dingo/components/dingo-client/main/dingo-client"
 proc = None
+mapping = None
 held = None
 ops = {}
 
@@ -26,7 +27,7 @@ def mounted():
 @operation
 def stop(term=False):
     global proc
-    if held is not None:
+    if held is not None or mapping is not None:
         closefd()
     os.chdir(work)
     if proc is None:
@@ -277,7 +278,10 @@ def fd(v="", offset=0):
 
 @operation
 def closefd():
-    global held
+    global held, mapping
+    if mapping is not None:
+        mapping.close()
+        mapping = None
     if held:
         held.close()
     held = None
@@ -491,25 +495,63 @@ def path_limit():
 
 
 @operation
-def map_hold():
+def map_hold(path, inode):
     global mapping
-    with open("x", "rb") as f:
-        mapping = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
-        assert mapping[:] == b"A" * 8192
+    assert mapping is None
+    assert 24576 // mmap.PAGESIZE * mmap.PAGESIZE >= 16384, "tail shares a retained page"
+    with open(path, "rb") as f:
+        st = os.fstat(f.fileno())
+        assert (st.st_ino, st.st_size) == (inode, 32768)
+        mapping = mmap.mmap(f.fileno(), 32768, flags=mmap.MAP_SHARED, prot=mmap.PROT_READ)
+
+
+@operation
+def map_shrink(path, inode):
+    with open(path, "r+b", buffering=0) as f:
+        assert os.fstat(f.fileno()).st_ino == inode
+        os.ftruncate(f.fileno(), 16384)
+        os.fsync(f.fileno())
+        assert os.fstat(f.fileno()).st_size == 16384
 
 
 @operation
 def map_probe():
-    # Keep a possible SIGBUS in a child process. Never write a core file.
+    # A fault before the retained-prefix marker is not a successful tail probe.
     import resource
+    import signal
 
-    pid = os.fork()
-    if not pid:
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        os._exit(0 if mapping[4096] == 65 else 2)
-    code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
-    mapping.close()
-    return code
+    global mapping
+    assert mapping is not None
+    rd, wr = os.pipe()
+    try:
+        pid = os.fork()
+        if not pid:
+            try:
+                os.close(rd)
+                resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+                signal.signal(signal.SIGBUS, signal.SIG_DFL)
+                if mapping[:4096] != b"A" * 4096:
+                    os._exit(2)
+                os.write(wr, b"P")
+                os.write(wr, mapping[24576:24577])
+                os._exit(0)
+            except BaseException:
+                os._exit(3)
+        code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+        os.close(wr)
+        wr = None
+        data = os.read(rd, 3)
+        if data == b"P" and code == -signal.SIGBUS:
+            return dict(tail_signal=int(signal.SIGBUS), tail_byte=None)
+        if len(data) == 2 and data[:1] == b"P" and code == 0:
+            return dict(tail_signal=0, tail_byte=data[1])
+        raise AssertionError(("invalid held mapping result", code, data))
+    finally:
+        if wr is not None:
+            os.close(wr)
+        os.close(rd)
+        mapping.close()
+        mapping = None
 
 
 @operation

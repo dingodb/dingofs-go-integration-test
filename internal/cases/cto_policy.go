@@ -11,7 +11,7 @@ import (
 // cannot defer the initial read or silently drop a version from the matrix.
 func validateCTOPublication(d CaseDefinition) error {
 	p := d.Publication
-	if CaseContract(d.ID) != CloseToOpen && publicationKind(d) == "" {
+	if !usesCTOPublication(d.ID) && publicationKind(d) == "" {
 		if p != nil {
 			return fmt.Errorf("publication is limited to close-to-open cases")
 		}

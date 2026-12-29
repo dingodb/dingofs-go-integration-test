@@ -45,6 +45,8 @@ type FileCall struct {
 	Error    string `json:"error,omitempty"`
 }
 type HelperEvent struct {
+	ReadEpoch     string        `json:"read_epoch,omitempty"`
+	ReadFinal     bool          `json:"read_final,omitempty"`
 	Calls         []FileCall    `json:"calls,omitempty"`
 	Started       time.Time     `json:"started,omitzero"`
 	Duration      time.Duration `json:"duration_ns,omitempty"`

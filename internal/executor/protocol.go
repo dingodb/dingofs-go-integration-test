@@ -13,8 +13,10 @@ import (
 	"time"
 )
 
-const Protocol = 27
-const Build = "dingofs-test-runner-r25"
+// Shared mappings require held descriptors and explicit msync evidence.
+// Reject older helpers at handshake, before dispatching any file mutation.
+const Protocol = 36
+const Build = "dingofs-test-runner-r34"
 const maxFrame = 1 << 20
 const chunkSize = 64 << 10
 const maxSeededFileSize = 16 << 20
@@ -76,6 +78,12 @@ type header struct {
 	Op                                           string
 }
 type frame struct {
+	HelperPID         int                      `json:",omitempty"`
+	History           *posix.HistoryMutation   `json:",omitempty"`
+	Commit            *posix.HistoryCommit     `json:",omitempty"`
+	ClientIO          *posix.ClientIORequest   `json:",omitempty"`
+	ClientIOResult    *posix.ClientIOEvidence  `json:",omitempty"`
+	BasicIO           *posix.BasicIOEvidence   `json:",omitempty"`
 	OffsetProbe       *posix.OffsetProbe       `json:",omitempty"`
 	PublicationChange *posix.PublicationChange `json:",omitempty"`
 	Calls             []steptrace.FileCall     `json:"file_calls,omitempty"`

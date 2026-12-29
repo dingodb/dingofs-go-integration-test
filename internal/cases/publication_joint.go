@@ -331,7 +331,7 @@ func swapJoint(mode string) func(context.Context, *CaseContext, workflowBegin) e
 			}
 			for i, phase := range []cachepath.JointPhase{first, cachepath.JointLocalRead} {
 				key := []string{"warm/first", "warm/repeat"}[i]
-				e = (invalidationPlan{}).measure(ctx, c, key, path, phase, old.contents[0], func() error {
+				e = (invalidationPlan{}).measure(ctx, c, key, paths[0], path, phase, old.contents[0], func() error {
 					data, op, e := c.Cache.ReadFileDirect(ctx, paths[0])
 					if e == nil && directUnsupported(op) {
 						return &InconclusiveError{Reason: "direct read unsupported"}

@@ -1,0 +1,55 @@
+version: 1
+selections:
+- config: ../../configs/suites/data/random-mutation.yaml
+  suite: random-mutation
+  profiles:
+  - dual.local-writeback.all-suffixes
+- config: ../../configs/suites/data/boundary-io.yaml
+  suite: boundary-io
+  profiles:
+  - dual.no-cache.stage-off
+  - triple.shared-remote.fill-on-write
+- config: ../../configs/suites/data/range-io.yaml
+  suite: range-io
+  profiles:
+  - dual.no-cache.direct-buffered
+  - dual.no-cache.range-direct
+- config: ../../configs/suites/data/client-io.yaml
+  suite: client-io
+  profiles:
+  - dual.no-cache.stage-off
+  - triple.no-cache.stage-off
+- config: ../../configs/suites/consistency/publication-reads.yaml
+  suite: publication-reads
+  profiles:
+  - dual.no-cache.stage-off
+  - triple.local-writeback.history
+- config: ../../configs/suites/data/mapped-io.yaml
+  suite: mapped-io
+  profiles:
+  - dual.no-cache.mapped
+- config: ../../configs/suites/data/request-size.yaml
+  suite: large-requests
+  profiles:
+  - single.no-cache.stage-off
+  - triple.no-cache.stage-off
+- config: ../../configs/suites/data/file-patterns.yaml
+  suite: file-patterns
+  profiles:
+  - dual.no-cache.stage-off
+  - single.no-cache.stage-off
+  - triple.no-cache.stage-off
+- config: ../../configs/suites/data/basic-io.yaml
+  suite: basic-io
+  profiles:
+  - single.no-cache.stage-off
+- config: ../../configs/suites/data/request-size.yaml
+  suite: request-size
+  profiles:
+  - single.no-cache.stage-off
+  - triple.no-cache.stage-off
+run:
+  type: integration
+  timeout: 180m
+  seed: 20260811
+  parallel_groups: true

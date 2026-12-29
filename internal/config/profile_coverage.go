@@ -144,6 +144,9 @@ func presetOverrides(p profileDocument) string {
 	if p.WarmupSmallFile != nil {
 		values = append(values, "小文件预热 "+flagText(p.WarmupSmallFile))
 	}
+	if p.PrefetchBlocks != nil {
+		values = append(values, fmt.Sprintf("预取块数 %d", *p.PrefetchBlocks))
+	}
 	if p.ReaddirCache != nil {
 		values = append(values, "FUSE readdir "+flagText(p.ReaddirCache))
 	}

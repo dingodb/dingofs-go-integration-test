@@ -2,15 +2,37 @@ package executor_test
 
 import (
 	"context"
+	"dingofs-test/internal/cases"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/runner"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 )
+
+// Symlinked fixture mounts have no metadata cache. Expose the same
+// mount identity and runtime TTLs that attached readers must verify.
+func fixtureReaderPort(t *testing.T, mount string) int {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ClientStatService", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, ">mountpoint: %s<br>>name: fixture<br>", mount)
+	})
+	mux.HandleFunc("/flags", func(w http.ResponseWriter, _ *http.Request) {
+		for _, name := range []string{cases.DentryTTLFlag, cases.InodeTTLFlag, cases.ChunkTTLFlag} {
+			fmt.Fprintf(w, "%s (R) | 0 |\n", name)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv.Listener.Addr().(*net.TCPAddr).Port
+}
 
 func TestRenameObservationsLinkToOperationTiming(t *testing.T) {
 	t.Setenv("DINGOFS_ENVIRONMENT_ID", "test")
@@ -30,7 +52,7 @@ environment:
   clients:
     instances:
       client1: {mount: %s}
-      client2: {mount: %s}
+      client2: {mount: %s, cache_metrics_port: %d}
 groups:
   timing:
     clients:
@@ -39,7 +61,7 @@ groups:
     cases: [meta.rename_visibility, meta.directory_tree_rename_visibility]
 run:
   output: %s
-`, writer, reader, output)
+`, writer, reader, fixtureReaderPort(t, reader), output)
 	if err := os.WriteFile(config, []byte(text), 0600); err != nil {
 		t.Fatal(err)
 	}

@@ -105,6 +105,7 @@ func (f *layeredFixture) ReadFileDirect(ctx context.Context, p string) ([]byte, 
 }
 func (f *layeredFixture) CacheStats(ctx context.Context) ([]byte, executor.OpResult, error) {
 	raw, r, e := f.jointNormalClient.CacheStats(ctx)
+	raw = withLayeredMeters(raw, f.load+f.local, 0)
 	return []byte(strings.Replace(string(raw), "group_load_total_bytes: 0", fmt.Sprintf("group_load_total_bytes: %d", f.local), 1) + "dingofs_disk_cache_0_stage_blocks: 0\n"), r, e
 }
 func layeredSuccessContext(t *testing.T, l *check.Ledger) *CaseContext {

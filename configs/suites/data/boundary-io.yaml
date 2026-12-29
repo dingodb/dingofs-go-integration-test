@@ -1,0 +1,24 @@
+# 三端同组远端命中、双端尺寸转换与截断追加，均按发布后终态判定。
+version: 4
+name: boundary-io
+description: 跨块冷热读取、空文件扩缩和两端截断追加
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+  - ../../profiles/clients/cto.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+  - ../../profiles/topologies/cto.yaml
+matrix:
+  - profiles: [triple.shared-remote.fill-on-write]
+    cases: [data.chunk_remote_first]
+  - profiles: [dual.no-cache.stage-off, dual.local-read.stage-off, dual.local-writeback.all-suffixes, dual.shared-remote.fill-on-write]
+    cases: [data.size_boundary_transitions, data.truncate_append_handoff]
+  - profiles: [dual.layered-cache]
+    cases: [data.size_boundary_transitions]
+  - profiles: [dual.cto.direct]
+    cases: [data.truncate_append_handoff]
+run:
+  timeout: 60m
+  seed: 20260811

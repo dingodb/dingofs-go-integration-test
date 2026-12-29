@@ -1,0 +1,21 @@
+version: 2
+id: io.random_write_random_read
+name: 随机写后换序随机读及 EOF
+description: 单客户端使用运行种子生成 1 MiB 文件，按 4 KiB 请求执行并逐次核验，再重开检查终态。
+category: filesystem-function
+run_level: regression
+steps:
+- id: exercise
+  operation: 逐次核验读写
+  description: 随机定位写满并关闭，换序读遍全部块，再从 EOF 前 17 字节、EOF 和其后一字节开始读。
+  checks:
+  - id: writes
+    expect: 256 次定位写各返回 4096，乱序覆盖全部块。
+  - id: reads
+    expect: 按不同于写入的排列逐块校验长度和数据，三个尾部请求依次返回 17、0、0 字节，尾部内容正确。
+- id: reopen
+  operation: 重开核对整文件
+  description: 同步并关闭写入句柄后，独立重开并顺序读完整文件。
+  checks:
+  - id: final
+    expect: 文件长度为 1048576 字节，SHA-256 与按成功写入构建的模型一致。

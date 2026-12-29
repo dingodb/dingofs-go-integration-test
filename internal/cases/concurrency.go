@@ -31,7 +31,13 @@ var parallelVersions = map[string]int{
 
 // AllowsParallel is shared by planning and execution.
 func AllowsParallel(c Case) bool {
-	return ReviewedParallel(c) && c.Definition.Isolation != "exclusive" && c.Definition.Isolation != "fresh" && !c.Definition.FreshClientSession
+	// The existing approvals cover private namespace I/O only. A draft
+	// inheriting the same ID/version must not inherit permission to observe
+	// counters or operate on shared resources.
+	e := c.Execution
+	return ReviewedParallel(c) && len(e.Capabilities) == 0 && len(e.CacheMembers) == 0 &&
+		e.JointMode == "" && e.AttachedMetricsRole == "" && e.CacheReadProfile == "" &&
+		!e.SharedCacheGroup && len(e.RoleCaches) == 0 && c.Definition.Isolation != "exclusive" && c.Definition.Isolation != "fresh" && !c.Definition.FreshClientSession
 }
 
 // ReviewedParallel checks the reviewed ID and version before applying any

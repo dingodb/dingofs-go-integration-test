@@ -8,6 +8,9 @@ import (
 )
 
 func validateFilesystemSemanticsParameters(d CaseDefinition) (bool, error) {
+	if d.ID == posix.RandomWritePeerRead || posix.IsSingleClientIO(d.ID) || IsBasicIO(d.ID) || posix.IsRangeIO(d.ID) || posix.IsRandomReopen(d.ID) || posix.IsTripleIO(d.ID) {
+		return true, validateParameterKeys(d)
+	}
 	switch d.ID {
 	case "meta.exclusive_create_race", "fs.open_offsets_eof", "data.rename_held_write", "data.reopen_sample", "data.reopen_quiet", "meta.publish_peer_changes", "meta.rename_unlink_race", "meta.cross_parent_subtree", "metadata.group_mask", "metadata.setgid_directory", "metadata.creation_mask", "metadata.alias_permission", "metadata.replace_permission", "metadata.denied_mutations", "fs.rename_nonempty_integrity", "meta.warm_exclusive_create", "meta.mkdir_race", "meta.file_directory_race", "meta.parallel_create_unlink", "meta.parallel_rename", "meta.cross_parent_replace_read", "meta.cross_parent_reuse", "meta.publish_add", "meta.publish_delete", "meta.publish_edit", "meta.publish_positive", "meta.publish_negative", "meta.publish_first", "meta.swap_plain", "meta.swap_local", "meta.swap_layered", "data.hot_replace", "data.hot_replace_held", "data.overlap_serial", "data.pwrite_history", "fs.name_byte_boundary", "fs.symlink_failure_lifecycle", "meta.replace_open_snapshot", "metadata.directory_access_cycle", "fs.cross_parent_lifecycle", "meta.unlink_open_race", "metadata.access_revocation", "fs.directory_failure_integrity", "fs.failed_operations_preserve_state", "metadata.rsync_directory_mtime", "data.manifest_first_read", "meta.directory_publish_cold", "meta.directory_publish_participant", "meta.warm_tree_replacement":
 		return true, validateParameterKeys(d)

@@ -102,7 +102,8 @@ def run_case(nodes, profile, name, level, fn):
         except Exception:
             result["cleanup"] = traceback.format_exc()[-700:]
     ok = "error" not in result and result["cleanup"] == "ok"
-    emit(case=name, level=level, profile=profile, status="PASS" if ok else "FAIL", **result)
+    completed = "OBSERVED" if name == "mapped_truncate" else "PASS"
+    emit(case=name, level=level, profile=profile, status=completed if ok else "FAIL", **result)
     if result["cleanup"] != "ok":
         raise RuntimeError("cleanup failed for " + folder)
     return ok

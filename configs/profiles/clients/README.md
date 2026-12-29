@@ -4,6 +4,7 @@
 
 | 要验证什么 | 参数文件 | 预设数 |
 | --- | --- | ---: |
+| 互换直接和缓冲路径，验证区间修改 | [range-io.yaml](range-io.yaml) | 2 |
 | 基础读写、本地读缓存、写回及重启恢复 | [local.yaml](local.yaml) | 8 |
 | 借用环境已有的缓存组 `shared`，验证分层缓存、填充和写回 | [remote-shared.yaml](remote-shared.yaml) | 9 |
 | 使用本批次申请的独立缓存组 `subject`，验证读写、重挂和成员中断 | [remote-isolated.yaml](remote-isolated.yaml) | 5 |
@@ -84,6 +85,7 @@
 | `no-cache-stage-off` | 关 | 关 | 关 | fdatasync 崩溃边界及文件工具回归 |
 | `local-read-cache` | 开 | 开 | 关 | 连续直接读取，核对本地加载 |
 | `local-read-cache-stage-off` | 开 | 关 | 关 | 关闭暂存，检查跨端重开可见性 |
+| `local-selective-writeback` | 开 | 开 | 仅匹配后缀 | 全局关闭，`.txt:.yaml` 暂存，`.dat` 透写。用 `single.local-writeback.selected-suffixes` 选测 |
 | `local-writeback` | 开 | 开 | 开 | 显式空后缀，验证无扩展名文件写回 |
 | `local-writeback-default-suffix` | 开 | 开 | 开 | 沿用默认后缀策略，需核实具体文件是否匹配 |
 | `local-writeback-rate-limited` | 开 | 开 | 开 | 限制写入带宽，检查旧暂存数据是否覆盖新版本 |

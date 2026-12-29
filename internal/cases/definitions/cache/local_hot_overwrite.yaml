@@ -1,0 +1,74 @@
+version: 2
+id: cache.local_hot_overwrite
+features: [overwrite, local-cache, cache-refresh]
+name: 本地热缓存覆盖写后同端直读
+description: 同一挂载先读热原版本。原路径等长覆盖，所有字节应属于第二版。变更后首次直读立即校验，随后复读确认。
+category: cache
+run_level: regression
+parameters: {filename: payload, version_size: 8MiB, updated_size: 8MiB}
+steps:
+  - id: write
+    actor: client1
+    operation: 写入原版本
+    description: 按固定种子生成文件并写入后关闭。
+    checks:
+      - id: written
+        expect: 实际写入字节数等于原版本大小。
+  - id: cold
+    actor: client1
+    after: write
+    operation: 冷读并填充本地缓存
+    description: 直接读取原版本并等待填充计数稳定。
+    checks:
+      - id: cold-content
+        expect: 原版本的长度、完整字节和 EOF 与预期一致。
+      - id: cold-path
+        expect: 对象 GET 覆盖原版本，本地填充增加，远程读取无增量。
+  - id: warm
+    actor: client1
+    after: cold
+    operation: 复读确认本地命中
+    description: 在原挂载上重新打开并直接读取。
+    checks:
+      - id: warm-content
+        expect: 原版本的长度、完整字节和 EOF 与预期一致。
+      - id: warm-path
+        expect: 本地加载字节数等于文件大小，远程读取与对象 GET 均无增量。
+  - id: mutate
+    actor: client1
+    after: warm
+    operation: 等长覆盖热文件
+    description: 原路径等长覆盖，所有字节应属于第二版。
+    checks:
+      - id: changed
+        expect: 写入字节数等于更新后的文件大小。
+  - id: updated
+    actor: client1
+    after: mutate
+    operation: 立即直读变更后的原路径
+    description: 不等待过期、不重试，首次直读后再检查文件属性。
+    checks:
+      - id: updated-content
+        expect: 变更后文件的长度、完整字节和 EOF 与预期一致。
+      - id: updated-path
+        expect: 仅使用本地加载或对象读取，未使用远程缓存。
+      - id: updated-size
+        expect: 文件属性中的大小等于变更后的预期长度。
+  - id: repeat
+    actor: client1
+    after: updated
+    operation: 复读确认内容稳定
+    description: 关闭后再次直接读取原路径。
+    checks:
+      - id: repeat-content
+        expect: 变更后文件的长度、完整字节和 EOF 与预期一致。
+      - id: repeat-path
+        expect: 仅使用本地加载或对象读取，未使用远程缓存。
+  - id: cleanup
+    actor: client1
+    after: repeat
+    operation: 删除缓存用例文件
+    description: 删除本用例文件并确认路径消失。
+    checks:
+      - id: deleted
+        expect: 原路径删除后不存在。

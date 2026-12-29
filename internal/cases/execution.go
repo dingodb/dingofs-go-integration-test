@@ -114,7 +114,7 @@ func (e ExecutionRequirements) Validate() error {
 		}
 		switch e.CacheReadProfile {
 		case "layered-fill-cto", "remote-fill", "remote-no-fill-cto", "no-cache-cto", "remote-writeback",
-			"local-read-cto", "local-read-writeback", "local-stage-remote-no-fill-cto",
+			"local-read-cto", "local-read-writeback", "local-selective-writeback", "local-stage-remote-no-fill-cto",
 			"local-stage-remote-fill-cto", "local-stage-remote-no-fill-writeback", "local-stage-remote-fill-writeback":
 		default:
 			return fmt.Errorf("unknown cache read profile %q", e.CacheReadProfile)
@@ -216,7 +216,7 @@ func (e ExecutionRequirements) Validate() error {
 // BindSameMountCTO changes only the physical client requirement on this copy.
 // The writer and reader stay separate executor processes with their own FDs.
 func (c Case) BindSameMountCTO() (Case, error) {
-	if CaseContract(c.ID) != CloseToOpen || c.Execution.Clients.Mode != WriterReader {
+	if !usesCTOPublication(c.ID) || c.Execution.Clients.Mode != WriterReader {
 		return Case{}, fmt.Errorf("same_client_cto requires a two-actor strict CTO case, got %s", c.ID)
 	}
 	c.Execution.Clients = ClientRequirements{Mode: SameMountCTO}

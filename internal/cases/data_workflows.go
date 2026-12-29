@@ -109,12 +109,15 @@ func init() {
 		{Operation: "删除重建并核对新版本", Checks: []string{"deleted-path-absent", "publish/v5", "first-open/v5", "content/v5", "metadata/v5", "eof/v5", "read/v5", "stable/v5"}},
 	}, dataWorkflow(serialStrictMatrixPhases))
 
-	registerWorkflow("data.generation_invalidation_matrix", []string{"multi-client", "generation", "cache-invalidation", "rename", "truncate", "remount"}, []workflowStep{
+	generationSteps := []workflowStep{
 		{Operation: "发布初始版本并预热", Checks: []string{"initial-published"}},
 		{Operation: "逐代更新并从热读端校验", Checks: []string{"hot-all-generations"}},
 		{Operation: "冷读端校验最终版本", Checks: []string{"cold-final"}},
 		{Operation: "重挂载后核对最终版本", Checks: []string{"hot-remounted", "hot-after-remount"}},
-	}, dataWorkflow(generationMatrixPhases))
+	}
+	generationTags := []string{"multi-client", "generation", "cache-invalidation", "rename", "truncate", "remount"}
+	registerWorkflow("data.generation_invalidation_matrix", generationTags, generationSteps, dataWorkflow(generationMatrixPhases))
+	registerWorkflow("data.generation_first_open", generationTags, generationSteps, dataWorkflow(generationFirstPhases))
 
 	registerWorkflow("data.writeback_rename_publish", []string{"multi-client", "final-consistency", "normal-operation"}, []workflowStep{
 		{Operation: "发布并读取原文件", Checks: []string{"baseline-published", "baseline-visible"}},

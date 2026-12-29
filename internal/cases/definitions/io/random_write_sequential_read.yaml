@@ -1,0 +1,15 @@
+version: 2
+id: io.random_write_sequential_read
+name: 随机写后顺序读回
+description: 单端新建文件并在同步关闭后重新打开。每份文件 8 MiB，核对整文件 SHA-256 和 MD5。
+category: filesystem-function
+run_level: regression
+steps:
+- id: random
+  operation: 随机写后顺序读回
+  description: 每份文件按独立种子以缓冲方式乱序写入 2048 个 4 KiB 块，fsync 后关闭，再重开顺序读至 EOF。
+  checks:
+  - id: random/write
+    expect: 每个对齐偏移恰好写入一次，每次写满 4 KiB 且同步关闭成功。
+  - id: random/read
+    expect: 顺序读遍所有偏移，逐块内容、整文件摘要、inode、长度和 EOF 均正确。

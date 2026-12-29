@@ -88,7 +88,7 @@ func jointCounterChanges(a, b cachepath.JointSnapshot) string {
 	return strings.Join(changed, ", ")
 }
 
-func jointRecord(ctx context.Context, c *CaseContext, checkID string, mode cachepath.JointMode, phase cachepath.JointPhase, a, b cachepath.JointSnapshot, payloadBytes uint64) error {
+func jointRecord(ctx context.Context, c *CaseContext, checkID, path string, mode cachepath.JointMode, phase cachepath.JointPhase, a, b cachepath.JointSnapshot, payloadBytes uint64) error {
 	e := cachepath.EvaluateJointPhase(mode, phase, a, b)
 	if payloadBytes > 0 && e.Status == cachepath.Pass {
 		switch phase {
@@ -103,13 +103,13 @@ func jointRecord(ctx context.Context, c *CaseContext, checkID string, mode cache
 			if mode == cachepath.JointWriteback && (e.WriteDelta.RemotePutBytes < payloadBytes || e.ObjectDelta.PutBytes != 0 || e.WriteDelta.RemoteCacheBytes != 0) {
 				e.Status, e.Reason = cachepath.Fail, "remote staging does not exclusively cover payload"
 			}
-		case cachepath.JointPatchedRead, cachepath.JointLocalRead, cachepath.JointRead, cachepath.JointHitRead:
-			if e.ReadDelta.RemoteBytes+e.ReadDelta.LocalBytes < payloadBytes {
-				e.Status, e.Reason = cachepath.Fail, "measured read bytes do not cover payload"
+		case cachepath.JointLayeredRead, cachepath.JointLayeredPatchRead, cachepath.JointPatchedRead, cachepath.JointLocalRead, cachepath.JointRead, cachepath.JointHitRead:
+			if e.ReadDelta.LocalBytes > payloadBytes || e.ReadDelta.RemoteBytes != payloadBytes-e.ReadDelta.LocalBytes {
+				e.Status, e.Reason = cachepath.Fail, "measured read bytes differ from payload"
 			}
 		}
 	}
-	e.StepID = steptrace.StepID(ctx)
+	e.StepID, e.CheckID, e.Path, e.PayloadBytes = steptrace.StepID(ctx), checkID, path, payloadBytes
 	*c.JointPhases = append(*c.JointPhases, e)
 	if e.Status == cachepath.Inconclusive {
 		return &InconclusiveError{Reason: e.Reason}
@@ -291,7 +291,7 @@ func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mod
 	case "node_read", "capacity_cycle", "writeback_pending_restart", "writeback_flushed_restart":
 		diagnosticBytes = uint64(len(expected))
 	}
-	if err = jointRecord(ctx, c, "write-path", mode, cachepath.JointWrite, before, after, diagnosticBytes); err != nil {
+	if err = jointRecord(ctx, c, "write-path", name, mode, cachepath.JointWrite, before, after, diagnosticBytes); err != nil {
 		return err
 	}
 	if mode == cachepath.JointFillCTO {
@@ -318,7 +318,7 @@ func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mod
 		if hit {
 			phase = cachepath.JointHitRead
 		}
-		if e := jointRecord(ctx, c, key+"-path", mode, phase, a, b, diagnosticBytes); e != nil {
+		if e := jointRecord(ctx, c, key+"-path", name, mode, phase, a, b, uint64(len(expected))); e != nil {
 			return e
 		}
 		return c.Checks.Bool(key+"-path", true, true)

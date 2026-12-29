@@ -15,6 +15,7 @@ type LocalCounters struct {
 	RemoteBytes uint64 `json:"remote_bytes"`
 }
 type LocalSnapshot struct {
+	Meter      ReadMeter     `json:"read_meter"`
 	Epoch      string        `json:"epoch"`
 	Version    string        `json:"version"`
 	CapturedAt time.Time     `json:"captured_at"`
@@ -65,6 +66,7 @@ func ParseLocal(raw []byte, epoch string) (LocalSnapshot, error) {
 		return n, nil
 	}
 	var s LocalSnapshot
+	s.Meter = readMeter(raw)
 	s.Epoch, s.Version, s.CapturedAt = epoch, version, time.Now().UTC()
 	var err error
 	if s.Counters.LoadBytes, err = parse(localBytesKey); err != nil {
@@ -79,7 +81,7 @@ func ParseLocal(raw []byte, epoch string) (LocalSnapshot, error) {
 	return s, nil
 }
 
-func EvaluateLocal(qb, qa, b, a LocalSnapshot, first bool) LocalEvidence {
+func EvaluateLocal(qb, qa, b, a LocalSnapshot, first bool, expectedBytes int) LocalEvidence {
 	e := LocalEvidence{Status: Inconclusive, QuietBefore: qb, QuietAfter: qa, Before: b, After: a}
 	if qb.Epoch == "" || qb.Version == "" {
 		e.Reason = "missing local cache metric identity"
@@ -120,6 +122,14 @@ func EvaluateLocal(qb, qa, b, a LocalSnapshot, first bool) LocalEvidence {
 		e.Reason = "measured read did not load local cache"
 		return e
 	}
+	measured := e.LoadBytes
+	if first {
+		measured = e.CacheBytes
+	}
+	if expectedBytes <= 0 || measured != uint64(expectedBytes) {
+		e.Reason = fmt.Sprintf("unattributable local read: measured %d bytes for %d-byte payload", measured, expectedBytes)
+		return e
+	}
 	e.Status = Pass
 	e.Reason = "measured read followed local cache path"
 	return e
@@ -127,6 +137,6 @@ func EvaluateLocal(qb, qa, b, a LocalSnapshot, first bool) LocalEvidence {
 
 // EvaluateLocalRead checks a direct read that should load an already staged
 // local block. It applies to both reads in writeback mode.
-func EvaluateLocalRead(qb, qa, before, after LocalSnapshot) LocalEvidence {
-	return EvaluateLocal(qb, qa, before, after, false)
+func EvaluateLocalRead(qb, qa, before, after LocalSnapshot, expectedBytes int) LocalEvidence {
+	return EvaluateLocal(qb, qa, before, after, false, expectedBytes)
 }

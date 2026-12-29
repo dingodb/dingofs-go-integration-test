@@ -29,6 +29,7 @@
 | 测试需要 | 拓扑文件 | 组合数 |
 |---|---|---:|
 | 一个客户端读写、缓存命中或写回 | [single-client.yaml](topologies/single-client.yaml) | 13 |
+| 双端直接与缓冲交接、区间操作和共享映射 | [range-io.yaml](topologies/range-io.yaml) | 3 |
 | 两端读写，包括写端和读端参数不同的场景 | [dual-client.yaml](topologies/dual-client.yaml) | 11 |
 | 一写两读或两写一读 | [triple-client.yaml](topologies/triple-client.yaml) | 8 |
 | 对照 FUSE、VFS 元数据缓存参数 | [metadata-cache.yaml](topologies/metadata-cache.yaml) | 26 |

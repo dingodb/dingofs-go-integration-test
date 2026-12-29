@@ -41,13 +41,13 @@ func TestEvaluateLocalWritebackReadRequiresLoadOnBothReads(t *testing.T) {
 	base, _ := ParseLocal(localMetrics(0, 0, 0), "host:mount")
 	first, _ := ParseLocal(localMetrics(65536, 0, 0), "host:mount")
 	second, _ := ParseLocal(localMetrics(131072, 0, 0), "host:mount")
-	if got := EvaluateLocalRead(base, base, base, first); got.Status != Pass || got.LoadBytes != 65536 {
+	if got := EvaluateLocalRead(base, base, base, first, 65536); got.Status != Pass || got.LoadBytes != 65536 {
 		t.Fatalf("first read: %+v", got)
 	}
-	if got := EvaluateLocalRead(first, first, first, second); got.Status != Pass || got.LoadBytes != 65536 {
+	if got := EvaluateLocalRead(first, first, first, second, 65536); got.Status != Pass || got.LoadBytes != 65536 {
 		t.Fatalf("second read: %+v", got)
 	}
-	if got := EvaluateLocalRead(first, first, first, first); got.Status != Fail {
+	if got := EvaluateLocalRead(first, first, first, first, 65536); got.Status != Fail {
 		t.Fatalf("missing local load accepted: %+v", got)
 	}
 }

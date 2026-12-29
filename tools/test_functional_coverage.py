@@ -20,3 +20,17 @@ class CoverageTests(unittest.TestCase):
 
     def test_matrix_drift_disables_history_only(self):
         self.assertEqual({}, audit.history({"matrix_sha256": "new"}))
+
+    def test_rejects_cross_case_interference(self):
+        row = {"Case": "x", "设计编号": "F01"}
+        case = {"concurrency": {"mode": "Exclusive"}}
+        isolation = {"observations": "client-counters", "cache_access": "exclusive",
+                     "client": "group-exclusive", "preconditions": "quiet-window"}
+        for change in ({"client": "group"}, {"preconditions": ""}, {"cache_access": "shared"}):
+            tasks = [{"case": "x", "isolation": x} for x in (isolation, isolation | change)]
+            with self.assertRaisesRegex(ValueError, "计数器"):
+                audit.audit_rows([row], {"x": case}, {"batches": [{"tasks": tasks}]}, {})
+        case["concurrency"]["mode"] = "Parallel"
+        task = {"case": "x", "isolation": isolation | {"observations": "filesystem"}}
+        with self.assertRaisesRegex(ValueError, "组内并行"):
+            audit.audit_rows([row], {"x": case}, {"batches": [{"tasks": [task]}]}, {})

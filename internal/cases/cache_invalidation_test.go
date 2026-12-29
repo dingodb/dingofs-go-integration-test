@@ -3,6 +3,7 @@ package cases
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -62,11 +63,18 @@ func (f *refreshFixture) ReadFileDirect(ctx context.Context, p string) ([]byte, 
 	}
 	return b, op, e
 }
+func withLayeredMeters(raw []byte, vfs, gets uint64) []byte {
+	return fmt.Appendf(raw, "dingofs_vfs_read_bps_total_count: %d\ndingofs_block_read_block_qps_total_count: %d\n", vfs, gets)
+}
 func (f *refreshFixture) CacheStats(context.Context) ([]byte, executor.OpResult, error) {
 	if f.fault == "missing" {
 		return []byte("unavailable"), executor.OpResult{}, nil
 	}
-	return withObjectMetrics(localStageRemoteMetrics(f.stage, 0, f.remote, f.hits, 0, f.load, 0, 0), f.get, 0), executor.OpResult{}, nil
+	raw := withObjectMetrics(localStageRemoteMetrics(f.stage, 0, f.remote, f.hits, 0, f.load, 0, 0), f.get, 0)
+	if f.layer == "layered" {
+		raw = withLayeredMeters(raw, f.remote+f.load+f.get, 0)
+	}
+	return raw, executor.OpResult{}, nil
 }
 func refreshContext(t *testing.T, l *check.Ledger, id string) *CaseContext {
 	base := localMetadata{localClient{t.TempDir()}}

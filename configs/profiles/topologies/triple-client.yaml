@@ -21,6 +21,11 @@ environment_profiles:
       client1: {profile: local-and-remote-cache}
       client2: {profile: local-and-remote-cache}
       client3: {profile: local-and-remote-cache}
+  triple.local-writeback.history:
+    clients:
+      client1: {profile: local-writeback-history}
+      client2: {profile: local-writeback-history}
+      client3: {profile: local-writeback-history}
   triple.local-writeback.all-suffixes:
     clients:
       client1: {profile: local-writeback}

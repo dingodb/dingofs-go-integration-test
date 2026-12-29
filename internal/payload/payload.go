@@ -21,3 +21,13 @@ func Fill(dst []byte, seed uint64, object string, generation, offset uint64) {
 		n += copy(dst[n:], block[pos%sha256.Size:])
 	}
 }
+
+// WorkloadSeed separates identically named objects across tasks. Group and case
+// are the unique replay key within a selection. Random session IDs, worker
+// slots and dispatch order must not change the workload on --failed-from.
+func WorkloadSeed(base uint64, group, id string) uint64 {
+	var block [8]byte
+	Fill(block[:], base, group, 0, 0)
+	Fill(block[:], binary.BigEndian.Uint64(block[:]), id, 1, 0)
+	return binary.BigEndian.Uint64(block[:])
+}

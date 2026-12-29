@@ -717,7 +717,12 @@ func (engine Engine) Run(ctx context.Context, options Options) (r report.Report,
 		c := &r.Cases[i]
 		if err := evidence.VerifyExecution(r, *c, options.Draft); err != nil {
 			c.Errors = append(c.Errors, fmt.Sprintf("invalid execution evidence for %s: %v", c.Status, err))
-			c.Status = report.Error
+			var incomplete *cases.InconclusiveError
+			if errors.As(err, &incomplete) {
+				c.Status = report.Inconclusive
+			} else {
+				c.Status = report.Error
+			}
 		}
 	}
 	if err := evidence.Resources(r); err != nil && len(r.CleanupErrors) == 0 && !slices.ContainsFunc(r.Groups, func(g report.GroupResult) bool { return g.State == "Quarantined" }) {
@@ -897,6 +902,11 @@ func applyCaseError(r report.CaseResult, err error) report.CaseResult {
 	}
 	r.Errors = append(r.Errors, err.Error())
 	if r.Status == report.Fail {
+		return r
+	}
+	var unsupported *cases.UnsupportedIOError
+	if errors.As(err, &unsupported) {
+		r.Status = report.Blocked
 		return r
 	}
 	var target *cases.TargetError

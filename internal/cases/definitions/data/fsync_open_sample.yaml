@@ -1,0 +1,33 @@
+version: 2
+id: data.fsync_open_sample
+name: 原地覆盖并同步后保持写句柄采样
+description: 写端 fsync 返回后保持原句柄打开，读端立即采样并在一致性窗口到期时重开核验。
+category: data-consistency
+run_level: regression
+fresh_client_session: true
+features: [fsync, overwrite]
+steps:
+- id: warm
+  operation: 同步旧版并预读
+  description: A 同步关闭 4 MiB 基线，B 到期完整读回。
+  checks:
+  - id: baseline
+    expect: 旧版全部字节及长度正确。
+- id: sample
+  after: warm
+  operation: 同步新版并立即采样
+  description: A 不截断原文件，逐段定位覆盖并 fsync。B 立即按名打开，不预查属性。
+  checks:
+  - id: synced
+    expect: 覆盖满 4 MiB 且同步成功。
+  - id: first
+    expect: 窗口内首次读取只允许完整旧版或完整新版，短读及拼接失败。
+- id: verify
+  after: sample
+  operation: 保持写端打开并到期复查
+  description: 沿用 fsync 返回时刻计时，B 到期再次打开读取至 EOF，然后 A 关闭。
+  checks:
+  - id: final
+    expect: 写端关闭前 B 读到完整新版。
+  - id: closed
+    expect: 原写句柄关闭成功。

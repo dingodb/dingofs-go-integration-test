@@ -19,6 +19,14 @@ func GenerationMatrix(ctx context.Context, c *CaseContext) error {
 }
 
 func generationMatrixPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	return runGenerations(ctx, c, begin, false)
+}
+
+func generationFirstPhases(ctx context.Context, c *CaseContext, begin workflowBegin) error {
+	return runGenerations(ctx, c, begin, true)
+}
+
+func runGenerations(ctx context.Context, c *CaseContext, begin workflowBegin, sample bool) error {
 	var phaseErr error
 	ctx, phaseErr = begin("发布初始版本并预热")
 	if phaseErr != nil {
@@ -69,24 +77,54 @@ func generationMatrixPhases(ctx context.Context, c *CaseContext, begin workflowB
 		return err
 	}
 	hot := c.Reader
-	if err = verifyGeneration(ctx, c, hot, name, current, "g00", window, "hot-all-generations"); err != nil {
+	var inode uint64
+	if sample {
+		if c.Observations == nil || c.ConsistencyContract != "final-consistency" {
+			return fmt.Errorf("generation sampling requires observations and final consistency")
+		}
+		inode, err = publishedInode(ctx, c.Client, name)
+		if err != nil {
+			return err
+		}
+	}
+	verify := func(ctx context.Context, client Client, phase, failKey string, published ...time.Time) error {
+		return verifyGenerationInode(ctx, c, client, name, current, phase, window, failKey, inode, published...)
+	}
+	if err = verify(ctx, hot, "g00", "hot-all-generations"); err != nil {
 		return err
 	}
 	ctx, phaseErr = begin("逐代更新并从热读端校验")
 	if phaseErr != nil {
 		return phaseErr
 	}
+	cycle := []string{"rewrite", "shrink", "extend", "recreate", "replace"}
+	if sample {
+		cycle = []string{"pwrite", "rewrite", "shrink", "recreate", "replace"}
+	}
 	var finalPublished time.Time
 	for i := 1; i <= count; i++ {
 		var r executor.OpResult
 		var e error
-		switch i % 5 {
-		case 1: // Complete same-size overwrite.
+		transition := cycle[(i-1)%len(cycle)]
+		switch transition {
+		case "pwrite":
+			// The positioned-write helper accepts one 4 KiB patch. The
+			// unchanged suffix remains part of both full-file checks.
+			var patch []byte
+			patch, e = check.Payload(c.Seed, name, uint64(i), 0, min(size, 4096))
+			if e == nil {
+				r, e = boundary.WriteAtSync(ctx, name, 0, patch)
+				if e = operation("in-place pwrite", r, e); e == nil && r.Bytes != int64(len(patch)) {
+					e = fmt.Errorf("short pwrite: %d", r.Bytes)
+				}
+				copy(current, patch)
+			}
+		case "rewrite": // Complete same-size overwrite.
 			current, e = check.Payload(c.Seed, name, uint64(i), 0, size)
 			if e == nil {
 				e = writeStageVersion(ctx, syncWriter, name, current)
 			}
-		case 2: // Shrink an already published file.
+		case "shrink": // Shrink an already published file.
 			r, e = boundary.TruncateSync(ctx, name, int64(shrink))
 			if e == nil {
 				e = operation("generation shrink", r, e)
@@ -94,7 +132,7 @@ func generationMatrixPhases(ctx context.Context, c *CaseContext, begin workflowB
 			if e == nil {
 				current = bytes.Clone(current[:shrink])
 			}
-		case 3: // Extend with a zero-filled tail.
+		case "extend": // Extend with a zero-filled tail.
 			r, e = boundary.TruncateSync(ctx, name, int64(size))
 			if e == nil {
 				e = operation("generation extend", r, e)
@@ -104,7 +142,7 @@ func generationMatrixPhases(ctx context.Context, c *CaseContext, begin workflowB
 				copy(next, current)
 				current = next
 			}
-		case 4: // Delete and recreate the same path.
+		case "recreate": // Delete and recreate the same path.
 			r, e = c.Client.Remove(ctx, name)
 			if e == nil {
 				e = operation("generation unlink", r, e)
@@ -115,7 +153,7 @@ func generationMatrixPhases(ctx context.Context, c *CaseContext, begin workflowB
 			if e == nil {
 				e = writeStageVersion(ctx, syncWriter, name, current)
 			}
-		case 0: // Publish through rename replacement.
+		case "replace": // Publish through rename replacement.
 			tmp := name + "-next"
 			current, e = check.Payload(c.Seed, name, uint64(i), 0, size)
 			if e == nil {
@@ -131,7 +169,18 @@ func generationMatrixPhases(ctx context.Context, c *CaseContext, begin workflowB
 		}
 		finalPublished = time.Now()
 		phase := fmt.Sprintf("g%02d", i)
-		if err = verifyGeneration(ctx, c, hot, name, current, phase, window, "hot-all-generations", finalPublished); err != nil {
+		if sample {
+			next, e := sampleGeneration(ctx, c, hot, name, current, phase, finalPublished, window)
+			if e != nil {
+				return e
+			}
+			replace := transition == "recreate" || transition == "replace"
+			if (next != inode) != replace {
+				return fmt.Errorf("%s writer inode %d -> %d, replacement=%v: %w", phase, inode, next, replace, c.Checks.Bool("hot-all-generations", true, false))
+			}
+			inode = next
+		}
+		if err = verify(ctx, hot, phase, "hot-all-generations", finalPublished); err != nil {
 			return err
 		}
 	}
@@ -142,7 +191,7 @@ func generationMatrixPhases(ctx context.Context, c *CaseContext, begin workflowB
 	if phaseErr != nil {
 		return phaseErr
 	}
-	if err = verifyGeneration(ctx, c, c.Clients["client3"], name, current, "cold-final", window, "cold-final", finalPublished); err != nil {
+	if err = verify(ctx, c.Clients["client3"], "cold-final", "cold-final", finalPublished); err != nil {
 		return err
 	}
 	if err = c.Checks.Bool("cold-final", true, true); err != nil {
@@ -159,13 +208,61 @@ func generationMatrixPhases(ctx context.Context, c *CaseContext, begin workflowB
 	if err = c.Checks.Bool("hot-remounted", true, true); err != nil {
 		return err
 	}
-	if err = verifyGeneration(ctx, c, hot, name, current, "hot-after-remount", window, "hot-after-remount"); err != nil {
+	if err = verify(ctx, hot, "hot-after-remount", "hot-after-remount"); err != nil {
 		return err
 	}
 	return c.Checks.Bool("hot-after-remount", true, true)
 }
 
 func verifyGeneration(ctx context.Context, c *CaseContext, client Client, name string, want []byte, phase string, window time.Duration, failKey string, published ...time.Time) error {
+	return verifyGenerationInode(ctx, c, client, name, want, phase, window, failKey, 0, published...)
+}
+
+func publishedInode(ctx context.Context, client Client, name string) (uint64, error) {
+	m, ok := client.(MetadataClient)
+	if !ok {
+		return 0, fmt.Errorf("missing metadata client")
+	}
+	meta, r, e := m.Stat(ctx, name)
+	if e = operation("stat "+name, r, e); e != nil {
+		return 0, e
+	}
+	if meta.Inode == 0 || meta.IsDir || meta.IsSymlink {
+		return 0, fmt.Errorf("%s missing regular file identity", name)
+	}
+	return meta.Inode, nil
+}
+
+// Do not stat or poll the reader before the single diagnostic open. The
+// boundary is anchored at publication even if the first read is slow.
+func sampleGeneration(ctx context.Context, c *CaseContext, hot Client, name string, want []byte, phase string, started time.Time, window time.Duration) (uint64, error) {
+	reader, ok := hot.(CTOReader)
+	if !ok {
+		return 0, fmt.Errorf("missing hot digest reader")
+	}
+	begin := time.Since(started)
+	got, n, r, e := reader.DigestFirstOpen(ctx, name)
+	elapsed := time.Since(started)
+	if e != nil {
+		return 0, fmt.Errorf("%s immediate open: %w", phase, e)
+	}
+	o := report.VisibilityObservation{
+		Phase: phase + "-first", Attempt: 1, ActorID: "client2",
+		PhaseStartedUnixNano: started.UnixNano(), RoundStartedElapsed: begin, Elapsed: elapsed,
+		Errno: r.Errno, Length: int(n), Digest: got,
+		ExpectedDigest: fmt.Sprintf("%x", sha256.Sum256(want)), ExpectedLength: len(want),
+	}
+	if r.Errno != 0 || n != int64(len(want)) || got != o.ExpectedDigest {
+		o.PathMismatches = []string{name}
+	}
+	*c.Observations = append(*c.Observations, o)
+	if begin >= window {
+		return 0, &InconclusiveError{Reason: phase + " first open missed visibility window"}
+	}
+	return publishedInode(ctx, c.Client, name)
+}
+
+func verifyGenerationInode(ctx context.Context, c *CaseContext, client Client, name string, want []byte, phase string, window time.Duration, failKey string, inode uint64, published ...time.Time) error {
 	digestReader, ok := client.(CTOReader)
 	if !ok {
 		return fmt.Errorf("%s lacks first-open digest", phase)
@@ -205,9 +302,9 @@ func verifyGeneration(ctx context.Context, c *CaseContext, client Client, name s
 	}
 	wantHash := sha256.Sum256(want)
 	elapsed := time.Since(started)
-	valid := read.Errno == 0 && stat.Errno == 0 && eofResult.Errno == 0 && got == fmt.Sprintf("%x", wantHash) && n == int64(len(want)) && !meta.IsDir && meta.Size == int64(len(want)) && len(eof) == 0 && eofResult.Bytes == 0 && (c.ConsistencyContract == "final-consistency" || elapsed <= window)
+	valid := (inode == 0 || meta.Inode == inode && !meta.IsSymlink) && read.Errno == 0 && stat.Errno == 0 && eofResult.Errno == 0 && got == fmt.Sprintf("%x", wantHash) && n == int64(len(want)) && !meta.IsDir && meta.Size == int64(len(want)) && len(eof) == 0 && eofResult.Bytes == 0 && (c.ConsistencyContract == "final-consistency" || elapsed <= window)
 	if c.Observations != nil {
-		*c.Observations = append(*c.Observations, report.VisibilityObservation{Phase: phase, Attempt: 1, PhaseStartedUnixNano: started.UnixNano(), RoundStartedElapsed: begin, Elapsed: elapsed, Errno: read.Errno, Length: int(n), Digest: got, MetadataSize: meta.Size})
+		*c.Observations = append(*c.Observations, report.VisibilityObservation{Phase: phase, Attempt: 1, PhaseStartedUnixNano: started.UnixNano(), RoundStartedElapsed: begin, Elapsed: elapsed, Errno: read.Errno, Length: int(n), Digest: got, MetadataSize: meta.Size, ObservedInode: meta.Inode, ExpectedInode: inode})
 	}
 	if !valid {
 		return fmt.Errorf("%s first-open generation mismatch: %w", phase, c.Checks.Bool(failKey, true, false))

@@ -1,0 +1,16 @@
+# 两端在同步关闭后立即交接，逐项验证直接读写和五种 fallocate 模式。
+version: 4
+name: range-io
+description: 双端直接与缓冲读写互换、预分配、打洞与置零
+profile_files:
+  - ../../profiles/clients/range-io.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/range-io.yaml
+matrix:
+  - profiles: [dual.no-cache.direct-buffered]
+    cases: [io.direct_buffered]
+  - profiles: [dual.no-cache.range-direct]
+    cases: [io.fallocate_extend, io.fallocate_keep_size, io.punch_hole, io.zero_range, io.zero_range_keep_size]
+run:
+  timeout: 30m
+  seed: 20260811

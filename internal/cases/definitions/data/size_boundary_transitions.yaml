@@ -1,0 +1,42 @@
+version: 2
+id: data.size_boundary_transitions
+name: 空文件与三个尺寸边界的逐字节扩缩
+description: A 在同一文件上调整长度，B 每次到期后直接重开读至 EOF，再核对长度、inode 及末尾。预期摘要由保留前缀、标记字节和零区计算。
+category: data-consistency
+run_level: regression
+features: [truncate, fsync]
+steps:
+- id: empty
+  operation: 空文件与单字节往返
+  description: A 创建空文件，写入非零字节后再截为空，每次关闭后 B 都重新打开。
+  checks:
+  - id: empty
+    expect: 初始文件长度为零，inode 非零且两端一致。
+  - id: one
+    expect: 首字节正确，偏移 1 为 EOF。
+  - id: clear
+    expect: 原 inode 重新为空，没有残留字节。
+- id: grow
+  after: empty
+  operation: 逐级扩展并写入边界标记
+  description: 对每个边界依次扩展到少一字节、整界和多一字节。逐次验证后再在末尾写入三个非零标记字节并复核。
+  checks:
+  - id: grow/page
+    expect: 4 KiB 附近扩展区全零，旧首字节不复现，三个标记写入正确。
+  - id: grow/block
+    expect: 4 MiB 附近保留前一组标记，扩展区全零，新标记正确。
+  - id: grow/chunk
+    expect: 64 MiB 附近保留两组标记，跨块零区和新标记正确。
+- id: shrink
+  after: grow
+  operation: 逐级缩短并复查保留前缀
+  description: 从 64 MiB 加一字节开始逆序回到各边界，逐次截短后到期复查，最后截为空。
+  checks:
+  - id: shrink/chunk
+    expect: 64 MiB 整界和少一字节时仅保留界内标记。
+  - id: shrink/block
+    expect: 4 MiB 前后及整界的长度、摘要、inode 和 EOF 正确。
+  - id: shrink/page
+    expect: 4 KiB 前后及整界的长度、摘要、inode 和 EOF 正确。
+  - id: zero
+    expect: 文件仍为原 inode，长度为零且空文件摘要正确。

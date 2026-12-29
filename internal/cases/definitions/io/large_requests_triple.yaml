@@ -1,0 +1,36 @@
+version: 2
+id: io.large_requests_triple
+name: 三端大请求直接读写
+description: 每端独立建文件，同时放行三端写，全部关闭后同时放行三端读。发布满 10 秒后 client1 再核对另两端文件。核验应用层请求长度和内容，不设性能阈值。
+category: data-consistency
+run_level: regression
+steps:
+- id: verify-16mib
+  operation: 按指定请求大小直接写入并重开核验
+  description: 以 O_DIRECT 顺序写 2 次 16MiB，fsync 后关闭。重开按原请求长度读回，探测跨尾短读和 EOF。
+  checks:
+  - id: digest/16777216/client1
+    expect: client1 每次完整读写 16MiB，偏移连续，逐字节内容、SHA-256、MD5 和 inode 均匹配，跨尾返回最后 4 KiB，EOF 返回 0。
+  - id: digest/16777216/client2
+    expect: client2 每次完整读写 16MiB，偏移连续，逐字节内容、SHA-256、MD5 和 inode 均匹配，跨尾返回最后 4 KiB，EOF 返回 0。
+  - id: digest/16777216/client3
+    expect: client3 每次完整读写 16MiB，偏移连续，逐字节内容、SHA-256、MD5 和 inode 均匹配，跨尾返回最后 4 KiB，EOF 返回 0。
+  - id: peers/16777216
+    expect: 三份文件 inode 和内容各异，client1 到期重开核对 client2 与 client3 的数据、长度、摘要及 EOF。
+  - id: overlap/16777216
+    expect: 三端 16MiB 写阶段和读阶段各有公共请求时间区间。
+- id: verify-64mib
+  after: verify-16mib
+  operation: 按指定请求大小直接写入并重开核验
+  description: 以 O_DIRECT 顺序写 2 次 64MiB，fsync 后关闭。重开按原请求长度读回，探测跨尾短读和 EOF。
+  checks:
+  - id: digest/67108864/client1
+    expect: client1 每次完整读写 64MiB，偏移连续，逐字节内容、SHA-256、MD5 和 inode 均匹配，跨尾返回最后 4 KiB，EOF 返回 0。
+  - id: digest/67108864/client2
+    expect: client2 每次完整读写 64MiB，偏移连续，逐字节内容、SHA-256、MD5 和 inode 均匹配，跨尾返回最后 4 KiB，EOF 返回 0。
+  - id: digest/67108864/client3
+    expect: client3 每次完整读写 64MiB，偏移连续，逐字节内容、SHA-256、MD5 和 inode 均匹配，跨尾返回最后 4 KiB，EOF 返回 0。
+  - id: peers/67108864
+    expect: 三份文件 inode 和内容各异，client1 到期重开核对 client2 与 client3 的数据、长度、摘要及 EOF。
+  - id: overlap/67108864
+    expect: 三端 64MiB 写阶段和读阶段各有公共请求时间区间。

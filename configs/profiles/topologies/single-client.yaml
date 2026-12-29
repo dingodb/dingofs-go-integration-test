@@ -7,6 +7,9 @@ environment_profiles:
   single.local-read.stage-on:
     clients:
       client1: {profile: local-read-cache}
+  single.local-writeback.selected-suffixes:
+    clients:
+      client1: {profile: local-selective-writeback}
   single.local-writeback.all-suffixes:
     clients:
       client1: {profile: local-writeback}

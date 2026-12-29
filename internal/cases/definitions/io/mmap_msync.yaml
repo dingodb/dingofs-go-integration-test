@@ -1,0 +1,50 @@
+version: 2
+id: io.mmap_msync
+name: 共享映射同步后跨端重开
+description: 两端轮换执行 MAP_SHARED 写和 msync，另一端在同步解除映射并关闭后用普通读和新映射验证。
+category: data-consistency
+run_level: regression
+steps:
+- id: size4
+  operation: 4 KiB 共享映射同步
+  description: A 建立独立文件，B 预读旧版。A 通过共享映射覆盖 4 KiB，显式同步后解除映射并关闭。B 先普通重开，再新开只读映射。
+  checks:
+  - id: sync/4
+    expect: 底稿与种子模型相符，共享可写映射完整更新，MS_SYNC 覆盖全部字节并成功解除映射。
+  - id: read/4
+    expect: 对端首次普通读取的 inode、长度、摘要和 EOF 均正确。
+  - id: map/4
+    expect: 新建只读共享映射在同一 inode 上读到完整第二代，解除映射成功。
+- id: size8
+  after: size4
+  operation: 8 KiB 共享映射同步
+  description: A 建立独立文件，A 预读旧版。B 通过共享映射覆盖 8 KiB，显式同步后解除映射并关闭。A 先普通重开，再新开只读映射。
+  checks:
+  - id: sync/8
+    expect: 底稿与种子模型相符，共享可写映射完整更新，MS_SYNC 覆盖全部字节并成功解除映射。
+  - id: read/8
+    expect: 对端首次普通读取的 inode、长度、摘要和 EOF 均正确。
+  - id: map/8
+    expect: 新建只读共享映射在同一 inode 上读到完整第二代，解除映射成功。
+- id: size16
+  after: size8
+  operation: 16 KiB 共享映射同步
+  description: A 建立独立文件，B 预读旧版。A 通过共享映射覆盖 16 KiB，显式同步后解除映射并关闭。B 先普通重开，再新开只读映射。
+  checks:
+  - id: sync/16
+    expect: 底稿与种子模型相符，共享可写映射完整更新，MS_SYNC 覆盖全部字节并成功解除映射。
+  - id: read/16
+    expect: 对端首次普通读取的 inode、长度、摘要和 EOF 均正确。
+  - id: map/16
+    expect: 新建只读共享映射在同一 inode 上读到完整第二代，解除映射成功。
+- id: size32
+  after: size16
+  operation: 32 KiB 共享映射同步
+  description: A 建立独立文件，A 预读旧版。B 通过共享映射覆盖 32 KiB，显式同步后解除映射并关闭。A 先普通重开，再新开只读映射。
+  checks:
+  - id: sync/32
+    expect: 底稿与种子模型相符，共享可写映射完整更新，MS_SYNC 覆盖全部字节并成功解除映射。
+  - id: read/32
+    expect: 对端首次普通读取的 inode、长度、摘要和 EOF 均正确。
+  - id: map/32
+    expect: 新建只读共享映射在同一 inode 上读到完整第二代，解除映射成功。

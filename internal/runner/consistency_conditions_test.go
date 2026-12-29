@@ -119,3 +119,51 @@ func TestConsistencyConditionDisposition(t *testing.T) {
 		}
 	}
 }
+
+func TestRangeIOConditions(t *testing.T) {
+	for _, id := range []string{"io.direct_buffered", "io.zero_range", "io.mmap_msync", "io.mmap_truncate"} {
+		tc, _ := cases.Lookup(id)
+		if tc.Execution.Contract() != cases.CloseToOpen || tc.PublicationWindow() != 0 {
+			t.Fatal("range I/O must verify the immediate open")
+		}
+		if _, err := tc.BindSameMountCTO(); err == nil {
+			t.Fatal("range I/O accepted a shared mount")
+		}
+		g := environment.GroupSpec{Mode: "managed", Clients: []environment.ClientSpec{{Role: "client1"}, {Role: "client2"}}}
+		resources := map[string]environment.Resource{}
+		for _, c := range g.Clients {
+			r := ctoReaderProof(0, 0, 0)
+			for _, f := range rangeRequirements(id, c.Role) {
+				r.Launch.Observed[f.name] = f.value
+			}
+			if r.Launch.Observed["fuse_enable_direct_io"] != strconv.FormatBool(id == "io.zero_range" || id == "io.direct_buffered" && c.Role == "client1") {
+				t.Fatal("wrong FUSE mode", id, c.Role)
+			}
+			resources[c.Role] = r
+		}
+		check := func() error { return checkConsistencyConditions(t.Context(), Options{}, tc, g, resources) }
+		if err := check(); err != nil {
+			t.Fatal(err)
+		}
+		for role, r := range resources {
+			for _, f := range rangeRequirements(id, role) {
+				r.Launch.Observed[f.name] = "wrong"
+				if err := check(); err == nil || !strings.Contains(err.Error(), role+" "+f.name) {
+					t.Fatalf("wrong %s %s accepted: %v", role, f.name, err)
+				}
+				delete(r.Launch.Observed, f.name)
+				if err := check(); err == nil {
+					t.Fatalf("missing %s %s accepted", role, f.name)
+				}
+				r.Launch.Observed[f.name] = f.value
+			}
+		}
+	}
+	err := &cases.UnsupportedIOError{Call: "fallocate", Errno: 95}
+	if got := applyCaseError(report.CaseResult{Status: report.Inconclusive}, err); got.Status != report.Blocked || len(got.Errors) != 1 {
+		t.Fatal(got)
+	}
+	if got := applyCaseError(report.CaseResult{Status: report.Fail}, err); got.Status != report.Fail {
+		t.Fatal(got)
+	}
+}

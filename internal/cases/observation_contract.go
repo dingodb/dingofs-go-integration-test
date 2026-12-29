@@ -3,6 +3,7 @@ package cases
 import (
 	"time"
 
+	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/report"
 )
 
@@ -18,15 +19,26 @@ const (
 	ChunkTTLFlag  = "vfs_meta_chunk_fresh_time_s"
 )
 
-// Ordinary publication checks retain a case-local window. Each case
-// selects its contract independently of other cases sharing the mounts.
-func CaseContract(id string) string {
+// Only the publication workflows support the configurable checkpoint
+// policy and its single-mount variant. Range I/O always uses two mounts.
+func usesCTOPublication(id string) bool {
 	switch id {
 	case "data.close_to_open_visibility", "data.close_to_open_overwrite_visibility",
 		"data.close_to_open_append_visibility", "data.close_to_open_shrink_visibility",
 		"data.close_to_open_extend_visibility", "data.close_to_open_chunk_visibility",
 		"data.overwrite_reopen_visibility":
+		return true
+	}
+	return false
+}
+
+// Ordinary publication checks retain a case-local window. Each case
+// selects its contract independently of other cases sharing the mounts.
+func CaseContract(id string) string {
+	if usesCTOPublication(id) || posix.IsRangeIO(id) {
 		return CloseToOpen
+	}
+	switch id {
 	case "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity",
 		"meta.rename_overwrite_strict", "meta.exclusive_create_race", "meta.file_directory_race",
 		"meta.mkdir_race", "meta.rename_unlink_race", "meta.unlink_open_race",

@@ -13,6 +13,7 @@ import (
 
 	"dingofs-test/internal/cases"
 	"dingofs-test/internal/envlock"
+	"dingofs-test/internal/payload"
 	"dingofs-test/internal/report"
 	"dingofs-test/internal/runner"
 	"dingofs-test/internal/steptrace"
@@ -39,6 +40,8 @@ func child(o runner.Options) report.Report {
 func pass(r report.Report, g, p string) report.CaseResult {
 	tc, _ := cases.Lookup("fs.smoke")
 	c := report.CaseResult{ID: tc.ID, GroupID: g, SessionID: g, EnvironmentProfile: p, InstanceID: "instance-" + g, Status: report.Pass, CaseDefinitionVersion: tc.Definition.Version, CaseContractSHA256: tc.ContractDigest, CaseDefinitionSHA256: tc.DefinitionDigest, Required: tc.Spec.Required}
+	c.WorkloadSeed = payload.WorkloadSeed(r.Seed, c.GroupID, c.ID)
+	c.ClientWindowStart, c.ClientWindowEnd = r.FinishedAt.Add(-time.Second), r.FinishedAt
 	for i := range tc.Definition.Steps {
 		st := steptrace.Record{Identity: steptrace.Identity{RunID: r.RunID, GroupID: g, CaseID: tc.ID, InstanceID: c.InstanceID, SessionID: g}, Info: tc.Definition.StepInfo(i), Status: "PASS", StartedAt: r.FinishedAt, At: r.FinishedAt}
 		for _, k := range st.Checks {

@@ -154,9 +154,30 @@ func remoteCacheOverwriteVisibilityPhases(ctx context.Context, c *CaseContext, b
 }
 
 func measureVisibilityCacheRead(ctx context.Context, c *CaseContext, path string, expected []byte, lengthKey, contentKey, pathKey string, evidence *cachepath.Evidence) error {
-	epoch := fmt.Sprintf("%s/%d/%s/%s", c.Cache.Identity().HostID, c.Cache.Identity().MountID, c.Cache.Identity().Source, c.Cache.Identity().Root)
+	err := sampleRemoteRead(ctx, c.Cache, c.CacheQuietPeriod, len(expected), evidence, func() error {
+		actual, read, err := c.Cache.ReadFileDirect(ctx, path)
+		if err == nil && directUnsupported(read) {
+			return incompleteCachePath(evidence, fmt.Sprintf("direct read unsupported (errno=%d)", read.Errno))
+		}
+		if err = operation("measured direct read", read, err); err != nil {
+			return err
+		}
+		if err = errors.Join(c.Checks.Length(lengthKey, int64(len(expected)), int64(len(actual))), c.Checks.Content(contentKey, expected, actual)); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return checkRemotePath(c.Checks, pathKey, evidence)
+}
+
+func sampleRemoteRead(ctx context.Context, cache CacheClient, quietPeriod time.Duration, size int, evidence *cachepath.Evidence, read func() error) error {
 	snapshot := func() (cachepath.Snapshot, error) {
-		raw, result, err := c.Cache.CacheStats(ctx)
+		id := cache.Identity()
+		epoch := fmt.Sprintf("%s/%d/%s/%s", id.HostID, id.MountID, id.Source, id.Root)
+		raw, result, err := cache.CacheStats(ctx)
 		if err != nil {
 			return cachepath.Snapshot{}, fmt.Errorf("cache stats unavailable: %w", err)
 		}
@@ -169,7 +190,7 @@ func measureVisibilityCacheRead(ctx context.Context, c *CaseContext, path string
 	if err != nil {
 		return incompleteCachePath(evidence, err.Error())
 	}
-	quietPeriod := c.CacheQuietPeriod
+
 	if quietPeriod <= 0 {
 		quietPeriod = time.Second
 	}
@@ -184,34 +205,28 @@ func measureVisibilityCacheRead(ctx context.Context, c *CaseContext, path string
 	if err != nil {
 		return incompleteCachePath(evidence, err.Error())
 	}
-	actual, read, err := c.Cache.ReadFileDirect(ctx, path)
-	if err == nil && directUnsupported(read) {
-		return incompleteCachePath(evidence, fmt.Sprintf("direct read unsupported (errno=%d)", read.Errno))
-	}
-	if err = operation("measured direct read", read, err); err != nil {
-		return err
-	}
-	if err = errors.Join(c.Checks.Length(lengthKey, int64(len(expected)), int64(len(actual))), c.Checks.Content(contentKey, expected, actual)); err != nil {
+	if err = read(); err != nil {
 		return err
 	}
 	after, err := snapshot()
 	if err != nil {
 		return incompleteCachePath(evidence, err.Error())
 	}
-	*evidence = cachepath.Evaluate(quietBefore, quietAfter, quietAfter, after)
+	*evidence = cachepath.Evaluate(quietBefore, quietAfter, quietAfter, after, size)
+	return nil
+}
+
+func checkRemotePath(checks Checks, pathKey string, evidence *cachepath.Evidence) error {
 	switch evidence.Status {
 	case cachepath.Inconclusive:
 		return &InconclusiveError{Reason: evidence.Reason}
 	case cachepath.Fail:
-		return c.Checks.Bool(pathKey, true, false)
+		return checks.Bool(pathKey, true, false)
 	case cachepath.Pass:
-		if err = c.Checks.Bool(pathKey, true, true); err != nil {
-			return err
-		}
+		return checks.Bool(pathKey, true, true)
 	default:
 		return incompleteCachePath(evidence, "unknown cache path verdict")
 	}
-	return nil
 }
 
 func incompleteCachePath(evidence *cachepath.Evidence, reason string) error {

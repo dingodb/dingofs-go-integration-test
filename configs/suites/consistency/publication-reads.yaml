@@ -1,0 +1,22 @@
+# 首次打开保留原始结果，按用例分别验收立即可见、同步到期和写回历史。
+version: 4
+name: publication-reads
+description: 旧句柄立即重开、同步未关闭采样与写回新进程读取
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-shared.yaml
+environment_profiles_files:
+  - ../../profiles/topologies/dual-client.yaml
+  - ../../profiles/topologies/triple-client.yaml
+matrix:
+  - profiles: [dual.no-cache.stage-off]
+    cases: [data.held_reopen_first, data.fsync_open_sample]
+  - profiles: [dual.local-read.stage-off, dual.shared-remote.fill-on-write]
+    cases: [data.held_reopen_first]
+  - profiles: [dual.local-writeback.all-suffixes]
+    cases: [data.fsync_open_sample]
+  - profiles: [triple.local-writeback.history]
+    cases: [data.writeback_close_history]
+run:
+  timeout: 60m
+  seed: 20260811
