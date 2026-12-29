@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
+	"dingofs-test/configs"
 	"dingofs-test/internal/cases"
 	"go.yaml.in/yaml/v3"
 )
 
-const (
-	revision     = "ff1b9abf90947f6c7f4c4f01f38a3fd421c03303"
-	metadataPlan = cases.MetadataFaultPlan
-)
+var revision = configs.ChaosRevision()
+
+const metadataPlan = cases.MetadataFaultPlan
 
 type Case struct {
 	ID, Name, Plan, Scene, RunLevel     string
@@ -107,6 +107,9 @@ func load(path string) (environment, error) {
 		c.Environment != "config/environments/cluster_10_220_70_79_dingofs.yaml" || c.Catalog != "config/catalog" || c.State != "var/executions/cluster_10_220_70_79" || c.Lock != "var/locks/cluster_10_220_70_79_external_chaos.lock" {
 		return e, fmt.Errorf("expected dedicated env_79_dingofs inventory, state and lock")
 	}
+	if c.Runtime == "" && os.Getenv("DINGOFS_FAULT_RUNTIME_ROOT") != "" {
+		return e, fmt.Errorf("missing shared fault state")
+	}
 	if c.Runtime != "" {
 		if c.Runtime != "../../../.runtime/fault/cluster_10_220_70_79" {
 			return e, fmt.Errorf("unexpected env79 runtime directory")
@@ -114,6 +117,15 @@ func load(path string) (environment, error) {
 		e.Chaos.Runtime, err = filepath.Abs(filepath.Join(filepath.Dir(path), c.Runtime))
 		if err != nil {
 			return e, err
+		}
+		// New Jenkins builds must agree on one canonical execution-state path.
+		// Old workspaces retain their saved lexical path when the guard is unset.
+		if expected := os.Getenv("DINGOFS_FAULT_RUNTIME_ROOT"); expected != "" {
+			actual, err := filepath.EvalSymlinks(e.Chaos.Runtime)
+			if err != nil || actual != expected {
+				return e, fmt.Errorf("unexpected shared fault state")
+			}
+			e.Chaos.Runtime = actual
 		}
 	}
 	if c.Timeout < time.Second || c.Heartbeat < time.Second || c.Lease/time.Second < 3 || c.Lease%time.Second != 0 || c.Heartbeat > c.Lease/3 {
@@ -358,6 +370,12 @@ func verifiedTool(ctx context.Context, e environment, root string) (*client, err
 	}
 	if err := exec.CommandContext(ctx, "git", "-C", root, "diff", "--quiet", "HEAD", "--", "config", "chaos_clients", "chaos_scripts", "common").Run(); err != nil {
 		return nil, fmt.Errorf("unverified chaos-tool changes: %w", err)
+	}
+	if os.Getenv("DINGOFS_FAULT_RUNTIME_ROOT") != "" {
+		extra, err := exec.CommandContext(ctx, "git", "-C", root, "ls-files", "--others", "--", "config", "chaos_clients", "chaos_scripts", "common").Output()
+		if err != nil || len(extra) != 0 {
+			return nil, fmt.Errorf("unexpected untracked chaos-tool source")
+		}
 	}
 	if err := e.checkTargets(root); err != nil {
 		return nil, err

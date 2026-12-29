@@ -1,0 +1,13 @@
+schema_version: 1
+chaos_tool:
+  repository: git@gitlab.datacanvas.com:dingofs/dingofs-chaos-tool.git
+  branch: v5.2
+  revision: ff1b9abf90947f6c7f4c4f01f38a3fd421c03303
+  protocol_version: 2
+python:
+  PyYAML: '6.0.3'
+  requests: '2.33.1'
+  certifi: '2026.4.22'
+  idna: '3.13'
+  urllib3: '2.6.3'
+  charset-normalizer: '3.4.7'

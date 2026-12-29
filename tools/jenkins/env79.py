@@ -5,6 +5,10 @@ import yaml
 from fault_diagnostics import Diagnostics, CaseLogs
 from fault_progress import FaultProgress, campaign_progress, position
 
+from env79_source import Campaign, effective_plans, verify, write
+
+BUILD = Path(os.environ['ENV79_BUILD']) if os.getenv('ENV79_BUILD') else None
+CAMPAIGN = None
 SITE = None
 E = Path('evidence')
 OUT = Path('output/fault')
@@ -21,6 +25,8 @@ def require(ok, why):
     if not ok:
         raise SystemExit(why)
 def run(action, *args, log=None):
+    if BUILD:
+        verify(BUILD)
     cmd = ['bin/runner','fault',action,'--environment',CFG]
     if action in ('plan','precheck','run'):
         cmd.append('--workflow-go')
@@ -150,6 +156,8 @@ def execute_case(key,progress):
     if catalog[key]['HighRisk']:
         flags.append('--allow-high-risk')
     with progress.follow(dest):
+        if CAMPAIGN:
+            CAMPAIGN.claim(key, catalog[key])
         rc=run('run','--case',key,'--output',dest,*flags,log=dest/'runner.log')
     row.update(exit_code=rc,end=now().isoformat(timespec='seconds'))
     files=list(dest.glob('*/fault.json'))
@@ -278,7 +286,9 @@ def select_cases(selected, catalog, level, target):
 
 def dispatch(todo, shared, cutoff):
     for pos,key in enumerate(todo,1):
-        if (shared/'env79.stop').exists() or (E/'STOP').exists() or now()>=cutoff:
+        workspace = Path(os.environ.get('ENV79_WORKSPACE', '.'))
+        if ((shared/'env79.stop').exists() or (E/'STOP').exists() or
+                (workspace/'evidence/STOP').exists() or now()>=cutoff):
             print('[调度] STOP | 收到停止请求或已超出调度时间窗口', flush=True)
             raise SystemExit('stop requested or dispatch window ended')
         try:
@@ -322,20 +332,11 @@ if __name__=='__main__':
     keys=select_cases(selected,catalog,level,target)
     require(keys and len(keys)==len(set(keys)),'empty or duplicate selection')
     previous=os.environ.get('RESUME_FROM','').strip()
+    if BUILD:
+        CAMPAIGN=Campaign(BUILD)
+        keys=CAMPAIGN.select(catalog, keys, bool(target))
     if previous:
-        for number in previous.split(','):
-            require(number.isascii() and number.isdigit() and 5<=int(number)<int(os.environ['BUILD_NUMBER']),'bad build ID')
-            prior=Path('../build-'+number+'/evidence')
-            require((E/'revision.txt').read_text().splitlines()[:2]==(prior/'revision.txt').read_text().splitlines()[:2],'source mismatch')
-            attempted={r['case'] for r in json.loads((prior/'results.json').read_text()) if r['start']}
-            # #6 failed while opening MinIO control, before creation of a run.
-            if number=='6':
-                k='TC-FAULT-BACKEND-FAULT-01'
-                dest=prior.parent/'output/fault'/k
-                if (dest/'runner.log').read_text().strip()=='expected pinned SSH identity and known hosts for MinIO fault control' and list(dest.iterdir())==[dest/'runner.log']:
-                    attempted.discard(k)
-            keys=[k for k in keys if k not in attempted]
-        require(keys,'nothing remaining')
+        require(CAMPAIGN is not None, 'resume requires a versioned campaign')
         (E/'resume.txt').write_text(previous)
     results={}
     for k in keys:
@@ -347,6 +348,10 @@ if __name__=='__main__':
         results[k]=dict(case=k,name=p['Name'],level=p['RunLevel'],result='BLOCKED' if reason else 'PLANNED',note=reason,
                         start='',end='',exit_code='',run_id='',released='',checks='',passed_checks='',actions='',failed_checks='',execution='',journal='',recovery='',health='',timeout='')
     save()
+    if BUILD:
+        policy=dict(suite=suite, level=level, high_risk=os.getenv('ALLOW_HIGH_RISK')=='true',
+                    stop_on_failure=os.getenv('STOP_ON_FAILURE')=='true')
+        write(E/'selection.json', dict(policy=policy, selected=keys, plans=effective_plans(catalog, keys)))
     if action=='PLAN':
         sys.exit(0)
     todo=[k for k in keys if results[k]['result']=='PLANNED']
@@ -387,6 +392,10 @@ if __name__=='__main__':
         SITE = Diagnostics.discover(Path(CFG))
     except Exception:
         print('[日志定位] 无法加载环境信息，继续执行测试', flush=True)
+    if CAMPAIGN:
+        CAMPAIGN.approve(catalog, todo)
+        write(E/'approved.json', dict(policy=policy, approved=todo, plans=effective_plans(catalog, todo),
+                                      blocked={k:r['note'] for k,r in results.items() if r['result']=='BLOCKED'}))
     dispatch(todo,shared,cutoff)
     if len(todo)!=len(keys):
         sys.exit(10)

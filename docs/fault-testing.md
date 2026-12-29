@@ -1,5 +1,7 @@
 # env_79 独立故障测试
 
+Jenkins env79 的构建、续跑和原版本恢复见 [操作说明](env79-jenkins.md)。
+
 [环境配置](../configs/environments/dedicated/79-dingostore.yaml)沿用参考工程 `conf/env/env_79_dingofs.yaml` 的节点、MDS 和缓存组。当前使用已有自动化卷 `dingofs-minio-bj-79-auto`，S3 端点为 `http://10.220.32.18:9198`，桶为 `dingofs`。Go Runner 负责挂载、业务断言、恢复编排和证据记录，独立检出的 `dingofs-chaos-tool` 负责注入、状态、租约和恢复。普通 `run`、`plan`、开发自测和发布回归不选取这些用例。`--allow-process-fault` 仅适用于原有受控进程故障。
 
 [数据完整性异常专项设计与 GC 预留](fault-integrity.md)
@@ -16,7 +18,7 @@
 
 ## 离线查看
 
-在项目根目录执行。清单查询不需要外部仓库。计划校验需要 Git、Python 3、安装了工具依赖的 Python 环境和工具源码。适配器核对工具提交 `ff1b9abf90947f6c7f4c4f01f38a3fd421c03303`、受版本管理的配置和脚本、协议 v2 及目标映射，并执行 `validate` 和 `dry-run`。这一步不登录集群。
+在项目根目录执行。清单查询不需要外部仓库。计划校验需要 Git、Python 3、安装了工具依赖的 Python 环境和工具源码。适配器核对[依赖锁](../configs/dependencies.yaml) 中的工具提交、受版本管理的配置和脚本、协议 v2 及目标映射，并执行 `validate` 和 `dry-run`。这一步不登录集群。
 
 ```bash
 runner=./bin/dingofs-test-runner

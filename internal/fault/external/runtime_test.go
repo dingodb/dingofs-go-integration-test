@@ -115,3 +115,39 @@ func TestFaultRuntimeIsIndependentOfWorkingDirectory(t *testing.T) {
 		t.Fatal(e.executionState(), other.executionState(), err)
 	}
 }
+
+func TestManagedRuntimeUsesOriginalCanonicalPath(t *testing.T) {
+	dir := t.TempDir()
+	site := filepath.Join(dir, "site")
+	state := filepath.Join(site, "fault", "cluster_10_220_70_79")
+	if err := os.MkdirAll(state, 0700); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(inventoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DINGOFS_FAULT_RUNTIME_ROOT", state)
+	for _, name := range []string{"first", "second"} {
+		root := filepath.Join(dir, name)
+		cfg := filepath.Join(root, "configs/environments/dedicated/79-dingostore.yaml")
+		if err := os.MkdirAll(filepath.Dir(cfg), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(cfg, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(site, filepath.Join(root, ".runtime")); err != nil {
+			t.Fatal(err)
+		}
+		e, err := load(cfg)
+		if err != nil || e.executionState() != filepath.Join(state, "executions") {
+			t.Fatalf("%v: %s", err, e.executionState())
+		}
+		t.Setenv("DINGOFS_FAULT_RUNTIME_ROOT", root)
+		if _, err := load(cfg); err == nil {
+			t.Fatal("accepted redirected runtime state")
+		}
+		t.Setenv("DINGOFS_FAULT_RUNTIME_ROOT", state)
+	}
+}
