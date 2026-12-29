@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/steptrace"
 )
 
@@ -18,6 +19,14 @@ var portalJS string
 
 //go:embed portal/style.css
 var portalCSS string
+
+func jointGetCount(p cachepath.JointPhaseEvidence) string {
+	a, b := p.Before.Read.Meter, p.After.Read.Meter
+	if !a.HasGetCount || !b.HasGetCount || b.GetCount < a.GetCount {
+		return "—"
+	}
+	return fmt.Sprint(b.GetCount - a.GetCount)
+}
 
 func portalAssets() template.FuncMap {
 	return template.FuncMap{
@@ -220,7 +229,7 @@ func cacheFacts(c CaseResult) []string {
 		add("节点上传 %s · %s %s", v.FaultWindow, v.Status, v.Reason)
 	}
 	for _, v := range c.JointPhases {
-		add("%s · %s %s · 本地 %v B · 远程 %v B · 对象 GET %v B · PUT %v B", v.StepID, v.Phase, v.Status, v.ReadDelta.LocalBytes, v.ReadDelta.RemoteBytes, v.ObjectDelta.GetBytes, v.ObjectDelta.PutBytes)
+		add("%s · %s %s · 本地 %v B · 远程 %v B · 对象 GET %v B（%s 次） · 本地填充 %v B · PUT %v B", v.StepID, v.Phase, v.Status, v.ReadDelta.LocalBytes, v.ReadDelta.RemoteBytes, v.ObjectDelta.GetBytes, jointGetCount(v), v.WriteDelta.CacheBytes, v.ObjectDelta.PutBytes)
 	}
 	for _, v := range c.Members {
 		add("清理前 %s · %s · 运行中 %t", v.Role, v.Member, v.Running)

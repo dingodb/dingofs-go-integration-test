@@ -16,11 +16,12 @@ var page string
 var archivePath = regexp.MustCompile(`^configs/(?:cases/|suites/|profiles/)?[\p{L}0-9_-][\p{L}0-9_.-]*\.(?:json|yaml)$`)
 
 var htmlReport = template.Must(template.New("run").Funcs(portalAssets()).Funcs(template.FuncMap{
-	"archivePath": archivePath.MatchString,
-	"elapsed":     func(d time.Duration) string { return d.Round(time.Millisecond).String() },
-	"when":        func(t time.Time) string { return t.Format("2006-01-02 15:04:05 MST") },
-	"calls":       helperEvidence,
-	"recent":      func(obs []VisibilityObservation) []VisibilityObservation { return obs[max(0, len(obs)-8):] },
+	"archivePath":   archivePath.MatchString,
+	"jointGetCount": jointGetCount,
+	"elapsed":       func(d time.Duration) string { return d.Round(time.Millisecond).String() },
+	"when":          func(t time.Time) string { return t.Format("2006-01-02 15:04:05 MST") },
+	"calls":         helperEvidence,
+	"recent":        func(obs []VisibilityObservation) []VisibilityObservation { return obs[max(0, len(obs)-8):] },
 }).Parse(page))
 
 type taskView struct {

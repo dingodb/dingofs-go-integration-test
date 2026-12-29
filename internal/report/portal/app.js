@@ -1942,6 +1942,13 @@
         const reopened = o.Phase === 'reopened-fd-diagnostic';
         const label = reopened ? '重开句柄' : '旧句柄';
         facts.push(label + (reopened ? '期望 V2，实读 ' : '诊断读取 ') + outcome + (o.Length ? ' · '+o.Length+' B' : ''));
+        const mix = o.Mismatches?.find(m => m.startsWith('v1_bytes='))?.match(
+          /^v1_bytes=(\d+) v2_bytes=(\d+) common_bytes=(\d+) first_v1=(\d+) first_v2=(\d+) switches=(\d+)$/
+        );
+        if (mix && outcome === 'MIXED_V1_V2') {
+          facts.push(label + ' V1 ' + mix[1] + ' B，起始偏移 ' + mix[4] + ' B · V2 ' + mix[2] +
+            ' B，起始偏移 ' + mix[5] + ' B · 两版相同 ' + mix[3] + ' B · 版本切换 ' + mix[6] + ' 次');
+        }
         if (o.Digest) rows.push([label,mono(o.Digest)]);
       }
       columns = ['读取阶段','内容 SHA-256'];

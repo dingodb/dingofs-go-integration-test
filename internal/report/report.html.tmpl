@@ -129,7 +129,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#edf1f6;
 {{with .CacheClear}}<p>本地缓存清理前后用量 {{.BeforeBytes}} → {{.AfterBytes}} B　参数恢复 {{.FlagsRestored}}</p>{{end}}
 {{range .NodeReads}}<p>缓存节点　{{.Phase}} · {{.Status}}　命中 {{.Delta.Hits}} 次　未命中 {{.Delta.Misses}} 次　回源 {{.Delta.GetBytes}} 字节　{{.Reason}}</p>{{end}}
 {{with .ServerFlush}}<p>节点上传　{{.FaultWindow}}　{{.Status}}　{{.Reason}}</p>{{end}}
-{{range .JointPhases}}<p>客户端　{{.StepID}}　{{.Phase}} · {{.Status}}　本地加载 {{.ReadDelta.LocalBytes}} B　远程读取 {{.ReadDelta.RemoteBytes}} B　对象 GET {{.ObjectDelta.GetBytes}} B　对象 PUT {{.ObjectDelta.PutBytes}} B　远端填充 {{.WriteDelta.RemoteCacheBytes}} B　远端暂存 {{.WriteDelta.RemotePutBytes}} B　{{.Reason}}</p>{{end}}
+{{range .JointPhases}}<p>客户端　{{.StepID}}　{{.Phase}} · {{.Status}}　本地加载 {{.ReadDelta.LocalBytes}} B　远程读取 {{.ReadDelta.RemoteBytes}} B　对象 GET {{.ObjectDelta.GetBytes}} B（{{jointGetCount .}} 次）　本地填充 {{.WriteDelta.CacheBytes}} B　对象 PUT {{.ObjectDelta.PutBytes}} B　远端填充 {{.WriteDelta.RemoteCacheBytes}} B　远端暂存 {{.WriteDelta.RemotePutBytes}} B　{{.Reason}}</p>{{end}}
 {{range .Members}}<p>清理前成员记录　{{.Role}}　{{.Member}}　运行中 {{.Running}}　{{when .At}}</p>{{end}}
 {{if .NeedsDiagnosis}}{{range .Batch.Logs}}<details><summary>批次日志　{{.Host}} {{.Role}} · {{.Note}}</summary><div class="body"><code>{{.Directory}}</code>{{with .Text}}<pre>{{.}}</pre>{{end}}</div></details>{{end}}{{end}}
 {{with .Checks}}<table><thead><tr><th>检查项</th><th>判定</th><th>检查证据</th></tr></thead><tbody>

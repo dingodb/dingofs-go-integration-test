@@ -191,9 +191,9 @@ func RenderMarkdown(r Report) string {
 			fmt.Fprintf(&b, "执行契约 SHA-256：%s。\n\n", md(c.CaseContractSHA256))
 		}
 		if len(c.JointPhases) > 0 {
-			b.WriteString("| 步骤 | 客户端路径 | 本地加载 B | 远程读取 B | 对象 GET B | 对象 PUT B | 远端填充 B | 远端暂存 B | 判定 |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n")
+			b.WriteString("| 步骤 | 客户端路径 | 本地加载 B | 远程读取 B | 对象 GET B | GET 次数 | 本地填充 B | 对象 PUT B | 远端填充 B | 远端暂存 B | 判定 |\n| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n")
 			for _, p := range c.JointPhases {
-				fmt.Fprintf(&b, "| %s | %s | %d | %d | %d | %d | %d | %d | %s |\n", md(p.StepID), md(string(p.Phase)), p.ReadDelta.LocalBytes, p.ReadDelta.RemoteBytes, p.ObjectDelta.GetBytes, p.ObjectDelta.PutBytes, p.WriteDelta.RemoteCacheBytes, p.WriteDelta.RemotePutBytes, md(string(p.Status)))
+				fmt.Fprintf(&b, "| %s | %s | %d | %d | %d | %s | %d | %d | %d | %d | %s |\n", md(p.StepID), md(string(p.Phase)), p.ReadDelta.LocalBytes, p.ReadDelta.RemoteBytes, p.ObjectDelta.GetBytes, jointGetCount(p), p.WriteDelta.CacheBytes, p.ObjectDelta.PutBytes, p.WriteDelta.RemoteCacheBytes, p.WriteDelta.RemotePutBytes, md(string(p.Status)))
 			}
 			b.WriteString("\n")
 		}
