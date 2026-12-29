@@ -406,6 +406,11 @@ def verify_version(path, expected, previous, phase, seconds, deadline, draining,
                           elapsed_ms=stats["elapsed_ms"])
             stats.setdefault("first", sample)
             if version == "unknown":
+                if phase == "truncate" and len(actual) > len(expected):
+                    # Describe the original read without probing again or extending the deadline.
+                    tail = memoryview(actual)[len(expected):]
+                    sample.update(expected_size=len(expected), prefix_matches=actual.startswith(expected),
+                                  tail_bytes=len(tail), tail_all_zero=not any(tail))
                 stats["unexpected"] = sample
         stats["last_version"] = version
         if seconds and version in previous and now < end:
