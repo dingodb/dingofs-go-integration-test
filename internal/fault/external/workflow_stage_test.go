@@ -187,10 +187,23 @@ with TemporaryDirectory() as tmp:
     workload=lambda *args:{}
     guarded_dispatch("fault_path_loss_during_write",{}, {})
     assert (root/"stage-hold").exists()
+    # The live /vars endpoint returns prefixed names and CRLF, including
+    # the final line. Exercise both clients' common stage parser.
+    zero="dingofs_disk_cache_0_stage_blocks : 0"
+    one="dingofs_disk_cache_1_stage_blocks : 0"
+    def parse(text):
+        with patch.dict(globals(),metrics=lambda *_:text):
+            return stage_counts()
+    for end in ("\r\n","\n"):
+        assert parse(zero+end+one+end)==[0,0]
+        assert parse(one+end+"dingofs_disk_cache_0_stage_blocks : 7"+end)==[7,0]
+        assert parse(one+end+zero)==[0,0]
+        for bad in (zero, zero+end+one+end+one, zero+end+one+"x", zero+end+one.replace("1_", "2_")):
+            rejects(lambda:parse(bad+end),"missing or ambiguous stage counters")
     counters=[7,0]
     def metrics(host,port,pattern):
         if pattern=="*stage_blocks*":
-            return "\n".join(f"disk_cache_{i}_stage_blocks : {v}" for i,v in enumerate(counters))
+            return "".join(f"dingofs_disk_cache_{i}_stage_blocks : {v}\r\n" for i,v in enumerate(counters))
         return "\n".join(f'disk_cache_{i}_running_status : "UP"' for i in range(2))
     args=dict(expected_count=2,up_indexes=[0,1],timeout=0)
     try: guarded_dispatch("verify_local_disk_cache_status",args,{})

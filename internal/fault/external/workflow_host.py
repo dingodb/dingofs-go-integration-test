@@ -620,7 +620,8 @@ class StageBacklog(TimeoutError):
 
 
 def stage_counts():
-    text = metrics(node["Host"], node["ClientPort"], "*stage_blocks*")
+    # urllib preserves CRLF from /vars. Keep the numeric and uniqueness checks strict.
+    text = metrics(node["Host"], node["ClientPort"], "*stage_blocks*").replace("\r\n", "\n")
     rows = re.findall(r"disk_cache_(\d+)_stage_blocks[ \t]*:[ \t]*(\d+)[ \t]*$", text, re.M)
     require(sorted(i for i, _ in rows) == ["0", "1"], "missing or ambiguous stage counters")
     return [int(n) for _, n in sorted(rows)]
