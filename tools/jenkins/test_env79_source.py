@@ -141,6 +141,15 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(run.call_count, 1)
         self.assertEqual(marker.read_text(), str(path))
 
+    def test_independent_python_copies_have_stable_content(self):
+        env = ci.RunnerEnv(symlinks=False, with_pip=False)
+        for dest in (self.first, self.second):
+            env.create(dest)
+            self.assertFalse((dest/'bin/activate').exists())
+            self.assertNotIn(str(dest), (dest/'pyvenv.cfg').read_text())
+            self.assertEqual(ci.command(dest/'bin/python3', '-IB', '-c', 'import sys;print(sys.prefix)'), str(dest))
+        self.assertEqual(ci.tree_hash(self.first, ('lib64',)), ci.tree_hash(self.second, ('lib64',)))
+
     def test_render_installs_by_digest(self):
         launchers = self.base/'launchers'
         source = Path(__file__).resolve().parent

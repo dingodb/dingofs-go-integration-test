@@ -97,9 +97,23 @@ def dependency(path):
     return tool['revision'], lock['python']
 
 
+class RunnerEnv(venv.EnvBuilder):
+    # All calls use the explicit interpreter/PATH. Activation scripts embed
+    # stale absolute paths when copying a build for offline resume.
+    def setup_scripts(self, context):
+        pass
+
+    def create_configuration(self, context):
+        super().create_configuration(context)
+        cfg = Path(context.env_dir)/'pyvenv.cfg'
+        # Drop only the informational venv creation command, never "home".
+        cfg.write_text(''.join(line for line in cfg.read_text().splitlines(True)
+                               if not line.startswith('command = ')))
+
+
 def python_env(dest, packages):
     # Copy only exact, preinstalled packages. No pip, user site or editable paths.
-    venv.EnvBuilder(symlinks=False, with_pip=False).create(dest)
+    RunnerEnv(symlinks=False, with_pip=False).create(dest)
     if (dest/'lib64').is_symlink():
         (dest/'lib64').unlink()  # redundant alias on Linux
     python = dest/'bin/python3'

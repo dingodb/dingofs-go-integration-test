@@ -26,8 +26,8 @@
 set -eu
 build="/mnt/disk1/sunx-ai/.env79-ci/builds/build-${BUILD_NUMBER:?}"
 cd "$build"
-/home/dingofs/miniforge3/bin/python3 -IB launcher.py verify --build "$BUILD_NUMBER"
-/home/dingofs/miniforge3/bin/python3 -IB launcher.py recover --build "$BUILD_NUMBER" \
+"$build/python/bin/python3" -IB launcher.py verify --build "$BUILD_NUMBER"
+"$build/python/bin/python3" -IB launcher.py recover --build "$BUILD_NUMBER" \
   --case "${CASE_ID:?}" --run-id "${OWNER_RUN_ID:?}" --allow-external-fault
 ```
 
