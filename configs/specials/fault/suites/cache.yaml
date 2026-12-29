@@ -1,6 +1,6 @@
 version: 1
 name: env79-fault-cache
-environment: env_79_dingofs
+environment: any
 cases:
   - TC-FAULT-EXTERNAL-CHAOS-001
   - TC-FAULT-CACHE-CLUSTER-001

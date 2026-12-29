@@ -145,7 +145,12 @@ func (f *flow) multi(ctx context.Context, op string, a, v attributes) error {
 	}
 	child, cancel := context.WithCancel(ctx)
 	defer cancel()
-	done := make(chan error, len(list))
+	type response struct {
+		role         string
+		observations attributes
+		err          error
+	}
+	done := make(chan response, len(list))
 	seen := map[string]bool{}
 	token := fmt.Sprint(time.Now().UnixNano())
 	for _, r := range list {
@@ -156,12 +161,22 @@ func (f *flow) multi(ctx context.Context, op string, a, v attributes) error {
 		args := maps.Clone(a)
 		args["cohort"] = list
 		args["token"] = token
-		go func() { _, err := f.concurrentWorker(child, r, op, args, v); done <- err }()
+		go func() {
+			reply, err := f.concurrentWorker(child, r, op, args, v)
+			done <- response{r, reply.obj("observations"), err}
+		}()
 	}
 	var err error
 	for range seen {
-		if e := <-done; e != nil {
-			err = errors.Join(err, e)
+		res := <-done
+		if len(res.observations) > 0 {
+			if f.observations == nil {
+				f.observations = attributes{}
+			}
+			f.observations[res.role] = res.observations
+		}
+		if res.err != nil {
+			err = errors.Join(err, res.err)
 			cancel()
 		}
 	}
@@ -206,6 +221,16 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	token := fmt.Sprint(time.Now().UnixNano())
 	args["barrier"] = token
 	args["leader"] = role
+	var afterStart func() error
+	if op == "fault_mds_restart_during_negative_dentry_rename_publish" {
+		// Publish once, after the restart command starts. Keep the end gate separate.
+		publishGate := token + "-publish"
+		args["publish_gate"] = publishGate
+		afterStart = func() error {
+			_, err := f.remote(ctx, role, "release_boundary", attributes{"barrier": publishGate, "timeout": float64(15)}, nil)
+			return err
+		}
+	}
 	gateActors := []string{role}
 	switch {
 	case op == "dur_mds_single_file_history":
@@ -257,7 +282,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	start := time.Now()
 	switch op {
 	case "chaos_run_during_dfs":
-		err = f.once(ctx, links[0], "", 3, a.number("timeout", 900))
+		err = f.once(ctx, links[0], "", 3, a.number("timeout", 900), nil)
 	case "chaos_inject_during_dfs":
 		nested := a.obj("inject")
 		err = f.inject(ctx, nested.str("alias"), links[0], "", "", nil)
@@ -287,7 +312,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 			}, nil)
 		}
 	default:
-		err = f.restart(ctx, restart, links[0])
+		err = f.restart(ctx, restart, links[0], afterStart)
 	}
 	if err != nil {
 		return err
@@ -310,6 +335,9 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 			}
 			if sha := reply.str("sha256"); sha != "" {
 				f.checks[a.str("checksum_key")] = sha
+				if op == "fault_path_loss_during_write" && stagePathLoss(a) {
+					f.observations = attributes{"writer_sha256": sha}
+				}
 			}
 			if op == "fault_path_loss_during_write" && (a.str("target_kind") == "remote" || stagePathLoss(a)) {
 				return f.recover(ctx, "path")

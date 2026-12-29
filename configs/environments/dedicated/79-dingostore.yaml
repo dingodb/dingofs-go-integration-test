@@ -1,6 +1,25 @@
 # 独立故障域。顺序对应外部工具的 host1、host2、host3。
 id: env_79_dingofs
 contract: dingostore_external_chaos_v1
+capabilities:
+  - metadata-process
+  - metadata-host
+  - metadata-rolling
+  - mds-restart
+  - node-reboot
+  - mds-alias
+  - local-cache-fixture
+  - remote-cache-fixture
+  - client-network
+  - mds-network
+  - managed-client
+  - client-disk
+  - remote-cache
+  - isolated-cache
+  - s3-proxy
+  - s3-network
+  - s3-invalid-volume
+  - s3-dns
 cluster: rocky-main
 ssh_user: rocky
 # 现有测试卷使用 MDS 保存的 MinIO 凭据，以下信息仅用于核对目标。

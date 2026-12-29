@@ -117,6 +117,15 @@ with TemporaryDirectory() as tmp:
             entry(json.dumps(dict(message,op=op)))
         signal.setitimer(signal.ITIMER_REAL,0)
         return json.loads(out.getvalue())
+    def dispatch(op, args, verify):
+        args["_observations"]["rewrite"] = {"reads":2}
+        require(op == "success", "probe failed")
+    message["params"]["cohort"] = ["fs1"]
+    for op in ("success", "failure"):
+        result = call(op)
+        assert result["ok"] == (op == "success"), result
+        assert result["observations"] == {"rewrite":{"reads":2}}, result
+    del message["params"]["cohort"]
     def dispatch(*_):
         original_path("ready").touch()
         time.sleep(30)

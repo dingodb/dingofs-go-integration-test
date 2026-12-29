@@ -23,9 +23,47 @@ type suite struct {
 	Cases             []string
 }
 
+// List without an inventory is the complete catalog, including other backends.
+func (s Selection) List(path string) ([]Case, error) {
+	if path == "" {
+		_, items, err := s.Select()
+		return items, err
+	}
+	e, err := readEnvironment(path)
+	if err != nil {
+		return nil, err
+	}
+	_, items, err := s.selectForEnvironment(e)
+	return items, err
+}
+
+// Keep the complete catalog available to list and validate all suite entries
+// before removing backend-specific cases from the execution plan.
+func (s Selection) selectForEnvironment(e environment) (string, []Case, error) {
+	name, selected, err := s.selectCatalog(e.ID)
+	if err != nil {
+		return "", nil, err
+	}
+	rules, err := faultRules()
+	if err != nil {
+		return "", nil, err
+	}
+	selected = slices.DeleteFunc(selected, func(c Case) bool {
+		return !rules[c.ID].applies(e)
+	})
+	if len(selected) == 0 {
+		return "", nil, fmt.Errorf("selected fault cases are not applicable to environment %s (%s)", e.ID, e.Contract)
+	}
+	return name, selected, nil
+}
+
 // Resolve all references before applying filters. A stale suite must not
 // silently turn into a smaller run, even when the bad entry is filtered out.
 func (s Selection) Select() (string, []Case, error) {
+	return s.selectCatalog("")
+}
+
+func (s Selection) selectCatalog(environmentID string) (string, []Case, error) {
 	catalog := AllCases()
 	byID := map[string]Case{}
 	var ids []string
@@ -46,8 +84,11 @@ func (s Selection) Select() (string, []Case, error) {
 		if err = dec.Decode(&cfg); err != nil {
 			return "", nil, err
 		}
-		if dec.Decode(new(any)) != io.EOF || cfg.Version != 1 || cfg.Environment != "env_79_dingofs" || strings.TrimSpace(cfg.Name) == "" || len(cfg.Cases) == 0 {
-			return "", nil, fmt.Errorf("invalid env79 fault suite")
+		if dec.Decode(new(any)) != io.EOF || cfg.Version != 1 || strings.TrimSpace(cfg.Environment) == "" || strings.TrimSpace(cfg.Name) == "" || len(cfg.Cases) == 0 {
+			return "", nil, fmt.Errorf("invalid fault suite")
+		}
+		if environmentID != "" && cfg.Environment != "any" && cfg.Environment != environmentID {
+			return "", nil, fmt.Errorf("suite %s requires environment %s", cfg.Name, cfg.Environment)
 		}
 		name, ids = cfg.Name, cfg.Cases
 	}

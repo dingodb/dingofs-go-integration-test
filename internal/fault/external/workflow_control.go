@@ -28,16 +28,17 @@ type activeAction struct {
 	stop  func()
 }
 type flow struct {
-	reader     *continuousReader
-	j          *journal
-	c          *client
-	cancel     context.CancelCauseFunc
-	active     map[string]*activeAction
-	checks     map[string]string
-	writeSizes map[string]int64
-	fixtures   map[string]attributes
-	opened     map[string]bool
-	restoring  bool
+	observations attributes
+	reader       *continuousReader
+	j            *journal
+	c            *client
+	cancel       context.CancelCauseFunc
+	active       map[string]*activeAction
+	checks       map[string]string
+	writeSizes   map[string]int64
+	fixtures     map[string]attributes
+	opened       map[string]bool
+	restoring    bool
 
 	remote func(context.Context, string, string, attributes, attributes) (attributes, error)
 }
@@ -225,7 +226,7 @@ func (f *flow) recover(ctx context.Context, alias string) error {
 	}
 	return nil
 }
-func (f *flow) once(ctx context.Context, binding, variables string, steps, seconds int) error {
+func (f *flow) once(ctx context.Context, binding, variables string, steps, seconds int, afterStart func() error) error {
 	tool, err := f.toolFor(binding)
 	if err != nil {
 		return err
@@ -240,6 +241,11 @@ func (f *flow) once(ctx context.Context, binding, variables string, steps, secon
 	if err != nil {
 		return err
 	}
+	// A failed workload signal must never prevent the tool from restoring the instance.
+	var signalErr error
+	if afterStart != nil {
+		signalErr = afterStart()
+	}
 	err = wait()
 	health, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
@@ -248,7 +254,7 @@ func (f *flow) once(ctx context.Context, binding, variables string, steps, secon
 		f.j.Actions[n].Status = "completed"
 		f.j.Actions[n].FinishedAt = time.Now().UTC()
 	}
-	return errors.Join(err, check, f.j.save())
+	return errors.Join(signalErr, err, check, f.j.save())
 }
 func (f *flow) cleanup(ctx context.Context) error {
 	// The killed client's saved configuration can point only to the lost alias.
@@ -306,7 +312,13 @@ func (j *journal) runWorkflow(parent context.Context, c *client, marker string) 
 		fence := f.freeze(restore)
 		cleanup := errors.Join(fence, f.cleanup(restore))
 		f.sampleLogs(restore)
-		if cleanup == nil {
+		if cleanup == nil && j.HoldReason == stageHold {
+			// Cancellation must still restore the fault, but must not start
+			// destructive stage cleanup or authorize more work.
+			stageCtx, done := context.WithTimeout(ctx, 10*time.Minute)
+			defer done()
+			cleanup = f.drain(stageCtx, false)
+		} else if cleanup == nil {
 			cleanup = f.drain(restore, false)
 		}
 		err = errors.Join(err, context.Cause(ctx), cleanup)
@@ -314,7 +326,8 @@ func (j *journal) runWorkflow(parent context.Context, c *client, marker string) 
 			return
 		}
 		state, e := c.status(restore)
-		if e != nil || len(state.Unresolved) > 0 || state.OwnerRunID != c.run || state.SharedPending != "" {
+		if e != nil || len(state.Unresolved) > 0 || state.OwnerRunID != c.run || state.SharedPending != "" ||
+			(j.HoldReason == stageHold && !f.stageOwner(state)) {
 			err = errors.Join(err, e, fmt.Errorf("workflow cleanup unverified"))
 			return
 		}
@@ -354,7 +367,9 @@ func (f *flow) run(ctx context.Context) error {
 				s.Parameter["remove_data"] = true
 			}
 		}
+		f.observations = nil
 		err := f.step(ctx, s)
+		ev.Observations = f.observations
 		ev.At = time.Now().UTC()
 		ev.Action = "result"
 		if err != nil {

@@ -1,4 +1,4 @@
-// Package external runs the dedicated env79 suite outside the ordinary case catalog.
+// Package external selects fault cases and runs verified dedicated deployments.
 package external
 
 import (
@@ -59,6 +59,8 @@ type node struct {
 	CachePort         int `yaml:"cache_port"`
 }
 type environment struct {
+	Capabilities                             []string
+	PlanOnly                                 bool   `yaml:"plan_only"`
 	Launcher                                 string `yaml:"launcher,omitempty"`
 	identity, knownHosts                     string
 	ID, Contract, Cluster, Filesystem, Dingo string
@@ -80,7 +82,7 @@ type environment struct {
 	}
 }
 
-func load(path string) (environment, error) {
+func readEnvironment(path string) (environment, error) {
 	var e environment
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -97,13 +99,31 @@ func load(path string) (environment, error) {
 	if dec.Decode(new(any)) != io.EOF {
 		return e, fmt.Errorf("expected one fault environment")
 	}
+	return e, e.validateSelection()
+}
+
+// Selection is portable. Only the reviewed live adapter may open a cluster
+// lock or use hosts, credentials, and recovery state.
+func load(path string) (environment, error) {
+	e, err := readEnvironment(path)
+	if err != nil {
+		return e, err
+	}
+	if e.PlanOnly {
+		return e, fmt.Errorf("%s is plan-only, live fault operations are disabled", e.ID)
+	}
+	return loadEnv79(e, path)
+}
+
+func loadEnv79(e environment, path string) (environment, error) {
+	var err error
 	// The endpoint also appears in a remote HEAD command. Only allow
 	// reviewed volume/endpoint pairs, never interpolate an arbitrary URL.
 	if e.Minio.S3.Bucket != "dingofs" || e.Minio.S3.Endpoint != minio79 || e.Filesystem != "dingofs-minio-bj-79-auto" {
 		return e, fmt.Errorf("unexpected env79 filesystem, S3 endpoint or bucket")
 	}
 	c := e.Chaos
-	if e.ID != "env_79_dingofs" || e.Contract != "dingostore_external_chaos_v1" || e.Cluster != "rocky-main" || len(e.Nodes) != 3 ||
+	if e.ID != "env_79_dingofs" || e.Contract != dingoStoreContract || e.Cluster != "rocky-main" || len(e.Nodes) != 3 ||
 		c.Environment != "config/environments/cluster_10_220_70_79_dingofs.yaml" || c.Catalog != "config/catalog" || c.State != "var/executions/cluster_10_220_70_79" || c.Lock != "var/locks/cluster_10_220_70_79_external_chaos.lock" {
 		return e, fmt.Errorf("expected dedicated env_79_dingofs inventory, state and lock")
 	}
@@ -283,7 +303,7 @@ func (s Selection) Preview(ctx context.Context, path, root string) ([]Plan, erro
 	if err != nil {
 		return nil, err
 	}
-	name, selected, err := s.Select()
+	name, selected, err := s.selectForEnvironment(e)
 	if err != nil {
 		return nil, err
 	}

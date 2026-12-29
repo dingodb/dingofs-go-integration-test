@@ -1,4 +1,4 @@
-# env_79 独立故障测试
+# 独立故障测试与环境选择
 
 Jenkins env79 的构建、续跑和原版本恢复见 [操作说明](env79-jenkins.md)。
 
@@ -9,6 +9,8 @@ Jenkins env79 的构建、续跑和原版本恢复见 [操作说明](env79-jenki
 [84 条历史异常用例迁移前复核](fault-legacy-review.md)
 
 [历史用例的 Go 编排、分批验证及对照方法](fault-workflow-go.md)
+
+[env79 已知问题分类与 Jenkins 失败判定](fault-known-issues.md)
 
 ## 用例定义
 
@@ -63,7 +65,35 @@ env79 的 chaosd v1.5.0 按原始时间单位处理延迟。临时清单仅将�
 
 ### 完整故障目录
 
-[all.yaml](../configs/specials/fault/suites/all.yaml) 包含 25 条 Go 用例和 84 条历史用例。无筛选条件的 `fault list` 展示全部，`fault plan` 默认只校验原六条。用以下命令离线校验全目录，或按 ID 查看双缓存用例。
+[all.yaml](../configs/specials/fault/suites/all.yaml) 包含 25 条 Go 用例和 84 条历史用例。无筛选条件的 `fault list` 展示全部，`fault plan` 默认只校验原六条。用以下命令离线校验适用于当前环境的计划，或按 ID 查看双缓存用例。
+
+### 按环境选择用例
+
+[逐条适用性表](generated/fault-applicability.csv)列出全部用例的归属、依赖、两套配置的筛选结果和静态限制。Jenkins 默认使用 [79-dingostore](../configs/environments/dedicated/79-dingostore.yaml)。[40-tikv-plan](../configs/environments/dedicated/40-tikv-plan.yaml) 仅供离线筛选，没有真实目标、凭据或执行状态。
+
+| 归属 | 数量 | 筛选规则 |
+| --- | ---: | --- |
+| DingoStore 专属 | 33 | 需要 DingoStore 后端及对应能力。包括 Coordinator、Store、MDS 重启及已绑定的 MDS 网络目标 |
+| TiKV 专属 | 4 | 需要 TiKV 进程或端口故障能力。01、02 可列入离线计划，03、05 仍禁止实跑 |
+| 通用 | 57 | 两种后端复用同一用例。环境需显式声明客户端、缓存、网络或 S3 等对应能力 |
+| 指定集群 | 15 | 7 条辅助 MDS 地址故障仅适用于 env79。8 条缓存用例依赖原项目指定的 env40 DingoStore 或 env79 |
+
+DingoStore 全量计划收录 105 条，其中 103 条待预检、2 条受限。TiKV 示例配置只声明两项 TiKV 能力，未核验的通用能力默认关闭。两种环境互相排除对方的专属场景。不适用项只在 `fault matrix` 中展示，不计入执行、失败或受限数。混合选择保留适用项，若全部不适用则停止并提示原因。
+
+```bash
+# 只读取环境和用例定义，无需连接集群
+"$runner" fault matrix
+tikv=configs/environments/dedicated/40-tikv-plan.yaml
+"$runner" fault list --environment "$tikv"
+"$runner" fault plan --environment "$tikv" --suite configs/specials/fault/suites/all.yaml
+python3 tools/fault_applicability.py --runner "$runner"
+```
+
+新增离线环境时，在 `configs/environments/dedicated/` 新建 YAML，指定独立的 `id`、后端 `contract`、`plan_only: true` 和已核验的 `capabilities`。可用能力与逐条归属见[筛选规则](../internal/fault/external/applicability.yaml)。每个用例只能出现一次。遗漏、重复、未知能力或跨后端声明会阻止规划。用例中的原始环境契约继续用于核对历史来源和执行证据。套件的 `environment: any` 允许跨环境选例，指定具体 ID 时只能用于该环境。
+
+`fault matrix` 和 `fault plan` 缺省选择 DingoStore。Jenkins 脚本通过 `FAULT_ENVIRONMENT` 选择配置文件名（去掉 .yaml），例如 `FAULT_ENVIRONMENT=40-tikv-plan` 配合 `PLAN`。恢复续跑需匹配原构建的环境和版本。离线环境拒绝预检、故障注入及恢复。当前仅 env79 接入真实驱动，真实操作仍须显式指定环境并通过原有目标、卷、锁、租约和恢复检查。其他部署接入真实执行前须单独核验这些绑定。历史 Python 工程扫描整个 fault 目录时可能选入没有环境限制的用例，Go 不会自动将这类用例认定为通用。
+
+### 对照历史用例
 
 ```bash
 export DINGOFS_FAULT_REFERENCE_PATH=../auto/dingofs-integration-test
@@ -77,7 +107,7 @@ python3 -B tools/sync_fault_cases.py --legacy "$legacy" --chaos-tool "$DINGOFS_C
 
 84 个参考 YAML 保留步骤顺序、逐步检查、来源摘要、配置名称及所有 Plan/Scene 组合。生成脚本默认比对内容，复核变更后用 `--write` 同步。仅选中历史用例时需要参考工程及其 Python 依赖。Go 从本地 Git 仓库提取固定提交 `0b6204d87de15086e92bc9e9309d4f609ba04abd` 的临时快照，无需切换分支。Python 校验源文件 SHA-256、原始参数、验证规则、操作序列和场景引用。执行时由原项目的 FaultTestExecutor 处理原有业务、预期错误和清理，Go 持有集群锁，使用独立挂载目录和同一份执行状态。仅当执行器返回 PASS、所有声明的步骤依次成功、清理和恢复均确认时才判通过。KNOWN_BUG、跳过、步骤缺失和清理失败均不能通过。
 
-新增用例执行时均要求 `--allow-external-fault` 和 `--allow-high-risk`。先查看计划中的 `Blocked`。env79 排除整机重启、4 条 TiKV 和原项目禁跑的 S3 用例 `TC-FAULT-BACKEND-FAULT-03`，最多可执行 103 条。整机重启在 Go 入口和参考执行器内均被阻止。任一受限用例会在预检或实跑前阻断整批。空白限制字段仅代表通过静态校验，仍需对应的故障窗口及现场预检。双缓存恢复按相反顺序核对各场景的执行归属。缺少资源清理证据时保留 pending 标记。
+新增用例执行时均要求 `--allow-external-fault` 和 `--allow-high-risk`。先查看计划中的 `Blocked`。env79 保留整机重启 `TC-FAULT-DUR-NODE-01` 和 S3 域名解析故障 `TC-FAULT-BACKEND-FAULT-03` 两项限制。整机重启在 Go 入口和参考执行器内均被阻止。Jenkins 单独列出受限项，直接用 Runner 执行含受限项的套件会在预检或实跑前阻断整批。空白限制字段仅代表通过静态校验，仍需对应的故障窗口及现场预检。双缓存恢复按相反顺序核对各场景的执行归属。缺少资源清理证据时保留 pending 标记。
 
 S3 场景按配置选择 env79 已有隔离卷。运行前在三个 MDS 上核对卷 ID、端点和桶，不创建新卷。代理卷使用 `10.225.10.248:18084`，管理接口只在持锁期间经 SSH 转发至本机回环端口 18085，要求上游为 `http://10.220.32.18:9198` 且注入前无活动规则。仅 DNS 场景使用专用域名。错误凭据和不存在的桶各使用独立卷。凭据保留在存储端。
 

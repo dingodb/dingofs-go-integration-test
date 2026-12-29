@@ -12,7 +12,9 @@ def require(condition, message):
 
 def compare(old, new):
     rows = []
-    require(len(old) == len(new) == len({p["ID"] for p in old}) == 109, "catalog size")
+    require(len(old) == len(new) == len({p["ID"] for p in old}) == 105, "DingoStore plan size")
+    require(not any(p["EnvironmentContract"] == "tikv_external_chaos_v1" for p in old),
+            "TiKV case in DingoStore plan")
     for before, after in zip(old, new):
         plan = after.copy()
         workflow = plan.pop("Workflow", None)
@@ -26,8 +28,8 @@ def compare(old, new):
                  else "composite" if len(bindings) > 1 else "single")
         rows.append((name, stage, len(plan["Steps"]), workflow["Source"],
                      "|".join(bindings), plan.get("Blocked", "")))
-    require(len(rows) == 84 and sum(r[2] for r in rows) == 1118, "historical coverage")
-    require(sum(r[1] == "blocked" for r in rows) == 6 and
+    require(len(rows) == 80 and sum(r[2] for r in rows) == 1041, "DingoStore workflow coverage")
+    require(sum(r[1] == "blocked" for r in rows) == 2 and
             sum(r[1] == "baseline" for r in rows) == 3 and
             sum(r[2] for r in rows if r[1] != "blocked") == 1001, "restriction drift")
     return rows
@@ -84,7 +86,7 @@ def main():
             require(plan.get("Reference"), "historical journals only")
             validate(j, plan, flag)
         matched.add(name)
-    print(f"109 plans match, 84 workflows, 6 blocked, {len(matched)}/78 journal pairs")
+    print(f"{len(new)} plans match, {len(rows)} workflows, 2 blocked, {len(matched)}/78 journal pairs")
     if args.require_all:
         require(len(matched) == 78, "missing paired executions")
 

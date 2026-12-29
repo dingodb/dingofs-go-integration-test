@@ -43,11 +43,17 @@ func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes
 	}
 	request := attributes{"id": f.j.Plan.ID, "run": f.c.run, "role": role, "op": op, "params": args, "verify": verify, "fs": f.j.Plan.Filesystem, "nodes": e.Nodes, "client_binary": e.ClientBinary, "client_config": e.ClientConfig, "cache_group": e.CacheGroup, "dingo": e.Dingo, "launcher": e.Launcher}
 	request["restoring"] = f.restoring
+	duration := args.number("timeout", 600)
+	if op == "verify_local_disk_cache_status" && args["down_indexes"] == nil &&
+		(f.j.Plan.ID == "TC-FAULT-CLIENT-CACHE-002" || f.j.Plan.ID == "TC-FAULT-CLIENT-CACHE-003") {
+		// Disk recovery and background upload each have a full wait window.
+		duration = 2 * args.number("timeout", 120)
+		request["budget"] = duration
+	}
 	data, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
 	}
-	duration := args.number("timeout", 600)
 	bounded, stop := context.WithTimeout(ctx, time.Duration(duration+45)*time.Second)
 	defer stop()
 	// Insert SSH options before the destination, including for sshpass.
@@ -57,6 +63,9 @@ func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes
 	cmd.Env = ssh.Env
 	cmd.WaitDelay = 3 * time.Second
 	cmd.Stdin = bytes.NewReader(bytes.Join([][]byte{hostDriver, ioDriver, []byte("entry(" + strconv.Quote(string(data)) + ")")}, []byte("\n")))
+	if op == "archive_stage" {
+		return f.receiveStage(cmd, args.str("expected"))
+	}
 	raw, err := cmd.Output()
 	if err != nil && bounded.Err() != nil {
 		return nil, fmt.Errorf("%s %s remote execution: %w (%v)", role, op, bounded.Err(), err)
@@ -262,7 +271,7 @@ func (f *flow) step(ctx context.Context, s instruction) error {
 	case "kill_client", "disconnect_client_endpoint_connection":
 		return f.process(ctx, role, links[0])
 	case "restart_mds":
-		return f.restart(ctx, a, links[0])
+		return f.restart(ctx, a, links[0], nil)
 	case "wait_mds_available", "wait_metadata_cluster_ready", "restore_mds_cluster":
 		return f.waitRoles(ctx, a)
 	case "chaos_metadata_operation_recovers":
@@ -372,7 +381,7 @@ func (f *flow) io(ctx context.Context, r, op string, a, v attributes) error {
 	}
 	return nil
 }
-func (f *flow) restart(ctx context.Context, a attributes, binding string) error {
+func (f *flow) restart(ctx context.Context, a attributes, binding string, afterStart func() error) error {
 	name := a.str("mds")
 	if name == "" {
 		name = "mds2"
@@ -380,7 +389,7 @@ func (f *flow) restart(ctx context.Context, a attributes, binding string) error 
 	if name != "mds1" && name != "mds2" && name != "mds3" {
 		return fmt.Errorf("unexpected MDS selector")
 	}
-	return f.once(ctx, binding, "MDS_TARGET_HOST=dingo-sunxiao-"+name[3:], 1, 600)
+	return f.once(ctx, binding, "MDS_TARGET_HOST=dingo-sunxiao-"+name[3:], 1, 600, afterStart)
 }
 func (f *flow) waitRoles(ctx context.Context, a attributes) error {
 	wait, stop := context.WithTimeout(ctx, time.Duration(a.number("timeout", 180))*time.Second)

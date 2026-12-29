@@ -47,6 +47,57 @@ func TestFaultDedicatedSuites(t *testing.T) {
 	}
 }
 
+func TestDingoStoreIgnoresTiKVFaults(t *testing.T) {
+	e := testEnvironment(t)
+	s := Selection{Suite: suiteDir + "all.yaml"}
+	_, selected, err := s.selectForEnvironment(e)
+	if err != nil || len(selected) != 105 {
+		t.Fatalf("DingoStore plan: %d cases, %v", len(selected), err)
+	}
+	for _, c := range selected {
+		if slices.Contains(c.Tags, "metadata-tikv") {
+			t.Fatalf("TiKV case in DingoStore plan: %s", c.ID)
+		}
+	}
+	s.IDs = []string{"TC-FAULT-TIKV-FAULT-01", "TC-FAULT-TIKV-FAULT-02", "TC-FAULT-TIKV-FAULT-03", "TC-FAULT-TIKV-FAULT-05"}
+	if _, err := s.Preview(t.Context(), inventoryPath, ""); err == nil || !strings.Contains(err.Error(), "not applicable") {
+		t.Fatalf("expected TiKV-only selection to stop before tool validation, got %v", err)
+	}
+	s.IDs = append(s.IDs, "TC-FAULT-DUR-NODE-01", "TC-FAULT-BACKEND-FAULT-03")
+	_, selected, err = s.selectForEnvironment(e)
+	if err != nil || len(selected) != 2 || selected[0].ID != "TC-FAULT-BACKEND-FAULT-03" || selected[1].ID != "TC-FAULT-DUR-NODE-01" {
+		t.Fatalf("expected both restricted DingoStore cases, got %d, %v", len(selected), err)
+	}
+}
+
+func TestTiKVSelectionExcludesDingoStore(t *testing.T) {
+	e, err := readEnvironment(tikvInventory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Selection{Suite: suiteDir + "all.yaml"}
+	_, selected, err := s.selectForEnvironment(e)
+	if err != nil || len(selected) != 4 {
+		t.Fatalf("TiKV selection: %d cases, %v", len(selected), err)
+	}
+	var disabled int
+	for _, c := range selected {
+		if !slices.Contains(c.Tags, "metadata-tikv") || c.Reference == nil || c.Reference.ChaosProfile != "tikv_fault" {
+			t.Fatalf("unexpected TiKV case: %s", c.ID)
+		}
+		if c.Reference.Mode == "validation" {
+			disabled++
+		}
+	}
+	if disabled != 2 {
+		t.Fatalf("expected two validation-only cases, got %d", disabled)
+	}
+	s.IDs = []string{"TC-FAULT-EXTERNAL-CHAOS-039"}
+	if _, _, err := s.selectForEnvironment(e); err == nil || !strings.Contains(err.Error(), "not applicable") {
+		t.Fatalf("expected DingoStore-only selection to be rejected, got %v", err)
+	}
+}
+
 func TestFaultSuiteSelection(t *testing.T) {
 	all := Cases()
 	name, items, err := (Selection{Suite: suitePath}).Select()

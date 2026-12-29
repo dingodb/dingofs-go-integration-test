@@ -18,8 +18,7 @@ def location(directory, relative):
     return directory / name
 
 
-def write(path, data, mode="wb", reopen_empty=False):
-    path.parent.mkdir(exist_ok=True, parents=True)
+def open_writer(path, mode, reopen_empty):
     try:
         stream = path.open(mode)
     except FileExistsError:
@@ -37,16 +36,52 @@ def write(path, data, mode="wb", reopen_empty=False):
         except Exception:
             stream.close()
             raise
-    with stream as f:
-        require(f.write(data) == len(data), "short write")
-        f.flush()
-        os.fsync(f.fileno())
+    return stream
+
+
+def write(path, data, mode="wb", reopen_empty=False):
+    stage = "mkdir"
+    try:
+        path.parent.mkdir(exist_ok=True, parents=True)
+        stage = "open_exclusive" if mode == "xb" else "open"
+        with open_writer(path, mode, reopen_empty) as f:
+            stage = "write"
+            require(f.write(data) == len(data), "short write")
+            stage = "flush"
+            f.flush()
+            stage = "fsync"
+            os.fsync(f.fileno())
+            stage = "close"
+    except OSError as exc:
+        exc.io_stage = stage
+        raise
 
 
 def publish(path, data, create_eexist_retries=0):
     tmp = path.with_name(path.name + ".pending")
     write(tmp, data, reopen_empty=create_eexist_retries == 1)
     tmp.replace(path)
+
+
+def rolling_failure(exc, operation, path, target=None):
+    # Never retry a mutation. Only inspect names after the failure, under
+    # the existing worker lease and watchdog. Preserve cancellation fences.
+    if isinstance(exc, (TimeoutError, InterruptedError)):
+        raise exc
+    def state(item):
+        try:
+            info = item.lstat()
+            return f"inode={info.st_ino},size={info.st_size},nlink={info.st_nlink}"
+        except (TimeoutError, InterruptedError):
+            raise
+        except OSError as probe:
+            return f"errno={probe.errno}"
+    stage = getattr(exc, "io_stage", "rename" if target is not None else "unknown")
+    message = (f"{operation} stage={stage} errno={exc.errno} time_ns={time.time_ns()} "
+               f"name={path.name} file[{state(path)}] parent[{state(path.parent)}]")
+    if target is not None:
+        message += f" target[{state(target)}]"
+    raise RollingIOError(message) from exc
 
 
 def same(path, data):
@@ -317,8 +352,13 @@ def archive_round(folder, index, count, pool):
     source.mkdir()
     restored.mkdir()
     expected = {"small-" + str(i): payload((index, i), 4096) for i in range(count)}
+    def exclusive(path, value):
+        try:
+            write(path, value, "xb")
+        except OSError as exc:
+            rolling_failure(exc, f"archive round={index + 1} dir={path.parent.name}", path)
     def create(name):
-        write(source / name, expected[name], "xb")
+        exclusive(source / name, expected[name])
     list(pool.map(create, expected))
     archive = folder / "files.zip"
     with archive.open("xb") as out:
@@ -331,7 +371,7 @@ def archive_round(folder, index, count, pool):
         require(bundle.namelist() == list(expected), "archive member mismatch")
         for name, value in expected.items():
             require(bundle.getinfo(name).file_size == len(value), "archive size mismatch")
-            write(restored / name, bundle.read(name), "xb")
+            exclusive(restored / name, bundle.read(name))
     for directory in (source, restored):
         require({f.name for f in directory.iterdir()} == set(expected), "directory mismatch")
         for name, value in expected.items():
@@ -344,6 +384,99 @@ def archive_round(folder, index, count, pool):
     archive.unlink()
 
 
+def verify_version(path, expected, previous, phase, seconds, deadline, draining, observations):
+    """Only exact historical payloads may converge. Unknown bytes fail on first sight."""
+    start = time.monotonic()
+    end = min(deadline, start + seconds) if seconds else deadline
+    require(start < end, "cache verification deadline")
+    stats = observations[phase] = dict(reads=0, limit_s=seconds)
+    while True:
+        require(not draining.exists(), "cache verification cancelled by cleanup")
+        actual = path.read_bytes()
+        now = time.monotonic()
+        stats.update(reads=stats["reads"] + 1, elapsed_ms=round((now - start) * 1000))
+        if actual == expected and now < end:
+            stats["last_version"] = "expected"
+            return
+        version = next((name for name, data in previous.items() if actual == data), "unknown")
+        if actual == expected:
+            version = "late"
+        if "first" not in stats or version == "unknown":
+            sample = dict(version=version, size=len(actual), sha256=hashlib.sha256(actual).hexdigest(),
+                          elapsed_ms=stats["elapsed_ms"])
+            stats.setdefault("first", sample)
+            if version == "unknown":
+                stats["unexpected"] = sample
+        stats["last_version"] = version
+        if seconds and version in previous and now < end:
+            time.sleep(min(.05, end - now))
+            now = time.monotonic()
+            stats["elapsed_ms"] = round((now - start) * 1000)
+        if not seconds or version == "unknown" or now >= end:
+            # Keep recovery prefixes recognizable by the controller.
+            prefix = (f"stale_base={version == 'base'}, size={len(actual)}, expected={len(expected)}"
+                      if phase == "rewrite" else
+                      f"truncate mismatch: got {len(actual)}, expected {len(expected)} bytes")
+            raise RuntimeError(f"{prefix}, version={version}, elapsed_ms={stats['elapsed_ms']}")
+
+
+TRANSIENT_READ_ERRORS = {errno.ENOENT, errno.EIO, errno.EAGAIN, errno.ECONNABORTED,
+                         errno.ENOTCONN, errno.ETIMEDOUT}
+
+
+def retry_probe(probe, phase, seconds, interval, deadline, draining, observations):
+    """Read-only probes return None while waiting for a namespace transition."""
+    require(seconds >= 0 and interval > 0, "invalid read retry settings")
+    start = time.monotonic()
+    require(start < deadline, f"{phase} deadline")
+    end = min(deadline, start + seconds) if seconds else deadline
+    retries = 0
+    while True:
+        require(not draining.exists(), f"{phase} cancelled by cleanup")
+        error = None
+        try:
+            result = probe()
+        except OSError as exc:
+            # Watchdog timeouts have no errno. Do not mask cancellation.
+            if exc.errno not in TRANSIENT_READ_ERRORS or not seconds:
+                raise
+            error = exc.errno
+            result = None
+        now = time.monotonic()
+        if result is not None and not retries:
+            # A successful first read is subject to the workflow deadline.
+            # The retry budget only applies when the first probe fails.
+            require(now < deadline, f"{phase} completed after deadline")
+            return result
+        stats = observations.setdefault(phase, dict(retries=0, limit_s=seconds))
+        stats["elapsed_ms"] = round((now - start) * 1000)
+        if result is not None:
+            require(now < end, f"{phase} recovered after deadline")
+            return result
+        if error is not None:
+            stats.setdefault("first_errno", error)
+            stats["last_errno"] = error
+        else:
+            stats["present_reads"] = stats.get("present_reads", 0) + 1
+        detail = f"errno={error}" if error else "source still present"
+        if seconds and now < end:
+            time.sleep(min(interval, end - now))
+        now = time.monotonic()
+        if not seconds or now >= end:
+            stats["elapsed_ms"] = round((now - start) * 1000)
+            raise RuntimeError(f"{phase} exhausted {detail} attempts={retries+1} limit={seconds}s")
+        retries += 1
+        stats["retries"] += 1
+
+
+def absent(path):
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return True
+    return None
+
+
 def multi(op, a, folder, path):
     cohort = a["cohort"]
     leader = cohort[0] == role
@@ -351,6 +484,8 @@ def multi(op, a, folder, path):
     control = folder / (".sync-" + a["token"])
     control.mkdir(exist_ok=True, parents=True)
     deadline = time.monotonic() + a.get("timeout", 300)
+    draining = root / "draining"
+    observations = a.get("_observations", {})
 
     def barrier(tag):
         (control / (tag + role)).touch()
@@ -404,6 +539,7 @@ def multi(op, a, folder, path):
         # Keep rounds ordered and each file's publish/read/unlink sequence intact.
         with ThreadPoolExecutor(max_workers=16) as pool:
             while rounds < a["rounds"] or unfinished():
+                require(not (root / "draining").exists(), "small file storm cancelled by cleanup")
                 if a.get("archive_storm"):
                     archive_round(folder, rounds, a["file_count"], pool)
                 else:
@@ -491,7 +627,14 @@ def multi(op, a, folder, path):
         value = payload("base", n)
         sync("prime", lambda: publish(path, value), lambda: same(path, value))
         changed = payload("changed", n)
+        cache_check = op == "dfs_cross_client_cache_invalidation"
+        if cache_check:
+            window = a.get("convergence_seconds", a.get("truncate_convergence_seconds", 10))
+            require(0 <= window <= 10, "invalid cache convergence window")
         def verify_rewrite():
+            if cache_check:
+                return verify_version(path, changed, {"base": value}, "rewrite",
+                                      window, deadline, draining, observations)
             actual = path.read_bytes()
             require(actual == changed,
                     f"stale_base={actual == value}, size={len(actual)}, expected={n}")
@@ -499,6 +642,9 @@ def multi(op, a, folder, path):
         length = size(a.get("truncate_size", n//2))
         def verify_truncate():
             expected = changed[:length]
+            if cache_check:
+                return verify_version(path, expected, {"base": value, "changed": changed},
+                                      "truncate", window, deadline, draining, observations)
             seconds = a.get("truncate_convergence_seconds", 0)
             end = min(deadline, time.monotonic() + seconds)
             while True:
@@ -577,108 +723,148 @@ def multi(op, a, folder, path):
                 same(dest, b"x")
     elif op.endswith("large_dir_readdir_stat"):
         directory = folder / "large"
-        expected = {str(i) for i in range(a["file_count"])}
+        expected = {str(i): f"entry-{i}\n".encode() for i in range(a["file_count"])}
         if leader:
             directory.mkdir()
             from concurrent.futures import ThreadPoolExecutor
             def create_file(name):
-                write(directory / name, b"x", "xb")
+                write(directory / name, expected[name], "xb")
             with ThreadPoolExecutor(max_workers=8) as pool:
                 list(pool.map(create_file, expected))
         barrier("ready")
         checkpoint()
         started = time.monotonic()
-        while unfinished() or time.monotonic() - started < a["reader_seconds"]:
+        if leader:
+            while unfinished():
+                require(not draining.exists(), "directory writer cancelled by cleanup")
+                time.sleep(.05)
+            return
+        def scan():
             try:
                 entries = list(directory.iterdir())
             except OSError as exc:
                 raise RuntimeError(f"large directory readdir errno={exc.errno}") from exc
-            require(len(entries) == len(expected) and {x.name for x in entries} == expected,
+            require(len(entries) == len(expected) and {x.name for x in entries} == expected.keys(),
                     "inconsistent directory")
             for entry in entries:
+                require(not draining.exists() and time.monotonic() < deadline, "directory scan stopped")
+                data = expected[entry.name]
+                phase = "stat"
                 try:
-                    require(entry.stat().st_size == 1, "inconsistent directory")
+                    require(entry.stat().st_size == len(data), "wrong content or length in directory")
+                    phase = "read"
+                    same(entry, data)
                 except OSError as exc:
-                    raise RuntimeError(f"large directory stat entry={entry.name} errno={exc.errno}") from exc
+                    raise RuntimeError(f"large directory {phase} entry={entry.name} errno={exc.errno}") from exc
+        while unfinished() or time.monotonic() - started < a["reader_seconds"]:
+            scan()
+            time.sleep(.05)
+        scan()
     elif op.endswith(("unlink_response_idempotency", "create_rename_response_idempotency")):
         unlink = op.endswith("unlink_response_idempotency")
+        def numbered(prefix, i):
+            return prefix.with_name(f"{prefix.name}.{i}")
+        def check_entries(directory):
+            names = os.listdir(directory)
+            require(len(names) == len(set(names)), "duplicate directory entry")
         if unlink:
             from concurrent.futures import ThreadPoolExecutor
             def prepare(i):
-                write(folder / str(i), b"victim", "xb")
+                write(numbered(path, i), f"payload-{i}".encode(), "xb")
             with ThreadPoolExecutor(max_workers=8) as pool:
-                list(pool.map(prepare, range(a["iterations"])))
+                list(pool.map(prepare, range(1, a["iterations"] + 1)))
+        else:
+            create = location(folder, a.get("create_filename", "create/object.dat"))
+            source = location(folder, a.get("rename_source", "rename/source.dat"))
+            target = location(folder, a.get("rename_target", "rename/target.dat"))
+            for directory in {create.parent, source.parent, target.parent}:
+                directory.mkdir(parents=True, exist_ok=True)
         checkpoint()
-        def one_iteration(i):
-            src = folder / str(i)
-            if unlink:
-                if i >= a["iterations"]:
-                    write(src, b"victim", "xb")
-                try:
+        # Prepare all unlink victims before the restart. Execute each mutation
+        # exactly once; only the post-unlink absence check has a settle window.
+        for i in range(1, a["iterations"] + 1):
+            require(not draining.exists() and time.monotonic() < deadline, "metadata workload stopped")
+            phase = "unlink" if unlink else "exclusive create"
+            try:
+                if unlink:
+                    src = numbered(path, i)
                     src.unlink()
-                except OSError as exc:
-                    raise RuntimeError(f"iteration {i} during unlink: errno={exc.errno}") from exc
-            else:
-                dest = src.with_suffix(".renamed")
-                phase = "exclusive create / write / fsync"
-                try:
-                    write(src, b"new", "xb")
+                    phase = "source stat"
+                    retry_probe(lambda: absent(src), "unlink_settle", a.get("settle_timeout", 30),
+                                .1, deadline, draining, observations)
+                else:
+                    created = numbered(create, i)
+                    write(created, f"create-payload-{i}\n".encode(), "xb")
+                    phase = "verify create"
+                    require(created.is_file(), "missing created file")
+                    check_entries(created.parent)
+                    phase = "prepare rename source"
+                    src, dest = numbered(source, i), numbered(target, i)
+                    data = f"rename-payload-{i}\n".encode()
+                    write(src, data, "xb")
                     phase = "rename"
                     src.rename(dest)
+                    phase = "source stat"
+                    require(absent(src), "source still exists")
                     phase = "read renamed file"
-                    same(dest, b"new")
-                except OSError as exc:
-                    raise RuntimeError(f"iteration {i} during {phase}: {exc}") from exc
-            try:
-                src.stat()
-            except FileNotFoundError:
-                pass
+                    same(dest, data)
+                    phase = "verify rename directory"
+                    check_entries(dest.parent)
+            except (TimeoutError, InterruptedError):
+                raise
             except OSError as exc:
-                raise RuntimeError(f"iteration {i} during source stat: errno={exc.errno}") from exc
-            else:
-                raise RuntimeError(f"unexpected source at iteration {i}")
+                if hasattr(exc, "io_stage"):
+                    phase += "/" + exc.io_stage
+                raise RuntimeError(f"iteration {i} during {phase}: errno={exc.errno}") from exc
+            except RuntimeError as exc:
+                raise RuntimeError(f"iteration {i} during {phase}: {exc}") from exc
             time.sleep(.01)
-        i = 0
-        if unlink:
-            while i < a["iterations"] or unfinished():
-                one_iteration(i)
-                i += 1
-        else:
-            from concurrent.futures import ThreadPoolExecutor
-            # Never retry mutations. Only independent names run concurrently.
-            workers = 16
-            with ThreadPoolExecutor(max_workers=workers) as pool:
-                while i < a["iterations"] or unfinished():
-                    end = min(i + workers, a["iterations"]) if i < a["iterations"] else i + 1
-                    list(pool.map(one_iteration, range(i, end)))
-                    i = end
+        while unfinished():
+            require(not draining.exists(), "metadata workload cancelled by cleanup")
+            time.sleep(.05)
     elif op.endswith("negative_dentry_rename_publish"):
-        require(not path.exists(), "expected negative dentry")
+        require(absent(path), "expected negative dentry")
         barrier("negative")
         checkpoint()
         if leader:
-            while unfinished():
-                publish(path, b"v2")
+            if "publish_gate" in a:
+                gate = (root / a["publish_gate"]).with_suffix(".release")
+                while not gate.exists():
+                    require(not draining.exists() and unfinished(), "missed publish window")
+                    time.sleep(.05)
+                require(unfinished(), "missed publish window")
+            require(not draining.exists(), "publication cancelled by cleanup")
             publish(path, b"v2")
-        elif a.get("local_restart_gate"):
-            seen = False
-            while unfinished():
-                try:
-                    same(path, b"v2")
-                    seen = True
-                except FileNotFoundError:
-                    require(not seen, "published file disappeared")
-                time.sleep(.05)
+        while unfinished():
+            require(not draining.exists(), "publication cancelled by cleanup")
+            time.sleep(.05)
         barrier("published")
-        same(path, b"v2")
+        while True:
+            require(not draining.exists() and time.monotonic() < deadline, "published name not visible")
+            try:
+                same(path, b"v2")
+                break
+            except FileNotFoundError:
+                if leader:
+                    raise
+                time.sleep(.05)
     elif op in ("dfs_rename_atomicity", "dfs_rename_namespace_atomicity",
                 "fault_mds_restart_during_rename_overwrite_atomicity"):
         n = size(a.get("payload_size", "64K"))
         values = [payload(i, n) for i in range(2)]
-        def publish_version(value):
-            publish(path, value, a.get("create_eexist_retries", 0))
+        def publish_version(value, iteration):
+            try:
+                publish(path, value, a.get("create_eexist_retries", 0))
+            except OSError as exc:
+                if req.get("id") in ("TC-FAULT-EXTERNAL-CHAOS-011", "TC-FAULT-EXTERNAL-CHAOS-012"):
+                    rolling_failure(exc, f"publish iteration={iteration}",
+                                    path.with_name(path.name + ".pending"), path)
+                if iteration in ("initial", "final"):
+                    raise
+                raise RuntimeError(f"publish iteration={iteration}, errno={exc.errno}, "
+                                   f"path={Path(exc.filename).name if exc.filename else 'fd'}") from exc
         if leader:
-            publish_version(values[0])
+            publish_version(values[0], "initial")
         barrier("ready")
         checkpoint()
         if leader:
@@ -686,16 +872,16 @@ def multi(op, a, folder, path):
             while index < a["iterations"] or unfinished():
                 require(not (root / "draining").exists(), "rename writer cancelled by cleanup")
                 index += 1
-                try:
-                    publish_version(values[index % 2])
-                except OSError as exc:
-                    raise RuntimeError(f"publish iteration={index}, errno={exc.errno}, "
-                                       f"path={Path(exc.filename).name if exc.filename else 'fd'}") from exc
-            publish_version(values[1])
+                publish_version(values[index % 2], index)
+            publish_version(values[1], "final")
             if not a.get("local_restart_gate"):
                 (control / "complete").touch()
         else:
             started = time.monotonic()
+            retry_seconds = a.get("read_retry_timeout", a.get("read_enoent_timeout", 0))
+            def read_version():
+                return retry_probe(path.read_bytes, "rename_read", retry_seconds,
+                                   a.get("read_retry_interval", .05), deadline, draining, observations)
             def reading():
                 if a.get("local_restart_gate"):
                     return unfinished()
@@ -703,9 +889,12 @@ def multi(op, a, folder, path):
             while reading() or time.monotonic() - started < a.get("reader_seconds", 0):
                 require(not (root / "draining").exists(), "rename reader cancelled by cleanup")
                 require(time.monotonic() < deadline, "rename timeout")
-                require(path.read_bytes() in values, "torn rename content")
+                require(read_version() in values, "torn rename content")
         barrier("done")
-        same(path, values[1])
+        if leader:
+            same(path, values[1])
+        else:
+            require(read_version() == values[1], "wrong content or length")
     else:
         raise RuntimeError("unknown operation " + op)
 

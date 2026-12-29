@@ -102,3 +102,41 @@ func TestFaultSuiteCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestFaultOfflineEnvironment(t *testing.T) {
+	t.Chdir("../..")
+	for _, tc := range []struct {
+		args              string
+		total, applicable int
+	}{
+		{"matrix", 109, 105},
+		{"matrix --environment configs/environments/dedicated/40-tikv-plan.yaml", 109, 4},
+		{"plan --environment configs/environments/dedicated/40-tikv-plan.yaml", 4, 4},
+	} {
+		code, out := runCLI(strings.Fields("fault " + tc.args)...)
+		var rows []external.MatrixRow
+		if code != 0 || json.Unmarshal([]byte(out), &rows) != nil || len(rows) != tc.total {
+			t.Fatal(tc.args, code, len(rows))
+		}
+		n := 0
+		for _, r := range rows {
+			if r.Applicable {
+				n++
+			}
+		}
+		if n != tc.applicable {
+			t.Fatal(tc.args, n)
+		}
+	}
+	const env = " --environment configs/environments/dedicated/40-tikv-plan.yaml "
+	code, out := runCLI(strings.Fields("fault list" + env)...)
+	if code != 0 || strings.Count(out, "TC-FAULT-TIKV-FAULT-") != 4 || strings.Count(out, "\n") != 4 {
+		t.Fatal(code, out)
+	}
+	for _, op := range []string{"precheck", "run --allow-external-fault --allow-high-risk", "recover --allow-external-fault --allow-high-risk --run-id x"} {
+		code, out := runCLI(strings.Fields("fault " + op + env + "--case TC-FAULT-TIKV-FAULT-01")...)
+		if code == 0 || !strings.Contains(out, "plan-only") {
+			t.Fatal(op, code, out)
+		}
+	}
+}

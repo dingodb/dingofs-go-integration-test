@@ -1,6 +1,6 @@
 version: 1
 name: env79-fault-mds
-environment: env_79_dingofs
+environment: any
 cases:
   - TC-FAULT-EXTERNAL-CHAOS-014
   - FAULT-EXTERNAL-CHAOS-ALIAS-01

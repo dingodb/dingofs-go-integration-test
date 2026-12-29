@@ -565,9 +565,13 @@ def worker_fds():
     return () if worker_fd is None else (worker_fd,)
 
 
+class RollingIOError(RuntimeError):
+    """Bounded metadata from a failed rolling-restart operation."""
+
+
 def metadata_errors(tail):
     # Only report the operation and status, never a name or an RPC payload.
-    matches = re.findall(r"\b(lookup|getattr|readdir|rename|unlink) \([^\n)]{1,512}\): ([A-Za-z_][A-Za-z_0-9]{0,30}\b(?: \(errno:\d+\))?)", tail)
+    matches = re.findall(r"\b(lookup|getattr|readdir|rename|unlink|create|open) \([^\n)]{1,512}\): ([A-Za-z_][A-Za-z_0-9]{0,30}\b(?: \(errno:\d+\))?)", tail)
     return [op + " " + status for op, status in matches if status != "OK"][-20:]
 
 
@@ -585,7 +589,7 @@ def snapshot():
             continue
     # Collect bounded, allowlisted diagnostics, not raw SDK logs or credentials.
     diagnostics = {}
-    for pattern in ("access_*.log", "dingo-client.error.log.*", "aws_sdk_*.log"):
+    for pattern in ("access_*.log", "dingo-client.error.log.*", "dingo-client.warn.log.*", "aws_sdk_*.log"):
         files = sorted((root / "logs").glob(pattern))
         if not files:
             continue
@@ -600,11 +604,146 @@ def snapshot():
             tail)[-20:]
         if pattern.startswith("access_"):
             diagnostics[files[-1].name].extend(metadata_errors(tail))
+        if pattern.startswith("dingo-client.warn"):
+            missing = re.findall(r"Fail to upload stage BlockHandle\{[^}\n]{1,120} index=(\d+) "
+                                 r"size=4194304\} that is already gone: NotFound: block not cached", tail)
+            diagnostics[files[-1].name].extend("stage block already gone index=" + i for i in missing[-16:])
     state = load("reader-state") if (root / "reader-state").exists() else None
     return dict(workers=workers, mount_id=mounted(), diagnostics=diagnostics, reader=state)
 
 
+STAGE_CASES = ("TC-FAULT-CLIENT-CACHE-002", "TC-FAULT-CLIENT-CACHE-003")
+
+
+class StageBacklog(TimeoutError):
+    """Only a completed status probe can report this specific evidence hold."""
+
+
+def stage_counts():
+    text = metrics(node["Host"], node["ClientPort"], "*stage_blocks*")
+    rows = re.findall(r"disk_cache_(\d+)_stage_blocks[ \t]*:[ \t]*(\d+)[ \t]*$", text, re.M)
+    require(sorted(i for i, _ in rows) == ["0", "1"], "missing or ambiguous stage counters")
+    return [int(n) for _, n in sorted(rows)]
+
+
+def wait_stage_empty(timeout):
+    deadline = time.monotonic() + timeout
+    while True:
+        # Never turn a watchdog or HTTP timeout into a backlog observation.
+        latest = stage_counts()
+        if not any(latest):
+            return
+        if time.monotonic() >= deadline:
+            save("stage-hold", dict(counts=latest, mount_id=mounted()))
+            raise StageBacklog(f"stage blocks not drained: {latest}")
+        time.sleep(.2)
+
+
+def stage_identity():
+    require(req["restoring"] and req["id"] in STAGE_CASES and role == "fs1",
+            "unexpected stage recovery")
+    check_mount()
+    rec = load("disk")
+    require(not rec["dm"] and rec["mount"] == str(disk) and disk.resolve() == disk
+            and rec["image"] == str(disk.parent / "disk.img") and os.path.ismount(disk)
+            and re.fullmatch(r"/dev/loop[0-9]+", rec["loop"])
+            and sudo("losetup", "-n", "-O", "BACK-FILE", rec["loop"]) == rec["image"]
+            and run("findmnt", "-n", "-o", "SOURCE", "--target", disk).strip() == rec["loop"],
+            "unverified stage disk")
+    hold = load("stage-hold")
+    require(hold["mount_id"] == mounted() and any(hold["counts"]), "stage mount changed")
+    states = metrics(node["Host"], node["ClientPort"], "*disk_cache_*")
+    rows = re.findall(r'disk_cache_(\d+)_running_status\s*:\s*"?([A-Za-z]+)', states)
+    require(sorted((i, s.upper()) for i, s in rows) == [("0","UP"),("1","UP")],
+            "stage disks not healthy")
+    counts = stage_counts()
+    require(all(n <= prior for n, prior in zip(counts, hold["counts"])), "new stage writes")
+    return counts
+
+
+def stage_blocks():
+    """Accept just the isolated fixture's single 64 MiB slice, never arbitrary files."""
+    import stat
+    entries = {}
+    staged = [[], []]
+    slices = set()
+    device = disk.stat().st_dev
+    locks = []
+    for i in range(2):
+        folder = disk / f"data{i}"
+        require(folder.resolve() == folder and folder.is_dir(), "missing cache root")
+        roots = list(folder.iterdir())
+        require(len(roots) == 1 and str(uuid.UUID(roots[0].name)) == roots[0].name,
+                "unexpected cache namespace")
+        def visit(directory):
+            for path in directory.iterdir():
+                info = path.lstat()
+                require(info.st_dev == device and not stat.S_ISLNK(info.st_mode), "unsafe cache path")
+                if stat.S_ISDIR(info.st_mode):
+                    visit(path)
+                    continue
+                name = str(path.relative_to(folder))
+                if path == roots[0] / ".lock":
+                    require(stat.S_ISREG(info.st_mode) and info.st_size == 36, "invalid disk lock")
+                    locks.append((roots[0].name, str(uuid.UUID(path.read_text()))))
+                    continue
+                match = re.fullmatch(
+                    r"[a-f0-9-]{36}/(cache|stage/\d+)/blocks/\d+/\d+/(\d+)_(\d+)_4194304", name)
+                require(match and stat.S_ISREG(info.st_mode) and info.st_size == 4 << 20,
+                        "unexpected cache block")
+                slices.add(match[2])
+                index = int(match[3])
+                require(0 <= index < 16, "unexpected stage block index")
+                if match[1] != "cache":
+                    staged[i].append(index)
+                # Cache and stage paths may be hard links to the same block.
+                prior = entries.setdefault(index, (path, info.st_ino))
+                require(prior[1] == info.st_ino, "conflicting stage copies")
+        visit(folder)
+    require(len(slices) == 1 and len(entries) == 16, "incomplete stage archive")
+    require(len(locks) == 2 and locks[0][0] == locks[1][0] and locks[0][1] != locks[1][1],
+            "ambiguous stage disks")
+    return entries, [sorted(v) for v in staged], locks
+
+
+def archive_stage(expected, out):
+    before = stage_identity()
+    entries, staged, locks = stage_blocks()
+    require(all(len(v) >= n for v, n in zip(staged, before)), "missing staged data")
+    digest = hashlib.sha256()
+    for i in range(16):
+        path, inode = entries[i]
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
+            require(os.fstat(stream.fileno()).st_ino == inode, "stage inode changed")
+            data = stream.read((4 << 20) + 1)
+        require(len(data) == 4 << 20 and all(
+            data[k << 20:(k+1) << 20] == payload(4*i+k, 1 << 20) for k in range(4)),
+            f"stage block content mismatch index={i}")
+        digest.update(data)
+        require(out.write(data) == len(data), "short stage export")
+    require(digest.hexdigest() == expected, "stage checksum mismatch")
+    require(before == stage_identity() and (entries, staged, locks) == stage_blocks(),
+            "stage changed during archive")
+    return dict(sha256=expected, bytes=64 << 20, counts=before, staged=staged,
+                mount_id=mounted(), owner=req["run"])
+
+
 def read_only(op, args):
+    if op in ("verify_local_disk_cache_status", "verify_client_endpoint_connection",
+              "verify_client_any_endpoint_connection", "verify_mds_unavailable",
+              "verify_thp_mode", "capture_cache_usage", "verify_cache_usage_delta",
+              "verify_cache_weight_ratio", "wait_cache_members_online", "verify_cache_member"):
+        # These probes only sample state. A previous write can still be in a
+        # background queue, so require both modes explicitly disabled.
+        if req.get("id") in STAGE_CASES:
+            return False
+        try:
+            flags = (root / "client.conf").read_text().splitlines()
+        except (OSError, UnicodeError):
+            return False
+        return all([line for line in flags if line.startswith(key + "=")] == [key + "=false"]
+                   for key in ("--enable_stage", "--vfs_data_writeback"))
+
     return op in ("rebalance_reader", "rebalance_gate", "dd_read_with_verify", "fio_read", "verify_clients", "verify_mount") or (
         op == "dfs_cache_rebalance_update_consistency" and
         args.get("phase") in ("mark_shrunk", "mark_recovered", "verify_stop"))
@@ -617,7 +756,7 @@ def guarded_dispatch(op, args, verify):
         return snapshot()
     fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        if op in ("drain", "cleanup", "verify_recovered_read"):
+        if op in ("drain", "cleanup", "verify_recovered_read", "archive_stage"):
             require((root / "draining").is_file(), "missing drain fence")
             def idle():
                 try:
@@ -626,6 +765,11 @@ def guarded_dispatch(op, args, verify):
                 except BlockingIOError:
                     return False
             wait(idle, args.get("timeout", 90))
+            if op == "archive_stage":
+                import sys
+                require(not list(root.glob("uncertain-*")) and not list(root.glob("worker-*.json")),
+                        "unsafe stage archive")
+                return archive_stage(args["expected"], sys.stdout.buffer)
             if op == "verify_recovered_read":
                 require(req["restoring"] and not list(root.glob("uncertain-*"))
                         and not list(root.glob("worker-*.json")), "unsafe read recovery")
@@ -644,6 +788,13 @@ def guarded_dispatch(op, args, verify):
                     check_mount()
                     return dict(mounted=True)
                 return dict(mounted=False)
+            if not args.get("explicit"):
+                require(not list(root.glob("uncertain-*")) and not list(root.glob("worker-*.json")),
+                        "worker exit or write completion unknown")
+                if (root / "stage-hold").exists() or "stage_sha256" in args:
+                    require(args.get("stage_sha256") and args["remove_data"], "stage evidence required")
+                    with open(os.devnull, "wb") as sink:
+                        archive_stage(args["stage_sha256"], sink)
             cleanup(args["remove_data"])
             return {}
         fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
@@ -654,7 +805,21 @@ def guarded_dispatch(op, args, verify):
         name = "worker-%d.json" % pid
         save(name, dict(pid=pid, start_ticks=identity(pid), op=op))
         try:
-            return dispatch(op, args, verify)
+            stage_check = (op == "verify_local_disk_cache_status" and req.get("id") in STAGE_CASES
+                           and not args.get("down_indexes"))
+            if op == "fault_path_loss_during_write" and req.get("id") in STAGE_CASES:
+                # Fence before writing, including loss of SSH between the writer
+                # and its subsequent stage status check.
+                (root / "stage-hold").touch(exist_ok=False)
+            if stage_check:
+                require((root / "stage-hold").is_file(), "missing stage writer fence")
+            result = dispatch(op, args, verify)
+            if stage_check:
+                (root / "stage-hold").unlink()
+            return result
+        except StageBacklog:
+            # stage-hold requires a durable archive before automatic cleanup.
+            raise
         except (TimeoutError, InterruptedError, subprocess.TimeoutExpired):
             if not read_only(op, args):
                 (root / ("uncertain-" + str(pid))).touch()
@@ -770,15 +935,10 @@ def dispatch(op, a, v):
                     and all(str(i) in states and states[str(i)] != "UP"
                             for i in a.get("down_indexes", [])))
         wait(disk_ok, a.get("timeout", 120))
-        if not a.get("down_indexes") and req["id"] in ("TC-FAULT-CLIENT-CACHE-002", "TC-FAULT-CLIENT-CACHE-003"):
+        if not a.get("down_indexes") and req["id"] in STAGE_CASES:
             # Stage returns before the background PUT. Do not destroy the only
             # copy of pending data when staging disks are replaced on remount.
-            def drained():
-                text = metrics(node["Host"], node["ClientPort"], "*stage_blocks*")
-                counts = re.findall(r"disk_cache_(\d+)_stage_blocks\s*:\s*(\d+)", text)
-                return (set(i for i, _ in counts) == set(map(str, range(a["expected_count"])))
-                        and all(int(n) == 0 for _, n in counts))
-            wait(drained, a.get("timeout", 120))
+            wait_stage_empty(a.get("timeout", 120))
     elif op in ("wait_cache_members_online", "verify_cache_member", "start_cache",
                 "restore_cache_cluster", "capture_cache_usage", "verify_cache_usage_delta",
                 "verify_cache_weight_ratio", "verify_cache_eviction", "stop_isolated_cache",
@@ -797,10 +957,11 @@ def dispatch(op, a, v):
 
 def entry(raw):
     global req, root, mount, base, disk, group, member, isolated_port, nodes, node, role
+    observations = {}
     try:
         os.umask(0o077)
         req = json.loads(raw)
-        limit = int((req["params"] or {}).get("timeout", 600)) + 35
+        limit = int(req.get("budget", (req["params"] or {}).get("timeout", 600))) + 35
         deadline = time.monotonic() + limit
         def deadline_expired(*_):
             if time.monotonic() >= deadline:
@@ -826,7 +987,7 @@ def entry(raw):
             require(not mounted() and not disk.parent.exists(), "untracked resources")
             print(json.dumps(dict(ok=True, absent=True)))
             return
-        if req["op"] == "verify_recovered_read":
+        if req["op"] in ("verify_recovered_read", "archive_stage"):
             require(root.exists(), "missing run directory")
         if not root.exists():
             root.mkdir(mode=0o700)
@@ -842,13 +1003,18 @@ def entry(raw):
             args = json.loads(json.dumps(args).replace("$" + "{" + key + "}", val))
         if read_only(req["op"], args):
             signal.setitimer(signal.ITIMER_REAL, 1, 1)
+        if "cohort" in args:
+            args["_observations"] = observations
         result = guarded_dispatch(req["op"], args, req["verify"] or {})
         reply = dict(result or {}, ok=True)
     except Exception as exc:
-        reply = dict(ok=False, error=type(exc).__name__ + ": " + str(exc)[:200])
+        limit = 512 if isinstance(exc, RollingIOError) else 200
+        reply = dict(ok=False, error=type(exc).__name__ + ": " + str(exc)[:limit])
         cause = exc.__cause__ or exc
         if isinstance(cause, OSError) and cause.errno:
             reply["errno"] = cause.errno
     finally:
         signal.alarm(0)
+    if observations:
+        reply["observations"] = observations
     print(json.dumps(reply))

@@ -1,6 +1,6 @@
 version: 1
 name: env79-data-integrity
-environment: env_79_dingofs
+environment: any
 cases:
   - TC-FAULT-EXTERNAL-CHAOS-020
   - TC-FAULT-EXTERNAL-CHAOS-024

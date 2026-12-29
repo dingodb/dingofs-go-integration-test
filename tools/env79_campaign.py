@@ -23,8 +23,6 @@ PRIORITY = ['TC-FAULT-EXTERNAL-CHAOS-' + s for s in
 NODE = 'TC-FAULT-DUR-NODE-01'
 S3 = 'TC-FAULT-BACKEND-FAULT-03'
 EXCLUDE = {NODE: '按要求排除整机重启', S3: '原项目禁止实跑'}
-for suffix in ('01', '02', '03', '05'):
-    EXCLUDE['TC-FAULT-TIKV-FAULT-' + suffix] = '需要 env40' + ('，原项目禁止实跑' if suffix in ('03', '05') else '')
 
 
 def now():
@@ -37,12 +35,18 @@ def runner(action, *args):
 
 
 def catalog():
-    if hashlib.sha256(ALL.read_bytes()).hexdigest() != '4f88f54f35c2487eb5e4a8768dc040748daef662f2c7165702673d996a47db0f':
+    if hashlib.sha256(ALL.read_bytes()).hexdigest() != '7272c5997b1dc73563e3b43fc2a88a5ba327b8d486c3dbeb77739ada2504f77a':
         sys.exit('Unexpected suite. Review the env79 allowlist.')
     result = runner('plan', '--suite', ALL)
     result.check_returncode()
     plans = {p['ID']: p for p in json.loads(result.stdout)}
-    if list(plans) != yaml.safe_load(ALL.read_text())['cases'] or len(plans) != 96:
+    matrix = runner('matrix', '--suite', ALL)
+    matrix.check_returncode()
+    rows = json.loads(matrix.stdout)
+    if ([r['ID'] for r in rows] != yaml.safe_load(ALL.read_text())['cases']
+            or [r['ID'] for r in rows if r['Applicable']] != list(plans)
+            or {k for k, p in plans.items() if p.get('Blocked')} != set(EXCLUDE)
+            or len(plans) != 105):
         sys.exit('Unexpected case selection')
     for key, plan in plans.items():
         ref = plan.get('Reference') or {}
@@ -119,7 +123,7 @@ def report(plans, since):
         rows.append(f"| {key} | {plan['Name'].replace('|', '/')} | {state} | {detail} | {' → '.join(links)} |")
     counts = collections.Counter(states.values())
     summary = '，'.join(f'{s} {counts[s]}' for s in ('通过', '未通过', '执行中', '待执行', '排除'))
-    title = f"# env79 故障测试\n\n{now():%Y-%m-%d %H:%M:%S} 北京时间，共 96 条。{summary}。\n\n"
+    title = f"# env79 故障测试\n\n{now():%Y-%m-%d %H:%M:%S} 北京时间，共 {len(plans)} 条。{summary}。\n\n"
     title += f"从 {since:%Y-%m-%d %H:%M:%S} 起，按相同用例契约和存储配置的最新实跑结果统计。通过要求检查项全部通过，并确认释放或关闭。\n\n"
     title += "| 用例 | 名称 | 结果 | 原因或检查项 | 历次证据 |\n|---|---|---|---|---|\n"
     path = OUT / 'env79-campaign.md'
@@ -160,7 +164,7 @@ def main():
     selection = args.case or [k for k in dict.fromkeys(PRIORITY + list(plans)) if k not in EXCLUDE]
     if not set(args.repeat) <= set(selection) <= plans.keys() - EXCLUDE.keys():
         sys.exit('Refusing excluded or unknown case')
-    for key in dict.fromkeys(selection):
+    for key in sorted(dict.fromkeys(selection), key=lambda k: k == 'TC-FAULT-EXTERNAL-CHAOS-039'):
         if states[key] == '通过' and key not in args.repeat:
             continue
         require_clean()

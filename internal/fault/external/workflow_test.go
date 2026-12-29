@@ -224,13 +224,22 @@ with TemporaryDirectory() as tmp:
                "fault_mds_restart_during_negative_dentry_rename_publish"):
         directory = work / op
         directory.mkdir()
+        params = dict(args)
+        publications = []
+        if op.endswith("negative_dentry_rename_publish"):
+            params["publish_gate"] = "1234-publish"
+        def counted_publish(path, data):
+            publications.append(data)
+            publish(path, data)
         def run_worker(name):
             local = directory / name
             local.mkdir()
             env = dict(globals(), role=name, root=local, req=dict(run="test"))
+            if "publish_gate" in params:
+                env["publish"] = counted_publish
             env["marker"] = types.FunctionType(marker.__code__, env)
             fn = types.FunctionType(multi.__code__, env)
-            fn(op,args,directory,directory/"data")
+            fn(op,params,directory,directory/"data")
         original = Path.exists
         def checked(path):
             if path.name in ("complete","released"):
@@ -240,10 +249,17 @@ with TemporaryDirectory() as tmp:
             jobs = [pool.submit(run_worker,name) for name in args["cohort"]]
             wait(lambda: all((directory/name/"1234").exists() for name in args["cohort"]), 4)
             assert not any(job.done() for job in jobs)
+            if "publish_gate" in params:
+                assert not publications and not (directory/"data").exists()
+                (directory/"fs1"/"1234-publish.release").touch()
+                wait(lambda: (directory/"data").exists(), 4)
+                assert not any(job.done() for job in jobs)
             for name in args["cohort"]:
                 (directory/name/"1234.release").touch()
             for job in jobs:
                 job.result()
+            if "publish_gate" in params:
+                assert publications == [b"v2"]
 `)
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, b)

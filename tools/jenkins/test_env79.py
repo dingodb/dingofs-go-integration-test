@@ -1,4 +1,5 @@
 """Offline checks for the Jenkins gate. Never call a runner or an SSH client."""
+import hashlib
 import io
 import json
 import os
@@ -145,6 +146,7 @@ class StepLogTest(unittest.TestCase):
 
 class CampaignTest(unittest.TestCase):
     def setUp(self):
+        job.ENV_ID = 'env_79_dingofs'
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         job.E = Path(tmp.name)
@@ -175,6 +177,13 @@ class CampaignTest(unittest.TestCase):
         dest.mkdir(parents=True)
         if action == "run":
             data = self.journal
+            if getattr(self, "archive", False):
+                path = dest / "stage.bin"
+                with path.open("xb") as stream:
+                    stream.truncate(64 << 20)
+                    if self.archive == "corrupt":
+                        stream.write(b"wrong")
+                path.chmod(0o600)
         else:
             self.assertEqual(action, "baseline")
             self.probes += 1
@@ -202,7 +211,34 @@ class CampaignTest(unittest.TestCase):
     def test_full_stop_last(self):
         keys = ["a", job.FULL_STOP, "b"]
         for target in ("", ",".join(keys)):
-            self.assertEqual(job.select_cases(keys, {}, "all", target), ["a", "b", job.FULL_STOP])
+            self.assertEqual(job.select_cases(keys, dict.fromkeys(keys), "all", target), ["a", "b", job.FULL_STOP])
+
+    def test_environment_selection(self):
+        ids = ['store', 'tikv', 'shared']
+        matrix = [dict(ID=k, RunLevel='nightly', Environment=job.ENV_ID,
+                       PlanOnly=False, Applicable=k != 'tikv') for k in ids]
+        raw = [matrix[0], matrix[2]]
+        catalog = job.checked_catalog(raw, matrix[::-1], ids)
+        self.assertEqual(job.select_cases(ids, catalog, 'nightly', ''), ['store', 'shared'])
+        self.assertEqual(job.select_cases(ids, catalog, 'all', 'tikv,shared'), ['shared'])
+        with self.assertRaisesRegex(SystemExit, 'no applicable'):
+            job.select_cases(ids, catalog, 'all', 'tikv')
+        for bad in (raw[1:], matrix, [dict(raw[0], Blocked='unexpected'), raw[1]],
+                    [dict(raw[0], Environment='other'), raw[1]]):
+            with self.assertRaises(SystemExit):
+                job.checked_catalog(bad, matrix, ids)
+
+    def test_plan_only_environment(self):
+        with patch.object(job, 'INVENTORIES', job.E), patch.object(job, 'CFG'), \
+                patch.object(job, 'ENV_ID'), patch.object(job, 'PLAN_ONLY'):
+            (job.E/'example.yaml').write_text('id: another_cluster\nplan_only: true\n')
+            job.configure('example', 'PLAN')
+            self.assertEqual(job.ENV_ID, 'another_cluster')
+            for action in ('RUN', 'PRECHECK'):
+                with self.assertRaisesRegex(SystemExit, 'plan-only'):
+                    job.configure('example', action)
+            with self.assertRaisesRegex(SystemExit, 'unknown'):
+                job.configure('../example', 'PLAN')
 
     def test_dispatch_first_failure(self):
         for stop, count in (("true", 1), ("false", 2)):
@@ -217,6 +253,13 @@ class CampaignTest(unittest.TestCase):
         job.save()
         job.finish_interrupted()
         self.assertEqual(self.saved()["result"], "SKIPPED")
+
+    def test_finalize_preserves_plan(self):
+        (job.E / "action.txt").write_text("PLAN")
+        job.results["case"].update(result="PLANNED")
+        job.save()
+        job.finish_interrupted()
+        self.assertEqual(self.saved()["result"], "PLANNED")
 
     def test_probe_requires_recovery_and_restart(self):
         reads = [dict(Name=name, Size=n<<20, ExpectedSize=n<<20, SHA256="a"*64, ExpectedSHA256="a"*64)
@@ -240,6 +283,146 @@ class CampaignTest(unittest.TestCase):
         self.assertTrue(job.verified_read_recovery(self.journal))
         self.journal["Recovery"][1]["Evidence"]["inode"]="2"
         self.assertFalse(job.verified_read_recovery(self.journal))
+
+    def stage_failure(self):
+        key = "TC-FAULT-CLIENT-CACHE-003"
+        job.catalog[key] = job.catalog.pop("case")
+        job.results[key] = dict(job.results.pop("case"), case=key)
+        self.journal["Plan"].update(ID=key)
+        self.archive = True
+        digest = hashlib.sha256()
+        for _ in range(64):
+            digest.update(bytes(1 << 20))
+        sha = digest.hexdigest()
+        failure = "fs1 verify_local_disk_cache_status: StageBacklog: stage blocks not drained: [7, 0]"
+        events = [dict(StepID=f"s0{i}", Action="result") for i in range(1,5)]
+        events[2].update(Observations=dict(writer_sha256=sha))
+        events[3].update(Check="s04-verify-local-disk-cache-status", Error=failure)
+        records = [dict(Role="fs1", Operation=op, Evidence=dict(ok=True))
+                   for op in ("freeze","drain","archive_stage","cleanup")]
+        records[0]["Evidence"].update(mount_id="42", workers=[])
+        records[1]["Evidence"].update(mounted=True)
+        records[2]["Evidence"].update(owner="id", bytes=64 << 20, sha256=sha, mount_id="42",
+                                      counts=[7,0], staged=[list(range(10)),[]])
+        self.journal.update(FinishedAt="now", Checks=[dict(Key=events[3]["Check"], Passed=False)],
+                            Error="s04 verify_local_disk_cache_status: " + failure,
+                            HoldReason=job.STAGE_HOLD, StageArchiveSHA256=sha, Events=events,
+                            Actions=[dict(Alias="path", ExecutionID="x", Status="recovered",
+                                          Scene="client_test_path_hide")], Recovery=records)
+        return key
+
+    def test_archived_failure_continues_after_baseline(self):
+        key = self.stage_failure()
+        real = job.execute
+        def execute(k):
+            if k == key:
+                return real(k)
+            self.assertEqual(self.probes, 1)
+            self.assertEqual(self.saved()["health"], "HEALTHY")
+            return True
+        with patch.dict(os.environ, STOP_ON_FAILURE="false"), patch.object(job,"execute",side_effect=execute) as run:
+            with self.assertRaisesRegex(SystemExit, "Fault test failures"):
+                job.dispatch([key,"next"],job.E,job.now()+job.dt.timedelta(hours=1))
+            self.assertEqual(run.call_count, 2)
+        row = self.saved()
+        self.assertEqual((row["result"],row["recovery"],row["timeout"]), ("FAIL","STAGE_ARCHIVED",True))
+        journal = Path(row["journal"])
+        j = self.journal
+        for fields in (dict(WorkflowReleased=False),dict(Actions=[]),dict(Recovery=j["Recovery"][:-1]),
+                       dict(Error=j["Error"]+"\nother error"),dict(Plan=dict(j["Plan"],ID="other")),
+                       dict(StageArchiveSHA256="a"*64),dict(HoldReason="other")):
+            self.assertFalse(job.verified_stage_recovery(dict(j,**fields),journal))
+        evidence = j["Recovery"][2]["Evidence"]
+        for change in (dict(mount_id="43"),dict(owner="other"),dict(staged=[[1],[]]),dict(counts=[-1,0])):
+            with patch.dict(evidence,change):
+                self.assertFalse(job.verified_stage_recovery(j,journal))
+        (journal.parent/"stage.bin").unlink()
+        self.assertFalse(job.verified_stage_recovery(j,journal))
+
+    def test_corrupted_stage_archive_stops_before_baseline(self):
+        key = self.stage_failure()
+        self.archive = "corrupt"
+        with self.assertRaisesRegex(SystemExit, "review required"):
+            job.execute(key)
+        self.assertEqual(self.probes, 0)
+        self.assertEqual(self.saved()["recovery"], "UNCONFIRMED")
+
+    def test_archive_cannot_bypass_failed_baseline(self):
+        key = self.stage_failure()
+        self.health = False
+        with self.assertRaisesRegex(SystemExit, "Recovery baseline failed"):
+            job.execute(key)
+        self.assertEqual(self.saved()["health"], "FAILED")
+
+    def rolling_failure(self):
+        key = "TC-FAULT-EXTERNAL-CHAOS-042"
+        job.catalog[key] = job.catalog.pop("case")
+        job.results[key] = dict(job.results.pop("case"), case=key, known_issue="")
+        check = "s04-chaos-run-during-dfs"
+        self.journal["Plan"].update(ID=key, Steps=[dict(checks=[check])])
+        self.journal.update(FinishedAt="now", Checks=[dict(Key=check, Passed=False)],
+            Error=("s04 chaos_run_during_dfs: fs1 dfs_small_file_storm: RollingIOError: "
+                   "archive round=8 dir=restored stage=open_exclusive errno=17 time_ns=123 name=small-1"),
+            Actions=[dict(Scene="metadata_rolling_store_restart", Status="completed")],
+            Recovery=[dict(Operation="freeze", Evidence=dict(diagnostics={"log": ["Reached timeout=10000ms"]}))])
+        return key
+
+    def test_known_failure_keeps_gate_and_health_check(self):
+        key = self.rolling_failure()
+        with patch.dict(os.environ, STOP_ON_FAILURE="false"), self.assertRaisesRegex(SystemExit, "Fault test failures"):
+            job.dispatch([key], job.E, job.now()+job.dt.timedelta(hours=1))
+        row = self.saved()
+        self.assertEqual((row["result"],row["known_issue"],row["health"]), ("KNOWN_BUG","YFXM31-45250","HEALTHY"))
+        self.assertEqual(self.probes, 1)
+        self.assertEqual(row["exit_code"], 1)
+        self.assertIn("YFXM31-45250", (job.E/"report.md").read_text())
+
+    def test_known_signature_needs_clean_recovery(self):
+        key = self.rolling_failure()
+        self.health = False
+        with self.assertRaisesRegex(SystemExit, "Recovery baseline failed"):
+            job.execute(key)
+        self.assertEqual(self.saved()["result"], "FAIL")
+        self.assertFalse(self.saved()["known_issue"])
+
+    def test_known_issue_requires_matching_observation(self):
+        self.rolling_failure()
+        j = self.journal
+        self.assertIsNotNone(job.known_issue(j))
+        for change in (dict(WorkflowReleased=False), dict(Recovery=[]), dict(Status="passed"),
+                       dict(Plan=dict(j["Plan"], Environment="tikv")),
+                       dict(Error=j["Error"].replace("errno=17", "errno=5")),
+                       dict(Error=j["Error"]+"\ncleanup failed"), dict(Actions=[]),
+                       dict(Checks=j["Checks"]+[dict(Key="released", Passed=False)])):
+            self.assertIsNone(job.known_issue(dict(j, **change)), change)
+        j["Plan"].update(ID="TC-FAULT-EXTERNAL-CHAOS-041")
+        j["Actions"][0]["Scene"]="metadata_rolling_coordinator_restart"
+        j["Checks"][0]["Key"]="s03-chaos-run-during-dfs"
+        j["Error"]="s03"+j["Error"][3:]
+        self.assertIsNone(job.known_issue(j))
+        j["Plan"]["ID"]="TC-FAULT-EXTERNAL-CHAOS-011"
+        j["Error"]="s03 chaos_run_during_dfs: fs1 dfs_rename_atomicity: RollingIOError: publish iteration=7 stage=rename errno=2 time_ns=123"
+        self.assertEqual(job.known_issue(j)[0], "YFXM31-45250")
+        self.assertIsNone(job.known_issue(dict(j, Error=j["Error"].replace("stage=rename", "stage=fsync"))))
+        j["Plan"]["ID"]="TC-FAULT-EXTERNAL-CHAOS-010"
+        j["Actions"][0]["Scene"]="metadata_rolling_mds_restart"
+        j["Error"]="s03 chaos_run_during_dfs: fs2 dfs_rename_atomicity: OSError: [Errno 5] Input/output error"
+        self.assertIsNone(job.known_issue(j))
+        j["Recovery"][0]["Evidence"]["diagnostics"]["log"].append("lookup Internal (errno:10029)")
+        self.assertIsNone(job.known_issue(j))
+
+    def test_repeated_failures_without_ticket_stay_failed(self):
+        key = "TC-FAULT-MDS-002"
+        job.catalog[key] = job.catalog.pop("case")
+        job.results[key] = dict(job.results.pop("case"), case=key, known_issue="")
+        check = "s08-dfs-rename-unlink-race-consistency"
+        self.journal["Plan"].update(ID=key, Steps=[dict(checks=[check])])
+        self.journal.update(FinishedAt="now", Checks=[dict(Key=check, Passed=False)],
+            Error="s08 dfs_rename_unlink_race_consistency: rename-unlink round=65 winners=['fs1', 'fs2'] src=False dest=True",
+            Actions=[dict(Scene="targeted_mds_restart", Status="completed")])
+        self.assertFalse(job.execute(key))
+        row = self.saved()
+        self.assertEqual((row["result"], row["known_issue"], row["health"]), ("FAIL", "", "HEALTHY"))
 
     def test_dirty_stop_preserves_failure(self):
         self.dirty = True
@@ -288,6 +471,8 @@ class CampaignTest(unittest.TestCase):
         self.journal.update(Status="passed", Checks=[dict(Key="read", Passed=True)], FinishedAt="now", Error="")
         self.assertTrue(job.execute("case"))
         self.assertEqual(self.probes, 0)
+        self.assertIn('[case](steps/case.log)', (job.E/'report.md').read_text())
+        self.assertIn('用例结束 PASS', (job.E/'steps/case.log').read_text())
 
 
 

@@ -1,6 +1,6 @@
 version: 1
 name: env79-fault-s3
-environment: env_79_dingofs
+environment: any
 cases:
   - TC-FAULT-BACKEND-FAULT-01
   - TC-FAULT-BACKEND-FAULT-02

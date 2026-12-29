@@ -1,6 +1,6 @@
 version: 1
 name: env79-fault-network
-environment: env_79_dingofs
+environment: any
 cases:
   - TC-FAULT-EXTERNAL-CHAOS-003
   - TC-FAULT-EXTERNAL-CHAOS-004

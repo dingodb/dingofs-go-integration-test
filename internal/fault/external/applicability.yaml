@@ -1,0 +1,193 @@
+# 每个用例只归属一组。通用用例也必须由环境明确声明支持对应能力。
+- scope: dingostore
+  capability: metadata-process
+  dependency: Coordinator、Store 进程或 MDS 到 Store 的链路，依赖 DingoStore 角色。
+  cases:
+    - TC-FAULT-EXTERNAL-CHAOS-015
+    - TC-FAULT-EXTERNAL-CHAOS-016
+    - TC-FAULT-EXTERNAL-CHAOS-035
+    - TC-FAULT-DUR-STORE-01
+- scope: dingostore
+  capability: metadata-host
+  dependency: 同机或全集群元数据进程故障，必须核对 MDS、Coordinator 和 Store。
+  cases:
+    - TC-FAULT-EXTERNAL-CHAOS-013
+    - TC-FAULT-EXTERNAL-CHAOS-031
+    - TC-FAULT-EXTERNAL-CHAOS-032
+    - TC-FAULT-EXTERNAL-CHAOS-039
+- scope: dingostore
+  capability: metadata-rolling
+  dependency: 滚动重启后核对三类角色共九个实例，包括滚动 MDS。
+  cases:
+    - TC-FAULT-EXTERNAL-CHAOS-010
+    - TC-FAULT-EXTERNAL-CHAOS-011
+    - TC-FAULT-EXTERNAL-CHAOS-012
+    - TC-FAULT-EXTERNAL-CHAOS-041
+    - TC-FAULT-EXTERNAL-CHAOS-042
+    - TC-FAULT-INTEGRITY-013
+- scope: dingostore
+  capability: mds-restart
+  dependency: 重启、切换或终止 MDS，沿用已核验的 DingoStore 集群管理与恢复流程。
+  cases:
+    - TC-FAULT-EXTERNAL-CHAOS-014
+    - TC-FAULT-DUR-DIR-01
+    - TC-FAULT-DUR-DIR-01-EXT
+    - TC-FAULT-DUR-MDS-01
+    - TC-FAULT-DUR-MDS-01-EXT
+    - TC-FAULT-CONSISTENCY-011
+    - TC-FAULT-CONSISTENCY-012
+    - TC-FAULT-CONSISTENCY-013
+    - TC-FAULT-MDS-001
+    - TC-FAULT-MDS-002
+    - TC-FAULT-MDS-003
+    - TC-FAULT-MDS-004
+- scope: dingostore
+  capability: node-reboot
+  dependency: 元数据宿主机重启，保留禁止实跑限制。
+  cases:
+    - TC-FAULT-DUR-NODE-01
+- scope: tikv
+  capability: tikv-process
+  dependency: TiKV 实例、进程身份与副本恢复，03 和 05 仅校验。
+  cases:
+    - TC-FAULT-TIKV-FAULT-01
+    - TC-FAULT-TIKV-FAULT-03
+    - TC-FAULT-TIKV-FAULT-05
+- scope: tikv
+  capability: tikv-network
+  dependency: 针对 TiKV 服务端口的丢包与恢复。
+  cases:
+    - TC-FAULT-TIKV-FAULT-02
+- scope: cluster
+  capability: mds-alias
+  dependency: 依赖 env79 的辅助 MDS 地址、网卡及恢复定时器。
+  environments: [env_79_dingofs]
+  cases:
+    - FAULT-EXTERNAL-CHAOS-ALIAS-01
+    - FAULT-EXTERNAL-CHAOS-ALIAS-02
+    - FAULT-EXTERNAL-CHAOS-ALIAS-03
+    - FAULT-EXTERNAL-CHAOS-ALIAS-04
+    - FAULT-EXTERNAL-CHAOS-ALIAS-05
+    - FAULT-EXTERNAL-CHAOS-ALIAS-06
+    - FAULT-EXTERNAL-CHAOS-ALIAS-07
+- scope: common
+  capability: client-network
+  dependency: 客户端链路延迟、丢包或分区，需要可恢复的网络代理和对端。
+  cases:
+    - TC-FAULT-EXTERNAL-CHAOS-003
+    - TC-FAULT-EXTERNAL-CHAOS-004
+    - TC-FAULT-EXTERNAL-CHAOS-005
+- scope: dingostore
+  capability: mds-network
+  dependency: 客户端或缓存与 MDS 之间的定向网络规则，沿用 DingoStore 集群的 MDS 防火墙目标映射。
+  cases:
+    - TC-FAULT-EXTERNAL-CHAOS-006
+    - TC-FAULT-EXTERNAL-CHAOS-007
+    - TC-FAULT-EXTERNAL-CHAOS-008
+    - TC-FAULT-EXTERNAL-CHAOS-009
+    - TC-FAULT-EXTERNAL-CHAOS-030
+    - TC-FAULT-EXTERNAL-CHAOS-036
+- scope: common
+  capability: managed-client
+  dependency: 受管客户端信号、写回、日志和独立挂载恢复。
+  cases:
+    - TC-FAULT-CONSISTENCY-001
+    - TC-FAULT-CONSISTENCY-005
+    - TC-FAULT-CONSISTENCY-006
+    - TC-FAULT-CONSISTENCY-008
+    - TC-FAULT-CONSISTENCY-009
+    - TC-FAULT-CONSISTENCY-010
+    - TC-FAULT-CONSISTENCY-014
+- scope: common
+  capability: client-disk
+  dependency: 客户端隔离缓存盘、临时目录及缓存块操作。
+  cases:
+    - TC-FAULT-DUR-DISK-01
+    - TC-FAULT-DUR-DISK-01-EIO
+    - TC-FAULT-DUR-DISK-01-RO
+- scope: common
+  capability: remote-cache
+  dependency: 远程缓存组成员身份、权重、缩扩容与归属恢复。
+  cases:
+    - TC-FAULT-EXTERNAL-CHAOS-001
+    - TC-FAULT-EXTERNAL-CHAOS-002
+    - TC-FAULT-CACHE-CLUSTER-001
+    - TC-FAULT-CACHE-CLUSTER-002
+    - TC-FAULT-CACHE-CLUSTER-003
+    - TC-FAULT-CACHE-CLUSTER-004
+    - TC-FAULT-CACHE-CLUSTER-005
+    - TC-FAULT-CACHE-FAULT-03
+    - TC-FAULT-CONSISTENCY-003
+- scope: common
+  capability: isolated-cache
+  dependency: 独立缓存组、独立进程和可回收的缓存空间。
+  cases:
+    - TC-FAULT-EXTERNAL-CHAOS-034
+    - TC-FAULT-CACHE-CLUSTER-SMOKE-001
+- scope: common
+  capability: s3-proxy
+  dependency: 专用 S3 代理卷、规则核验及恢复后读回。
+  cases:
+    - TC-FAULT-BACKEND-FAULT-01
+    - TC-FAULT-EXTERNAL-CHAOS-017
+    - TC-FAULT-EXTERNAL-CHAOS-018
+    - TC-FAULT-EXTERNAL-CHAOS-019
+    - TC-FAULT-EXTERNAL-CHAOS-020
+    - TC-FAULT-EXTERNAL-CHAOS-023
+    - TC-FAULT-EXTERNAL-CHAOS-024
+    - TC-FAULT-EXTERNAL-CHAOS-025
+    - TC-FAULT-EXTERNAL-CHAOS-026
+    - TC-FAULT-EXTERNAL-CHAOS-027
+    - TC-FAULT-EXTERNAL-CHAOS-028
+    - TC-FAULT-EXTERNAL-CHAOS-029
+    - TC-FAULT-EXTERNAL-CHAOS-037
+    - TC-FAULT-EXTERNAL-CHAOS-038
+    - TC-FAULT-EXTERNAL-CHAOS-040
+    - TC-FAULT-INTEGRITY-001
+    - TC-FAULT-INTEGRITY-002
+    - TC-FAULT-INTEGRITY-003
+    - TC-FAULT-INTEGRITY-004
+    - TC-FAULT-INTEGRITY-005
+    - TC-FAULT-INTEGRITY-006
+    - TC-FAULT-INTEGRITY-007
+    - TC-FAULT-INTEGRITY-008
+    - TC-FAULT-INTEGRITY-009
+    - TC-FAULT-INTEGRITY-010
+    - TC-FAULT-INTEGRITY-011
+    - TC-FAULT-INTEGRITY-012
+- scope: common
+  capability: s3-network
+  dependency: 针对 S3 代理端点的隔离网络规则。
+  cases:
+    - TC-FAULT-BACKEND-FAULT-02
+    - TC-FAULT-EXTERNAL-CHAOS-021
+    - TC-FAULT-EXTERNAL-CHAOS-022
+- scope: common
+  capability: s3-invalid-volume
+  dependency: 预置缺桶、错误凭据两种隔离卷。
+  cases:
+    - TC-FAULT-BACKEND-FAULT-03-BUCKET
+    - TC-FAULT-BACKEND-FAULT-03-CREDENTIALS
+- scope: common
+  capability: s3-dns
+  dependency: 专用 DNS 故障卷及客户端解析规则，原用例仅校验。
+  cases:
+    - TC-FAULT-BACKEND-FAULT-03
+- scope: cluster
+  capability: local-cache-fixture
+  dependency: 缓存块损坏与临时目录故障，原用例仅允许 env40 DingoStore 和 env79。
+  environments: [env_40_dingofs, env_79_dingofs]
+  cases:
+    - TC-FAULT-CACHE-FAULT-01
+    - TC-FAULT-CLIENT-CACHE-001
+    - TC-FAULT-CLIENT-CACHE-002
+    - TC-FAULT-CLIENT-CACHE-003
+- scope: cluster
+  capability: remote-cache-fixture
+  dependency: 旧远程缓存重入和隔离缓存目录、容量、进程故障，原用例仅允许 env40 DingoStore 和 env79。
+  environments: [env_40_dingofs, env_79_dingofs]
+  cases:
+    - TC-FAULT-CACHE-FAULT-02
+    - TC-FAULT-ISOLATED-CACHE-002
+    - TC-FAULT-ISOLATED-CACHE-003
+    - TC-FAULT-ISOLATED-CACHE-004

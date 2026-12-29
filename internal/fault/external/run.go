@@ -22,7 +22,8 @@ type event struct {
 	Phase         fault.Phase
 	Action, Error string
 	StepID, Check string
-	CacheSample   int `json:",omitempty"` // one-based index into journal.Cache
+	CacheSample   int        `json:",omitempty"` // one-based index into journal.Cache
+	Observations  attributes `json:",omitempty"` // per-role, bounded read diagnostics
 }
 
 type journal struct {
@@ -32,6 +33,7 @@ type journal struct {
 	ReaderEvidence                         attributes          `json:",omitempty"`
 	Recovery                               []recoveryRecord    `json:",omitempty"`
 	HoldReason                             string              `json:",omitempty"`
+	StageArchiveSHA256                     string              `json:",omitempty"`
 	ReadRecoveryVerified                   bool                `json:",omitempty"`
 	StartedAt, FinishedAt                  time.Time
 	WorkflowReleased                       bool          `json:",omitempty"`

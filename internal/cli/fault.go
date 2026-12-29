@@ -12,8 +12,9 @@ import (
 	"dingofs-test/internal/fault/external"
 )
 
-const faultUsage = `       dingofs-test-runner fault list [filters]
-       dingofs-test-runner fault plan|precheck --environment FILE [filters]
+const faultUsage = `       dingofs-test-runner fault list [--environment FILE] [filters]
+       dingofs-test-runner fault matrix|plan [--environment FILE] [filters]
+       dingofs-test-runner fault precheck --environment FILE [filters]
        dingofs-test-runner fault status|baseline --environment FILE
        dingofs-test-runner fault run --environment FILE (--case ID | --suite FILE) [filters] --allow-external-fault [--allow-high-risk] [--output DIR]
        dingofs-test-runner fault recover --environment FILE --case ID --run-id ID --allow-external-fault [--allow-high-risk]
@@ -23,7 +24,7 @@ const faultUsage = `       dingofs-test-runner fault list [filters]
 `
 
 func faultMain(ctx context.Context, args []string, out, log io.Writer) int {
-	if len(args) == 0 || !oneOf(args[0], "list", "plan", "precheck", "status", "baseline", "run", "recover") {
+	if len(args) == 0 || !oneOf(args[0], "list", "matrix", "plan", "precheck", "status", "baseline", "run", "recover") {
 		fmt.Fprint(log, faultUsage)
 		return 2
 	}
@@ -33,11 +34,17 @@ func faultMain(ctx context.Context, args []string, out, log io.Writer) int {
 	var sel external.Selection
 	var path, root, output, run string
 	var allow, high bool
-	if op != "list" {
+	if op == "list" {
+		f.StringVar(&path, "environment", "", "limit the catalog to applicable cases")
+	} else {
 		if op != "status" && op != "baseline" {
 			f.BoolVar(&sel.WorkflowGo, "workflow-go", false, "use embedded Go workflows for historical cases")
 		}
-		f.StringVar(&path, "environment", "", "dedicated env79 fault inventory")
+		defaultEnv := ""
+		if op == "plan" || op == "matrix" {
+			defaultEnv = "configs/environments/dedicated/79-dingostore.yaml"
+		}
+		f.StringVar(&path, "environment", defaultEnv, "dedicated fault inventory")
 		f.StringVar(&root, "chaos-tool-path", os.Getenv("DINGOFS_CHAOS_TOOL_PATH"), "external dingofs-chaos-tool checkout")
 	}
 	if op != "status" && op != "baseline" {
@@ -66,7 +73,7 @@ func faultMain(ctx context.Context, args []string, out, log io.Writer) int {
 		return 2
 	}
 	if op == "list" {
-		_, items, err := sel.Select()
+		items, err := sel.List(path)
 		if err != nil {
 			fmt.Fprintln(log, err)
 			return 2
@@ -78,6 +85,29 @@ func faultMain(ctx context.Context, args []string, out, log io.Writer) int {
 			fmt.Fprintf(out, "%s\t%s\t%s\thigh_risk=%t\t%s\t%v\n", c.ID, c.Name, c.Scene, c.HighRisk, c.RunLevel, c.Tags)
 		}
 		return 0
+	}
+	if op == "matrix" || op == "plan" {
+		rows, err := sel.Matrix(path)
+		if err != nil {
+			fmt.Fprintln(log, err)
+			return 2
+		}
+		if op == "matrix" {
+			return faultResult(out, log, rows, nil)
+		}
+		if rows[0].PlanOnly {
+			selected := rows[:0]
+			for _, row := range rows {
+				if row.Applicable {
+					selected = append(selected, row)
+				}
+			}
+			if len(selected) == 0 {
+				fmt.Fprintln(log, "selected fault cases are not applicable to this environment")
+				return 2
+			}
+			return faultResult(out, log, selected, nil)
+		}
 	}
 	if op == "status" {
 		state, err := external.Status(ctx, path, root)

@@ -62,19 +62,35 @@ func (f *flow) drain(ctx context.Context, explicit bool) error {
 		return err
 	}
 	if !explicit && f.j.HoldReason != "" {
-		if os.Getenv("DINGOFS_FAULT_VERIFY_RECOVERY") != "1" || !f.verifyReads(ctx) {
+		if os.Getenv("DINGOFS_FAULT_VERIFY_RECOVERY") != "1" {
 			return fmt.Errorf("preserving evidence: %s", f.j.HoldReason)
 		}
-		f.j.ReadRecoveryVerified = true
-		if err := f.j.save(); err != nil {
-			return err
+		if f.j.HoldReason == stageHold {
+			if err := f.preserveStage(ctx, owner); err != nil {
+				return err
+			}
+		} else {
+			if !f.verifyReads(ctx) {
+				return fmt.Errorf("preserving evidence: %s", f.j.HoldReason)
+			}
+			f.j.ReadRecoveryVerified = true
+			if err := f.j.save(); err != nil {
+				return err
+			}
 		}
 	}
 	for _, r := range workflowHosts {
 		if !f.opened[r] {
 			continue
 		}
-		_, e := f.recoveryCall(ctx, r, "cleanup", attributes{"remove_data": r == owner})
+		args := attributes{"remove_data": r == owner, "explicit": explicit}
+		if !explicit && f.j.HoldReason == stageHold {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			args["stage_sha256"] = f.j.StageArchiveSHA256
+		}
+		_, e := f.recoveryCall(ctx, r, "cleanup", args)
 		err = errors.Join(err, e)
 	}
 	return err
@@ -88,6 +104,9 @@ func holdReason(err error) string {
 		if strings.Contains(err.Error(), s) {
 			return "data integrity requires review"
 		}
+	}
+	if stageFailureOnly(err) {
+		return stageHold
 	}
 	return ""
 }

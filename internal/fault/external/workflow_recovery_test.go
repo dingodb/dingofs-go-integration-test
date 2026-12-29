@@ -98,7 +98,9 @@ with TemporaryDirectory() as temp:
     assert (root/"restored"/"small-0").read_bytes() == b"x" * 4096
     args.update(iterations=17)
     multi("fault_mds_restart_during_create_rename_response_idempotency", args, root, current)
-    assert len(list(root.glob("*.renamed"))) == 17
+    assert len(list(root.glob("create/object.dat.*"))) == 17
+    assert len(list(root.glob("rename/target.dat.*"))) == 17
+    assert not list(root.glob("rename/source.dat.*"))
 `)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))

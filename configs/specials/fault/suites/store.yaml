@@ -1,6 +1,6 @@
 version: 1
 name: env79-fault-store
-environment: env_79_dingofs
+environment: any
 cases:
   - TC-FAULT-EXTERNAL-CHAOS-016
   - TC-FAULT-DUR-STORE-01
