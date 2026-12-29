@@ -8,6 +8,10 @@
 
 [env79 独立环境](dedicated/79-dingostore.yaml)由[故障专项](../specials/README.md)单独解析，沿用 `dingostore_external_chaos_v1` 格式。独立清单放在 `dedicated/` 下，开发自测只发现本目录顶层的公共清单。
 
+16 集群的工作目录位于 `/mnt/disk3/go-auto`，40 集群的公共环境使用 `/mnt/cache1/go-auto`（`40-dingofs` 的集成测试和 worker 继续使用 `/home/dingofs/dingofs-test` 下的已有目录），79 集群的公共环境使用 `/mnt/disk1/go-auto`。根目录下按 `<环境 ID>/<dev 或 integration>/<组件>` 分开，例如 `/mnt/disk3/go-auto/16-tikv/integration/client`。16-tikv 的隔离缓存按用途分到 `integration/cache/joint` 和 `integration/cache/members`。
+
+新增或重建节点时，先用 `findmnt -T /mnt/disk3`（40 使用 `/mnt/cache1`，79 使用 `/mnt/disk1`）确认数据盘实际挂载在目标路径，再为运行账号创建可写的 `go-auto` 目录。切换工作目录只影响新任务。旧任务按原输入快照恢复，确认旧挂载、进程和未写回数据均已处理后再清理旧目录。
+
 每套公共环境维护一份 `version: 4` YAML。其中 `16-tikv` 和 `40-dingofs` 支持三种入口，另有 9 个仅支持 Integration 的环境，见[完整对应表](../../docs/server-preparation.md#选择集群和环境)。运行 `./devtest environments list` 查看名称、ID 和支持的模式。角色数量、缓存策略、同机要求由套件或 Profile 决定。需要在指定机器上启动 Runner 的任务由 Run 路由调度。
 
 | 集群清单 | 公共资源 | 入口 |
@@ -230,7 +234,7 @@ file=/tmp/lab-cache.yaml
 
 旧版 v3 清单仍可使用 `remote_cache.managed`。迁移时只将 `remote_cache` 下的 `managed` 改名为 `isolated`，保留子字段及顶层客户端 `environment.managed`。两个缓存字段不能同时出现。新模板统一生成 `integration.remote_cache.isolated`。
 
-新集群无需填写 `existing`。[16-tikv](16-tikv.yaml) 和 [40-dingofs](40-dingofs.yaml) 的 `isolated.existing` 保留原组名前缀、节点 ID 和实际目录。目录末级与 ID 一致时可使用父目录 `work_root` 和有序 `node_ids`。路径不规则时用 `nodes` 登记 ID 到完整路径的映射，原来按 ID 字典序绑定的端口顺序保持不变。迁移段中的节点数量必须与对应用途的端口数量一致。已有环境改变这些字段前先核对旧任务与资源恢复记录。
+新集群无需填写 `existing`。[16-tikv](16-tikv.yaml) 和 [40-dingofs](40-dingofs.yaml) 的 `isolated.existing` 登记组名前缀、节点 ID 和实际目录。目录末级与 ID 一致时可使用父目录 `work_root` 和有序 `node_ids`。路径不规则时用 `nodes` 登记 ID 到完整路径的映射，原来按 ID 字典序绑定的端口顺序保持不变。迁移段中的节点数量必须与对应用途的端口数量一致。已有环境改变这些字段前先核对旧任务与资源恢复记录。
 
 多共享组或逐成员基础配置仍使用 `bindings`、`borrowed_groups`。多主机、单实例换盘或自定义资源池仍支持 `isolated_defaults`、`isolated_pools`。同一个共享绑定、借用组或专用用途只能声明一次。以下高级配置可以替代简写中的成员测试，其他用途仍可保留简写。
 
@@ -283,7 +287,7 @@ env16=configs/environments/16-tikv.yaml
 
 在 `integration.dingo_binary` 设置统一的 CLI 绝对路径。执行节点可用 `hosts.<节点>.dingo_binary` 覆盖。初始化时自动查找控制机 PATH，远端路径需要按登录账户核对。`integration.client.startup` 和 `integration.remote_cache.isolated.startup` 只需指定启动器和参数模式。16、40 默认通过 dingo 前台启动。旧清单省略启动配置时按原有二进制路径执行。详见[启动兼容性专项](../../docs/dingo-cli-startup-compatibility.md)。
 
-[40 环境](40-dingofs.yaml) 引用 [client.conf](templates/client.conf) 和 [remote-cache.conf](templates/remote-cache.conf)。[16 环境](16-tikv.yaml) 沿用二进制默认值。两个环境都保留原工作目录。以下是 `environment.integration` 的局部示例，磁盘路径和容量仅供说明。
+[40 环境](40-dingofs.yaml) 引用 [client.conf](templates/client.conf) 和 [remote-cache.conf](templates/remote-cache.conf)。[16 环境](16-tikv.yaml) 沿用二进制默认值。以下是 `environment.integration` 的局部示例，磁盘路径和容量仅供说明。
 
 ```yaml
 client:
@@ -381,7 +385,7 @@ remote_cache:
 
 `40-dingofs` 使用 node40 协调任务，`16-tikv` 使用 node16。缓存节点启停、成员变更、容量与恢复仍使用测试专用池；借用组不会因合并配置变成可清理资源。Group 并发仍受已有资源冲突与独占规则保护。
 
-本次统一使用普通环境的 work_root 和原联合测试的生命周期参数：health 60s、unmount 10s、stop 30s、cleanup 5m，避免缩短联合测试已有的退出预算。用例超时、断言与并发默认值不变。专用缓存池各自的物理地址、端口和目录保持原样；本次未重新进行现场负载验收。
+本次统一使用普通环境的 work_root 和原联合测试的生命周期参数：health 60s、unmount 10s、stop 30s、cleanup 5m，避免缩短联合测试已有的退出预算。用例超时、断言与并发默认值不变。专用缓存池的物理地址和端口保持原样；本次未重新进行现场负载验收。
 
 省略 `remote_helper` 时，运行器通过 SSH 将当前程序按 SHA-256 缓存在远端用户的 `~/.cache/dingofs-test-runner/helpers/` 下，相同版本复用，无需单独构建或部署。要求控制端与节点均为相同架构的 Linux，且远端可运行该二进制。`validate` 不连接节点；`plan` 不写测试数据，但会准备远端程序缓存。显式设置 `remote_helper` 仍可使用预装程序；历史版本缓存不会自动删除。
 

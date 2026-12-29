@@ -14,7 +14,7 @@ environment:
     client:
       hosts: [node40, node41, node42]
       binary: /home/dingofs/.dingo/components/dingo-client/main/dingo-client
-      paths: {work_root: /tmp/go-auto/managed/40-dingofs-tikv/client}
+      paths: {work_root: /mnt/cache1/go-auto/40-dingofs-tikv/integration/client}
       conf: {}
       port_range: [53000, 53050]
       lifecycle: {health_timeout: 60s}

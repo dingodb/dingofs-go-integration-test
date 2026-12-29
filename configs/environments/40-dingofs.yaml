@@ -28,7 +28,7 @@ environment:
       mode: create
     client:
       hosts: [node40, node41, node42]
-      work_root: /tmp/go-auto/dev/client
+      work_root: /mnt/cache1/go-auto/40-dingofs/dev/client
       port_range: [13000, 13050]
       # 跨集群访问开发 MDS，独立设置客户端就绪和退出等待时间。
       lifecycle:
@@ -41,7 +41,7 @@ environment:
       host: node40
       listen_ip: 10.220.32.40
       port: 13051
-      work_root: /tmp/go-auto/dev/cache
+      work_root: /mnt/cache1/go-auto/40-dingofs/dev/cache
 
   # 集成测试只连接本集群。borrowed 属于下方 MDS，isolated 由任务临时创建。
   integration:

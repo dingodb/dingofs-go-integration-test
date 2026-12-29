@@ -30,7 +30,7 @@ func TestV4DirectDevMDS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if target.Service.ID != "16-tikv" || target.MDS != "10.220.32.16:6910" || target.Worker != "node40" || target.WorkRoot != "/tmp/go-auto/dev/client" || bytes.Contains(target.snapshot, []byte("client-gn-auto")) {
+	if target.Service.ID != "16-tikv" || target.MDS != "10.220.32.16:6910" || target.Worker != "node40" || target.WorkRoot != "/mnt/cache1/go-auto/40-dingofs/dev/client" || bytes.Contains(target.snapshot, []byte("client-gn-auto")) {
 		t.Fatal("wrong development projection")
 	}
 	cfg, err := target.Load("../../configs/suites/cache/fill-policy.yaml", "smoke", execution, nil)

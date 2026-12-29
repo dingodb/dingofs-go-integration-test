@@ -109,7 +109,7 @@ func TestIsolatedCacheCompatibility(t *testing.T) {
 		t.Fatal("compact and explicit resources differ")
 	}
 	for _, test := range []struct{ path, pool, prefix, first, dir string }{
-		{shared16, remoteOnlyPool, "go-auto-tikv-remote-only", "remote-only-slot", "/tmp/go-auto-tikv-remote-only-20261118/cache-work"},
+		{shared16, remoteOnlyPool, "go-auto-tikv-remote-only", "remote-only-slot", "/mnt/disk3/go-auto/16-tikv/integration/cache/joint/remote-only-slot"},
 		{shared40, capacityPool, "go-auto-cache-capacity-20261111", "capacity-tests-slot1", "/home/dingofs/dingofs-test/cache-capacity-20261111/slot1"},
 	} {
 		f, err := checkedInventory(test.path)

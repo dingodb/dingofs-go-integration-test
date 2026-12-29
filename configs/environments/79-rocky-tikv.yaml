@@ -14,7 +14,7 @@ environment:
     client:
       hosts: [node79, node98, node36]
       binary: /home/rocky/.dingo/components/dingo-client/main/dingo-client
-      paths: {work_root: /tmp/go-auto/managed/79-rocky-tikv/client}
+      paths: {work_root: /mnt/disk1/go-auto/79-rocky-tikv/integration/client}
       conf: {}
       port_range: [53000, 53050]
       lifecycle: {health_timeout: 60s}

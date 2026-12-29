@@ -14,7 +14,7 @@ environment:
     client:
       hosts: [node16, node17, node18]
       binary: /home/sunjj/.dingo/components/dingo-client/main/dingo-client
-      paths: {work_root: /tmp/go-auto/managed/16-dingofs/client}
+      paths: {work_root: /mnt/disk3/go-auto/16-dingofs/integration/client}
       conf: {}
       port_range: [53000, 53050]
       lifecycle: {health_timeout: 60s}
