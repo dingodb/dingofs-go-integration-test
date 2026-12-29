@@ -98,6 +98,9 @@ PROBES = {
 NEGATIVE = {
     "fs.smoke": "TestSiblingPayloadConcurrentCrossRead",
     "data.overwrite": "TestSiblingPayloadConcurrentCrossRead",
+    "cache.local_expire_refill": "TestCacheExpiryRejectsFalsePass",
+    "cache.joint_remote_expire_refill": "TestRemoteFillRejectsFalsePass",
+    "cache.joint_remote_fill_write_read": "TestRemoteFillRejectsFalsePass",
     "cache.local_hot_overwrite": "TestLocalHotRejectsFalsePass",
     "cache.local_hot_append": "TestLocalHotRejectsFalsePass",
     "cache.local_hot_truncate": "TestLocalHotRejectsFalsePass",

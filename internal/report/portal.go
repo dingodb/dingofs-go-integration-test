@@ -207,7 +207,11 @@ func cacheFacts(c CaseResult) []string {
 		facts = append(facts, strings.TrimSpace(fmt.Sprintf(format, args...)))
 	}
 	if v := c.CacheClear; v != nil {
-		add("本地清理 %v → %v B · 参数恢复 %t", v.BeforeBytes, v.AfterBytes, v.FlagsRestored)
+		scope := "本地清理"
+		if c.ID == "cache.joint_remote_expire_refill" {
+			scope = "独占成员缓存过期"
+		}
+		add("%s %v → %v B · 参数恢复 %t", scope, v.BeforeBytes, v.AfterBytes, v.FlagsRestored)
 	}
 	for _, v := range c.NodeReads {
 		add("节点 %s · %s · 命中 %v · 未命中 %v · 回源 %v B %s", v.Phase, v.Status, v.Delta.Hits, v.Delta.Misses, v.Delta.GetBytes, v.Reason)

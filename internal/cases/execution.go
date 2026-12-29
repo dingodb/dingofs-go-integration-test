@@ -114,7 +114,7 @@ func (e ExecutionRequirements) Validate() error {
 		}
 		switch e.CacheReadProfile {
 		case "layered-fill-cto", "remote-fill", "remote-no-fill-cto", "no-cache-cto", "remote-writeback",
-			"local-read-cto", "local-read-writeback", "local-selective-writeback", "local-stage-remote-no-fill-cto",
+			"local-read-cto", "local-expiry-cto", "local-read-writeback", "local-selective-writeback", "local-stage-remote-no-fill-cto",
 			"local-stage-remote-fill-cto", "local-stage-remote-no-fill-writeback", "local-stage-remote-fill-writeback":
 		default:
 			return fmt.Errorf("unknown cache read profile %q", e.CacheReadProfile)

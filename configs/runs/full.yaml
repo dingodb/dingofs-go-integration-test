@@ -38,6 +38,8 @@ selections:
     suites: [cache-refresh]
   - config: ../suites/cache/local-invalidation.yaml
     suites: [cache-local-invalidation]
+  - config: ../suites/cache/expiry.yaml
+    suites: [cache-data-expiry]
   - config: ../suites/consistency/namespace.yaml
     suites: [integration]
   - config: ../suites/data/concurrent-io.yaml

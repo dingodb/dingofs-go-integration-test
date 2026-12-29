@@ -95,6 +95,11 @@ func TestNodeReadRequiresBothMissAndOriginThenHitWithoutOrigin(t *testing.T) {
 	}{
 		{"cold", "cold", "PASS", base, base, cold},
 		{"warm", "warm", "PASS", cold, cold, warm},
+		{"mixed-cold", "cold", "FAIL", base, base, warm},
+		{"mixed-refetch", "refetch", "PASS", base, base, warm},
+		{"refetch-partial", "refetch", "FAIL", base, base, warm},
+		{"refetch-no-get", "refetch", "FAIL", cold, cold, warm},
+		{"refetch-no-miss", "refetch", "FAIL", base, base, warm},
 		{"miss-only", "cold", "FAIL", base, base, cold},
 		{"get-only", "cold", "FAIL", base, base, cold},
 		{"partial", "cold", "FAIL", base, base, cold},
@@ -108,9 +113,9 @@ func TestNodeReadRequiresBothMissAndOriginThenHitWithoutOrigin(t *testing.T) {
 			switch tc.kind {
 			case "miss-only":
 				tc.b.GetRequests, tc.b.GetBytes = 0, 0
-			case "get-only":
+			case "get-only", "refetch-no-miss":
 				tc.b.Misses = 0
-			case "partial":
+			case "partial", "refetch-partial":
 				tc.b.GetBytes--
 			case "identity":
 				tc.b.StartToken = "new"

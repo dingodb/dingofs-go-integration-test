@@ -57,10 +57,13 @@ func TestDiskUsageRejectsChangedProcessBeforeObservation(t *testing.T) {
 	defer server.Close()
 	host, port, _ := net.SplitHostPort(strings.TrimPrefix(server.URL, "http://"))
 	p, _ := strconv.Atoi(port)
-	r := NodeResource{SessionID: "s", Role: "member1", MemberID: "m", PID: os.Getpid(), StartToken: "wrong-process", Node: Node{ListenIP: host, ListenPort: p}}
+	r := NodeResource{SessionID: "s", Role: "member1", MemberID: "m", PID: os.Getpid(), StartToken: "wrong-process", Running: true, Node: Node{ListenIP: host, ListenPort: p}}
 	n := &localNode{initialized: true, resource: r}
 	if _, err := n.call(context.Background(), nodeRequest{Version: cacheNodeVersion, Op: "disk_usage", Resource: r}); err == nil {
 		t.Fatal("stale process identity accepted")
+	}
+	if _, err := n.call(context.Background(), nodeRequest{Version: cacheNodeVersion, Op: "expire_cache", Resource: r}); err == nil {
+		t.Fatal("expired an unowned process")
 	}
 	if called.Load() {
 		t.Fatal("unowned metrics queried")

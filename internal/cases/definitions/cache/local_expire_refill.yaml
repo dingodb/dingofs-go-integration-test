@@ -1,0 +1,72 @@
+version: 2
+id: cache.local_expire_refill
+features: [local-cache, cache-refresh]
+name: 本地缓存过期后回源与再次命中
+description: 在同一挂载读热文件，临时缩短本地缓存过期时间，确认清空并恢复参数，再直读验证回源、填充和再次命中。
+category: cache
+run_level: regression
+parameters: {filename: payload, version_size: 8MiB}
+steps:
+  - id: write
+    actor: client1
+    operation: 写入原版本
+    description: 按固定种子生成文件并写入后关闭。
+    checks:
+      - id: written
+        expect: 实际写入字节数等于原版本大小。
+  - id: cold
+    actor: client1
+    after: write
+    operation: 冷读并填充本地缓存
+    description: 直接读取原版本并等待填充计数稳定。
+    checks:
+      - id: cold-content
+        expect: 原版本的长度、完整字节和 EOF 与预期一致。
+      - id: cold-path
+        expect: 对象 GET 覆盖原版本，本地填充增加，远程读取无增量。
+  - id: warm
+    actor: client1
+    after: cold
+    operation: 复读确认本地命中
+    description: 在原挂载上重新打开并直接读取。
+    checks:
+      - id: warm-content
+        expect: 原版本的长度、完整字节和 EOF 与预期一致。
+      - id: warm-path
+        expect: 本地加载字节数等于文件大小，远程读取与对象 GET 均无增量。
+  - id: expire
+    actor: client1
+    after: warm
+    operation: 等待本地缓存过期并恢复参数
+    description: 将过期时间设为 1 秒、清理间隔设为 10 毫秒，回读参数并轮询磁盘占用，最后恢复原值。
+    checks:
+      - id: expired
+        expect: 两项临时参数生效，磁盘占用由正数降为零，两个原值均已恢复并回读确认。
+  - id: refill
+    actor: client1
+    after: expire
+    operation: 过期后首次直读并重新填充
+    description: 直接读取原版本并等待填充计数稳定。
+    checks:
+      - id: refill-content
+        expect: 原版本的长度、完整字节和 EOF 与预期一致。
+      - id: refill-path
+        expect: 对象 GET 覆盖原版本，本地填充增加，远程读取无增量。
+  - id: repeat
+    actor: client1
+    after: refill
+    operation: 复读确认重新命中
+    description: 在原挂载上重新打开并直接读取。
+    checks:
+      - id: repeat-content
+        expect: 原版本的长度、完整字节和 EOF 与预期一致。
+      - id: repeat-path
+        expect: 本地加载字节数等于文件大小，远程读取与对象 GET 均无增量。
+  - id: cleanup
+    actor: client1
+    after: repeat
+    operation: 删除缓存用例文件
+    description: 删除本用例文件并确认路径消失。
+    checks:
+      - id: deleted
+        expect: 原路径删除后不存在。

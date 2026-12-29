@@ -431,6 +431,11 @@ func validateCacheCase(c cases.Case, g environment.GroupSpec) error {
 			if r.Request.Mode != "isolated" || r.Request.Scope != "group" {
 				return fmt.Errorf("joint normal case requires group-scoped isolated ownership")
 			}
+			if c.ID == "cache.joint_remote_expire_refill" || c.ID == "cache.joint_remote_fill_write_read" {
+				if r.Borrowed != nil || !slices.Equal(r.Request.Members, []string{"member1"}) || !slices.Equal(r.Request.InitialOnline, r.Request.Members) || len(g.Clients) != 1 {
+					return fmt.Errorf("measured remote fill requires a single client and one owned online member1")
+				}
+			}
 		}
 		for _, client := range g.Clients {
 			if err := validateJointProfile(c.Execution.JointMode, g.Profiles[client.Profile]); err != nil {

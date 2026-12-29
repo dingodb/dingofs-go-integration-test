@@ -129,3 +129,32 @@ func (b DiskUsageSnapshot) Follows(a DiskUsageSnapshot) bool {
 func (b DiskUsageSnapshot) QuietSince(a DiskUsageSnapshot) bool {
 	return b.Follows(a) && maps.Equal(a.Bytes, b.Bytes)
 }
+
+func (s DiskUsageSnapshot) Empty() bool {
+	for _, n := range s.Bytes {
+		if n != 0 {
+			return false
+		}
+	}
+	return len(s.Bytes) > 0
+}
+
+// GrowthSince measures the sum only if every directory can be attributed to
+// the same member and no unrelated eviction offsets the fill.
+func (b DiskUsageSnapshot) GrowthSince(a DiskUsageSnapshot) (uint64, error) {
+	if !b.Follows(a) {
+		return 0, fmt.Errorf("cache usage identity changed or missing")
+	}
+	var growth uint64
+	for i, start := range a.Bytes {
+		end, ok := b.Bytes[i]
+		if !ok || end < start {
+			return 0, fmt.Errorf("cache usage decreased or directory missing")
+		}
+		if end-start > ^uint64(0)-growth {
+			return 0, fmt.Errorf("usage overflow")
+		}
+		growth += end - start
+	}
+	return growth, nil
+}

@@ -203,6 +203,7 @@
 数据读写与一致性,写回、持久化与客户端恢复,recovery,data.writeback_stale_stage_no_replay,writeback 旧 stage 不得回放旧版本,D26,d3e4251,2,0,0
 缓存系统,客户端本地缓存,client-cache,cache.local_disk_read,本地磁盘缓存连续直接读取,F15,d3e4251,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.local_disk_writeback_read,本地磁盘缓存 writeback 写入及连续读取,F15,d3e4251,1,0,0
+缓存系统,客户端本地缓存,client-cache,cache.local_expire_refill,本地缓存过期后回源与再次命中,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.local_hot_append,本地热缓存追加后同端直读,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.local_hot_overwrite,本地热缓存覆盖写后同端直读,F15,新增,1,0,0
 缓存系统,客户端本地缓存,client-cache,cache.local_hot_rename_recreate,本地热缓存改名后原名重建后同端直读,F15,新增,1,0,0
@@ -218,7 +219,8 @@
 缓存系统,客户端本地缓存,client-cache,cache.writeback_suffix,指定后缀暂存与透写对照,F15,新增,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_delete_recreate,远端删除重建隔离,D16,d3e4251,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_direct_read,远端边界直接读取,F18,d3e4251,1,0,0
-缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_fill_write_read,远端填充读写,F18,d3e4251,1,0,0
+缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_expire_refill,独占远程缓存过期后回源与再次命中,F18,新增,1,0,0
+缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_fill_write_read,远程写时填充与首次直读命中,F18,d3e4251,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_lazy_fill_read,远端按需读取,F18,d3e4251,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_node_read,缓存节点冷读回源与热读命中,F18,d3e4251,1,0,0
 缓存系统,分布式与分层缓存,distributed-cache,cache.joint_remote_overwrite_refresh,远端覆盖写刷新,D16,d3e4251,1,0,0

@@ -22,6 +22,9 @@ func validateCacheParameters(d CaseDefinition) (bool, error) {
 		if err != nil || size <= 0 || size > 16<<20 {
 			return true, fmt.Errorf("joint payload must be positive and at most 16MiB")
 		}
+		if (d.ID == "cache.joint_remote_fill_write_read" || d.ID == "cache.joint_remote_expire_refill") && size != 16<<20 {
+			return true, fmt.Errorf("measured remote fill requires 16MiB")
+		}
 		if d.ID == "cache.joint_remote_capacity_cycle" && (size != 32<<10 || d.Parameters["filename"] != "payload") {
 			return true, fmt.Errorf("capacity cycle requires payload at 32KiB")
 		}
@@ -41,7 +44,7 @@ func validateCacheParameters(d CaseDefinition) (bool, error) {
 		if len(d.Parameters["filename"]) > 246 {
 			return true, fmt.Errorf("local cache probe name too long")
 		}
-	case "cache.remote_group_isolation", "cache.layered_peer_handoff", "cache.remote_node_reuse", "cache.remote_lazy_reuse", "cache.remote_peer_handoff", "cache.remote_path_isolation", "cache.layered_path_isolation", "cache.refresh_remote_cycles", "cache.refresh_layered_cycles", "cache.refresh_local_cycles", "cache.refresh_local_overwrite", "cache.refresh_local_recreate", "cache.refresh_writeback_shorten", "cache.refresh_writeback_replace", "cache.refresh_remote_shorten", "cache.refresh_remote_replace", "cache.refresh_layered_recreate", "cache.refresh_layered_replace", "cache.member_outage_overwrite_visibility", "cache.member_outage_read", "cache.no_cache_read", "data.remote_cache_overwrite_visibility", "data.remote_shared_cache_overwrite_visibility",
+	case "cache.local_expire_refill", "cache.remote_group_isolation", "cache.layered_peer_handoff", "cache.remote_node_reuse", "cache.remote_lazy_reuse", "cache.remote_peer_handoff", "cache.remote_path_isolation", "cache.layered_path_isolation", "cache.refresh_remote_cycles", "cache.refresh_layered_cycles", "cache.refresh_local_cycles", "cache.refresh_local_overwrite", "cache.refresh_local_recreate", "cache.refresh_writeback_shorten", "cache.refresh_writeback_replace", "cache.refresh_remote_shorten", "cache.refresh_remote_replace", "cache.refresh_layered_recreate", "cache.refresh_layered_replace", "cache.member_outage_overwrite_visibility", "cache.member_outage_read", "cache.no_cache_read", "data.remote_cache_overwrite_visibility", "data.remote_shared_cache_overwrite_visibility",
 		"cache.remote_read", "cache.remote_read_fill_false", "cache.remote_writeback_read", "cache.local_disk_read",
 		"cache.local_disk_writeback_read", "cache.local_stage_remote_fill_false_cto_read", "cache.local_stage_remote_fill_true_cto_read":
 	default:

@@ -1,0 +1,30 @@
+# 缓存数据块过期。远程用例只修改本次启动的独占成员。
+version: 4
+name: cache-data-expiry
+description: 验证本地和单成员独占远程缓存过期、回源、重新填充及再次命中
+profile_files:
+  - ../../profiles/clients/local.yaml
+  - ../../profiles/clients/remote-isolated.yaml
+environment_profiles:
+  single.local-read.stage-on:
+    clients:
+      client1: {profile: local-read-cache}
+  single.isolated-remote.fill-on-write:
+    clients:
+      client1: {profile: remote-fill-on-write}
+    resources:
+      cache:
+        subject:
+          mode: isolated
+          pool: lifecycle-tests
+          scope: group
+          members: [member1]
+          initial_online: [member1]
+matrix:
+  - profiles: [single.local-read.stage-on]
+    cases: [cache.local_expire_refill]
+  - profiles: [single.isolated-remote.fill-on-write]
+    cases: [cache.joint_remote_expire_refill]
+run:
+  timeout: 30m
+  seed: 1

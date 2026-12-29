@@ -46,7 +46,7 @@ func init() {
 		{"测量第二次直接读取", []string{"second-length", "second-content", "second-cache-path"}},
 		{"删除缓存用例文件", []string{"deleted"}},
 	}
-	for _, scenario := range []string{"fill_write_read", "lazy_fill_read", "repeated_hit", "direct_read", "overwrite_refresh", "delete_recreate", "truncate_refresh", "rename_visibility", "remount_persistence", "writeback_flush"} {
+	for _, scenario := range []string{"lazy_fill_read", "repeated_hit", "direct_read", "overwrite_refresh", "delete_recreate", "truncate_refresh", "rename_visibility", "remount_persistence", "writeback_flush"} {
 		steps := []workflowStep{
 			{"验证成员与缓存组绑定", []string{"initial-online", "group-binding"}},
 			{"写入并验证缓存路径", []string{"write-complete", "write-path"}},

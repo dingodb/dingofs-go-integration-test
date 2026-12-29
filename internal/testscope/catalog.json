@@ -258,6 +258,7 @@
       "cases": [
         "cache.local_disk_read",
         "cache.local_disk_writeback_read",
+        "cache.local_expire_refill",
         "cache.local_hot_append",
         "cache.local_hot_overwrite",
         "cache.local_hot_rename_recreate",
@@ -280,6 +281,7 @@
       "cases": [
         "cache.joint_remote_delete_recreate",
         "cache.joint_remote_direct_read",
+        "cache.joint_remote_expire_refill",
         "cache.joint_remote_fill_write_read",
         "cache.joint_remote_lazy_fill_read",
         "cache.joint_remote_node_read",
@@ -1511,6 +1513,23 @@
       "case": "cache.writeback_suffix",
       "smoke": false,
       "sample": false
+    },
+    {
+      "config": "configs/suites/cache/expiry.yaml",
+      "suite": "cache-data-expiry",
+      "profile": "single.local-read.stage-on",
+      "case": "cache.local_expire_refill",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/cache/expiry.yaml",
+      "suite": "cache-data-expiry",
+      "profile": "single.isolated-remote.fill-on-write",
+      "case": "cache.joint_remote_expire_refill",
+      "smoke": false,
+      "sample": false,
+      "isolated": true
     },
     {
       "config": "configs/suites/consistency/namespace.yaml",

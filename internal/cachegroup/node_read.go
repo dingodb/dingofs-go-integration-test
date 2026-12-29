@@ -132,11 +132,14 @@ func EvaluateNodeRead(phase string, q, a, b NodeReadSnapshot, size uint64) NodeR
 	}
 	d := NodeReadCounters{Hits: b.Hits - a.Hits, Misses: b.Misses - a.Misses, GetBytes: b.GetBytes - a.GetBytes, GetRequests: b.GetRequests - a.GetRequests, Errors: b.Errors - a.Errors}
 	e.Delta = d
-	if phase != "cold" && phase != "warm" {
+	if phase != "cold" && phase != "warm" && phase != "refetch" {
 		return e
 	}
 	e.Status, e.Reason = "FAIL", "unexpected node hit/miss or backend GET delta"
-	cold := phase == "cold" && d.Misses > 0 && d.Hits == 0 && d.GetBytes >= size && d.GetRequests > 0
+	// A multi-block refetch can reuse ranges filled earlier in this same
+	// direct read. Require full origin coverage even if the disk reports hits.
+	origin := d.Misses > 0 && d.GetBytes >= size && d.GetRequests > 0
+	cold := origin && (phase == "refetch" || phase == "cold" && d.Hits == 0)
 	warm := phase == "warm" && d.Hits > 0 && d.Misses == 0 && d.GetBytes == 0 && d.GetRequests == 0
 	if d.Errors == 0 && (cold || warm) {
 		e.Status, e.Reason = "PASS", "node counters match "+phase+" read"

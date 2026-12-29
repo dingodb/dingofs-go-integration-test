@@ -33,6 +33,9 @@ func runJointNormalCase(ctx context.Context, helper string, endpoint executor.Re
 	c := attachControlContext(ctx, &cases.CaseContext{Checks: ledger, Seed: seed, JointPhases: &phases, NodeReads: &nodeReads, CacheUsage: &usage, CacheBindings: &bindings})
 	// The registered handler binds parameters on a copied CaseContext.
 	// Allocate before that copy so both runner and handler retain evidence.
+	if testCase.ID == "cache.joint_remote_expire_refill" {
+		c.ClearEvidence = &cachepath.CacheClearEvidence{}
+	}
 	if testCase.Execution.JointMode == cachepath.JointWriteback {
 		c.ServerFlush = &cachegroup.FlushEvidence{}
 	}
@@ -43,6 +46,7 @@ func runJointNormalCase(ctx context.Context, helper string, endpoint executor.Re
 		r.InstanceID = spec.InstanceID
 		r.SessionID = spec.SessionID
 		r.JointPhases = phases
+		r.CacheClear = c.ClearEvidence
 		r.NodeReads = nodeReads
 		r.CacheUsage = usage
 		r.CacheBindings = bindings

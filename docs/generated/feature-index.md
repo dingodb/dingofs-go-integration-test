@@ -6,10 +6,10 @@
 |---|---|---:|---:|---:|---:|
 | [append](#append) | 追加写 | 7 | 17 | 17 | 1 |
 | [cache-capacity](#cache-capacity) | 缓存容量与水位 | 7 | 7 | 5 | 0 |
-| [cache-fill](#cache-fill) | 远端填充 | 8 | 11 | 11 | 1 |
+| [cache-fill](#cache-fill) | 远端填充 | 9 | 12 | 12 | 1 |
 | [cache-member](#cache-member) | 缓存成员管理 | 12 | 14 | 4 | 0 |
 | [cache-node-read](#cache-node-read) | 节点冷热读 | 2 | 2 | 2 | 1 |
-| [cache-refresh](#cache-refresh) | 缓存刷新 | 23 | 25 | 25 | 2 |
+| [cache-refresh](#cache-refresh) | 缓存刷新 | 24 | 26 | 26 | 2 |
 | [chunk-boundary](#chunk-boundary) | 跨块读写 | 8 | 15 | 15 | 1 |
 | [close-to-open](#close-to-open) | 关闭重开可见性 | 13 | 43 | 43 | 1 |
 | [dentry-cache](#dentry-cache) | 目录项缓存可见性 | 9 | 25 | 25 | 1 |
@@ -17,13 +17,13 @@
 | [fsync](#fsync) | 文件同步可见性 | 12 | 20 | 16 | 2 |
 | [hardlink](#hardlink) | 硬链接 | 11 | 14 | 14 | 1 |
 | [layered-cache](#layered-cache) | 分层缓存 | 6 | 6 | 6 | 1 |
-| [local-cache](#local-cache) | 本地读缓存 | 13 | 13 | 13 | 4 |
+| [local-cache](#local-cache) | 本地读缓存 | 14 | 14 | 14 | 4 |
 | [open-fd](#open-fd) | 打开句柄语义 | 15 | 16 | 16 | 1 |
 | [overwrite](#overwrite) | 覆盖写 | 45 | 107 | 106 | 6 |
 | [permission](#permission) | 权限变更与拒绝 | 13 | 15 | 15 | 1 |
 | [quota](#quota) | 配额限制 | 5 | 5 | 0 | 0 |
 | [readdir](#readdir) | 目录读取 | 5 | 8 | 8 | 1 |
-| [remote-cache](#remote-cache) | 远端访问 | 29 | 38 | 38 | 6 |
+| [remote-cache](#remote-cache) | 远端访问 | 30 | 39 | 39 | 6 |
 | [remount](#remount) | 重挂后持久性 | 3 | 3 | 3 | 1 |
 | [rename](#rename) | 改名及覆盖 | 46 | 86 | 85 | 8 |
 | [sparse-file](#sparse-file) | 稀疏文件 | 5 | 10 | 10 | 1 |
@@ -82,6 +82,7 @@
 | 主模块 | 用例 | 挂载组合 | 选测范围 |
 |---|---|---|---|
 | cache-capacity | [`cache.joint_remote_capacity_cycle`](../../internal/cases/definitions/cache/joint_remote_capacity_cycle.yaml) | `single.isolated-remote.capacity-2mib` | 常规 |
+| distributed-cache | [`cache.joint_remote_expire_refill`](../../internal/cases/definitions/cache/joint_remote_expire_refill.yaml) | `single.isolated-remote.fill-on-write` | 常规 |
 | distributed-cache | [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) | `single.isolated-remote.fill-on-write` | 快测候选 2 |
 | distributed-cache | [`cache.local_stage_remote_fill_false_cto_read`](../../internal/cases/definitions/cache/local_stage_remote_fill_false_cto_read.yaml) | `single.local-stage-isolated-remote.fill-on-read` | 常规 |
 | distributed-cache | [`cache.local_stage_remote_fill_false_cto_read`](../../internal/cases/definitions/cache/local_stage_remote_fill_false_cto_read.yaml) | `single.local-stage-shared-remote.fill-on-read` | 常规 |
@@ -133,6 +134,7 @@
 | distributed-cache | [`cache.joint_remote_truncate_refresh`](../../internal/cases/definitions/cache/joint_remote_truncate_refresh.yaml) | `single.isolated-remote.fill-on-write` | 常规 |
 | distributed-cache | [`cache.layered_path_isolation`](../../internal/cases/definitions/cache/layered_path_isolation.yaml) | `dual.layered-cache` | 常规 |
 | distributed-cache | [`cache.layered_peer_handoff`](../../internal/cases/definitions/cache/layered_peer_handoff.yaml) | `dual.layered-cache` | 常规 |
+| client-cache | [`cache.local_expire_refill`](../../internal/cases/definitions/cache/local_expire_refill.yaml) | `single.local-read.stage-on` | 常规 |
 | client-cache | [`cache.local_hot_append`](../../internal/cases/definitions/cache/local_hot_append.yaml) | `single.local-read.stage-on` | 常规 |
 | client-cache | [`cache.local_hot_overwrite`](../../internal/cases/definitions/cache/local_hot_overwrite.yaml) | `single.local-read.stage-on` | 常规 |
 | client-cache | [`cache.local_hot_rename_recreate`](../../internal/cases/definitions/cache/local_hot_rename_recreate.yaml) | `single.local-read.stage-on` | 常规 |
@@ -339,6 +341,7 @@
 | distributed-cache | [`cache.layered_read`](../../internal/cases/definitions/cache/layered_read.yaml) | `single.layered-cache` | 快测候选 3 |
 | client-cache | [`cache.local_disk_read`](../../internal/cases/definitions/cache/local_disk_read.yaml) | `single.local-read.stage-on` | 快测候选 1 |
 | client-cache | [`cache.local_disk_writeback_read`](../../internal/cases/definitions/cache/local_disk_writeback_read.yaml) | `single.local-writeback.all-suffixes` | 快测候选 1 |
+| client-cache | [`cache.local_expire_refill`](../../internal/cases/definitions/cache/local_expire_refill.yaml) | `single.local-read.stage-on` | 常规 |
 | client-cache | [`cache.local_hot_append`](../../internal/cases/definitions/cache/local_hot_append.yaml) | `single.local-read.stage-on` | 常规 |
 | client-cache | [`cache.local_hot_overwrite`](../../internal/cases/definitions/cache/local_hot_overwrite.yaml) | `single.local-read.stage-on` | 常规 |
 | client-cache | [`cache.local_hot_rename_recreate`](../../internal/cases/definitions/cache/local_hot_rename_recreate.yaml) | `single.local-read.stage-on` | 常规 |
@@ -544,6 +547,7 @@
 |---|---|---|---|
 | distributed-cache | [`cache.joint_remote_delete_recreate`](../../internal/cases/definitions/cache/joint_remote_delete_recreate.yaml) | `single.isolated-remote.fill-on-write` | 常规 |
 | distributed-cache | [`cache.joint_remote_direct_read`](../../internal/cases/definitions/cache/joint_remote_direct_read.yaml) | `single.isolated-remote.fill-on-write` | 常规 |
+| distributed-cache | [`cache.joint_remote_expire_refill`](../../internal/cases/definitions/cache/joint_remote_expire_refill.yaml) | `single.isolated-remote.fill-on-write` | 常规 |
 | distributed-cache | [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) | `single.isolated-remote.fill-on-write` | 快测候选 2 |
 | distributed-cache | [`cache.joint_remote_lazy_fill_read`](../../internal/cases/definitions/cache/joint_remote_lazy_fill_read.yaml) | `single.isolated-remote.fill-on-read` | 快测候选 1 |
 | distributed-cache | [`cache.joint_remote_node_read`](../../internal/cases/definitions/cache/joint_remote_node_read.yaml) | `single.isolated-remote.fill-on-read` | 快测候选 2 |

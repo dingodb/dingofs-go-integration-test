@@ -168,10 +168,13 @@ func verifyJointRead(id string, phases []cachepath.JointPhaseEvidence, step step
 		return previous, fmt.Errorf("missing or unexpected object GET count at %s/%s", step.ID, key)
 	}
 	localHot := cases.IsLocalHotCase(id)
-	if localHot {
+	if localHot || id == "cache.local_expire_refill" {
 		phase := cachepath.JointLocalRefreshRead
+		if !localHot {
+			phase = cachepath.JointLocalRead
+		}
 		switch key {
-		case "cold-path":
+		case "cold-path", "refill-path":
 			phase = cachepath.JointLocalFillRead
 		case "warm-path":
 			phase = cachepath.JointLocalRead

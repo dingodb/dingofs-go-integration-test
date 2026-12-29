@@ -46,64 +46,67 @@ func init() {
 }
 
 func measureNodeReads(c *CaseContext, begin workflowBegin, read func(context.Context, string, bool) error, size uint64) error {
-	observer, ok := c.CacheControl.(cachegroup.NodeReadController)
-	if !ok || c.NodeReads == nil {
-		return &InconclusiveError{Reason: "node read observation unavailable"}
-	}
-	// Client counters and node counters must agree about the same request.
 	for i, operation := range []string{"核验冷读未命中和节点回源", "核验热读命中和节点零回源"} {
 		phase := []string{"cold", "warm"}[i]
 		step, err := begin(operation)
 		if err != nil {
 			return err
 		}
-		sample := func() (cachegroup.NodeReadSnapshot, error) {
-			s, e := observer.NodeReadSnapshot(step, "member1")
-			if e != nil {
-				return s, &InconclusiveError{Reason: e.Error()}
-			}
-			return s, nil
-		}
-		q, err := sample()
-		if err != nil {
-			return err
-		}
-		period := c.CacheQuietPeriod
-		if period <= 0 {
-			period = time.Second
-		}
-		if err = jointPause(step, period); err != nil {
-			return err
-		}
-		before, err := sample()
-		if err != nil {
-			return err
-		}
-		readErr := read(step, phase, false)
-		after, err := sample()
-		if err != nil {
-			return errors.Join(readErr, err)
-		}
-		e := cachegroup.EvaluateNodeRead(phase, q, before, after, size)
-		if i == 1 {
-			prev := (*c.NodeReads)[0].After
-			if prev.SessionID != q.SessionID || prev.MemberID != q.MemberID || prev.StartToken != q.StartToken || prev.Version != q.Version ||
-				!slices.Equal(prev.Disks, q.Disks) || q.Hits != prev.Hits || q.Misses != prev.Misses || q.Errors != prev.Errors || q.GetBytes < prev.GetBytes || q.GetRequests < prev.GetRequests {
-				e.Status, e.Reason = "INCONCLUSIVE", "member changed or unexpected activity between reads"
-			}
-		}
-		*c.NodeReads = append(*c.NodeReads, e)
-		if readErr != nil {
-			return readErr
-		}
-		if e.Status == "INCONCLUSIVE" {
-			return &InconclusiveError{Reason: e.Reason}
-		}
-		if err = c.Checks.Bool(phase+"-node", true, e.Status == "PASS"); err != nil {
+		if err = measureNodeRead(step, c, phase, phase, size, read, false); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func measureNodeRead(step context.Context, c *CaseContext, key, phase string, size uint64, read func(context.Context, string, bool) error, requireClientHit bool) error {
+	observer, ok := c.CacheControl.(cachegroup.NodeReadController)
+	if !ok || c.NodeReads == nil {
+		return &InconclusiveError{Reason: "node read observation unavailable"}
+	}
+	sample := func() (cachegroup.NodeReadSnapshot, error) {
+		s, e := observer.NodeReadSnapshot(step, "member1")
+		if e != nil {
+			return s, &InconclusiveError{Reason: e.Error()}
+		}
+		return s, nil
+	}
+	q, err := sample()
+	if err != nil {
+		return err
+	}
+	period := c.CacheQuietPeriod
+	if period <= 0 {
+		period = time.Second
+	}
+	if err = jointPause(step, period); err != nil {
+		return err
+	}
+	before, err := sample()
+	if err != nil {
+		return err
+	}
+	readErr := read(step, key, requireClientHit)
+	after, err := sample()
+	if err != nil {
+		return errors.Join(readErr, err)
+	}
+	e := cachegroup.EvaluateNodeRead(phase, q, before, after, size)
+	if n := len(*c.NodeReads); n > 0 {
+		prev := (*c.NodeReads)[n-1].After
+		if prev.SessionID != q.SessionID || prev.MemberID != q.MemberID || prev.StartToken != q.StartToken || prev.Version != q.Version ||
+			!slices.Equal(prev.Disks, q.Disks) || q.Hits != prev.Hits || q.Misses != prev.Misses || q.Errors != prev.Errors || q.GetBytes < prev.GetBytes || q.GetRequests < prev.GetRequests {
+			e.Status, e.Reason = "INCONCLUSIVE", "member changed or unexpected activity between reads"
+		}
+	}
+	*c.NodeReads = append(*c.NodeReads, e)
+	if readErr != nil {
+		return readErr
+	}
+	if e.Status == "INCONCLUSIVE" {
+		return &InconclusiveError{Reason: e.Reason}
+	}
+	return c.Checks.Bool(key+"-node", true, e.Status == "PASS")
 }
 
 func writebackRestart(c *CaseContext, begin workflowBegin, pending bool, finish func(context.Context) error) error {

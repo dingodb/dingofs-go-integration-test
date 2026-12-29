@@ -92,6 +92,10 @@ func jointRecord(ctx context.Context, c *CaseContext, checkID, path string, mode
 	e := cachepath.EvaluateJointPhase(mode, phase, a, b)
 	if payloadBytes > 0 && e.Status == cachepath.Pass {
 		switch phase {
+		case cachepath.JointLocalFillRead, cachepath.JointLocalRefreshRead:
+			if b.Read.Meter.VFSBytes-a.Read.Meter.VFSBytes != payloadBytes {
+				e.Status, e.Reason = cachepath.Inconclusive, "VFS read bytes differ from payload"
+			}
 		case cachepath.JointOriginRead:
 			if e.ObjectDelta.GetBytes < payloadBytes {
 				e.Status, e.Reason = cachepath.Fail, "object read shorter than payload"
@@ -178,7 +182,7 @@ func stableUsage(a, b cachegroup.DiskUsageSnapshot) error {
 	}
 	return nil
 }
-func waitJointUsage(ctx context.Context, c *CaseContext, before cachegroup.DiskUsageSnapshot) error {
+func waitJointUsage(ctx context.Context, c *CaseContext, before cachegroup.DiskUsageSnapshot, threshold uint64) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	for {
@@ -186,18 +190,11 @@ func waitJointUsage(ctx context.Context, c *CaseContext, before cachegroup.DiskU
 		if err != nil {
 			return err
 		}
-		if !after.Follows(before) {
-			return &InconclusiveError{Reason: "cache usage identity changed or missing"}
+		growth, err := after.GrowthSince(before)
+		if err != nil {
+			return &InconclusiveError{Reason: err.Error()}
 		}
-		grew := false
-		for i, b := range before.Bytes {
-			a, ok := after.Bytes[i]
-			if !ok || a < b {
-				return &InconclusiveError{Reason: "cache usage decreased or directory missing"}
-			}
-			grew = grew || a > b
-		}
-		if grew {
+		if growth > threshold {
 			return nil
 		}
 		if err = jointPause(ctx, 100*time.Millisecond); err != nil {
@@ -235,7 +232,14 @@ func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mod
 		return err
 	}
 	name := c.paramString("filename", "payload")
-	size := c.paramSize("version_size", 65536)
+	measuredFill := scenario == "fill_write_read" || scenario == "expire_refill"
+	defaultSize := 65536
+	var threshold uint64
+	if measuredFill {
+		defaultSize = 16 << 20
+		threshold = cachegroup.RemoteFillThreshold
+	}
+	size := c.paramSize("version_size", defaultSize)
 	if scenario == "direct_read" {
 		size = 1<<20 + 1
 	}
@@ -259,6 +263,9 @@ func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mod
 		usage, err = jointUsage(ctx, c)
 		if err == nil {
 			err = stableUsage(initial, usage)
+			if err == nil && scenario == "expire_refill" && !usage.Empty() {
+				return &InconclusiveError{Reason: "remote expiry requires a fresh empty member"}
+			}
 		}
 		if err != nil {
 			return err
@@ -288,14 +295,14 @@ func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mod
 	}
 	var diagnosticBytes uint64
 	switch scenario {
-	case "node_read", "capacity_cycle", "writeback_pending_restart", "writeback_flushed_restart":
+	case "expire_refill", "fill_write_read", "node_read", "capacity_cycle", "writeback_pending_restart", "writeback_flushed_restart":
 		diagnosticBytes = uint64(len(expected))
 	}
 	if err = jointRecord(ctx, c, "write-path", name, mode, cachepath.JointWrite, before, after, diagnosticBytes); err != nil {
 		return err
 	}
 	if mode == cachepath.JointFillCTO {
-		if err = waitJointUsage(ctx, c, usage); err != nil {
+		if err = waitJointUsage(ctx, c, usage, threshold); err != nil {
 			return err
 		}
 	}
@@ -322,6 +329,9 @@ func jointNormalPhases(ctx context.Context, c *CaseContext, scenario string, mod
 			return e
 		}
 		return c.Checks.Bool(key+"-path", true, true)
+	}
+	if measuredFill {
+		return measuredRemoteFill(c, begin, read, uint64(len(expected)), scenario == "expire_refill")
 	}
 	switch scenario {
 	case "node_read", "capacity_cycle":

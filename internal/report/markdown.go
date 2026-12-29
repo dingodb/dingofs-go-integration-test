@@ -198,7 +198,11 @@ func RenderMarkdown(r Report) string {
 			b.WriteString("\n")
 		}
 		if ev := c.CacheClear; ev != nil {
-			fmt.Fprintf(&b, "本地缓存清理前后用量 %d → %d B，参数恢复 %t。\n\n", ev.BeforeBytes, ev.AfterBytes, ev.FlagsRestored)
+			scope := "本地缓存清理"
+			if c.ID == "cache.joint_remote_expire_refill" {
+				scope = "独占成员缓存过期"
+			}
+			fmt.Fprintf(&b, "%s前后用量 %d → %d B，参数恢复 %t。\n\n", scope, ev.BeforeBytes, ev.AfterBytes, ev.FlagsRestored)
 		}
 		for _, ev := range c.NodeReads {
 			fmt.Fprintf(&b, "缓存节点 %s · %s · 命中 %d 次，未命中 %d 次，回源 %d 字节，GET %d 次，错误 %d 次。%s\n\n", md(ev.Phase), md(ev.Status), ev.Delta.Hits, ev.Delta.Misses, ev.Delta.GetBytes, ev.Delta.GetRequests, ev.Delta.Errors, md(ev.Reason))

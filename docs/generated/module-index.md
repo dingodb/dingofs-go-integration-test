@@ -2,7 +2,7 @@
 
 由 `tools/check_dev_modules.py --write` 生成。[交互查询](module-index.html) · [执行权限与资源](suite-index.md) · [模块配置](../../configs/modules.yaml)
 
-共 15 个模块、283 个用例。40 环境 Full 包含 441 个唯一场景。下表按正式 Suite 展开 904 个实例，包含 16 环境及重复入口。默认列仅标记模块日常抽样的实际入口。
+共 15 个模块、285 个用例。40 环境 Full 包含 443 个唯一场景。下表按正式 Suite 展开 906 个实例，包含 16 环境及重复入口。默认列仅标记模块日常抽样的实际入口。
 
 | 功能域 | 模块 | 标识 | 用例 | 默认场景 | Full 必测 / 观察 / 受阻 |
 |---|---|---|---:|---:|---|
@@ -13,8 +13,8 @@
 | 数据读写与一致性 | [基础与边界读写](#io) | `io` | 46 | 3 | 80 / 0 / 0 |
 | 数据读写与一致性 | [多端数据一致性](#consistency) | `consistency` | 53 | 7 | 115 / 0 / 0 |
 | 数据读写与一致性 | [写回、持久化与客户端恢复](#recovery) | `recovery` | 13 | 2 | 16 / 8 / 0 |
-| 缓存系统 | [客户端本地缓存](#client-cache) | `client-cache` | 15 | 3 | 15 / 0 / 0 |
-| 缓存系统 | [分布式与分层缓存](#distributed-cache) | `distributed-cache` | 33 | 6 | 39 / 0 / 0 |
+| 缓存系统 | [客户端本地缓存](#client-cache) | `client-cache` | 16 | 3 | 16 / 0 / 0 |
+| 缓存系统 | [分布式与分层缓存](#distributed-cache) | `distributed-cache` | 34 | 6 | 40 / 0 / 0 |
 | 缓存系统 | [缓存节点与成员管理](#cache-member) | `cache-member` | 12 | 0 | 14 / 0 / 0 |
 | 缓存系统 | [缓存容量与磁盘](#cache-capacity) | `cache-capacity` | 7 | 0 | 7 / 0 / 0 |
 | 文件系统管理 | [配额与目录统计](#quota-stat) | `quota-stat` | 8 | 0 | 3 / 0 / 5 |
@@ -859,6 +859,7 @@
 | [`cache.local_disk_read`](../../internal/cases/definitions/cache/local_disk_read.yaml) 本地磁盘缓存连续直接读取 | [cache/read-path.yaml#cache-read-path](../../configs/suites/cache/read-path.yaml) | `single.local-read.stage-on` | 是 | 必测 | full, regular, release |
 | [`cache.local_disk_writeback_read`](../../internal/cases/definitions/cache/local_disk_writeback_read.yaml) 本地磁盘缓存 writeback 写入及连续读取 | [cache/member-lifecycle.yaml#integration](../../configs/suites/cache/member-lifecycle.yaml) | `local-disk-cache-writeback` | — | — | client/integration |
 | [`cache.local_disk_writeback_read`](../../internal/cases/definitions/cache/local_disk_writeback_read.yaml) 本地磁盘缓存 writeback 写入及连续读取 | [cache/read-path.yaml#cache-read-path](../../configs/suites/cache/read-path.yaml) | `single.local-writeback.all-suffixes` | 是 | 必测 | full, regular, release |
+| [`cache.local_expire_refill`](../../internal/cases/definitions/cache/local_expire_refill.yaml) 本地缓存过期后回源与再次命中 | [cache/expiry.yaml#cache-data-expiry](../../configs/suites/cache/expiry.yaml) | `single.local-read.stage-on` | — | 必测 | full, release |
 | [`cache.local_hot_append`](../../internal/cases/definitions/cache/local_hot_append.yaml) 本地热缓存追加后同端直读 | [cache/local-invalidation.yaml#cache-local-invalidation](../../configs/suites/cache/local-invalidation.yaml) | `single.local-read.stage-on` | — | 必测 | full, regular, release |
 | [`cache.local_hot_overwrite`](../../internal/cases/definitions/cache/local_hot_overwrite.yaml) 本地热缓存覆盖写后同端直读 | [cache/local-invalidation.yaml#cache-local-invalidation](../../configs/suites/cache/local-invalidation.yaml) | `single.local-read.stage-on` | — | 必测 | full, regular, release |
 | [`cache.local_hot_rename_recreate`](../../internal/cases/definitions/cache/local_hot_rename_recreate.yaml) 本地热缓存改名后原名重建后同端直读 | [cache/local-invalidation.yaml#cache-local-invalidation](../../configs/suites/cache/local-invalidation.yaml) | `single.local-read.stage-on` | — | 必测 | full, regular, release |
@@ -888,15 +889,16 @@
 | [`cache.joint_remote_direct_read`](../../internal/cases/definitions/cache/joint_remote_direct_read.yaml) 远端边界直接读取 | [cache/fill-policy.yaml#integration](../../configs/suites/cache/fill-policy.yaml) | `single.isolated-remote.fill-on-write` | — | 必测 | full, release |
 | [`cache.joint_remote_direct_read`](../../internal/cases/definitions/cache/joint_remote_direct_read.yaml) 远端边界直接读取 | [cache/fill-policy.yaml#smoke](../../configs/suites/cache/fill-policy.yaml) | `single.isolated-remote.fill-on-write` | 是 | 必测 | full, release |
 | [`cache.joint_remote_direct_read`](../../internal/cases/definitions/cache/joint_remote_direct_read.yaml) 远端边界直接读取 | [cache/member-lifecycle.yaml#integration](../../configs/suites/cache/member-lifecycle.yaml) | `joint-fill` | — | — | client/integration |
-| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远端填充读写 | [cache/fill-policy.yaml#integration](../../configs/suites/cache/fill-policy.yaml) | `single.isolated-remote.fill-on-write` | — | 必测 | full, release |
-| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远端填充读写 | [cache/fill-policy.yaml#smoke](../../configs/suites/cache/fill-policy.yaml) | `single.isolated-remote.fill-on-write` | 是 | 必测 | full, release |
-| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远端填充读写 | [cache/member-lifecycle.yaml#integration](../../configs/suites/cache/member-lifecycle.yaml) | `joint-fill` | — | — | client/integration |
-| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远端填充读写 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-conf-cache-conf` | — | — | startup/full, startup/regression |
-| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远端填充读写 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-args-cache-conf` | — | — | startup/full, startup/regression |
-| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远端填充读写 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-conf-cache-args` | — | — | startup/full, startup/regression |
-| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远端填充读写 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-args-cache-args` | — | — | startup/full, startup/regression |
-| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远端填充读写 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-mixed-cache-conf` | — | — | startup/full |
-| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远端填充读写 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-conf-cache-mixed` | — | — | startup/full |
+| [`cache.joint_remote_expire_refill`](../../internal/cases/definitions/cache/joint_remote_expire_refill.yaml) 独占远程缓存过期后回源与再次命中 | [cache/expiry.yaml#cache-data-expiry](../../configs/suites/cache/expiry.yaml) | `single.isolated-remote.fill-on-write` | — | 必测 | full, release |
+| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远程写时填充与首次直读命中 | [cache/fill-policy.yaml#integration](../../configs/suites/cache/fill-policy.yaml) | `single.isolated-remote.fill-on-write` | — | 必测 | full, release |
+| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远程写时填充与首次直读命中 | [cache/fill-policy.yaml#smoke](../../configs/suites/cache/fill-policy.yaml) | `single.isolated-remote.fill-on-write` | 是 | 必测 | full, release |
+| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远程写时填充与首次直读命中 | [cache/member-lifecycle.yaml#integration](../../configs/suites/cache/member-lifecycle.yaml) | `joint-fill` | — | — | client/integration |
+| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远程写时填充与首次直读命中 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-conf-cache-conf` | — | — | startup/full, startup/regression |
+| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远程写时填充与首次直读命中 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-args-cache-conf` | — | — | startup/full, startup/regression |
+| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远程写时填充与首次直读命中 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-conf-cache-args` | — | — | startup/full, startup/regression |
+| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远程写时填充与首次直读命中 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-args-cache-args` | — | — | startup/full, startup/regression |
+| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远程写时填充与首次直读命中 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-mixed-cache-conf` | — | — | startup/full |
+| [`cache.joint_remote_fill_write_read`](../../internal/cases/definitions/cache/joint_remote_fill_write_read.yaml) 远程写时填充与首次直读命中 | [cache/startup-compatibility.yaml#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | `single.startup.client-conf-cache-mixed` | — | — | startup/full |
 | [`cache.joint_remote_lazy_fill_read`](../../internal/cases/definitions/cache/joint_remote_lazy_fill_read.yaml) 远端按需读取 | [cache/fill-policy.yaml#integration](../../configs/suites/cache/fill-policy.yaml) | `single.isolated-remote.fill-on-read` | — | 必测 | full, release |
 | [`cache.joint_remote_lazy_fill_read`](../../internal/cases/definitions/cache/joint_remote_lazy_fill_read.yaml) 远端按需读取 | [cache/fill-policy.yaml#smoke](../../configs/suites/cache/fill-policy.yaml) | `single.isolated-remote.fill-on-read` | 是 | 必测 | full, release |
 | [`cache.joint_remote_lazy_fill_read`](../../internal/cases/definitions/cache/joint_remote_lazy_fill_read.yaml) 远端按需读取 | [cache/member-lifecycle.yaml#integration](../../configs/suites/cache/member-lifecycle.yaml) | `joint-lazy` | — | — | client/integration |

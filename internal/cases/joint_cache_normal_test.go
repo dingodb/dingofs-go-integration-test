@@ -32,6 +32,7 @@ type jointNormalClient struct {
 	localClient
 	mode                             cachepath.JointMode
 	write, load, hits, object, stage uint64
+	expired                          bool
 	bad                              bool
 	badCount                         bool
 	badAt, reads                     int
@@ -77,7 +78,7 @@ func jointSuccessContext(t *testing.T, id string, l *check.Ledger) *CaseContext 
 		selected = &restartFixture{flushFixture: selected.(*flushFixture), pending: strings.Contains(id, "pending")}
 	}
 	var nodeReads []cachegroup.NodeReadEvidence
-	return &CaseContext{NodeReads: &nodeReads, Client: f, Cache: f, CacheControl: selected, Checks: l, JointPhases: &phases, CacheUsage: &usage, CacheBindings: &bindings, CacheQuietPeriod: time.Nanosecond,
+	return &CaseContext{ClearEvidence: &cachepath.CacheClearEvidence{}, NodeReads: &nodeReads, Client: f, Cache: f, CacheControl: selected, Checks: l, JointPhases: &phases, CacheUsage: &usage, CacheBindings: &bindings, CacheQuietPeriod: time.Nanosecond,
 		SingleRemount: func(context.Context, string, []byte) (Client, CacheClient, error) { return f, f, nil }}
 }
 
@@ -167,6 +168,10 @@ func TestJointNormalYAMLParametersAndVerifiedBytes(t *testing.T) {
 			}
 			want := int64(2 * 8192)
 			switch scenario {
+			case "fill_write_read":
+				want = 2 * (16 << 20)
+			case "expire_refill":
+				want = 3 * (16 << 20)
 			case "capacity_cycle":
 				want = 2 * (32 << 10)
 				if got := len(*c.NodeReads); got != 2*72+2 {
@@ -283,7 +288,11 @@ type jointNormalController struct {
 }
 
 func (f *jointNormalController) DiskUsage(context.Context, string) (cachegroup.DiskUsageSnapshot, error) {
-	return cachegroup.DiskUsageSnapshot{SessionID: "owned", MemberID: "member1", StartToken: "process1", Endpoint: "e", GroupName: "g", CapturedAt: time.Now(), Bytes: map[int]uint64{0: f.client.write}}, nil
+	n := f.client.write
+	if f.client.expired && f.client.reads == 1 {
+		n = 0
+	}
+	return cachegroup.DiskUsageSnapshot{SessionID: "owned", MemberID: "member1", StartToken: "process1", Endpoint: "e", GroupName: "g", CapturedAt: time.Now(), Bytes: map[int]uint64{0: n}}, nil
 }
 
 type sequenceJointUsage struct {
@@ -319,7 +328,7 @@ func TestJointNormalUsageGrowthIdentityAndDeadline(t *testing.T) {
 			c := &CaseContext{CacheUsage: &evidence, CacheControl: &sequenceJointUsage{snapshots: []cachegroup.DiskUsageSnapshot{after}}}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Millisecond)
 			defer cancel()
-			err := waitJointUsage(ctx, c, base)
+			err := waitJointUsage(ctx, c, base, 0)
 			if (err == nil) != (kind == "growth") {
 				t.Fatalf("unexpected result: %v", err)
 			}
@@ -346,7 +355,7 @@ func TestJointNormalReferenceHandlers(t *testing.T) {
 				var phases []cachepath.JointPhaseEvidence
 				var usage []cachegroup.DiskUsageSnapshot
 				bindings := []report.CacheBindingEvidence{{ExpectedGroup: "fixture", RenderedGroup: "fixture", MountID: 1}}
-				c := &CaseContext{Client: f, Cache: f, CacheControl: control, Checks: l, JointPhases: &phases, CacheUsage: &usage, CacheBindings: &bindings, CacheQuietPeriod: time.Nanosecond}
+				c := &CaseContext{NodeReads: &[]cachegroup.NodeReadEvidence{}, Client: f, Cache: f, CacheControl: control, Checks: l, JointPhases: &phases, CacheUsage: &usage, CacheBindings: &bindings, CacheQuietPeriod: time.Nanosecond}
 				err := runJointNormal(context.Background(), c, scenario, mode)
 				if bad && err == nil {
 					t.Fatal("corrupt payload passed")

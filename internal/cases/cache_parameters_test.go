@@ -96,6 +96,9 @@ func TestCacheVariantsUseParameterizedPayloads(t *testing.T) {
 				t.Fatal(err)
 			}
 			changed := strings.NewReplacer("filename: payload", "filename: custom.bin", "version_size: 64KiB", "version_size: 8KiB").Replace(string(raw))
+			if original.ID == "cache.local_expire_refill" {
+				changed = strings.Replace(changed, "8MiB", "8KiB", 1)
+			}
 			if IsLocalHotCase(original.ID) {
 				changed = strings.NewReplacer("8MiB", "32KiB", "6MiB", "24KiB", "4MiB", "16KiB", "3MiB", "12KiB").Replace(changed)
 			}
@@ -116,6 +119,8 @@ func TestCacheVariantsUseParameterizedPayloads(t *testing.T) {
 			}
 			expected := int64(16384)
 			switch original.ID {
+			case "cache.local_expire_refill":
+				expected = 4 * 8192
 			case "cache.writeback_hot_mutation":
 				expected = 10 * 8192
 			case "cache.writeback_suffix":

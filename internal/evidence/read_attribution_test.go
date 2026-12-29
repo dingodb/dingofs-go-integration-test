@@ -108,7 +108,7 @@ func TestCacheReadAttributionCatalog(t *testing.T) {
 			count++
 		}
 	}
-	if count != 56 || checks != 193 {
+	if count != 58 || checks != 200 {
 		t.Fatalf("review measured read scope: cases=%d checks=%d", count, checks)
 	}
 }

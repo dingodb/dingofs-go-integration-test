@@ -61,7 +61,7 @@ func (f *hotFixture) ReadFileDirect(ctx context.Context, name string) ([]byte, e
 			f.load += n
 		}
 	case 3:
-		if f.fault == "last-miss" {
+		if f.fault == "expired" || f.fault == "last-miss" {
 			f.fill += n
 			f.get += n
 			break

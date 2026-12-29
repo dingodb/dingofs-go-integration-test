@@ -31,8 +31,10 @@ python3 tools/check_regression_quality.py
 | --- | --- | --- | --- |
 | 日常回归 | [regular](../configs/runs/regular.yaml) | 62 个用例，95 个场景，27 个批次，预计 42 次初始挂载 | 使用 `--strict-coverage`，核对 6 个历史失败组合。需具备 tar 工具、三个客户端和共享缓存 |
 | 进程故障 | [fault/worker-process-fault](../configs/runs/fault/worker-process-fault.yaml) | 2 项临时缓存成员中断和 5 项客户端崩溃恢复 | 与全量的两个 fault 批次逐项对照。执行前核实[专用池和路由](../configs/runs/README.md#隔离故障回归)，仅授予本次受管进程故障权限 |
-| 全量审计 | [full](../configs/runs/full.yaml) | 283 个用例，441 个场景，449 个计划执行项 | 保留所有来源、诊断和阻塞项。当前有 7 项能力阻塞，即使其余项目符合预期也会返回 2 |
-| 发布必测 | [release](../configs/runs/release.yaml) | 274 个用例，426 个场景，434 个计划执行项，63 个套件选择 | 逐项验收所有计划执行项。全部启动并通过、回收可确认、控制机无异常才返回 0 |
+| 全量审计 | [full](../configs/runs/full.yaml) | 285 个用例，443 个场景，451 个计划执行项 | 保留所有来源、诊断和阻塞项。当前有 7 项能力阻塞，即使其余项目符合预期也会返回 2 |
+| 发布必测 | [release](../configs/runs/release.yaml) | 276 个用例，428 个场景，436 个计划执行项，64 个套件选择 | 逐项验收所有计划执行项。全部启动并通过、回收可确认、控制机无异常才返回 0 |
+
+[数据块过期专项](../configs/suites/cache/expiry.yaml)在 Full 和 Release 中分别验证本地及独占远程缓存。两项都要回读临时参数、等待磁盘占用清零并恢复原值，再核对首次回源与复读命中。写时填充另在 [fill-policy](../configs/suites/cache/fill-policy.yaml) 核验首次直读前的占用增长及节点零回源。
 
 日常回归固定 3 项 `dual.no-cache.stage-on` 改名检查、1 项 `dual.shared-remote.fill-on-write` 目录树改名、2 项 `dual.no-cache.stage-off` 的旧句柄重开和 tar 恢复。新组合复用原有套件中的客户端配置。未修改等待窗口、比较规则或已知问题签名。
 
@@ -120,7 +122,7 @@ env40=configs/environments/40-dingofs.yaml
 | close-only、open-unsynced 两类崩溃诊断 | 8 | 全量执行时保留 `OBSERVED`，只记录实际结果 |
 | 5 个 quota、1 个 warmup、1 个 trash 任务 | 7 | 全量显示 `BLOCKED` 和具体原因。恢复能力后重新评审并纳入必测 |
 
-发布范围外的任务记录在 `plan.release.excluded`。通过必测说明这 426 个场景涉及的 434 个计划执行项都满足条件。产品发布仍需为能力缺口记录实际责任人、目标版本和处置结论，仓库中没有代填审批或豁免。
+发布范围外的任务记录在 `plan.release.excluded`。通过必测说明这 428 个场景涉及的 436 个计划执行项都满足条件。产品发布仍需为能力缺口记录实际责任人、目标版本和处置结论，仓库中没有代填审批或豁免。
 
 现场执行前按[全量运行说明](full-regression.md)核实环境、目录、鉴权和授权范围。发布清单复用相同路由和授权参数，把运行命令中的 `full.yaml` 换为 `release.yaml` 即可。磁盘夹具、进程故障及文件系统管理权限只对当次执行生效。复测和续跑均需重新确认权限。
 

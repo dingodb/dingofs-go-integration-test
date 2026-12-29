@@ -179,7 +179,7 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 		}
 		client := byRole["client1"]
 		spec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, ActorID: "client1", Mount: client.Path, OutputDir: output, TestSubdir: g.TestSubdir, RequestTimeout: timeout, ExpectedMountID: client.MountID}
-		if testCase.Definition.Parameters["cache_clear_wait"] != "" {
+		if testCase.Execution.CacheReadProfile == "local-expiry-cto" || testCase.Definition.Parameters["cache_clear_wait"] != "" {
 			spec.CacheAPIPort = binding.DummyServerPort
 		}
 		spec.ExpectedIdentity = &client.Identity

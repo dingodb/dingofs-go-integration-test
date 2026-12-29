@@ -330,6 +330,9 @@ func (s *Session) diskObservation(ctx context.Context, role, op, observation str
 	if err != nil {
 		return NodeResource{}, err
 	}
+	if op == "expire_cache" && (role != "member1" || s.options.CaseID != "cache.joint_remote_expire_refill" || len(s.evidence.Resources) != 1 || !r.Running || r.StartToken == "" || r.SessionID == "" || r.MemberID == "") {
+		return NodeResource{}, fmt.Errorf("cache expiry requires a single owned running member")
+	}
 	c := s.nodes[role]
 	if c == nil {
 		return NodeResource{}, fmt.Errorf("cache node connection unavailable")
@@ -345,6 +348,12 @@ func (s *Session) diskObservation(ctx context.Context, role, op, observation str
 		return NodeResource{}, ctx.Err()
 	}
 	got, callErr := c.call(ctx, nodeRequest{Version: cacheNodeVersion, Op: op, Resource: r, Timeout: timeout, Observation: observation})
+	if op == "expire_cache" {
+		if got.SessionID != r.SessionID || got.MemberID != r.MemberID || got.GroupName != r.GroupName || got.StartToken != r.StartToken || got.Endpoint != r.Endpoint || got.Expiry == nil || got.Expiry.Port != r.Node.ListenPort {
+			callErr = errors.Join(callErr, fmt.Errorf("missing or mismatched cache expiry resource"))
+		}
+		return got, errors.Join(callErr, s.record(role, op, "result", nil, callErr))
+	}
 	if op == "disk_usage" && callErr == nil {
 		if got.SessionID != r.SessionID || got.GroupName != r.GroupName || got.MemberID != r.MemberID || got.StartToken != r.StartToken || got.Endpoint != r.Endpoint || got.DiskUsage == nil {
 			callErr = fmt.Errorf("missing or mismatched disk usage resource")

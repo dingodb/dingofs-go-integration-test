@@ -84,6 +84,8 @@ func cacheReadMatches(path string, p environment.ProfileSpec, c environment.Clie
 		return p.CacheStore == "none" && !p.EnableCache && p.CacheGroup == "" && !fill && !p.Writeback
 	case "remote-writeback":
 		return remoteOnly && p.Writeback && allSuffixes
+	case "local-expiry-cto":
+		return localRead && !p.Writeback && p.WritebackSuffix == nil && !fill && apiPort
 	case "local-read-cto":
 		return localRead && !p.Writeback && p.WritebackSuffix == nil
 	case "local-selective-writeback":

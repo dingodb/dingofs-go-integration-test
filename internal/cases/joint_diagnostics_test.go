@@ -15,6 +15,16 @@ import (
 
 func (f *jointNormalController) NodeReadSnapshot(context.Context, string) (cachegroup.NodeReadSnapshot, error) {
 	s := cachegroup.NodeReadSnapshot{SessionID: "owned", MemberID: "member1", StartToken: "process1", Version: "v1"}
+	if f.client.mode == cachepath.JointFillCTO {
+		s.Hits = uint64(f.client.reads)
+		if f.client.expired && f.client.reads >= 2 {
+			s.Hits--
+			s.Misses = 1
+			s.GetRequests = 1
+			s.GetBytes = f.client.object
+		}
+		return s, nil
+	}
 	if f.client.reads >= 1 {
 		s.GetBytes = f.client.object
 		s.Misses, s.GetRequests = 1, 1

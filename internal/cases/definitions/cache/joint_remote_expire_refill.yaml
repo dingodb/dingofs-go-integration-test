@@ -1,0 +1,82 @@
+version: 2
+id: cache.joint_remote_expire_refill
+features: [remote-cache, cache-fill]
+name: 独占远程缓存过期后回源与再次命中
+description: 在独占成员确认写时填充与首次命中。缓存过期并恢复参数后，核对成员回源、重新填充和再次命中。
+category: cache
+run_level: regression
+parameters: {filename: payload, version_size: 16MiB}
+steps:
+  - id: ownership
+    actor: client1
+    operation: 验证成员与缓存组绑定
+    description: 确认独占成员在线且客户端实际配置绑定本次缓存组。
+    checks:
+      - expect: "组内只有 member1，一个成员在线，member1 的状态为 1。"
+        id: initial-online
+      - expect: "客户端最后一次渲染的缓存组名非空，且与预期组名和控制器管理的组名完全相同。"
+        id: group-binding
+  - id: write
+    actor: client1
+    after: ownership
+    operation: 写入并验证缓存路径
+    description: 写入第一版文件，核对远端填充计数稳定增长，并等待同一缓存成员的目录占用增长。
+    checks:
+      - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
+        id: write-complete
+      - expect: "写入期间本地 stage 和本地缓存写入字节均无增量，客户端对象 PUT 和远程填充字节增加，远程暂存字节无增量。填充计数稳定后，同一成员的磁盘总占用比写前增加超过 10 MiB，且各目录无减少。"
+        id: write-path
+  - id: initial-read
+    actor: client1
+    after: write
+    operation: 直接读取初始载荷
+    description: 不做预热，直接读取完整文件，同时采样客户端和成员计数。
+    checks:
+      - id: initial-read-content
+        expect: 返回长度、全部字节及 EOF 与原文件一致。
+      - id: initial-read-path
+        expect: 远程读取覆盖完整载荷，命中增加，未命中、本地加载与客户端对象 GET 均无增量。
+      - id: initial-read-node
+        expect: 成员命中增加，未命中、错误、对象 GET 次数及字节均无增量。
+  - id: expire
+    actor: client1
+    after: initial-read
+    operation: 等待独占成员缓存过期并恢复参数
+    description: 将过期时间设为 1 秒、清理间隔设为 10 毫秒，回读参数并轮询磁盘占用，最后恢复原值。
+    checks:
+      - id: expired
+        expect: 两项临时参数生效，磁盘占用由正数降为零，两个原值均已恢复并回读确认。
+  - id: cold
+    actor: client1
+    after: expire
+    operation: 过期后首次直读并重新填充
+    description: 从磁盘占用为零的同一成员读取，核对回源并等待重新填充。
+    checks:
+      - id: cold-content
+        expect: 返回长度、全部字节及 EOF 与原文件一致。
+      - id: cold-path
+        expect: 远程读取覆盖完整载荷，本地加载与客户端对象 GET 均无增量。
+      - id: cold-node
+        expect: 成员未命中次数增加且无错误，对象 GET 次数增加且回源字节覆盖完整载荷。允许同次多块直读中出现命中。
+      - id: refilled
+        expect: 同一成员磁盘占用从零增加超过 10 MiB。
+  - id: read
+    actor: client1
+    after: cold
+    operation: 再次直接读取并核验缓存路径
+    description: 在同一挂载复读，核对远程命中与成员回源计数。
+    checks:
+      - id: read-content
+        expect: 返回长度、全部字节及 EOF 与原文件一致。
+      - id: read-path
+        expect: 远程读取覆盖完整载荷，命中增加，未命中、本地加载与客户端对象 GET 均无增量。
+      - id: read-node
+        expect: 同一成员命中增加，未命中、错误、对象 GET 次数及字节均无增量。
+  - id: cleanup
+    actor: client1
+    after: read
+    operation: 删除缓存用例文件
+    description: 删除本用例文件并验证不存在。
+    checks:
+      - expect: "删除后查询本用例的文件路径，存在性检查返回假。"
+        id: deleted

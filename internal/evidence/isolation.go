@@ -13,6 +13,9 @@ import (
 // A shared mount may overlap only for two approved private-namespace workloads.
 // Group offsets come from the same controller's monotonic clock.
 func verifyIsolation(r report.Report, g report.GroupResult, c report.CaseResult, tc cases.Case, draft *cases.Draft) error {
+	if err := verifyCacheFill(c); err != nil {
+		return err
+	}
 	if tc.Execution.Clients.Mode != cases.NoClients {
 		if c.WorkloadSeed != payload.WorkloadSeed(r.Seed, c.GroupID, c.ID) {
 			return fmt.Errorf("missing or mismatched workload seed for %s/%s", c.GroupID, c.ID)

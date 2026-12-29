@@ -28,6 +28,7 @@ var registrations = map[string]Registration{
 	"cache.joint_remote_node_read":                 jointNormalRegistration("node_read", cachepath.JointLazyCTO),
 	"cache.joint_remote_writeback_pending_restart": withMemberFault(jointNormalRegistration("writeback_pending_restart", cachepath.JointWriteback), "member1"),
 	"cache.joint_remote_writeback_flushed_restart": withMemberFault(jointNormalRegistration("writeback_flushed_restart", cachepath.JointWriteback), "member1"),
+	"cache.joint_remote_expire_refill":             jointNormalRegistration("expire_refill", cachepath.JointFillCTO),
 	"cache.joint_remote_fill_write_read":           jointNormalRegistration("fill_write_read", cachepath.JointFillCTO),
 	"cache.joint_remote_lazy_fill_read":            jointNormalRegistration("lazy_fill_read", cachepath.JointLazyCTO),
 	"cache.joint_remote_repeated_hit":              jointNormalRegistration("repeated_hit", cachepath.JointFillCTO),

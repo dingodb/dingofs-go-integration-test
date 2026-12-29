@@ -109,7 +109,7 @@ func TestEmbeddedCatalogHasStableCaseIDs(t *testing.T) {
 		"metadata.cross_client_manifest_10k", "data.hardlink_inode_coherence", "data.symlink_semantics", "xattr.lifecycle_matrix", "xattr.cross_client_visibility", "xattr.namespace_mutation_matrix", "xattr.unlink_recreate_isolation", "xattr.large_value_boundary",
 		"mount_subdir.bidirectional_visibility", "mount_subdir.remount_persistence",
 		"quota.fs_capacity_boundary", "quota.fs_inode_boundary", "quota.subdir_capacity_inode_matrix", "quota.mutation_reclaim_matrix", "quota.cross_directory_move_accounting", "dirstat.basic_delta_matrix", "dirstat.rename_accounting", "dirstat.recursive_reconcile", "warmup.directory_filelist_matrix", "trash.delete_restore_integrity",
-		"cache.local_hot_overwrite", "cache.local_hot_append", "cache.local_hot_truncate", "cache.local_hot_unlink_recreate", "cache.local_hot_rename_recreate",
+		"cache.local_expire_refill", "cache.joint_remote_expire_refill", "cache.local_hot_overwrite", "cache.local_hot_append", "cache.local_hot_truncate", "cache.local_hot_unlink_recreate", "cache.local_hot_rename_recreate",
 		"cache.local_disk_read", "cache.local_disk_writeback_read", "cache.local_stage_remote_fill_false_cto_read", "cache.local_stage_remote_fill_false_writeback_read",
 		"cache.local_stage_remote_fill_true_cto_read", "cache.local_stage_remote_fill_true_writeback_read", "cache.no_cache_read", "cache.remote_read",
 		"cache.member_outage_overwrite_visibility", "cache.member_outage_read", "cache.remote_read_fill_false", "cache.remote_writeback_read", "cache_node.member_delete", "cache_node.member_leave",

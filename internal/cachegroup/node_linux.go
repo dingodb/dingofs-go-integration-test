@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/configfile"
 	"dingofs-test/internal/executor"
 	"encoding/json"
@@ -820,6 +821,18 @@ func (l *localNode) call(ctx context.Context, q nodeRequest) (NodeResource, erro
 			l.resource.Flush = &observation
 		}
 		return l.resource, err
+	case "expire_cache":
+		r := l.resource
+		if r.Role != "member1" || !r.Running || r.StartToken == "" || q.Resource.StartToken != r.StartToken || q.Resource.Endpoint != r.Endpoint || q.Resource.GroupName != r.GroupName {
+			return r, fmt.Errorf("cache expiry owner changed")
+		}
+		ip := net.ParseIP(r.Node.ListenIP)
+		if ip.IsUnspecified() {
+			ip = net.IPv4(127, 0, 0, 1)
+		}
+		ev, err := cachepath.ExpireDiskCache(ctx, ip, r.Node.ListenPort, l.checkProcess)
+		r.Expiry = &ev
+		return r, errors.Join(err, l.checkProcess())
 	case "disk_usage":
 		if err := l.checkProcess(); err != nil {
 			return l.resource, err

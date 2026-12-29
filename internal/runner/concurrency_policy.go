@@ -176,6 +176,8 @@ var casePolicies = map[policyKey]casePolicy{
 	{"meta.warm_tree_replacement", 2}:                     unreviewedPolicy,
 	{"metadata.rsync_directory_mtime", 2}:                 unreviewedPolicy,
 	{"data.truncate_append_continuous_visibility", 2}:     unreviewedPolicy,
+	{"cache.local_expire_refill", 2}:                      sharedObservationPolicy,
+	{"cache.joint_remote_expire_refill", 2}:               cacheLifecyclePolicy,
 	{"cache.local_hot_overwrite", 2}:                      sharedObservationPolicy,
 	{"cache.local_hot_append", 2}:                         sharedObservationPolicy,
 	{"cache.local_hot_truncate", 2}:                       sharedObservationPolicy,

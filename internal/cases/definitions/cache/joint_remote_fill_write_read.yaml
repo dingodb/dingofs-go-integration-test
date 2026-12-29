@@ -1,11 +1,11 @@
 version: 2
 id: cache.joint_remote_fill_write_read
 features: [remote-cache, cache-fill]
-name: 远端填充读写
-description: 在自主管理的缓存组和客户端会话中验证远端填充读写，保留内容与分阶段缓存路径证据。
+name: 远程写时填充与首次直读命中
+description: 写入 16 MiB 后不预读，在独占成员上确认磁盘占用增长，再验证首次直读和复读均全部命中，成员没有回源。
 category: cache
 run_level: regression
-parameters: {filename: payload, version_size: 64KiB}
+parameters: {filename: payload, version_size: 16MiB}
 steps:
   - id: ownership
     actor: client1
@@ -24,28 +24,32 @@ steps:
     checks:
       - expect: "写操作报告的字节数等于本次生成的完整载荷长度。"
         id: write-complete
-      - expect: "写入期间本地 stage 和本地缓存写入字节均无增量，客户端对象 PUT 和远程填充字节增加，远程暂存字节无增量。填充计数稳定后，同一成员至少一个目录的占用字节增加，其余目录无减少。"
+      - expect: "写入期间本地 stage 和本地缓存写入字节均无增量，客户端对象 PUT 和远程填充字节增加，远程暂存字节无增量。填充计数稳定后，同一成员的磁盘总占用比写前增加超过 10 MiB，且各目录无减少。"
         id: write-path
   - id: initial-read
     actor: client1
     after: write
     operation: 直接读取初始载荷
-    description: 从当前挂载直接读取写入的第一版文件，核对内容和本轮读取路径。
+    description: 不做预热，直接读取完整文件，同时采样客户端和成员计数。
     checks:
-      - expect: 本轮读取返回的字节数等于实收长度，全部字节与初始载荷一致。
-        id: initial-read-content
-      - expect: 远端读取字节增加，本地加载与客户端对象 GET 字节均无增量。客户端命中次数增加，未命中次数无增量。
-        id: initial-read-path
+      - id: initial-read-content
+        expect: 返回长度、全部字节及 EOF 与原文件一致。
+      - id: initial-read-path
+        expect: 远程读取覆盖完整载荷，命中增加，未命中、本地加载与客户端对象 GET 均无增量。
+      - id: initial-read-node
+        expect: 成员命中增加，未命中、错误、对象 GET 次数及字节均无增量。
   - id: read
     actor: client1
     after: initial-read
     operation: 再次直接读取并核验缓存路径
-    description: 通过当前挂载直接读取，核对初始载荷及本轮的缓存计数器变化。
+    description: 在同一挂载复读，核对远程命中与成员回源计数。
     checks:
-      - expect: 本轮读取返回的字节数等于实收长度，全部字节与初始载荷一致。
-        id: read-content
-      - expect: 远端读取字节增加，本地加载与客户端对象 GET 字节均无增量。
-        id: read-path
+      - id: read-content
+        expect: 返回长度、全部字节及 EOF 与原文件一致。
+      - id: read-path
+        expect: 远程读取覆盖完整载荷，命中增加，未命中、本地加载与客户端对象 GET 均无增量。
+      - id: read-node
+        expect: 同一成员命中增加，未命中、错误、对象 GET 次数及字节均无增量。
   - id: cleanup
     actor: client1
     after: read

@@ -141,6 +141,9 @@ func sizedCaseContext(t *testing.T, id string, ledger *check.Ledger, size uint64
 
 func caseFixture(t *testing.T, id string, ledger *check.Ledger, size uint64) *CaseContext {
 	t.Helper()
+	if id == "cache.local_expire_refill" {
+		return expiryContext(t, ledger)
+	}
 	if IsLocalHotCase(id) {
 		return hotContext(t, ledger)
 	}
