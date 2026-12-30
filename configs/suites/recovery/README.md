@@ -28,9 +28,17 @@
 
 | 事件 | 选取方式 |
 |---|---|
+| 双端正常重挂，无故障注入 | 单选 `TC-FAULT-DUR-DIR-01` 并加 `--remount-control` |
 | 客户端强杀后验证已发布目录树 | `TC-FAULT-CONSISTENCY-009` |
 | 持续创建、删除、硬链接和改名覆盖期间强杀写端 | `TC-FAULT-DUR-META-01` |
 | 持续写入独立文件期间强杀写端，逐文件核对内容 | [data-integrity.yaml](../../specials/fault/suites/data-integrity.yaml) 中的 `TC-FAULT-CONSISTENCY-015` |
 | 写回积压期间强杀写端，检查原暂存盘逐块上传和无缓存复读 | [data-integrity.yaml](../../specials/fault/suites/data-integrity.yaml) 中的 `TC-FAULT-CONSISTENCY-016` |
+| 写回重放期间再次强杀写端，检查两轮逐块上传及最终内容 | [data-integrity.yaml](../../specials/fault/suites/data-integrity.yaml) 中的 `TC-FAULT-CONSISTENCY-017` |
+| 持续变更期间强杀单个 MDS，恢复集群后双端重挂验证 | `TC-FAULT-DUR-META-02` |
 | 单个 MDS 定向重启 | `TC-FAULT-DUR-DIR-01` |
 | 单个 MDS 强杀并恢复后重挂 | `TC-FAULT-DUR-DIR-01-EXT` |
+| 隔离期间验证七项元数据操作的请求改道 | 单选 `TC-FAULT-EXTERNAL-CHAOS-006` 并加 `--mds-switch` |
+
+**仅做正常重挂对照时，务必保留 `--remount-control`。** 省略该选项会选择真实 MDS 重启流程。参见[四种配置的离线预演与判据](../../../docs/fault-workflow-go.md#元数据恢复首批验证)。
+
+`--remount-control` 和 `--mds-switch` 均要求单独指定对应的 `--case`，不能与 `--suite` 合用。后者的验收范围见[请求改道专项](../../../docs/scenario-design/metadata/mds-switch.md)。

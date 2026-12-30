@@ -1,12 +1,12 @@
 # 元数据故障选测与持续写入崩溃一致性缺口
 
-2026-12-30 · [元数据故障清单](../../../configs/specials/fault/suites/metadata.yaml) · [常规恢复与独立故障的分工](../../../configs/suites/recovery/README.md)
+2026-12-30 · [元数据故障清单](../../../configs/specials/fault/suites/metadata.yaml) · [恢复矩阵](fault-recovery-matrix.csv) · [常规恢复与独立故障的分工](../../../configs/suites/recovery/README.md)
 
-**79 实测已通过 CONSISTENCY-014、015、016 和 DUR-META-01。** 在 [data-integrity.yaml](../../../configs/specials/fault/suites/data-integrity.yaml) 中，逐文件内容校验选 CONSISTENCY-015，写回暂存块重放选 CONSISTENCY-016。持续变更后验证命名空间选 metadata.yaml 中的 DUR-META-01。
+**79 实测已通过 CONSISTENCY-014、015、016、017 和 DUR-META-01。DUR-META-02 已预检，未执行 MDS 强杀。** 在 [data-integrity.yaml](../../../configs/specials/fault/suites/data-integrity.yaml) 中，逐文件内容校验选 CONSISTENCY-015，写回暂存块重放选 CONSISTENCY-016，重放中再次强杀选 CONSISTENCY-017。命名空间持续变更期间，强杀客户端选 DUR-META-01，强杀单个 MDS 选 DUR-META-02。
 
 ## 现有元数据入口
 
-[metadata.yaml](../../../configs/specials/fault/suites/metadata.yaml)按业务断言选择 79 DingoStore 的元数据故障用例。[mds.yaml](../../../configs/specials/fault/suites/mds.yaml)按组件选测，两份清单有交集。原来的 19 条保留原 ID 和顺序，末尾增加 DUR-META-01，共 20 条。仅检查进程存活、纯数据写入中断、缓存盘故障，以及仅供离线规划的 TiKV 用例，均不在本入口中。
+[metadata.yaml](../../../configs/specials/fault/suites/metadata.yaml)按业务断言选择 79 DingoStore 的元数据故障用例。[mds.yaml](../../../configs/specials/fault/suites/mds.yaml)按组件选测，两份清单有交集。原来的 19 条保留原 ID 和顺序，末尾增加 DUR-META-01 和 DUR-META-02，共 21 条。仅检查进程存活、纯数据写入中断、缓存盘故障，以及仅供离线规划的 TiKV 用例，均不在本入口中。
 
 下表中除 ALIAS 外均省略前缀 `TC-FAULT-`。ALIAS 的完整前缀为 `FAULT-EXTERNAL-CHAOS-ALIAS-`。
 
@@ -19,6 +19,7 @@
 | 多阶段文件发布与读回 | DUR-MDS-01、DUR-MDS-01-EXT | 2 |
 | 网络异常后的收敛与持续命名空间业务 | EXTERNAL-CHAOS-006、030，ALIAS-06、07 | 4 |
 | 持续变更中强杀写端，按卷外清单核对命名空间 | DUR-META-01 | 1 |
+| 持续变更中强杀单个 MDS，恢复后严格核对已确认状态 | DUR-META-02 | 1 |
 
 从项目根目录用当前源码构建，以下命令仅列出用例和生成离线计划。示例采用仓库同级的 dingofs-chaos-tool。
 
@@ -30,10 +31,13 @@ envfile=configs/environments/dedicated/79-dingostore.yaml
 suite=configs/specials/fault/suites/metadata.yaml
 "$out/runner" fault list --suite "$suite"
 "$out/runner" fault plan --workflow-go --environment "$envfile" --suite "$suite" > "$out/metadata.json"
-
+"$out/runner" fault plan --workflow-go --environment "$envfile" \
+  --case TC-FAULT-DUR-DIR-01 --remount-control > "$out/remount.json"
+"$out/runner" fault plan --workflow-go --environment "$envfile" \
+  --case TC-FAULT-EXTERNAL-CHAOS-006 --mds-switch > "$out/switch.json"
 ```
 
-整套计划中的 DUR-DIR-01 选择真实 MDS 重启流程。离线计划不能证明故障已发生或验收通过。
+**整套计划不包含后两个变体。** 整套中的 DUR-DIR-01 选择实际 MDS 重启，EXTERNAL-CHAOS-006 选择默认网络流程。无注入重挂对照和七项请求改道分别要求单选，不能配合 `--suite`。复核[工作流说明](../../fault-workflow-go.md#元数据恢复首批验证)和[请求改道专项](mds-switch.md)。离线计划不能证明故障已发生或验收通过。
 
 ## 对照 JuiceFS 后的补强顺序
 
@@ -109,11 +113,21 @@ PY
 本机证据保存在 `output/crash-015-meta-79-4MwCRSmt/runs/<Run ID>/` 下，含 `report.html`、`fault.json` 和 `crash-manifest.json`。以下命令沿用上文变量，只做离线检查。
 
 ```bash
-for id in TC-FAULT-CONSISTENCY-015 TC-FAULT-DUR-META-01 TC-FAULT-CONSISTENCY-016; do
+for id in TC-FAULT-CONSISTENCY-015 TC-FAULT-DUR-META-01 TC-FAULT-CONSISTENCY-016 TC-FAULT-DUR-META-02 TC-FAULT-CONSISTENCY-017; do
   "$out/runner" fault plan --workflow-go --environment "$envfile" --case "$id" > "$out/$id.json"
 done
-go test -count=1 -buildvcs=false ./internal/fault/external -run '^Test(CrashManifest|CrashEvidence|WritebackCrash)'
+go test -count=1 -buildvcs=false ./internal/fault/external -run '^Test(CrashManifest|CrashEvidence|MDSCrash|Writeback)'
 ```
+
+### 持续元数据变更期间强杀单个 MDS
+
+[DUR-META-02](../../../internal/cases/definitions/fault/tc-fault-dur-meta-02.yaml) 同时列入 metadata.yaml 和 mds.yaml。79 环境由 98 节点写入、36 节点独立复读。仅绑定 `metadata_host40_single_mds_sigkill`，故障目标由 79 环境的工具清单解析。
+
+1. 写端连续执行目录创建与删除、空文件创建与删除、硬链接、同目录改名覆盖和保留目录创建。父目录同步成功后才同步卷外记录。确认 12 项后开放注入，写端继续变更。
+2. 工具确认单 MDS 故障处于 `active` 后，控制端通知写端。写端记录此时的确认数 `active_from`，从下一次操作开始再连续确认 8 次变更。完成后再次检查同一故障处于 `active`。执行错误、缺失确认记录或故障提前结束均失败。
+3. 恢复该 MDS，连续三轮确认 MDS、Coordinator、Store 各 3 个实例就绪。双端正常卸载并重新挂载，先独立读端、再写端按全部确认记录核对最终状态。写端已正常收尾，不能套用 DUR-META-01 对在途操作的宽限。
+
+**验证范围**　2026-12-30 本地正反例和离线计划通过，79 预检返回 `ChaosReady`。未执行 MDS 强杀。此用例检查单实例故障期间整个命名空间的持久性，没有逐请求定位故障实例。逐请求改道需另外取证。
 
 ### P0 保留暂存盘的写回强杀与重放
 
@@ -137,11 +151,29 @@ go test -count=1 -buildvcs=false ./internal/fault/external -run '^Test(CrashMani
 
 本机证据目录为 `output/crash-016-79-Hp9xWGOR/runs/GDODSW6OSKF222UCFJTW4SRVUI/`。查看 `report.html`、`writeback-manifest.json`、`fault.json` 和 `chaos-events.jsonl`。本次验证覆盖单次客户端强杀和原暂存盘重放。[本地反例](../../../internal/fault/external/workflow_writeback_test.go)另行覆盖旧进程日志、上传记录不全、残留积压和等长内容损坏。
 
+### 写回重放中再次强杀
+
+[CONSISTENCY-017](../../../internal/cases/definitions/fault/tc-fault-consistency-017.yaml) 在 016 的基础上增加中途检查和第二次强杀。第一轮重放进程的日志中须出现留存块的成功 PUT，且仍有未完成的暂存块。缺少任一证据都不允许发起第二次强杀。随后以第二个进程退出后的目录为准，把最初留存的每个块归入第一轮已完成或第二次留存。留存块的 ID 和摘要不能改变，最后一个写端必须提供这些块各自的成功 PUT 记录。
+
+**79 实测通过，17/17 步骤成功。** 2026-12-30 18:50:02 至 18:50:48（北京时间），使用临时端口 11179、11198、11136。双端基线 `OYSZ7S3QOKIW3VQSZHKEHXGKBM` 通过，随后运行 `4SD42NHY3TL53EQWWHA7SE6BHT`。
+
+| 进程 | 实测证据 |
+|---|---|
+| 原写端 3215162 | 16 MiB 文件同步后，强杀前后都有 4 个 4 MiB 暂存块 |
+| 第一轮重放 3215768 | 块 0 上传成功，剩余 3 个块。再次强杀后块 1、2、3 仍在原暂存目录，摘要未变 |
+| 第二轮重放 3216535 | 块 1、2、3 各有本进程的成功 PUT 记录，积压归零 |
+| 独立读端与最终写端 | 两端完整读回 16 MiB，SHA-256 均为 `031f83e7484c2133c382e4d217a9bf59fc731491b2834a55998cb31c5649419e`，与按运行 ID 独立计算的结果一致 |
+
+两次受管客户端强杀的执行 ID 分别为 `4b0d605c-ba3a-4173-a2dd-f8910c0b7b14` 和 `85b4250b-52f9-4377-9b10-1db07a531b49`。均已恢复，三个节点没有本次挂载残留。证据位于本机 `output/crash-017-meta02-79-e3TEwCSA/runs/4SD42NHY3TL53EQWWHA7SE6BHT/` 下的 `writeback-manifest.json`、`fault.json`、`chaos-events.jsonl` 和 `report.html`。其他运行的完成数量和块顺序可以不同。
+
 ### P1 再补跨版本与后端一致性
 
 | 场景 | 最小失败条件 |
 |---|---|
-| 重放中再次崩溃，随后恢复 | 已确认的版本丢失、重复提交导致内容重复，或积压长期无法排空 |
 | 旧写端积压与新端覆盖、删除重建交叉 | 旧版本回放覆盖新对象、已删旧名复活。复用[旧 stage 保护](../../../internal/cases/definitions/data/writeback_stale_stage_no_replay.yaml)的独立端校验 |
 | 已同步目录项存在但数据对象缺失 | 空缓存读取出现缺失、短读或内容损坏。有可用的后端引用检查能力时再独立验证悬空引用，并记录扫描范围 |
 | 扩大元数据恢复矩阵 | 优先补符号链接目标、显式改属主和显式设时。对网络分区与 Store 故障单独取证，不能用 MDS 重启结果替代 |
+
+## 已有失败应先复核
+
+[79 首轮恢复记录](fault-79-20261230.md)中，客户端强杀首次摘要不一致，补跑通过。MDS 强杀后 left 目录的 mtime、ctime 与基线不同。[请求改道复验](mds-switch.md)还记录了旧目标别名属性联合检查失败。建议保留首次失败，逐项输出路径、角色、请求时间、inode、nlink、mtime、ctime 和实际版本，并与无注入重挂对照比较。现有记录不足以确定故障根因。

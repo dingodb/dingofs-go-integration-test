@@ -1,10 +1,10 @@
 # 数据完整性故障专项
 
-[选例清单](../configs/specials/fault/suites/data-integrity.yaml) 共 21 项。Go Runner 负责选例、集群锁、挂载、工作负载调度和验收。原有 19 项由 Go 客户端执行读写、校验和元数据竞争。[CONSISTENCY-015 与 016](scenario-design/metadata/crash-consistency.md) 由 Go 工作流调度远端 Python 探针。015 按卷外清单核对客户端强杀后已同步的文件，016 逐块核对写回暂存盘重放并从独立无缓存读端校验内容。所有注入和恢复都委托给 dingofs-chaos-tool。原有用例复用已经绑定外部故障的 020、024、025、026、028、037。早期由参考工程自行杀进程或修改缓存的测试留在原专项。已知问题 BACKEND-FAULT-01 保持单独选测。
+[选例清单](../configs/specials/fault/suites/data-integrity.yaml) 共 22 项。Go Runner 负责选例、集群锁、挂载、工作负载调度和验收。原有 19 项由 Go 客户端执行读写、校验和元数据竞争。[CONSISTENCY-015、016 与 017](scenario-design/metadata/crash-consistency.md) 由 Go 工作流调度远端 Python 探针。015 按卷外清单核对客户端强杀后已同步的文件，016 逐块核对写回暂存盘重放并从独立无缓存读端校验内容。017 增加强杀重放进程的步骤，检查第二次留存的块是否由第三个进程上传。所有注入和恢复都委托给 dingofs-chaos-tool。原有用例复用已经绑定外部故障的 020、024、025、026、028、037。早期由参考工程自行杀进程或修改缓存的测试留在原专项。已知问题 BACKEND-FAULT-01 保持单独选测。
 
 ## 离线检查
 
-从 Go 项目根目录运行。这 21 项只需要 Go Runner 和安装了 Python 依赖的 dingofs-chaos-tool，工具版本见[故障测试说明](fault-testing.md)。无需参考工程。
+从 Go 项目根目录运行。这 22 项只需要 Go Runner 和安装了 Python 依赖的 dingofs-chaos-tool，工具版本见[故障测试说明](fault-testing.md)。无需参考工程。
 
 ```bash
 export DINGOFS_CHAOS_TOOL_PATH=../dingofs-chaos-tool

@@ -14,7 +14,7 @@ Jenkins env79 的构建、续跑和原版本恢复见 [操作说明](env79-jenki
 
 ## 用例定义
 
-[112 个 v2 YAML](../internal/cases/definitions/fault/)与普通用例共用解析器、片段展开、步骤检查和契约摘要。`cases list` 可查看全部定义，`cases list --category fault` 只列出故障用例。28 条原生用例（默认 6 条、[数据完整性专项](fault-integrity.md) 21 条和持续元数据变更 1 条）的 `parameters` 声明环境契约、Plan、Scene 和风险级别。[默认片段](../internal/cases/fragments/external-chaos.yaml)和[完整性片段](../internal/cases/fragments/integrity.yaml)各定义 8 个步骤，对应预检、注入、两次故障状态检查、跨端业务验证、恢复、复读和清理。[持续操作片段](../internal/cases/fragments/crash-manifest.yaml)供 CONSISTENCY-015 和 DUR-META-01 使用。两者都在写端达到进度门槛后触发受管客户端强杀，随后双端复核[卷外清单](scenario-design/metadata/crash-consistency.md)。[CONSISTENCY-016](../internal/cases/definitions/fault/tc-fault-consistency-016.yaml) 单独定义 11 个步骤，要求新写端上传旧进程退出后留下的全部暂存块。工作负载失败后仍尝试恢复故障。016 开始写入后如发生失败，会保留现场供复核，清理需显式恢复。`fault.json` 中的 `Events` 按步骤 ID 关联证据，`Checks` 记录判定，缺少必需检查时不能通过。
+[114 个 v2 YAML](../internal/cases/definitions/fault/)与普通用例共用解析器、片段展开、步骤检查和契约摘要。`cases list` 可查看全部定义，`cases list --category fault` 只列出故障用例。30 条原生用例（默认 6 条、[数据完整性专项](fault-integrity.md) 22 条和持续元数据变更 2 条）的 `parameters` 声明环境契约、Plan、Scene 和风险级别。[默认片段](../internal/cases/fragments/external-chaos.yaml)和[完整性片段](../internal/cases/fragments/integrity.yaml)各定义 8 个步骤，对应预检、注入、两次故障状态检查、跨端业务验证、恢复、复读和清理。[持续操作片段](../internal/cases/fragments/crash-manifest.yaml)供 CONSISTENCY-015 和 DUR-META-01 使用。两者都在写端达到进度门槛后触发受管客户端强杀，随后双端复核[卷外清单](scenario-design/metadata/crash-consistency.md)。[CONSISTENCY-016](../internal/cases/definitions/fault/tc-fault-consistency-016.yaml) 单独定义 11 个步骤，要求新写端上传旧进程退出后留下的全部暂存块。017 在第一轮重放取得进展后再次强杀专用写端。DUR-META-02 在单个 MDS 强杀期间继续同步八次变更。工作负载失败后仍尝试恢复故障。016 和 017 开始写入后如发生失败，会保留现场供复核，清理需显式恢复。`fault.json` 中的 `Events` 按步骤 ID 关联证据，`Checks` 记录判定，缺少必需检查时不能通过。
 
 修改源文件后重新构建 Runner。使用 `cases validate --file` 可以离线校验草稿，草稿不会注册为可执行故障。普通 `cases audit` 和发布覆盖统计的范围仍是普通执行目录。
 
@@ -65,7 +65,7 @@ env79 的 chaosd v1.5.0 按原始时间单位处理延迟。临时清单仅将�
 
 ### 完整故障目录
 
-[all.yaml](../configs/specials/fault/suites/all.yaml) 包含 28 条原生用例和 84 条历史用例。无筛选条件的 `fault list` 展示全部，`fault plan` 默认只校验原六条。用以下命令离线校验适用于当前环境的计划，或按 ID 查看双缓存用例。
+[all.yaml](../configs/specials/fault/suites/all.yaml) 包含 30 条原生用例和 84 条历史用例。无筛选条件的 `fault list` 展示全部，`fault plan` 默认只校验原六条。用以下命令离线校验适用于当前环境的计划，或按 ID 查看双缓存用例。
 
 ### 按环境选择用例
 
@@ -73,12 +73,12 @@ env79 的 chaosd v1.5.0 按原始时间单位处理延迟。临时清单仅将�
 
 | 归属 | 数量 | 筛选规则 |
 | --- | ---: | --- |
-| DingoStore 专属 | 33 | 需要 DingoStore 后端及对应能力。包括 Coordinator、Store、MDS 重启及已绑定的 MDS 网络目标 |
+| DingoStore 专属 | 34 | 需要 DingoStore 后端及对应能力。包括 Coordinator、Store、MDS 重启及已绑定的 MDS 网络目标 |
 | TiKV 专属 | 4 | 需要 TiKV 进程或端口故障能力。01、02 可列入离线计划，03、05 仍禁止实跑 |
-| 通用 | 60 | 两种后端复用同一用例。环境需显式声明客户端、缓存、网络或 S3 等对应能力 |
+| 通用 | 61 | 两种后端复用同一用例。环境需显式声明客户端、缓存、网络或 S3 等对应能力 |
 | 指定集群 | 15 | 7 条辅助 MDS 地址故障仅适用于 env79。8 条缓存用例依赖原项目指定的 env40 DingoStore 或 env79 |
 
-DingoStore 全量计划收录 108 条，其中 106 条待预检、2 条受限。`tools/env79_campaign.py` 沿用原批次，排除新增的三条高风险客户端强杀用例。TiKV 示例配置只声明两项 TiKV 能力，未核验的通用能力默认关闭。两种环境互相排除对方的专属场景。不适用项只在 `fault matrix` 中展示，不计入执行、失败或受限数。混合选择保留适用项，若全部不适用则停止并提示原因。
+DingoStore 全量计划收录 110 条，其中 108 条待预检、2 条受限。`tools/env79_campaign.py` 沿用原批次，排除新增的五条高风险崩溃一致性用例。TiKV 示例配置只声明两项 TiKV 能力，未核验的通用能力默认关闭。两种环境互相排除对方的专属场景。不适用项只在 `fault matrix` 中展示，不计入执行、失败或受限数。混合选择保留适用项，若全部不适用则停止并提示原因。
 
 ```bash
 # 只读取环境和用例定义，无需连接集群

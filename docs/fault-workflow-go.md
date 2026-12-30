@@ -128,3 +128,39 @@ Jenkins 的 `CASE_ID` 接受一个用例 ID 或逗号分隔的完整 ID 列表�
 `CACHE-CLUSTER-002` 和 `005` 使用固定版本的故障工具及每次调用专用的兼容脚本。成员在线、ID 唯一、组名和端点匹配后才允许调权。记录并复核加入组时的锁状态，不会解锁。零权重在成员 JSON 中可能省略。发现身份、锁状态或非预期权重变化时停止，保留恢复记录。
 
 这两条用例使用本次新建的文件，原计划的清缓存步骤改为等待用量稳定并保存三个节点的 `WeightBaseline`，不驱逐其他文件。按新增字节量 `WeightGrowth` 校验分布。比例检查需要至少 1 GiB 增量，当前权重依次为 600、300、300，容差沿用原计划。用量下降会使验证失败。测试期间需要独占缓存组，节点总量指标不能区分其他并发写入。
+
+## 元数据恢复首批验证
+
+四种配置共用 [directory_boundary](../internal/fault/external/workflow_io.py) 和[控制端摘要比较](../internal/fault/external/workflow_steps.go)。检查项和统计口径见[恢复矩阵](scenario-design/metadata/fault-recovery-review.md)。[79 首轮验收记录](scenario-design/metadata/fault-79-20261230.md)包含四组配置的结果与限制。
+
+| 入口 | 执行时序 |
+|---|---|
+| TC-FAULT-DUR-DIR-01 加 --remount-control | 确认两端受管挂载存活，正常卸载，按原参数重新挂载。场景标识为 directory-remount-control，无注入绑定 |
+| TC-FAULT-CONSISTENCY-009 | 保留原 24 文件清单，追加独立 durability 子目录。fs1 被强杀并重挂后，fs2 核对两个数据集 |
+| TC-FAULT-DUR-DIR-01 | 定向重启单个 MDS，fs2 核验 |
+| TC-FAULT-DUR-DIR-01-EXT | 定向终止单个 MDS，恢复并重挂后核验 |
+
+重挂对照限 Go 工作流单选，不能与套件或多选合用。**省略 --remount-control 会选择真实 MDS 重启流程**。预检、执行、恢复均应沿用选定参数及同一构建。原有独占、授权与清理机制不变。旧运行如有未完成的恢复，请保留原构建处理。
+
+普通 rename 在准备期直接比较源和目标身份。retained 文件先同步保留键、待更新键和待删除键，再新增、更新及删除并同步。复核 user.dur_ 前缀的精确集合、二进制值与删除键 ENODATA。属性不支持或读取 EIO 会使步骤失败。读取时不修复数据。目录身份摘要保存在卷外，比较一致后再复查并扩展截短文件，验证尾部为零。可在 fault.json 的事件 Observations 中按角色检查 directory_digest 和 zero_tail。
+
+以下命令仅作离线验证。
+
+```bash
+set -eu
+out=$(mktemp -d)
+go build -buildvcs=false -o "$out/runner" ./cmd/dingofs-test-runner
+plan_metadata_recovery() {
+  "$out/runner" fault plan --workflow-go --environment configs/environments/dedicated/79-dingostore.yaml \
+    --chaos-tool-path "$(realpath ../dingofs-chaos-tool)" "$@"
+}
+plan_metadata_recovery --case TC-FAULT-DUR-DIR-01 --remount-control > "$out/remount.json"
+for id in TC-FAULT-CONSISTENCY-009 TC-FAULT-DUR-DIR-01 TC-FAULT-DUR-DIR-01-EXT; do
+  plan_metadata_recovery --case "$id" > "$out/$id.json"
+done
+go test -race -buildvcs=false -count=1 ./internal/fault/...
+```
+
+## 元数据请求改道专项
+
+[006 专项设计和离线入口](scenario-design/metadata/mds-switch.md)说明 `--mds-switch` 的适用范围、七项操作及请求证据判据。

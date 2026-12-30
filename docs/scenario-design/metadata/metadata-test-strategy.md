@@ -1,6 +1,6 @@
 # 元数据自动化测试标准与评审入口
 
-[常规回归入口](../../../configs/runs/metadata/README.md) · [覆盖与历史实测](metadata-overview.md)
+[常规回归入口](../../../configs/runs/metadata/README.md) · [覆盖与历史实测](metadata-overview.md) · [持久化与故障恢复联合评审](fault-recovery-review.md) · [故障用例清单](fault-inventory.csv) · [恢复覆盖矩阵](fault-recovery-matrix.csv)
 
 2026-12-30 · Linux 挂载客户端 · 当前工作树基于 `f505de7`，包含未提交改动。本文给出评审结论和复用方法。两轮共新增五条 P0 用例，扩展非属主权限、并发遍历、恢复和规模检查。同步纳入 M30–M37 的竞争用例。full 与 release 已同步，smoke 和 regular 选项不变。
 
@@ -11,8 +11,10 @@
 | 每种操作在每层应该测到什么 | [84 行判据与反例](metadata-coverage-matrix.csv) |
 | 哪条代码、哪个 Profile 和运行入口支持它 | [Case 配置及实测映射](metadata-case-mapping.csv) |
 | 哪些地方会漏检，哪些存在失败证据 | [缺口分析](metadata-gap-analysis.md) |
-| 先修什么，怎样验收 | [P0 建设计划](metadata-p0-plan.md) · [9 个最近失败或缺证入口](metadata-retest.csv) |
+| 先修什么，怎样验收 | [P0 建设计划](metadata-p0-plan.md) · [最近失败或缺证入口](metadata-retest.csv) |
 | 如何复制到数据 I/O、缓存等领域 | [模板使用说明](../test-matrix-template.md) |
+
+[40 常规回归](../metadata-p0-40-20261230.md)已完整执行 141 个场景，3 个权限场景仍为无结论。[79 恢复复核](fault-recovery-review.md#p0-验收复核)按配置汇总，[7 份报告](l5-evidence-79-20261230.csv)单列，未计入常规通过数。
 
 ## 1. 先约定边界
 

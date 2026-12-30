@@ -1,0 +1,92 @@
+﻿编号,操作,故障或对照,优先级,检查能力,直接或部分证据用例,可参考编排,核心检查,限制,79配置级结果（不代表单格结论）
+R01-1,create,客户端正常重挂,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,新文件身份、长度和内容,--remount-control 双端正常重挂对照,重挂通过
+R01-2,create,客户端强杀,P0,已实现,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,新文件身份、长度和内容,,客户端强杀首次失败、补跑通过
+R01-3,create,MDS定向重启,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,新文件身份、长度和内容,,定向重启通过
+R01-4,create,MDS强杀,P0,已实现,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,新文件身份、长度和内容,,MDS强杀属性摘要不一致
+R01-5,create,MDS切换,P0,已实现,TC-FAULT-EXTERNAL-CHAOS-006,TC-FAULT-EXTERNAL-CHAOS-006,新文件身份、长度和内容,--mds-switch 客户端请求改道，七项操作共享一个窗口,功能复验 fs3 通过，fs1 在覆盖旧目标别名属性检查失败，整组未通过
+R01-6,create,存储故障,P1,部分,TC-FAULT-DUR-STORE-01,TC-FAULT-DUR-STORE-01,新文件身份、长度和内容,故障前写后读，缺逐路径元数据基线,
+R01-7,create,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,新文件身份、长度和内容,,
+R02-1,mkdir,客户端正常重挂,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,新增目录和保留目录类型、权限及集合,--remount-control 双端正常重挂对照,重挂通过
+R02-2,mkdir,客户端强杀,P0,已实现,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,新增目录和保留目录类型、权限及集合,,客户端强杀首次失败、补跑通过
+R02-3,mkdir,MDS定向重启,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,新增目录和保留目录类型、权限及集合,,定向重启通过
+R02-4,mkdir,MDS强杀,P0,已实现,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,新增目录和保留目录类型、权限及集合,,MDS强杀属性摘要不一致
+R02-5,mkdir,MDS切换,P0,已实现,TC-FAULT-EXTERNAL-CHAOS-006,TC-FAULT-EXTERNAL-CHAOS-006,新增目录和保留目录类型、权限及集合,--mds-switch 客户端请求改道，七项操作共享一个窗口,功能复验 fs3 通过，fs1 在覆盖旧目标别名属性检查失败，整组未通过
+R02-6,mkdir,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,新增目录和保留目录类型、权限及集合,,
+R02-7,mkdir,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,新增目录和保留目录类型、权限及集合,,
+R03-1,unlink,客户端正常重挂,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,删除名查询为ENOENT且不再列出,--remount-control 双端正常重挂对照,重挂通过
+R03-2,unlink,客户端强杀,P0,已实现,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,删除名查询为ENOENT且不再列出,,客户端强杀首次失败、补跑通过
+R03-3,unlink,MDS定向重启,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,删除名查询为ENOENT且不再列出,,定向重启通过
+R03-4,unlink,MDS强杀,P0,已实现,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,删除名查询为ENOENT且不再列出,,MDS强杀属性摘要不一致
+R03-5,unlink,MDS切换,P0,已实现,TC-FAULT-EXTERNAL-CHAOS-006,TC-FAULT-EXTERNAL-CHAOS-006,删除名查询为ENOENT且不再列出,--mds-switch 客户端请求改道，七项操作共享一个窗口,功能复验 fs3 通过，fs1 在覆盖旧目标别名属性检查失败，整组未通过
+R03-6,unlink,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,删除名查询为ENOENT且不再列出,,
+R03-7,unlink,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,删除名查询为ENOENT且不再列出,,
+R04-1,rmdir,客户端正常重挂,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,已删空目录ENOENT且不再列出,--remount-control 双端正常重挂对照,重挂通过
+R04-2,rmdir,客户端强杀,P0,已实现,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,已删空目录ENOENT且不再列出,,客户端强杀首次失败、补跑通过
+R04-3,rmdir,MDS定向重启,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,已删空目录ENOENT且不再列出,,定向重启通过
+R04-4,rmdir,MDS强杀,P0,已实现,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,已删空目录ENOENT且不再列出,,MDS强杀属性摘要不一致
+R04-5,rmdir,MDS切换,P0,已实现,TC-FAULT-EXTERNAL-CHAOS-006,TC-FAULT-EXTERNAL-CHAOS-006,已删空目录ENOENT且不再列出,--mds-switch 客户端请求改道，七项操作共享一个窗口,功能复验 fs3 通过，fs1 在覆盖旧目标别名属性检查失败，整组未通过
+R04-6,rmdir,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,已删空目录ENOENT且不再列出,,
+R04-7,rmdir,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,已删空目录ENOENT且不再列出,,
+R05-1,rename,客户端正常重挂,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,旧名ENOENT、新名保留源身份和内容,--remount-control 双端正常重挂对照,重挂通过
+R05-2,rename,客户端强杀,P0,已实现,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,旧名ENOENT、新名保留源身份和内容,,客户端强杀首次失败、补跑通过
+R05-3,rename,MDS定向重启,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,旧名ENOENT、新名保留源身份和内容,,定向重启通过
+R05-4,rename,MDS强杀,P0,已实现,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,旧名ENOENT、新名保留源身份和内容,,MDS强杀属性摘要不一致
+R05-5,rename,MDS切换,P0,已实现,TC-FAULT-EXTERNAL-CHAOS-006,TC-FAULT-EXTERNAL-CHAOS-006,旧名ENOENT、新名保留源身份和内容,--mds-switch 客户端请求改道，七项操作共享一个窗口,功能复验 fs3 通过，fs1 在覆盖旧目标别名属性检查失败，整组未通过
+R05-6,rename,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,旧名ENOENT、新名保留源身份和内容,,
+R05-7,rename,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,旧名ENOENT、新名保留源身份和内容,,
+R06-1,rename覆盖,客户端正常重挂,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,跨父覆盖保留源身份、被覆盖对象仅原别名可见,--remount-control 双端正常重挂对照,重挂通过
+R06-2,rename覆盖,客户端强杀,P0,已实现,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,跨父覆盖保留源身份、被覆盖对象仅原别名可见,,客户端强杀首次失败、补跑通过
+R06-3,rename覆盖,MDS定向重启,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,跨父覆盖保留源身份、被覆盖对象仅原别名可见,,定向重启通过
+R06-4,rename覆盖,MDS强杀,P0,已实现,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,跨父覆盖保留源身份、被覆盖对象仅原别名可见,,MDS强杀属性摘要不一致
+R06-5,rename覆盖,MDS切换,P0,已实现,TC-FAULT-EXTERNAL-CHAOS-006,TC-FAULT-EXTERNAL-CHAOS-006,跨父覆盖保留源身份、被覆盖对象仅原别名可见,--mds-switch 客户端请求改道，七项操作共享一个窗口,功能复验 fs3 通过，fs1 在覆盖旧目标别名属性检查失败，整组未通过
+R06-6,rename覆盖,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,跨父覆盖保留源身份、被覆盖对象仅原别名可见,,
+R06-7,rename覆盖,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,跨父覆盖保留源身份、被覆盖对象仅原别名可见,,
+R07-1,hardlink,客户端正常重挂,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,别名同inode、nlink及旧对象独立,--remount-control 双端正常重挂对照,重挂通过
+R07-2,hardlink,客户端强杀,P0,已实现,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,别名同inode、nlink及旧对象独立,,客户端强杀首次失败、补跑通过
+R07-3,hardlink,MDS定向重启,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,别名同inode、nlink及旧对象独立,,定向重启通过
+R07-4,hardlink,MDS强杀,P0,已实现,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,别名同inode、nlink及旧对象独立,,MDS强杀属性摘要不一致
+R07-5,hardlink,MDS切换,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-006,别名同inode、nlink及旧对象独立,,
+R07-6,hardlink,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,别名同inode、nlink及旧对象独立,,
+R07-7,hardlink,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,别名同inode、nlink及旧对象独立,,
+R08-1,symlink,客户端正常重挂,P1,待补,,TC-FAULT-DUR-DIR-01,readlink原文、lstat类型、悬空链接语义,,
+R08-2,symlink,客户端强杀,P1,待补,,TC-FAULT-CONSISTENCY-009,readlink原文、lstat类型、悬空链接语义,,
+R08-3,symlink,MDS定向重启,P1,待补,,TC-FAULT-DUR-DIR-01,readlink原文、lstat类型、悬空链接语义,,
+R08-4,symlink,MDS强杀,P1,待补,,TC-FAULT-DUR-DIR-01-EXT,readlink原文、lstat类型、悬空链接语义,,
+R08-5,symlink,MDS切换,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-006,readlink原文、lstat类型、悬空链接语义,,
+R08-6,symlink,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,readlink原文、lstat类型、悬空链接语义,,
+R08-7,symlink,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,readlink原文、lstat类型、悬空链接语义,,
+R09-1,chmod,客户端正常重挂,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,显式修改后mode精确匹配,--remount-control 双端正常重挂对照。覆盖目录fchmod，建议另加普通文件,重挂通过
+R09-2,chmod,客户端强杀,P0,已实现,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,显式修改后mode精确匹配,覆盖目录fchmod，建议另加普通文件,客户端强杀首次失败、补跑通过
+R09-3,chmod,MDS定向重启,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,显式修改后mode精确匹配,覆盖目录fchmod，建议另加普通文件,定向重启通过
+R09-4,chmod,MDS强杀,P0,已实现,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,显式修改后mode精确匹配,覆盖目录fchmod，建议另加普通文件,MDS强杀属性摘要不一致
+R09-5,chmod,MDS切换,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-006,显式修改后mode精确匹配,,
+R09-6,chmod,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,显式修改后mode精确匹配,,
+R09-7,chmod,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,显式修改后mode精确匹配,,
+R10-1,chown/chgrp,客户端正常重挂,P1,部分,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,显式修改后UID/GID与权限一致,--remount-control 双端正常重挂对照。仅比较自然属性，缺显式修改,重挂通过
+R10-2,chown/chgrp,客户端强杀,P1,部分,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,显式修改后UID/GID与权限一致,仅比较自然属性，缺显式修改,客户端强杀首次失败、补跑通过
+R10-3,chown/chgrp,MDS定向重启,P1,部分,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,显式修改后UID/GID与权限一致,仅比较自然属性，缺显式修改,定向重启通过
+R10-4,chown/chgrp,MDS强杀,P1,部分,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,显式修改后UID/GID与权限一致,仅比较自然属性，缺显式修改,MDS强杀属性摘要不一致
+R10-5,chown/chgrp,MDS切换,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-006,显式修改后UID/GID与权限一致,,
+R10-6,chown/chgrp,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,显式修改后UID/GID与权限一致,,
+R10-7,chown/chgrp,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,显式修改后UID/GID与权限一致,,
+R11-1,truncate,客户端正常重挂,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,短文件前缀正确、再扩展尾部全零,--remount-control 双端正常重挂对照,重挂通过
+R11-2,truncate,客户端强杀,P0,已实现,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,短文件前缀正确、再扩展尾部全零,,客户端强杀首次失败、补跑通过
+R11-3,truncate,MDS定向重启,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,短文件前缀正确、再扩展尾部全零,,定向重启通过
+R11-4,truncate,MDS强杀,P0,已实现,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,短文件前缀正确、再扩展尾部全零,,MDS强杀属性摘要不一致
+R11-5,truncate,MDS切换,P0,已实现,TC-FAULT-EXTERNAL-CHAOS-006,TC-FAULT-EXTERNAL-CHAOS-006,短文件前缀正确、再扩展尾部全零,--mds-switch 客户端请求改道，七项操作共享一个窗口,功能复验 fs3 通过，fs1 在覆盖旧目标别名属性检查失败，整组未通过
+R11-6,truncate,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,短文件前缀正确、再扩展尾部全零,,
+R11-7,truncate,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,短文件前缀正确、再扩展尾部全零,,
+R12-1,xattr,客户端正常重挂,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,写入更新和删除后键集合、值和缺失errno,--remount-control 双端正常重挂对照,重挂通过
+R12-2,xattr,客户端强杀,P0,已实现,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,写入更新和删除后键集合、值和缺失errno,,客户端强杀首次失败、补跑通过
+R12-3,xattr,MDS定向重启,P0,已实现,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,写入更新和删除后键集合、值和缺失errno,,定向重启通过
+R12-4,xattr,MDS强杀,P0,已实现,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,写入更新和删除后键集合、值和缺失errno,,MDS强杀属性摘要不一致
+R12-5,xattr,MDS切换,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-006,写入更新和删除后键集合、值和缺失errno,,
+R12-6,xattr,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,写入更新和删除后键集合、值和缺失errno,,
+R12-7,xattr,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,写入更新和删除后键集合、值和缺失errno,,
+R13-1,时间属性,客户端正常重挂,P1,部分,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,显式设置mtime与基线一致、ctime按精度复核,--remount-control 双端正常重挂对照。仅比较自然属性，缺显式修改,重挂通过
+R13-2,时间属性,客户端强杀,P1,部分,TC-FAULT-CONSISTENCY-009,TC-FAULT-CONSISTENCY-009,显式设置mtime与基线一致、ctime按精度复核,仅比较自然属性，缺显式修改,客户端强杀首次失败、补跑通过
+R13-3,时间属性,MDS定向重启,P1,部分,TC-FAULT-DUR-DIR-01,TC-FAULT-DUR-DIR-01,显式设置mtime与基线一致、ctime按精度复核,仅比较自然属性，缺显式修改,定向重启通过
+R13-4,时间属性,MDS强杀,P1,部分,TC-FAULT-DUR-DIR-01-EXT,TC-FAULT-DUR-DIR-01-EXT,显式设置mtime与基线一致、ctime按精度复核,仅比较自然属性，缺显式修改,MDS强杀属性摘要不一致
+R13-5,时间属性,MDS切换,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-006,显式设置mtime与基线一致、ctime按精度复核,,
+R13-6,时间属性,存储故障,P1,待补,,TC-FAULT-DUR-STORE-01,显式设置mtime与基线一致、ctime按精度复核,,
+R13-7,时间属性,网络故障,P1,待补,,TC-FAULT-EXTERNAL-CHAOS-005,显式设置mtime与基线一致、ctime按精度复核,,
