@@ -888,6 +888,8 @@ def dispatch(op, a, v):
     elif op in ("mount_client", "mount_clients", "restart", "mount_client_expect_fail"):
         return start("client", a, op == "restart", op == "mount_client_expect_fail")
     elif op in ("stop_and_umount", "stop_and_umount_clients"):
+        if a.get("require_live"):
+            check_mount()
         if a.get("remove_data") and mounted() and running(load("client")):
             check_mount()
             if base.exists():

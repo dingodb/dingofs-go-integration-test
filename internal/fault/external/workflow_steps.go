@@ -22,6 +22,9 @@ var hostDriver []byte
 //go:embed workflow_io.py
 var ioDriver []byte
 
+//go:embed workflow_switch.py
+var switchDriver []byte
+
 func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes) (attributes, error) {
 	if role != "fs1" && role != "fs2" && role != "fs3" {
 		return nil, fmt.Errorf("unknown client %s", role)
@@ -63,7 +66,9 @@ func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes
 	cmd.Env = ssh.Env
 	cmd.WaitDelay = 3 * time.Second
 	var probe []byte
-	if f.j.Plan.writebackCrash() {
+	if strings.HasPrefix(op, "mds_switch_") {
+		probe = switchDriver
+	} else if f.j.Plan.writebackCrash() {
 		probe = writebackDriver
 	} else if f.j.Plan.crashManifest() {
 		probe = crashDriver
@@ -179,6 +184,8 @@ func (f *flow) step(ctx context.Context, s instruction) error {
 		return f.writebackProbe(ctx, role, op, a)
 	case "verify_crash_manifest":
 		return f.verifyCrashManifest(ctx, role)
+	case "mds_switch_prepare", "mds_switch_route", "mds_switch_active", "mds_switch_verify":
+		return f.switchProbe(ctx, role, op, a)
 	case rebalanceOp:
 		return f.rebalance(ctx, a)
 	case "chaos_precheck":

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -112,7 +113,40 @@ func workflowBindings(w *workflow) []string {
 	return out
 }
 
+const directoryRestartID = "TC-FAULT-DUR-DIR-01"
+
+// Derive the control only after validating the original reference. Replace
+// the fault and wait together so neither is bound to an external action.
+func remountControl(p *Plan, w *workflow) error {
+	if p.ID != directoryRestartID || len(w.Steps) != 8 || len(p.Steps) != 8 ||
+		w.Steps[0].Operation != "mount_clients" || w.Steps[7].Operation != "stop_and_umount_clients" ||
+		w.Steps[3].Operation != "restart_mds" || w.Steps[4].Operation != "wait_mds_available" {
+		return fmt.Errorf("unexpected directory restart workflow")
+	}
+	w.Steps[3] = instruction{Operation: "stop_and_umount_clients", Parameter: attributes{
+		"clients": w.Steps[0].Parameter["clients"], "require_live": true,
+	}}
+	w.Steps[4] = w.Steps[0]
+	if len(workflowBindings(w)) != 0 {
+		return fmt.Errorf("unexpected external action in remount control")
+	}
+	p.Steps = slices.Clone(p.Steps)
+	p.Name = "父目录同步后双客户端正常重挂对照"
+	for i, desc := range []string{"确认两个客户端存活并正常卸载", "按原参数重新挂载并核验两个客户端"} {
+		step := &p.Steps[3+i]
+		step.Operation = w.Steps[3+i].Operation
+		step.Description = desc
+		step.Checks = []string{step.ID + "-remount-control"}
+	}
+	return nil
+}
+
 func prepareWorkflows(plans []Plan, root string) error {
+	return prepareWorkflowPlans(plans, root, Selection{})
+}
+
+func prepareWorkflowPlans(plans []Plan, root string, selection Selection) error {
+	control := selection.RemountControl
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(workflowJSON, &raw); err != nil {
 		return err
@@ -149,6 +183,19 @@ func prepareWorkflows(plans []Plan, root string) error {
 		case ref.FilesystemProfile != "default" && p.env.profiles()[ref.FilesystemProfile].Name == "":
 			p.Blocked = "requires isolated S3 profile " + ref.FilesystemProfile
 		}
+		if control {
+			if err := remountControl(p, w); err != nil {
+				return err
+			}
+		}
+		if selection.MDSSwitch {
+			if err := p.env.checkSwitchTargets(root); err != nil {
+				return err
+			}
+			if err := addSwitchProbes(p, w); err != nil {
+				return err
+			}
+		}
 		bindings := workflowBindings(w)
 		h := sha256.New()
 		h.Write([]byte("workflow-drain-v1\x00")) // Recovery requires the same worker fencing protocol.
@@ -161,10 +208,16 @@ func prepareWorkflows(plans []Plan, root string) error {
 			h.Write([]byte("same-inode-v1\x00"))
 		case "TC-FAULT-CONSISTENCY-009":
 			h.Write([]byte("directory-manifest-v2-recovery-xattr\x00"))
-		case "TC-FAULT-DUR-DIR-01", "TC-FAULT-DUR-DIR-01-EXT":
+		case directoryRestartID, "TC-FAULT-DUR-DIR-01-EXT":
 			h.Write([]byte("directory-identity-xattr-v2\x00"))
+			if control {
+				h.Write([]byte("remount-control-v1\x00"))
+			}
 		case "TC-FAULT-CACHE-FAULT-03":
 			h.Write([]byte("continuous-reader-v1\x00"))
+		}
+		if selection.MDSSwitch {
+			h.Write([]byte("mds-switch-v2-rpc500-retry1\x00"))
 		}
 		h.Write(raw[p.ID])
 		for _, b := range bindings {
@@ -201,7 +254,17 @@ func prepareWorkflows(plans []Plan, root string) error {
 		p.workflow = w
 		p.Scene = ref.Bindings
 		p.Target = ref.Source
+		if control {
+			p.Scene = "directory-remount-control"
+			p.Target = "fs1,fs2"
+			p.ContractDigest = p.Workflow.SHA256
+		}
 		p.Writer, p.Reader = "", ""
+		if selection.MDSSwitch {
+			p.Scene = "mds-switch-client3"
+			p.ContractDigest = p.Workflow.SHA256
+			p.Writer, p.Reader = p.env.Nodes[2].Host, p.env.Nodes[0].Host
+		}
 	}
 	return nil
 }

@@ -478,6 +478,8 @@ def workload(op, a, v):
             return crash_stream(a)
         if op == "verify_crash_manifest":
             return verify_crash(a["manifest"])
+    if op.startswith("mds_switch_"):
+        return switch_workload(op, a)
     if op == "rebalance_gate":
         return reader_gate(a)
     if op in ("rebalance_reader", "rebalance_publish"):

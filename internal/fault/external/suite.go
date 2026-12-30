@@ -12,9 +12,9 @@ import (
 )
 
 type Selection struct {
-	WorkflowGo                bool
-	Suite, Category, RunLevel string
-	IDs                       []string
+	WorkflowGo, RemountControl, MDSSwitch bool
+	Suite, Category, RunLevel             string
+	IDs                                   []string
 }
 
 type suite struct {
@@ -64,6 +64,12 @@ func (s Selection) Select() (string, []Case, error) {
 }
 
 func (s Selection) selectCatalog(environmentID string) (string, []Case, error) {
+	if s.MDSSwitch && (!s.WorkflowGo || s.RemountControl || s.Suite != "" || len(s.IDs) != 1 || s.IDs[0] != switchCaseID) {
+		return "", nil, fmt.Errorf("--mds-switch requires --workflow-go and only --case %s", switchCaseID)
+	}
+	if s.RemountControl && (!s.WorkflowGo || s.Suite != "" || len(s.IDs) != 1 || s.IDs[0] != directoryRestartID) {
+		return "", nil, fmt.Errorf("--remount-control requires --workflow-go and only --case %s", directoryRestartID)
+	}
 	catalog := AllCases()
 	byID := map[string]Case{}
 	var ids []string

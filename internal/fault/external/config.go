@@ -331,7 +331,7 @@ func (s Selection) Preview(ctx context.Context, path, root string) ([]Plan, erro
 	}
 	root = tool.root
 	if s.WorkflowGo {
-		err = prepareWorkflows(plans, root)
+		err = prepareWorkflowPlans(plans, root, s)
 	} else {
 		err = prepareReferences(ctx, plans, root)
 	}

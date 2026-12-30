@@ -30,6 +30,7 @@ type activeAction struct {
 type flow struct {
 	writebackStarted bool
 	crashEvidence    attributes
+	switchEvidence   attributes
 	observations     attributes
 	reader           *continuousReader
 	j                *journal

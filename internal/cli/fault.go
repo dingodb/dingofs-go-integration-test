@@ -19,6 +19,7 @@ const faultUsage = `       dingofs-test-runner fault list [--environment FILE] [
        dingofs-test-runner fault run --environment FILE (--case ID | --suite FILE) [filters] --allow-external-fault [--allow-high-risk] [--output DIR]
        dingofs-test-runner fault recover --environment FILE --case ID --run-id ID --allow-external-fault [--allow-high-risk]
        filters: [--suite FILE] [--case ID ...] [--category TAG] [--run-level LEVEL]
+       remount control: --workflow-go --case TC-FAULT-DUR-DIR-01 --remount-control
        external tool: --chaos-tool-path DIR or DINGOFS_CHAOS_TOOL_PATH
        reference workflows: DINGOFS_FAULT_REFERENCE_PATH (default ../auto/dingofs-integration-test)
 `
@@ -39,6 +40,10 @@ func faultMain(ctx context.Context, args []string, out, log io.Writer) int {
 	} else {
 		if op != "status" && op != "baseline" {
 			f.BoolVar(&sel.WorkflowGo, "workflow-go", false, "use embedded Go workflows for historical cases")
+		}
+		if oneOf(op, "plan", "precheck", "run", "recover") {
+			f.BoolVar(&sel.MDSSwitch, "mds-switch", false, "verify Client3 request rerouting and seven mutations in case 006")
+			f.BoolVar(&sel.RemountControl, "remount-control", false, "replace the single MDS restart with a clean dual-client remount")
 		}
 		defaultEnv := ""
 		if op == "plan" || op == "matrix" {
