@@ -162,7 +162,7 @@ func TestFaultAuthorizationCheckedBeforeStartingFirstSelection(t *testing.T) {
 
 func TestCompleteRegressionPlansUseTheirDeclaredResources(t *testing.T) {
 	regular, _ := testSelection(t, 0, "plan", "--dry-run", "--strict-coverage", "--run-file", "../../configs/runs/regular.yaml", "--environment", "../../configs/environments/40-dingofs.yaml")
-	if s := regular.DryRun; s == nil || s.SelectedTasks != 95 || s.Batches != 27 || s.EstimatedInitialMounts != 42 || s.InapplicableTasks != 89 || len(regular.ProcessFaultCases) > 0 {
+	if s := regular.DryRun; s == nil || s.SelectedTasks != 104 || s.Batches != 27 || s.EstimatedInitialMounts != 42 || s.InapplicableTasks != 89 || len(regular.ProcessFaultCases) > 0 {
 		t.Fatalf("unexpected daily plan: %+v, faults %v", s, regular.ProcessFaultCases)
 	}
 	var stdout, stderr bytes.Buffer

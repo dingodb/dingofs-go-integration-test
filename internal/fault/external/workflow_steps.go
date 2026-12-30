@@ -321,10 +321,50 @@ func (f *flow) step(ctx context.Context, s instruction) error {
 		for _, r := range actors(a) {
 			f.opened[r] = true
 		}
+		if op == "dfs_kill9_namespace_recovery" {
+			return f.namespaceRecovery(ctx, role, a, v)
+		}
 		return f.multi(ctx, op, a, v)
 	}
 	return f.io(ctx, role, op, a, v)
 }
+
+// Keep the original manifest probe and its synchronization files outside
+// the directory whose exact entry set is compared across SIGKILL.
+func (f *flow) namespaceRecovery(ctx context.Context, role string, a, v attributes) error {
+	phase := a.str("phase")
+	if (phase != "prepare" && phase != "verify") || a.str("scenario_root") == "" {
+		return errors.New("invalid namespace recovery phase or root")
+	}
+	probe := attributes{"client": role, "scenario_root": a.str("scenario_root") + "/durability",
+		"action": phase, "seed": float64(20260810), "payload_size": float64(32768), "timeout": a["timeout"]}
+	if err := f.multi(ctx, "dfs_kill9_namespace_recovery", a, v); err != nil {
+		return err
+	}
+	return f.io(ctx, role, "dur_dir_fsync_boundary", probe, nil)
+}
+
+// The verifier may run on a different host. Keep the pre-fault identities
+// in the controller, outside the filesystem under test.
+func (f *flow) directoryEvidence(a, res attributes) error {
+	key := "dur_dir_fsync_boundary/" + a.str("scenario_root")
+	digest := res.str("directory_digest")
+	if len(digest) != 64 {
+		return fmt.Errorf("missing directory identity evidence %s", key)
+	}
+	switch a.str("action") {
+	case "prepare":
+		f.checks[key] = digest
+	case "verify":
+		if f.checks[key] == "" || f.checks[key] != digest {
+			return fmt.Errorf("directory identity mismatch %s: expected %q got %q", key, f.checks[key], digest)
+		}
+	default:
+		return fmt.Errorf("invalid directory action")
+	}
+	return nil
+}
+
 func (f *flow) io(ctx context.Context, r, op string, a, v attributes) error {
 	key := a.str("checksum_key")
 	if key == "" {
@@ -338,6 +378,31 @@ func (f *flow) io(ctx context.Context, r, op string, a, v attributes) error {
 	res, err := f.rpc(ctx, r, op, a, v)
 	if err != nil {
 		return err
+	}
+	if op == "dur_dir_fsync_boundary" {
+		if f.observations == nil {
+			f.observations = attributes{}
+		}
+		evidence := attributes{"action": a.str("action"), "directory_digest": res.str("directory_digest")}
+		if fields := res.obj("directory_attributes"); len(fields) > 0 {
+			evidence["directory_attributes"] = fields
+		}
+		f.observations[r] = evidence
+		if err := f.directoryEvidence(a, res); err != nil || a.str("action") != "verify" {
+			return err
+		}
+		next := maps.Clone(a)
+		next["action"] = "reextend"
+		next["baseline"] = res.str("directory_digest")
+		extended, err := f.rpc(ctx, r, op, next, v)
+		if err != nil {
+			return err
+		}
+		evidence["zero_tail"] = extended["zero_tail"] == true
+		if extended["zero_tail"] != true {
+			return errors.New("missing recovered truncate zero-tail evidence")
+		}
+		return nil
 	}
 	if (op == "dd_read_with_verify" || op == "dd_write_with_verify" || op == "fault_corrupt_local_cache_read") && (len(res.str("sha256")) != 64 || res.number("size", 0) <= 0) {
 		return fmt.Errorf("missing checksum evidence %s", key)

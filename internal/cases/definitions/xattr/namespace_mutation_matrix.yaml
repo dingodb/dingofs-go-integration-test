@@ -38,3 +38,27 @@ steps:
         id: final-middle
       - expect: user.omega 的值仍为 c。
         id: final-omega
+  - id: rejected
+    operation: 验证属性操作失败后原键值不变
+    description: 在两个独立样本上分别重复创建 middle 和替换缺失键。即使返回码错误也列举并逐键核对。
+    checks:
+      - id: duplicate/errno
+        expect: 重复创建已有键返回 EEXIST。
+      - id: duplicate/keys
+        expect: 三个键的集合保持不变。
+      - id: duplicate/user.alpha
+        expect: alpha 仍为 a。
+      - id: duplicate/user.middle
+        expect: middle 仍为 b。
+      - id: duplicate/user.omega
+        expect: omega 仍为 c。
+      - id: missing/errno
+        expect: 替换缺失键返回 ENODATA。
+      - id: missing/keys
+        expect: 三个键的集合保持不变。
+      - id: missing/user.alpha
+        expect: alpha 仍为 a。
+      - id: missing/user.middle
+        expect: middle 仍为 b。
+      - id: missing/user.omega
+        expect: omega 仍为 c。

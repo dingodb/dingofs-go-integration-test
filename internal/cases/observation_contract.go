@@ -37,13 +37,16 @@ func usesCTOPublication(id string) bool {
 // Ordinary publication checks retain a case-local window. Each case
 // selects its contract independently of other cases sharing the mounts.
 func CaseContract(id string) string {
+	if posix.IsAtomicRace(id) {
+		return Atomicity
+	}
 	if usesCTOPublication(id) || posix.IsRangeIO(id) {
 		return CloseToOpen
 	}
 	switch id {
 	case "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity",
 		"meta.rename_overwrite_strict", "meta.exclusive_create_race", "meta.file_directory_race",
-		"meta.mkdir_race", "meta.rename_unlink_race", "meta.unlink_open_race",
+		"meta.mkdir_race", "meta.rmdir_create_race", "meta.rename_unlink_race", "meta.unlink_open_race",
 		"meta.parallel_rename", "meta.parallel_create_unlink", "meta.warm_exclusive_create",
 		"data.pwrite_history", "data.overlap_ranges", "data.overwrite_read_race", "data.shrink_read_race",
 		"data.disjoint_pwrite":
@@ -61,15 +64,18 @@ func CaseContract(id string) string {
 }
 
 func CacheFlags(id string) []string {
+	if posix.IsAtomicRace(id) {
+		return []string{InodeTTLFlag, DentryTTLFlag, FuseAttrFlag, FuseEntryFlag}
+	}
 	switch id {
 	case "data.truncate_open_fd_visibility", "metadata.ctime_cross_client", "metadata.mtime_cross_client", "metadata.directory_attr_roundtrip":
 		return []string{InodeTTLFlag}
 	case "data.shrink_read_race":
 		return []string{FuseAttrFlag, FuseEntryFlag}
-	case "meta.remote_metadata_matrix", "meta.rename_overwrite_strict":
+	case "meta.directory_reuse_visibility", "meta.remote_metadata_matrix", "meta.rename_overwrite_strict":
 		return []string{InodeTTLFlag, DentryTTLFlag, FuseAttrFlag, FuseEntryFlag}
 	case "data.writeback_rename_held_fd", "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity",
-		"meta.parallel_create_unlink", "meta.parallel_rename", "meta.rename_unlink_race", "meta.unlink_open_race":
+		"meta.parallel_create_unlink", "meta.parallel_rename", "meta.rmdir_create_race", "meta.rename_unlink_race", "meta.unlink_open_race":
 		return []string{DentryTTLFlag, FuseAttrFlag, FuseEntryFlag}
 	case "data.unlink_open_fd", "meta.batch_namespace_visibility", "meta.directory_tree_rename_visibility",
 		"meta.rename_recreate_old_visibility", "meta.rename_visibility",
@@ -84,13 +90,19 @@ func CacheFlags(id string) []string {
 // Both mutators have warmed each other's paths. A cold third mount and
 // a held descriptor never need a path-expiry delay.
 func ObserverFlags(id, role string) []string {
-	switch id {
-	case "meta.parallel_create_unlink", "meta.parallel_rename", "meta.rename_unlink_race":
+	if posix.IsAtomicRace(id) {
 		if role == "client1" || role == "client2" {
 			return CacheFlags(id)
 		}
 		return nil
-	case "data.shrink_read_race", "data.writeback_rename_held_fd", "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity", "meta.rename_overwrite_strict", "meta.unlink_open_race", "meta.remote_metadata_matrix":
+	}
+	switch id {
+	case "meta.parallel_create_unlink", "meta.parallel_rename", "meta.rmdir_create_race", "meta.rename_unlink_race":
+		if role == "client1" || role == "client2" {
+			return CacheFlags(id)
+		}
+		return nil
+	case "meta.directory_reuse_visibility", "data.shrink_read_race", "data.writeback_rename_held_fd", "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity", "meta.rename_overwrite_strict", "meta.unlink_open_race", "meta.remote_metadata_matrix":
 		if role != "client2" {
 			return nil
 		}
@@ -141,6 +153,9 @@ func (c *CaseContext) updateWindow(vfs string) time.Duration {
 }
 
 func (c *CaseContext) observationWindow(phase string) (time.Duration, error) {
+	if (c.caseID == "meta.directory_reuse_visibility" || posix.IsAtomicRace(c.caseID)) && phase == "final" {
+		return max(c.updateWindow(InodeTTLFlag), c.updateWindow(DentryTTLFlag)), nil
+	}
 	switch c.caseID {
 	case "data.shrink_read_race":
 		if phase == "final" {
@@ -150,7 +165,7 @@ func (c *CaseContext) observationWindow(phase string) (time.Duration, error) {
 		if phase == "new" {
 			return c.updateWindow(DentryTTLFlag), nil
 		}
-	case "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity", "meta.rename_unlink_race":
+	case "meta.rename_overwrite_atomicity", "meta.remote_cache_rename_overwrite_atomicity", "meta.rmdir_create_race", "meta.rename_unlink_race":
 		if phase == "final" {
 			return c.updateWindow(DentryTTLFlag), nil
 		}

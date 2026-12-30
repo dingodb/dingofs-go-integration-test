@@ -1,0 +1,11 @@
+# 两个新场景。目录竞争要求前两个客户端同卷可写，第三端独立。
+# 非属主权限场景需独立身份，MDS 故障需专项环境，分开执行。
+version: 2
+default_environment: ../../../configs/environments/40-dingofs.yaml
+selections:
+  - config: ../../../configs/suites/filesystem/namespace.yaml
+    suite: namespace-integrity
+    cases: [fs.hardlink_failure_integrity]
+  - config: ../../../configs/suites/filesystem/namespace.yaml
+    suite: namespace-races
+    cases: [meta.rmdir_create_race]

@@ -1,0 +1,30 @@
+version: 2
+id: fs.hardlink_failure_integrity
+features: [hardlink]
+name: 硬链接失败后的对象和引用计数
+description: 在独立目录准备 source 和 target，校验真实 link 调用的错误码和失败后的两侧状态。
+category: filesystem-function
+run_level: regression
+steps:
+- id: prepare
+  operation: 创建两个独立文件
+  description: 创建两个不同 inode 的文件，记录属性、字节和目录集合。
+  checks:
+  - id: baseline
+    expect: 两个文件均只有一个链接，内容与预生成字节一致，无其他名称。
+- id: exists
+  operation: 尝试链接至已存在的目标
+  description: 将 source 链接至已有的 target。
+  checks:
+  - id: exists/errno
+    expect: 返回 EEXIST。
+  - id: exists/state
+    expect: 目录集合、两侧 inode、链接数、属性和字节不变。
+- id: missing
+  operation: 尝试链接不存在的源
+  description: 将不存在的 missing 链接至新名称 new。
+  checks:
+  - id: missing/errno
+    expect: 返回 ENOENT。
+  - id: missing/state
+    expect: 目标没有产生，原有文件及链接数不变。

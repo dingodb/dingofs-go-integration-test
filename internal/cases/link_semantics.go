@@ -87,6 +87,27 @@ func hardlinkInodeCoherencePhases(ctx context.Context, c *CaseContext, begin wor
 	if err = c.Checks.Content("alias-content", payload, actual); err != nil {
 		return err
 	}
+	ctx, phaseErr = begin("同一对象的两个硬链接之间改名")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	replacer, ok := c.Client.(RenameReplaceClient)
+	if !ok {
+		return fmt.Errorf("writer lacks rename replacement capability")
+	}
+	renamed, e := replacer.RenameReplace(ctx, "source", "alias")
+	if err = operation("rename hardlink onto alias", renamed, e); err != nil {
+		return err
+	}
+	for _, name := range []string{"source", "alias"} {
+		m, op, e := writerMeta.Lstat(ctx, name)
+		if err = operation("lstat after rename "+name, op, e); err != nil {
+			return err
+		}
+		if err = c.Checks.Bool("preserved/"+name, true, m.Inode == original.Inode && m.Nlink == 2); err != nil {
+			return err
+		}
+	}
 	ctx, phaseErr = begin("删除原路径并核对剩余链接")
 	if phaseErr != nil {
 		return phaseErr
@@ -183,7 +204,13 @@ func symlinkSemanticsPhases(ctx context.Context, c *CaseContext, begin workflowB
 	if err = operation("stat symlink target", result, e); err != nil {
 		return err
 	}
-	if err = c.Checks.Bool("stat-target", true, !followed.IsSymlink && followed.Inode != 0); err != nil {
+	direct, result, e := reader.Lstat(ctx, "target")
+	if err = operation("lstat direct target", result, e); err != nil {
+		return err
+	}
+	if err = c.Checks.Bool("stat-target", true, !followed.IsSymlink && !followed.IsDir &&
+		!direct.IsSymlink && !direct.IsDir && followed.Inode != 0 &&
+		followed.Inode == direct.Inode && link.Inode != direct.Inode); err != nil {
 		return err
 	}
 	actual, result, e := c.Reader.ReadFile(ctx, "symbolic")

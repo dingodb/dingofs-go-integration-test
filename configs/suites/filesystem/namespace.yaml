@@ -9,20 +9,52 @@ environment_profiles_files:
 
 suites:
   namespace-races:
-    description: 独占创建竞争、改名与删除竞争
+    description: 文件与目录创建、改名、删除、链接、权限与属性竞争
     run: {lightweight_clients: true}
     matrix:
       - profiles: [triple.no-cache.stage-off]
-        cases: [meta.exclusive_create_race, meta.rename_unlink_race]
+        cases:
+          - meta.exclusive_create_race
+          - meta.rename_unlink_race
+          - meta.rmdir_create_race
+          - meta.unlink_unlink_race
+          - meta.rename_rename_race
+          - meta.rmdir_rmdir_race
+          - meta.rename_create_race
+          - meta.unlink_recreate_race
+          - meta.link_unlink_race
+          - meta.chmod_access_race
+          - meta.xattr_update_race
+
+
+  namespace-atomic:
+    description: 元数据并发原子性 MC-01 至 MC-12，按编号执行，三端独立挂载
+    subset: true
+    run: {lightweight_clients: true}
+    matrix:
+      - profiles: [triple.no-cache.stage-off]
+        cases:
+          - meta.unlink_unlink_race  # MC-01
+          - meta.rename_rename_race  # MC-02
+          - meta.rename_unlink_race  # MC-03
+          - meta.mkdir_race  # MC-04
+          - meta.rmdir_rmdir_race  # MC-05
+          - meta.rmdir_create_race  # MC-06
+          - meta.exclusive_create_race  # MC-07
+          - meta.rename_create_race  # MC-08
+          - meta.unlink_recreate_race  # MC-09
+          - meta.link_unlink_race  # MC-10
+          - meta.chmod_access_race  # MC-11
+          - meta.xattr_update_race  # MC-12
 
   namespace-integrity:
-    description: 改名与权限拒绝后的目录完整性
+    description: 硬链接、改名与权限拒绝后的目录完整性
     run: {lightweight_clients: true, parallel_groups: true}
     matrix:
       - profiles: [single.no-cache.stage-off]
-        cases: [fs.rename_nonempty_integrity]
+        cases: [fs.rename_nonempty_integrity, fs.hardlink_failure_integrity, fs.metadata_single, fs.metadata_errno]
       - profiles: [triple.no-cache.stage-off]
-        cases: [meta.cross_parent_subtree]
+        cases: [meta.cross_parent_subtree, meta.directory_reuse_visibility]
       - profiles: [dual.no-cache.stage-off]
         cases: [metadata.denied_mutations]
 

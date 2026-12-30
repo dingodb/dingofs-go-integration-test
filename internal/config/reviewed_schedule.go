@@ -12,7 +12,7 @@ import (
 // may use one mount sequentially, or separate managed mounts concurrently.
 var ordinaryContracts = map[string]string{
 	"fs.cross_parent_lifecycle":    "cb07d3743a50870cdff3a0adfb89031488232aa0504efebd8b3a314332acc869",
-	"fs.rename_nonempty_integrity": "3c6f8a532bf7353ff6e025a2a916fe77724d7687d39bb39facc4be94012f68e3",
+	"fs.rename_nonempty_integrity": "e4298f79ee852c7b85064e78f359e9fac4354e581d8d9085879d146b55f5736c",
 	"meta.cross_parent_subtree":    "2319522f743276022fde82d5dbe123b4b00692609e0ff94b70d6626a3698af2e",
 }
 

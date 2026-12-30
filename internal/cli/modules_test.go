@@ -83,7 +83,7 @@ func TestReservedBusinessScopes(t *testing.T) {
 		args  string
 		count int
 		flag  string
-	}{{"modules pending", 0, "--module"}, {"specials list", 3, "--special"}} {
+	}{{"modules pending", 0, "--module"}, {"specials list", 4, "--special"}} {
 		var buf bytes.Buffer
 		if Main(t.Context(), strings.Fields(q.args+" --format json"), &buf, &buf) != 0 {
 			t.Fatal(buf.String())
@@ -116,8 +116,8 @@ func TestBusinessSelection(t *testing.T) {
 		count int
 	}{
 		{"--smoke", 16}, {"--domain filesystem --module meta-cache", 33},
-		{"--module namespace --tag exception", 5}, {"--tag concurrency", 40},
-		{"--smoke --module distributed-cache", 22}, {"--tag exception", 8},
+		{"--module namespace --tag exception", 7}, {"--tag concurrency", 49},
+		{"--smoke --module distributed-cache", 22}, {"--tag exception", 10},
 		{"--smoke --domain management", 0}, {"--module wrong", 0}, {"--tag exception --module io", 0},
 	} {
 		var out, log bytes.Buffer

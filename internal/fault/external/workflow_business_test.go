@@ -1,6 +1,7 @@
 package external
 
 import (
+	"context"
 	"os/exec"
 	"strings"
 	"testing"
@@ -95,5 +96,161 @@ with TemporaryDirectory() as tmp:
 `)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
+	}
+}
+
+func TestDirectoryBoundaryRejectsIncompleteRecovery(t *testing.T) {
+	cmd := exec.Command("python3", "-B", "-")
+	cmd.Stdin = strings.NewReader(string(hostDriver) + "\n" + string(ioDriver) + "\n" + `
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+req = {"run": "offline"}
+with TemporaryDirectory() as tmp:
+    folder = Path(tmp) / "directory"
+    args = {"seed": 42, "payload_size": 256, "action": "prepare"}
+    events = []
+    def record(fd):
+        path = Path(f"/proc/self/fd/{fd}").resolve()
+        events.append((str(path.relative_to(folder.resolve())), sorted(p.name for p in path.iterdir()) if path.is_dir() else None))
+    with patch.object(os, "fsync", record), patch.object(os, "fdatasync") as sync:
+        before = directory_boundary(args, folder)
+        assert sync.call_count == 3
+        assert events == [("survivor", []), ("obsolete-dir", []),
+                          (".", ["obsolete-dir", "removed", "source", "survivor"]),
+                          ("new-dir", []), (".", ["final", "new-dir", "retained", "survivor"]),
+                          ("left/move", None), ("right/live", None), ("left/cut", None),
+                          ("left/move", None), ("right/live", None),
+                          ("left", ["alias", "cut", "move"]), ("right", ["live", "previous"]),
+                          (".", ["final", "left", "new-dir", "retained", "right", "survivor"]),
+                          ("left/cut", None), ("right/live", None), ("right/previous", None),
+                          ("left", ["alias", "cut"]), ("right", ["live", "previous"]),
+                          (".", ["final", "left", "new-dir", "retained", "right", "survivor"]),
+                          ("retained", None), ("retained", None)], events
+    args["action"] = "verify"
+    base = Path(tmp)
+    args["scenario_root"] = folder.name
+    check_mount = lambda: None
+    with patch.object(os, "fsync", side_effect=AssertionError("verify must be read-only")):
+        assert before == workload("dur_dir_fsync_boundary", args, {})
+    def rejected():
+        try:
+            directory_boundary(args, folder)
+        except RuntimeError:
+            return
+        raise AssertionError("accepted invalid recovery")
+    old, new = folder / "obsolete-dir", folder / "new-dir"
+    old.mkdir()
+    rejected()
+    old.rmdir()
+    moved = folder.parent / "moved"
+    new.rename(moved)
+    rejected()
+    new.mkdir()
+    new.chmod(0o750)
+    assert directory_boundary(args, folder) != before
+    new.rmdir()
+    moved.rename(new)
+    new.chmod(0o700)
+    rejected()
+    new.chmod(0o750)
+    (new / "item").touch()
+    rejected()
+    (new / "item").unlink()
+    # Force a detectable timestamp change even on a coarse local filesystem.
+    os.utime(folder / "retained", ns=(1000000000, 1000000000))
+    assert before != directory_boundary(args, folder)
+    extra = folder / "unexpected"
+    extra.touch()
+    rejected()
+    extra.unlink()
+    keep = folder / "retained"
+    saved = keep.read_bytes()
+    keep.unlink()
+    rejected()
+    keep.write_bytes(saved[::-1])
+    rejected()
+    keep.write_bytes(saved)
+    recovery_xattrs(keep, True)
+    original = Path.lstat
+    def io_error(path):
+        if path.name == "removed":
+            raise OSError(errno.EIO, "injected error")
+        return original(path)
+    with patch.object(Path, "lstat", io_error):
+        try:
+            directory_boundary(args, folder)
+        except OSError as ex:
+            assert ex.errno == errno.EIO
+        else:
+            raise AssertionError("EIO mistaken for ENOENT")
+    directory_boundary(args, folder)
+    alias, live = folder / "left/alias", folder / "right/live"
+    alias.unlink()
+    alias.write_bytes(live.read_bytes())
+    rejected()
+    alias.unlink()
+    os.link(live, alias)
+    cut = folder / "left/cut"
+    prefix = cut.read_bytes()
+    cut.write_bytes(prefix + b"obsolete")
+    rejected()
+    cut.write_bytes(prefix)
+    move = folder / "left/move"
+    os.link(live, move)
+    rejected()
+    move.unlink()
+    baseline = directory_boundary(args, folder)["directory_digest"]
+    try:
+        workload("dur_dir_fsync_boundary", dict(args, action="reextend", baseline="bad"), {})
+    except RuntimeError:
+        assert cut.read_bytes() == prefix
+    else:
+        raise AssertionError("extended before validating the original manifest")
+    result = workload("dur_dir_fsync_boundary", dict(args, action="reextend", baseline=baseline), {})
+    assert result["zero_tail"] and cut.read_bytes() == prefix + bytes(len(prefix))
+`)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+func TestDirectoryEvidenceRequiresOriginalIdentity(t *testing.T) {
+	f := flow{opened: map[string]bool{}, checks: map[string]string{}}
+	res := attributes{"directory_digest": strings.Repeat("a", 64)}
+	extensions := 0
+	f.remote = func(_ context.Context, role, op string, a, _ attributes) (attributes, error) {
+		if op != "dur_dir_fsync_boundary" || (role == "fs1") != (a.str("action") == "prepare") {
+			t.Fatalf("wrong directory step %s %s %v", role, op, a)
+		}
+		if a.str("action") == "reextend" {
+			extensions++
+			if a.str("baseline") != strings.Repeat("a", 64) {
+				t.Fatal("missing baseline")
+			}
+			return attributes{"zero_tail": true}, nil
+		}
+		return res, nil
+	}
+	step := func(action, role string) error {
+		return f.step(t.Context(), instruction{Operation: "dur_dir_fsync_boundary", Parameter: attributes{"action": action, "scenario_root": "dir", "client": role}})
+	}
+	if step("verify", "fs2") == nil {
+		t.Fatal("accepted missing baseline")
+	}
+	if err := step("prepare", "fs1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := step("verify", "fs2"); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []attributes{{}, {"directory_digest": strings.Repeat("b", 64)}} {
+		res = bad
+		if step("verify", "fs2") == nil {
+			t.Fatal("accepted missing or changed inode evidence")
+		}
+	}
+	if extensions != 1 {
+		t.Fatalf("extension count %d", extensions)
 	}
 }

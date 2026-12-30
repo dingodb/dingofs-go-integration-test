@@ -173,6 +173,7 @@ func TestCrossClientTerminalWindows(t *testing.T) {
 		{"meta.parallel_create_unlink", "published", 9},
 		{"meta.parallel_rename", "published", 9},
 		{"meta.rename_unlink_race", "final", 9},
+		{"meta.rmdir_create_race", "final", 9},
 		{"meta.remote_metadata_matrix", "overwritten", 4},
 		{"meta.remote_metadata_matrix", "truncated", 4},
 		{"meta.remote_metadata_matrix", "renamed", 7},

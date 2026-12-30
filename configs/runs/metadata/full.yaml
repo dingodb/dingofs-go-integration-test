@@ -1,0 +1,174 @@
+# 由 tools/review_test_matrix.py --write 生成。只选常规场景，故障和规模专项单独验收。
+version: 2
+default_environment: ../../environments/40-dingofs.yaml
+selections:
+  - config: ../../suites/filesystem/file.yaml
+    suite: integration
+    cases:
+      - data.rename_open_fd_persistence
+      - data.truncate_open_fd_visibility
+      - data.hardlink_open_fd_lifecycle
+      - xattr.rename_preservation
+      - xattr.cross_directory_move_preservation
+      - xattr.truncate_preservation
+      - xattr.hardlink_inode_sharing
+      - metadata.cross_client_manifest_10k
+      - data.hardlink_inode_coherence
+      - data.symlink_semantics
+      - xattr.cross_client_visibility
+      - metadata.ctime_cross_client
+      - metadata.mtime_cross_client
+      - metadata.directory_attr_roundtrip
+      - metadata.rename_overwrite_identity
+      - metadata.unlink_recreate_identity
+      - metadata.readdir_stat_manifest_consistency
+      - metadata.three_client_convergence
+      - metadata.permission_change_visibility
+      - xattr.lifecycle_matrix
+      - xattr.namespace_mutation_matrix
+      - xattr.unlink_recreate_isolation
+      - xattr.large_value_boundary
+  - config: ../../suites/application/tools.yaml
+    suite: tools
+    cases:
+      - metadata.tar_backup_restore
+  - config: ../../suites/filesystem/permission.yaml
+    suite: metadata-p0
+    cases:
+      - fs.cross_parent_lifecycle
+      - fs.directory_failure_integrity
+      - meta.unlink_open_race
+      - metadata.access_revocation
+      - metadata.group_mask
+      - metadata.setgid_directory
+      - metadata.creation_mask
+      - metadata.alias_permission
+      - metadata.replace_permission
+  - config: ../../suites/filesystem/namespace.yaml
+    suite: namespace-races
+    cases:
+      - meta.exclusive_create_race
+      - meta.rename_unlink_race
+      - meta.rmdir_create_race
+      - meta.unlink_unlink_race
+      - meta.rename_rename_race
+      - meta.rmdir_rmdir_race
+      - meta.rename_create_race
+      - meta.unlink_recreate_race
+      - meta.link_unlink_race
+      - meta.chmod_access_race
+      - meta.xattr_update_race
+  - config: ../../suites/filesystem/namespace.yaml
+    suite: namespace-integrity
+    cases:
+      - fs.rename_nonempty_integrity
+      - fs.hardlink_failure_integrity
+      - fs.metadata_single
+      - fs.metadata_errno
+      - meta.cross_parent_subtree
+      - meta.directory_reuse_visibility
+      - metadata.denied_mutations
+  - config: ../../suites/filesystem/attribute.yaml
+    suite: metadata-boundaries
+    cases:
+      - fs.name_byte_boundary
+      - fs.symlink_failure_lifecycle
+      - meta.replace_open_snapshot
+      - metadata.directory_access_cycle
+  - config: ../../suites/filesystem/namespace.yaml
+    suite: namespace-parallel
+    cases:
+      - meta.warm_exclusive_create
+      - meta.mkdir_race
+      - meta.file_directory_race
+      - meta.parallel_create_unlink
+      - meta.parallel_rename
+      - meta.cross_parent_replace_read
+      - meta.cross_parent_reuse
+  - config: ../../suites/consistency/namespace.yaml
+    suite: integration
+    cases:
+      - meta.rename_visibility
+      - meta.negative_dentry_create_publish
+      - data.truncate_visibility
+      - data.truncate_extend_zero_fill
+      - meta.single_dir_create_visibility
+      - meta.deep_path_functionality
+      - meta.rename_overwrite_atomicity
+      - meta.negative_dentry_rename_publish
+      - meta.rename_recreate_old_visibility
+      - meta.batch_namespace_visibility
+      - meta.directory_tree_rename_visibility
+      - meta.readdir_mutation
+      - meta.readdir_pagination_large_dir
+      - data.unlink_open_fd
+  - config: ../../suites/data/concurrent-io.yaml
+    suite: data-transitions
+    cases:
+      - data.shrink_read_race
+      - data.regrow_cycles
+      - data.deep_tree_move
+      - data.replace_alias_race
+      - data.alias_patch_refresh
+      - data.replace_linked_pair
+      - data.linked_name_reuse
+      - data.negative_alias_publish
+      - data.held_alias_rename
+      - data.chunk_cut_regrow
+  - config: ../../suites/consistency/cache-expiry.yaml
+    suite: cache-expiry
+    cases:
+      - metadata.ctime_cross_client
+      - meta.rename_visibility
+  - config: ../../suites/consistency/visibility.yaml
+    suite: cache-consistency
+    cases:
+      - meta.rename_overwrite_atomicity
+      - meta.readdir_mutation
+      - meta.remote_cache_rename_overwrite_atomicity
+      - meta.directory_tree_rename_visibility
+  - config: ../../suites/consistency/metadata.yaml
+    suite: metadata-cache
+    cases:
+      - meta.remote_metadata_matrix
+  - config: ../../suites/consistency/metadata.yaml
+    suite: metadata-single
+    cases:
+      - meta.remote_metadata_matrix
+      - meta.negative_dentry_create_publish
+      - meta.negative_dentry_rename_publish
+  - config: ../../suites/consistency/metadata-isolation.yaml
+    suite: remote-metadata
+    cases:
+      - meta.remote_metadata_matrix
+  - config: ../../suites/cache/fill-policy.yaml
+    suite: isolated-clients
+    cases:
+      - meta.remote_cache_rename_overwrite_atomicity
+  - config: ../../suites/filesystem/publication.yaml
+    suite: integration
+    cases:
+      - fs.failed_operations_preserve_state
+      - metadata.rsync_directory_mtime
+      - meta.directory_publish_participant
+      - meta.warm_tree_replacement
+      - data.rename_held_write
+      - meta.directory_publish_cold
+  - config: ../../suites/consistency/publication.yaml
+    suite: joint-publication
+    cases:
+      - meta.publish_add
+      - meta.publish_delete
+      - meta.publish_edit
+      - meta.publish_first
+      - meta.publish_peer_changes
+      - meta.publish_positive
+      - meta.publish_negative
+      - meta.swap_plain
+      - meta.swap_local
+      - meta.swap_layered
+      - meta.rename_overwrite_strict
+  - config: ../../suites/data/random-mutation.yaml
+    suite: random-mutation
+    cases:
+      - data.seeded_truncate_mix

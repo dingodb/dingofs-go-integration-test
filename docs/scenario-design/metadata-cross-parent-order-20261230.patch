@@ -1,0 +1,48 @@
+--- a/internal/cases/namespace_mutations.go
++++ b/internal/cases/namespace_mutations.go
+@@ -408,4 +408,11 @@
+ 		return nil
+ 	}
++	// Diagnostic only. Start warmup early in a wall-clock second.
++	target := time.Now().Truncate(time.Second).Add(1200 * time.Millisecond)
++	select {
++	case <-ctx.Done():
++		return ctx.Err()
++	case <-time.After(time.Until(target)):
++	}
+ 	if e = mutationCheck(c, "warm", errors.Join(verifyNamespaceNames(ctx, hot, "left", "tree"), verifyNamespaceNames(ctx, hot, "right"), s.verify(ctx, hot, src, false), negative(hot, dst), missingName(ctx, hot, dst+"/item"))); e != nil {
+ 		return e
+@@ -422,8 +429,29 @@
+ 		return e
+ 	}
+-	verify := func(r publicationClient) error {
+-		return errors.Join(verifyNamespaceNames(ctx, r, "left"), verifyNamespaceNames(ctx, r, "right", "tree"), negative(r, src), missingName(ctx, r, src+"/item"), s.verify(ctx, r, dst, false))
+-	}
+-	return errors.Join(mutationCheck(c, "hot", verify(hot)), mutationCheck(c, "cold", verify(cold)))
++	// Preserve each result in the journal, including the first miss and later reads.
++	old := func(r publicationClient) error {
++		return errors.Join(negative(r, src), missingName(ctx, r, src+"/item"))
++	}
++	checkpoint := func(label string, err error) error {
++		if err == nil {
++			return nil
++		}
++		return fmt.Errorf("%s: %w", label, err)
++	}
++	first := checkpoint("before both lists", old(hot))
++	left := verifyNamespaceNames(ctx, hot, "left")
++	leftOnly := checkpoint("after left", old(hot))
++	right := verifyNamespaceNames(ctx, hot, "right", "tree")
++	after := checkpoint("after right", old(hot))
++	newView := s.verify(ctx, hot, dst, false)
++	coldView := errors.Join(verifyNamespaceNames(ctx, cold, "left"), verifyNamespaceNames(ctx, cold, "right", "tree"), old(cold), s.verify(ctx, cold, dst, false))
++	select {
++	case <-ctx.Done():
++		return ctx.Err()
++	case <-time.After(1400 * time.Millisecond):
++	}
++	last := checkpoint("1.4s later", old(hot))
++	relists := errors.Join(verifyNamespaceNames(ctx, hot, "left"), verifyNamespaceNames(ctx, hot, "right", "tree"))
++	return errors.Join(mutationCheck(c, "hot", errors.Join(first, left, leftOnly, right, after, newView, last, relists)), mutationCheck(c, "cold", coldView))
+ }
+ 

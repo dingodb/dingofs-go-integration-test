@@ -89,7 +89,7 @@ func TestOfflineLifecycleSummary(t *testing.T) {
 		expected []string
 	}{
 		{[]string{"--run-file", "../../configs/runs/regular.yaml", "--environment", env},
-			[]string{"27 个批次，选中 95 项，不适用 89 项", "初始挂载 42 次", "dual.no-cache.stage-on · 23 项（允许并发 20，批次内独占 3", "meta.readdir_pagination_large_dir · 大目录元数据负载", "资源互斥 · cache-group:"}},
+			[]string{"27 个批次，选中 104 项，不适用 89 项", "初始挂载 42 次", "dual.no-cache.stage-on · 23 项（允许并发 20，批次内独占 3", "meta.readdir_pagination_large_dir · 大目录元数据负载", "资源互斥 · cache-group:"}},
 		{[]string{"--config", "../../configs/suites/consistency/namespace.yaml", "--suite", "integration", "--environment", env},
 			[]string{"4 个批次，选中 26 项", "初始挂载 8 次", "批内复用客户端 · 2 个客户端", "client2=vfs-dentry-off"}},
 		{[]string{"--config", "../../configs/suites/cache/fill-policy.yaml", "--suite", "integration", "--environment", env},

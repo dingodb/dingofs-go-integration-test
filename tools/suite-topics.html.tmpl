@@ -5,7 +5,12 @@
 *{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#173249;font:15px/1.65 system-ui,sans-serif}
 main{max-width:1140px;margin:auto;padding:26px 4%}header,summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header{border-bottom:1px solid #c8d7e1;padding-bottom:14px;flex-wrap:wrap}a{color:#006865;text-underline-offset:3px}
-h1{font-size:clamp(22px,4vw,30px);margin:20px 0 10px}nav{display:flex;flex-wrap:wrap;gap:7px}
+h1{font-size:clamp(22px,4vw,30px);margin:20px 0 10px}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+nav button{display:flex;flex-direction:column;gap:5px;text-align:left;padding:13px;line-height:1.5}
+nav code{color:#006865;font-weight:600}nav button[aria-pressed=true] :is(code,small){color:#bbf3eb}
+nav span{font-size:14px;margin-bottom:6px}nav small{margin-top:auto;font-size:12px}
+@media(max-width:930px){nav{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:540px){nav{grid-template-columns:1fr}nav button{gap:2px;padding:9px 12px}nav span{margin:0}}
 button,input,details{border:1px solid #ccdae2;border-radius:9px;background:white;color:inherit;font:inherit}
 button,summary{cursor:pointer}button{padding:9px 14px}button[aria-pressed=true]{background:#123953;color:white;box-shadow:inset 0 -4px #2bbaa6}
 small{font-size:13px;color:#526b7d}button:hover{border-color:#00776f}input{width:100%;padding:11px 14px}
@@ -20,8 +25,8 @@ td a{display:block}th{background:#eff4f6}.rows{overflow:auto}footer{padding:18px
 <main>
 <header><strong>DingoFS　/　Suite 导航</strong><span><a href="module-index.html">按 Case 查模块</a>　·　<a href="suite-index.md">权限和计划</a>　·　<a href="../../configs/suites/README.md">添加用例</a></span></header>
 <h1>这次要验证什么？</h1>
-<nav></nav>
-<p>验证文件内容和可见性，选<b>数据读写</b>或<b>一致性</b>。验证命中、填充、失效或淘汰，选<b>缓存机制专项</b>。</p>
+<nav aria-label="按核心验证目标选择 Suite"></nav>
+<p>按主要通过条件选择目录。卡片统计去重后的用例和 Case × Profile 配对。<a href="../../configs/suites/README.md">查看归类示例</a></p>
 <input type="search" aria-label="筛选当前入口" placeholder="在当前入口搜索验证目标、文件、用例或 Profile">
 <p id="count" aria-live="polite"></p><section></section>
 <footer>上表按源 Suite 展开。<a href="cache-coverage.md">跨缓存模式的功能矩阵</a>还给 CTO 增加了分层配置。常规 Run 列仅表示引用，实际结果请查执行报告。</footer>
@@ -79,8 +84,15 @@ function render(){
   }
   document.querySelector('#count').textContent=(current?current.name:'全部入口（含环境与回归子集）')+' · '+count+' 个 Suite · '+tasks+' 个展开项 · 离线计划'
 }
-for(const t of [...topics,{name:'全部入口',id:''}]){
-  const b=el(document.querySelector('nav'),'button',t.name)
+for(const t of [...topics,{name:'全部入口',id:'',goal:'浏览七类 Suite 以及环境专用入口和回归子集。',suites:all}]){
+  const b=el(document.querySelector('nav'),'button')
+  el(b,'b',t.name)
+  el(b,'code',t.id?t.id+'/':'configs/suites/')
+  el(b,'span',t.goal)
+  const rows=t.suites.flatMap(s=>s.rows)
+  const cases=new Set(rows.map(([c])=>c))
+  const pairs=new Set(rows.map(([c,,,p])=>JSON.stringify([c,p])))
+  el(b,'small',t.suites.length+' 个 Suite · '+cases.size+' 用例 · '+pairs.size+' 配对')
   b.dataset.key=t.id
   b.onclick=()=>{location.hash=t.id;input.value='';render()}
 }

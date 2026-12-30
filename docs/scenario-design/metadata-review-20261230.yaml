@@ -1,0 +1,23 @@
+# 独立试跑提案。40-dingofs 仅作为可覆盖的环境示例，未加入 regular 或 CI。
+# 用 validate 离线校验。实际试跑前确认目标为受控测试环境，具备三个客户端。
+version: 2
+default_environment: ../../configs/environments/40-dingofs.yaml
+selections:
+  - config: ../../configs/suites/filesystem/permission.yaml
+    suite: metadata-p0
+    cases:
+      - fs.cross_parent_lifecycle
+      - fs.directory_failure_integrity
+  - config: ../../configs/suites/filesystem/publication.yaml
+    suite: integration
+    cases:
+      - fs.failed_operations_preserve_state
+  - config: ../../configs/suites/filesystem/file.yaml
+    suite: integration
+    cases:
+      - xattr.lifecycle_matrix
+      - data.symlink_semantics
+      - metadata.readdir_stat_manifest_consistency
+      - metadata.rename_overwrite_identity
+      - metadata.unlink_recreate_identity
+      - metadata.permission_change_visibility

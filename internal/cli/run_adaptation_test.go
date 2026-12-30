@@ -18,7 +18,7 @@ func TestIntegrationRunProjection(t *testing.T) {
 		code, target, selected int
 	}{
 		{"--run smoke", 0, 16, 10},
-		{"--integration --run regular", 0, 95, 59},
+		{"--integration --run regular", 0, 104, 64},
 		{"--integration --run smoke --strict-coverage", 2, 16, 10},
 		{"--run cache/capacity", 2, 2, 0},
 		{"--run fault/worker-process-fault", 2, 7, 0},

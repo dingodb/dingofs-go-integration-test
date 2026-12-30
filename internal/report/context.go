@@ -28,6 +28,7 @@ type Context struct {
 }
 
 type KnownIssue struct {
+	StepDetailPattern string `yaml:"step_detail_pattern" json:"step_detail_pattern,omitempty"`
 	ObservationPhase  string `yaml:"observation_phase" json:"observation_phase,omitempty"`
 	ObservationExists *bool  `yaml:"observation_exists" json:"observation_exists,omitempty"`
 	MismatchPattern   string `yaml:"mismatch_pattern" json:"mismatch_pattern,omitempty"`
@@ -79,6 +80,9 @@ func LoadContext(path string) (*Context, error) {
 		if _, err := regexp.Compile(rule.MismatchPattern); err != nil {
 			return nil, fmt.Errorf("known_issues[%d] invalid mismatch_pattern: %w", n, err)
 		}
+		if _, err := regexp.Compile(rule.StepDetailPattern); err != nil {
+			return nil, fmt.Errorf("known_issues[%d] invalid step_detail_pattern: %w", n, err)
+		}
 		seen[key] = true
 	}
 	v.Source = NewSource(path, data)
@@ -112,6 +116,13 @@ func (r Report) Matches(c CaseResult) []IssueMatch {
 		for _, s := range c.StepExecutions {
 			if s.ID != rule.Step || s.Status != string(c.Status) {
 				continue
+			}
+			// The check detail may only be a boolean. Use the failing step's
+			// diagnostic to distinguish regressions under the same check.
+			if c.Status == Fail && rule.StepDetailPattern != "" {
+				if ok, err := regexp.MatchString(rule.StepDetailPattern, s.Detail); err != nil || !ok {
+					continue
+				}
 			}
 			matched := rule.Check == ""
 			for _, check := range s.Results {

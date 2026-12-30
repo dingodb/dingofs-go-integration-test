@@ -6,6 +6,18 @@ from module_catalog import check, csv_text
 # Negative probe designs by existing design-register ID. These are experiments
 # to run, not claims of successful fault injection. Refuse new, unreviewed IDs.
 PROBES = {
+    "F28": "移动相对链接后仍然指向旧目录目标，或缩至零后旧数据回流",
+    "F29": "返回预期错误却截断旁路文件或泄露部分目录清单",
+    "M38": "预热端同名目录重建后仍返回旧的空集合",
+    "M30": "两次删除都成功",
+    "M31": "同一源同时出现在两个目标",
+    "M32": "空目录被两次成功删除",
+    "M33": "改名和排他创建后留下错误版本",
+    "M34": "删除与重建终态无法匹配任何合法顺序",
+    "M35": "源名删除后残留错误链接数",
+    "M36": "撤销权限后仍能新开并读取",
+    "M37": "扩展属性出现混合字节",
+
     "F01": "把第一版读数与另一并发用例的同名等长文件交换",
     "F02": "操作返回预期错误，但改变原目录或文件内容",
     "F03": "目录改名后保留旧祖先下的一项",
@@ -28,9 +40,10 @@ PROBES = {
     "F20": "收紧权限后非属主仍能新开读取",
     "F22": "跨父移动后目录项复制而非移动",
     "F23": "失败操作错误码正确但父目录丢失子项",
-    "F24": "非属主写入被拒，文件仍被截断",
+    "F24": "非属主修改权限或写入被拒，权限仍改变或文件被截断",
     "F25": "覆盖非空目录失败但目标内容变化",
     "F26": "撤销后仍可列举或重新授权后持续被拒绝",
+    "F27": "向已有目标创建硬链接被拒后引用计数增长，或缺源返回错误 errno",
     "D01": "向读端返回旧代次或新旧拼接内容",
     "D02": "长度正确但前缀异常或扩展区出现旧尾部",
     "D03": "在空洞或补零区插入残留字节",
@@ -87,6 +100,7 @@ PROBES = {
     "M26": "属主正确但组、umask 或 setgid 继承错误",
     "M27": "打开成功后原句柄无法读到被删除对象的内容",
     "M28": "两个独占创建均成功或失败端错误码不符",
+    "M29": "空目录删除和创建子项同时成功，或创建成功后子项内容错误",
     "S01": "读取同名异组成员状态替代目标成员",
     "S02": "复用旧进程的健康记录作为新进程就绪证据",
     "S03": "错误缓存目录贡献容量或淘汰计数",
@@ -96,6 +110,10 @@ PROBES = {
 # L5 requires a named counterexample test. A successful fixture or a ledger
 # completeness test alone is not evidence of sensitivity to product errors.
 NEGATIVE = {
+    "fs.metadata_single": "TestSingleMetadataOracles",
+    "fs.metadata_errno": "TestSingleMetadataOracles",
+    "meta.directory_reuse_visibility": "TestSingleMetadataOracles",
+    "meta.readdir_mutation": "TestReaddirRequiresOverlappingCalls",
     "fs.smoke": "TestSiblingPayloadConcurrentCrossRead",
     "data.overwrite": "TestSiblingPayloadConcurrentCrossRead",
     "cache.local_expire_refill": "TestCacheExpiryRejectsFalsePass",
@@ -110,6 +128,16 @@ NEGATIVE = {
     "data.disjoint_pwrite": "TestDisjointPwriteRejectsAcknowledgedMissingBlock",
     "meta.exclusive_create_race": "TestNamespaceMutationOracles",
     "meta.rename_unlink_race": "TestNamespaceMutationOracles",
+    "meta.unlink_unlink_race": "TestAtomicRaceRejectsIllegalHistories",
+    "meta.rename_rename_race": "TestAtomicRaceRejectsIllegalHistories",
+    "meta.rmdir_rmdir_race": "TestAtomicRaceRejectsIllegalHistories",
+    "meta.rename_create_race": "TestAtomicRaceRejectsIllegalHistories",
+    "meta.unlink_recreate_race": "TestAtomicRaceRejectsIllegalHistories",
+    "meta.link_unlink_race": "TestAtomicRaceRejectsIllegalHistories",
+    "meta.chmod_access_race": "TestAtomicRaceRejectsIllegalHistories",
+    "meta.xattr_update_race": "TestAtomicRaceRejectsIllegalHistories",
+    "meta.rmdir_create_race": "TestNamespaceMutationOracles",
+    "fs.hardlink_failure_integrity": "TestNamespaceMutationOracles",
     "fs.rename_nonempty_integrity": "TestNamespaceMutationOracles",
     "meta.cross_parent_subtree": "TestNamespaceMutationOracles",
     "metadata.denied_mutations": "TestNamespaceMutationOracles",
@@ -231,7 +259,7 @@ def independence(row, case, counter):
         return "按故障前确认点核对新会话结果", "环境重启延迟或退出证据缺失"
     if row["拓扑"] == "none":
         return "对照目标进程、成员和磁盘身份，复核观测来源", "状态采集延迟或成员背景活动"
-    if row["设计编号"] in ("D19", "D20", "M09", "M10", "M15", "M25", "M28"):
+    if row["设计编号"] in ("D19", "D20", "M09", "M10", "M15", "M25", "M28", "M29"):
         return "核对请求时间窗、合法结果集合与最终状态", "调度串行化或遗漏合法交错顺序"
     if row["拓扑"] in ("writer-reader", "writer-readers"):
         return "跨端对照，需核实是否共享缓存及预期来源", "缓存策略或收敛期限不匹配"

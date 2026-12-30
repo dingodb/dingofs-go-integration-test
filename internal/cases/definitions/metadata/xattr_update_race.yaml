@@ -1,0 +1,31 @@
+version: 2
+id: meta.xattr_update_race
+name: 同一扩展属性双端替换
+description: MC-12。预建 user.race，两端以 XATTR_REPLACE 同时写入不同的 256 字节值。两端均成功，三端最终值相同且等于任一完整写入，文件身份与内容不变。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: prepare
+  operation: 准备并核对竞争对象
+  description: 准备八组独立对象。两端核对身份及初始状态，第三端不预热。
+  checks:
+  - id: ready
+    expect: 两端源对象身份、类型和初始数据一致，目标名不存在。
+- id: race
+  operation: 并发操作并逐轮判定
+  description: 预建 user.race，两端以 XATTR_REPLACE 同时写入不同的 256 字节值。每轮同步放行两个请求。
+  checks:
+  - id: legal
+    expect: 两端均成功，三端最终值相同且等于任一完整写入，文件身份与内容不变。
+  - id: overlap
+    expect: 至少一轮控制端请求区间重叠。
+- id: final
+  operation: 核验独立端和预热端
+  description: 第三端立即核对目录和对象，两参与端在相关缓存到期后复查。
+  checks:
+  - id: cold
+    expect: 第三端首查符合预期，两端均成功，三端最终值相同且等于任一完整写入，文件身份与内容不变。
+  - id: owner
+    expect: 第一端目录集合、对象身份和数据符合合法终态。
+  - id: peer
+    expect: 第二端目录集合、对象身份和数据符合合法终态。

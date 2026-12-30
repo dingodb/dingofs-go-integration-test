@@ -1,0 +1,13 @@
+# 两个单端场景、一个三端场景及四种双端遍历配置。真实运行前核对缓存组。
+version: 2
+default_environment: ../../../configs/environments/40-dingofs.yaml
+selections:
+  - config: ../../../configs/suites/filesystem/namespace.yaml
+    suite: namespace-integrity
+    cases: [fs.metadata_single, fs.metadata_errno, meta.directory_reuse_visibility]
+  - config: ../../../configs/suites/consistency/namespace.yaml
+    suite: integration
+    cases: [meta.readdir_mutation]
+  - config: ../../../configs/suites/consistency/visibility.yaml
+    suite: cache-consistency
+    cases: [meta.readdir_mutation]

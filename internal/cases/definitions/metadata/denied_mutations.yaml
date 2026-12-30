@@ -1,8 +1,8 @@
 version: 2
 id: metadata.denied_mutations
 features: [permission]
-name: 非属主写入、改名与删除拒绝
-description: 创建0644文件，确认读端可读、非属主且不属于文件所属组。非属主打开写入并核对文件。非属主在不可写目录尝试改名。非属主尝试删除，窗口结束后双端复核。
+name: 非属主改权限、写入、改名与删除拒绝
+description: 创建0644文件，确认读端可读、非属主且不属于文件所属组。非属主尝试修改权限，随后打开写入并核对文件。非属主在不可写目录尝试改名。非属主尝试删除，窗口结束后双端复核。
 category: metadata-consistency
 run_level: regression
 steps:
@@ -12,6 +12,14 @@ steps:
   checks:
   - id: identity
     expect: 读端属于其他用户，基线内容正确。
+- id: chmod
+  operation: 尝试非属主修改权限
+  description: 非属主通过已核对身份的只读描述符尝试设置0666，复查两端文件状态。
+  checks:
+  - id: chmod/errno
+    expect: fchmod 返回 EPERM。
+  - id: chmod/state
+    expect: 双端权限仍为0644，身份、内容、目录和其他属性未变。
 - id: write
   operation: 尝试未授权写入
   description: 非属主打开写入并核对文件。

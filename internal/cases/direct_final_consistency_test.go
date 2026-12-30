@@ -3,6 +3,7 @@ package cases
 import (
 	"context"
 	"dingofs-test/internal/check"
+	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
 	"testing"
 	"time"
@@ -79,5 +80,26 @@ func TestDirectFinalBoundaries(t *testing.T) {
 				t.Fatal("returned before final boundaries")
 			}
 		})
+	}
+}
+
+type constantCTimeReader struct{ *heldLocal }
+
+func (r constantCTimeReader) Stat(ctx context.Context, path string) (executor.FileMetadata, executor.OpResult, error) {
+	m, result, err := r.heldLocal.Stat(ctx, path)
+	m.CTimeUnixNano = 1
+	return m, result, err
+}
+
+func TestCTimeRejectsFrozenTimestamp(t *testing.T) {
+	h := &heldLocal{localClient: localClient{t.TempDir()}}
+	tc, _ := Lookup("metadata.ctime_cross_client")
+	l, err := check.New(tc.Spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &CaseContext{Client: h, Reader: h, WriterMetadata: h, ReaderMetadata: constantCTimeReader{h}, WriterMode: h, Checks: l}
+	if err := CTimeCrossClient(t.Context(), c); err == nil || l.Finish().Status != report.Fail {
+		t.Fatalf("frozen ctime was accepted: %v", err)
 	}
 }

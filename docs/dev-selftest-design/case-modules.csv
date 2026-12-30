@@ -21,6 +21,9 @@
 文件系统接口与元数据,文件与目录操作,namespace,fs.cross_parent_lifecycle,文件跨父目录改名与删除生命周期,F22,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,fs.directory_failure_integrity,目录操作失败后父子对象完整性,F23,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,fs.failed_operations_preserve_state,失败操作的错误码及状态保持,F02,新增,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,fs.hardlink_failure_integrity,硬链接失败后的对象和引用计数,F27,新增,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,fs.metadata_errno,单挂载查询、遍历、删除与截断失败完整性,F29,新增,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,fs.metadata_single,单挂载目录、链接、权限、时间与截断,F28,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,fs.name_byte_boundary,文件名长度和多字节边界,F04,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,fs.rename_nonempty_integrity,改名覆盖非空目录失败后两侧完整性,F25,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,fs.symlink_failure_lifecycle,断链和循环链接的完整性,F08,新增,1,0,0
@@ -28,30 +31,40 @@
 文件系统接口与元数据,文件与目录操作,namespace,meta.cross_parent_replace_read,跨目录改名覆盖与重开,M03,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.cross_parent_subtree,跨父目录移动子树的冷热视图,M24,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.deep_path_functionality,深目录路径、改名与重建可见性,F03,d3e4251,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.directory_reuse_visibility,负目录项创建与空目录删除重建可见性,M38,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.directory_tree_rename_visibility,跨客户端目录树改名与子路径可见性,M05,d3e4251,2,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.file_directory_race,文件和目录争用同一名称,M15,新增,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.link_unlink_race,创建硬链接与删除源名竞争,M35,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.mkdir_race,同名目录创建竞争,M15,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.parallel_create_unlink,热点目录并发新增与删除,M11,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.parallel_rename,同目录双端并发改名,M11,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.readdir_mutation,目录改名、删除和创建后的跨端分页遍历与最终收敛,M12,d3e4251,4,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.readdir_pagination_large_dir,大目录 readdir 分页正确性,M12,d3e4251,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.remote_cache_rename_overwrite_atomicity,远程缓存下并发 rename 覆盖原子性,M09,d3e4251,2,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.rename_create_race,改名覆盖与目标独占创建竞争,M33,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.rename_overwrite_atomicity,并发 rename 覆盖原子性,M09,d3e4251,3,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.rename_overwrite_strict,并发 rename 覆盖期间的逐次读取完整性,M10,新增,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.rename_rename_race,同一源文件改名到两个目标,M31,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.rename_unlink_race,跨端改名与删除竞争,M25,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.replace_open_snapshot,覆盖改名期间读取完整版本,M10,新增,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.rmdir_create_race,删除空目录与独占创建子项竞争,M29,新增,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.rmdir_rmdir_race,同一空目录双端删除,M32,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.single_dir_create_visibility,单目录创建过程跨客户端可见性,M11,d3e4251,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.unlink_recreate_race,删除与同名独占重建竞争,M34,新增,1,0,0
+文件系统接口与元数据,文件与目录操作,namespace,meta.unlink_unlink_race,同一文件双端删除,M30,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,meta.warm_exclusive_create,负目录项预热后排他创建,M15,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,metadata.readdir_stat_manifest_consistency,readdir stat manifest 一致性,M13,d3e4251,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,metadata.rename_overwrite_identity,rename 覆盖 inode 身份,M03,d3e4251,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,metadata.replace_permission,私有文件改名覆盖公开文件后的权限,M03,新增,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,metadata.three_client_convergence,三客户端目录身份收敛,M13,d3e4251,1,0,0
 文件系统接口与元数据,文件与目录操作,namespace,metadata.unlink_recreate_identity,unlink 重建 inode 身份,M17,d3e4251,1,0,0
+文件系统接口与元数据,属性、权限与扩展属性,attr,meta.chmod_access_race,撤销读权限与打开读取竞争,M36,新增,1,0,0
+文件系统接口与元数据,属性、权限与扩展属性,attr,meta.xattr_update_race,同一扩展属性双端替换,M37,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.access_revocation,不同用户实际读取权限撤销与恢复,F20,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.alias_permission,硬链接跨名称撤销和恢复访问,M20,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.creation_mask,指定 umask 下的文件和目录属主与权限,M26,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.ctime_cross_client,跨客户端权限变更后的 ctime,M18,d3e4251,2,0,0
-文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.denied_mutations,非属主写入、改名与删除拒绝,F24,新增,1,0,0
+文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.denied_mutations,非属主改权限、写入、改名与删除拒绝,F24,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.directory_access_cycle,非属主目录访问撤销与恢复,F26,新增,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.directory_attr_roundtrip,跨客户端目录权限与 inode,M19,d3e4251,1,0,0
 文件系统接口与元数据,属性、权限与扩展属性,attr,metadata.group_mask,协作组与受限组掩码下的跨端权限,M26,新增,1,0,0

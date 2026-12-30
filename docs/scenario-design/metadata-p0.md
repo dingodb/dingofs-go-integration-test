@@ -1,8 +1,10 @@
 # 元数据 P0 验证
 
-[模块索引](../generated/module-index.html) · [Suite 定义](../../configs/suites/filesystem/file.yaml) · [全部场景](coverage.csv)
+[模块索引](../generated/module-index.html) · [权限和基础操作](../../configs/suites/filesystem/permission.yaml) · [日常基础回归与缺陷复测](../../configs/suites/filesystem/file.yaml) · [全部场景](coverage.csv)
 
-三批共十三项用例，第三批包含 M10 和三个 P1 边界场景，均已进入 full 和 release，原有冒烟和 regular 范围保持不变。业务模块仍为 namespace、meta-cache、attr。原先预留的四个标识可作为用例查询标签。
+[P0 判据与试跑入口](metadata/metadata-p0-plan.md)涵盖两轮补强，包括单端操作、失败完整性、冷热端目录重建、并发遍历及故障恢复。[七项离线预演](metadata/metadata-p0-followup.yaml)可单独选取本轮正式场景。
+
+以下记录首批建设时的十三项用例，第三批包含 M10 和三个 P1 边界场景，均已进入 full 和 release，后续日常选测见[元数据回归实测](metadata-rollout-20261230.md)。业务模块仍为 namespace、meta-cache、attr。原先预留的四个标识可作为用例查询标签。
 
 | 方向与标签 | 模块与用例 | 检查内容 |
 |---|---|---|
@@ -11,8 +13,8 @@
 | 真实权限 `meta-permissions` | attr · [metadata.access_revocation](../../internal/cases/definitions/metadata/access_revocation.yaml) | 记录执行身份和属主，依次设置 0644、0600、0644。每次等待一致性窗口后非属主重新打开。依次要求完整读取、EACCES 且零数据、完整读取。拒绝期间属主仍可读 |
 | 异常完整性 `meta-integrity` | namespace · [fs.directory_failure_integrity](../../internal/cases/definitions/fs/directory_failure_integrity.yaml) | 重复 mkdir 返回 EEXIST，非空 rmdir 返回 ENOTEMPTY。每次失败与最初快照对照，核对父子 inode、UID/GID、mode、链接数、大小、mtime、ctime、两级目录及内容 |
 | 并发一致性 `meta-concurrency` | meta-cache · [meta.exclusive_create_race](../../internal/cases/definitions/metadata/exclusive_create_race.yaml) | 两端以不同数据排他创建，只有一个成功，另一端 EEXIST 且零字节，三端查集合、inode、链接数和胜者内容 |
-| 并发一致性 `meta-concurrency` | namespace · [meta.rename_unlink_race](../../internal/cases/definitions/metadata/rename_unlink_race.yaml) | 同源改名与删除只允许一方成功，另一方 ENOENT。三端复查所有源名消失，仅改名胜出的目标存在且保持原身份和内容 |
-| 基础操作 `meta-basic` | namespace · [meta.cross_parent_subtree](../../internal/cases/definitions/metadata/cross_parent_subtree.yaml) | 第二端预读源树及目标负项，第三端不预读。跨父目录改名后分别核对两侧目录集合、源路径失效、目标子树和叶文件 |
+| 并发一致性 `meta-concurrency` | namespace · [meta.rename_unlink_race](../../internal/cases/definitions/metadata/rename_unlink_race.yaml) | 同源改名与删除只允许一方成功，另一方 ENOENT。三端复查所有源名消失，仅改名胜出的目标存在且保持原身份和内容。与 [MC-01 双端删除](metadata-atomic-20261230.md) 的双成功问题共同关联 [YFXM31-45444](https://ones.datacanvas.com/project/#/team/Aozd1Seg/issue/YFXM31-45444) |
+| 基础操作 `meta-basic` | namespace · [meta.cross_parent_subtree](../../internal/cases/definitions/metadata/cross_parent_subtree.yaml) | 第二端预读源树及目标负项，第三端不预读。跨父目录改名后分别核对两侧目录集合、源路径失效、目标子树和叶文件。暂关联 [YFXM31-45440](https://ones.datacanvas.com/project/#/team/Aozd1Seg/issue/YFXM31-45440)，同根因待确认 |
 | 真实权限 `meta-permissions` | attr · [metadata.denied_mutations](../../internal/cases/definitions/metadata/denied_mutations.yaml) | 非属主在 0755 目录下对 0644 文件尝试写、改名、删除，要求逐项 EACCES，双端身份、内容和目录不变 |
 | 异常完整性 `meta-integrity` | namespace · [fs.rename_nonempty_integrity](../../internal/cases/definitions/fs/rename_nonempty_integrity.yaml) | 真实 rename 覆盖非空目录应返回 ENOTEMPTY 或 EEXIST，源和目标必须保留各自的目录和同名文件 |
 | 基础操作与异常完整性 `meta-basic` | namespace · [fs.name_byte_boundary](../../internal/cases/definitions/fs/name_byte_boundary.yaml) | 取挂载端报告的名称上限，按字节构造上限减一、含中文和空格的上限名称及超长名称。超长返回 ENAMETOOLONG，已有条目不变 |
@@ -28,9 +30,8 @@
 runner=./bin/dingofs-test-runner
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases list --tag meta-permissions
-"$runner" suites find --case metadata.access_revocation
 env40=.local/40-metadata-p0.yaml
-suite=configs/suites/filesystem/file.yaml
+suite=configs/suites/filesystem/permission.yaml
 "$runner" plan --dry-run --environment "$env40" --config "$suite" --suite metadata-p0
 "$runner" run --environment "$env40" --config "$suite" --suite metadata-p0 --keep-report
 ```
@@ -40,7 +41,7 @@ suite=configs/suites/filesystem/file.yaml
 第三批使用非属主环境，可单独运行以下命令。
 
 ~~~bash
-"$runner" run --environment "$env40" --config "$suite" --suite metadata-boundaries --keep-report
+"$runner" run --environment "$env40" --config configs/suites/filesystem/attribute.yaml --suite metadata-boundaries --keep-report
 ~~~
 
 ### 第二批的两组执行
@@ -48,8 +49,8 @@ suite=configs/suites/filesystem/file.yaml
 40 集群同名账号的两份私有清单均使用动态卷。非属主组在 `40-metadata-p0.yaml` 指定 `enable_uid_gid_map: false`。双写组在 `40-metadata-writers.yaml` 指定 `enable_uid_gid_map: true`，第二端必须通过跨主机写入预检。双方共享同一目录，第三端只读。两个配置只影响本次新建卷。
 
 ```bash
-"$runner" run --environment .local/40-metadata-writers.yaml --config "$suite" --suite namespace-races --keep-report
-"$runner" run --environment "$env40" --config "$suite" --suite namespace-integrity --keep-report
+"$runner" run --environment .local/40-metadata-writers.yaml --config configs/suites/filesystem/namespace.yaml --suite namespace-races --keep-report
+"$runner" run --environment "$env40" --config configs/suites/filesystem/namespace.yaml --suite namespace-integrity --keep-report
 ```
 
 单独复核冷热端差异可在第二条命令追加 `--case meta.cross_parent_subtree`。检查 publish 步骤下的 hot、cold 结果，再对照 client2 和 client3 的 readdir_at、stat、read。仅凭目录集合正确无法确认旧路径失效。

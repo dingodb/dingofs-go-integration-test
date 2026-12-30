@@ -247,21 +247,206 @@ def interrupted(op, path, a):
     return dict(sha256=digest.hexdigest(), size=count*n)
 
 
-def directory_boundary(a, folder):
-    expected = payload(a["seed"], a["payload_size"])
-    path = folder / "final"
-    if a["action"] == "prepare":
-        publish(path, expected)
-        write(folder / "removed", b"obsolete")
-        (folder / "removed").unlink()
-        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+def recovery_objects(a, folder, expected, retained):
+    """Check the two parent directories, both hardlink groups and the cut file."""
+    import stat
+    left, right = folder / "left", folder / "right"
+    moved, live = left / "move", right / "live"
+    alias, previous, cut = left / "alias", right / "previous", left / "cut"
+    original = payload("cut-" + str(a["seed"]), len(expected))
+    short = original[:len(original)//2]
+    require(0 < len(short) < len(original), "invalid truncate fixture")
+
+    def sync(path):
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
         try:
             os.fsync(fd)
         finally:
             os.close(fd)
-    same(path, expected)
-    require(not (folder / "removed").exists() and not (folder / "final.pending").exists(),
-            "directory rollback")
+
+    if a["action"] == "prepare":
+        left.mkdir()
+        right.mkdir()
+        for path, data in ((moved, expected), (live, retained), (cut, original)):
+            with path.open("xb") as stream:
+                require(stream.write(data) == len(data), "short write to " + path.name)
+                stream.flush()
+                os.fsync(stream.fileno())
+        os.link(moved, alias)
+        os.link(live, previous)
+        for path in (moved, live, left, right, folder):
+            sync(path)
+        source, old, initial = moved.lstat(), live.lstat(), cut.lstat()
+        require(source.st_nlink == old.st_nlink == 2 and source.st_ino != old.st_ino
+                and alias.lstat().st_ino == source.st_ino and previous.lstat().st_ino == old.st_ino,
+                "bad links before rename")
+        same(cut, original)
+        moved.replace(live)
+        with cut.open("r+b") as stream:
+            stream.truncate(len(short))
+            os.fsync(stream.fileno())
+        for path in (live, previous, left, right, folder):
+            sync(path)
+        require(live.lstat().st_ino == source.st_ino and previous.lstat().st_ino == old.st_ino
+                and cut.lstat().st_ino == initial.st_ino, "mutation replaced an inode")
+
+    for parent, names in ((left, ["alias", "cut"]), (right, ["live", "previous"])):
+        require(stat.S_ISDIR(parent.lstat().st_mode)
+                and sorted(p.name for p in parent.iterdir()) == names, "bad entries: " + parent.name)
+    try:
+        moved.lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        raise RuntimeError("old source is visible")
+    for path, links, data in ((alias, 2, expected), (live, 2, expected),
+                              (previous, 1, retained), (cut, 1, short)):
+        info = path.lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == links,
+                "bad type or link count: " + path.name)
+        same(path, data)
+    require(live.lstat().st_ino == alias.lstat().st_ino
+            and len({p.lstat().st_ino for p in (live, previous, cut)}) == 3,
+            "bad recovered aliases")
+    return left, right, live, previous, alias, cut
+
+
+def reextend_recovered(a, folder):
+    # A separate request after the controller accepted the read-only manifest.
+    # Recheck it before opening the existing short file without O_CREAT.
+    verified = directory_boundary(dict(a, action="verify"), folder)
+    require(verified["directory_digest"] == a["baseline"], "changed before re-extension")
+    path = folder / "left" / "cut"
+    info = path.lstat()
+    fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
+    with os.fdopen(fd, "r+b") as stream:
+        require(os.path.samestat(info, os.fstat(fd)), "cut inode changed")
+        stream.truncate(a["payload_size"])
+        os.fsync(fd)
+    want = payload("cut-" + str(a["seed"]), a["payload_size"])[:info.st_size]
+    same(path, want + bytes(a["payload_size"] - len(want)))
+    require(path.lstat().st_ino == info.st_ino, "extension changed identity")
+    return dict(zero_tail=True)
+
+
+def recovery_xattrs(path, prepare):
+    # Use an existing file so a failed rename cannot be hidden by re-creation.
+    values = {"user.dur_keep": b"unchanged", "user.dur_update": b"new\x00value",
+              "user.dur_added": b"added"}
+    removed = "user.dur_removed"
+    if prepare:
+        with path.open("r+b") as stream:
+            fd = stream.fileno()
+            os.setxattr(fd, "user.dur_keep", values["user.dur_keep"])
+            os.setxattr(fd, "user.dur_update", b"old")
+            os.setxattr(fd, removed, b"obsolete")
+            os.fsync(fd)
+            require(os.getxattr(fd, removed) == b"obsolete" and
+                    os.getxattr(fd, "user.dur_update") == b"old", "missing initial xattrs")
+            os.setxattr(fd, "user.dur_added", values["user.dur_added"])
+            os.setxattr(fd, "user.dur_update", values["user.dur_update"])
+            os.removexattr(fd, removed)
+            os.fsync(fd)
+    keys = {k for k in os.listxattr(path) if k.startswith("user.dur_")}
+    require(keys == set(values), f"unexpected recovery xattrs: {sorted(keys)}")
+    for key, expected in values.items():
+        require(os.getxattr(path, key) == expected, "wrong recovery xattr: " + key)
+    try:
+        os.getxattr(path, removed)
+    except OSError as exc:
+        if exc.errno != errno.ENODATA:
+            raise
+    else:
+        raise RuntimeError("deleted xattr still readable")
+
+
+def directory_boundary(a, folder):
+    import stat
+    # The initial names must themselves be durable before testing the delta.
+    # Verification is read-only, including when an expected name is absent.
+    expected = payload(a["seed"], a["payload_size"])
+    retained = payload("retained-" + str(a["seed"]), a["payload_size"])
+
+    def create(name, data):
+        with (folder / name).open("xb") as f:
+            require(f.write(data) == len(data), "short write to " + name)
+            f.flush()
+            os.fdatasync(f.fileno())
+
+    created = {}
+
+    def create_dir(name):
+        path = folder / name
+        path.mkdir()
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fchmod(fd, 0o750)
+            os.fsync(fd)
+            created[name] = os.fstat(fd).st_ino
+        finally:
+            os.close(fd)
+
+    require(a["action"] in ("prepare", "verify"), "invalid directory action")
+    if a["action"] == "prepare":
+        folder.mkdir(parents=True, exist_ok=True)
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            create("source", expected)
+            create("removed", b"obsolete")
+            create_dir("survivor")
+            create_dir("obsolete-dir")
+            os.fsync(fd)
+            create("retained", retained)
+            source = folder / "source"
+            initial = source.lstat()
+            source.rename(folder / "final")
+            require(os.path.samestat(initial, (folder / "final").lstat()),
+                    "rename changed source identity")
+            (folder / "removed").unlink()
+            create_dir("new-dir")
+            require(len(set(created.values())) == 3 and min(created.values()) > 0,
+                    "invalid initial directory identities")
+            (folder / "obsolete-dir").rmdir()
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    extra = recovery_objects(a, folder, expected, retained)
+    names = sorted(entry.name for entry in folder.iterdir())
+    require(names == ["final", "left", "new-dir", "retained", "right", "survivor"], f"unexpected directory entries: {names}")
+    for name, data in (("final", expected), ("retained", retained)):
+        path = folder / name
+        require(not path.is_symlink() and path.is_file(), "invalid file: " + name)
+        same(path, data)
+    recovery_xattrs(folder / "retained", a["action"] == "prepare")
+    directories = []
+    for name in ("new-dir", "survivor"):
+        path = folder / name
+        info = path.lstat()
+        require(stat.S_ISDIR(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o750
+                and info.st_ino > 0 and not any(path.iterdir()), "invalid directory: " + name)
+        if a["action"] == "prepare":
+            require(info.st_ino == created[name], "directory replaced before fault: " + name)
+        directories.append((name, info.st_ino, info.st_mode))
+    require(directories[0][1] != directories[1][1], "directory identities collide")
+    for name in ("source", "removed", "obsolete-dir"):
+        try:
+            (folder / name).lstat()
+        except FileNotFoundError:
+            continue
+        raise RuntimeError("old name is still accessible: " + name)
+    # Reads can change atime. Other attributes must survive the restart.
+    manifest = []
+    for path in (folder, folder / "final", folder / "retained", folder / "new-dir", folder / "survivor", *extra):
+        st = path.lstat()
+        require(st.st_ino > 0 and st.st_nlink > 0, "missing identity: " + path.name)
+        manifest.append([str(path.relative_to(folder)), st.st_ino, st.st_mode, st.st_nlink,
+                         st.st_uid, st.st_gid, st.st_size, st.st_mtime_ns, st.st_ctime_ns])
+    # Keep 64-bit inode and nanosecond fields exact through the Go JSON transport.
+    fields = ("inode", "mode", "nlink", "uid", "gid", "size", "mtime_ns", "ctime_ns")
+    details = {row[0]: dict(zip(fields, map(str, row[1:]))) for row in manifest}
+    return dict(directory_digest=hashlib.sha256(json.dumps(manifest).encode()).hexdigest(),
+                directory_attributes=details)
 
 
 def disk_boundary(a, folder):
@@ -337,7 +522,9 @@ def workload(op, a, v):
                 "fault_path_loss_during_write"):
         return interrupted(op, path, a)
     elif op == "dur_dir_fsync_boundary":
-        directory_boundary(a, folder)
+        if a["action"] == "reextend":
+            return reextend_recovered(a, folder)
+        return directory_boundary(a, folder)
     elif op == "dur_disk_atomic_publish":
         disk_boundary(a, folder)
     else:

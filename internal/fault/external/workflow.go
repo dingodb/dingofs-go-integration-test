@@ -160,7 +160,9 @@ func prepareWorkflows(plans []Plan, root string) error {
 		case "TC-FAULT-CACHE-FAULT-02":
 			h.Write([]byte("same-inode-v1\x00"))
 		case "TC-FAULT-CONSISTENCY-009":
-			h.Write([]byte("directory-manifest-v1\x00"))
+			h.Write([]byte("directory-manifest-v2-recovery-xattr\x00"))
+		case "TC-FAULT-DUR-DIR-01", "TC-FAULT-DUR-DIR-01-EXT":
+			h.Write([]byte("directory-identity-xattr-v2\x00"))
 		case "TC-FAULT-CACHE-FAULT-03":
 			h.Write([]byte("continuous-reader-v1\x00"))
 		}

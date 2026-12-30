@@ -27,12 +27,14 @@ python3 tools/check_regression_quality.py
 
 加 `--output 输出目录` 可把 `cases.json`、`regular.json`、`full.json`、`release.json`、`cluster40-process-fault.json` 保存到新目录。脚本拒绝覆盖已有目录。非零退出码表示某项检查失败，不能据此推断文件系统是否通过功能验收。
 
+[40 集群已知问题规则](../configs/ci/cluster40-known-issues.yaml)只标注结果，已知失败仍保留 FAIL 和非零退出码。可选字段 `step_detail_pattern` 按 Go 正则匹配失败步骤的 `detail`，与 Case、Profile、步骤、检查项和已有观测条件同时生效。缺少对应失败特征时不标为已知复现。使用含此字段的配置前需从当前源码构建 Runner。
+
 | 用途 | 清单 | 40 环境的计划 | 如何判定 |
 | --- | --- | --- | --- |
-| 日常回归 | [regular](../configs/runs/regular.yaml) | 62 个用例，95 个场景，27 个批次，预计 42 次初始挂载 | 使用 `--strict-coverage`，核对 6 个历史失败组合。需具备 tar 工具、三个客户端和共享缓存 |
+| 日常回归 | [regular](../configs/runs/regular.yaml) | 71 个用例，104 个场景，27 个批次，预计 42 次初始挂载 | 使用 `--strict-coverage`，核对 6 个历史失败组合。需具备 tar 工具、三个客户端和共享缓存 |
 | 进程故障 | [fault/worker-process-fault](../configs/runs/fault/worker-process-fault.yaml) | 2 项临时缓存成员中断和 5 项客户端崩溃恢复 | 与全量的两个 fault 批次逐项对照。执行前核实[专用池和路由](../configs/runs/README.md#隔离故障回归)，仅授予本次受管进程故障权限 |
-| 全量审计 | [full](../configs/runs/full.yaml) | 285 个用例，445 个场景，453 个计划执行项 | 保留所有来源、诊断和阻塞项。当前有 7 项能力阻塞，即使其余项目符合预期也会返回 2 |
-| 发布必测 | [release](../configs/runs/release.yaml) | 276 个用例，430 个场景，438 个计划执行项，64 个套件选择 | 逐项验收所有计划执行项。全部启动并通过、回收可确认、控制机无异常才返回 0 |
+| 全量审计 | [full](../configs/runs/full.yaml) | 298 个用例，458 个场景，466 个计划执行项 | 保留所有来源、诊断和阻塞项。当前有 7 项能力阻塞，即使其余项目符合预期也会返回 2 |
+| 发布必测 | [release](../configs/runs/release.yaml) | 289 个用例，443 个场景，451 个计划执行项，64 个套件选择 | 逐项验收所有计划执行项。全部启动并通过、回收可确认、控制机无异常才返回 0 |
 
 [数据块过期专项](../configs/suites/cache/expiry.yaml)在 Full 和 Release 中分别验证本地及独占远程缓存。两项都要回读临时参数、等待磁盘占用清零并恢复原值，再核对首次回源与复读命中。写时填充另在 [fill-policy](../configs/suites/cache/fill-policy.yaml) 核验首次直读前的占用增长及节点零回源。
 
@@ -122,7 +124,7 @@ env40=configs/environments/40-dingofs.yaml
 | close-only、open-unsynced 两类崩溃诊断 | 8 | 全量执行时保留 `OBSERVED`，只记录实际结果 |
 | 5 个 quota、1 个 warmup、1 个 trash 任务 | 7 | 全量显示 `BLOCKED` 和具体原因。恢复能力后重新评审并纳入必测 |
 
-发布范围外的任务记录在 `plan.release.excluded`。通过必测说明这 430 个场景涉及的 438 个计划执行项都满足条件。产品发布仍需为能力缺口记录实际责任人、目标版本和处置结论，仓库中没有代填审批或豁免。
+发布范围外的任务记录在 `plan.release.excluded`。通过必测说明这 443 个场景涉及的 451 个计划执行项都满足条件。产品发布仍需为能力缺口记录实际责任人、目标版本和处置结论，仓库中没有代填审批或豁免。
 
 现场执行前按[全量运行说明](full-regression.md)核实环境、目录、鉴权和授权范围。发布清单复用相同路由和授权参数，把运行命令中的 `full.yaml` 换为 `release.yaml` 即可。磁盘夹具、进程故障及文件系统管理权限只对当次执行生效。复测和续跑均需重新确认权限。
 

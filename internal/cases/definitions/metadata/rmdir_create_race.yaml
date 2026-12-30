@@ -1,0 +1,32 @@
+version: 2
+id: meta.rmdir_create_race
+features: [readdir]
+name: 删除空目录与独占创建子项竞争
+description: 两端在八个独立空目录竞争 rmdir 和 openat(O_CREAT|O_EXCL)，由第三端与两个参与端验证目录集合和子项。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: prepare
+  operation: 创建空目录并固定父目录句柄
+  description: 写端创建空目录，另一端核对目录身份并在竞争前打开父目录。
+  checks:
+  - id: ready
+    expect: 八个目录均为空，第二端固定的目录 inode 与写端一致。
+- id: race
+  operation: 并发删除空目录与独占创建子项
+  description: 逐轮同步放行两个请求，创建成功时记录子项 inode。
+  checks:
+  - id: legal
+    expect: 每轮只允许 rmdir 成功且创建 ENOENT，或创建成功且 rmdir 返回 ENOTEMPTY。
+  - id: overlap
+    expect: 至少一轮控制端请求区间实际重叠。
+- id: final
+  operation: 核对冷热端目录与子项
+  description: 冷端立即检查，预热端等缓存窗口结束后检查。仅创建成功的目录应保留唯一子项。
+  checks:
+  - id: cold
+    expect: 独立端目录集合、对象身份、内容和旧名拒绝结果准确。
+  - id: owner
+    expect: 删除端到期后看到预期集合、身份与内容。
+  - id: peer
+    expect: 创建端到期后看到预期集合、身份与内容。

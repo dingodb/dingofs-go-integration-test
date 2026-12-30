@@ -37,3 +37,46 @@ known_issues:
     mismatch_pattern: '^old-tree(/[^:]+)?:(still-present|still-readable|readdir-still-present)$'
     issue: rename-old-path
     reason: 目录树改名后旧路径仍可访问
+  # 40-dingofs 元数据验收，仅匹配已确认的失败表现。
+  - case: meta.rename_unlink_race
+    environment_profile: triple.no-cache.stage-off
+    step: race
+    check: atomic
+    step_detail_pattern: '(?m)^src-[0-9]+ inode=[1-9][0-9]* rename errno=0 unlink errno=0 request_overlap=true$'
+    issue: YFXM31-45444
+    reason: 同一源文件并发改名和删除均返回成功
+  - case: meta.unlink_unlink_race
+    environment_profile: triple.no-cache.stage-off
+    step: race
+    check: legal
+    step_detail_pattern: '(?m)^mc-[0-9]+ inode=[1-9][0-9]* mc_unlink errno=0 mc_unlink errno=0 request_overlap=true\b'
+    issue: YFXM31-45444
+    reason: 两端并发删除同一文件均返回成功
+  - case: meta.cross_parent_subtree
+    environment_profile: triple.no-cache.stage-off
+    step: publish
+    check: hot
+    step_detail_pattern: '(?m)^expected missing left/tree/item, stat=0 read=\{Bytes:[1-9][0-9]* Errno:0\}$'
+    issue: meta.cross_parent_subtree
+    reason: 跨父目录移动后预热端仍可读取旧路径
+  - case: meta.cross_parent_replace_read
+    environment_profile: triple.no-cache.stage-off
+    step: final
+    check: peer
+    step_detail_pattern: '(?m)^expected missing from/item-[0-9]+, stat=0 read=\{Bytes:[1-9][0-9]* Errno:0\}$'
+    issue: meta.cross_parent_replace_read
+    reason: 跨父目录覆盖改名后参与端仍可读取旧源文件
+  - case: xattr.namespace_mutation_matrix
+    environment_profile: single.no-cache.stage-off
+    step: rejected
+    check: duplicate/errno
+    step_detail_pattern: '(?m)^check duplicate/errno failed: expected errno=17 actual=0\ncheck duplicate/user\.middle failed: content [^\n]+\ncheck missing/errno failed: expected errno=61 actual=0\ncheck missing/keys failed: [^\n]+"user\.missing"'
+    issue: YFXM31-45446
+    reason: CREATE 覆盖已有值且 REPLACE 新增缺失键
+  - case: metadata.tar_backup_restore
+    environment_profile: dual.no-cache.stage-off
+    step: verify
+    check: archive-manifest
+    step_detail_pattern: '^archive: hardlink: mtime: expected [0-9]+, got [0-9]+:'
+    issue: YFXM31-45439
+    reason: tar 恢复后硬链接修改时间与归档不符

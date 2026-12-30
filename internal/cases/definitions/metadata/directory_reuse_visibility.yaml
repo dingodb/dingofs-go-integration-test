@@ -1,0 +1,27 @@
+version: 2
+id: meta.directory_reuse_visibility
+name: 负目录项创建与空目录删除重建可见性
+description: 第二端查缺失名，并查验待删除和待复用目录。创建 created，删除 gone 与 reuse，立即重建 reuse 并写入代次标记。第三端直接查询，第二端等缓存窗口后复核。
+category: metadata-consistency
+run_level: regression
+steps:
+- id: warm
+  operation: 预热不存在和已存在目录
+  description: 第二端查缺失名，并查验待删除和待复用目录。
+  checks:
+  - id: warm
+    expect: 负项返回 ENOENT，两个已存在项为空且身份正确。
+- id: writer
+  operation: 新建删除并立即同名重建
+  description: 创建 created，删除 gone 与 reuse，立即重建 reuse 并写入代次标记。
+  checks:
+  - id: writer
+    expect: 写端目录精确，创建项为空，删除项消失，重建项含唯一标记。
+- id: verify
+  operation: 独立端首查与预热端到期复核
+  description: 第三端直接查询，第二端等缓存窗口后复核。
+  checks:
+  - id: cold
+    expect: 冷端首查目录集合、身份、旧名拒绝和标记内容正确。
+  - id: hot
+    expect: 预热端到期后查到相同的目录与标记。

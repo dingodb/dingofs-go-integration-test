@@ -183,7 +183,7 @@ func executeGroupCase(ctx context.Context, task caseTask, cfg environment.Config
 			spec.CacheAPIPort = binding.DummyServerPort
 		}
 		spec.ExpectedIdentity = &client.Identity
-		if posix.IsSingleClientIO(testCase.ID) || cases.IsBasicIO(testCase.ID) || testCase.ID == "fs.rename_nonempty_integrity" || testCase.ID == "fs.open_offsets_eof" {
+		if posix.IsSingleClientIO(testCase.ID) || cases.IsBasicIO(testCase.ID) || testCase.ID == "fs.metadata_single" || testCase.ID == "fs.metadata_errno" || testCase.ID == "fs.hardlink_failure_integrity" || testCase.ID == "fs.rename_nonempty_integrity" || testCase.ID == "fs.open_offsets_eof" {
 			spec.MetadataCase = testCase.ID
 		}
 		var events []executor.Event

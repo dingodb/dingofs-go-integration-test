@@ -69,6 +69,7 @@ func init() {
 	registerWorkflow("data.hardlink_inode_coherence", []string{"multi-client", "hardlink", "inode"}, []workflowStep{
 		{Operation: "发布文件并建立硬链接", Checks: []string{"source-published", "link-created"}},
 		{Operation: "核对两个路径的 inode 和内容", Checks: []string{"same-inode", "nlink-two", "alias-content"}},
+		{Operation: "同一对象的两个硬链接之间改名", Checks: []string{"preserved/source", "preserved/alias"}},
 		{Operation: "删除原路径并核对剩余链接", Checks: []string{"source-absent", "remaining-inode", "remaining-nlink", "remaining-link"}},
 	}, dataWorkflow(hardlinkInodeCoherencePhases))
 

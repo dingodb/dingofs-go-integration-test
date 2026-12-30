@@ -75,6 +75,42 @@ suites:
       - profiles: [triple.no-cache.stage-off]
         cases: [meta.cross_parent_subtree]
 
+  # 日常基础元数据。保留 full 中各 Case 的原 Profile，不依赖非属主或双写身份。
+  metadata-regression:
+    description: 创建与删除、失败保护、链接、属性和跨端对象身份
+    subset: true
+    matrix:
+      - profiles: [single.no-cache.stage-off]
+        cases:
+          - fs.cross_parent_lifecycle
+          - fs.directory_failure_integrity
+          - fs.failed_operations_preserve_state
+          - xattr.lifecycle_matrix
+      - profiles: [dual.no-cache.stage-off]
+        cases: [data.symlink_semantics]
+      - profiles: [triple.no-cache.stage-off]
+        cases:
+          - metadata.readdir_stat_manifest_consistency
+          - metadata.rename_overwrite_identity
+          - metadata.unlink_recreate_identity
+          - metadata.permission_change_visibility
+
+  # 缺陷复测需两个可共同写入的客户端，第三端只读。
+  metadata-risk:
+    description: 改名冲突、扩展属性失败保护、硬链接、时间属性与热点目录竞争
+    subset: true
+    matrix:
+      - profiles: [single.no-cache.stage-off]
+        cases: [fs.rename_nonempty_integrity, xattr.namespace_mutation_matrix]
+      - profiles: [dual.no-cache.stage-off]
+        cases: [data.hardlink_inode_coherence, metadata.tar_backup_restore]
+      - profiles: [triple.no-cache.stage-off]
+        cases:
+          - metadata.ctime_cross_client
+          - meta.rename_unlink_race
+          - meta.parallel_create_unlink
+          - meta.parallel_rename
+
 run:
   timeout: 180m
   seed: 1

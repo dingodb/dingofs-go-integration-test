@@ -337,8 +337,40 @@ func nonemptyIntegrity(_ context.Context, c *CaseContext, begin workflowBegin) e
 	if e != nil {
 		return e
 	}
-	return errors.Join(c.Checks.Bool("errno", true, op.Errno == int(syscall.ENOTEMPTY) || op.Errno == int(syscall.EEXIST)),
-		mutationCheck(c, "source", errors.Join(verifyNamespaceNames(ctx, w, "", "source", "target"), a.verify(ctx, w, "source", true))), mutationCheck(c, "target", b.verify(ctx, w, "target", true)))
+	if e = errors.Join(c.Checks.Bool("errno", true, op.Errno == int(syscall.ENOTEMPTY) || op.Errno == int(syscall.EEXIST)),
+		mutationCheck(c, "source", errors.Join(verifyNamespaceNames(ctx, w, "", "source", "target"), a.verify(ctx, w, "source", true))), mutationCheck(c, "target", b.verify(ctx, w, "target", true))); e != nil {
+		return e
+	}
+	ctx, e = begin("类型冲突和目录移入自身")
+	if e != nil {
+		return e
+	}
+	data, file, e := p0File(ctx, c, w, "plain")
+	if e != nil {
+		return e
+	}
+	for _, probe := range []struct {
+		id, from, to string
+		ino          uint64
+		errno        syscall.Errno
+	}{
+		{"file-dir", "plain", "source", file.Inode, syscall.EISDIR},
+		{"dir-file", "source", "plain", a.dir.Inode, syscall.ENOTDIR},
+		{"cycle", "source", "source/nested", a.dir.Inode, syscall.EINVAL},
+	} {
+		result, err := w.MetadataProbe(ctx, "rename_conflict", probe.from, probe.to, probe.ino)
+		if err != nil {
+			return err
+		}
+		state := errors.Join(verifyNamespaceNames(ctx, w, "", "plain", "source", "target"),
+			a.verify(ctx, w, "source", true), b.verify(ctx, w, "target", true),
+			(expectedLeaf{file.Inode, data}).verify(ctx, w, "plain"))
+		if e = errors.Join(c.Checks.Errno(probe.id+"/errno", int(probe.errno), result.Errno),
+			mutationCheck(c, probe.id+"/state", state)); e != nil {
+			return e
+		}
+	}
+	return nil
 }
 
 func moveSubtree(_ context.Context, c *CaseContext, begin workflowBegin) error {
@@ -452,7 +484,7 @@ func deniedMutations(_ context.Context, c *CaseContext, begin workflowBegin) err
 		}
 		return errors.Join(verifyNamespaceNames(ctx, client, "", path), missingName(ctx, client, "moved"), leaf.verify(ctx, client, path))
 	}
-	for _, x := range []struct{ key, title, dst string }{{"write", "尝试未授权写入", ""}, {"rename", "尝试未授权改名", "moved"}, {"unlink", "尝试未授权删除", ""}} {
+	for _, x := range []struct{ key, title, dst string }{{"chmod", "尝试非属主修改权限", ""}, {"write", "尝试未授权写入", ""}, {"rename", "尝试未授权改名", "moved"}, {"unlink", "尝试未授权删除", ""}} {
 		ctx, e = begin(x.title)
 		if e != nil {
 			return e
@@ -461,7 +493,11 @@ func deniedMutations(_ context.Context, c *CaseContext, begin workflowBegin) err
 		if e != nil {
 			return e
 		}
-		errno := c.Checks.Errno(x.key+"/errno", int(syscall.EACCES), op.Errno)
+		want := syscall.EACCES
+		if x.key == "chmod" {
+			want = syscall.EPERM
+		}
+		errno := c.Checks.Errno(x.key+"/errno", int(want), op.Errno)
 		if x.key == "unlink" {
 			if e = finalConsistencyBarrier(ctx, c, "final"); e != nil {
 				return e

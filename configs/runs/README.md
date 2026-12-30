@@ -5,6 +5,7 @@
 | 目的 | 入口 | 选择规则 |
 | --- | --- | --- |
 | 正式回归 | [smoke](smoke.yaml) · [regular](regular.yaml) · [full](full.yaml) · [release](release.yaml) | 冒烟、日常、全量、发布必测。40 为正式范围的参考环境 |
+| 元数据专项 | [metadata/p0](metadata/p0.yaml) · [metadata/full](metadata/full.yaml) | [常规回归范围和独立专项边界](metadata/README.md) |
 | 开发自测 | [selftest/](selftest/README.md) | 同机客户端验证或 40 环境组合 |
 | 客户端回归 | [client/](client/README.md) | 独立基线或日常补测 |
 | 缓存回归 | [cache/](cache/README.md) | 一致性、观察、完整矩阵或按档补测 |

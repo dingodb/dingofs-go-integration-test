@@ -392,7 +392,7 @@ func (s *Supervisor) exchange(ctx context.Context, f frame) (frame, error) {
 				if event.Unknown {
 					err = fmt.Errorf("%w: %w", ErrMutationUnknown, err)
 				}
-			case "integrity_mutation", "tree_write", "manifest_write", "pagination_write", "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_block_once", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "masked_entries", "rename_nonempty":
+			case "integrity_mutation", "tree_write", "manifest_write", "pagination_write", "unlink_symlink", "publish_mutation", "write", "write_datasync", "append", "remove", "rename", "rename_replace", "truncate", "pwrite_sync", "pwrite_block_once", "pwrite_shared_sync", "truncate_sync", "mkdir", "rmdir", "probe_exclusive", "race_child", "link_exists", "link_missing", "deny_chmod", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "masked_entries", "rename_nonempty", "rename_conflict":
 				event.Unknown = true
 			case "rsync_incremental":
 				event.Unknown = f.Pattern == "write"
@@ -1152,7 +1152,7 @@ func (s *Supervisor) RsyncIncremental(ctx context.Context, action, phase string)
 
 func (s *Supervisor) MetadataProbe(ctx context.Context, op, path, target string, inode uint64) (OpResult, error) {
 	switch op {
-	case "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "permission_open", "rename_nonempty":
+	case "mc_prepare", "mc_restore", "mc_unlink", "mc_rmdir", "mc_rename", "mc_alternate", "mc_create", "mc_recreate", "mc_link", "mc_revoke", "mc_set_a", "mc_set_b", "md_times", "md_move_link", "md_stat_child", "md_unlink_missing", "md_unlink_repeat", "md_truncate_negative", "md_truncate_dir", "pin_child", "race_child", "link_exists", "link_missing", "deny_chmod", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "permission_open", "rename_nonempty", "rename_conflict":
 	default:
 		return OpResult{}, fmt.Errorf("unknown metadata probe %q", op)
 	}

@@ -82,6 +82,8 @@ func (h *handoffEvidence) close() error {
 }
 
 type Root struct {
+	atomicPins            map[string]*atomicPin
+	childProbes           map[string]*childProbe
 	mapped                *mappedHandle
 	handoff               *handoffEvidence
 	root, run             *os.Root
@@ -218,7 +220,7 @@ func OpenSharedCrossHost(mount, run, instance string) (*Root, error) {
 	return OpenSharedCrossHostAt(mount, "", run, instance)
 }
 func OpenSharedAt(mount, subdir, run, instance string) (*Root, error) {
-	return openShared(mount, subdir, run, instance, ".dingofs-test", 0700)
+	return openShared(mount, subdir, run, instance, ".dingofs-test", 0700, 0600)
 }
 func OpenSharedCrossHostAt(mount, subdir, run, instance string) (*Root, error) {
 	return OpenSharedCrossHostAtWithPermissions(mount, subdir, run, instance, 0755, 0644)
@@ -228,7 +230,7 @@ func OpenSharedCrossHostAtWithPermissions(mount, subdir, run, instance string, d
 	if !validCrossHostModes(dirMode, fileMode) {
 		return nil, fmt.Errorf("unsafe cross-host permissions")
 	}
-	return openShared(mount, subdir, run, instance, CrossHostNamespaceName(dirMode, fileMode), dirMode)
+	return openShared(mount, subdir, run, instance, CrossHostNamespaceName(dirMode, fileMode), dirMode, fileMode)
 }
 
 // OpenMutableSharedCrossHostAtWithPermissions joins an existing isolated
@@ -240,11 +242,11 @@ func OpenMutableSharedCrossHostAtWithPermissions(mount, subdir, run, instance st
 		return nil, err
 	}
 	root.readOnly = false
-	root.dirMode, root.fileMode = dirMode, fileMode
+	root.dirMode = dirMode
 	return root, nil
 }
 
-func openShared(mount, subdir, run, instance, namespace string, dirMode os.FileMode) (*Root, error) {
+func openShared(mount, subdir, run, instance, namespace string, dirMode, fileMode os.FileMode) (*Root, error) {
 	if !SafeName(run) || !SafeName(instance) {
 		return nil, fmt.Errorf("invalid namespace")
 	}
@@ -268,7 +270,7 @@ func openShared(mount, subdir, run, instance, namespace string, dirMode os.FileM
 		r.Close()
 		return nil, err
 	}
-	return &Root{root: d, run: r, instance: instance, owned: map[string]os.FileInfo{}, ownedDirs: map[string]os.FileInfo{}, ownedLinks: map[string]os.FileInfo{}, readOnly: true}, nil
+	return &Root{root: d, run: r, instance: instance, owned: map[string]os.FileInfo{}, ownedDirs: map[string]os.FileInfo{}, ownedLinks: map[string]os.FileInfo{}, readOnly: true, fileMode: fileMode}, nil
 }
 
 // OpenReclaimedAt takes ownership of one retained test instance only when its
@@ -688,6 +690,15 @@ func (r *Root) RenameReplace(oldName, newName string) error {
 		r.unsafeMutation = true
 		return fmt.Errorf("replaced destination identity changed: %s: %v", newName, err)
 	}
+	// A successful rename between hard links to the same inode is a no-op.
+	if os.SameFile(old, destination) {
+		remaining, err := source.Lstat(oldLeaf)
+		if err != nil || !os.SameFile(old, remaining) {
+			r.unsafeMutation = true
+			return fmt.Errorf("same-inode rename lost source %s: %v", oldName, err)
+		}
+		return nil
+	}
 	delete(r.owned, oldName)
 	r.owned[newName] = old
 	return nil
@@ -722,6 +733,16 @@ func (r *Root) Truncate(name string, size int64) error {
 }
 func (r *Root) Close(clean bool) error {
 	var errs []error
+	for _, pin := range r.atomicPins {
+		if pin.held != nil {
+			errs = append(errs, pin.held.Close())
+		}
+	}
+	r.atomicPins = nil
+	for _, p := range r.childProbes {
+		errs = append(errs, p.close(clean && !r.unsafeMutation))
+	}
+	r.childProbes = nil
 	if r.mapped != nil {
 		errs = append(errs, r.mapped.close())
 		r.mapped = nil

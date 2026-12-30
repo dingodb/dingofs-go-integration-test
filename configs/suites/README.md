@@ -1,18 +1,33 @@
-# 按测试目标选择 Suite
+# Suite 分类原则
 
-先看通过条件，再选客户端 Profile。验证“读到的内容正确”从数据读写或一致性开始，验证“第二次读取确实命中缓存”从缓存机制开始。
+**按核心断言选目录。** 先问“出现什么结果，这个测试就应该失败？”再选择客户端数量、缓存模式和运行环境。
 
-[打开七类 Suite 导航](../../docs/generated/suite-topics.html) · [跨缓存模式的功能矩阵](../../docs/generated/cache-coverage.md) · [查全部用例和模块](../../docs/generated/module-index.md)
+<!-- suite-topics:start -->
+| 目录 | 测试方向 | 核心验证目标 | 典型场景与入口 |
+|---|---|---|---|
+| [filesystem](filesystem/) | 文件系统操作 | 文件、目录和属性操作是否符合接口约定？ | [创建、删除、改名](filesystem/namespace.yaml)、[链接与扩展属性](filesystem/file.yaml) |
+| [data](data/) | 数据读写 | 读回的字节是否与预期内容一致？ | [随机读写](data/read-write.yaml)、[覆盖写](data/overwrite.yaml)、[截断与回扩](data/concurrent-io.yaml) |
+| [consistency](consistency/) | 多端一致性 | 其他客户端能否在约定时限内看到正确版本？ | [跨端可见性](consistency/visibility.yaml)、[关闭重开](consistency/close-to-open.yaml)、[目录项](consistency/namespace.yaml) |
+| [cache](cache/) | 缓存机制 | 缓存是否按策略命中、填充、失效或淘汰？ | [读路径](cache/read-path.yaml)、[失效](cache/invalidation.yaml)、[淘汰](cache/eviction.yaml) |
+| [recovery](recovery/) | 持久化与恢复 | 重挂或故障恢复后，已承诺持久化的变更是否保留？ | [重挂载](recovery/remount.yaml)、[客户端崩溃](recovery/client-crash.yaml)、[写回重放](recovery/writeback.yaml) |
+| [management](management/) | 管理功能 | 管理策略是否生效，统计结果是否准确？ | [配额](management/quota.yaml)、[目录统计](management/dirstat.yaml)、[回收站](management/trash.yaml) |
+| [application](application/) | 应用兼容 | 真实应用能否完成任务并产生正确结果？ | [tar 归档恢复与 rsync 同步](application/tools.yaml) |
+<!-- suite-topics:end -->
 
-| 我要验证什么 | Suite 类别 | 从哪个 YAML 开始 |
-|---|---|---|
-| 文件、目录、链接、属性和权限 | [filesystem](../../docs/generated/suite-topics.html#filesystem) | [file.yaml](filesystem/file.yaml) |
-| 随机读写、边界、截断后补零 | [data](../../docs/generated/suite-topics.html#data) | [read-write.yaml](data/read-write.yaml)，沿用 Suite 名 cache-file-io |
-| 覆盖写后另一端能否读到新版本、关闭后重开 | [consistency](../../docs/generated/suite-topics.html#consistency) | [visibility.yaml](consistency/visibility.yaml) 和 [close-to-open.yaml](consistency/close-to-open.yaml) 的 close-to-open |
-| 命中、填充、失效、淘汰、成员异常 | [cache](../../docs/generated/suite-topics.html#cache) | [缓存机制入口表](cache/README.md) |
-| 同步成功后进程退出、写回重放 | [recovery](../../docs/generated/suite-topics.html#recovery) | [正常重启](recovery/writeback.yaml)、[客户端崩溃](recovery/client-crash.yaml) |
-| 配额、目录统计、回收站、预热任务 | [management](../../docs/generated/suite-topics.html#management) | [管理专项](management/) |
-| tar 备份恢复、rsync 同步 | [application](../../docs/generated/suite-topics.html#application) | [tools.yaml](application/tools.yaml) |
+
+**同样是启用缓存后覆盖写文件，应该放在哪个目录？**
+
+- 写入端读回的字节不对就失败，选 `data/`。
+- 另一端关闭重开后仍读到旧版本就失败，选 `consistency/`。
+- 数据正确，但旧缓存没有按策略失效就失败，选 `cache/`。
+
+只改变缓存模式时复用 Case，调整 [Profile](../profiles/README.md)。只改变本次选测范围时调整 [Run](../runs/README.md)。
+
+[打开七类 Suite 导航](../../docs/generated/suite-topics.html) · [按目标查更多 YAML](topics.md) · [跨缓存模式的功能矩阵](../../docs/generated/cache-coverage.md) · [查全部用例和模块](../../docs/generated/module-index.md)
+
+跨目录回归可直接选 [元数据 P0 或全量](../runs/metadata/README.md)，也可查看[六层覆盖与历史实测](../../docs/scenario-design/metadata/metadata-overview.md)。
+
+## 查询 Suite
 
 在仓库根目录运行以下离线查询。把 cache 换成表中任一类别即可。
 

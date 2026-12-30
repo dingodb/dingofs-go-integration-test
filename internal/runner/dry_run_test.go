@@ -85,6 +85,17 @@ func TestManagedRegularBatchPlanRetainsCacheAndLifecycleIsolation(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	metadata := map[string]string{
+		"fs.cross_parent_lifecycle":                  "single",
+		"fs.directory_failure_integrity":             "single",
+		"fs.failed_operations_preserve_state":        "single",
+		"xattr.lifecycle_matrix":                     "single",
+		"data.symlink_semantics":                     "dual",
+		"metadata.readdir_stat_manifest_consistency": "triple",
+		"metadata.rename_overwrite_identity":         "triple",
+		"metadata.unlink_recreate_identity":          "triple",
+		"metadata.permission_change_visibility":      "triple",
+	}
 	reasons := map[isolationReason]int{}
 	// Keep the reviewed fixture counts exact. Additional YAML-only cases
 	// must add only RunAlone tasks and their own group barriers.
@@ -114,13 +125,23 @@ func TestManagedRegularBatchPlanRetainsCacheAndLifecycleIsolation(t *testing.T) 
 		if item.CaseConcurrency == nil {
 			t.Fatalf("missing concurrency policy for %s", item.CaseID)
 		}
+		if item.Suite == "metadata-regression" {
+			topology, ok := metadata[item.CaseID]
+			if !ok || item.EnvironmentProfile != topology+".no-cache.stage-off" || *item.CaseConcurrency != unreviewedPolicy {
+				t.Fatalf("unexpected metadata selection: %+v", item)
+			}
+			delete(metadata, item.CaseID)
+		}
 		reasons[item.CaseConcurrency.Reason]++
 		if item.CaseConcurrency.Reason == metadataLoadReason {
 			target = item.GroupID
 		}
 	}
-	if p.Jobs != 2 || p.GroupJobs != 2 || p.DryRun.SelectedTasks != 95+newSelected || p.DryRun.InapplicableTasks != 89+newSkipped ||
-		reasons[""] != 56 || reasons[unreviewedReason] != 12+newSelected || reasons[sharedObservationReason] != 21 || reasons[clientLifecycleReason] != 5 || reasons[metadataLoadReason] != 1 {
+	if len(metadata) != 0 {
+		t.Fatalf("missing metadata scenarios: %v", metadata)
+	}
+	if p.Jobs != 2 || p.GroupJobs != 2 || p.DryRun.SelectedTasks != 104+newSelected || p.DryRun.InapplicableTasks != 89+newSkipped ||
+		reasons[""] != 56 || reasons[unreviewedReason] != 21+newSelected || reasons[sharedObservationReason] != 21 || reasons[clientLifecycleReason] != 5 || reasons[metadataLoadReason] != 1 {
 		t.Fatalf("unexpected selected policies %+v", reasons)
 	}
 	total, mounts, observed := 0, 0, 0

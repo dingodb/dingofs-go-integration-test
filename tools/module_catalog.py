@@ -1,5 +1,6 @@
 """Build business ownership and navigation from the repository's reviewed inputs."""
 from collections import defaultdict
+from pathlib import Path
 import csv
 import io
 import re
@@ -142,15 +143,15 @@ def suite_topics(suites, matches, cases, coverage):
                     permissions=s.get("permissions", []), resources=s.get("resources", []),
                     observations=s["observations"], unsupported=s["unsupported"], rows=grouped[key])
 
-    titles = {
-        "filesystem": "文件系统基础功能",
-        "data": "数据读写",
-        "consistency": "一致性",
-        "cache": "缓存机制专项",
-        "recovery": "持久化与恢复",
-        "management": "文件系统管理",
-        "application": "应用兼容",
-    }
+    guide = (Path(__file__).resolve().parents[1] / "configs/suites/README.md").read_text()
+    table = guide.partition("<!-- suite-topics:start -->")[2].partition("<!-- suite-topics:end -->")[0]
+    titles = {}
+    for row in table.splitlines():
+        if row.startswith("| ["):
+            key, title, goal, _ = (v.strip() for v in row.strip("|").split("|"))
+            match = re.fullmatch(r"\[([a-z-]+)\]\(\1/\)", key)
+            check(match and match[1] not in titles and title and goal, f"无效的 Suite 分类行 {row}")
+            titles[match[1]] = (title, goal)
     topics = defaultdict(list)
     subsets = []
     for suite in suites:
@@ -161,6 +162,7 @@ def suite_topics(suites, matches, cases, coverage):
         else:
             subsets.append(resolve(key, suite["suite"]))
     check(topics, "未找到测试目标，请检查 configs/suites 目录并重新构建 runner")
-    result = [dict(id=k, name=titles.get(k, k), suites=topics[k])
-              for k in dict.fromkeys([*titles, *topics]) if k in topics]
+    check(set(topics) <= titles.keys(), f"Suite 分类表缺少 {topics.keys() - titles.keys()}")
+    result = [dict(id=k, name=name, goal=goal, suites=topics[k])
+              for k, (name, goal) in titles.items() if k in topics]
     return result, subsets

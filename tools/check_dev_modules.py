@@ -356,6 +356,22 @@ def feature_index(cases, definitions, coverage, selections, excluded):
     return "\n".join(lines + details) + "\n"
 
 
+def suite_overview(topics):
+    """Keep the root README overview in sync with the Suite guide."""
+    directories = {p.name for p in (ROOT / "configs/suites").glob("*/") if p.is_dir()}
+    require(directories == {t["id"] for t in topics}, "Suite 目录和导航分类不一致")
+    text = (ROOT / "README.md").read_text()
+    start, end = "<!-- suite-tree:start -->", "<!-- suite-tree:end -->"
+    require(text.count(start) == text.count(end) == 1 and text.index(start) < text.index(end),
+            "README 的 Suite 目录树标记异常")
+    lines = ["```text", "configs/suites/"]
+    for i, topic in enumerate(topics):
+        branch = "└── " if i == len(topics) - 1 else "├── "
+        lines.append(branch + (topic["id"] + "/").ljust(17) + topic["name"])
+    lines.append("```")
+    return text.split(start)[0] + start + "\n" + "\n".join(lines) + "\n" + end + text.split(end)[1]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runner", type=Path, default=ROOT / "bin/dingofs-test-runner")
@@ -399,8 +415,8 @@ def main():
     registry_path = scope_dir / "catalog.json"
     special = [dict(id=f.parent.name, **read_yaml(f))
                for f in sorted((ROOT / "configs/specials").glob("*/index.yaml"))]
-    require({s["id"] for s in special} == {"fault", "performance", "stability"}
-            and len(special) == 3 and all(s["status"] == ("available" if s["id"] == "fault" else "planned")
+    require({s["id"] for s in special} == {"fault", "performance", "stability", "scale"}
+            and len(special) == 4 and all(s["status"] == ("available" if s["id"] == "fault" else "planned")
                                           for s in special), "专项入口异常")
     excluded = feature_routes(rows(DESIGN / "module-policy.csv"), cases, selections, full)
     registry_data = json.dumps(dict(modules=registry, selections=selections, aliases=aliases, excluded=excluded), ensure_ascii=False, indent=2) + "\n"
@@ -416,6 +432,7 @@ def main():
     refreshed = prefix + start + payload + end + suffix
     generated = ROOT / "docs/generated"
     outputs = {
+        ROOT / "README.md": suite_overview(topics[0]),
         registry_path: registry_data,
         generated / "feature-index.md": feature_index(cases, definitions, coverage, selections, excluded),
         scope_dir / "special.json": json.dumps(special, ensure_ascii=False, indent=2) + "\n",

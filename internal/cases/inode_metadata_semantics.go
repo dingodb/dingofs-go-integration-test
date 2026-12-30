@@ -37,6 +37,7 @@ func phasesCTimeCrossClient(ctx context.Context, c *CaseContext, begin workflowB
 	if err = operation("create", op, err); err != nil {
 		return err
 	}
+	created := time.Now()
 	if barrierErr := finalConsistencyBarrier(ctx, c, "inode_metadata_semantics"); barrierErr != nil {
 		return barrierErr
 	}
@@ -50,6 +51,11 @@ func phasesCTimeCrossClient(ctx context.Context, c *CaseContext, begin workflowB
 	ctx, phaseErr = begin("切换文件执行权限")
 	if phaseErr != nil {
 		return phaseErr
+	}
+	// Separate the mutations even on mounts with second-resolution timestamps.
+	// The baseline observation may already have consumed this interval.
+	if err := waitFinalBoundary(ctx, created, time.Second); err != nil {
+		return err
 	}
 	mode := osFileMode(before.Mode) ^ 0100
 	op, err = c.WriterMode.Chmod(ctx, name, mode)
@@ -71,7 +77,7 @@ func phasesCTimeCrossClient(ctx context.Context, c *CaseContext, begin workflowB
 	if err = operation("reader stat after", op, err); err != nil {
 		return err
 	}
-	return errorsJoin(c.Checks.Bool("same-inode", true, before.Inode == after.Inode), c.Checks.Bool("ctime-forward", true, after.CTimeUnixNano >= before.CTimeUnixNano), c.Checks.Bool("mode-visible", true, after.Mode == uint32(mode)))
+	return errorsJoin(c.Checks.Bool("same-inode", true, before.Inode == after.Inode), c.Checks.Bool("ctime-forward", true, after.CTimeUnixNano > before.CTimeUnixNano), c.Checks.Bool("mode-visible", true, after.Mode == uint32(mode)))
 }
 
 type osFileMode = os.FileMode

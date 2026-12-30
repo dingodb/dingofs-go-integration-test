@@ -25,6 +25,14 @@ steps:
         id: nlink-two
       - expect: 从别名读出的全部字节等于源文件数据。
         id: alias-content
+  - id: same-object
+    operation: 同一对象的两个硬链接之间改名
+    description: 写端将 source 改名覆盖同一 inode 的 alias，调用应成功且保留两个名称。
+    checks:
+      - id: preserved/source
+        expect: source 仍指向原 inode，链接计数为 2。
+      - id: preserved/alias
+        expect: alias 仍指向原 inode，链接计数为 2。
   - id: unlink
     operation: 删除原路径并核对剩余链接
     description: 写端删除 source。满 10 秒后，读端查询 source 须返回 ENOENT，alias 仍须指向原 inode，链接计数须为 1，读回内容须与原文件一致。

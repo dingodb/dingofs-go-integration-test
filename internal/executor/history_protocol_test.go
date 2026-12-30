@@ -50,12 +50,18 @@ func runHistoryCase(t *testing.T, id string) []report.VisibilityObservation {
 	var observations []report.VisibilityObservation
 	mount := t.TempDir()
 	writer := startHistoryHelper(t, mount, "client1", id)
-	reader := startHistoryHelper(t, mount, "client2", id)
+	var reader cases.Client
+	if len(tc.Execution.RequiredRoles()) >= 2 {
+		reader = startHistoryHelper(t, mount, "client2", id)
+	}
 	c := &cases.CaseContext{
-		Clients: map[string]cases.Client{"client1": writer, "client2": reader},
+		Clients: map[string]cases.Client{"client1": writer},
 		Client:  writer, Reader: reader, WriterRenameReplace: writer, Checks: ledger,
 		Seed: 20260810, ConsistencyContract: "final-consistency",
 		ConsistencyWindow: time.Millisecond, Observations: &observations,
+	}
+	if reader != nil {
+		c.Clients["client2"] = reader
 	}
 	if len(tc.Execution.RequiredRoles()) == 3 {
 		c.Clients["client3"] = startHistoryHelper(t, mount, "client3", id)
@@ -131,4 +137,10 @@ func TestStrictRenameWithHelpers(t *testing.T) {
 		t.Fatal("no concurrent samples")
 	}
 	t.Logf("verified %d reads during 200 publications", count)
+}
+
+func TestMetadataP0WithHelpers(t *testing.T) {
+	for _, id := range []string{"fs.metadata_single", "fs.metadata_errno", "meta.directory_reuse_visibility", "fs.hardlink_failure_integrity", "meta.rmdir_create_race", "meta.unlink_unlink_race", "meta.rename_rename_race", "meta.rmdir_rmdir_race", "meta.rename_create_race", "meta.unlink_recreate_race", "meta.link_unlink_race", "meta.chmod_access_race", "meta.xattr_update_race"} {
+		t.Run(id, func(t *testing.T) { runHistoryCase(t, id) })
+	}
 }

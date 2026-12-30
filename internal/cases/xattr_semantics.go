@@ -3,6 +3,7 @@ package cases
 import (
 	"context"
 	"dingofs-test/internal/check"
+	"errors"
 	"fmt"
 	"slices"
 	"syscall"
@@ -267,7 +268,45 @@ func phasesXattrNamespaceMutationMatrix(ctx context.Context, c *CaseContext, beg
 	if err = checkXattrValue(ctx, c.Checks, x, "payload", keys[1], "final-middle", []byte("updated")); err != nil {
 		return err
 	}
-	return checkXattrValue(ctx, c.Checks, x, "payload", keys[2], "final-omega", []byte("c"))
+	if err = checkXattrValue(ctx, c.Checks, x, "payload", keys[2], "final-omega", []byte("c")); err != nil {
+		return err
+	}
+	ctx, phaseErr = begin("验证属性操作失败后原键值不变")
+	if phaseErr != nil {
+		return phaseErr
+	}
+	// Keep both probes independent. A false success may have changed the
+	// target. Still inspect its keys and values and run the other probe.
+	probe := func(id, key string, flags int, errno syscall.Errno) error {
+		path := "probe-" + id
+		if err := writeTestFile(ctx, c.Client, path, []byte("xattr")); err != nil {
+			return err
+		}
+		for i, k := range keys {
+			r, e := x.SetXattr(ctx, path, k, []byte{byte('a' + i)}, 0)
+			if err := operation("seed "+k, r, e); err != nil {
+				return err
+			}
+		}
+		r, e := x.SetXattr(ctx, path, key, []byte("unexpected"), flags)
+		if e != nil {
+			return e
+		}
+		result := c.Checks.Errno(id+"/errno", int(errno), r.Errno)
+		list, op, e := x.ListXattr(ctx, path)
+		if err := operation("list after "+id, op, e); err != nil {
+			return errors.Join(result, err)
+		}
+		if err := c.Checks.Bool(id+"/keys", true, slices.Equal(list, keys)); err != nil {
+			result = errors.Join(result, fmt.Errorf("%w: expected keys %q, got %q", err, keys, list))
+		}
+		for i, k := range keys {
+			result = errors.Join(result, checkXattrValue(ctx, c.Checks, x, path, k, id+"/"+k, []byte{byte('a' + i)}))
+		}
+		return result
+	}
+	return errors.Join(probe("duplicate", keys[1], xattrCreate, syscall.EEXIST),
+		probe("missing", "user.missing", xattrReplace, syscall.ENODATA))
 }
 
 func XattrUnlinkRecreateIsolation(ctx context.Context, c *CaseContext) error {

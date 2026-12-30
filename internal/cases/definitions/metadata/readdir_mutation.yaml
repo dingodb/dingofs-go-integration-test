@@ -20,7 +20,7 @@ steps:
     boundary: concurrent-namespace-mutations
     description: 写端每轮改名一个文件、删除另一个文件并新建一个文件，共执行 200 轮。读端循环分页遍历，每次遍历须成功，且至少完成一次。此阶段允许同一次遍历中出现重复名称。
     checks:
-      - expect: 修改目录期间至少完成一次目录扫描。
+      - expect: 至少一次分页扫描与改名、删除或创建的控制端请求区间重叠，无重叠时记为无结论。
         id: concurrent-scan
   - id: final-verify
     operation: 核验最终目录与文件内容

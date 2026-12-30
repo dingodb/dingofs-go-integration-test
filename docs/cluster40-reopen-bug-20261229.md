@@ -18,6 +18,7 @@
 ## 证据和定位
 
 - [13 次调用顺序与摘要](generated/cluster40-reopen-order-20261229.csv)覆盖 11 次基线与两次单参数对照。三个带 FUSE 跟踪的基线中，新句柄均保留页缓存，返回数据的 FUSE read 最小偏移为 131072，与旧前缀精确吻合。见[FUSE 记录](generated/cluster40-source-20261229-reopen.csv)。
-- 单独设置 `fuse_enable_keep_cache=false` 后，2/2 重开从偏移 0 发起 FUSE 读取，均得到完整新版。另一个先读完整旧文件的用例 `data.write_during_read_consistency` 在默认配置下 11/11 重开得到完整旧版，建议关联排查。
+- 单独设置 `fuse_enable_keep_cache=false` 后，2/2 重开从偏移 0 发起 FUSE 读取，均得到完整新版。
+- [已确认缺陷 YFXM31-45442](cluster40-source-analysis-20261229.md) 对应 `data.write_during_read_consistency`。写端覆盖并关闭后，读端用旧句柄读完再重开，默认配置下 11/11 读到完整旧版。本文的部分预读混读与该缺陷关联跟踪，是否同一根因仍待验证。
 - 核对集群提交的 `src/client/fuse/fuse_op.cc:611–623` 和 `src/client/vfs/metasystem/mds/metasystem.cc:791–815`。命中本地 inode 时，客户端先提交异步 Open，再依据本地 mtime 与记录的内核 mtime 决定是否清除页缓存。若远端版本尚未返回，旧页可能被保留，未缓存范围随后读到新版。需采集决定时的两个 mtime、远端版本和异步完成时序，才能确认具体原因。
 - 验证修复时保留默认参数，同时覆盖部分预读、完整预读、未预读、未修改文件、等长覆盖和缩短。分开记录首次重开及过期后重开，不能用后一次正确读取替代第一次结果。

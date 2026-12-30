@@ -721,11 +721,21 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, probe probeFunc) er
 				}
 				e = root.RenameReplace(f.Path, f.NewPath)
 				record("Root.RenameReplace", -1, e)
-			case "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "permission_open", "rename_nonempty":
+			case "mc_prepare", "mc_restore", "mc_unlink", "mc_rmdir", "mc_rename", "mc_alternate", "mc_create", "mc_recreate", "mc_link", "mc_revoke", "mc_set_a", "mc_set_b":
+				if root == nil || file != nil || held != nil || spec.OperationViewRoot || spec.Reclaim || spec.AllowSharedMutation || spec.JoinExisting != (spec.ActorID != "client1") || f.NewPath != "" {
+					return fmt.Errorf("invalid race helper state")
+				}
+				e = root.AtomicProbe(spec.MetadataCase, spec.ActorID, f.Op, f.Path, f.Metadata.Inode)
+				record("Root.AtomicProbe", -1, e)
+			case "md_times", "md_move_link", "md_stat_child", "md_unlink_missing", "md_unlink_repeat", "md_truncate_negative", "md_truncate_dir", "pin_child", "race_child", "link_exists", "link_missing", "deny_chmod", "race_rename", "race_unlink", "deny_write", "deny_rename", "deny_unlink", "permission_open", "rename_nonempty", "rename_conflict":
 				allowed := ((spec.MetadataCase == "metadata.alias_permission" || spec.MetadataCase == "metadata.replace_permission") && spec.ActorID == "client2" && spec.JoinExisting && f.Op == "permission_open") ||
 					(spec.MetadataCase == "meta.rename_unlink_race" && ((spec.ActorID == "client1" && f.Op == "race_rename") || (spec.ActorID == "client2" && f.Op == "race_unlink"))) ||
-					(spec.MetadataCase == "metadata.denied_mutations" && spec.ActorID == "client2" && (f.Op == "deny_write" || f.Op == "deny_rename" || f.Op == "deny_unlink")) ||
-					(spec.MetadataCase == "fs.rename_nonempty_integrity" && spec.ActorID == "client1" && f.Op == "rename_nonempty")
+					(spec.MetadataCase == "meta.rmdir_create_race" && spec.ActorID == "client2" && spec.JoinExisting && (f.Op == "pin_child" || f.Op == "race_child")) ||
+					(spec.MetadataCase == "fs.metadata_single" && spec.ActorID == "client1" && !spec.JoinExisting && (f.Op == "md_times" || f.Op == "md_move_link")) ||
+					(spec.MetadataCase == "fs.metadata_errno" && spec.ActorID == "client1" && !spec.JoinExisting && (f.Op == "md_stat_child" || f.Op == "md_unlink_missing" || f.Op == "md_unlink_repeat" || f.Op == "md_truncate_negative" || f.Op == "md_truncate_dir")) ||
+					(spec.MetadataCase == "fs.hardlink_failure_integrity" && spec.ActorID == "client1" && !spec.JoinExisting && (f.Op == "link_exists" || f.Op == "link_missing")) ||
+					(spec.MetadataCase == "metadata.denied_mutations" && spec.ActorID == "client2" && (f.Op == "deny_chmod" || f.Op == "deny_write" || f.Op == "deny_rename" || f.Op == "deny_unlink")) ||
+					(spec.MetadataCase == "fs.rename_nonempty_integrity" && spec.ActorID == "client1" && (f.Op == "rename_nonempty" || f.Op == "rename_conflict"))
 				if !allowed || root == nil || file != nil || held != nil || spec.OperationViewRoot || spec.Reclaim {
 					return fmt.Errorf("invalid metadata probe state")
 				}

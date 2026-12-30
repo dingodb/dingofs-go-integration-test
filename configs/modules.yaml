@@ -9,10 +9,10 @@ domains:
         design_groups: [F10, D22]
       namespace:
         name: 文件与目录操作
-        design_groups: [F23, F25, F22, F02, F03, F04, F07, F08, F21, D09, D10, M03, M05, M09, M10, M11, M12, M13, M15, M16, M17, M24, M25]
+        design_groups: [F23, F25, F27, F28, F29, M38, M29, M30, M31, M32, M33, M34, M35, F22, F02, F03, F04, F07, F08, F21, D09, D10, M03, M05, M09, M10, M11, M12, M13, M15, M16, M17, M24, M25]
       attr:
         name: 属性、权限与扩展属性
-        design_groups: [F09, F26, F24, F20, M18, M19, M20, M21, M26]
+        design_groups: [F09, F26, F24, F20, M18, M19, M20, M21, M26, M36, M37]
       meta-cache:
         name: 元数据一致性与缓存可见性
         design_groups: [M27, M28, M01, M02, M04, M06, M07, M08]

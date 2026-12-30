@@ -22,7 +22,7 @@ steps:
         id: readlink-target
       - expect: 对链接本身执行 lstat，结果标记为符号链接。
         id: lstat-link
-      - expect: 跟随链接执行 stat，结果不是符号链接且 inode 非零。
+      - expect: 跟随链接和直接查询目标得到同一普通文件，inode 非零且与链接自身不同。
         id: stat-target
       - expect: 通过符号链接读出的全部字节与目标文件内容一致。
         id: content-through-link

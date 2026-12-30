@@ -1,0 +1,43 @@
+version: 2
+id: fs.metadata_single
+name: 单挂载目录、链接、权限、时间与截断
+description: 分别创建 left 和 right。为 file 创建 alias 后删除 alias。两个目录均有 item，仅将相对链接 ref 从 left 移到 right。将文件改为 0640 再恢复 0600。按纳秒精度设置 atime、mtime，再分别用 UTIME_OMIT 保留另一字段。将同一文件缩至零后扩展到原长度。
+category: filesystem-function
+run_level: regression
+steps:
+- id: mkdir
+  operation: 创建并核对空目录
+  description: 分别创建 left 和 right。
+  checks:
+  - id: mkdir
+    expect: 目录类型、0700 权限、独立 inode、空集合和父目录增量准确。
+- id: hardlink
+  operation: 创建硬链接并移除一个名称
+  description: 为 file 创建 alias 后删除 alias。
+  checks:
+  - id: hardlink
+    expect: 两名同 inode、链接数为 2、内容相同，删除后原文件只剩一个引用。
+- id: symlink
+  operation: 移动相对符号链接
+  description: 两个目录均有 item，仅将相对链接 ref 从 left 移到 right。
+  checks:
+  - id: symlink
+    expect: 链接文本和自身 inode 不变，跟随查询改指新目录的 item，旧名消失。
+- id: chmod
+  operation: 修改并回读文件权限
+  description: 将文件改为 0640 再恢复 0600。
+  checks:
+  - id: chmod
+    expect: 权限准确，属主、身份、链接数、mtime 和内容保持。
+- id: times
+  operation: 设置时间并保持未指定字段
+  description: 按纳秒精度设置 atime、mtime，再分别用 UTIME_OMIT 保留另一字段。
+  checks:
+  - id: times
+    expect: 两字段按指定值回读，未指定字段原值保持，文件身份及字节不变。
+- id: truncate
+  operation: 截断到零后重新扩展
+  description: 将同一文件缩至零后扩展到原长度。
+  checks:
+  - id: truncate
+    expect: 两次重开后的长度、EOF、inode 准确，扩展区全零。

@@ -169,6 +169,12 @@ func (s *semanticsClient) Rename(_ context.Context, oldName, newName string) (ex
 	}
 	return executor.OpResult{}, nil
 }
+func (s *semanticsClient) RenameReplace(ctx context.Context, source, target string) (executor.OpResult, error) {
+	if s.links[source].Inode != 0 && s.links[source].Inode == s.links[target].Inode {
+		return executor.OpResult{}, nil
+	}
+	return s.Rename(ctx, source, target)
+}
 func (s *semanticsClient) Exists(_ context.Context, name string) (bool, executor.OpResult, error) {
 	_, ok := s.data[name]
 	return ok, executor.OpResult{}, nil
@@ -247,7 +253,14 @@ func (s *semanticsClient) Readlink(_ context.Context, name string) (string, exec
 	}
 	return target, executor.OpResult{}, nil
 }
-func (s *semanticsClient) SetXattr(_ context.Context, name, key string, value []byte, _ int) (executor.OpResult, error) {
+func (s *semanticsClient) SetXattr(_ context.Context, name, key string, value []byte, flags int) (executor.OpResult, error) {
+	_, exists := s.xattrs[name][key]
+	if flags == xattrCreate && exists {
+		return executor.OpResult{Errno: int(syscall.EEXIST)}, nil
+	}
+	if flags == xattrReplace && !exists {
+		return executor.OpResult{Errno: int(syscall.ENODATA)}, nil
+	}
 	if s.xattrs[name] == nil {
 		s.xattrs[name] = map[string][]byte{}
 	}
@@ -303,7 +316,7 @@ func TestHardlinkInodeCoherenceRejectsWrongReaderInode(t *testing.T) {
 	data := map[string][]byte{}
 	writer := &semanticsClient{data: data, links: map[string]executor.FileMetadata{"source": {Inode: 11, Nlink: 1}}}
 	reader := &semanticsClient{data: data, links: map[string]executor.FileMetadata{"source": {Inode: 11, Nlink: 2}, "alias": {Inode: 12, Nlink: 2}}}
-	ledger := semanticsLedger(t, "source-published", "link-created", "same-inode", "nlink-two", "alias-content", "source-absent", "remaining-inode", "remaining-nlink", "remaining-link")
+	ledger := semanticsLedger(t, "source-published", "link-created", "same-inode", "nlink-two", "alias-content", "preserved/source", "preserved/alias", "source-absent", "remaining-inode", "remaining-nlink", "remaining-link")
 	err := HardlinkInodeCoherence(context.Background(), &CaseContext{Client: writer, Reader: reader, Checks: ledger, Seed: 1, ConsistencyWindow: time.Second})
 	if err == nil || ledger.Finish().Status != report.Fail {
 		t.Fatalf("wrong hardlink inode accepted: err=%v result=%+v", err, ledger.Finish())
@@ -342,7 +355,7 @@ func TestXattrLifecycleMatrix(t *testing.T) {
 
 func TestXattrNamespaceMutationMatrix(t *testing.T) {
 	client := newSemanticsClient()
-	ledger := semanticsLedger(t, "file-created", "keys-created", "keys-listed", "middle-updated", "alpha-unchanged", "omega-unchanged", "edge-removed", "final-list", "final-middle", "final-omega")
+	ledger := semanticsLedger(t, "file-created", "keys-created", "keys-listed", "middle-updated", "alpha-unchanged", "omega-unchanged", "edge-removed", "final-list", "final-middle", "final-omega", "duplicate/errno", "duplicate/keys", "duplicate/user.alpha", "duplicate/user.middle", "duplicate/user.omega", "missing/errno", "missing/keys", "missing/user.alpha", "missing/user.middle", "missing/user.omega")
 	if err := XattrNamespaceMutationMatrix(context.Background(), &CaseContext{Client: client, Checks: ledger}); err != nil || ledger.Finish().Status != report.Pass {
 		t.Fatalf("xattr namespace matrix failed: err=%v result=%+v", err, ledger.Finish())
 	}

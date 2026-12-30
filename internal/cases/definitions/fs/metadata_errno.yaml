@@ -1,0 +1,69 @@
+version: 2
+id: fs.metadata_errno
+name: 单挂载查询、遍历、删除与截断失败完整性
+description: 准备普通文件 file 和旁路 dir/item，保存三者快照。对 file/child 发起 stat。对 file 打开目录并列举。对 absent 打开目录并列举。直接 unlinkat 删除 absent。创建 removed 并删除，查明旧名消失后再次 unlinkat。对 file 执行 truncate(-1)。对 dir 执行 truncate(0)。
+category: filesystem-function
+run_level: regression
+steps:
+- id: baseline
+  operation: 准备文件与旁路目录
+  description: 准备普通文件 file 和旁路 dir/item，保存三者快照。
+  checks:
+  - id: baseline
+    expect: 两个文件字节、属性与目录项集合正确。
+- id: stat
+  operation: 查询普通文件的子项
+  description: 对 file/child 发起 stat。
+  checks:
+  - id: stat/errno
+    expect: 系统调用返回 ENOTDIR。
+  - id: stat/state
+    expect: 无部分结果，目录集合、三者属性、两文件内容不变。
+- id: list-file
+  operation: 列举普通文件
+  description: 对 file 打开目录并列举。
+  checks:
+  - id: list-file/errno
+    expect: 系统调用返回 ENOTDIR。
+  - id: list-file/state
+    expect: 无部分结果，目录集合、三者属性、两文件内容不变。
+- id: list-missing
+  operation: 列举缺失目录
+  description: 对 absent 打开目录并列举。
+  checks:
+  - id: list-missing/errno
+    expect: 系统调用返回 ENOENT。
+  - id: list-missing/state
+    expect: 无部分结果，目录集合、三者属性、两文件内容不变。
+- id: missing
+  operation: 删除从未创建的文件
+  description: 直接 unlinkat 删除 absent。
+  checks:
+  - id: missing/errno
+    expect: 系统调用返回 ENOENT。
+  - id: missing/state
+    expect: 无部分结果，目录集合、三者属性、两文件内容不变。
+- id: repeat
+  operation: 重复删除文件
+  description: 创建 removed 并删除，查明旧名消失后再次 unlinkat。
+  checks:
+  - id: repeat/errno
+    expect: 系统调用返回 ENOENT。
+  - id: repeat/state
+    expect: 无部分结果，目录集合、三者属性、两文件内容不变。
+- id: negative
+  operation: 指定负长度截断
+  description: 对 file 执行 truncate(-1)。
+  checks:
+  - id: negative/errno
+    expect: 系统调用返回 EINVAL。
+  - id: negative/state
+    expect: 无部分结果，目录集合、三者属性、两文件内容不变。
+- id: directory
+  operation: 截断目录
+  description: 对 dir 执行 truncate(0)。
+  checks:
+  - id: directory/errno
+    expect: 系统调用返回 EISDIR。
+  - id: directory/state
+    expect: 无部分结果，目录集合、三者属性、两文件内容不变。

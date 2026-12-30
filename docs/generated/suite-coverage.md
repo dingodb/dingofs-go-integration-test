@@ -4,7 +4,7 @@
 
 查 Run 范围、资源和权限，见[入口索引](suite-index.md)。按预设查适用用例，见[客户端预设与 Case 覆盖矩阵](#客户端预设与-case-覆盖矩阵)。按测试目标选择入口，见[套件选择指南](../suite-selection.md)。按用例 ID 查所属 Group，见[Case 覆盖索引](#case-覆盖索引)。
 
-61 份配置定义了 92 个 Suite 和 362 个 Group。按每个 Group 计一次，共 908 个用例实例，选用了 285 个不同 Case（共注册 285 个）。
+61 份配置定义了 95 个 Suite 和 369 个 Group。按每个 Group 计一次，共 950 个用例实例，选用了 298 个不同 Case（共注册 298 个）。
 
 全部已注册 Case 均被正式 Group 选用。
 
@@ -109,36 +109,39 @@
 | `filesystem/existing-mounts.yaml` | [quick](#suite-70) | 1 | 6 |
 | `filesystem/existing-mounts.yaml` | [smoke](#suite-71) | 1 | 2 |
 | `filesystem/file.yaml` | [integration](#suite-72) | 3 | 31 |
-| `filesystem/file.yaml` | [regression](#suite-73) | 3 | 10 |
-| `filesystem/namespace.yaml` | [namespace-integrity](#suite-74) | 3 | 3 |
-| `filesystem/namespace.yaml` | [namespace-parallel](#suite-75) | 1 | 7 |
-| `filesystem/namespace.yaml` | [namespace-races](#suite-76) | 1 | 2 |
-| `filesystem/permission.yaml` | [metadata-p0](#suite-77) | 2 | 9 |
-| `filesystem/publication.yaml` | [integration](#suite-78) | 14 | 20 |
+| `filesystem/file.yaml` | [metadata-regression](#suite-73) | 3 | 9 |
+| `filesystem/file.yaml` | [metadata-risk](#suite-74) | 3 | 8 |
+| `filesystem/file.yaml` | [regression](#suite-75) | 3 | 10 |
+| `filesystem/namespace.yaml` | [namespace-atomic](#suite-76) | 1 | 12 |
+| `filesystem/namespace.yaml` | [namespace-integrity](#suite-77) | 3 | 7 |
+| `filesystem/namespace.yaml` | [namespace-parallel](#suite-78) | 1 | 7 |
+| `filesystem/namespace.yaml` | [namespace-races](#suite-79) | 1 | 11 |
+| `filesystem/permission.yaml` | [metadata-p0](#suite-80) | 2 | 9 |
+| `filesystem/publication.yaml` | [integration](#suite-81) | 14 | 20 |
 
 ### management
 
 | 配置文件 | Suite | Group 数 | 用例实例数 |
 | --- | --- | ---: | ---: |
-| `management/client-startup-binary.yaml` | [client-startup-binary](#suite-79) | 2 | 4 |
-| `management/client-startup.yaml` | [client-startup](#suite-80) | 3 | 6 |
-| `management/dirstat.yaml` | [accounting](#suite-81) | 1 | 3 |
-| `management/quota.yaml` | [integration](#suite-82) | 1 | 5 |
-| `management/subdir.yaml` | [integration](#suite-83) | 2 | 4 |
-| `management/trash.yaml` | [integration](#suite-84) | 1 | 1 |
-| `management/warmup.yaml` | [integration](#suite-85) | 1 | 1 |
+| `management/client-startup-binary.yaml` | [client-startup-binary](#suite-82) | 2 | 4 |
+| `management/client-startup.yaml` | [client-startup](#suite-83) | 3 | 6 |
+| `management/dirstat.yaml` | [accounting](#suite-84) | 1 | 3 |
+| `management/quota.yaml` | [integration](#suite-85) | 1 | 5 |
+| `management/subdir.yaml` | [integration](#suite-86) | 2 | 4 |
+| `management/trash.yaml` | [integration](#suite-87) | 1 | 1 |
+| `management/warmup.yaml` | [integration](#suite-88) | 1 | 1 |
 
 ### recovery
 
 | 配置文件 | Suite | Group 数 | 用例实例数 |
 | --- | --- | ---: | ---: |
-| `recovery/cache-restart.yaml` | [writeback-recovery](#suite-86) | 2 | 2 |
-| `recovery/client-crash.yaml` | [fault](#suite-87) | 5 | 5 |
-| `recovery/crash-diagnostics.yaml` | [diagnostics](#suite-88) | 8 | 8 |
-| `recovery/remount.yaml` | [remount](#suite-89) | 1 | 1 |
-| `recovery/writeback.yaml` | [integration](#suite-90) | 3 | 3 |
-| `recovery/writeback.yaml` | [recovery](#suite-91) | 3 | 3 |
-| `recovery/writeback.yaml` | [writeback-limited](#suite-92) | 2 | 2 |
+| `recovery/cache-restart.yaml` | [writeback-recovery](#suite-89) | 2 | 2 |
+| `recovery/client-crash.yaml` | [fault](#suite-90) | 5 | 5 |
+| `recovery/crash-diagnostics.yaml` | [diagnostics](#suite-91) | 8 | 8 |
+| `recovery/remount.yaml` | [remount](#suite-92) | 1 | 1 |
+| `recovery/writeback.yaml` | [integration](#suite-93) | 3 | 3 |
+| `recovery/writeback.yaml` | [recovery](#suite-94) | 3 | 3 |
+| `recovery/writeback.yaml` | [writeback-limited](#suite-95) | 2 | 2 |
 
 ## 客户端预设与 Case 覆盖矩阵
 
@@ -170,10 +173,10 @@
 | 客户端预设 | 存储 / 本地读 / 暂存 | 缓存组 / 填充 / 写回 | 其他显式设置 | Suite | Case 数 | Case ID |
 | --- | --- | --- | --- | --- | ---: | --- |
 | <a id="preset-cto-direct"></a>[`cto-direct`](../../configs/profiles/clients/cto.yaml) | none / 关 / 开 | — / 关 / 关 | VFS 目录项 0 秒<br>VFS inode 0 秒<br>VFS Chunk 0 秒<br>FUSE 属性 0 秒<br>FUSE 目录项 0 秒<br>FUSE 直接 I/O 开<br>FUSE 保留页缓存 关<br>小文件预热 关 | [consistency/cto-matrix/cto-baseline](#suite-28)<br>[consistency/cto-matrix/cto-matrix](#suite-29)<br>[data/boundary-io/boundary-io](#suite-54) | 10 | `data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.overwrite_reopen_visibility`<br>`data.truncate_append_handoff`<br>`data.truncate_open_fd_visibility`<br>`data.write_during_read_consistency` |
-| <a id="preset-fuse-metadata-off"></a>[`fuse-metadata-off`](../../configs/profiles/clients/metadata.yaml) | disk / 关 / 关 | — / 默认 / 关 | FUSE 属性 0 秒<br>FUSE 目录项 0 秒<br>FUSE readdir 关 | [consistency/cache-expiry/cache-expiry](#suite-23)<br>[consistency/namespace/integration](#suite-41)<br>[filesystem/publication/integration](#suite-78) | 4 | `meta.directory_publish_participant`<br>`meta.negative_dentry_rename_publish`<br>`meta.rename_visibility`<br>`metadata.ctime_cross_client` |
-| <a id="preset-local-and-remote-cache"></a>[`local-and-remote-cache`](../../configs/profiles/clients/remote-shared.yaml) | disk / 开 / 开 | shared / 开 / 关 | — | [cache/invalidation/cache-refresh](#suite-11)<br>[cache/layered/cache-layered-read](#suite-13)<br>[consistency/client-p0/client-p0](#suite-24)<br>[consistency/close-to-open/close-to-open](#suite-25)<br>[consistency/publication/joint-publication](#suite-45)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cross-client-visibility](#suite-49)<br>[consistency/visibility/regression](#suite-50)<br>[data/basic-io/basic-io](#suite-53)<br>[data/boundary-io/boundary-io](#suite-54)<br>[data/client-io/client-io](#suite-55)<br>[data/concurrent-io/data-transitions](#suite-57)<br>[data/file-patterns/file-patterns](#suite-58)<br>[data/read-write/cache-file-io](#suite-65)<br>[filesystem/publication/integration](#suite-78) | 44 | `cache.layered_path_isolation`<br>`cache.layered_peer_handoff`<br>`cache.layered_read`<br>`cache.refresh_layered_cycles`<br>`cache.refresh_layered_recreate`<br>`cache.refresh_layered_replace`<br>`data.alias_append_after_cut`<br>`data.append_visibility`<br>`data.chunk_cut_regrow`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.disjoint_pwrite`<br>`data.fdatasync_replace`<br>`data.fsync_visibility`<br>`data.generation_first_open`<br>`data.generation_invalidation_matrix`<br>`data.held_alias_rename`<br>`data.mixed_tail_handoff`<br>`data.negative_alias_publish`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.size_boundary_transitions`<br>`data.sparse_double_seam`<br>`data.sparse_seek_write`<br>`data.sync_rename_close`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_visibility`<br>`data.unlink_recreate_immediate`<br>`io.block_size_integrity_matrix`<br>`io.random_mixed`<br>`io.random_reopen_cold`<br>`io.random_reopen_hot`<br>`io.random_reopen_quiet`<br>`io.random_sequential_pattern_matrix`<br>`io.random_write_peer_read`<br>`io.random_write_sequential_read`<br>`meta.directory_tree_rename_visibility`<br>`meta.rename_visibility`<br>`meta.swap_layered`<br>`meta.warm_tree_replacement` |
+| <a id="preset-fuse-metadata-off"></a>[`fuse-metadata-off`](../../configs/profiles/clients/metadata.yaml) | disk / 关 / 关 | — / 默认 / 关 | FUSE 属性 0 秒<br>FUSE 目录项 0 秒<br>FUSE readdir 关 | [consistency/cache-expiry/cache-expiry](#suite-23)<br>[consistency/namespace/integration](#suite-41)<br>[filesystem/publication/integration](#suite-81) | 4 | `meta.directory_publish_participant`<br>`meta.negative_dentry_rename_publish`<br>`meta.rename_visibility`<br>`metadata.ctime_cross_client` |
+| <a id="preset-local-and-remote-cache"></a>[`local-and-remote-cache`](../../configs/profiles/clients/remote-shared.yaml) | disk / 开 / 开 | shared / 开 / 关 | — | [cache/invalidation/cache-refresh](#suite-11)<br>[cache/layered/cache-layered-read](#suite-13)<br>[consistency/client-p0/client-p0](#suite-24)<br>[consistency/close-to-open/close-to-open](#suite-25)<br>[consistency/publication/joint-publication](#suite-45)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cross-client-visibility](#suite-49)<br>[consistency/visibility/regression](#suite-50)<br>[data/basic-io/basic-io](#suite-53)<br>[data/boundary-io/boundary-io](#suite-54)<br>[data/client-io/client-io](#suite-55)<br>[data/concurrent-io/data-transitions](#suite-57)<br>[data/file-patterns/file-patterns](#suite-58)<br>[data/read-write/cache-file-io](#suite-65)<br>[filesystem/publication/integration](#suite-81) | 44 | `cache.layered_path_isolation`<br>`cache.layered_peer_handoff`<br>`cache.layered_read`<br>`cache.refresh_layered_cycles`<br>`cache.refresh_layered_recreate`<br>`cache.refresh_layered_replace`<br>`data.alias_append_after_cut`<br>`data.append_visibility`<br>`data.chunk_cut_regrow`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.disjoint_pwrite`<br>`data.fdatasync_replace`<br>`data.fsync_visibility`<br>`data.generation_first_open`<br>`data.generation_invalidation_matrix`<br>`data.held_alias_rename`<br>`data.mixed_tail_handoff`<br>`data.negative_alias_publish`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.size_boundary_transitions`<br>`data.sparse_double_seam`<br>`data.sparse_seek_write`<br>`data.sync_rename_close`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_visibility`<br>`data.unlink_recreate_immediate`<br>`io.block_size_integrity_matrix`<br>`io.random_mixed`<br>`io.random_reopen_cold`<br>`io.random_reopen_hot`<br>`io.random_reopen_quiet`<br>`io.random_sequential_pattern_matrix`<br>`io.random_write_peer_read`<br>`io.random_write_sequential_read`<br>`meta.directory_tree_rename_visibility`<br>`meta.rename_visibility`<br>`meta.swap_layered`<br>`meta.warm_tree_replacement` |
 | <a id="preset-local-read-cache"></a>[`local-read-cache`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 关 | — | [cache/expiry/cache-data-expiry](#suite-5)<br>[cache/invalidation/cache-refresh](#suite-11)<br>[cache/local-hit/local-read](#suite-14)<br>[cache/local-invalidation/cache-local-invalidation](#suite-15)<br>[cache/member-lifecycle/integration](#suite-16)<br>[cache/read-path/cache-read-path](#suite-20)<br>[consistency/cto-matrix/cto-matrix](#suite-29)<br>[consistency/publication/joint-publication](#suite-45)<br>[consistency/visibility/cache-baseline](#suite-46)<br>[data/basic-io/basic-io](#suite-53)<br>[data/file-patterns/file-patterns](#suite-58) | 29 | `cache.local_disk_read`<br>`cache.local_expire_refill`<br>`cache.local_hot_append`<br>`cache.local_hot_overwrite`<br>`cache.local_hot_rename_recreate`<br>`cache.local_hot_truncate`<br>`cache.local_hot_unlink_recreate`<br>`cache.refresh_local_cycles`<br>`cache.refresh_local_overwrite`<br>`cache.refresh_local_recreate`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.overwrite`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.truncate_visibility`<br>`data.unlink_recreate_visibility`<br>`fs.smoke`<br>`io.parallel_files_single`<br>`io.random_mixed`<br>`io.random_write_random_read`<br>`io.random_write_sequential_read`<br>`io.sequential_mixed`<br>`io.sequential_write_random_read`<br>`meta.swap_local` |
-| <a id="preset-local-read-cache-stage-off"></a>[`local-read-cache-stage-off`](../../configs/profiles/clients/local.yaml) | disk / 开 / 关 | — / 默认 / 关 | — | [consistency/cache-expiry/cache-expiry](#suite-23)<br>[consistency/close-to-open/close-to-open](#suite-25)<br>[consistency/publication-reads/publication-reads](#suite-44)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cache-smoke](#suite-48)<br>[consistency/visibility/cross-client-visibility](#suite-49)<br>[data/boundary-io/boundary-io](#suite-54)<br>[data/client-io/client-io](#suite-55)<br>[data/file-patterns/file-patterns](#suite-58)<br>[data/read-write/cache-file-io](#suite-65)<br>[filesystem/publication/integration](#suite-78)<br>[recovery/client-crash/fault](#suite-87)<br>[recovery/crash-diagnostics/diagnostics](#suite-88) | 40 | `data.append_visibility`<br>`data.chunk_cache_matrix`<br>`data.close_only_crash_diagnostic`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.disjoint_pwrite`<br>`data.fdatasync_replace`<br>`data.fsync_crash_recovery`<br>`data.fsync_visibility`<br>`data.generation_first_open`<br>`data.held_reopen_first`<br>`data.open_unsynced_crash_diagnostic`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.reopen_quiet`<br>`data.reopen_sample`<br>`data.serial_strict_matrix`<br>`data.size_boundary_transitions`<br>`data.sparse_seek_write`<br>`data.truncate_append_handoff`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_visibility`<br>`data.unlink_recreate_immediate`<br>`data.unlink_recreate_visibility`<br>`io.block_size_integrity_matrix`<br>`io.parallel_files_triple`<br>`io.random_reopen_cold`<br>`io.random_reopen_hot`<br>`io.random_reopen_quiet`<br>`io.random_sequential_pattern_matrix`<br>`io.random_write_peer_read`<br>`io.rotate_direct`<br>`meta.directory_tree_rename_visibility`<br>`meta.readdir_mutation`<br>`meta.rename_overwrite_atomicity`<br>`meta.rename_visibility` |
+| <a id="preset-local-read-cache-stage-off"></a>[`local-read-cache-stage-off`](../../configs/profiles/clients/local.yaml) | disk / 开 / 关 | — / 默认 / 关 | — | [consistency/cache-expiry/cache-expiry](#suite-23)<br>[consistency/close-to-open/close-to-open](#suite-25)<br>[consistency/publication-reads/publication-reads](#suite-44)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cache-smoke](#suite-48)<br>[consistency/visibility/cross-client-visibility](#suite-49)<br>[data/boundary-io/boundary-io](#suite-54)<br>[data/client-io/client-io](#suite-55)<br>[data/file-patterns/file-patterns](#suite-58)<br>[data/read-write/cache-file-io](#suite-65)<br>[filesystem/publication/integration](#suite-81)<br>[recovery/client-crash/fault](#suite-90)<br>[recovery/crash-diagnostics/diagnostics](#suite-91) | 40 | `data.append_visibility`<br>`data.chunk_cache_matrix`<br>`data.close_only_crash_diagnostic`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.disjoint_pwrite`<br>`data.fdatasync_replace`<br>`data.fsync_crash_recovery`<br>`data.fsync_visibility`<br>`data.generation_first_open`<br>`data.held_reopen_first`<br>`data.open_unsynced_crash_diagnostic`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.reopen_quiet`<br>`data.reopen_sample`<br>`data.serial_strict_matrix`<br>`data.size_boundary_transitions`<br>`data.sparse_seek_write`<br>`data.truncate_append_handoff`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_visibility`<br>`data.unlink_recreate_immediate`<br>`data.unlink_recreate_visibility`<br>`io.block_size_integrity_matrix`<br>`io.parallel_files_triple`<br>`io.random_reopen_cold`<br>`io.random_reopen_hot`<br>`io.random_reopen_quiet`<br>`io.random_sequential_pattern_matrix`<br>`io.random_write_peer_read`<br>`io.rotate_direct`<br>`meta.directory_tree_rename_visibility`<br>`meta.readdir_mutation`<br>`meta.rename_overwrite_atomicity`<br>`meta.rename_visibility` |
 | <a id="preset-local-selective-writeback"></a>[`local-selective-writeback`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 关 | 写回后缀 `".txt:.yaml"` | [cache/local-invalidation/cache-local-invalidation](#suite-15) | 1 | `cache.writeback_suffix` |
 | <a id="preset-local-stage-remote-fill-on-read"></a>[`local-stage-remote-fill-on-read`](../../configs/profiles/clients/remote-isolated.yaml) | disk / 关 / 开 | subject / 关 / 关 | — | [cache/fill-policy/isolated-clients](#suite-8)<br>[cache/member-lifecycle/integration](#suite-16) | 1 | `cache.local_stage_remote_fill_false_cto_read` |
 | <a id="preset-local-stage-remote-fill-on-write"></a>[`local-stage-remote-fill-on-write`](../../configs/profiles/clients/remote-isolated.yaml) | disk / 关 / 开 | subject / 开 / 关 | — | [cache/fill-policy/isolated-clients](#suite-8)<br>[cache/member-lifecycle/integration](#suite-16) | 1 | `cache.local_stage_remote_fill_true_cto_read` |
@@ -181,9 +184,9 @@
 | <a id="preset-local-stage-shared-remote-fill-on-write"></a>[`local-stage-shared-remote-fill-on-write`](../../configs/profiles/clients/remote-shared.yaml) | disk / 关 / 开 | shared / 开 / 关 | — | [cache/read-path/cache-read-path](#suite-20) | 3 | `cache.local_stage_remote_fill_true_cto_read`<br>`data.overwrite`<br>`fs.smoke` |
 | <a id="preset-local-stage-shared-remote-writeback-fill-off"></a>[`local-stage-shared-remote-writeback-fill-off`](../../configs/profiles/clients/remote-shared.yaml) | disk / 关 / 开 | shared / 关 / 开 | 写回后缀 `""` | [cache/read-path/cache-read-path](#suite-20) | 3 | `cache.local_stage_remote_fill_false_writeback_read`<br>`data.overwrite`<br>`fs.smoke` |
 | <a id="preset-local-stage-shared-remote-writeback-fill-on"></a>[`local-stage-shared-remote-writeback-fill-on`](../../configs/profiles/clients/remote-shared.yaml) | disk / 关 / 开 | shared / 开 / 开 | 写回后缀 `""` | [cache/read-path/cache-read-path](#suite-20) | 3 | `cache.local_stage_remote_fill_true_writeback_read`<br>`data.overwrite`<br>`fs.smoke` |
-| <a id="preset-local-writeback"></a>[`local-writeback`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 开 | 写回后缀 `""` | [cache/invalidation/cache-refresh](#suite-11)<br>[cache/local-invalidation/cache-local-invalidation](#suite-15)<br>[cache/member-lifecycle/integration](#suite-16)<br>[cache/read-path/cache-read-path](#suite-20)<br>[consistency/client-p0/client-p0](#suite-24)<br>[consistency/publication-reads/publication-reads](#suite-44)<br>[consistency/publication/joint-publication](#suite-45)<br>[consistency/visibility/cache-baseline](#suite-46)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cross-client-visibility](#suite-49)<br>[data/basic-io/basic-io](#suite-53)<br>[data/boundary-io/boundary-io](#suite-54)<br>[data/client-io/client-io](#suite-55)<br>[data/concurrent-io/data-transitions](#suite-57)<br>[data/file-patterns/file-patterns](#suite-58)<br>[data/random-mutation/random-mutation](#suite-63)<br>[data/read-write/cache-file-io](#suite-65)<br>[data/request-size/large-requests](#suite-66)<br>[data/request-size/request-size](#suite-67)<br>[filesystem/publication/integration](#suite-78)<br>[recovery/writeback/integration](#suite-90)<br>[recovery/writeback/recovery](#suite-91)<br>[recovery/writeback/writeback-limited](#suite-92) | 72 | `cache.local_disk_writeback_read`<br>`cache.refresh_writeback_replace`<br>`cache.refresh_writeback_shorten`<br>`cache.writeback_hot_mutation`<br>`data.alias_append_after_cut`<br>`data.alias_patch_refresh`<br>`data.append_visibility`<br>`data.chunk_cut_regrow`<br>`data.deep_tree_move`<br>`data.disjoint_pwrite`<br>`data.empty_peer_rewrite`<br>`data.fdatasync_replace`<br>`data.fsync_open_sample`<br>`data.fsync_visibility`<br>`data.generation_first_open`<br>`data.held_alias_rename`<br>`data.hot_replace`<br>`data.hot_replace_held`<br>`data.mixed_seam_swap`<br>`data.mixed_tail_handoff`<br>`data.negative_alias_publish`<br>`data.overwrite`<br>`data.overwrite_visibility`<br>`data.random_overwrite_drained`<br>`data.random_overwrite_remount`<br>`data.recreate_dual_write`<br>`data.replace_alias_race`<br>`data.replace_linked_pair`<br>`data.rotate_then_patch`<br>`data.same_page_writes`<br>`data.seam_handoff`<br>`data.seeded_truncate_mix`<br>`data.shrink_prefix_race`<br>`data.shrink_sparse_patch`<br>`data.size_boundary_transitions`<br>`data.sliding_handoff`<br>`data.sparse_double_seam`<br>`data.sparse_seek_write`<br>`data.sync_rename_close`<br>`data.truncate_append_handoff`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_patch_cycles`<br>`data.truncate_visibility`<br>`data.unlink_recreate_immediate`<br>`data.unlink_recreate_visibility`<br>`data.writeback_remote_persistence`<br>`data.writeback_restart_recovery`<br>`data.writeback_stale_stage_no_replay`<br>`data.writer_return`<br>`fs.smoke`<br>`io.block_size_integrity_matrix`<br>`io.large_requests_single`<br>`io.large_requests_triple`<br>`io.mixed_files_direct`<br>`io.mixed_partitions`<br>`io.parallel_files_single`<br>`io.parallel_files_triple`<br>`io.random_mixed`<br>`io.random_reopen_cold`<br>`io.random_reopen_hot`<br>`io.random_reopen_quiet`<br>`io.random_sequential_pattern_matrix`<br>`io.random_write_peer_read`<br>`io.random_write_random_read`<br>`io.random_write_sequential_read`<br>`io.request_sizes_single`<br>`io.request_sizes_triple`<br>`io.rotate_direct`<br>`io.sequential_mixed`<br>`io.sequential_write_random_read`<br>`meta.directory_tree_rename_visibility`<br>`meta.rename_visibility` |
-| <a id="preset-local-writeback-backlog"></a>[`local-writeback-backlog`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 开 | 写回后缀 `""`<br>写带宽 1 MB/s<br>分片 1<br>上传并发 1 | [recovery/writeback/recovery](#suite-91)<br>[recovery/writeback/writeback-limited](#suite-92) | 1 | `data.writeback_restart_recovery` |
-| <a id="preset-local-writeback-default-suffix"></a>[`local-writeback-default-suffix`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 开 | — | [consistency/close-to-open/close-to-open](#suite-25)<br>[consistency/metadata/metadata-cache](#suite-38)<br>[consistency/metadata/metadata-single](#suite-39)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cache-smoke](#suite-48)<br>[recovery/client-crash/fault](#suite-87)<br>[recovery/crash-diagnostics/diagnostics](#suite-88) | 26 | `data.chunk_cache_matrix`<br>`data.close_only_crash_diagnostic`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.disjoint_pwrite`<br>`data.fsync_crash_recovery`<br>`data.fsync_visibility`<br>`data.generation_invalidation_matrix`<br>`data.open_unsynced_crash_diagnostic`<br>`data.overwrite_reopen_visibility`<br>`data.serial_strict_matrix`<br>`data.size_transition_matrix`<br>`data.sparse_seek_write`<br>`data.two_writer_truncate_append`<br>`data.writeback_recreate_inode`<br>`data.writeback_rename_held_fd`<br>`data.writeback_rename_publish`<br>`meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.readdir_mutation`<br>`meta.remote_metadata_matrix`<br>`meta.rename_overwrite_atomicity` |
+| <a id="preset-local-writeback"></a>[`local-writeback`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 开 | 写回后缀 `""` | [cache/invalidation/cache-refresh](#suite-11)<br>[cache/local-invalidation/cache-local-invalidation](#suite-15)<br>[cache/member-lifecycle/integration](#suite-16)<br>[cache/read-path/cache-read-path](#suite-20)<br>[consistency/client-p0/client-p0](#suite-24)<br>[consistency/publication-reads/publication-reads](#suite-44)<br>[consistency/publication/joint-publication](#suite-45)<br>[consistency/visibility/cache-baseline](#suite-46)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cross-client-visibility](#suite-49)<br>[data/basic-io/basic-io](#suite-53)<br>[data/boundary-io/boundary-io](#suite-54)<br>[data/client-io/client-io](#suite-55)<br>[data/concurrent-io/data-transitions](#suite-57)<br>[data/file-patterns/file-patterns](#suite-58)<br>[data/random-mutation/random-mutation](#suite-63)<br>[data/read-write/cache-file-io](#suite-65)<br>[data/request-size/large-requests](#suite-66)<br>[data/request-size/request-size](#suite-67)<br>[filesystem/publication/integration](#suite-81)<br>[recovery/writeback/integration](#suite-93)<br>[recovery/writeback/recovery](#suite-94)<br>[recovery/writeback/writeback-limited](#suite-95) | 72 | `cache.local_disk_writeback_read`<br>`cache.refresh_writeback_replace`<br>`cache.refresh_writeback_shorten`<br>`cache.writeback_hot_mutation`<br>`data.alias_append_after_cut`<br>`data.alias_patch_refresh`<br>`data.append_visibility`<br>`data.chunk_cut_regrow`<br>`data.deep_tree_move`<br>`data.disjoint_pwrite`<br>`data.empty_peer_rewrite`<br>`data.fdatasync_replace`<br>`data.fsync_open_sample`<br>`data.fsync_visibility`<br>`data.generation_first_open`<br>`data.held_alias_rename`<br>`data.hot_replace`<br>`data.hot_replace_held`<br>`data.mixed_seam_swap`<br>`data.mixed_tail_handoff`<br>`data.negative_alias_publish`<br>`data.overwrite`<br>`data.overwrite_visibility`<br>`data.random_overwrite_drained`<br>`data.random_overwrite_remount`<br>`data.recreate_dual_write`<br>`data.replace_alias_race`<br>`data.replace_linked_pair`<br>`data.rotate_then_patch`<br>`data.same_page_writes`<br>`data.seam_handoff`<br>`data.seeded_truncate_mix`<br>`data.shrink_prefix_race`<br>`data.shrink_sparse_patch`<br>`data.size_boundary_transitions`<br>`data.sliding_handoff`<br>`data.sparse_double_seam`<br>`data.sparse_seek_write`<br>`data.sync_rename_close`<br>`data.truncate_append_handoff`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_patch_cycles`<br>`data.truncate_visibility`<br>`data.unlink_recreate_immediate`<br>`data.unlink_recreate_visibility`<br>`data.writeback_remote_persistence`<br>`data.writeback_restart_recovery`<br>`data.writeback_stale_stage_no_replay`<br>`data.writer_return`<br>`fs.smoke`<br>`io.block_size_integrity_matrix`<br>`io.large_requests_single`<br>`io.large_requests_triple`<br>`io.mixed_files_direct`<br>`io.mixed_partitions`<br>`io.parallel_files_single`<br>`io.parallel_files_triple`<br>`io.random_mixed`<br>`io.random_reopen_cold`<br>`io.random_reopen_hot`<br>`io.random_reopen_quiet`<br>`io.random_sequential_pattern_matrix`<br>`io.random_write_peer_read`<br>`io.random_write_random_read`<br>`io.random_write_sequential_read`<br>`io.request_sizes_single`<br>`io.request_sizes_triple`<br>`io.rotate_direct`<br>`io.sequential_mixed`<br>`io.sequential_write_random_read`<br>`meta.directory_tree_rename_visibility`<br>`meta.rename_visibility` |
+| <a id="preset-local-writeback-backlog"></a>[`local-writeback-backlog`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 开 | 写回后缀 `""`<br>写带宽 1 MB/s<br>分片 1<br>上传并发 1 | [recovery/writeback/recovery](#suite-94)<br>[recovery/writeback/writeback-limited](#suite-95) | 1 | `data.writeback_restart_recovery` |
+| <a id="preset-local-writeback-default-suffix"></a>[`local-writeback-default-suffix`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 开 | — | [consistency/close-to-open/close-to-open](#suite-25)<br>[consistency/metadata/metadata-cache](#suite-38)<br>[consistency/metadata/metadata-single](#suite-39)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cache-smoke](#suite-48)<br>[recovery/client-crash/fault](#suite-90)<br>[recovery/crash-diagnostics/diagnostics](#suite-91) | 26 | `data.chunk_cache_matrix`<br>`data.close_only_crash_diagnostic`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.disjoint_pwrite`<br>`data.fsync_crash_recovery`<br>`data.fsync_visibility`<br>`data.generation_invalidation_matrix`<br>`data.open_unsynced_crash_diagnostic`<br>`data.overwrite_reopen_visibility`<br>`data.serial_strict_matrix`<br>`data.size_transition_matrix`<br>`data.sparse_seek_write`<br>`data.two_writer_truncate_append`<br>`data.writeback_recreate_inode`<br>`data.writeback_rename_held_fd`<br>`data.writeback_rename_publish`<br>`meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.readdir_mutation`<br>`meta.remote_metadata_matrix`<br>`meta.rename_overwrite_atomicity` |
 | <a id="preset-local-writeback-fuse-attr-off"></a>[`local-writeback-fuse-attr-off`](../../configs/profiles/clients/metadata.yaml) | disk / 开 / 开 | — / 关 / 开 | FUSE 属性 0 秒 | [consistency/metadata/metadata-cache](#suite-38)<br>[consistency/metadata/metadata-single](#suite-39) | 4 | `data.two_writer_truncate_append`<br>`meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.remote_metadata_matrix` |
 | <a id="preset-local-writeback-fuse-entry-off"></a>[`local-writeback-fuse-entry-off`](../../configs/profiles/clients/metadata.yaml) | disk / 开 / 开 | — / 关 / 开 | FUSE 目录项 0 秒 | [consistency/metadata/metadata-cache](#suite-38)<br>[consistency/metadata/metadata-single](#suite-39) | 4 | `data.two_writer_truncate_append`<br>`meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.remote_metadata_matrix` |
 | <a id="preset-local-writeback-fuse-inode-off"></a>[`local-writeback-fuse-inode-off`](../../configs/profiles/clients/metadata.yaml) | disk / 开 / 开 | — / 关 / 开 | VFS inode 0 秒<br>FUSE 属性 0 秒<br>FUSE 目录项 0 秒<br>FUSE readdir 关 | [consistency/metadata/metadata-cache](#suite-38) | 1 | `meta.remote_metadata_matrix` |
@@ -191,12 +194,12 @@
 | <a id="preset-local-writeback-fuse-readdir-off"></a>[`local-writeback-fuse-readdir-off`](../../configs/profiles/clients/metadata.yaml) | disk / 开 / 开 | — / 关 / 开 | FUSE readdir 关 | [consistency/metadata/metadata-cache](#suite-38)<br>[consistency/metadata/metadata-single](#suite-39) | 4 | `data.two_writer_truncate_append`<br>`meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.remote_metadata_matrix` |
 | <a id="preset-local-writeback-fuse-vfs-off"></a>[`local-writeback-fuse-vfs-off`](../../configs/profiles/clients/metadata.yaml) | disk / 开 / 开 | — / 关 / 开 | VFS 目录项 0 秒<br>VFS inode 0 秒<br>FUSE 属性 0 秒<br>FUSE 目录项 0 秒<br>FUSE readdir 关 | [consistency/metadata/metadata-cache](#suite-38) | 1 | `data.two_writer_truncate_append` |
 | <a id="preset-local-writeback-history"></a>[`local-writeback-history`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 开 | 写回后缀 `""`<br>FUSE 属性 0 秒<br>FUSE 目录项 0 秒<br>FUSE 直接 I/O 关<br>FUSE 保留页缓存 关<br>预取块数 0<br>FUSE readdir 关 | [consistency/publication-reads/publication-reads](#suite-44) | 1 | `data.writeback_close_history` |
-| <a id="preset-local-writeback-rate-limited"></a>[`local-writeback-rate-limited`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 开 | 写回后缀 `""`<br>写带宽 1 MB/s | [recovery/writeback/writeback-limited](#suite-92) | 1 | `data.writeback_stale_stage_no_replay` |
+| <a id="preset-local-writeback-rate-limited"></a>[`local-writeback-rate-limited`](../../configs/profiles/clients/local.yaml) | disk / 开 / 开 | — / 关 / 开 | 写回后缀 `""`<br>写带宽 1 MB/s | [recovery/writeback/writeback-limited](#suite-95) | 1 | `data.writeback_stale_stage_no_replay` |
 | <a id="preset-local-writeback-vfs-dentry-off"></a>[`local-writeback-vfs-dentry-off`](../../configs/profiles/clients/metadata.yaml) | disk / 开 / 开 | — / 关 / 开 | VFS 目录项 0 秒 | [consistency/metadata/metadata-single](#suite-39) | 3 | `meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.remote_metadata_matrix` |
 | <a id="preset-local-writeback-vfs-inode-attr-off"></a>[`local-writeback-vfs-inode-attr-off`](../../configs/profiles/clients/metadata.yaml) | disk / 开 / 开 | — / 关 / 开 | VFS inode 0 秒 | [consistency/metadata/metadata-single](#suite-39) | 3 | `meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.remote_metadata_matrix` |
 | <a id="preset-local-writeback-vfs-off"></a>[`local-writeback-vfs-off`](../../configs/profiles/clients/metadata.yaml) | disk / 开 / 开 | — / 关 / 开 | VFS 目录项 0 秒<br>VFS inode 0 秒 | [consistency/metadata/metadata-cache](#suite-38) | 1 | `data.two_writer_truncate_append` |
-| <a id="preset-no-cache"></a>[`no-cache`](../../configs/profiles/clients/local.yaml) | none / 关 / 开 | — / 关 / 关 | — | [cache/member-lifecycle/integration](#suite-16)<br>[cache/member-lifecycle/smoke](#suite-17)<br>[cache/read-path/cache-read-path](#suite-20)<br>[consistency/close-to-open/close-to-open](#suite-25)<br>[consistency/metadata/diagnostics](#suite-37)<br>[consistency/namespace/integration](#suite-41)<br>[consistency/namespace/smoke-io](#suite-43)<br>[consistency/namespace/smoke](#suite-42)<br>[consistency/visibility/cache-baseline](#suite-46)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cache-smoke](#suite-48)<br>[consistency/visibility/cross-client-visibility](#suite-49)<br>[consistency/visibility/visibility](#suite-52)<br>[data/integrity/integrity](#suite-60)<br>[data/read-write/cache-file-io](#suite-65)<br>[management/client-startup-binary/client-startup-binary](#suite-79)<br>[management/client-startup/client-startup](#suite-80)<br>[recovery/client-crash/fault](#suite-87)<br>[recovery/crash-diagnostics/diagnostics](#suite-88) | 40 | `cache.no_cache_read`<br>`data.append_visibility`<br>`data.chunk_boundary_partial_overwrite`<br>`data.close_only_crash_diagnostic`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.disjoint_pwrite`<br>`data.fsync_crash_recovery`<br>`data.fsync_visibility`<br>`data.open_unsynced_crash_diagnostic`<br>`data.overwrite`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.remote_cache_overwrite_visibility`<br>`data.remount_persistence`<br>`data.sparse_seek_write`<br>`data.truncate_append_visibility`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_visibility`<br>`data.unlink_open_fd`<br>`data.unlink_recreate_immediate`<br>`data.unlink_recreate_visibility`<br>`fs.smoke`<br>`io.block_size_integrity_matrix`<br>`io.random_sequential_pattern_matrix`<br>`meta.batch_namespace_visibility`<br>`meta.deep_path_functionality`<br>`meta.directory_tree_rename_visibility`<br>`meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.readdir_mutation`<br>`meta.readdir_pagination_large_dir`<br>`meta.rename_overwrite_atomicity`<br>`meta.rename_recreate_old_visibility`<br>`meta.rename_visibility`<br>`meta.single_dir_create_visibility` |
-| <a id="preset-no-cache-stage-off"></a>[`no-cache-stage-off`](../../configs/profiles/clients/local.yaml) | none / 关 / 关 | — / 关 / 关 | — | [application/tools/tools](#suite-1)<br>[consistency/cache-expiry/cache-expiry](#suite-23)<br>[consistency/client-p0/client-p0](#suite-24)<br>[consistency/concurrent/continuous](#suite-26)<br>[consistency/convergence/integration](#suite-27)<br>[consistency/links-and-attributes/convergence](#suite-30)<br>[consistency/links-and-attributes/dual-regression](#suite-31)<br>[consistency/links-and-attributes/links](#suite-32)<br>[consistency/links-and-attributes/metadata](#suite-33)<br>[consistency/links-and-attributes/quick](#suite-34)<br>[consistency/links-and-attributes/three-client](#suite-35)<br>[consistency/metadata/diagnostics](#suite-37)<br>[consistency/multi-reader/multi-reader](#suite-40)<br>[consistency/publication-reads/publication-reads](#suite-44)<br>[consistency/publication/joint-publication](#suite-45)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/reopen-and-manifest](#suite-51)<br>[consistency/visibility/visibility](#suite-52)<br>[data/basic-io/basic-io](#suite-53)<br>[data/boundary-io/boundary-io](#suite-54)<br>[data/client-io/client-io](#suite-55)<br>[data/client-io/regression](#suite-56)<br>[data/concurrent-io/data-transitions](#suite-57)<br>[data/file-patterns/file-patterns](#suite-58)<br>[data/file-patterns/regression](#suite-59)<br>[data/integrity/integrity](#suite-60)<br>[data/overwrite/smoke](#suite-62)<br>[data/random-mutation/random-mutation](#suite-63)<br>[data/read-write/cache-file-io](#suite-65)<br>[data/request-size/large-requests](#suite-66)<br>[data/request-size/request-size](#suite-67)<br>[filesystem/attribute/metadata-boundaries](#suite-68)<br>[filesystem/file/integration](#suite-72)<br>[filesystem/file/regression](#suite-73)<br>[filesystem/namespace/namespace-integrity](#suite-74)<br>[filesystem/namespace/namespace-parallel](#suite-75)<br>[filesystem/namespace/namespace-races](#suite-76)<br>[filesystem/permission/metadata-p0](#suite-77)<br>[filesystem/publication/integration](#suite-78)<br>[management/dirstat/accounting](#suite-81)<br>[management/quota/integration](#suite-82)<br>[management/subdir/integration](#suite-83)<br>[management/trash/integration](#suite-84)<br>[management/warmup/integration](#suite-85)<br>[recovery/client-crash/fault](#suite-87)<br>[recovery/remount/remount](#suite-89) | 185 | `data.alias_append_after_cut`<br>`data.alias_patch_refresh`<br>`data.append_visibility`<br>`data.chunk_cut_regrow`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.deep_tree_move`<br>`data.disjoint_pwrite`<br>`data.empty_peer_rewrite`<br>`data.fdatasync_open_crash_recovery`<br>`data.fdatasync_replace`<br>`data.fsync_open_sample`<br>`data.fsync_two_readers`<br>`data.fsync_visibility`<br>`data.generation_first_open`<br>`data.hardlink_inode_coherence`<br>`data.hardlink_open_fd_lifecycle`<br>`data.held_alias_rename`<br>`data.held_reopen_first`<br>`data.linked_name_reuse`<br>`data.manifest_first_read`<br>`data.mixed_seam_swap`<br>`data.mixed_tail_handoff`<br>`data.multi_reader_visibility`<br>`data.negative_alias_publish`<br>`data.overlap_ranges`<br>`data.overlap_serial`<br>`data.overwrite`<br>`data.overwrite_read_race`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.pwrite_history`<br>`data.random_overwrite_remount`<br>`data.recreate_dual_write`<br>`data.recreate_held_updates`<br>`data.regrow_cycles`<br>`data.remount_persistence`<br>`data.rename_held_write`<br>`data.rename_open_fd_persistence`<br>`data.reopen_quiet`<br>`data.reopen_sample`<br>`data.replace_alias_race`<br>`data.replace_held_updates`<br>`data.replace_linked_pair`<br>`data.rotate_then_patch`<br>`data.same_page_writes`<br>`data.seam_handoff`<br>`data.seeded_boundary_patches`<br>`data.seeded_truncate_mix`<br>`data.serial_strict_matrix`<br>`data.shrink_prefix_race`<br>`data.shrink_read_race`<br>`data.shrink_sparse_patch`<br>`data.size_boundary_transitions`<br>`data.size_transition_matrix`<br>`data.sliding_handoff`<br>`data.sparse_double_seam`<br>`data.sparse_seek_write`<br>`data.symlink_semantics`<br>`data.sync_rename_close`<br>`data.truncate_append_continuous_visibility`<br>`data.truncate_append_handoff`<br>`data.truncate_append_visibility`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_open_fd_visibility`<br>`data.truncate_patch_cycles`<br>`data.truncate_visibility`<br>`data.unlink_open_fd`<br>`data.unlink_recreate_immediate`<br>`data.unlink_recreate_visibility`<br>`data.write_during_read_consistency`<br>`data.writeback_rename_publish`<br>`data.writer_return`<br>`dirstat.basic_delta_matrix`<br>`dirstat.recursive_reconcile`<br>`dirstat.rename_accounting`<br>`fs.cross_parent_lifecycle`<br>`fs.directory_failure_integrity`<br>`fs.failed_operations_preserve_state`<br>`fs.name_byte_boundary`<br>`fs.open_offsets_eof`<br>`fs.rename_nonempty_integrity`<br>`fs.smoke`<br>`fs.symlink_failure_lifecycle`<br>`io.block_size_integrity_matrix`<br>`io.large_requests_single`<br>`io.large_requests_triple`<br>`io.mixed_files_direct`<br>`io.mixed_partitions`<br>`io.parallel_files_single`<br>`io.parallel_files_triple`<br>`io.random_mixed`<br>`io.random_reopen_cold`<br>`io.random_reopen_hot`<br>`io.random_reopen_quiet`<br>`io.random_sequential_pattern_matrix`<br>`io.random_write_peer_read`<br>`io.random_write_random_read`<br>`io.random_write_sequential_read`<br>`io.request_sizes_single`<br>`io.request_sizes_triple`<br>`io.rotate_direct`<br>`io.sequential_mixed`<br>`io.sequential_write_random_read`<br>`meta.batch_namespace_visibility`<br>`meta.cross_parent_replace_read`<br>`meta.cross_parent_reuse`<br>`meta.cross_parent_subtree`<br>`meta.deep_path_functionality`<br>`meta.directory_publish_cold`<br>`meta.directory_publish_participant`<br>`meta.directory_tree_rename_visibility`<br>`meta.exclusive_create_race`<br>`meta.file_directory_race`<br>`meta.mkdir_race`<br>`meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.parallel_create_unlink`<br>`meta.parallel_rename`<br>`meta.publish_add`<br>`meta.publish_delete`<br>`meta.publish_edit`<br>`meta.publish_first`<br>`meta.publish_negative`<br>`meta.publish_peer_changes`<br>`meta.publish_positive`<br>`meta.readdir_mutation`<br>`meta.readdir_pagination_large_dir`<br>`meta.remote_metadata_matrix`<br>`meta.rename_overwrite_atomicity`<br>`meta.rename_overwrite_strict`<br>`meta.rename_recreate_old_visibility`<br>`meta.rename_unlink_race`<br>`meta.rename_visibility`<br>`meta.replace_open_snapshot`<br>`meta.single_dir_create_visibility`<br>`meta.swap_plain`<br>`meta.unlink_open_race`<br>`meta.warm_exclusive_create`<br>`meta.warm_tree_replacement`<br>`metadata.access_revocation`<br>`metadata.alias_permission`<br>`metadata.creation_mask`<br>`metadata.cross_client_manifest_10k`<br>`metadata.ctime_cross_client`<br>`metadata.denied_mutations`<br>`metadata.directory_access_cycle`<br>`metadata.directory_attr_roundtrip`<br>`metadata.group_mask`<br>`metadata.mtime_cross_client`<br>`metadata.permission_change_visibility`<br>`metadata.readdir_stat_manifest_consistency`<br>`metadata.rename_overwrite_identity`<br>`metadata.replace_permission`<br>`metadata.rsync_directory_mtime`<br>`metadata.rsync_incremental`<br>`metadata.rsync_small_file_dataset`<br>`metadata.setgid_directory`<br>`metadata.tar_backup_restore`<br>`metadata.three_client_convergence`<br>`metadata.unlink_recreate_identity`<br>`mount_subdir.bidirectional_visibility`<br>`mount_subdir.nested_mapping`<br>`mount_subdir.remount_persistence`<br>`mount_subdir.rename_boundary_visibility`<br>`quota.cross_directory_move_accounting`<br>`quota.fs_capacity_boundary`<br>`quota.fs_inode_boundary`<br>`quota.mutation_reclaim_matrix`<br>`quota.subdir_capacity_inode_matrix`<br>`trash.delete_restore_integrity`<br>`warmup.directory_filelist_matrix`<br>`xattr.cross_client_visibility`<br>`xattr.cross_directory_move_preservation`<br>`xattr.hardlink_inode_sharing`<br>`xattr.large_value_boundary`<br>`xattr.lifecycle_matrix`<br>`xattr.namespace_mutation_matrix`<br>`xattr.rename_preservation`<br>`xattr.truncate_preservation`<br>`xattr.unlink_recreate_isolation` |
+| <a id="preset-no-cache"></a>[`no-cache`](../../configs/profiles/clients/local.yaml) | none / 关 / 开 | — / 关 / 关 | — | [cache/member-lifecycle/integration](#suite-16)<br>[cache/member-lifecycle/smoke](#suite-17)<br>[cache/read-path/cache-read-path](#suite-20)<br>[consistency/close-to-open/close-to-open](#suite-25)<br>[consistency/metadata/diagnostics](#suite-37)<br>[consistency/namespace/integration](#suite-41)<br>[consistency/namespace/smoke-io](#suite-43)<br>[consistency/namespace/smoke](#suite-42)<br>[consistency/visibility/cache-baseline](#suite-46)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cache-smoke](#suite-48)<br>[consistency/visibility/cross-client-visibility](#suite-49)<br>[consistency/visibility/visibility](#suite-52)<br>[data/integrity/integrity](#suite-60)<br>[data/read-write/cache-file-io](#suite-65)<br>[management/client-startup-binary/client-startup-binary](#suite-82)<br>[management/client-startup/client-startup](#suite-83)<br>[recovery/client-crash/fault](#suite-90)<br>[recovery/crash-diagnostics/diagnostics](#suite-91) | 40 | `cache.no_cache_read`<br>`data.append_visibility`<br>`data.chunk_boundary_partial_overwrite`<br>`data.close_only_crash_diagnostic`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.disjoint_pwrite`<br>`data.fsync_crash_recovery`<br>`data.fsync_visibility`<br>`data.open_unsynced_crash_diagnostic`<br>`data.overwrite`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.remote_cache_overwrite_visibility`<br>`data.remount_persistence`<br>`data.sparse_seek_write`<br>`data.truncate_append_visibility`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_visibility`<br>`data.unlink_open_fd`<br>`data.unlink_recreate_immediate`<br>`data.unlink_recreate_visibility`<br>`fs.smoke`<br>`io.block_size_integrity_matrix`<br>`io.random_sequential_pattern_matrix`<br>`meta.batch_namespace_visibility`<br>`meta.deep_path_functionality`<br>`meta.directory_tree_rename_visibility`<br>`meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.readdir_mutation`<br>`meta.readdir_pagination_large_dir`<br>`meta.rename_overwrite_atomicity`<br>`meta.rename_recreate_old_visibility`<br>`meta.rename_visibility`<br>`meta.single_dir_create_visibility` |
+| <a id="preset-no-cache-stage-off"></a>[`no-cache-stage-off`](../../configs/profiles/clients/local.yaml) | none / 关 / 关 | — / 关 / 关 | — | [application/tools/tools](#suite-1)<br>[consistency/cache-expiry/cache-expiry](#suite-23)<br>[consistency/client-p0/client-p0](#suite-24)<br>[consistency/concurrent/continuous](#suite-26)<br>[consistency/convergence/integration](#suite-27)<br>[consistency/links-and-attributes/convergence](#suite-30)<br>[consistency/links-and-attributes/dual-regression](#suite-31)<br>[consistency/links-and-attributes/links](#suite-32)<br>[consistency/links-and-attributes/metadata](#suite-33)<br>[consistency/links-and-attributes/quick](#suite-34)<br>[consistency/links-and-attributes/three-client](#suite-35)<br>[consistency/metadata/diagnostics](#suite-37)<br>[consistency/multi-reader/multi-reader](#suite-40)<br>[consistency/publication-reads/publication-reads](#suite-44)<br>[consistency/publication/joint-publication](#suite-45)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/reopen-and-manifest](#suite-51)<br>[consistency/visibility/visibility](#suite-52)<br>[data/basic-io/basic-io](#suite-53)<br>[data/boundary-io/boundary-io](#suite-54)<br>[data/client-io/client-io](#suite-55)<br>[data/client-io/regression](#suite-56)<br>[data/concurrent-io/data-transitions](#suite-57)<br>[data/file-patterns/file-patterns](#suite-58)<br>[data/file-patterns/regression](#suite-59)<br>[data/integrity/integrity](#suite-60)<br>[data/overwrite/smoke](#suite-62)<br>[data/random-mutation/random-mutation](#suite-63)<br>[data/read-write/cache-file-io](#suite-65)<br>[data/request-size/large-requests](#suite-66)<br>[data/request-size/request-size](#suite-67)<br>[filesystem/attribute/metadata-boundaries](#suite-68)<br>[filesystem/file/integration](#suite-72)<br>[filesystem/file/metadata-regression](#suite-73)<br>[filesystem/file/metadata-risk](#suite-74)<br>[filesystem/file/regression](#suite-75)<br>[filesystem/namespace/namespace-atomic](#suite-76)<br>[filesystem/namespace/namespace-integrity](#suite-77)<br>[filesystem/namespace/namespace-parallel](#suite-78)<br>[filesystem/namespace/namespace-races](#suite-79)<br>[filesystem/permission/metadata-p0](#suite-80)<br>[filesystem/publication/integration](#suite-81)<br>[management/dirstat/accounting](#suite-84)<br>[management/quota/integration](#suite-85)<br>[management/subdir/integration](#suite-86)<br>[management/trash/integration](#suite-87)<br>[management/warmup/integration](#suite-88)<br>[recovery/client-crash/fault](#suite-90)<br>[recovery/remount/remount](#suite-92) | 198 | `data.alias_append_after_cut`<br>`data.alias_patch_refresh`<br>`data.append_visibility`<br>`data.chunk_cut_regrow`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.deep_tree_move`<br>`data.disjoint_pwrite`<br>`data.empty_peer_rewrite`<br>`data.fdatasync_open_crash_recovery`<br>`data.fdatasync_replace`<br>`data.fsync_open_sample`<br>`data.fsync_two_readers`<br>`data.fsync_visibility`<br>`data.generation_first_open`<br>`data.hardlink_inode_coherence`<br>`data.hardlink_open_fd_lifecycle`<br>`data.held_alias_rename`<br>`data.held_reopen_first`<br>`data.linked_name_reuse`<br>`data.manifest_first_read`<br>`data.mixed_seam_swap`<br>`data.mixed_tail_handoff`<br>`data.multi_reader_visibility`<br>`data.negative_alias_publish`<br>`data.overlap_ranges`<br>`data.overlap_serial`<br>`data.overwrite`<br>`data.overwrite_read_race`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.pwrite_history`<br>`data.random_overwrite_remount`<br>`data.recreate_dual_write`<br>`data.recreate_held_updates`<br>`data.regrow_cycles`<br>`data.remount_persistence`<br>`data.rename_held_write`<br>`data.rename_open_fd_persistence`<br>`data.reopen_quiet`<br>`data.reopen_sample`<br>`data.replace_alias_race`<br>`data.replace_held_updates`<br>`data.replace_linked_pair`<br>`data.rotate_then_patch`<br>`data.same_page_writes`<br>`data.seam_handoff`<br>`data.seeded_boundary_patches`<br>`data.seeded_truncate_mix`<br>`data.serial_strict_matrix`<br>`data.shrink_prefix_race`<br>`data.shrink_read_race`<br>`data.shrink_sparse_patch`<br>`data.size_boundary_transitions`<br>`data.size_transition_matrix`<br>`data.sliding_handoff`<br>`data.sparse_double_seam`<br>`data.sparse_seek_write`<br>`data.symlink_semantics`<br>`data.sync_rename_close`<br>`data.truncate_append_continuous_visibility`<br>`data.truncate_append_handoff`<br>`data.truncate_append_visibility`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_open_fd_visibility`<br>`data.truncate_patch_cycles`<br>`data.truncate_visibility`<br>`data.unlink_open_fd`<br>`data.unlink_recreate_immediate`<br>`data.unlink_recreate_visibility`<br>`data.write_during_read_consistency`<br>`data.writeback_rename_publish`<br>`data.writer_return`<br>`dirstat.basic_delta_matrix`<br>`dirstat.recursive_reconcile`<br>`dirstat.rename_accounting`<br>`fs.cross_parent_lifecycle`<br>`fs.directory_failure_integrity`<br>`fs.failed_operations_preserve_state`<br>`fs.hardlink_failure_integrity`<br>`fs.metadata_errno`<br>`fs.metadata_single`<br>`fs.name_byte_boundary`<br>`fs.open_offsets_eof`<br>`fs.rename_nonempty_integrity`<br>`fs.smoke`<br>`fs.symlink_failure_lifecycle`<br>`io.block_size_integrity_matrix`<br>`io.large_requests_single`<br>`io.large_requests_triple`<br>`io.mixed_files_direct`<br>`io.mixed_partitions`<br>`io.parallel_files_single`<br>`io.parallel_files_triple`<br>`io.random_mixed`<br>`io.random_reopen_cold`<br>`io.random_reopen_hot`<br>`io.random_reopen_quiet`<br>`io.random_sequential_pattern_matrix`<br>`io.random_write_peer_read`<br>`io.random_write_random_read`<br>`io.random_write_sequential_read`<br>`io.request_sizes_single`<br>`io.request_sizes_triple`<br>`io.rotate_direct`<br>`io.sequential_mixed`<br>`io.sequential_write_random_read`<br>`meta.batch_namespace_visibility`<br>`meta.chmod_access_race`<br>`meta.cross_parent_replace_read`<br>`meta.cross_parent_reuse`<br>`meta.cross_parent_subtree`<br>`meta.deep_path_functionality`<br>`meta.directory_publish_cold`<br>`meta.directory_publish_participant`<br>`meta.directory_reuse_visibility`<br>`meta.directory_tree_rename_visibility`<br>`meta.exclusive_create_race`<br>`meta.file_directory_race`<br>`meta.link_unlink_race`<br>`meta.mkdir_race`<br>`meta.negative_dentry_create_publish`<br>`meta.negative_dentry_rename_publish`<br>`meta.parallel_create_unlink`<br>`meta.parallel_rename`<br>`meta.publish_add`<br>`meta.publish_delete`<br>`meta.publish_edit`<br>`meta.publish_first`<br>`meta.publish_negative`<br>`meta.publish_peer_changes`<br>`meta.publish_positive`<br>`meta.readdir_mutation`<br>`meta.readdir_pagination_large_dir`<br>`meta.remote_metadata_matrix`<br>`meta.rename_create_race`<br>`meta.rename_overwrite_atomicity`<br>`meta.rename_overwrite_strict`<br>`meta.rename_recreate_old_visibility`<br>`meta.rename_rename_race`<br>`meta.rename_unlink_race`<br>`meta.rename_visibility`<br>`meta.replace_open_snapshot`<br>`meta.rmdir_create_race`<br>`meta.rmdir_rmdir_race`<br>`meta.single_dir_create_visibility`<br>`meta.swap_plain`<br>`meta.unlink_open_race`<br>`meta.unlink_recreate_race`<br>`meta.unlink_unlink_race`<br>`meta.warm_exclusive_create`<br>`meta.warm_tree_replacement`<br>`meta.xattr_update_race`<br>`metadata.access_revocation`<br>`metadata.alias_permission`<br>`metadata.creation_mask`<br>`metadata.cross_client_manifest_10k`<br>`metadata.ctime_cross_client`<br>`metadata.denied_mutations`<br>`metadata.directory_access_cycle`<br>`metadata.directory_attr_roundtrip`<br>`metadata.group_mask`<br>`metadata.mtime_cross_client`<br>`metadata.permission_change_visibility`<br>`metadata.readdir_stat_manifest_consistency`<br>`metadata.rename_overwrite_identity`<br>`metadata.replace_permission`<br>`metadata.rsync_directory_mtime`<br>`metadata.rsync_incremental`<br>`metadata.rsync_small_file_dataset`<br>`metadata.setgid_directory`<br>`metadata.tar_backup_restore`<br>`metadata.three_client_convergence`<br>`metadata.unlink_recreate_identity`<br>`mount_subdir.bidirectional_visibility`<br>`mount_subdir.nested_mapping`<br>`mount_subdir.remount_persistence`<br>`mount_subdir.rename_boundary_visibility`<br>`quota.cross_directory_move_accounting`<br>`quota.fs_capacity_boundary`<br>`quota.fs_inode_boundary`<br>`quota.mutation_reclaim_matrix`<br>`quota.subdir_capacity_inode_matrix`<br>`trash.delete_restore_integrity`<br>`warmup.directory_filelist_matrix`<br>`xattr.cross_client_visibility`<br>`xattr.cross_directory_move_preservation`<br>`xattr.hardlink_inode_sharing`<br>`xattr.large_value_boundary`<br>`xattr.lifecycle_matrix`<br>`xattr.namespace_mutation_matrix`<br>`xattr.rename_preservation`<br>`xattr.truncate_preservation`<br>`xattr.unlink_recreate_isolation` |
 | <a id="preset-plain-attr-zero"></a>[`plain-attr-zero`](../../configs/profiles/clients/reader-metadata.yaml) | none / 关 / 关 | — / 关 / 关 | FUSE 属性 0 秒 | [consistency/metadata/diagnostics](#suite-37) | 2 | `data.write_during_read_consistency`<br>`metadata.tar_backup_restore` |
 | <a id="preset-plain-dentry-zero"></a>[`plain-dentry-zero`](../../configs/profiles/clients/reader-metadata.yaml) | none / 关 / 开 | — / 关 / 关 | VFS 目录项 0 秒 | [consistency/metadata/diagnostics](#suite-37) | 3 | `meta.batch_namespace_visibility`<br>`meta.directory_tree_rename_visibility`<br>`meta.rename_recreate_old_visibility` |
 | <a id="preset-plain-entry-zero"></a>[`plain-entry-zero`](../../configs/profiles/clients/reader-metadata.yaml) | none / 关 / 开 | — / 关 / 关 | FUSE 目录项 0 秒 | [consistency/metadata/diagnostics](#suite-37) | 3 | `meta.batch_namespace_visibility`<br>`meta.directory_tree_rename_visibility`<br>`meta.rename_recreate_old_visibility` |
@@ -207,9 +210,9 @@
 | <a id="preset-remote-entry-zero"></a>[`remote-entry-zero`](../../configs/profiles/clients/reader-metadata.yaml) | none / 关 / 开 | shared / 开 / 关 | FUSE 目录项 0 秒 | [consistency/metadata/diagnostics](#suite-37) | 1 | `meta.directory_tree_rename_visibility` |
 | <a id="preset-remote-fill-on-read"></a>[`remote-fill-on-read`](../../configs/profiles/clients/remote-isolated.yaml) | none / 关 / 开 | subject / 关 / 关 | — | [cache/eviction/bounded-capacity](#suite-4)<br>[cache/fill-policy/integration](#suite-7)<br>[cache/fill-policy/isolated-clients](#suite-8)<br>[cache/fill-policy/node-read](#suite-9)<br>[cache/fill-policy/smoke](#suite-10)<br>[cache/isolation/peer-cache](#suite-12)<br>[cache/member-lifecycle/integration](#suite-16) | 6 | `cache.joint_remote_capacity_cycle`<br>`cache.joint_remote_lazy_fill_read`<br>`cache.joint_remote_node_read`<br>`cache.remote_group_isolation`<br>`cache.remote_node_reuse`<br>`cache.remote_read_fill_false` |
 | <a id="preset-remote-fill-on-write"></a>[`remote-fill-on-write`](../../configs/profiles/clients/remote-isolated.yaml) | none / 关 / 开 | subject / 开 / 关 | — | [cache/expiry/cache-data-expiry](#suite-5)<br>[cache/fallback/fault](#suite-6)<br>[cache/fill-policy/integration](#suite-7)<br>[cache/fill-policy/isolated-clients](#suite-8)<br>[cache/fill-policy/smoke](#suite-10)<br>[cache/isolation/peer-cache](#suite-12)<br>[cache/member-lifecycle/integration](#suite-16)<br>[cache/startup-compatibility/startup-compatibility](#suite-21)<br>[consistency/metadata-isolation/remote-metadata](#suite-36) | 18 | `cache.joint_remote_delete_recreate`<br>`cache.joint_remote_direct_read`<br>`cache.joint_remote_expire_refill`<br>`cache.joint_remote_fill_write_read`<br>`cache.joint_remote_overwrite_refresh`<br>`cache.joint_remote_remount_persistence`<br>`cache.joint_remote_rename_visibility`<br>`cache.joint_remote_repeated_hit`<br>`cache.joint_remote_truncate_refresh`<br>`cache.member_outage_overwrite_visibility`<br>`cache.member_outage_read`<br>`cache.remote_path_isolation`<br>`cache.remote_peer_handoff`<br>`cache.remote_read`<br>`data.remote_cache_overwrite_visibility`<br>`data.remote_shared_cache_overwrite_visibility`<br>`meta.remote_cache_rename_overwrite_atomicity`<br>`meta.remote_metadata_matrix` |
-| <a id="preset-remote-writeback"></a>[`remote-writeback`](../../configs/profiles/clients/remote-isolated.yaml) | none / 关 / 开 | subject / 开 / 开 | 写回后缀 `""` | [cache/fill-policy/integration](#suite-7)<br>[recovery/cache-restart/writeback-recovery](#suite-86) | 3 | `cache.joint_remote_writeback_flush`<br>`cache.joint_remote_writeback_flushed_restart`<br>`cache.joint_remote_writeback_pending_restart` |
+| <a id="preset-remote-writeback"></a>[`remote-writeback`](../../configs/profiles/clients/remote-isolated.yaml) | none / 关 / 开 | subject / 开 / 开 | 写回后缀 `""` | [cache/fill-policy/integration](#suite-7)<br>[recovery/cache-restart/writeback-recovery](#suite-89) | 3 | `cache.joint_remote_writeback_flush`<br>`cache.joint_remote_writeback_flushed_restart`<br>`cache.joint_remote_writeback_pending_restart` |
 | <a id="preset-shared-remote-fill-on-read"></a>[`shared-remote-fill-on-read`](../../configs/profiles/clients/remote-shared.yaml) | none / 关 / 开 | shared / 关 / 关 | — | [cache/invalidation/cache-refresh](#suite-11)<br>[cache/read-path/cache-read-path](#suite-20) | 4 | `cache.remote_lazy_reuse`<br>`cache.remote_read_fill_false`<br>`data.overwrite`<br>`fs.smoke` |
-| <a id="preset-shared-remote-fill-on-write"></a>[`shared-remote-fill-on-write`](../../configs/profiles/clients/remote-shared.yaml) | none / 关 / 开 | shared / 开 / 关 | — | [cache/invalidation/cache-refresh](#suite-11)<br>[cache/isolation/peer-cache](#suite-12)<br>[cache/read-path/cache-read-path](#suite-20)<br>[consistency/close-to-open/close-to-open](#suite-25)<br>[consistency/metadata/diagnostics](#suite-37)<br>[consistency/metadata/metadata-cache](#suite-38)<br>[consistency/publication-reads/publication-reads](#suite-44)<br>[consistency/visibility/cache-baseline](#suite-46)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cache-smoke](#suite-48)<br>[consistency/visibility/cross-client-visibility](#suite-49)<br>[consistency/visibility/regression](#suite-50)<br>[consistency/visibility/visibility](#suite-52)<br>[data/basic-io/basic-io](#suite-53)<br>[data/boundary-io/boundary-io](#suite-54)<br>[data/client-io/client-io](#suite-55)<br>[data/file-patterns/file-patterns](#suite-58)<br>[data/read-write/cache-file-io](#suite-65)<br>[data/request-size/large-requests](#suite-66)<br>[data/request-size/request-size](#suite-67)<br>[filesystem/publication/integration](#suite-78)<br>[recovery/client-crash/fault](#suite-87)<br>[recovery/crash-diagnostics/diagnostics](#suite-88) | 60 | `cache.refresh_remote_cycles`<br>`cache.refresh_remote_replace`<br>`cache.refresh_remote_shorten`<br>`cache.remote_group_isolation`<br>`cache.remote_path_isolation`<br>`cache.remote_peer_handoff`<br>`cache.remote_read`<br>`data.append_visibility`<br>`data.chunk_remote_first`<br>`data.close_only_crash_diagnostic`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.disjoint_pwrite`<br>`data.fdatasync_replace`<br>`data.fsync_crash_recovery`<br>`data.fsync_visibility`<br>`data.generation_first_open`<br>`data.held_reopen_first`<br>`data.open_unsynced_crash_diagnostic`<br>`data.overwrite`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.remote_cache_overwrite_visibility`<br>`data.remote_shared_cache_overwrite_visibility`<br>`data.reopen_quiet`<br>`data.reopen_sample`<br>`data.serial_strict_matrix`<br>`data.size_boundary_transitions`<br>`data.sparse_seek_write`<br>`data.truncate_append_handoff`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_visibility`<br>`data.unlink_recreate_immediate`<br>`data.unlink_recreate_visibility`<br>`fs.smoke`<br>`io.block_size_integrity_matrix`<br>`io.large_requests_single`<br>`io.large_requests_triple`<br>`io.parallel_files_single`<br>`io.parallel_files_triple`<br>`io.random_mixed`<br>`io.random_reopen_cold`<br>`io.random_reopen_hot`<br>`io.random_reopen_quiet`<br>`io.random_sequential_pattern_matrix`<br>`io.random_write_peer_read`<br>`io.random_write_random_read`<br>`io.random_write_sequential_read`<br>`io.request_sizes_single`<br>`io.request_sizes_triple`<br>`io.rotate_direct`<br>`meta.directory_tree_rename_visibility`<br>`meta.readdir_mutation`<br>`meta.remote_cache_rename_overwrite_atomicity`<br>`meta.remote_metadata_matrix`<br>`meta.rename_visibility` |
+| <a id="preset-shared-remote-fill-on-write"></a>[`shared-remote-fill-on-write`](../../configs/profiles/clients/remote-shared.yaml) | none / 关 / 开 | shared / 开 / 关 | — | [cache/invalidation/cache-refresh](#suite-11)<br>[cache/isolation/peer-cache](#suite-12)<br>[cache/read-path/cache-read-path](#suite-20)<br>[consistency/close-to-open/close-to-open](#suite-25)<br>[consistency/metadata/diagnostics](#suite-37)<br>[consistency/metadata/metadata-cache](#suite-38)<br>[consistency/publication-reads/publication-reads](#suite-44)<br>[consistency/visibility/cache-baseline](#suite-46)<br>[consistency/visibility/cache-consistency](#suite-47)<br>[consistency/visibility/cache-smoke](#suite-48)<br>[consistency/visibility/cross-client-visibility](#suite-49)<br>[consistency/visibility/regression](#suite-50)<br>[consistency/visibility/visibility](#suite-52)<br>[data/basic-io/basic-io](#suite-53)<br>[data/boundary-io/boundary-io](#suite-54)<br>[data/client-io/client-io](#suite-55)<br>[data/file-patterns/file-patterns](#suite-58)<br>[data/read-write/cache-file-io](#suite-65)<br>[data/request-size/large-requests](#suite-66)<br>[data/request-size/request-size](#suite-67)<br>[filesystem/publication/integration](#suite-81)<br>[recovery/client-crash/fault](#suite-90)<br>[recovery/crash-diagnostics/diagnostics](#suite-91) | 60 | `cache.refresh_remote_cycles`<br>`cache.refresh_remote_replace`<br>`cache.refresh_remote_shorten`<br>`cache.remote_group_isolation`<br>`cache.remote_path_isolation`<br>`cache.remote_peer_handoff`<br>`cache.remote_read`<br>`data.append_visibility`<br>`data.chunk_remote_first`<br>`data.close_only_crash_diagnostic`<br>`data.close_to_open_append_visibility`<br>`data.close_to_open_chunk_visibility`<br>`data.close_to_open_extend_visibility`<br>`data.close_to_open_overwrite_visibility`<br>`data.close_to_open_shrink_visibility`<br>`data.close_to_open_visibility`<br>`data.disjoint_pwrite`<br>`data.fdatasync_replace`<br>`data.fsync_crash_recovery`<br>`data.fsync_visibility`<br>`data.generation_first_open`<br>`data.held_reopen_first`<br>`data.open_unsynced_crash_diagnostic`<br>`data.overwrite`<br>`data.overwrite_reopen_visibility`<br>`data.overwrite_visibility`<br>`data.remote_cache_overwrite_visibility`<br>`data.remote_shared_cache_overwrite_visibility`<br>`data.reopen_quiet`<br>`data.reopen_sample`<br>`data.serial_strict_matrix`<br>`data.size_boundary_transitions`<br>`data.sparse_seek_write`<br>`data.truncate_append_handoff`<br>`data.truncate_extend_zero_fill`<br>`data.truncate_visibility`<br>`data.unlink_recreate_immediate`<br>`data.unlink_recreate_visibility`<br>`fs.smoke`<br>`io.block_size_integrity_matrix`<br>`io.large_requests_single`<br>`io.large_requests_triple`<br>`io.parallel_files_single`<br>`io.parallel_files_triple`<br>`io.random_mixed`<br>`io.random_reopen_cold`<br>`io.random_reopen_hot`<br>`io.random_reopen_quiet`<br>`io.random_sequential_pattern_matrix`<br>`io.random_write_peer_read`<br>`io.random_write_random_read`<br>`io.random_write_sequential_read`<br>`io.request_sizes_single`<br>`io.request_sizes_triple`<br>`io.rotate_direct`<br>`meta.directory_tree_rename_visibility`<br>`meta.readdir_mutation`<br>`meta.remote_cache_rename_overwrite_atomicity`<br>`meta.remote_metadata_matrix`<br>`meta.rename_visibility` |
 | <a id="preset-shared-remote-fuse-dentry-off"></a>[`shared-remote-fuse-dentry-off`](../../configs/profiles/clients/metadata.yaml) | none / 关 / 开 | shared / 开 / 关 | VFS 目录项 0 秒<br>FUSE 属性 0 秒<br>FUSE 目录项 0 秒<br>FUSE readdir 关 | [consistency/metadata/metadata-cache](#suite-38) | 1 | `meta.remote_metadata_matrix` |
 | <a id="preset-shared-remote-fuse-inode-off"></a>[`shared-remote-fuse-inode-off`](../../configs/profiles/clients/metadata.yaml) | none / 关 / 开 | shared / 开 / 关 | VFS inode 0 秒<br>FUSE 属性 0 秒<br>FUSE 目录项 0 秒<br>FUSE readdir 关 | [consistency/metadata/metadata-cache](#suite-38) | 1 | `meta.remote_metadata_matrix` |
 | <a id="preset-shared-remote-fuse-off"></a>[`shared-remote-fuse-off`](../../configs/profiles/clients/metadata.yaml) | none / 关 / 开 | shared / 开 / 关 | FUSE 属性 0 秒<br>FUSE 目录项 0 秒<br>FUSE readdir 关 | [consistency/metadata/metadata-cache](#suite-38) | 1 | `meta.remote_metadata_matrix` |
@@ -4899,7 +4902,9 @@
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
 | <a id="suite-72"></a>`integration` | [integration--dual.no-cache.stage-off](#group-301)<br>[integration--triple.no-cache.stage-off](#group-303)<br>[integration--single.no-cache.stage-off](#group-302) |
-| <a id="suite-73"></a>`regression` | [regression--single.no-cache.stage-off](#group-305)<br>[regression--dual.no-cache.stage-off](#group-304)<br>[regression--triple.no-cache.stage-off](#group-306) |
+| <a id="suite-73"></a>`metadata-regression` | [metadata-regression--single.no-cache.stage-off](#group-305)<br>[metadata-regression--dual.no-cache.stage-off](#group-304)<br>[metadata-regression--triple.no-cache.stage-off](#group-306) |
+| <a id="suite-74"></a>`metadata-risk` | [metadata-risk--single.no-cache.stage-off](#group-308)<br>[metadata-risk--dual.no-cache.stage-off](#group-307)<br>[metadata-risk--triple.no-cache.stage-off](#group-309) |
+| <a id="suite-75"></a>`regression` | [regression--single.no-cache.stage-off](#group-311)<br>[regression--dual.no-cache.stage-off](#group-310)<br>[regression--triple.no-cache.stage-off](#group-312) |
 
 <a id="group-301"></a>
 
@@ -4970,6 +4975,95 @@
 
 <a id="group-304"></a>
 
+#### metadata-regression--dual.no-cache.stage-off
+
+| 客户端角色 | Group 声明的 Profile |
+| --- | --- |
+| `client1` | no-cache-stage-off |
+| `client2` | no-cache-stage-off |
+
+| Case（展开顺序） | 判定契约 |
+| --- | --- |
+| `data.symlink_semantics` | final-consistency |
+
+<a id="group-305"></a>
+
+#### metadata-regression--single.no-cache.stage-off
+
+| 客户端角色 | Group 声明的 Profile |
+| --- | --- |
+| `client1` | no-cache-stage-off |
+
+| Case（展开顺序） | 判定契约 |
+| --- | --- |
+| `fs.cross_parent_lifecycle` | — |
+| `fs.directory_failure_integrity` | — |
+| `fs.failed_operations_preserve_state` | — |
+| `xattr.lifecycle_matrix` | — |
+
+<a id="group-306"></a>
+
+#### metadata-regression--triple.no-cache.stage-off
+
+| 客户端角色 | Group 声明的 Profile |
+| --- | --- |
+| `client1` | no-cache-stage-off |
+| `client2` | no-cache-stage-off |
+| `client3` | no-cache-stage-off |
+
+| Case（展开顺序） | 判定契约 |
+| --- | --- |
+| `metadata.readdir_stat_manifest_consistency` | final-consistency |
+| `metadata.rename_overwrite_identity` | cache-expiry |
+| `metadata.unlink_recreate_identity` | cache-expiry |
+| `metadata.permission_change_visibility` | final-consistency |
+
+<a id="group-307"></a>
+
+#### metadata-risk--dual.no-cache.stage-off
+
+| 客户端角色 | Group 声明的 Profile |
+| --- | --- |
+| `client1` | no-cache-stage-off |
+| `client2` | no-cache-stage-off |
+
+| Case（展开顺序） | 判定契约 |
+| --- | --- |
+| `data.hardlink_inode_coherence` | final-consistency |
+| `metadata.tar_backup_restore` | final-consistency |
+
+<a id="group-308"></a>
+
+#### metadata-risk--single.no-cache.stage-off
+
+| 客户端角色 | Group 声明的 Profile |
+| --- | --- |
+| `client1` | no-cache-stage-off |
+
+| Case（展开顺序） | 判定契约 |
+| --- | --- |
+| `fs.rename_nonempty_integrity` | — |
+| `xattr.namespace_mutation_matrix` | — |
+
+<a id="group-309"></a>
+
+#### metadata-risk--triple.no-cache.stage-off
+
+| 客户端角色 | Group 声明的 Profile |
+| --- | --- |
+| `client1` | no-cache-stage-off |
+| `client2` | no-cache-stage-off |
+| `client3` | no-cache-stage-off |
+
+| Case（展开顺序） | 判定契约 |
+| --- | --- |
+| `metadata.ctime_cross_client` | cache-expiry |
+| `meta.rename_unlink_race` | atomicity |
+| `meta.parallel_create_unlink` | atomicity |
+| `meta.parallel_rename` | atomicity |
+
+<a id="group-310"></a>
+
 #### regression--dual.no-cache.stage-off
 
 | 客户端角色 | Group 声明的 Profile |
@@ -4985,7 +5079,7 @@
 | `data.hardlink_inode_coherence` | final-consistency |
 | `xattr.cross_client_visibility` | final-consistency |
 
-<a id="group-305"></a>
+<a id="group-311"></a>
 
 #### regression--single.no-cache.stage-off
 
@@ -5000,7 +5094,7 @@
 | `io.sequential_mixed` | — |
 | `io.random_mixed` | — |
 
-<a id="group-306"></a>
+<a id="group-312"></a>
 
 #### regression--triple.no-cache.stage-off
 
@@ -5020,11 +5114,37 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-74"></a>`namespace-integrity` | [namespace-integrity--single.no-cache.stage-off](#group-308)<br>[namespace-integrity--triple.no-cache.stage-off](#group-309)<br>[namespace-integrity--dual.no-cache.stage-off](#group-307) |
-| <a id="suite-75"></a>`namespace-parallel` | [namespace-parallel--triple.no-cache.stage-off](#group-310) |
-| <a id="suite-76"></a>`namespace-races` | [namespace-races--triple.no-cache.stage-off](#group-311) |
+| <a id="suite-76"></a>`namespace-atomic` | [namespace-atomic--triple.no-cache.stage-off](#group-313) |
+| <a id="suite-77"></a>`namespace-integrity` | [namespace-integrity--single.no-cache.stage-off](#group-315)<br>[namespace-integrity--triple.no-cache.stage-off](#group-316)<br>[namespace-integrity--dual.no-cache.stage-off](#group-314) |
+| <a id="suite-78"></a>`namespace-parallel` | [namespace-parallel--triple.no-cache.stage-off](#group-317) |
+| <a id="suite-79"></a>`namespace-races` | [namespace-races--triple.no-cache.stage-off](#group-318) |
 
-<a id="group-307"></a>
+<a id="group-313"></a>
+
+#### namespace-atomic--triple.no-cache.stage-off
+
+| 客户端角色 | Group 声明的 Profile |
+| --- | --- |
+| `client1` | no-cache-stage-off |
+| `client2` | no-cache-stage-off |
+| `client3` | no-cache-stage-off |
+
+| Case（展开顺序） | 判定契约 |
+| --- | --- |
+| `meta.unlink_unlink_race` | atomicity |
+| `meta.rename_rename_race` | atomicity |
+| `meta.rename_unlink_race` | atomicity |
+| `meta.mkdir_race` | atomicity |
+| `meta.rmdir_rmdir_race` | atomicity |
+| `meta.rmdir_create_race` | atomicity |
+| `meta.exclusive_create_race` | atomicity |
+| `meta.rename_create_race` | atomicity |
+| `meta.unlink_recreate_race` | atomicity |
+| `meta.link_unlink_race` | atomicity |
+| `meta.chmod_access_race` | atomicity |
+| `meta.xattr_update_race` | atomicity |
+
+<a id="group-314"></a>
 
 #### namespace-integrity--dual.no-cache.stage-off
 
@@ -5037,7 +5157,7 @@
 | --- | --- |
 | `metadata.denied_mutations` | final-consistency |
 
-<a id="group-308"></a>
+<a id="group-315"></a>
 
 #### namespace-integrity--single.no-cache.stage-off
 
@@ -5048,8 +5168,11 @@
 | Case（展开顺序） | 判定契约 |
 | --- | --- |
 | `fs.rename_nonempty_integrity` | — |
+| `fs.hardlink_failure_integrity` | — |
+| `fs.metadata_single` | — |
+| `fs.metadata_errno` | — |
 
-<a id="group-309"></a>
+<a id="group-316"></a>
 
 #### namespace-integrity--triple.no-cache.stage-off
 
@@ -5062,8 +5185,9 @@
 | Case（展开顺序） | 判定契约 |
 | --- | --- |
 | `meta.cross_parent_subtree` | final-consistency |
+| `meta.directory_reuse_visibility` | cache-expiry |
 
-<a id="group-310"></a>
+<a id="group-317"></a>
 
 #### namespace-parallel--triple.no-cache.stage-off
 
@@ -5083,7 +5207,7 @@
 | `meta.cross_parent_replace_read` | final-consistency |
 | `meta.cross_parent_reuse` | final-consistency |
 
-<a id="group-311"></a>
+<a id="group-318"></a>
 
 #### namespace-races--triple.no-cache.stage-off
 
@@ -5097,6 +5221,15 @@
 | --- | --- |
 | `meta.exclusive_create_race` | atomicity |
 | `meta.rename_unlink_race` | atomicity |
+| `meta.rmdir_create_race` | atomicity |
+| `meta.unlink_unlink_race` | atomicity |
+| `meta.rename_rename_race` | atomicity |
+| `meta.rmdir_rmdir_race` | atomicity |
+| `meta.rename_create_race` | atomicity |
+| `meta.unlink_recreate_race` | atomicity |
+| `meta.link_unlink_race` | atomicity |
+| `meta.chmod_access_race` | atomicity |
+| `meta.xattr_update_race` | atomicity |
 
 ### filesystem/permission.yaml
 
@@ -5104,9 +5237,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-77"></a>`metadata-p0` | [metadata-p0--single.no-cache.stage-off](#group-313)<br>[metadata-p0--dual.no-cache.stage-off](#group-312) |
+| <a id="suite-80"></a>`metadata-p0` | [metadata-p0--single.no-cache.stage-off](#group-320)<br>[metadata-p0--dual.no-cache.stage-off](#group-319) |
 
-<a id="group-312"></a>
+<a id="group-319"></a>
 
 #### metadata-p0--dual.no-cache.stage-off
 
@@ -5125,7 +5258,7 @@
 | `metadata.alias_permission` | final-consistency |
 | `metadata.replace_permission` | final-consistency |
 
-<a id="group-313"></a>
+<a id="group-320"></a>
 
 #### metadata-p0--single.no-cache.stage-off
 
@@ -5144,9 +5277,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-78"></a>`integration` | [integration--single.no-cache.stage-off](#group-326)<br>[integration--dual.no-cache.stage-off](#group-319)<br>[integration--dual.no-cache.stage-off--data.reopen_sample](#group-321)<br>[integration--dual.no-cache.stage-off--data.reopen_quiet](#group-320)<br>[integration--dual.no-cache.stage-off-reader-fuse-metadata-off](#group-322)<br>[integration--dual.local-read.stage-off](#group-315)<br>[integration--dual.local-read.stage-off--data.reopen_sample](#group-317)<br>[integration--dual.local-read.stage-off--data.reopen_quiet](#group-316)<br>[integration--dual.local-writeback.all-suffixes](#group-318)<br>[integration--dual.shared-remote.fill-on-write](#group-323)<br>[integration--dual.shared-remote.fill-on-write--data.reopen_sample](#group-325)<br>[integration--dual.shared-remote.fill-on-write--data.reopen_quiet](#group-324)<br>[integration--dual.layered-cache](#group-314)<br>[integration--triple.no-cache.stage-off](#group-327) |
+| <a id="suite-81"></a>`integration` | [integration--single.no-cache.stage-off](#group-333)<br>[integration--dual.no-cache.stage-off](#group-326)<br>[integration--dual.no-cache.stage-off--data.reopen_sample](#group-328)<br>[integration--dual.no-cache.stage-off--data.reopen_quiet](#group-327)<br>[integration--dual.no-cache.stage-off-reader-fuse-metadata-off](#group-329)<br>[integration--dual.local-read.stage-off](#group-322)<br>[integration--dual.local-read.stage-off--data.reopen_sample](#group-324)<br>[integration--dual.local-read.stage-off--data.reopen_quiet](#group-323)<br>[integration--dual.local-writeback.all-suffixes](#group-325)<br>[integration--dual.shared-remote.fill-on-write](#group-330)<br>[integration--dual.shared-remote.fill-on-write--data.reopen_sample](#group-332)<br>[integration--dual.shared-remote.fill-on-write--data.reopen_quiet](#group-331)<br>[integration--dual.layered-cache](#group-321)<br>[integration--triple.no-cache.stage-off](#group-334) |
 
-<a id="group-314"></a>
+<a id="group-321"></a>
 
 #### integration--dual.layered-cache
 
@@ -5159,7 +5292,7 @@
 | --- | --- |
 | `meta.warm_tree_replacement` | final-consistency |
 
-<a id="group-315"></a>
+<a id="group-322"></a>
 
 #### integration--dual.local-read.stage-off
 
@@ -5172,7 +5305,7 @@
 | --- | --- |
 | `data.unlink_recreate_immediate` | final-consistency |
 
-<a id="group-316"></a>
+<a id="group-323"></a>
 
 #### integration--dual.local-read.stage-off--data.reopen_quiet
 
@@ -5185,7 +5318,7 @@
 | --- | --- |
 | `data.reopen_quiet` | final-consistency |
 
-<a id="group-317"></a>
+<a id="group-324"></a>
 
 #### integration--dual.local-read.stage-off--data.reopen_sample
 
@@ -5198,7 +5331,7 @@
 | --- | --- |
 | `data.reopen_sample` | final-consistency |
 
-<a id="group-318"></a>
+<a id="group-325"></a>
 
 #### integration--dual.local-writeback.all-suffixes
 
@@ -5211,7 +5344,7 @@
 | --- | --- |
 | `data.unlink_recreate_immediate` | final-consistency |
 
-<a id="group-319"></a>
+<a id="group-326"></a>
 
 #### integration--dual.no-cache.stage-off
 
@@ -5227,7 +5360,7 @@
 | `meta.warm_tree_replacement` | final-consistency |
 | `data.rename_held_write` | file-handle |
 
-<a id="group-320"></a>
+<a id="group-327"></a>
 
 #### integration--dual.no-cache.stage-off--data.reopen_quiet
 
@@ -5240,7 +5373,7 @@
 | --- | --- |
 | `data.reopen_quiet` | final-consistency |
 
-<a id="group-321"></a>
+<a id="group-328"></a>
 
 #### integration--dual.no-cache.stage-off--data.reopen_sample
 
@@ -5253,7 +5386,7 @@
 | --- | --- |
 | `data.reopen_sample` | final-consistency |
 
-<a id="group-322"></a>
+<a id="group-329"></a>
 
 #### integration--dual.no-cache.stage-off-reader-fuse-metadata-off
 
@@ -5266,7 +5399,7 @@
 | --- | --- |
 | `meta.directory_publish_participant` | final-consistency |
 
-<a id="group-323"></a>
+<a id="group-330"></a>
 
 #### integration--dual.shared-remote.fill-on-write
 
@@ -5279,7 +5412,7 @@
 | --- | --- |
 | `data.unlink_recreate_immediate` | final-consistency |
 
-<a id="group-324"></a>
+<a id="group-331"></a>
 
 #### integration--dual.shared-remote.fill-on-write--data.reopen_quiet
 
@@ -5292,7 +5425,7 @@
 | --- | --- |
 | `data.reopen_quiet` | final-consistency |
 
-<a id="group-325"></a>
+<a id="group-332"></a>
 
 #### integration--dual.shared-remote.fill-on-write--data.reopen_sample
 
@@ -5305,7 +5438,7 @@
 | --- | --- |
 | `data.reopen_sample` | final-consistency |
 
-<a id="group-326"></a>
+<a id="group-333"></a>
 
 #### integration--single.no-cache.stage-off
 
@@ -5319,7 +5452,7 @@
 | `metadata.rsync_directory_mtime` | — |
 | `fs.open_offsets_eof` | — |
 
-<a id="group-327"></a>
+<a id="group-334"></a>
 
 #### integration--triple.no-cache.stage-off
 
@@ -5340,9 +5473,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-79"></a>`client-startup-binary` | [client-startup-binary--single.startup.binary-conf](#group-329)<br>[client-startup-binary--single.startup.binary-args](#group-328) |
+| <a id="suite-82"></a>`client-startup-binary` | [client-startup-binary--single.startup.binary-conf](#group-336)<br>[client-startup-binary--single.startup.binary-args](#group-335) |
 
-<a id="group-328"></a>
+<a id="group-335"></a>
 
 #### client-startup-binary--single.startup.binary-args
 
@@ -5355,7 +5488,7 @@
 | `fs.smoke` | — |
 | `data.overwrite` | — |
 
-<a id="group-329"></a>
+<a id="group-336"></a>
 
 #### client-startup-binary--single.startup.binary-conf
 
@@ -5374,9 +5507,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-80"></a>`client-startup` | [client-startup--single.startup.dingo-conf](#group-331)<br>[client-startup--single.startup.dingo-args](#group-330)<br>[client-startup--single.startup.dingo-mixed](#group-332) |
+| <a id="suite-83"></a>`client-startup` | [client-startup--single.startup.dingo-conf](#group-338)<br>[client-startup--single.startup.dingo-args](#group-337)<br>[client-startup--single.startup.dingo-mixed](#group-339) |
 
-<a id="group-330"></a>
+<a id="group-337"></a>
 
 #### client-startup--single.startup.dingo-args
 
@@ -5389,7 +5522,7 @@
 | `fs.smoke` | — |
 | `data.overwrite` | — |
 
-<a id="group-331"></a>
+<a id="group-338"></a>
 
 #### client-startup--single.startup.dingo-conf
 
@@ -5402,7 +5535,7 @@
 | `fs.smoke` | — |
 | `data.overwrite` | — |
 
-<a id="group-332"></a>
+<a id="group-339"></a>
 
 #### client-startup--single.startup.dingo-mixed
 
@@ -5421,9 +5554,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-81"></a>`accounting` | [accounting--dirstat-control](#group-333) |
+| <a id="suite-84"></a>`accounting` | [accounting--dirstat-control](#group-340) |
 
-<a id="group-333"></a>
+<a id="group-340"></a>
 
 #### accounting--dirstat-control
 
@@ -5443,9 +5576,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-82"></a>`integration` | [integration--quota-control](#group-334) |
+| <a id="suite-85"></a>`integration` | [integration--quota-control](#group-341) |
 
-<a id="group-334"></a>
+<a id="group-341"></a>
 
 #### integration--quota-control
 
@@ -5467,9 +5600,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-83"></a>`integration` | [integration--subdir-scope](#group-336)<br>[integration--subdir-nested](#group-335) |
+| <a id="suite-86"></a>`integration` | [integration--subdir-scope](#group-343)<br>[integration--subdir-nested](#group-342) |
 
-<a id="group-335"></a>
+<a id="group-342"></a>
 
 #### integration--subdir-nested
 
@@ -5483,7 +5616,7 @@
 | `mount_subdir.nested_mapping` | final-consistency |
 | `mount_subdir.rename_boundary_visibility` | final-consistency |
 
-<a id="group-336"></a>
+<a id="group-343"></a>
 
 #### integration--subdir-scope
 
@@ -5503,9 +5636,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-84"></a>`integration` | [integration--trash-control](#group-337) |
+| <a id="suite-87"></a>`integration` | [integration--trash-control](#group-344) |
 
-<a id="group-337"></a>
+<a id="group-344"></a>
 
 #### integration--trash-control
 
@@ -5523,9 +5656,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-85"></a>`integration` | [integration--warmup-control](#group-338) |
+| <a id="suite-88"></a>`integration` | [integration--warmup-control](#group-345) |
 
-<a id="group-338"></a>
+<a id="group-345"></a>
 
 #### integration--warmup-control
 
@@ -5543,9 +5676,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-86"></a>`writeback-recovery` | [writeback-recovery--single.isolated-remote.writeback--cache.joint_remote_writeback_pending_restart](#group-340)<br>[writeback-recovery--single.isolated-remote.writeback--cache.joint_remote_writeback_flushed_restart](#group-339) |
+| <a id="suite-89"></a>`writeback-recovery` | [writeback-recovery--single.isolated-remote.writeback--cache.joint_remote_writeback_pending_restart](#group-347)<br>[writeback-recovery--single.isolated-remote.writeback--cache.joint_remote_writeback_flushed_restart](#group-346) |
 
-<a id="group-339"></a>
+<a id="group-346"></a>
 
 #### writeback-recovery--single.isolated-remote.writeback--cache.joint_remote_writeback_flushed_restart
 
@@ -5557,7 +5690,7 @@
 | --- | --- |
 | `cache.joint_remote_writeback_flushed_restart` | — |
 
-<a id="group-340"></a>
+<a id="group-347"></a>
 
 #### writeback-recovery--single.isolated-remote.writeback--cache.joint_remote_writeback_pending_restart
 
@@ -5575,9 +5708,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-87"></a>`fault` | [fault--dual.no-cache.stage-off--data.fdatasync_open_crash_recovery](#group-343)<br>[fault--dual.no-cache.stage-on--data.fsync_crash_recovery](#group-344)<br>[fault--dual.local-read.stage-off--data.fsync_crash_recovery](#group-341)<br>[fault--dual.shared-remote.fill-on-write--data.fsync_crash_recovery](#group-345)<br>[fault--dual.local-writeback.default-suffix--data.fsync_crash_recovery](#group-342) |
+| <a id="suite-90"></a>`fault` | [fault--dual.no-cache.stage-off--data.fdatasync_open_crash_recovery](#group-350)<br>[fault--dual.no-cache.stage-on--data.fsync_crash_recovery](#group-351)<br>[fault--dual.local-read.stage-off--data.fsync_crash_recovery](#group-348)<br>[fault--dual.shared-remote.fill-on-write--data.fsync_crash_recovery](#group-352)<br>[fault--dual.local-writeback.default-suffix--data.fsync_crash_recovery](#group-349) |
 
-<a id="group-341"></a>
+<a id="group-348"></a>
 
 #### fault--dual.local-read.stage-off--data.fsync_crash_recovery
 
@@ -5590,7 +5723,7 @@
 | --- | --- |
 | `data.fsync_crash_recovery` | final-consistency |
 
-<a id="group-342"></a>
+<a id="group-349"></a>
 
 #### fault--dual.local-writeback.default-suffix--data.fsync_crash_recovery
 
@@ -5603,7 +5736,7 @@
 | --- | --- |
 | `data.fsync_crash_recovery` | final-consistency |
 
-<a id="group-343"></a>
+<a id="group-350"></a>
 
 #### fault--dual.no-cache.stage-off--data.fdatasync_open_crash_recovery
 
@@ -5616,7 +5749,7 @@
 | --- | --- |
 | `data.fdatasync_open_crash_recovery` | final-consistency |
 
-<a id="group-344"></a>
+<a id="group-351"></a>
 
 #### fault--dual.no-cache.stage-on--data.fsync_crash_recovery
 
@@ -5629,7 +5762,7 @@
 | --- | --- |
 | `data.fsync_crash_recovery` | final-consistency |
 
-<a id="group-345"></a>
+<a id="group-352"></a>
 
 #### fault--dual.shared-remote.fill-on-write--data.fsync_crash_recovery
 
@@ -5648,9 +5781,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-88"></a>`diagnostics` | [diagnostics--dual.no-cache.stage-on--data.close_only_crash_diagnostic](#group-350)<br>[diagnostics--dual.no-cache.stage-on--data.open_unsynced_crash_diagnostic](#group-351)<br>[diagnostics--dual.local-read.stage-off--data.close_only_crash_diagnostic](#group-346)<br>[diagnostics--dual.local-read.stage-off--data.open_unsynced_crash_diagnostic](#group-347)<br>[diagnostics--dual.shared-remote.fill-on-write--data.close_only_crash_diagnostic](#group-352)<br>[diagnostics--dual.shared-remote.fill-on-write--data.open_unsynced_crash_diagnostic](#group-353)<br>[diagnostics--dual.local-writeback.default-suffix--data.close_only_crash_diagnostic](#group-348)<br>[diagnostics--dual.local-writeback.default-suffix--data.open_unsynced_crash_diagnostic](#group-349) |
+| <a id="suite-91"></a>`diagnostics` | [diagnostics--dual.no-cache.stage-on--data.close_only_crash_diagnostic](#group-357)<br>[diagnostics--dual.no-cache.stage-on--data.open_unsynced_crash_diagnostic](#group-358)<br>[diagnostics--dual.local-read.stage-off--data.close_only_crash_diagnostic](#group-353)<br>[diagnostics--dual.local-read.stage-off--data.open_unsynced_crash_diagnostic](#group-354)<br>[diagnostics--dual.shared-remote.fill-on-write--data.close_only_crash_diagnostic](#group-359)<br>[diagnostics--dual.shared-remote.fill-on-write--data.open_unsynced_crash_diagnostic](#group-360)<br>[diagnostics--dual.local-writeback.default-suffix--data.close_only_crash_diagnostic](#group-355)<br>[diagnostics--dual.local-writeback.default-suffix--data.open_unsynced_crash_diagnostic](#group-356) |
 
-<a id="group-346"></a>
+<a id="group-353"></a>
 
 #### diagnostics--dual.local-read.stage-off--data.close_only_crash_diagnostic
 
@@ -5663,7 +5796,7 @@
 | --- | --- |
 | `data.close_only_crash_diagnostic` | final-consistency |
 
-<a id="group-347"></a>
+<a id="group-354"></a>
 
 #### diagnostics--dual.local-read.stage-off--data.open_unsynced_crash_diagnostic
 
@@ -5676,7 +5809,7 @@
 | --- | --- |
 | `data.open_unsynced_crash_diagnostic` | final-consistency |
 
-<a id="group-348"></a>
+<a id="group-355"></a>
 
 #### diagnostics--dual.local-writeback.default-suffix--data.close_only_crash_diagnostic
 
@@ -5689,7 +5822,7 @@
 | --- | --- |
 | `data.close_only_crash_diagnostic` | final-consistency |
 
-<a id="group-349"></a>
+<a id="group-356"></a>
 
 #### diagnostics--dual.local-writeback.default-suffix--data.open_unsynced_crash_diagnostic
 
@@ -5702,7 +5835,7 @@
 | --- | --- |
 | `data.open_unsynced_crash_diagnostic` | final-consistency |
 
-<a id="group-350"></a>
+<a id="group-357"></a>
 
 #### diagnostics--dual.no-cache.stage-on--data.close_only_crash_diagnostic
 
@@ -5715,7 +5848,7 @@
 | --- | --- |
 | `data.close_only_crash_diagnostic` | final-consistency |
 
-<a id="group-351"></a>
+<a id="group-358"></a>
 
 #### diagnostics--dual.no-cache.stage-on--data.open_unsynced_crash_diagnostic
 
@@ -5728,7 +5861,7 @@
 | --- | --- |
 | `data.open_unsynced_crash_diagnostic` | final-consistency |
 
-<a id="group-352"></a>
+<a id="group-359"></a>
 
 #### diagnostics--dual.shared-remote.fill-on-write--data.close_only_crash_diagnostic
 
@@ -5741,7 +5874,7 @@
 | --- | --- |
 | `data.close_only_crash_diagnostic` | final-consistency |
 
-<a id="group-353"></a>
+<a id="group-360"></a>
 
 #### diagnostics--dual.shared-remote.fill-on-write--data.open_unsynced_crash_diagnostic
 
@@ -5760,9 +5893,9 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-89"></a>`remount` | [remount--dual.no-cache.stage-off](#group-354) |
+| <a id="suite-92"></a>`remount` | [remount--dual.no-cache.stage-off](#group-361) |
 
-<a id="group-354"></a>
+<a id="group-361"></a>
 
 #### remount--dual.no-cache.stage-off
 
@@ -5781,11 +5914,11 @@
 
 | Suite | 按配置顺序选择的 Group |
 | --- | --- |
-| <a id="suite-90"></a>`integration` | [integration--triple.local-writeback.all-suffixes--data.writeback_stale_stage_no_replay](#group-357)<br>[integration--dual.local-writeback.all-suffixes--data.writeback_restart_recovery](#group-356)<br>[integration--dual.local-writeback.all-suffixes--data.writeback_remote_persistence](#group-355) |
-| <a id="suite-91"></a>`recovery` | [recovery--dual.local-writeback.all-suffixes--data.writeback_restart_recovery](#group-359)<br>[recovery--dual.local-writeback.all-suffixes--data.writeback_remote_persistence](#group-358)<br>[recovery--dual.local-writeback.writer-backlog--data.writeback_restart_recovery](#group-360) |
-| <a id="suite-92"></a>`writeback-limited` | [writeback-limited--triple.local-writeback.writer-rate-limited--data.writeback_stale_stage_no_replay](#group-362)<br>[writeback-limited--dual.local-writeback.writer-backlog--data.writeback_restart_recovery](#group-361) |
+| <a id="suite-93"></a>`integration` | [integration--triple.local-writeback.all-suffixes--data.writeback_stale_stage_no_replay](#group-364)<br>[integration--dual.local-writeback.all-suffixes--data.writeback_restart_recovery](#group-363)<br>[integration--dual.local-writeback.all-suffixes--data.writeback_remote_persistence](#group-362) |
+| <a id="suite-94"></a>`recovery` | [recovery--dual.local-writeback.all-suffixes--data.writeback_restart_recovery](#group-366)<br>[recovery--dual.local-writeback.all-suffixes--data.writeback_remote_persistence](#group-365)<br>[recovery--dual.local-writeback.writer-backlog--data.writeback_restart_recovery](#group-367) |
+| <a id="suite-95"></a>`writeback-limited` | [writeback-limited--triple.local-writeback.writer-rate-limited--data.writeback_stale_stage_no_replay](#group-369)<br>[writeback-limited--dual.local-writeback.writer-backlog--data.writeback_restart_recovery](#group-368) |
 
-<a id="group-355"></a>
+<a id="group-362"></a>
 
 #### integration--dual.local-writeback.all-suffixes--data.writeback_remote_persistence
 
@@ -5798,7 +5931,7 @@
 | --- | --- |
 | `data.writeback_remote_persistence` | final-consistency |
 
-<a id="group-356"></a>
+<a id="group-363"></a>
 
 #### integration--dual.local-writeback.all-suffixes--data.writeback_restart_recovery
 
@@ -5811,7 +5944,7 @@
 | --- | --- |
 | `data.writeback_restart_recovery` | final-consistency |
 
-<a id="group-357"></a>
+<a id="group-364"></a>
 
 #### integration--triple.local-writeback.all-suffixes--data.writeback_stale_stage_no_replay
 
@@ -5825,7 +5958,7 @@
 | --- | --- |
 | `data.writeback_stale_stage_no_replay` | final-consistency |
 
-<a id="group-358"></a>
+<a id="group-365"></a>
 
 #### recovery--dual.local-writeback.all-suffixes--data.writeback_remote_persistence
 
@@ -5838,7 +5971,7 @@
 | --- | --- |
 | `data.writeback_remote_persistence` | final-consistency |
 
-<a id="group-359"></a>
+<a id="group-366"></a>
 
 #### recovery--dual.local-writeback.all-suffixes--data.writeback_restart_recovery
 
@@ -5851,7 +5984,7 @@
 | --- | --- |
 | `data.writeback_restart_recovery` | final-consistency |
 
-<a id="group-360"></a>
+<a id="group-367"></a>
 
 #### recovery--dual.local-writeback.writer-backlog--data.writeback_restart_recovery
 
@@ -5864,7 +5997,7 @@
 | --- | --- |
 | `data.writeback_restart_recovery` | final-consistency |
 
-<a id="group-361"></a>
+<a id="group-368"></a>
 
 #### writeback-limited--dual.local-writeback.writer-backlog--data.writeback_restart_recovery
 
@@ -5877,7 +6010,7 @@
 | --- | --- |
 | `data.writeback_restart_recovery` | final-consistency |
 
-<a id="group-362"></a>
+<a id="group-369"></a>
 
 #### writeback-limited--triple.local-writeback.writer-rate-limited--data.writeback_stale_stage_no_replay
 
@@ -5908,8 +6041,8 @@
 | `cache.joint_remote_repeated_hit` | 已选择 | [cache/fill-policy.yaml/integration--single.isolated-remote.fill-on-write--cache.joint_remote_repeated_hit](#group-18)<br>[cache/fill-policy.yaml/smoke--single.isolated-remote.fill-on-write--cache.joint_remote_repeated_hit](#group-32)<br>[cache/member-lifecycle.yaml/integration--joint-fill--cache.joint_remote_repeated_hit](#group-53)<br>[cache/startup-compatibility.yaml/startup-compatibility--single.startup.client-args-cache-args--cache.joint_remote_repeated_hit](#group-83)<br>[cache/startup-compatibility.yaml/startup-compatibility--single.startup.client-args-cache-conf--cache.joint_remote_repeated_hit](#group-85)<br>[cache/startup-compatibility.yaml/startup-compatibility--single.startup.client-conf-cache-args--cache.joint_remote_repeated_hit](#group-87)<br>[cache/startup-compatibility.yaml/startup-compatibility--single.startup.client-conf-cache-conf--cache.joint_remote_repeated_hit](#group-89)<br>[cache/startup-compatibility.yaml/startup-compatibility--single.startup.client-conf-cache-mixed--cache.joint_remote_repeated_hit](#group-91)<br>[cache/startup-compatibility.yaml/startup-compatibility--single.startup.client-mixed-cache-conf--cache.joint_remote_repeated_hit](#group-93) |
 | `cache.joint_remote_truncate_refresh` | 已选择 | [cache/fill-policy.yaml/integration--single.isolated-remote.fill-on-write--cache.joint_remote_truncate_refresh](#group-19)<br>[cache/member-lifecycle.yaml/integration--joint-fill--cache.joint_remote_truncate_refresh](#group-54) |
 | `cache.joint_remote_writeback_flush` | 已选择 | [cache/fill-policy.yaml/integration--single.isolated-remote.writeback--cache.joint_remote_writeback_flush](#group-20) |
-| `cache.joint_remote_writeback_flushed_restart` | 已选择 | [recovery/cache-restart.yaml/writeback-recovery--single.isolated-remote.writeback--cache.joint_remote_writeback_flushed_restart](#group-339) |
-| `cache.joint_remote_writeback_pending_restart` | 已选择 | [recovery/cache-restart.yaml/writeback-recovery--single.isolated-remote.writeback--cache.joint_remote_writeback_pending_restart](#group-340) |
+| `cache.joint_remote_writeback_flushed_restart` | 已选择 | [recovery/cache-restart.yaml/writeback-recovery--single.isolated-remote.writeback--cache.joint_remote_writeback_flushed_restart](#group-346) |
+| `cache.joint_remote_writeback_pending_restart` | 已选择 | [recovery/cache-restart.yaml/writeback-recovery--single.isolated-remote.writeback--cache.joint_remote_writeback_pending_restart](#group-347) |
 | `cache.layered_path_isolation` | 已选择 | [cache/invalidation.yaml/cache-refresh--dual.layered-cache](#group-33) |
 | `cache.layered_peer_handoff` | 已选择 | [cache/invalidation.yaml/cache-refresh--dual.layered-cache](#group-33) |
 | `cache.layered_read` | 已选择 | [cache/layered.yaml/cache-layered-read--single.layered-cache](#group-42)<br>[consistency/visibility.yaml/regression--single.layered-cache](#group-204) |
@@ -5972,7 +6105,7 @@
 | `data.chunk_cache_matrix` | 已选择 | [consistency/cache-expiry.yaml/cache-expiry--triple.same-host-local-read.stage-off](#group-97)<br>[consistency/visibility.yaml/cache-consistency--triple.local-read.stage-off](#group-183)<br>[consistency/visibility.yaml/cache-consistency--triple.local-writeback.default-suffix](#group-186) |
 | `data.chunk_cut_regrow` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.writeback-plain-layered](#group-246) |
 | `data.chunk_remote_first` | 已选择 | [data/boundary-io.yaml/boundary-io--triple.shared-remote.fill-on-write](#group-220) |
-| `data.close_only_crash_diagnostic` | 已选择 | [recovery/crash-diagnostics.yaml/diagnostics--dual.local-read.stage-off--data.close_only_crash_diagnostic](#group-346)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.local-writeback.default-suffix--data.close_only_crash_diagnostic](#group-348)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.no-cache.stage-on--data.close_only_crash_diagnostic](#group-350)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.shared-remote.fill-on-write--data.close_only_crash_diagnostic](#group-352) |
+| `data.close_only_crash_diagnostic` | 已选择 | [recovery/crash-diagnostics.yaml/diagnostics--dual.local-read.stage-off--data.close_only_crash_diagnostic](#group-353)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.local-writeback.default-suffix--data.close_only_crash_diagnostic](#group-355)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.no-cache.stage-on--data.close_only_crash_diagnostic](#group-357)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.shared-remote.fill-on-write--data.close_only_crash_diagnostic](#group-359) |
 | `data.close_to_open_append_visibility` | 已选择 | [consistency/close-to-open.yaml/close-to-open--dual.layered-cache](#group-104)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-read.stage-off](#group-105)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-writeback.default-suffix](#group-106)<br>[consistency/close-to-open.yaml/close-to-open--dual.no-cache.stage-on](#group-107)<br>[consistency/close-to-open.yaml/close-to-open--dual.shared-remote.fill-on-write](#group-108)<br>[consistency/cto-matrix.yaml/cto-baseline--dual.cto.direct](#group-111)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.cached](#group-112)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.direct](#group-113)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.cached](#group-114)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.direct](#group-115)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
 | `data.close_to_open_chunk_visibility` | 已选择 | [consistency/close-to-open.yaml/close-to-open--dual.layered-cache](#group-104)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-read.stage-off](#group-105)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-writeback.default-suffix](#group-106)<br>[consistency/close-to-open.yaml/close-to-open--dual.no-cache.stage-on](#group-107)<br>[consistency/close-to-open.yaml/close-to-open--dual.shared-remote.fill-on-write](#group-108)<br>[consistency/cto-matrix.yaml/cto-baseline--dual.cto.direct](#group-111)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.cached](#group-112)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.direct](#group-113)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.cached](#group-114)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.direct](#group-115)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
 | `data.close_to_open_extend_visibility` | 已选择 | [consistency/close-to-open.yaml/close-to-open--dual.layered-cache](#group-104)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-read.stage-off](#group-105)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-writeback.default-suffix](#group-106)<br>[consistency/close-to-open.yaml/close-to-open--dual.no-cache.stage-on](#group-107)<br>[consistency/close-to-open.yaml/close-to-open--dual.shared-remote.fill-on-write](#group-108)<br>[consistency/cto-matrix.yaml/cto-baseline--dual.cto.direct](#group-111)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.cached](#group-112)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.direct](#group-113)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.cached](#group-114)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.direct](#group-115)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
@@ -5982,32 +6115,32 @@
 | `data.deep_tree_move` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.local-writeback.all-suffixes](#group-244)<br>[data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
 | `data.disjoint_pwrite` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[consistency/visibility.yaml/cache-consistency--dual.local-read.stage-off](#group-176)<br>[consistency/visibility.yaml/cache-consistency--dual.local-writeback.default-suffix](#group-177)<br>[consistency/visibility.yaml/cache-consistency--dual.shared-remote.fill-on-write](#group-179)<br>[data/read-write.yaml/cache-file-io--dual.layered-cache](#group-273)<br>[data/read-write.yaml/cache-file-io--dual.local-read.stage-off](#group-274)<br>[data/read-write.yaml/cache-file-io--dual.local-writeback.all-suffixes](#group-275)<br>[data/read-write.yaml/cache-file-io--dual.no-cache.stage-on](#group-276)<br>[data/read-write.yaml/cache-file-io--dual.shared-remote.fill-on-write](#group-277)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
 | `data.empty_peer_rewrite` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.local-writeback.all-suffixes](#group-244)<br>[data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
-| `data.fdatasync_open_crash_recovery` | 已选择 | [recovery/client-crash.yaml/fault--dual.no-cache.stage-off--data.fdatasync_open_crash_recovery](#group-343) |
+| `data.fdatasync_open_crash_recovery` | 已选择 | [recovery/client-crash.yaml/fault--dual.no-cache.stage-off--data.fdatasync_open_crash_recovery](#group-350) |
 | `data.fdatasync_replace` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.writeback-plain-layered](#group-246)<br>[data/read-write.yaml/cache-file-io--triple.layered-cache](#group-278)<br>[data/read-write.yaml/cache-file-io--triple.local-read.stage-off](#group-279)<br>[data/read-write.yaml/cache-file-io--triple.local-writeback.all-suffixes](#group-280)<br>[data/read-write.yaml/cache-file-io--triple.no-cache.stage-off](#group-281)<br>[data/read-write.yaml/cache-file-io--triple.shared-remote.fill-on-write](#group-282) |
-| `data.fsync_crash_recovery` | 已选择 | [recovery/client-crash.yaml/fault--dual.local-read.stage-off--data.fsync_crash_recovery](#group-341)<br>[recovery/client-crash.yaml/fault--dual.local-writeback.default-suffix--data.fsync_crash_recovery](#group-342)<br>[recovery/client-crash.yaml/fault--dual.no-cache.stage-on--data.fsync_crash_recovery](#group-344)<br>[recovery/client-crash.yaml/fault--dual.shared-remote.fill-on-write--data.fsync_crash_recovery](#group-345) |
+| `data.fsync_crash_recovery` | 已选择 | [recovery/client-crash.yaml/fault--dual.local-read.stage-off--data.fsync_crash_recovery](#group-348)<br>[recovery/client-crash.yaml/fault--dual.local-writeback.default-suffix--data.fsync_crash_recovery](#group-349)<br>[recovery/client-crash.yaml/fault--dual.no-cache.stage-on--data.fsync_crash_recovery](#group-351)<br>[recovery/client-crash.yaml/fault--dual.shared-remote.fill-on-write--data.fsync_crash_recovery](#group-352) |
 | `data.fsync_open_sample` | 已选择 | [consistency/publication-reads.yaml/publication-reads--dual.local-writeback.all-suffixes--data.fsync_open_sample](#group-161)<br>[consistency/publication-reads.yaml/publication-reads--dual.no-cache.stage-off--data.fsync_open_sample](#group-162) |
 | `data.fsync_two_readers` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
 | `data.fsync_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/quick--dual.no-cache.stage-off](#group-120)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[consistency/namespace.yaml/smoke--dual.no-cache.stage-on](#group-158)<br>[consistency/namespace.yaml/smoke-io--dual.no-cache.stage-on](#group-159)<br>[consistency/visibility.yaml/cache-baseline--dual.local-writeback.all-suffixes](#group-173)<br>[consistency/visibility.yaml/cache-consistency--dual.local-writeback.default-suffix](#group-177)<br>[consistency/visibility.yaml/cache-smoke--dual.local-writeback.default-suffix](#group-193)<br>[consistency/visibility.yaml/cross-client-visibility--dual.layered-cache](#group-196)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-read.stage-off](#group-197)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-writeback.all-suffixes](#group-198)<br>[consistency/visibility.yaml/cross-client-visibility--dual.no-cache.stage-on](#group-199)<br>[consistency/visibility.yaml/cross-client-visibility--dual.shared-remote.fill-on-write](#group-200)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/existing-mounts.yaml/quick--dual-client](#group-299) |
 | `data.generation_first_open` | 已选择 | [consistency/visibility.yaml/cache-consistency--triple.layered-cache--data.generation_first_open](#group-181)<br>[consistency/visibility.yaml/cache-consistency--triple.local-read.stage-off--data.generation_first_open](#group-184)<br>[consistency/visibility.yaml/cache-consistency--triple.local-writeback.all-suffixes--data.generation_first_open](#group-185)<br>[consistency/visibility.yaml/cache-consistency--triple.no-cache.stage-off--data.generation_first_open](#group-190)<br>[consistency/visibility.yaml/cache-consistency--triple.shared-remote.fill-on-write--data.generation_first_open](#group-191) |
 | `data.generation_invalidation_matrix` | 已选择 | [consistency/visibility.yaml/cache-consistency--triple.layered-cache--data.generation_invalidation_matrix](#group-182)<br>[consistency/visibility.yaml/cache-consistency--triple.local-writeback.default-suffix--data.generation_invalidation_matrix](#group-188) |
-| `data.hardlink_inode_coherence` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/links--dual.no-cache.stage-off](#group-118)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301)<br>[filesystem/file.yaml/regression--dual.no-cache.stage-off](#group-304) |
+| `data.hardlink_inode_coherence` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/links--dual.no-cache.stage-off](#group-118)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301)<br>[filesystem/file.yaml/metadata-risk--dual.no-cache.stage-off](#group-307)<br>[filesystem/file.yaml/regression--dual.no-cache.stage-off](#group-310) |
 | `data.hardlink_open_fd_lifecycle` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301) |
 | `data.held_alias_rename` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.writeback-plain-layered](#group-246) |
 | `data.held_reopen_first` | 已选择 | [consistency/publication-reads.yaml/publication-reads--dual.local-read.stage-off--data.held_reopen_first](#group-160)<br>[consistency/publication-reads.yaml/publication-reads--dual.no-cache.stage-off--data.held_reopen_first](#group-163)<br>[consistency/publication-reads.yaml/publication-reads--dual.shared-remote.fill-on-write--data.held_reopen_first](#group-164) |
 | `data.hot_replace` | 已选择 | [consistency/publication.yaml/joint-publication--dual.local-writeback.all-suffixes](#group-168) |
 | `data.hot_replace_held` | 已选择 | [consistency/client-p0.yaml/client-p0--dual.local-writeback.all-suffixes](#group-99)<br>[consistency/publication.yaml/joint-publication--dual.local-writeback.all-suffixes](#group-168) |
 | `data.linked_name_reuse` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
-| `data.manifest_first_read` | 已选择 | [consistency/client-p0.yaml/client-p0--triple.no-cache.stage-off](#group-103)<br>[filesystem/publication.yaml/integration--triple.no-cache.stage-off](#group-327) |
+| `data.manifest_first_read` | 已选择 | [consistency/client-p0.yaml/client-p0--triple.no-cache.stage-off](#group-103)<br>[filesystem/publication.yaml/integration--triple.no-cache.stage-off](#group-334) |
 | `data.mixed_seam_swap` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.local-writeback.all-suffixes](#group-244)<br>[data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
 | `data.mixed_tail_handoff` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.writeback-plain-layered](#group-246) |
 | `data.multi_reader_visibility` | 已选择 | [consistency/convergence.yaml/integration--three-clients](#group-110)<br>[consistency/multi-reader.yaml/multi-reader--triple.no-cache.stage-off](#group-153) |
 | `data.negative_alias_publish` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.writeback-plain-layered](#group-246) |
-| `data.open_unsynced_crash_diagnostic` | 已选择 | [recovery/crash-diagnostics.yaml/diagnostics--dual.local-read.stage-off--data.open_unsynced_crash_diagnostic](#group-347)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.local-writeback.default-suffix--data.open_unsynced_crash_diagnostic](#group-349)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.no-cache.stage-on--data.open_unsynced_crash_diagnostic](#group-351)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.shared-remote.fill-on-write--data.open_unsynced_crash_diagnostic](#group-353) |
+| `data.open_unsynced_crash_diagnostic` | 已选择 | [recovery/crash-diagnostics.yaml/diagnostics--dual.local-read.stage-off--data.open_unsynced_crash_diagnostic](#group-354)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.local-writeback.default-suffix--data.open_unsynced_crash_diagnostic](#group-356)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.no-cache.stage-on--data.open_unsynced_crash_diagnostic](#group-358)<br>[recovery/crash-diagnostics.yaml/diagnostics--dual.shared-remote.fill-on-write--data.open_unsynced_crash_diagnostic](#group-360) |
 | `data.overlap_ranges` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
 | `data.overlap_serial` | 已选择 | [consistency/publication.yaml/joint-publication--triple.no-cache.stage-off](#group-171) |
-| `data.overwrite` | 已选择 | [cache/read-path.yaml/cache-read-path--single.local-read.stage-on](#group-71)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.fill-on-read](#group-72)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.fill-on-write](#group-73)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.writeback-fill-off](#group-74)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.writeback-fill-on](#group-75)<br>[cache/read-path.yaml/cache-read-path--single.local-writeback.all-suffixes](#group-76)<br>[cache/read-path.yaml/cache-read-path--single.no-cache.stage-on](#group-77)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.fill-on-read](#group-78)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.fill-on-write](#group-79)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.writeback-fill-off](#group-80)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.writeback-fill-on](#group-81)<br>[data/overwrite.yaml/smoke--single.no-cache.stage-off](#group-265)<br>[filesystem/existing-mounts.yaml/integration--single-client](#group-298)<br>[filesystem/existing-mounts.yaml/smoke--single-client](#group-300)<br>[management/client-startup-binary.yaml/client-startup-binary--single.startup.binary-args](#group-328)<br>[management/client-startup-binary.yaml/client-startup-binary--single.startup.binary-conf](#group-329)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-args](#group-330)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-conf](#group-331)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-mixed](#group-332) |
+| `data.overwrite` | 已选择 | [cache/read-path.yaml/cache-read-path--single.local-read.stage-on](#group-71)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.fill-on-read](#group-72)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.fill-on-write](#group-73)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.writeback-fill-off](#group-74)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.writeback-fill-on](#group-75)<br>[cache/read-path.yaml/cache-read-path--single.local-writeback.all-suffixes](#group-76)<br>[cache/read-path.yaml/cache-read-path--single.no-cache.stage-on](#group-77)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.fill-on-read](#group-78)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.fill-on-write](#group-79)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.writeback-fill-off](#group-80)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.writeback-fill-on](#group-81)<br>[data/overwrite.yaml/smoke--single.no-cache.stage-off](#group-265)<br>[filesystem/existing-mounts.yaml/integration--single-client](#group-298)<br>[filesystem/existing-mounts.yaml/smoke--single-client](#group-300)<br>[management/client-startup-binary.yaml/client-startup-binary--single.startup.binary-args](#group-335)<br>[management/client-startup-binary.yaml/client-startup-binary--single.startup.binary-conf](#group-336)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-args](#group-337)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-conf](#group-338)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-mixed](#group-339) |
 | `data.overwrite_read_race` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
-| `data.overwrite_reopen_visibility` | 已选择 | [consistency/close-to-open.yaml/close-to-open--dual.layered-cache](#group-104)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-read.stage-off](#group-105)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-writeback.default-suffix](#group-106)<br>[consistency/close-to-open.yaml/close-to-open--dual.no-cache.stage-on](#group-107)<br>[consistency/close-to-open.yaml/close-to-open--dual.shared-remote.fill-on-write](#group-108)<br>[consistency/cto-matrix.yaml/cto-baseline--dual.cto.direct](#group-111)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.cached](#group-112)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.direct](#group-113)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.cached](#group-114)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.direct](#group-115)<br>[consistency/visibility.yaml/reopen-and-manifest--dual.no-cache.stage-off](#group-205)<br>[consistency/visibility.yaml/visibility--dual.no-cache.stage-off](#group-206)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301)<br>[filesystem/file.yaml/regression--dual.no-cache.stage-off](#group-304) |
+| `data.overwrite_reopen_visibility` | 已选择 | [consistency/close-to-open.yaml/close-to-open--dual.layered-cache](#group-104)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-read.stage-off](#group-105)<br>[consistency/close-to-open.yaml/close-to-open--dual.local-writeback.default-suffix](#group-106)<br>[consistency/close-to-open.yaml/close-to-open--dual.no-cache.stage-on](#group-107)<br>[consistency/close-to-open.yaml/close-to-open--dual.shared-remote.fill-on-write](#group-108)<br>[consistency/cto-matrix.yaml/cto-baseline--dual.cto.direct](#group-111)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.cached](#group-112)<br>[consistency/cto-matrix.yaml/cto-matrix--dual.cto.direct](#group-113)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.cached](#group-114)<br>[consistency/cto-matrix.yaml/cto-matrix--single.cto.direct](#group-115)<br>[consistency/visibility.yaml/reopen-and-manifest--dual.no-cache.stage-off](#group-205)<br>[consistency/visibility.yaml/visibility--dual.no-cache.stage-off](#group-206)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301)<br>[filesystem/file.yaml/regression--dual.no-cache.stage-off](#group-310) |
 | `data.overwrite_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/quick--dual.no-cache.stage-off](#group-120)<br>[consistency/visibility.yaml/cache-baseline--dual.local-read.stage-on](#group-172)<br>[consistency/visibility.yaml/cache-baseline--dual.no-cache.stage-on](#group-174)<br>[consistency/visibility.yaml/cache-consistency--dual.local-read.stage-off](#group-176)<br>[consistency/visibility.yaml/cache-consistency--dual.writer-no-cache.reader-shared-remote](#group-180)<br>[consistency/visibility.yaml/cache-smoke--dual.writer-no-cache.reader-shared-remote](#group-195)<br>[consistency/visibility.yaml/cross-client-visibility--dual.layered-cache](#group-196)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-read.stage-off](#group-197)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-writeback.all-suffixes](#group-198)<br>[consistency/visibility.yaml/cross-client-visibility--dual.no-cache.stage-on](#group-199)<br>[consistency/visibility.yaml/cross-client-visibility--dual.shared-remote.fill-on-write](#group-200)<br>[consistency/visibility.yaml/cross-client-visibility--dual.writer-no-cache.reader-shared-remote](#group-201)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/existing-mounts.yaml/quick--dual-client](#group-299) |
 | `data.pwrite_history` | 已选择 | [consistency/client-p0.yaml/client-p0--triple.no-cache.stage-off](#group-103)<br>[consistency/publication.yaml/joint-publication--triple.no-cache.stage-off](#group-171) |
 | `data.random_overwrite_drained` | 已选择 | [data/random-mutation.yaml/random-mutation--dual.local-writeback.all-suffixes--data.random_overwrite_drained](#group-267) |
@@ -6017,11 +6150,11 @@
 | `data.regrow_cycles` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
 | `data.remote_cache_overwrite_visibility` | 已选择 | [cache/fill-policy.yaml/isolated-clients--dual.isolated-remote.cto--data.remote_cache_overwrite_visibility](#group-21)<br>[cache/member-lifecycle.yaml/integration--remote-writer-reader--data.remote_cache_overwrite_visibility](#group-63)<br>[consistency/visibility.yaml/cache-consistency--dual.writer-no-cache.reader-shared-remote](#group-180)<br>[consistency/visibility.yaml/cache-smoke--dual.writer-no-cache.reader-shared-remote](#group-195) |
 | `data.remote_shared_cache_overwrite_visibility` | 已选择 | [cache/fill-policy.yaml/isolated-clients--dual.isolated-remote.cto--data.remote_shared_cache_overwrite_visibility](#group-22)<br>[cache/member-lifecycle.yaml/integration--remote-writer-reader--data.remote_shared_cache_overwrite_visibility](#group-64)<br>[consistency/visibility.yaml/cache-consistency--dual.shared-remote.fill-on-write](#group-179)<br>[consistency/visibility.yaml/cache-smoke--dual.shared-remote.fill-on-write](#group-194) |
-| `data.remount_persistence` | 已选择 | [consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[recovery/remount.yaml/remount--dual.no-cache.stage-off](#group-354) |
-| `data.rename_held_write` | 已选择 | [filesystem/publication.yaml/integration--dual.no-cache.stage-off](#group-319) |
+| `data.remount_persistence` | 已选择 | [consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[recovery/remount.yaml/remount--dual.no-cache.stage-off](#group-361) |
+| `data.rename_held_write` | 已选择 | [filesystem/publication.yaml/integration--dual.no-cache.stage-off](#group-326) |
 | `data.rename_open_fd_persistence` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301) |
-| `data.reopen_quiet` | 已选择 | [filesystem/publication.yaml/integration--dual.local-read.stage-off--data.reopen_quiet](#group-316)<br>[filesystem/publication.yaml/integration--dual.no-cache.stage-off--data.reopen_quiet](#group-320)<br>[filesystem/publication.yaml/integration--dual.shared-remote.fill-on-write--data.reopen_quiet](#group-324) |
-| `data.reopen_sample` | 已选择 | [filesystem/publication.yaml/integration--dual.local-read.stage-off--data.reopen_sample](#group-317)<br>[filesystem/publication.yaml/integration--dual.no-cache.stage-off--data.reopen_sample](#group-321)<br>[filesystem/publication.yaml/integration--dual.shared-remote.fill-on-write--data.reopen_sample](#group-325) |
+| `data.reopen_quiet` | 已选择 | [filesystem/publication.yaml/integration--dual.local-read.stage-off--data.reopen_quiet](#group-323)<br>[filesystem/publication.yaml/integration--dual.no-cache.stage-off--data.reopen_quiet](#group-327)<br>[filesystem/publication.yaml/integration--dual.shared-remote.fill-on-write--data.reopen_quiet](#group-331) |
+| `data.reopen_sample` | 已选择 | [filesystem/publication.yaml/integration--dual.local-read.stage-off--data.reopen_sample](#group-324)<br>[filesystem/publication.yaml/integration--dual.no-cache.stage-off--data.reopen_sample](#group-328)<br>[filesystem/publication.yaml/integration--dual.shared-remote.fill-on-write--data.reopen_sample](#group-332) |
 | `data.replace_alias_race` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.local-writeback.all-suffixes](#group-244)<br>[data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
 | `data.replace_held_updates` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
 | `data.replace_linked_pair` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.local-writeback.all-suffixes](#group-244)<br>[data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
@@ -6039,7 +6172,7 @@
 | `data.sliding_handoff` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.local-writeback.all-suffixes](#group-244)<br>[data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
 | `data.sparse_double_seam` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.writeback-plain-layered](#group-246) |
 | `data.sparse_seek_write` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/links--dual.no-cache.stage-off](#group-118)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[consistency/visibility.yaml/cache-consistency--dual.local-read.stage-off](#group-176)<br>[consistency/visibility.yaml/cache-consistency--dual.local-writeback.default-suffix](#group-177)<br>[consistency/visibility.yaml/cache-consistency--dual.shared-remote.fill-on-write](#group-179)<br>[data/integrity.yaml/integrity--dual.no-cache.stage-on](#group-263)<br>[data/read-write.yaml/cache-file-io--dual.layered-cache](#group-273)<br>[data/read-write.yaml/cache-file-io--dual.local-read.stage-off](#group-274)<br>[data/read-write.yaml/cache-file-io--dual.local-writeback.all-suffixes](#group-275)<br>[data/read-write.yaml/cache-file-io--dual.no-cache.stage-on](#group-276)<br>[data/read-write.yaml/cache-file-io--dual.shared-remote.fill-on-write](#group-277)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
-| `data.symlink_semantics` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/links--dual.no-cache.stage-off](#group-118)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301) |
+| `data.symlink_semantics` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/links--dual.no-cache.stage-off](#group-118)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301)<br>[filesystem/file.yaml/metadata-regression--dual.no-cache.stage-off](#group-304) |
 | `data.sync_rename_close` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.writeback-plain-layered](#group-246) |
 | `data.truncate_append_continuous_visibility` | 已选择 | [consistency/concurrent.yaml/continuous--dual.no-cache.stage-off](#group-109)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
 | `data.truncate_append_handoff` | 已选择 | [data/boundary-io.yaml/boundary-io--dual.cto.direct](#group-214)<br>[data/boundary-io.yaml/boundary-io--dual.local-read.stage-off](#group-216)<br>[data/boundary-io.yaml/boundary-io--dual.local-writeback.all-suffixes](#group-217)<br>[data/boundary-io.yaml/boundary-io--dual.no-cache.stage-off](#group-218)<br>[data/boundary-io.yaml/boundary-io--dual.shared-remote.fill-on-write](#group-219) |
@@ -6050,27 +6183,30 @@
 | `data.truncate_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/quick--dual.no-cache.stage-off](#group-120)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[consistency/namespace.yaml/smoke-io--dual.no-cache.stage-on](#group-159)<br>[consistency/visibility.yaml/cache-baseline--dual.local-read.stage-on](#group-172)<br>[consistency/visibility.yaml/cache-baseline--dual.local-writeback.all-suffixes](#group-173)<br>[consistency/visibility.yaml/cache-baseline--dual.shared-remote.fill-on-write](#group-175)<br>[consistency/visibility.yaml/cross-client-visibility--dual.layered-cache](#group-196)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-read.stage-off](#group-197)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-writeback.all-suffixes](#group-198)<br>[consistency/visibility.yaml/cross-client-visibility--dual.no-cache.stage-on](#group-199)<br>[consistency/visibility.yaml/cross-client-visibility--dual.shared-remote.fill-on-write](#group-200)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/existing-mounts.yaml/quick--dual-client](#group-299) |
 | `data.two_writer_truncate_append` | 已选择 | [consistency/metadata.yaml/metadata-cache--triple.local-writeback.client2-fuse-attr-off--data.two_writer_truncate_append](#group-140)<br>[consistency/metadata.yaml/metadata-cache--triple.local-writeback.client2-fuse-entry-off--data.two_writer_truncate_append](#group-141)<br>[consistency/metadata.yaml/metadata-cache--triple.local-writeback.client2-fuse-off--data.two_writer_truncate_append](#group-142)<br>[consistency/metadata.yaml/metadata-cache--triple.local-writeback.client2-fuse-readdir-off--data.two_writer_truncate_append](#group-143)<br>[consistency/metadata.yaml/metadata-cache--triple.local-writeback.client2-fuse-vfs-off--data.two_writer_truncate_append](#group-144)<br>[consistency/metadata.yaml/metadata-cache--triple.local-writeback.client2-vfs-off--data.two_writer_truncate_append](#group-145)<br>[consistency/metadata.yaml/metadata-cache--triple.local-writeback.default-suffix--data.two_writer_truncate_append](#group-146)<br>[consistency/visibility.yaml/cache-consistency--triple.local-writeback.default-suffix--data.two_writer_truncate_append](#group-189) |
 | `data.unlink_open_fd` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
-| `data.unlink_recreate_immediate` | 已选择 | [consistency/visibility.yaml/cross-client-visibility--dual.layered-cache](#group-196)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-read.stage-off](#group-197)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-writeback.all-suffixes](#group-198)<br>[consistency/visibility.yaml/cross-client-visibility--dual.no-cache.stage-on](#group-199)<br>[consistency/visibility.yaml/cross-client-visibility--dual.shared-remote.fill-on-write](#group-200)<br>[filesystem/publication.yaml/integration--dual.local-read.stage-off](#group-315)<br>[filesystem/publication.yaml/integration--dual.local-writeback.all-suffixes](#group-318)<br>[filesystem/publication.yaml/integration--dual.no-cache.stage-off](#group-319)<br>[filesystem/publication.yaml/integration--dual.shared-remote.fill-on-write](#group-323) |
+| `data.unlink_recreate_immediate` | 已选择 | [consistency/visibility.yaml/cross-client-visibility--dual.layered-cache](#group-196)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-read.stage-off](#group-197)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-writeback.all-suffixes](#group-198)<br>[consistency/visibility.yaml/cross-client-visibility--dual.no-cache.stage-on](#group-199)<br>[consistency/visibility.yaml/cross-client-visibility--dual.shared-remote.fill-on-write](#group-200)<br>[filesystem/publication.yaml/integration--dual.local-read.stage-off](#group-322)<br>[filesystem/publication.yaml/integration--dual.local-writeback.all-suffixes](#group-325)<br>[filesystem/publication.yaml/integration--dual.no-cache.stage-off](#group-326)<br>[filesystem/publication.yaml/integration--dual.shared-remote.fill-on-write](#group-330) |
 | `data.unlink_recreate_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/quick--dual.no-cache.stage-off](#group-120)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[consistency/visibility.yaml/cache-baseline--dual.local-read.stage-on](#group-172)<br>[consistency/visibility.yaml/cache-baseline--dual.local-writeback.all-suffixes](#group-173)<br>[consistency/visibility.yaml/cache-baseline--dual.shared-remote.fill-on-write](#group-175)<br>[consistency/visibility.yaml/cache-consistency--dual.local-read.stage-off](#group-176)<br>[consistency/visibility.yaml/cache-consistency--dual.writer-no-cache.reader-shared-remote](#group-180)<br>[consistency/visibility.yaml/cache-smoke--dual.local-read.stage-off](#group-192)<br>[consistency/visibility.yaml/cache-smoke--dual.writer-no-cache.reader-shared-remote](#group-195)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/existing-mounts.yaml/quick--dual-client](#group-299) |
-| `data.write_during_read_consistency` | 已选择 | [consistency/cto-matrix.yaml/cto-baseline--dual.cto.direct](#group-111)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.off-attr-zero](#group-123)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.off-inode-zero](#group-124)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.stage-off](#group-127)<br>[consistency/visibility.yaml/visibility--dual.no-cache.stage-off](#group-206)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301)<br>[filesystem/file.yaml/regression--dual.no-cache.stage-off](#group-304) |
+| `data.write_during_read_consistency` | 已选择 | [consistency/cto-matrix.yaml/cto-baseline--dual.cto.direct](#group-111)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.off-attr-zero](#group-123)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.off-inode-zero](#group-124)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.stage-off](#group-127)<br>[consistency/visibility.yaml/visibility--dual.no-cache.stage-off](#group-206)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301)<br>[filesystem/file.yaml/regression--dual.no-cache.stage-off](#group-310) |
 | `data.writeback_close_history` | 已选择 | [consistency/publication-reads.yaml/publication-reads--triple.local-writeback.history--data.writeback_close_history](#group-165) |
 | `data.writeback_recreate_inode` | 已选择 | [consistency/visibility.yaml/cache-consistency--triple.local-writeback.default-suffix--block-2](#group-187) |
-| `data.writeback_remote_persistence` | 已选择 | [recovery/writeback.yaml/integration--dual.local-writeback.all-suffixes--data.writeback_remote_persistence](#group-355)<br>[recovery/writeback.yaml/recovery--dual.local-writeback.all-suffixes--data.writeback_remote_persistence](#group-358) |
+| `data.writeback_remote_persistence` | 已选择 | [recovery/writeback.yaml/integration--dual.local-writeback.all-suffixes--data.writeback_remote_persistence](#group-362)<br>[recovery/writeback.yaml/recovery--dual.local-writeback.all-suffixes--data.writeback_remote_persistence](#group-365) |
 | `data.writeback_rename_held_fd` | 已选择 | [consistency/visibility.yaml/cache-consistency--triple.local-writeback.default-suffix--block-2](#group-187) |
 | `data.writeback_rename_publish` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/visibility.yaml/cache-consistency--dual.local-writeback.default-suffix](#group-177)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
-| `data.writeback_restart_recovery` | 已选择 | [recovery/writeback.yaml/integration--dual.local-writeback.all-suffixes--data.writeback_restart_recovery](#group-356)<br>[recovery/writeback.yaml/recovery--dual.local-writeback.all-suffixes--data.writeback_restart_recovery](#group-359)<br>[recovery/writeback.yaml/recovery--dual.local-writeback.writer-backlog--data.writeback_restart_recovery](#group-360)<br>[recovery/writeback.yaml/writeback-limited--dual.local-writeback.writer-backlog--data.writeback_restart_recovery](#group-361) |
-| `data.writeback_stale_stage_no_replay` | 已选择 | [recovery/writeback.yaml/integration--triple.local-writeback.all-suffixes--data.writeback_stale_stage_no_replay](#group-357)<br>[recovery/writeback.yaml/writeback-limited--triple.local-writeback.writer-rate-limited--data.writeback_stale_stage_no_replay](#group-362) |
+| `data.writeback_restart_recovery` | 已选择 | [recovery/writeback.yaml/integration--dual.local-writeback.all-suffixes--data.writeback_restart_recovery](#group-363)<br>[recovery/writeback.yaml/recovery--dual.local-writeback.all-suffixes--data.writeback_restart_recovery](#group-366)<br>[recovery/writeback.yaml/recovery--dual.local-writeback.writer-backlog--data.writeback_restart_recovery](#group-367)<br>[recovery/writeback.yaml/writeback-limited--dual.local-writeback.writer-backlog--data.writeback_restart_recovery](#group-368) |
+| `data.writeback_stale_stage_no_replay` | 已选择 | [recovery/writeback.yaml/integration--triple.local-writeback.all-suffixes--data.writeback_stale_stage_no_replay](#group-364)<br>[recovery/writeback.yaml/writeback-limited--triple.local-writeback.writer-rate-limited--data.writeback_stale_stage_no_replay](#group-369) |
 | `data.writer_return` | 已选择 | [data/concurrent-io.yaml/data-transitions--triple.local-writeback.all-suffixes](#group-244)<br>[data/concurrent-io.yaml/data-transitions--triple.no-cache.stage-off](#group-245) |
-| `dirstat.basic_delta_matrix` | 已选择 | [management/dirstat.yaml/accounting--dirstat-control](#group-333) |
-| `dirstat.recursive_reconcile` | 已选择 | [management/dirstat.yaml/accounting--dirstat-control](#group-333) |
-| `dirstat.rename_accounting` | 已选择 | [management/dirstat.yaml/accounting--dirstat-control](#group-333) |
-| `fs.cross_parent_lifecycle` | 已选择 | [filesystem/permission.yaml/metadata-p0--single.no-cache.stage-off](#group-313) |
-| `fs.directory_failure_integrity` | 已选择 | [filesystem/permission.yaml/metadata-p0--single.no-cache.stage-off](#group-313) |
-| `fs.failed_operations_preserve_state` | 已选择 | [filesystem/publication.yaml/integration--single.no-cache.stage-off](#group-326) |
+| `dirstat.basic_delta_matrix` | 已选择 | [management/dirstat.yaml/accounting--dirstat-control](#group-340) |
+| `dirstat.recursive_reconcile` | 已选择 | [management/dirstat.yaml/accounting--dirstat-control](#group-340) |
+| `dirstat.rename_accounting` | 已选择 | [management/dirstat.yaml/accounting--dirstat-control](#group-340) |
+| `fs.cross_parent_lifecycle` | 已选择 | [filesystem/file.yaml/metadata-regression--single.no-cache.stage-off](#group-305)<br>[filesystem/permission.yaml/metadata-p0--single.no-cache.stage-off](#group-320) |
+| `fs.directory_failure_integrity` | 已选择 | [filesystem/file.yaml/metadata-regression--single.no-cache.stage-off](#group-305)<br>[filesystem/permission.yaml/metadata-p0--single.no-cache.stage-off](#group-320) |
+| `fs.failed_operations_preserve_state` | 已选择 | [filesystem/file.yaml/metadata-regression--single.no-cache.stage-off](#group-305)<br>[filesystem/publication.yaml/integration--single.no-cache.stage-off](#group-333) |
+| `fs.hardlink_failure_integrity` | 已选择 | [filesystem/namespace.yaml/namespace-integrity--single.no-cache.stage-off](#group-315) |
+| `fs.metadata_errno` | 已选择 | [filesystem/namespace.yaml/namespace-integrity--single.no-cache.stage-off](#group-315) |
+| `fs.metadata_single` | 已选择 | [filesystem/namespace.yaml/namespace-integrity--single.no-cache.stage-off](#group-315) |
 | `fs.name_byte_boundary` | 已选择 | [filesystem/attribute.yaml/metadata-boundaries--single.no-cache.stage-off](#group-296) |
-| `fs.open_offsets_eof` | 已选择 | [filesystem/publication.yaml/integration--single.no-cache.stage-off](#group-326) |
-| `fs.rename_nonempty_integrity` | 已选择 | [filesystem/namespace.yaml/namespace-integrity--single.no-cache.stage-off](#group-308) |
-| `fs.smoke` | 已选择 | [cache/read-path.yaml/cache-read-path--single.local-read.stage-on](#group-71)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.fill-on-read](#group-72)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.fill-on-write](#group-73)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.writeback-fill-off](#group-74)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.writeback-fill-on](#group-75)<br>[cache/read-path.yaml/cache-read-path--single.local-writeback.all-suffixes](#group-76)<br>[cache/read-path.yaml/cache-read-path--single.no-cache.stage-on](#group-77)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.fill-on-read](#group-78)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.fill-on-write](#group-79)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.writeback-fill-off](#group-80)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.writeback-fill-on](#group-81)<br>[data/overwrite.yaml/smoke--single.no-cache.stage-off](#group-265)<br>[filesystem/existing-mounts.yaml/integration--single-client](#group-298)<br>[filesystem/existing-mounts.yaml/smoke--single-client](#group-300)<br>[management/client-startup-binary.yaml/client-startup-binary--single.startup.binary-args](#group-328)<br>[management/client-startup-binary.yaml/client-startup-binary--single.startup.binary-conf](#group-329)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-args](#group-330)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-conf](#group-331)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-mixed](#group-332) |
+| `fs.open_offsets_eof` | 已选择 | [filesystem/publication.yaml/integration--single.no-cache.stage-off](#group-333) |
+| `fs.rename_nonempty_integrity` | 已选择 | [filesystem/file.yaml/metadata-risk--single.no-cache.stage-off](#group-308)<br>[filesystem/namespace.yaml/namespace-integrity--single.no-cache.stage-off](#group-315) |
+| `fs.smoke` | 已选择 | [cache/read-path.yaml/cache-read-path--single.local-read.stage-on](#group-71)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.fill-on-read](#group-72)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.fill-on-write](#group-73)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.writeback-fill-off](#group-74)<br>[cache/read-path.yaml/cache-read-path--single.local-stage-shared-remote.writeback-fill-on](#group-75)<br>[cache/read-path.yaml/cache-read-path--single.local-writeback.all-suffixes](#group-76)<br>[cache/read-path.yaml/cache-read-path--single.no-cache.stage-on](#group-77)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.fill-on-read](#group-78)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.fill-on-write](#group-79)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.writeback-fill-off](#group-80)<br>[cache/read-path.yaml/cache-read-path--single.shared-remote.writeback-fill-on](#group-81)<br>[data/overwrite.yaml/smoke--single.no-cache.stage-off](#group-265)<br>[filesystem/existing-mounts.yaml/integration--single-client](#group-298)<br>[filesystem/existing-mounts.yaml/smoke--single-client](#group-300)<br>[management/client-startup-binary.yaml/client-startup-binary--single.startup.binary-args](#group-335)<br>[management/client-startup-binary.yaml/client-startup-binary--single.startup.binary-conf](#group-336)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-args](#group-337)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-conf](#group-338)<br>[management/client-startup.yaml/client-startup--single.startup.dingo-mixed](#group-339) |
 | `fs.symlink_failure_lifecycle` | 已选择 | [filesystem/attribute.yaml/metadata-boundaries--single.no-cache.stage-off](#group-296) |
 | `io.block_size_integrity_matrix` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[data/read-write.yaml/cache-file-io--dual.layered-cache](#group-273)<br>[data/read-write.yaml/cache-file-io--dual.local-read.stage-off](#group-274)<br>[data/read-write.yaml/cache-file-io--dual.local-writeback.all-suffixes](#group-275)<br>[data/read-write.yaml/cache-file-io--dual.no-cache.stage-on](#group-276)<br>[data/read-write.yaml/cache-file-io--dual.shared-remote.fill-on-write](#group-277)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301) |
 | `io.direct_buffered` | 已选择 | [data/range-io.yaml/range-io--dual.no-cache.direct-buffered](#group-271) |
@@ -6085,36 +6221,39 @@
 | `io.parallel_files_single` | 已选择 | [data/file-patterns.yaml/file-patterns--single.local-read.stage-on](#group-253)<br>[data/file-patterns.yaml/file-patterns--single.local-writeback.all-suffixes](#group-254)<br>[data/file-patterns.yaml/file-patterns--single.no-cache.stage-off](#group-255)<br>[data/file-patterns.yaml/file-patterns--single.shared-remote.fill-on-write](#group-256) |
 | `io.parallel_files_triple` | 已选择 | [data/file-patterns.yaml/file-patterns--triple.local-read.stage-off](#group-257)<br>[data/file-patterns.yaml/file-patterns--triple.local-writeback.all-suffixes](#group-258)<br>[data/file-patterns.yaml/file-patterns--triple.no-cache.stage-off](#group-259)<br>[data/file-patterns.yaml/file-patterns--triple.shared-remote.fill-on-write](#group-260) |
 | `io.punch_hole` | 已选择 | [data/range-io.yaml/range-io--dual.no-cache.range-direct](#group-272) |
-| `io.random_mixed` | 已选择 | [data/basic-io.yaml/basic-io--single.layered-cache](#group-209)<br>[data/basic-io.yaml/basic-io--single.local-read.stage-on](#group-210)<br>[data/basic-io.yaml/basic-io--single.local-writeback.all-suffixes](#group-211)<br>[data/basic-io.yaml/basic-io--single.no-cache.stage-off](#group-212)<br>[data/basic-io.yaml/basic-io--single.shared-remote.fill-on-write](#group-213)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302)<br>[filesystem/file.yaml/regression--single.no-cache.stage-off](#group-305) |
+| `io.random_mixed` | 已选择 | [data/basic-io.yaml/basic-io--single.layered-cache](#group-209)<br>[data/basic-io.yaml/basic-io--single.local-read.stage-on](#group-210)<br>[data/basic-io.yaml/basic-io--single.local-writeback.all-suffixes](#group-211)<br>[data/basic-io.yaml/basic-io--single.no-cache.stage-off](#group-212)<br>[data/basic-io.yaml/basic-io--single.shared-remote.fill-on-write](#group-213)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302)<br>[filesystem/file.yaml/regression--single.no-cache.stage-off](#group-311) |
 | `io.random_reopen_cold` | 已选择 | [data/client-io.yaml/client-io--dual.layered-cache--io.random_reopen_cold](#group-221)<br>[data/client-io.yaml/client-io--dual.local-read.stage-off--io.random_reopen_cold](#group-224)<br>[data/client-io.yaml/client-io--dual.local-writeback.all-suffixes--io.random_reopen_cold](#group-227)<br>[data/client-io.yaml/client-io--dual.no-cache.stage-off--io.random_reopen_cold](#group-230)<br>[data/client-io.yaml/client-io--dual.shared-remote.fill-on-write--io.random_reopen_cold](#group-233)<br>[data/client-io.yaml/regression--dual.no-cache.stage-off--io.random_reopen_cold](#group-240) |
 | `io.random_reopen_hot` | 已选择 | [data/client-io.yaml/client-io--dual.layered-cache--io.random_reopen_hot](#group-222)<br>[data/client-io.yaml/client-io--dual.local-read.stage-off--io.random_reopen_hot](#group-225)<br>[data/client-io.yaml/client-io--dual.local-writeback.all-suffixes--io.random_reopen_hot](#group-228)<br>[data/client-io.yaml/client-io--dual.no-cache.stage-off--io.random_reopen_hot](#group-231)<br>[data/client-io.yaml/client-io--dual.shared-remote.fill-on-write--io.random_reopen_hot](#group-234)<br>[data/client-io.yaml/regression--dual.no-cache.stage-off--io.random_reopen_hot](#group-241) |
 | `io.random_reopen_quiet` | 已选择 | [data/client-io.yaml/client-io--dual.layered-cache--io.random_reopen_quiet](#group-223)<br>[data/client-io.yaml/client-io--dual.local-read.stage-off--io.random_reopen_quiet](#group-226)<br>[data/client-io.yaml/client-io--dual.local-writeback.all-suffixes--io.random_reopen_quiet](#group-229)<br>[data/client-io.yaml/client-io--dual.no-cache.stage-off--io.random_reopen_quiet](#group-232)<br>[data/client-io.yaml/client-io--dual.shared-remote.fill-on-write--io.random_reopen_quiet](#group-235)<br>[data/client-io.yaml/regression--dual.no-cache.stage-off--io.random_reopen_quiet](#group-242) |
 | `io.random_sequential_pattern_matrix` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[data/read-write.yaml/cache-file-io--dual.layered-cache](#group-273)<br>[data/read-write.yaml/cache-file-io--dual.local-read.stage-off](#group-274)<br>[data/read-write.yaml/cache-file-io--dual.local-writeback.all-suffixes](#group-275)<br>[data/read-write.yaml/cache-file-io--dual.no-cache.stage-on](#group-276)<br>[data/read-write.yaml/cache-file-io--dual.shared-remote.fill-on-write](#group-277)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301) |
 | `io.random_write_peer_read` | 已选择 | [data/file-patterns.yaml/file-patterns--dual.layered-cache](#group-247)<br>[data/file-patterns.yaml/file-patterns--dual.local-read.stage-off](#group-248)<br>[data/file-patterns.yaml/file-patterns--dual.local-writeback.all-suffixes](#group-249)<br>[data/file-patterns.yaml/file-patterns--dual.no-cache.stage-off](#group-250)<br>[data/file-patterns.yaml/file-patterns--dual.shared-remote.fill-on-write](#group-251) |
-| `io.random_write_random_read` | 已选择 | [data/basic-io.yaml/basic-io--single.local-read.stage-on](#group-210)<br>[data/basic-io.yaml/basic-io--single.local-writeback.all-suffixes](#group-211)<br>[data/basic-io.yaml/basic-io--single.no-cache.stage-off](#group-212)<br>[data/basic-io.yaml/basic-io--single.shared-remote.fill-on-write](#group-213)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302)<br>[filesystem/file.yaml/regression--single.no-cache.stage-off](#group-305) |
+| `io.random_write_random_read` | 已选择 | [data/basic-io.yaml/basic-io--single.local-read.stage-on](#group-210)<br>[data/basic-io.yaml/basic-io--single.local-writeback.all-suffixes](#group-211)<br>[data/basic-io.yaml/basic-io--single.no-cache.stage-off](#group-212)<br>[data/basic-io.yaml/basic-io--single.shared-remote.fill-on-write](#group-213)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302)<br>[filesystem/file.yaml/regression--single.no-cache.stage-off](#group-311) |
 | `io.random_write_sequential_read` | 已选择 | [data/file-patterns.yaml/file-patterns--single.layered-cache](#group-252)<br>[data/file-patterns.yaml/file-patterns--single.local-read.stage-on](#group-253)<br>[data/file-patterns.yaml/file-patterns--single.local-writeback.all-suffixes](#group-254)<br>[data/file-patterns.yaml/file-patterns--single.no-cache.stage-off](#group-255)<br>[data/file-patterns.yaml/file-patterns--single.shared-remote.fill-on-write](#group-256)<br>[data/file-patterns.yaml/regression--single.no-cache.stage-off](#group-261) |
 | `io.request_sizes_single` | 已选择 | [data/request-size.yaml/request-size--single.local-writeback.all-suffixes](#group-289)<br>[data/request-size.yaml/request-size--single.no-cache.stage-off](#group-290)<br>[data/request-size.yaml/request-size--single.shared-remote.fill-on-write](#group-291) |
 | `io.request_sizes_triple` | 已选择 | [data/request-size.yaml/request-size--triple.local-writeback.all-suffixes](#group-292)<br>[data/request-size.yaml/request-size--triple.no-cache.stage-off](#group-293)<br>[data/request-size.yaml/request-size--triple.shared-remote.fill-on-write](#group-294) |
 | `io.rotate_direct` | 已选择 | [data/client-io.yaml/client-io--triple.local-read.stage-off](#group-236)<br>[data/client-io.yaml/client-io--triple.local-writeback.all-suffixes](#group-237)<br>[data/client-io.yaml/client-io--triple.no-cache.stage-off](#group-238)<br>[data/client-io.yaml/client-io--triple.shared-remote.fill-on-write](#group-239) |
-| `io.sequential_mixed` | 已选择 | [data/basic-io.yaml/basic-io--single.local-read.stage-on](#group-210)<br>[data/basic-io.yaml/basic-io--single.local-writeback.all-suffixes](#group-211)<br>[data/basic-io.yaml/basic-io--single.no-cache.stage-off](#group-212)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302)<br>[filesystem/file.yaml/regression--single.no-cache.stage-off](#group-305) |
-| `io.sequential_write_random_read` | 已选择 | [data/basic-io.yaml/basic-io--single.local-read.stage-on](#group-210)<br>[data/basic-io.yaml/basic-io--single.local-writeback.all-suffixes](#group-211)<br>[data/basic-io.yaml/basic-io--single.no-cache.stage-off](#group-212)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302)<br>[filesystem/file.yaml/regression--single.no-cache.stage-off](#group-305) |
+| `io.sequential_mixed` | 已选择 | [data/basic-io.yaml/basic-io--single.local-read.stage-on](#group-210)<br>[data/basic-io.yaml/basic-io--single.local-writeback.all-suffixes](#group-211)<br>[data/basic-io.yaml/basic-io--single.no-cache.stage-off](#group-212)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302)<br>[filesystem/file.yaml/regression--single.no-cache.stage-off](#group-311) |
+| `io.sequential_write_random_read` | 已选择 | [data/basic-io.yaml/basic-io--single.local-read.stage-on](#group-210)<br>[data/basic-io.yaml/basic-io--single.local-writeback.all-suffixes](#group-211)<br>[data/basic-io.yaml/basic-io--single.no-cache.stage-off](#group-212)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302)<br>[filesystem/file.yaml/regression--single.no-cache.stage-off](#group-311) |
 | `io.zero_range` | 已选择 | [data/range-io.yaml/range-io--dual.no-cache.range-direct](#group-272) |
 | `io.zero_range_keep_size` | 已选择 | [data/range-io.yaml/range-io--dual.no-cache.range-direct](#group-272) |
 | `meta.batch_namespace_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.on-dentry-zero](#group-125)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.on-entry-zero](#group-126)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.stage-on](#group-128)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
-| `meta.cross_parent_replace_read` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-310) |
-| `meta.cross_parent_reuse` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-310) |
-| `meta.cross_parent_subtree` | 已选择 | [filesystem/file.yaml/regression--triple.no-cache.stage-off](#group-306)<br>[filesystem/namespace.yaml/namespace-integrity--triple.no-cache.stage-off](#group-309) |
+| `meta.chmod_access_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
+| `meta.cross_parent_replace_read` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-317) |
+| `meta.cross_parent_reuse` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-317) |
+| `meta.cross_parent_subtree` | 已选择 | [filesystem/file.yaml/regression--triple.no-cache.stage-off](#group-312)<br>[filesystem/namespace.yaml/namespace-integrity--triple.no-cache.stage-off](#group-316) |
 | `meta.deep_path_functionality` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
-| `meta.directory_publish_cold` | 已选择 | [filesystem/publication.yaml/integration--triple.no-cache.stage-off](#group-327) |
-| `meta.directory_publish_participant` | 已选择 | [filesystem/publication.yaml/integration--dual.no-cache.stage-off](#group-319)<br>[filesystem/publication.yaml/integration--dual.no-cache.stage-off-reader-fuse-metadata-off](#group-322) |
+| `meta.directory_publish_cold` | 已选择 | [filesystem/publication.yaml/integration--triple.no-cache.stage-off](#group-334) |
+| `meta.directory_publish_participant` | 已选择 | [filesystem/publication.yaml/integration--dual.no-cache.stage-off](#group-326)<br>[filesystem/publication.yaml/integration--dual.no-cache.stage-off-reader-fuse-metadata-off](#group-329) |
+| `meta.directory_reuse_visibility` | 已选择 | [filesystem/namespace.yaml/namespace-integrity--triple.no-cache.stage-off](#group-316) |
 | `meta.directory_tree_rename_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.on-dentry-zero](#group-125)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.on-entry-zero](#group-126)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.stage-on](#group-128)<br>[consistency/metadata.yaml/diagnostics--dual.shared-remote.fill-dentry-zero](#group-129)<br>[consistency/metadata.yaml/diagnostics--dual.shared-remote.fill-entry-zero](#group-130)<br>[consistency/metadata.yaml/diagnostics--dual.shared-remote.fill-on-write](#group-131)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[consistency/visibility.yaml/cache-consistency--dual.shared-remote.fill-on-write](#group-179)<br>[consistency/visibility.yaml/regression--dual.shared-remote.fill-on-write](#group-203)<br>[consistency/visibility.yaml/visibility--dual.no-cache.stage-on](#group-207)<br>[consistency/visibility.yaml/visibility--dual.shared-remote.fill-on-write](#group-208)<br>[data/read-write.yaml/cache-file-io--dual.layered-cache](#group-273)<br>[data/read-write.yaml/cache-file-io--dual.local-read.stage-off](#group-274)<br>[data/read-write.yaml/cache-file-io--dual.local-writeback.all-suffixes](#group-275)<br>[data/read-write.yaml/cache-file-io--dual.no-cache.stage-on](#group-276)<br>[data/read-write.yaml/cache-file-io--dual.shared-remote.fill-on-write](#group-277)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
-| `meta.exclusive_create_race` | 已选择 | [filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-311) |
-| `meta.file_directory_race` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-310) |
-| `meta.mkdir_race` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-310) |
+| `meta.exclusive_create_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
+| `meta.file_directory_race` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-317) |
+| `meta.link_unlink_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
+| `meta.mkdir_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-317) |
 | `meta.negative_dentry_create_publish` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/metadata--dual.no-cache.stage-off](#group-119)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.default-suffix](#group-147)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-fuse-attr-off](#group-148)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-fuse-entry-off](#group-149)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-fuse-readdir-off](#group-150)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-vfs-dentry-off](#group-151)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-vfs-inode-attr-off](#group-152)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
 | `meta.negative_dentry_rename_publish` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.default-suffix](#group-147)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-fuse-attr-off](#group-148)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-fuse-entry-off](#group-149)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-fuse-readdir-off](#group-150)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-vfs-dentry-off](#group-151)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-vfs-inode-attr-off](#group-152)<br>[consistency/namespace.yaml/integration--dual.no-cache.reader-fuse-metadata-off](#group-154)<br>[consistency/namespace.yaml/integration--dual.no-cache.reader-vfs-dentry-off](#group-155)<br>[consistency/namespace.yaml/integration--dual.no-cache.reader-vfs-inode-attr-off](#group-156)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
-| `meta.parallel_create_unlink` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-310) |
-| `meta.parallel_rename` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-310) |
+| `meta.parallel_create_unlink` | 已选择 | [filesystem/file.yaml/metadata-risk--triple.no-cache.stage-off](#group-309)<br>[filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-317) |
+| `meta.parallel_rename` | 已选择 | [filesystem/file.yaml/metadata-risk--triple.no-cache.stage-off](#group-309)<br>[filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-317) |
 | `meta.publish_add` | 已选择 | [consistency/publication.yaml/joint-publication--triple.no-cache.stage-off](#group-171) |
 | `meta.publish_delete` | 已选择 | [consistency/publication.yaml/joint-publication--triple.no-cache.stage-off](#group-171) |
 | `meta.publish_edit` | 已选择 | [consistency/client-p0.yaml/client-p0--triple.no-cache.stage-off](#group-103)<br>[consistency/publication.yaml/joint-publication--triple.no-cache.stage-off](#group-171) |
@@ -6126,57 +6265,64 @@
 | `meta.readdir_pagination_large_dir` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
 | `meta.remote_cache_rename_overwrite_atomicity` | 已选择 | [cache/fill-policy.yaml/isolated-clients--dual.isolated-remote.cto--meta.remote_cache_rename_overwrite_atomicity](#group-23)<br>[cache/member-lifecycle.yaml/integration--remote-writer-reader--meta.remote_cache_rename_overwrite_atomicity](#group-65)<br>[consistency/visibility.yaml/cache-consistency--dual.shared-remote.fill-on-write](#group-179)<br>[consistency/visibility.yaml/cache-smoke--dual.shared-remote.fill-on-write](#group-194) |
 | `meta.remote_metadata_matrix` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/metadata-isolation.yaml/remote-metadata--dual.isolated-remote.fill-on-write--meta.remote_metadata_matrix](#group-122)<br>[consistency/metadata.yaml/metadata-cache--dual.local-writeback.reader-fuse-inode-off](#group-132)<br>[consistency/metadata.yaml/metadata-cache--dual.local-writeback.reader-fuse-off](#group-133)<br>[consistency/metadata.yaml/metadata-cache--dual.shared-remote.fill-on-write](#group-134)<br>[consistency/metadata.yaml/metadata-cache--dual.shared-remote.reader-fuse-dentry-off](#group-135)<br>[consistency/metadata.yaml/metadata-cache--dual.shared-remote.reader-fuse-inode-off](#group-136)<br>[consistency/metadata.yaml/metadata-cache--dual.shared-remote.reader-fuse-off](#group-137)<br>[consistency/metadata.yaml/metadata-cache--dual.shared-remote.reader-fuse-vfs-off](#group-138)<br>[consistency/metadata.yaml/metadata-cache--dual.shared-remote.reader-vfs-off](#group-139)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.default-suffix](#group-147)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-fuse-attr-off](#group-148)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-fuse-entry-off](#group-149)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-fuse-readdir-off](#group-150)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-vfs-dentry-off](#group-151)<br>[consistency/metadata.yaml/metadata-single--dual.local-writeback.reader-vfs-inode-attr-off](#group-152)<br>[consistency/visibility.yaml/cache-consistency--dual.shared-remote.fill-on-write](#group-179)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
+| `meta.rename_create_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
 | `meta.rename_overwrite_atomicity` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/metadata--dual.no-cache.stage-off](#group-119)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[consistency/visibility.yaml/cache-consistency--dual.local-read.stage-off](#group-176)<br>[consistency/visibility.yaml/cache-consistency--dual.local-writeback.default-suffix](#group-177)<br>[consistency/visibility.yaml/cache-smoke--dual.local-read.stage-off](#group-192)<br>[consistency/visibility.yaml/cache-smoke--dual.local-writeback.default-suffix](#group-193)<br>[consistency/visibility.yaml/visibility--dual.no-cache.stage-on](#group-207)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
 | `meta.rename_overwrite_strict` | 已选择 | [consistency/client-p0.yaml/client-p0--dual.no-cache.strict-rename](#group-101)<br>[consistency/publication.yaml/joint-publication--dual.no-cache.strict-rename](#group-170) |
 | `meta.rename_recreate_old_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.on-dentry-zero](#group-125)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.on-entry-zero](#group-126)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.stage-on](#group-128)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[consistency/visibility.yaml/visibility--dual.no-cache.stage-on](#group-207)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
-| `meta.rename_unlink_race` | 已选择 | [filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-311) |
+| `meta.rename_rename_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
+| `meta.rename_unlink_race` | 已选择 | [filesystem/file.yaml/metadata-risk--triple.no-cache.stage-off](#group-309)<br>[filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
 | `meta.rename_visibility` | 已选择 | [consistency/cache-expiry.yaml/cache-expiry--dual.no-cache.stage-off-reader-fuse-metadata-off](#group-96)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/quick--dual.no-cache.stage-off](#group-120)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[consistency/namespace.yaml/smoke--dual.no-cache.stage-on](#group-158)<br>[consistency/namespace.yaml/smoke-io--dual.no-cache.stage-on](#group-159)<br>[consistency/visibility.yaml/cross-client-visibility--dual.layered-cache](#group-196)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-read.stage-off](#group-197)<br>[consistency/visibility.yaml/cross-client-visibility--dual.local-writeback.all-suffixes](#group-198)<br>[consistency/visibility.yaml/cross-client-visibility--dual.no-cache.stage-on](#group-199)<br>[consistency/visibility.yaml/cross-client-visibility--dual.shared-remote.fill-on-write](#group-200)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/existing-mounts.yaml/quick--dual-client](#group-299) |
 | `meta.replace_open_snapshot` | 已选择 | [filesystem/attribute.yaml/metadata-boundaries--dual.no-cache.stage-off](#group-295) |
+| `meta.rmdir_create_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
+| `meta.rmdir_rmdir_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
 | `meta.single_dir_create_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/namespace.yaml/integration--dual.no-cache.stage-on](#group-157)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297) |
 | `meta.swap_layered` | 已选择 | [consistency/client-p0.yaml/client-p0--dual.layered-cache](#group-98)<br>[consistency/publication.yaml/joint-publication--dual.layered-cache](#group-166) |
 | `meta.swap_local` | 已选择 | [consistency/publication.yaml/joint-publication--dual.local-read.stage-on](#group-167) |
 | `meta.swap_plain` | 已选择 | [consistency/publication.yaml/joint-publication--dual.no-cache.stage-off](#group-169) |
-| `meta.unlink_open_race` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-312) |
-| `meta.warm_exclusive_create` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-310) |
-| `meta.warm_tree_replacement` | 已选择 | [filesystem/publication.yaml/integration--dual.layered-cache](#group-314)<br>[filesystem/publication.yaml/integration--dual.no-cache.stage-off](#group-319) |
-| `metadata.access_revocation` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-312) |
-| `metadata.alias_permission` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-312) |
-| `metadata.creation_mask` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-312) |
+| `meta.unlink_open_race` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-319) |
+| `meta.unlink_recreate_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
+| `meta.unlink_unlink_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
+| `meta.warm_exclusive_create` | 已选择 | [filesystem/namespace.yaml/namespace-parallel--triple.no-cache.stage-off](#group-317) |
+| `meta.warm_tree_replacement` | 已选择 | [filesystem/publication.yaml/integration--dual.layered-cache](#group-321)<br>[filesystem/publication.yaml/integration--dual.no-cache.stage-off](#group-326) |
+| `meta.xattr_update_race` | 已选择 | [filesystem/namespace.yaml/namespace-atomic--triple.no-cache.stage-off](#group-313)<br>[filesystem/namespace.yaml/namespace-races--triple.no-cache.stage-off](#group-318) |
+| `metadata.access_revocation` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-319) |
+| `metadata.alias_permission` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-319) |
+| `metadata.creation_mask` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-319) |
 | `metadata.cross_client_manifest_10k` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/visibility.yaml/reopen-and-manifest--dual.no-cache.stage-off](#group-205)<br>[data/integrity.yaml/integrity--dual.no-cache.stage-off](#group-262)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301) |
-| `metadata.ctime_cross_client` | 已选择 | [consistency/cache-expiry.yaml/cache-expiry--dual.no-cache.stage-off-reader-fuse-metadata-off](#group-96)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303) |
-| `metadata.denied_mutations` | 已选择 | [filesystem/namespace.yaml/namespace-integrity--dual.no-cache.stage-off](#group-307) |
+| `metadata.ctime_cross_client` | 已选择 | [consistency/cache-expiry.yaml/cache-expiry--dual.no-cache.stage-off-reader-fuse-metadata-off](#group-96)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303)<br>[filesystem/file.yaml/metadata-risk--triple.no-cache.stage-off](#group-309) |
+| `metadata.denied_mutations` | 已选择 | [filesystem/namespace.yaml/namespace-integrity--dual.no-cache.stage-off](#group-314) |
 | `metadata.directory_access_cycle` | 已选择 | [filesystem/attribute.yaml/metadata-boundaries--dual.no-cache.stage-off](#group-295) |
 | `metadata.directory_attr_roundtrip` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303) |
-| `metadata.group_mask` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-312) |
+| `metadata.group_mask` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-319) |
 | `metadata.mtime_cross_client` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303) |
-| `metadata.permission_change_visibility` | 已选择 | [consistency/convergence.yaml/integration--three-clients](#group-110)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303) |
-| `metadata.readdir_stat_manifest_consistency` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303) |
-| `metadata.rename_overwrite_identity` | 已选择 | [consistency/links-and-attributes.yaml/convergence--triple.no-cache.stage-off](#group-116)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303) |
-| `metadata.replace_permission` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-312) |
-| `metadata.rsync_directory_mtime` | 已选择 | [consistency/client-p0.yaml/client-p0--single.no-cache.stage-off](#group-102)<br>[filesystem/publication.yaml/integration--single.no-cache.stage-off](#group-326) |
+| `metadata.permission_change_visibility` | 已选择 | [consistency/convergence.yaml/integration--three-clients](#group-110)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303)<br>[filesystem/file.yaml/metadata-regression--triple.no-cache.stage-off](#group-306) |
+| `metadata.readdir_stat_manifest_consistency` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303)<br>[filesystem/file.yaml/metadata-regression--triple.no-cache.stage-off](#group-306) |
+| `metadata.rename_overwrite_identity` | 已选择 | [consistency/links-and-attributes.yaml/convergence--triple.no-cache.stage-off](#group-116)<br>[consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303)<br>[filesystem/file.yaml/metadata-regression--triple.no-cache.stage-off](#group-306) |
+| `metadata.replace_permission` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-319) |
+| `metadata.rsync_directory_mtime` | 已选择 | [consistency/client-p0.yaml/client-p0--single.no-cache.stage-off](#group-102)<br>[filesystem/publication.yaml/integration--single.no-cache.stage-off](#group-333) |
 | `metadata.rsync_incremental` | 已选择 | [application/tools.yaml/tools--dual.no-cache.stage-off](#group-1) |
 | `metadata.rsync_small_file_dataset` | 已选择 | [application/tools.yaml/tools--dual.no-cache.stage-off](#group-1) |
-| `metadata.setgid_directory` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-312) |
-| `metadata.tar_backup_restore` | 已选择 | [application/tools.yaml/tools--dual.no-cache.stage-off](#group-1)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.off-attr-zero](#group-123)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.off-inode-zero](#group-124)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.stage-off](#group-127)<br>[consistency/visibility.yaml/visibility--dual.no-cache.stage-off](#group-206)<br>[filesystem/file.yaml/regression--dual.no-cache.stage-off](#group-304) |
+| `metadata.setgid_directory` | 已选择 | [filesystem/permission.yaml/metadata-p0--dual.no-cache.stage-off](#group-319) |
+| `metadata.tar_backup_restore` | 已选择 | [application/tools.yaml/tools--dual.no-cache.stage-off](#group-1)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.off-attr-zero](#group-123)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.off-inode-zero](#group-124)<br>[consistency/metadata.yaml/diagnostics--dual.no-cache.stage-off](#group-127)<br>[consistency/visibility.yaml/visibility--dual.no-cache.stage-off](#group-206)<br>[filesystem/file.yaml/metadata-risk--dual.no-cache.stage-off](#group-307)<br>[filesystem/file.yaml/regression--dual.no-cache.stage-off](#group-310) |
 | `metadata.three_client_convergence` | 已选择 | [consistency/convergence.yaml/integration--three-clients](#group-110)<br>[consistency/links-and-attributes.yaml/convergence--triple.no-cache.stage-off](#group-116)<br>[consistency/links-and-attributes.yaml/three-client--triple.no-cache.stage-off](#group-121)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303) |
-| `metadata.unlink_recreate_identity` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303) |
-| `mount_subdir.bidirectional_visibility` | 已选择 | [management/subdir.yaml/integration--subdir-scope](#group-336) |
-| `mount_subdir.nested_mapping` | 已选择 | [management/subdir.yaml/integration--subdir-nested](#group-335) |
-| `mount_subdir.remount_persistence` | 已选择 | [management/subdir.yaml/integration--subdir-scope](#group-336) |
-| `mount_subdir.rename_boundary_visibility` | 已选择 | [management/subdir.yaml/integration--subdir-nested](#group-335) |
-| `quota.cross_directory_move_accounting` | 已选择 | [management/quota.yaml/integration--quota-control](#group-334) |
-| `quota.fs_capacity_boundary` | 已选择 | [management/quota.yaml/integration--quota-control](#group-334) |
-| `quota.fs_inode_boundary` | 已选择 | [management/quota.yaml/integration--quota-control](#group-334) |
-| `quota.mutation_reclaim_matrix` | 已选择 | [management/quota.yaml/integration--quota-control](#group-334) |
-| `quota.subdir_capacity_inode_matrix` | 已选择 | [management/quota.yaml/integration--quota-control](#group-334) |
-| `trash.delete_restore_integrity` | 已选择 | [management/trash.yaml/integration--trash-control](#group-337) |
-| `warmup.directory_filelist_matrix` | 已选择 | [management/warmup.yaml/integration--warmup-control](#group-338) |
-| `xattr.cross_client_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/metadata--dual.no-cache.stage-off](#group-119)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301)<br>[filesystem/file.yaml/regression--dual.no-cache.stage-off](#group-304) |
+| `metadata.unlink_recreate_identity` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--triple.no-cache.stage-off](#group-303)<br>[filesystem/file.yaml/metadata-regression--triple.no-cache.stage-off](#group-306) |
+| `mount_subdir.bidirectional_visibility` | 已选择 | [management/subdir.yaml/integration--subdir-scope](#group-343) |
+| `mount_subdir.nested_mapping` | 已选择 | [management/subdir.yaml/integration--subdir-nested](#group-342) |
+| `mount_subdir.remount_persistence` | 已选择 | [management/subdir.yaml/integration--subdir-scope](#group-343) |
+| `mount_subdir.rename_boundary_visibility` | 已选择 | [management/subdir.yaml/integration--subdir-nested](#group-342) |
+| `quota.cross_directory_move_accounting` | 已选择 | [management/quota.yaml/integration--quota-control](#group-341) |
+| `quota.fs_capacity_boundary` | 已选择 | [management/quota.yaml/integration--quota-control](#group-341) |
+| `quota.fs_inode_boundary` | 已选择 | [management/quota.yaml/integration--quota-control](#group-341) |
+| `quota.mutation_reclaim_matrix` | 已选择 | [management/quota.yaml/integration--quota-control](#group-341) |
+| `quota.subdir_capacity_inode_matrix` | 已选择 | [management/quota.yaml/integration--quota-control](#group-341) |
+| `trash.delete_restore_integrity` | 已选择 | [management/trash.yaml/integration--trash-control](#group-344) |
+| `warmup.directory_filelist_matrix` | 已选择 | [management/warmup.yaml/integration--warmup-control](#group-345) |
+| `xattr.cross_client_visibility` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[consistency/links-and-attributes.yaml/metadata--dual.no-cache.stage-off](#group-119)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301)<br>[filesystem/file.yaml/regression--dual.no-cache.stage-off](#group-310) |
 | `xattr.cross_directory_move_preservation` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301) |
 | `xattr.hardlink_inode_sharing` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301) |
 | `xattr.large_value_boundary` | 已选择 | [filesystem/existing-mounts.yaml/integration--single-client](#group-298)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302) |
-| `xattr.lifecycle_matrix` | 已选择 | [filesystem/existing-mounts.yaml/integration--single-client](#group-298)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302) |
-| `xattr.namespace_mutation_matrix` | 已选择 | [filesystem/existing-mounts.yaml/integration--single-client](#group-298)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302) |
+| `xattr.lifecycle_matrix` | 已选择 | [filesystem/existing-mounts.yaml/integration--single-client](#group-298)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302)<br>[filesystem/file.yaml/metadata-regression--single.no-cache.stage-off](#group-305) |
+| `xattr.namespace_mutation_matrix` | 已选择 | [filesystem/existing-mounts.yaml/integration--single-client](#group-298)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302)<br>[filesystem/file.yaml/metadata-risk--single.no-cache.stage-off](#group-308) |
 | `xattr.rename_preservation` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301) |
 | `xattr.truncate_preservation` | 已选择 | [consistency/links-and-attributes.yaml/dual-regression--dual.no-cache.stage-off](#group-117)<br>[filesystem/existing-mounts.yaml/integration--cross-client](#group-297)<br>[filesystem/file.yaml/integration--dual.no-cache.stage-off](#group-301) |
 | `xattr.unlink_recreate_isolation` | 已选择 | [filesystem/existing-mounts.yaml/integration--single-client](#group-298)<br>[filesystem/file.yaml/integration--single.no-cache.stage-off](#group-302) |

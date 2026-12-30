@@ -15,11 +15,17 @@ func (r *Root) MetadataProbe(op, path, target string, ino uint64) error {
 	}
 	peer := r.readOnly && !r.ownInstance
 	switch op {
+	case "md_times", "md_move_link", "md_stat_child", "md_unlink_missing", "md_unlink_repeat", "md_truncate_negative", "md_truncate_dir":
+		return r.singleProbe(op, path, target, ino)
+	case "pin_child", "race_child":
+		return r.probeChild(op, path, target, ino)
+	case "link_exists", "link_missing":
+		return r.probeFailedLink(op, path, target, ino)
 	case "permission_open":
 		if !peer || (path != "source" && path != "target") || target != "" {
 			return fmt.Errorf("invalid permission open")
 		}
-	case "deny_write", "deny_unlink", "deny_rename":
+	case "deny_chmod", "deny_write", "deny_unlink", "deny_rename":
 		if !peer || path != "protected" || (op == "deny_rename" && target != "moved") || (op != "deny_rename" && target != "") {
 			return fmt.Errorf("invalid permission probe")
 		}
@@ -27,6 +33,12 @@ func (r *Root) MetadataProbe(op, path, target string, ino uint64) error {
 		if len(path) != 5 || path[:4] != "src-" || path[4] < '0' || path[4] > '7' ||
 			(op == "race_unlink" && (!peer || target != "")) || (op == "race_rename" && (!r.ownInstance || target != "dst-"+path[4:])) {
 			return fmt.Errorf("invalid race probe")
+		}
+	case "rename_conflict":
+		valid := path == "plain" && target == "source" ||
+			path == "source" && (target == "plain" || target == "source/nested")
+		if !r.ownInstance || r.readOnly || !valid {
+			return fmt.Errorf("invalid rename conflict")
 		}
 	case "rename_nonempty":
 		if !r.ownInstance || path != "source" || target != "target" {
@@ -52,6 +64,31 @@ func (r *Root) MetadataProbe(op, path, target string, ino uint64) error {
 		st, ok := now.Sys().(*syscall.Stat_t)
 		if !ok || st.Ino != ino {
 			return fmt.Errorf("probe identity changed")
+		}
+		if op == "rename_conflict" {
+			for _, name := range []string{"source", "plain"} {
+				if err := r.verifyOwnedTree(name); err != nil {
+					return fmt.Errorf("conflict guard: %v", err)
+				}
+			}
+			if r.ownedDirs["source"] == nil || r.owned["plain"] == nil {
+				return fmt.Errorf("expected owned directory and file")
+			}
+			parent, leaf, e := r.openParent(target, true)
+			if e != nil {
+				return fmt.Errorf("target parent guard: %v", e)
+			}
+			defer parent.Close()
+			if target == "source/nested" {
+				if _, e := r.Lstat(target); !os.IsNotExist(e) {
+					return fmt.Errorf("nested destination must not exist")
+				}
+			}
+			err = syscall.Renameat(fd, path, int(parent.Fd()), leaf)
+			if err == nil {
+				r.unsafeMutation = true
+			}
+			return err
 		}
 		if op == "rename_nonempty" {
 			if !now.IsDir() {
@@ -88,6 +125,17 @@ func (r *Root) MetadataProbe(op, path, target string, ino uint64) error {
 		delete(r.owned, path)
 		r.owned[target] = old
 		return nil
+	case "deny_chmod":
+		f, e := r.root.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		if e != nil {
+			return fmt.Errorf("open chmod fixture: %v", e)
+		}
+		defer f.Close()
+		info, e := f.Stat()
+		if e != nil || !os.SameFile(now, info) {
+			return fmt.Errorf("chmod target changed")
+		}
+		return f.Chmod(0666)
 	case "deny_write", "permission_open":
 		f, e := r.root.OpenFile(path, os.O_WRONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 		if e != nil {

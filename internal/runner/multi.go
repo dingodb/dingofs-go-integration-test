@@ -74,7 +74,7 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 	for _, role := range roles {
 		resource := resources[role]
 		spec := executor.StartSpec{RunID: runID, SessionID: g.SessionID, InstanceID: instanceID, ActorID: role, Mount: resource.Path, OutputDir: output, TestSubdir: g.TestSubdir, RequestTimeout: timeout, ExpectedMountID: resource.MountID, ExpectedIdentity: &resource.Identity, JoinExisting: role != "client1", CrossHost: crossHost, CrossHostDirectoryMode: g.CrossHostDirectoryMode, CrossHostFileMode: g.CrossHostFileMode}
-		if testCase.ID == posix.CloseHistory || posix.IsTripleIO(testCase.ID) || testCase.ID == "data.pwrite_history" || testCase.ID == "meta.rename_unlink_race" || testCase.ID == "meta.publish_peer_changes" {
+		if posix.IsAtomicRace(testCase.ID) || testCase.ID == posix.CloseHistory || posix.IsTripleIO(testCase.ID) || testCase.ID == "data.pwrite_history" || testCase.ID == "meta.rmdir_create_race" || testCase.ID == "meta.rename_unlink_race" || testCase.ID == "meta.publish_peer_changes" {
 			spec.MetadataCase = testCase.ID
 		}
 		switch testCase.ID {
@@ -203,6 +203,11 @@ func runMultiCase(ctx context.Context, helper string, g environment.GroupSpec, r
 	}
 	if runErr != nil && started[ownerRole] != nil {
 		started[ownerRole].Retain()
+		// The creator owns the pinned child. Preserve it with the owner's
+		// directory when retaining a failed race for diagnosis.
+		if testCase.ID == "meta.rmdir_create_race" && started["client2"] != nil {
+			started["client2"].Retain()
+		}
 	}
 	// Joiners never own the shared directory. Close all of them before its owner,
 	// using a separate cleanup budget for each helper.

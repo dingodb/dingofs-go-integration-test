@@ -213,6 +213,7 @@ func init() {
 		{Operation: "创建并列举三个扩展属性", Checks: []string{"file-created", "keys-created", "keys-listed"}},
 		{Operation: "替换中间键并核验三个值", Checks: []string{"middle-updated", "alpha-unchanged", "omega-unchanged"}},
 		{Operation: "删除首键并核验剩余属性", Checks: []string{"edge-removed", "final-list", "final-middle", "final-omega"}},
+		{Operation: "验证属性操作失败后原键值不变", Checks: []string{"duplicate/errno", "duplicate/keys", "duplicate/user.alpha", "duplicate/user.middle", "duplicate/user.omega", "missing/errno", "missing/keys", "missing/user.alpha", "missing/user.middle", "missing/user.omega"}},
 	}, metadataPhases(phasesXattrNamespaceMutationMatrix))
 	registerWorkflow("xattr.unlink_recreate_isolation", []string{"xattr", "unlink", "recreate"}, []workflowStep{
 		{Operation: "创建带旧属性的文件并删除", Checks: []string{"old-created", "old-value", "unlinked"}},

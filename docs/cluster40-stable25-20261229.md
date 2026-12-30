@@ -7,7 +7,7 @@
 | 用例 | 本轮证据 | 判断 |
 |---|---|---|
 | `data.overwrite_reopen_visibility` | 读端只预读 64 KiB。写端完成 4 MiB 等长覆盖后，读端关掉旧句柄再重开。前 131,072 字节为 V1，余下 4,063,232 字节为 V2 | 混合读取再次复现，优先排查页缓存复用和打开时的失效顺序 |
-| `data.write_during_read_consistency` | 读端还用旧句柄读完整文件。重开后 4 MiB 全是 V1，新句柄的内容断言失败 | 重开后整份旧数据仍可见，需核对跨端重开保证 |
+| [`data.write_during_read_consistency`](../internal/cases/definitions/data/write_during_read_consistency.yaml) | 写端覆盖并关闭后，读端用旧句柄读完文件，再关闭并重开。新句柄读到的 4 MiB 全是 V1 | 已确认缺陷 YFXM31-45442，`verify-v2/reopen-content` 保留 `FAIL` |
 | `data.overwrite_read_race` | 并发阶段通过。参与端 B 重开 `object-0` 首字节为 `0x1d`，应为 `0x31`。独立观察端 C 核验通过 | 按本轮种子 `13112995374716029704` 重新生成的基线首字节为 `0x1d`。仅据首个差异不能认定全文均旧或发生混读 |
 | `metadata.tar_backup_restore` | 写端发布成功。约 10 秒后读端核对硬链接 mtime，期望 `1700000000`，实际 `1798529386`，即本轮恢复时刻 15:29:46 | 已知缺陷 YFXM31-45439 复现，恢复后的 mtime 变为解压时间。本轮保留 `FAIL` |
 

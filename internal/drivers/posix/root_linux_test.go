@@ -952,3 +952,29 @@ func TestSyncInstanceDirRequiresOwnership(t *testing.T) {
 		t.Fatal("read-only participant synced the publication directory")
 	}
 }
+
+func TestRenameReplaceSameInodeKeepsBothOwned(t *testing.T) {
+	w, err := Open(t.TempDir(), "run", "two-links")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close(false)
+	f, err := w.OpenFile("source", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = w.Link("source", "alias"); err != nil {
+		t.Fatal(err)
+	}
+	if err = w.RenameReplace("source", "alias"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"source", "alias"} {
+		if err = w.Remove(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

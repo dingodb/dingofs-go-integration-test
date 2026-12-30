@@ -34,6 +34,9 @@
         "fs.cross_parent_lifecycle",
         "fs.directory_failure_integrity",
         "fs.failed_operations_preserve_state",
+        "fs.hardlink_failure_integrity",
+        "fs.metadata_errno",
+        "fs.metadata_single",
         "fs.name_byte_boundary",
         "fs.rename_nonempty_integrity",
         "fs.symlink_failure_lifecycle",
@@ -41,19 +44,27 @@
         "meta.cross_parent_replace_read",
         "meta.cross_parent_subtree",
         "meta.deep_path_functionality",
+        "meta.directory_reuse_visibility",
         "meta.directory_tree_rename_visibility",
         "meta.file_directory_race",
+        "meta.link_unlink_race",
         "meta.mkdir_race",
         "meta.parallel_create_unlink",
         "meta.parallel_rename",
         "meta.readdir_mutation",
         "meta.readdir_pagination_large_dir",
         "meta.remote_cache_rename_overwrite_atomicity",
+        "meta.rename_create_race",
         "meta.rename_overwrite_atomicity",
         "meta.rename_overwrite_strict",
+        "meta.rename_rename_race",
         "meta.rename_unlink_race",
         "meta.replace_open_snapshot",
+        "meta.rmdir_create_race",
+        "meta.rmdir_rmdir_race",
         "meta.single_dir_create_visibility",
+        "meta.unlink_recreate_race",
+        "meta.unlink_unlink_race",
         "meta.warm_exclusive_create",
         "metadata.readdir_stat_manifest_consistency",
         "metadata.rename_overwrite_identity",
@@ -67,6 +78,8 @@
       "name": "属性、权限与扩展属性",
       "id": "attr",
       "cases": [
+        "meta.chmod_access_race",
+        "meta.xattr_update_race",
         "metadata.access_revocation",
         "metadata.alias_permission",
         "metadata.creation_mask",
@@ -940,6 +953,78 @@
     },
     {
       "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.rmdir_create_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.unlink_unlink_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.rename_rename_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.rmdir_rmdir_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.rename_create_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.unlink_recreate_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.link_unlink_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.chmod_access_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-races",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.xattr_update_race",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
       "suite": "namespace-integrity",
       "profile": "single.no-cache.stage-off",
       "case": "fs.rename_nonempty_integrity",
@@ -950,10 +1035,42 @@
     {
       "config": "configs/suites/filesystem/namespace.yaml",
       "suite": "namespace-integrity",
+      "profile": "single.no-cache.stage-off",
+      "case": "fs.hardlink_failure_integrity",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-integrity",
+      "profile": "single.no-cache.stage-off",
+      "case": "fs.metadata_single",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-integrity",
+      "profile": "single.no-cache.stage-off",
+      "case": "fs.metadata_errno",
+      "smoke": false,
+      "sample": false
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-integrity",
       "profile": "triple.no-cache.stage-off",
       "case": "meta.cross_parent_subtree",
       "smoke": false,
       "sample": true
+    },
+    {
+      "config": "configs/suites/filesystem/namespace.yaml",
+      "suite": "namespace-integrity",
+      "profile": "triple.no-cache.stage-off",
+      "case": "meta.directory_reuse_visibility",
+      "smoke": false,
+      "sample": false
     },
     {
       "config": "configs/suites/filesystem/namespace.yaml",

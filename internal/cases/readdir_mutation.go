@@ -6,7 +6,41 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"dingofs-test/internal/report"
 )
+
+// Each actor issues synchronous calls. Retain the first pair whose
+// measured controller intervals intersect, not an unbounded scan trace.
+type scanOverlap struct {
+	mu      sync.Mutex
+	start   time.Time
+	last    [2]report.VisibilityObservation
+	matched bool
+}
+
+func (o *scanOverlap) record(actor int, op string, attempt int, from, to time.Time) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.matched || !to.After(from) {
+		return
+	}
+	current := report.VisibilityObservation{ActorID: []string{"client1", "client2"}[actor], Phase: "directory/" + op, Attempt: attempt, PhaseStartedUnixNano: o.start.UnixNano(), RoundStartedElapsed: from.Sub(o.start), Elapsed: to.Sub(o.start)}
+	o.last[actor] = current
+	other := o.last[1-actor]
+	o.matched = other.Attempt > 0 && current.RoundStartedElapsed < other.Elapsed && other.RoundStartedElapsed < current.Elapsed
+}
+
+func (o *scanOverlap) check(c *CaseContext) error {
+	if c.Observations != nil {
+		for _, v := range o.last {
+			if v.Attempt != 0 {
+				*c.Observations = append(*c.Observations, v)
+			}
+		}
+	}
+	return requireOverlap(c, "concurrent-scan", o.matched)
+}
 
 // ReaddirMutation observes paged scans while a second client changes names.
 func ReaddirMutation(ctx context.Context, c *CaseContext) error {
@@ -52,6 +86,7 @@ func phasesReaddirMutation(ctx context.Context, c *CaseContext, begin workflowBe
 	if e = finalConsistencyBarrier(ctx, c, "seed-published"); e != nil {
 		return e
 	}
+	overlap := scanOverlap{start: time.Now()}
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
 	var scans int
@@ -68,7 +103,9 @@ func phasesReaddirMutation(ctx context.Context, c *CaseContext, begin workflowBe
 				return
 			default:
 			}
+			scanStart := time.Now()
 			pages, result, err := pagesClient.ReadDirPagesAt(ctx, dir, pageSize)
+			overlap.record(1, "scan", scans+1, scanStart, time.Now())
 			if err = operation("concurrent paged readdir", result, err); err != nil {
 				scanErr = err
 				return
@@ -93,21 +130,27 @@ func phasesReaddirMutation(ctx context.Context, c *CaseContext, begin workflowBe
 	for i := 0; i < mutations; i++ {
 		old := fmt.Sprintf("f%04d", i)
 		renamed := fmt.Sprintf("r%04d", i)
+		requestStart := time.Now()
 		r, e = c.WriterMetadata.Rename(ctx, dir+"/"+old, dir+"/"+renamed)
+		overlap.record(0, "rename", i+1, requestStart, time.Now())
 		if e = operation("rename during scan", r, e); e != nil {
 			break
 		}
 		expected[renamed] = expected[old]
 		delete(expected, old)
 		removed := fmt.Sprintf("f%04d", i+mutations)
+		requestStart = time.Now()
 		r, e = c.Client.Remove(ctx, dir+"/"+removed)
+		overlap.record(0, "unlink", i+1, requestStart, time.Now())
 		if e = operation("unlink during scan", r, e); e != nil {
 			break
 		}
 		delete(expected, removed)
 		created := fmt.Sprintf("c%04d", i)
 		content := byte(i%239 + 1)
+		requestStart = time.Now()
 		r, e = c.Client.WriteFile(ctx, dir+"/"+created, []byte{content})
+		overlap.record(0, "create", i+1, requestStart, time.Now())
 		if e = operation("create during scan", r, e); e != nil {
 			break
 		}
@@ -122,7 +165,7 @@ func phasesReaddirMutation(ctx context.Context, c *CaseContext, begin workflowBe
 	if scanErr != nil {
 		return scanErr
 	}
-	if e = c.Checks.Bool("concurrent-scan", true, scans > 0); e != nil {
+	if e = overlap.check(c); e != nil {
 		return e
 	}
 	ctx, phaseErr = begin("核验最终目录与文件内容")

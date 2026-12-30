@@ -11,6 +11,8 @@
 | 只预读 64 KiB，`data.overwrite_reopen_visibility` | 8 次混合 | 3 次混合 | 2 次完整新版 |
 | 还通过旧句柄读完整文件，`data.write_during_read_consistency` | 8 次完整旧版 | 3 次完整旧版 | 2 次完整新版 |
 
+**已确认缺陷 YFXM31-45442** 对应表中第二行。写端覆盖并关闭后，读端通过旧句柄读完文件，关闭并重新打开仍读到完整旧版。[用例](../internal/cases/definitions/data/write_during_read_consistency.yaml)仅将旧句柄的内容记为诊断信息，失败发生在新句柄的 `verify-v2/reopen-content` 检查。第一行的混读作为关联现象单独复测。
+
 [夜间摘要复核](generated/cluster40-source-20261229-prior.csv)使用原用例已有的内容分类和 SHA-256。[本次重开记录](generated/cluster40-source-20261229-reopen.csv)按 instance ID → 读端用例目录 inode → payload inode → 第二次 open 的 fh 关联 FUSE 操作，在同一挂载内核对 release 和读取范围。表中空的最小读取偏移表示未记录到返回正字节数的 FUSE read。
 
 - 11 次混合读取的全文摘要均与 **[0, 131072) 为旧版，[131072, 4194304) 为新版** 的预期拼接内容相同。新版本报告还从原始字节直接统计出一次版本切换。对应的旧版字节数为 131,072，新版为 4,063,232。

@@ -1,12 +1,32 @@
 # DingoFSTest
 
-[按七类测试目标找 Suite](docs/generated/suite-topics.html) · [跨缓存模式的功能回归](docs/generated/cache-coverage.md) · [缓存命中、填充与失效专项](docs/generated/suite-topics.html#cache)
+DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模块测试、跨组件集成测试和发布回归。开发人员可以用 `./devtest` 快速验证代码改动。两个入口共用用例、套件、参数预设和执行引擎。
+
+## 自动化测试体系
+
+按**核心验证目标**选择 Suite。用例定义验证步骤，Suite 组合用例与客户端配置，Run 安排执行范围。
+
+<!-- suite-tree:start -->
+```text
+configs/suites/
+├── filesystem/      文件系统操作
+├── data/            数据读写
+├── consistency/     多端一致性
+├── cache/           缓存机制
+├── recovery/        持久化与恢复
+├── management/      管理功能
+└── application/     应用兼容
+```
+<!-- suite-tree:end -->
+
+
+[元数据回归](configs/runs/metadata/README.md) · [元数据覆盖与实测](docs/scenario-design/metadata/metadata-overview.md) · [七类职责与归类示例](configs/suites/README.md) · [可视化浏览 Suite](docs/generated/suite-topics.html) · [跨缓存模式的功能回归](docs/generated/cache-coverage.md) · [缓存命中、填充与失效专项](docs/generated/suite-topics.html#cache)
+
+## 环境准备
+
 16 和 40 环境使用 dingo CLI 启动受管客户端及隔离缓存。参见[启动方式、专项回归和故障定位](docs/dingo-cli-startup-compatibility.md)。
 
-
 16、40、79 和 DB 集群可选用 [v4 服务端版本核验与 MDS 升级](docs/server-preparation.md)。普通回归默认复用现有服务端。
-
-DingoFSTest 是 DingoFS 自动化测试工程，支持单项功能验证、模块测试、跨组件集成测试和发布回归。开发人员可以用 `./devtest` 快速验证代码改动。两个入口共用用例、套件、参数预设和执行引擎。
 
 远程登录可在本机的 `configs/credentials/ssh.yaml` 中统一配置。用 `./devtest credentials check --target 40-dingofs` 离线查看各节点的认证来源。详见[控制机 SSH 登录配置](configs/credentials/README.md)。
 
@@ -190,7 +210,7 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 
 ## Case、Suite 和环境 Profile
 
-[Managed 测试](configs/suites/topics.md)按 `filesystem`、`client`、`distributed-cache` 三个功能域维护。`cluster-specific` 保留集群专属入口。旧脚本请查[路径对照](configs/suites/topics.md#旧入口迁移)。
+[按七类测试目标选择 Suite](configs/suites/README.md)，再用 [Run](configs/runs/README.md) 选择回归范围。旧脚本请查[路径对照](configs/suites/topics.md#旧入口迁移)。
 
 从[自动生成的入口索引](docs/generated/suite-index.md)查看每份回归的覆盖规模、资源和权限。以下命令在仓库根目录离线查询，支持 `--format json`。
 
@@ -208,7 +228,7 @@ go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 
 Suite 的 `matrix` 把用例与环境组合（`profiles`）配对。已有 `coverage_rules` 配置继续兼容。环境 Profile 指定每个角色的客户端参数或缓存资源。同一用例验证无缓存和本地读缓存两种配置，报告会显示 **1 个测试用例、2 个测试场景**。若冒烟与集成套件分别执行了其中一个场景，该场景在首页只计一次。在该场景详情中展开“计划执行项”可分别查看各来源的结果。同一 Profile 下相邻的普通用例仍可共享客户端批次。
 
-[元数据 P0 的运行方法、身份要求和验收边界](docs/scenario-design/metadata-p0.md)
+[元数据 P0 的运行方法、身份要求和验收边界](docs/scenario-design/metadata-p0.md) · [元数据日常回归、缺陷复测与持久化实测](docs/scenario-design/metadata-rollout-20261230.md)
 
 40 环境的全量计划包含 238 个测试用例、381 个测试场景。发布必测单独统计 229 个用例、366 个场景。[单跑发布与一致性测试](configs/suites/topics.md#发布与一致性测试) · [如何读场景统计](docs/reporting.md#测试用例与测试场景) · [分析重复来源和多轮变化](docs/scenario-analysis.md)
 

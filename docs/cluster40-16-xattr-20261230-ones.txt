@@ -1,0 +1,112 @@
+【功能测试】【Client/MDS】setxattr 未正确处理 XATTR_CREATE 和 XATTR_REPLACE 标志，导致已有扩展属性被错误覆盖、缺失属性被错误创建
+
+已确认关联缺陷 YFXM31-45446
+https://ones.datacanvas.com/project/#/team/Aozd1Seg/issue/YFXM31-45446
+
+建议优先级 P0
+自动化用例 xattr.namespace_mutation_matrix，失败步骤 rejected
+
+【版本信息】
+1. 40-dingofs
+   Client  main-1c98d6ee1 [local]，对应源码 Commit 1c98d6ee131561901ba4de2cc8ee54f6fcb49ca0
+   MDS     main-1c98d6e，指标采样节点 10.220.32.42:26900
+2. 16-tikv
+   Client  main-b563f6b [ci/cd]，对应源码 Commit b563f6bea38038bb63e696ecf39e0792b4fb9e16
+   MDS     main-b563f6b，指标采样节点 10.220.32.16:6910
+3. 两个产品版本引用的 dingofs-proto Commit 均为 a9a5f71905cf13bc4bf460b88143aadd1f9b091d。
+4. 自动化工程 dingofs-go-integration-test，main 分支，基线 f505de78667ae0e29a5b9eeb171f4058c6fd79a0，含工作区测试增强。
+5. MDS 仅采集到上述节点的短版本，未逐台核验完整 Commit。未采集 DingoStore、TiKV 和 MinIO 的运行版本。
+
+【测试环境】
+1. 40-dingofs
+   客户端 10.220.32.40。MDS 部署在 10.220.32.40、10.220.32.41、10.220.32.42，各节点端口 26900。
+   元数据后端 DingoStore，数据后端 MinIO，文件系统 dingofs-devtest40-minio-bj，fs_id=10078。
+2. 16-tikv
+   客户端 10.220.32.16。MDS 部署在 10.220.32.16、10.220.32.17、10.220.32.18，各节点端口 6910–6912。
+   元数据后端 TiKV，数据后端 MinIO，文件系统 dingofs-devtest16-minio-bj，fs_id=10144。
+3. Linux FUSE 挂载，单客户端顺序操作。使用 no-cache-stage-off 配置，关闭数据读缓存与 Stage，Runner 种子为 1。
+
+【问题描述】
+对普通文件的 user.* 扩展属性调用 setxattr 时，两个应被拒绝的条件写入均返回成功并改变属性状态。
+1. 对已存在的键执行 XATTR_CREATE，原值被覆盖。
+2. 对不存在的键执行 XATTR_REPLACE，缺失键被创建。
+两个后端均可在单客户端顺序操作下复现。依赖条件写入实现一次性标记或状态更新的应用可能覆盖已有标记、重新创建已删除的标记，并因返回成功而无法察觉错误。
+
+【复现步骤】
+1. 前置条件
+   挂载可写的 DingoFS 文件系统，使用有权设置 user.* 属性的账号。在挂载点内新建空目录并进入，准备 Python 3。
+2. 具体操作
+   在该目录执行以下命令。两个场景使用独立文件，均预置 user.alpha=a、user.middle=b、user.omega=c。
+
+python3 - <<'PY'
+import os
+
+for path, key, flags in [
+    ("probe-duplicate", "user.middle", os.XATTR_CREATE),
+    ("probe-missing", "user.missing", os.XATTR_REPLACE),
+]:
+    with open(path, "xb") as f:
+        f.write(b"xattr")
+    for k, v in [("user.alpha", b"a"), ("user.middle", b"b"), ("user.omega", b"c")]:
+        os.setxattr(path, k, v)
+    try:
+        os.setxattr(path, key, b"unexpected", flags)
+        err = 0
+    except OSError as exc:
+        err = exc.errno
+    attrs = {k: os.getxattr(path, k) for k in sorted(os.listxattr(path)) if k.startswith("user.")}
+    print(path, "errno", err, attrs)
+PY
+
+3. 异常触发过程
+   第一个文件对已有的 user.middle 执行 CREATE，第二个文件对缺失的 user.missing 执行 REPLACE。分别核对 errno、完整键集及原有属性值。每次复测使用新的空目录。以上命令等价复现核心调用，现场数据来自 Go Runner。
+
+【预期结果】
+1. XATTR_CREATE 重复创建 user.middle 失败，返回 EEXIST(17)，原值仍为 b。
+2. XATTR_REPLACE 替换缺失的 user.missing 失败，返回 ENODATA(61)，该键仍不存在。
+3. 两个文件各保留原有 3 个 user.* 键，原值逐字节不变。
+
+【实际结果】
+1. CREATE 返回成功，errno=0。user.middle 从 b 变为 unexpected，长度从 1 字节变为 10 字节，键数仍为 3。
+2. REPLACE 返回成功，errno=0。user.* 键数从 3 增至 4，新增 user.missing。现场用例未单独回读新增键的值。
+3. Runner 失败检查
+   duplicate/errno        expected 17, actual 0
+   duplicate/user.middle  expected length 1, actual 10, offset 0, expected 0x62, actual 0x75
+   missing/errno          expected 61, actual 0
+   missing/keys           expected [user.alpha, user.middle, user.omega]
+                          actual   [user.alpha, user.middle, user.missing, user.omega]
+
+【复现情况】
+2026-12-30，共执行 4 次，用例失败 4/4。
+40-dingofs 失败 3/3，单次用例耗时分别为 2.574、2.797、2.831 秒。
+16-tikv 失败 1/1，单次用例耗时 1.400 秒。
+按操作统计，CREATE 复现 4/4，REPLACE 复现 3/3。40 环境首轮在 CREATE 断言失败后提前退出，未执行 REPLACE，后续已拆分两个探针。
+
+【现场证据】
+时间均为 2026-12-30 北京时间。
+
+1. 10.220.32.40，RunID e9220058921cc0ef397c76105fa13baa
+   客户端 dingo-client.info.log.20261230-120853.3695346，访问日志 access_3695346_2026-12-30.log。
+   12:09:11.444187  INFO 575 行，inode 1127817475121575860，user.middle 初值 b，size=1，flags=0。
+   12:09:11.481659  INFO 589 行，同一 inode、同一键，size=10，flags=1。
+   12:09:11.484     access 199 行，setxattr 返回 OK。
+   12:09:11.493     access 220 行，getxattr(user.middle) 返回 OK unexpected。
+   12:09:11.585810  INFO 666 行，inode 1127826271214598070，user.missing，size=10，flags=2。
+   12:09:11.589     access 269 行，setxattr 返回 OK。
+   12:09:11.592     access 276 行，listxattr 返回 OK 4。
+   另外两次 RunID 为 128db2f0af27df1831a3b88e67fbc2be、c18d76d325ed0ddfefc189c07dcc2ce5。
+
+2. 10.220.32.16，RunID 0c80553593d664239879d447738a34d6
+   访问日志 access_1502676_2026-12-30.log，flags 取自 Runner 步骤日志。
+   14:28:08.207  access 199 行，inode 1127835067307609784，CREATE 返回 OK，Runner #20 xattr_flags=1。
+   14:28:08.216  access 220 行，getxattr(user.middle) 返回 OK unexpected。
+   14:28:08.288  access 269 行，inode 1127843863400631994，REPLACE 返回 OK，Runner #29 xattr_flags=2。
+   14:28:08.291  access 276 行，listxattr 返回 OK 4。
+
+3. 源码定位
+   src/client/vfs/metasystem/mds/metasystem.cc:1539–1545，MDSMetaSystem::SetXattr 接收未命名 int，调用下层时丢弃 flags。
+   dingofs-proto/dingofs/mds.proto:1311–1319，SetXAttrRequest 未定义条件写入字段。
+   src/mds/filesystem/store_operation.cc:1371–1382，UpdateXAttrOperation::RunInBatch 直接执行 (*attr.mutable_xattrs())[key] = value，已有键被覆盖，缺失键被插入。
+   两个后端的 MDS 日志均记录过相关 inode 的事务写冲突，但缺少逐请求关联信息，不能将冲突告警认定为本次条件写错误的根因。
+
+4. 执行机原始证据位于 output/runs/<RunID>/，包含 report.json、对应实例的 *-steps.jsonl 和 *-events.json。未附监控截图。

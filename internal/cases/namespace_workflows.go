@@ -16,6 +16,7 @@ func init() {
 	})
 	registerConsistencyCase("metadata.denied_mutations", deniedMutations, pairRegistration, []string{"metadata", "meta-permissions", "multi-client", "exception"}, []workflowStep{
 		{Operation: "确认非属主和只读基线", Checks: []string{"identity"}},
+		{Operation: "尝试非属主修改权限", Checks: []string{"chmod/errno", "chmod/state"}},
 		{Operation: "尝试未授权写入", Checks: []string{"write/errno", "write/state"}},
 		{Operation: "尝试未授权改名", Checks: []string{"rename/errno", "rename/state"}},
 		{Operation: "尝试未授权删除", Checks: []string{"unlink/errno", "unlink/state"}},
@@ -23,5 +24,6 @@ func init() {
 	registerConsistencyCase("fs.rename_nonempty_integrity", nonemptyIntegrity, singleRegistration, []string{"metadata", "meta-integrity", "exception"}, []workflowStep{
 		{Operation: "建立两个非空目录快照", Checks: []string{"baseline"}},
 		{Operation: "尝试改名覆盖非空目录", Checks: []string{"errno", "source", "target"}},
+		{Operation: "类型冲突和目录移入自身", Checks: []string{"file-dir/errno", "file-dir/state", "dir-file/errno", "dir-file/state", "cycle/errno", "cycle/state"}},
 	})
 }

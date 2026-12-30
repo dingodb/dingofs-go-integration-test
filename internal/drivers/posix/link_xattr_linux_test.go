@@ -135,6 +135,34 @@ func TestRootXattrLifecycle(t *testing.T) {
 	}
 }
 
+func TestRootXattrFlagsPreserveOriginalState(t *testing.T) {
+	root, _ := newLinkXattrRoot(t)
+	writeOwnedFile(t, root, "payload", []byte("data"))
+	const create, replace = 1, 2 // Linux XATTR_CREATE and XATTR_REPLACE
+	if err := root.SetXattr("payload", "user.middle", []byte("b"), create); err != nil {
+		t.Fatal(err)
+	}
+	for _, probe := range []struct {
+		key   string
+		flags int
+		want  syscall.Errno
+	}{
+		{"user.middle", create, syscall.EEXIST},
+		{"user.missing", replace, syscall.ENODATA},
+	} {
+		err := root.SetXattr("payload", probe.key, []byte("unexpected"), probe.flags)
+		if err == nil || Errno(err) != int(probe.want) {
+			t.Errorf("%s: expected %v, got %v", probe.key, probe.want, err)
+		}
+	}
+	if names, err := root.ListXattr("payload"); err != nil || !slices.Equal(names, []string{"user.middle"}) {
+		t.Errorf("keys=%q err=%v", names, err)
+	}
+	if got, err := root.GetXattr("payload", "user.middle"); err != nil || string(got) != "b" {
+		t.Errorf("value=%q err=%v", got, err)
+	}
+}
+
 func TestRootLinkXattrRejectsUnsafePaths(t *testing.T) {
 	root, mount := newLinkXattrRoot(t)
 	writeOwnedFile(t, root, "payload", []byte("data"))

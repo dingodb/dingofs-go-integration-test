@@ -22,3 +22,19 @@ steps:
     expect: 源树完整且身份不变。
   - id: target
     expect: 目标树完整且身份不变。
+- id: conflicts
+  operation: 类型冲突和目录移入自身
+  description: 依次尝试文件覆盖目录、目录覆盖文件、目录移入自身，失败后逐次核对原目录和文件。
+  checks:
+  - id: file-dir/errno
+    expect: 文件覆盖目录返回 EISDIR。
+  - id: file-dir/state
+    expect: 全部名称、对象身份和内容保持。
+  - id: dir-file/errno
+    expect: 目录覆盖文件返回 ENOTDIR。
+  - id: dir-file/state
+    expect: 全部名称、对象身份和内容保持。
+  - id: cycle/errno
+    expect: 目录移入自身返回 EINVAL。
+  - id: cycle/state
+    expect: 全部名称、对象身份和内容保持。

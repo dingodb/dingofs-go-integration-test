@@ -5,6 +5,7 @@ import (
 	"dingofs-test/internal/cachepath"
 	"dingofs-test/internal/check"
 	"dingofs-test/internal/control"
+	"dingofs-test/internal/drivers/posix"
 	"dingofs-test/internal/executor"
 	"dingofs-test/internal/report"
 	"dingofs-test/internal/steptrace"
@@ -141,6 +142,12 @@ func sizedCaseContext(t *testing.T, id string, ledger *check.Ledger, size uint64
 
 func caseFixture(t *testing.T, id string, ledger *check.Ledger, size uint64) *CaseContext {
 	t.Helper()
+	if id == "fs.metadata_single" || id == "fs.metadata_errno" || id == "meta.directory_reuse_visibility" {
+		return singleContext(t, ledger)
+	}
+	if posix.IsAtomicRace(id) {
+		return atomicContext(t, id, ledger)
+	}
 	if id == "cache.local_expire_refill" {
 		return expiryContext(t, ledger)
 	}
@@ -175,7 +182,7 @@ func caseFixture(t *testing.T, id string, ledger *check.Ledger, size uint64) *Ca
 		return parallelContext(t, ledger, id)
 	case "fs.name_byte_boundary", "fs.symlink_failure_lifecycle", "meta.replace_open_snapshot", "metadata.directory_access_cycle":
 		return boundaryContext(t, ledger)
-	case "meta.exclusive_create_race", "meta.rename_unlink_race", "meta.cross_parent_subtree", "metadata.denied_mutations", "fs.rename_nonempty_integrity", "fs.cross_parent_lifecycle", "meta.unlink_open_race", "metadata.access_revocation", "fs.directory_failure_integrity":
+	case "meta.exclusive_create_race", "meta.rename_unlink_race", "meta.rmdir_create_race", "fs.hardlink_failure_integrity", "meta.cross_parent_subtree", "metadata.denied_mutations", "fs.rename_nonempty_integrity", "fs.cross_parent_lifecycle", "meta.unlink_open_race", "metadata.access_revocation", "fs.directory_failure_integrity":
 		return metadataP0Context(t, ledger)
 	case "fs.failed_operations_preserve_state", "data.unlink_recreate_immediate", "metadata.rsync_directory_mtime",
 		"meta.directory_publish_cold", "meta.directory_publish_participant", "meta.warm_tree_replacement", "data.manifest_first_read":
@@ -354,7 +361,7 @@ func caseFixture(t *testing.T, id string, ledger *check.Ledger, size uint64) *Ca
 		common.ReaderBoundary = &disjointLocal{sparseLocal: writer}
 		return common
 	case "meta.readdir_mutation":
-		paged := pagedLocal{treeLocal: treeLocal{baseMetadata}}
+		paged := &mutationPagesFixture{pagedLocal: pagedLocal{treeLocal: treeLocal{baseMetadata}}, firstPair: make(chan struct{})}
 		common.Client, common.Reader = paged, paged
 		common.WriterMetadata, common.ReaderMetadata = paged, paged
 		common.WriterDirectory, common.ReaderDirectory = paged, paged

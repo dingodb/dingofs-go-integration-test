@@ -15,14 +15,14 @@
 | [dentry-cache](#dentry-cache) | 目录项缓存可见性 | 9 | 25 | 25 | 1 |
 | [dirstat](#dirstat) | 目录统计 | 3 | 3 | 0 | 0 |
 | [fsync](#fsync) | 文件同步可见性 | 12 | 20 | 16 | 2 |
-| [hardlink](#hardlink) | 硬链接 | 11 | 14 | 14 | 1 |
+| [hardlink](#hardlink) | 硬链接 | 12 | 15 | 15 | 1 |
 | [layered-cache](#layered-cache) | 分层缓存 | 6 | 6 | 6 | 1 |
 | [local-cache](#local-cache) | 本地读缓存 | 14 | 14 | 14 | 4 |
 | [open-fd](#open-fd) | 打开句柄语义 | 15 | 16 | 16 | 1 |
 | [overwrite](#overwrite) | 覆盖写 | 45 | 109 | 108 | 6 |
 | [permission](#permission) | 权限变更与拒绝 | 13 | 15 | 15 | 1 |
 | [quota](#quota) | 配额限制 | 5 | 5 | 0 | 0 |
-| [readdir](#readdir) | 目录读取 | 5 | 8 | 8 | 1 |
+| [readdir](#readdir) | 目录读取 | 6 | 9 | 9 | 1 |
 | [remote-cache](#remote-cache) | 远端访问 | 30 | 39 | 39 | 6 |
 | [remount](#remount) | 重挂后持久性 | 3 | 3 | 3 | 1 |
 | [rename](#rename) | 改名及覆盖 | 46 | 88 | 87 | 8 |
@@ -316,6 +316,7 @@
 | namespace | [`data.replace_alias_race`](../../internal/cases/definitions/data/replace_alias_race.yaml) | `triple.no-cache.stage-off` | 常规 |
 | namespace | [`data.replace_linked_pair`](../../internal/cases/definitions/data/replace_linked_pair.yaml) | `triple.local-writeback.all-suffixes` | 常规 |
 | namespace | [`data.replace_linked_pair`](../../internal/cases/definitions/data/replace_linked_pair.yaml) | `triple.no-cache.stage-off` | 常规 |
+| namespace | [`fs.hardlink_failure_integrity`](../../internal/cases/definitions/fs/hardlink_failure_integrity.yaml) | `single.no-cache.stage-off` | 常规 |
 | attr | [`metadata.alias_permission`](../../internal/cases/definitions/metadata/alias_permission.yaml) | `dual.no-cache.stage-off` | 常规 |
 | attr | [`xattr.hardlink_inode_sharing`](../../internal/cases/definitions/xattr/hardlink_inode_sharing.yaml) | `dual.no-cache.stage-off` | 常规 |
 
@@ -539,6 +540,7 @@
 | namespace | [`meta.readdir_mutation`](../../internal/cases/definitions/metadata/readdir_mutation.yaml) | `dual.no-cache.stage-on` | 快测候选 1 |
 | namespace | [`meta.readdir_mutation`](../../internal/cases/definitions/metadata/readdir_mutation.yaml) | `dual.shared-remote.fill-on-write` | 常规 |
 | namespace | [`meta.readdir_pagination_large_dir`](../../internal/cases/definitions/metadata/readdir_pagination_large_dir.yaml) | `dual.no-cache.stage-on` | 常规 |
+| namespace | [`meta.rmdir_create_race`](../../internal/cases/definitions/metadata/rmdir_create_race.yaml) | `triple.no-cache.stage-off` | 常规 |
 | namespace | [`metadata.readdir_stat_manifest_consistency`](../../internal/cases/definitions/metadata/readdir_stat_manifest_consistency.yaml) | `triple.no-cache.stage-off` | 常规 |
 
 ## remote-cache

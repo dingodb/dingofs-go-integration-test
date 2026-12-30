@@ -67,6 +67,8 @@ def main():
         "-p", "test_analyze*.py")
     run(sys.executable, "-m", "unittest", "discover", "-s", "tools",
         "-p", "test_check_dev*.py")
+    for test in ("test_domain_runs.py", "test_review_test_matrix.py"):
+        run(sys.executable, "-m", "unittest", "discover", "-s", "tools", "-p", test)
     go = shutil.which("go") or ROOT / ".tools/go1.24.13/bin/go"
     check_negative_tests(go)
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
@@ -78,6 +80,8 @@ def main():
         "WorkerRoundTripAndDroppedResponse|"
         "CatalogRejectsEveryMissingOrFailedCheck|SiblingPayloadCannotPass|ParallelApprovalCannotCoverSharedObservations|"
         "IsolationRejects.*|LocalActivityMustMatchReadSize|CacheReadAttribution.*|JointNormalRemountWithRealHelper|ReadCacheStatsIncludesRemoteWriteFillCounters|"
+        "MetadataP0Extensions|PinnedChildProbe|LinkAndChmodProbeGuards|MetadataProbeHelpers|MetadataP0WithHelpers|"
+        "DirectoryBoundaryRejectsIncompleteRecovery|DirectoryEvidenceRequiresOriginalIdentity|"
         "NoOverlapDoesNotClaimProductFailure|DirStatAccounting.*|DisjointPwrite.*|"
         "CatalogAuditAndHistoricalRegressionCoordinates|ResolvedSuiteSubsets|"
         "FlatSingleSuiteUsesExistingMatrix|SingleSuite.*|Visibility.*|Matrix.*|FormalIndex|IndexCommands|ReadSavedPlans|DiffCountsDuplicatesAndOrder|DiffManagedSuiteMoves|"
@@ -92,7 +96,8 @@ def main():
         "DiagnosticOnlyRates|FullPlan|WorkerInputs|ScenarioStartsUseStepsAndAttemptKind|"
         "ReleaseRequiresExecutedPassAndConfirmedRelease|ChildCannotRewriteCheckListOrClaimAnotherLease)$",
         "./internal/cases", "./internal/config", "./internal/cli", "./internal/suiteindex", "./internal/runner", "./internal/regression",
-        "./internal/report", "./internal/evidence", "./internal/cachepath", "./internal/executor", "./internal/drivers/posix")
+        "./internal/report", "./internal/evidence", "./internal/cachepath", "./internal/executor", "./internal/drivers/posix",
+        "./internal/fault/external")
     run(go, "test", "-buildvcs=false", "-count=1", "-run",
         "^Test(Recovery|RecoverAbandonedPort|AutoRecovery|ProgressSurvivesControllerKill|"
         "ConcurrentProgressAndPersistenceFailure|FinalProgressFailure|TimeoutRetainsProof|PureCachePilot)",
@@ -104,6 +109,7 @@ def main():
         run(go, "build", "-buildvcs=false", "-o", binary, "./cmd/dingofs-test-runner")
         run(sys.executable, "tools/test_cluster40_fast.py", "--runner", binary)
         run(sys.executable, "tools/check_scenario_design.py", "--runner", binary)
+        run(sys.executable, "tools/review_test_matrix.py", "--runner", binary, "--verify-retests")
         run(sys.executable, "tools/check_dev_modules.py", "--runner", binary)
         for inventory in ("16-tikv", "40-dingofs"):
             run(binary, "validate", "--environment", f"configs/environments/{inventory}.yaml")
