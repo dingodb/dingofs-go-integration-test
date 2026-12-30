@@ -19,6 +19,7 @@ configs/suites/
 ```
 <!-- suite-tree:end -->
 
+**恢复测试怎么选？** 重挂、同步后崩溃和写回恢复先查 [recovery 与 fault 选用指南](configs/suites/recovery/README.md)。组合已有用例看[通用故障 Run](configs/runs/fault/README.md)，定向重启 MDS 或注入网络故障看[独立故障专项](configs/specials/README.md)。
 
 [元数据回归](configs/runs/metadata/README.md) · [元数据覆盖与实测](docs/scenario-design/metadata/metadata-overview.md) · [七类职责与归类示例](configs/suites/README.md) · [可视化浏览 Suite](docs/generated/suite-topics.html) · [跨缓存模式的功能回归](docs/generated/cache-coverage.md) · [缓存命中、填充与失效专项](docs/generated/suite-topics.html#cache)
 
@@ -157,7 +158,8 @@ go run ./cmd/dingofs-test-runner plan --dry-run --run-file configs/runs/client/p
 | 40 集群普通回归 | [普通回归调度脚本](tools/ordinary40.py) | `python3 tools/ordinary40.py --optimized` 离线核对 416 项，加 `--execute` 执行。排除故障、管理变更和磁盘夹具 |
 | 全量回归与发布验收 | [全量回归](docs/full-regression.md) · [发布必测](docs/regression-quality.md) | 按固定清单审计覆盖和结果 |
 | POSIX 外部工具 | [xfstests、fsx、fsstress](docs/posix-tools.md) | 使用 `posix plan` 查看清单，按专用环境执行预检和测试 |
-| 独立环境故障注入 | [env_79 故障专项](docs/fault-testing.md) · [独立 YAML](configs/environments/dedicated/79-dingostore.yaml) | 用 `cases list --category fault` 查看 [96 项 YAML 用例](internal/cases/definitions/fault/)，按[专项套件索引](configs/specials/README.md)选择原六条、冒烟、回归或主题套件。`fault precheck` 检查环境，`fault baseline` 验证双端读写，`fault run` 需单独授权 |
+| 持久化与恢复 | [恢复 Suite 与故障专项选用指南](configs/suites/recovery/README.md) | 按同步边界、故障目标和重挂方式选测。未同步写入的诊断结果单列 |
+| 独立环境故障注入 | [env_79 故障专项](docs/fault-testing.md) · [独立 YAML](configs/environments/dedicated/79-dingostore.yaml) | 用 `cases list --category fault` 查看 [YAML 用例库](internal/cases/definitions/fault/)，按[专项套件索引](configs/specials/README.md)选择原六条、冒烟、回归或主题套件。`fault precheck` 检查环境，`fault baseline` 验证双端读写，`fault run` 需单独授权 |
 | 开发自测 | [开发自测指南](docs/dev-selftest.md) | 用 `./devtest` 选择改动范围，按需指定挂载、程序和参数 |
 
 已有挂载和受控启动两种模式都适用于测试人员和开发人员。需要验证新二进制或启动参数时，选择受控启动。只需在已有客户端上复现读写问题时，可复用挂载。

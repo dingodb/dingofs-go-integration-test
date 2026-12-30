@@ -1,0 +1,15 @@
+version: 2
+id: TC-FAULT-CONSISTENCY-015
+name: 持续多文件写入期间客户端强杀与逐文件恢复
+description: 每个文件写入确定性数据，文件与父目录同步成功后记录卷外清单，重挂后核对已确认文件集合、长度和 SHA-256。
+category: fault
+run_level: nightly
+tags: [external-chaos, integration, data-integrity, durability]
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/dingofs/managed_client.yaml
+  scene_name: managed_client_sigkill
+  risk_level: high
+steps:
+- id: crash
+  include: crash-manifest

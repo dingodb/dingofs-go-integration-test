@@ -28,17 +28,19 @@ type activeAction struct {
 	stop  func()
 }
 type flow struct {
-	observations attributes
-	reader       *continuousReader
-	j            *journal
-	c            *client
-	cancel       context.CancelCauseFunc
-	active       map[string]*activeAction
-	checks       map[string]string
-	writeSizes   map[string]int64
-	fixtures     map[string]attributes
-	opened       map[string]bool
-	restoring    bool
+	writebackStarted bool
+	crashEvidence    attributes
+	observations     attributes
+	reader           *continuousReader
+	j                *journal
+	c                *client
+	cancel           context.CancelCauseFunc
+	active           map[string]*activeAction
+	checks           map[string]string
+	writeSizes       map[string]int64
+	fixtures         map[string]attributes
+	opened           map[string]bool
+	restoring        bool
 
 	remote func(context.Context, string, string, attributes, attributes) (attributes, error)
 }
@@ -308,6 +310,11 @@ func (j *journal) runWorkflow(parent context.Context, c *client, marker string) 
 		defer stop()
 		err = f.endReader(err)
 		j.HoldReason = holdReason(err)
+		// Recover the injected fault even on failure. Keep the run-specific
+		// cache and files available for review until explicit recovery.
+		if err != nil && f.writebackStarted {
+			j.HoldReason = writebackHold
+		}
 		f.restoring = true
 		fence := f.freeze(restore)
 		cleanup := errors.Join(fence, f.cleanup(restore))

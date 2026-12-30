@@ -467,9 +467,17 @@ def disk_boundary(a, folder):
 
 
 def workload(op, a, v):
+    if req.get("id") == "TC-FAULT-CONSISTENCY-016" and op in (
+            "prepare_writeback", "capture_writeback", "verify_writeback_replay", "verify_writeback_file"):
+        return writeback_probe(op, a)
     if op == "s3_mount_or_io_expect_error":
         start("client", a)
     check_mount()
+    if req.get("id") in ("TC-FAULT-CONSISTENCY-015", "TC-FAULT-DUR-META-01"):
+        if op == "kill_client_during_write":
+            return crash_stream(a)
+        if op == "verify_crash_manifest":
+            return verify_crash(a["manifest"])
     if op == "rebalance_gate":
         return reader_gate(a)
     if op in ("rebalance_reader", "rebalance_publish"):
@@ -514,10 +522,18 @@ def workload(op, a, v):
     elif op == "verify_interrupted_write":
         n = path.stat().st_size
         require(a["min_size"] <= n <= a["max_size"], f"interrupted size={n}, expected {a['min_size']}..{a['max_size']}")
+        block_size = a.get("block_size", 1048576)
         with path.open("rb") as src:
-            for i in range((n + 1048575)//1048576):
-                data = src.read(1048576)
-                require(data == payload(i, len(data)), "torn prefix")
+            # A short read must not advance the writer's payload block index.
+            for i, start in enumerate(range(0, n, block_size)):
+                expected = payload(i, min(block_size, n - start))
+                pos = 0
+                while pos < len(expected):
+                    data = src.read(len(expected) - pos)
+                    require(data, f"early EOF at offset {start + pos}, expected {n} bytes")
+                    require(data == expected[pos:pos + len(data)], f"torn prefix at offset {start + pos}")
+                    pos += len(data)
+            require(src.read(1) == b"", f"read beyond declared size {n}")
     elif op in ("kill_client_during_write", "kill_isolated_cache_during_eviction_write",
                 "fault_path_loss_during_write"):
         return interrupted(op, path, a)

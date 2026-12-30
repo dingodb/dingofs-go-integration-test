@@ -35,7 +35,7 @@ def runner(action, *args):
 
 
 def catalog():
-    if hashlib.sha256(ALL.read_bytes()).hexdigest() != '7272c5997b1dc73563e3b43fc2a88a5ba327b8d486c3dbeb77739ada2504f77a':
+    if hashlib.sha256(ALL.read_bytes()).hexdigest() != '33e6954fa6539fdb18d3f1d65fe5a1196ab9c1404556277b8b24be8fc7dbee0e':
         sys.exit('Unexpected suite. Review the env79 allowlist.')
     result = runner('plan', '--suite', ALL)
     result.check_returncode()
@@ -46,8 +46,12 @@ def catalog():
     if ([r['ID'] for r in rows] != yaml.safe_load(ALL.read_text())['cases']
             or [r['ID'] for r in rows if r['Applicable']] != list(plans)
             or {k for k, p in plans.items() if p.get('Blocked')} != set(EXCLUDE)
-            or len(plans) != 105):
+            or len(plans) != 108):
         sys.exit('Unexpected case selection')
+    # Keep the existing batch allowlist. New crash cases are selected explicitly.
+    for key in ('TC-FAULT-CONSISTENCY-015', 'TC-FAULT-CONSISTENCY-016', 'TC-FAULT-DUR-META-01'):
+        if key not in plans or not plans.pop(key).get('HighRisk'):
+            sys.exit('Unexpected crash case contract')
     for key, plan in plans.items():
         ref = plan.get('Reference') or {}
         if plan['Environment'] != 'env_79_dingofs':

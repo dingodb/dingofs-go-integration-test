@@ -1,0 +1,38 @@
+# 按命名空间和元数据断言选测。MDS 进程与服务可用性专项见 mds.yaml。
+# 使用 --workflow-go。选测说明见 ../../README.md。
+version: 1
+name: env79-fault-metadata
+environment: any
+cases:
+  # 客户端强杀后检查目录树、负目录项、写回改名发布。
+  - TC-FAULT-CONSISTENCY-009
+  - TC-FAULT-CONSISTENCY-010
+  - TC-FAULT-CONSISTENCY-006
+
+  # 父目录同步后定向重启或强杀单个 MDS。
+  - TC-FAULT-DUR-DIR-01
+  - TC-FAULT-DUR-DIR-01-EXT
+
+  # MDS 重启期间的发布、删除和重试结果。
+  - TC-FAULT-CONSISTENCY-011
+  - TC-FAULT-CONSISTENCY-012
+  - TC-FAULT-CONSISTENCY-013
+
+  # 跨端收敛、名称竞争、原子替换、大目录遍历与硬链接。
+  - TC-FAULT-MDS-001
+  - TC-FAULT-MDS-002
+  - TC-FAULT-MDS-003
+  - TC-FAULT-MDS-004
+  - TC-FAULT-INTEGRITY-013
+
+  # 多阶段文件发布与读回。
+  - TC-FAULT-DUR-MDS-01
+  - TC-FAULT-DUR-MDS-01-EXT
+
+  # 网络异常后的元数据收敛及持续命名空间操作。006 在这里走默认流程。
+  - TC-FAULT-EXTERNAL-CHAOS-006
+  - TC-FAULT-EXTERNAL-CHAOS-030
+  - FAULT-EXTERNAL-CHAOS-ALIAS-06
+  - FAULT-EXTERNAL-CHAOS-ALIAS-07
+  # 持续操作期间中断写端，按卷外清单核验。
+  - TC-FAULT-DUR-META-01

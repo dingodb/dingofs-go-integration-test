@@ -1,0 +1,67 @@
+version: 2
+id: TC-FAULT-CONSISTENCY-016
+name: 写回积压期间客户端强杀与原暂存盘重放
+description: 在限速写回端确认暂存块，强杀后保留原目录。逐块验证新进程上传成功、积压排空和独立无缓存读端的文件内容。
+category: fault
+run_level: nightly
+tags: [external-chaos, integration, data-integrity, durability, writeback]
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/dingofs/managed_client.yaml
+  scene_name: managed_client_sigkill
+  risk_level: high
+steps:
+- id: mount
+  operation: mount_client
+  description: 启动独占暂存目录的限速写回客户端
+  checks: [writer-mounted]
+- id: write
+  after: mount
+  operation: prepare_writeback
+  description: 同步写入 16 MiB，记录文件摘要和暂存块，未形成积压时停止
+  checks: [backlog-confirmed]
+- id: interrupt
+  after: write
+  operation: kill_client
+  description: 仅强杀本次受管写端
+  checks: [writer-killed]
+- id: exited
+  after: interrupt
+  operation: verify_client_exited
+  description: 确认原写端进程退出
+  checks: [writer-exited]
+- id: handoff
+  after: exited
+  operation: capture_writeback
+  description: 核验旧写端退出后仍留在原暂存目录的块
+  checks: [stage-retained]
+- id: detach
+  after: handoff
+  operation: stop_and_umount
+  description: 卸载失效挂载，保留缓存和暂存目录
+  checks: [writer-detached]
+- id: remount
+  after: detach
+  operation: mount_clients
+  description: 写端复用原缓存目录重启，另起无缓存独立读端
+  checks: [clients-mounted]
+- id: replay
+  after: remount
+  operation: verify_writeback_replay
+  description: 核对新写端逐块上传成功日志及暂存目录排空
+  checks: [stage-replayed]
+- id: cold
+  after: replay
+  operation: verify_writeback_file
+  description: 独立读端核对完整长度和 SHA-256
+  checks: [cold-verified]
+- id: local
+  after: cold
+  operation: verify_writeback_file
+  description: 重启写端复核同一份内容
+  checks: [writer-verified]
+- id: release
+  after: local
+  operation: stop_and_umount_clients
+  description: 清理用例数据及独占挂载
+  checks: [clients-released]

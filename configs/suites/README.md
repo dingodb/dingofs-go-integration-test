@@ -14,6 +14,7 @@
 | [application](application/) | 应用兼容 | 真实应用能否完成任务并产生正确结果？ | [tar 归档恢复与 rsync 同步](application/tools.yaml) |
 <!-- suite-topics:end -->
 
+**遇到重启或崩溃场景**，先查 [recovery 与 fault 选用指南](recovery/README.md)。例如，验证同步后写端崩溃的数据完整性选 [client-crash](recovery/client-crash.yaml)，验证父目录同步后 MDS 强杀恢复的目录状态选[元数据故障专项用例](recovery/README.md#元数据持久性在哪里验证)。
 
 **同样是启用缓存后覆盖写文件，应该放在哪个目录？**
 

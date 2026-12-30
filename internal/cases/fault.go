@@ -29,6 +29,35 @@ var faultPlans = map[string]struct {
 
 const IntegrityS3Plan = "config/plans/dingofs/s3_proxy_fault.yaml"
 const IntegrityRollingPlan = "config/plans/dingofs/metadata_rolling_restart.yaml"
+const CrashManifestPlan = "config/plans/dingofs/managed_client.yaml"
+const CrashFilesID = "TC-FAULT-CONSISTENCY-015"
+const CrashWritebackID = "TC-FAULT-CONSISTENCY-016"
+const CrashMetadataID = "TC-FAULT-DUR-META-01"
+
+var writebackCrashWorkflow = caseWorkflow{steps: []workflowStep{
+	{"mount_client", []string{"writer-mounted"}},
+	{"prepare_writeback", []string{"backlog-confirmed"}},
+	{"kill_client", []string{"writer-killed"}},
+	{"verify_client_exited", []string{"writer-exited"}},
+	{"capture_writeback", []string{"stage-retained"}},
+	{"stop_and_umount", []string{"writer-detached"}},
+	{"mount_clients", []string{"clients-mounted"}},
+	{"verify_writeback_replay", []string{"stage-replayed"}},
+	{"verify_writeback_file", []string{"cold-verified"}},
+	{"verify_writeback_file", []string{"writer-verified"}},
+	{"stop_and_umount_clients", []string{"clients-released"}},
+}}
+
+var crashWorkflow = caseWorkflow{steps: []workflowStep{
+	{"mount_client", []string{"writer-mounted"}},
+	{"kill_client_during_write", []string{"stream-interrupted"}},
+	{"verify_client_exited", []string{"writer-exited"}},
+	{"stop_and_umount", []string{"writer-detached"}},
+	{"mount_clients", []string{"clients-mounted"}},
+	{"verify_crash_manifest", []string{"cold-verified"}},
+	{"verify_crash_manifest", []string{"writer-verified"}},
+	{"stop_and_umount_clients", []string{"clients-released"}},
+}}
 
 var integrityScenes = map[string]string{
 	"TC-FAULT-EXTERNAL-CHAOS-020": "s3_get_stall",
@@ -100,7 +129,8 @@ func validateReferenceFault(d CaseDefinition) error {
 }
 
 func validateFault(d CaseDefinition) error {
-	if d.Parameters["source"] != "" {
+	crash := d.ID == CrashFilesID || d.ID == CrashWritebackID || d.ID == CrashMetadataID
+	if !crash && d.Parameters["source"] != "" {
 		return validateReferenceFault(d)
 	}
 	if err := validateParameterKeys(d, "environment_contract", "plan_file", "scene_name", "risk_level"); err != nil {
@@ -109,6 +139,14 @@ func validateFault(d CaseDefinition) error {
 	p := d.Parameters
 	rule, ok := faultPlans[p["plan_file"]]
 	valid := ok && rule.scenes.MatchString(p["scene_name"]) && rule.risk == p["risk_level"]
+	w := faultWorkflow
+	if crash {
+		valid = p["plan_file"] == CrashManifestPlan && p["scene_name"] == "managed_client_sigkill" && p["risk_level"] == "high"
+		w = crashWorkflow
+		if d.ID == CrashWritebackID {
+			w = writebackCrashWorkflow
+		}
+	}
 	if scene, managed := integrityScenes[d.ID]; managed {
 		plan := IntegrityS3Plan
 		if scene == "metadata_rolling_mds_restart" {
@@ -119,7 +157,7 @@ func validateFault(d CaseDefinition) error {
 	if !valid || p["environment_contract"] != "dingostore_external_chaos_v1" {
 		return fmt.Errorf("%s: unsupported external fault plan, scene, risk or environment contract", d.ID)
 	}
-	if err := faultWorkflow.validate(d); err != nil {
+	if err := w.validate(d); err != nil {
 		return err
 	}
 	previous := ""

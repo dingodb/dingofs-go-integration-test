@@ -34,7 +34,7 @@ type Case struct {
 
 // Cases returns the original Go suite in ID order.
 func Cases() []Case {
-	return slices.DeleteFunc(AllCases(), func(c Case) bool { return c.Reference != nil || c.integrity() })
+	return slices.DeleteFunc(AllCases(), func(c Case) bool { return c.Reference != nil || c.integrity() || c.crashManifest() })
 }
 
 func AllCases() []Case {
@@ -309,7 +309,7 @@ func (s Selection) Preview(ctx context.Context, path, root string) ([]Plan, erro
 	}
 	var plans []Plan
 	for _, c := range selected {
-		if (c.Reference != nil || c.integrity()) && s.Suite == "" && len(s.IDs) == 0 && s.Category == "" && s.RunLevel == "" {
+		if (c.Reference != nil || c.integrity() || c.crashManifest()) && s.Suite == "" && len(s.IDs) == 0 && s.Category == "" && s.RunLevel == "" {
 			continue
 		}
 		if c.Reference == nil && c.EnvironmentContract != e.Contract {
@@ -342,6 +342,12 @@ func (s Selection) Preview(ctx context.Context, path, root string) ([]Plan, erro
 		p := &plans[i]
 		p.root = root
 		if p.Reference != nil {
+			continue
+		}
+		if p.crashManifest() {
+			if err := p.prepareCrashManifest(); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		if p.s3Integrity() {

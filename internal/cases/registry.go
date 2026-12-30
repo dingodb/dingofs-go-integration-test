@@ -249,7 +249,7 @@ func compileCase(definition CaseDefinition, data []byte, registered map[string]R
 	if definition.Category == FaultCategory {
 		// External operations require the dedicated runner's lock and recovery context.
 		registration = pairRegistration(func(context.Context, *CaseContext) error { return fmt.Errorf("external faults require fault run") })
-		if definition.Parameters["source"] == "" && definition.Parameters["plan_file"] != MetadataFaultPlan {
+		if definition.Parameters["source"] == "" && definition.Parameters["plan_file"] != MetadataFaultPlan && definition.Parameters["plan_file"] != CrashManifestPlan {
 			registration = sharedRemoteRegistration(registration, "remote-fill")
 		}
 	} else if definition.Version == 2 {

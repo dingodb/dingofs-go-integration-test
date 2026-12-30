@@ -21,3 +21,7 @@ cases:
   - TC-FAULT-INTEGRITY-011
   - TC-FAULT-INTEGRITY-012
   - TC-FAULT-INTEGRITY-013
+  # 持续操作期间中断写端，按卷外清单核验。
+  - TC-FAULT-CONSISTENCY-015
+  # 限速写回，重启复用原暂存盘并核对逐块上传。
+  - TC-FAULT-CONSISTENCY-016

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from audit_external_chaos import inventory
+from audit_external_chaos import inventory, native_workloads
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFINITIONS = ROOT / "internal/cases/definitions/fault"
@@ -66,16 +66,16 @@ def main():
     base = args.legacy.resolve() / "testcases/fault_test_cases"
     refs = {r["Case"]: r["Plan及Scene"] for r in inventory(args.legacy, args.chaos_tool)}
     native = yaml.safe_load((SUITES / "native.yaml").read_text())["cases"]
-    integrity = yaml.safe_load((SUITES / "data-integrity.yaml").read_text())["cases"]
+    workloads = native_workloads(ROOT)
     files = {}
     levels = {cid: yaml.safe_load((DEFINITIONS / (cid.lower()+".yaml")).read_text())["run_level"]
-              for cid in integrity}
+              for cid in workloads}
     for path in sorted(base.rglob("*.yaml")):
         if path.parent == base / "common":
             continue
         data = yaml.safe_load(path.read_text())
         cid = data["case_id"]
-        if cid in integrity:
+        if cid in workloads:
             continue
         if cid in levels:
             raise ValueError(cid)
@@ -113,7 +113,7 @@ def main():
             raise SystemExit(f"fault catalog drift: {dest}")
     if len(list(DEFINITIONS.glob("*.yaml"))) != len(ids):
         raise ValueError("unexpected fault definition count")
-    print(f"{len(ids)} cases, {len(refs)} external, {len(native)+len(integrity)} native")
+    print(f"{len(ids)} cases, {len(refs)} external, {len(native)+len(workloads)} native")
 
 
 if __name__ == "__main__":

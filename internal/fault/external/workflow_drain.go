@@ -62,7 +62,7 @@ func (f *flow) drain(ctx context.Context, explicit bool) error {
 		return err
 	}
 	if !explicit && f.j.HoldReason != "" {
-		if os.Getenv("DINGOFS_FAULT_VERIFY_RECOVERY") != "1" {
+		if f.j.HoldReason == writebackHold || os.Getenv("DINGOFS_FAULT_VERIFY_RECOVERY") != "1" {
 			return fmt.Errorf("preserving evidence: %s", f.j.HoldReason)
 		}
 		if f.j.HoldReason == stageHold {

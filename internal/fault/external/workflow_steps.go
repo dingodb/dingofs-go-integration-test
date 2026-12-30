@@ -62,7 +62,13 @@ func (f *flow) ssh(ctx context.Context, role, op string, args, verify attributes
 	cmd := exec.CommandContext(bounded, ssh.Path, argv...)
 	cmd.Env = ssh.Env
 	cmd.WaitDelay = 3 * time.Second
-	cmd.Stdin = bytes.NewReader(bytes.Join([][]byte{hostDriver, ioDriver, []byte("entry(" + strconv.Quote(string(data)) + ")")}, []byte("\n")))
+	var probe []byte
+	if f.j.Plan.writebackCrash() {
+		probe = writebackDriver
+	} else if f.j.Plan.crashManifest() {
+		probe = crashDriver
+	}
+	cmd.Stdin = bytes.NewReader(bytes.Join([][]byte{hostDriver, ioDriver, probe, []byte("entry(" + strconv.Quote(string(data)) + ")")}, []byte("\n")))
 	if op == "archive_stage" {
 		return f.receiveStage(cmd, args.str("expected"))
 	}
@@ -169,6 +175,10 @@ func (f *flow) step(ctx context.Context, s instruction) error {
 	alias := a.str("alias")
 	links := injectionSteps(s)
 	switch op {
+	case "prepare_writeback", "capture_writeback", "verify_writeback_replay", "verify_writeback_file":
+		return f.writebackProbe(ctx, role, op, a)
+	case "verify_crash_manifest":
+		return f.verifyCrashManifest(ctx, role)
 	case rebalanceOp:
 		return f.rebalance(ctx, a)
 	case "chaos_precheck":

@@ -98,6 +98,9 @@
     - TC-FAULT-CONSISTENCY-009
     - TC-FAULT-CONSISTENCY-010
     - TC-FAULT-CONSISTENCY-014
+    - TC-FAULT-CONSISTENCY-015
+    - TC-FAULT-CONSISTENCY-016
+    - TC-FAULT-DUR-META-01
 - scope: common
   capability: client-disk
   dependency: 客户端隔离缓存盘、临时目录及缓存块操作。

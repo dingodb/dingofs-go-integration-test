@@ -99,6 +99,52 @@ with TemporaryDirectory() as tmp:
 	}
 }
 
+func TestInterruptedWriteReadback(t *testing.T) {
+	cmd := exec.Command("python3", "-B", "-")
+	cmd.Stdin = strings.NewReader(string(hostDriver) + "\n" + string(ioDriver) + "\n" + `
+from io import BytesIO
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+req = {"run": "consistency-014"}
+base = Path("/offline")
+block = 1 << 20
+args = dict(min_size=8*block, max_size=256*block)
+data = b"".join(payload(i, block) for i in range(8))
+test = TestCase()
+
+class ShortReader(BytesIO):
+    def read(self, n=-1):
+        return super().read(min(n, 65535))
+
+def verify(stream, declared=len(data)):
+    with patch.dict(globals(), check_mount=lambda: None), \
+         patch.object(Path, "stat", return_value=SimpleNamespace(st_size=declared)), \
+         patch.object(Path, "open", return_value=stream):
+        workload("verify_interrupted_write", args, {})
+
+verify(BytesIO(data))
+for actual in (data[:-512], b""):
+    with test.assertRaisesRegex(RuntimeError, f"early EOF.*{len(actual)}.*{len(data)}"):
+        verify(BytesIO(actual))
+with test.assertRaisesRegex(RuntimeError, "beyond"):
+    verify(BytesIO(data + b"x"))
+with test.assertRaisesRegex(RuntimeError, "torn prefix"):
+    verify(BytesIO(data[:-1] + bytes([data[-1] ^ 1])))
+for declared in (args["min_size"]-1, args["max_size"]+1):
+    with test.assertRaisesRegex(RuntimeError, "interrupted size"):
+        verify(BytesIO(data), declared)
+
+# A short read can make progress without changing the writer's block boundaries.
+partial = data + payload(8, 513)
+verify(ShortReader(partial), len(partial))
+`)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+}
+
 func TestDirectoryBoundaryRejectsIncompleteRecovery(t *testing.T) {
 	cmd := exec.Command("python3", "-B", "-")
 	cmd.Stdin = strings.NewReader(string(hostDriver) + "\n" + string(ioDriver) + "\n" + `

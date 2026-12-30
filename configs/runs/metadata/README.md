@@ -1,5 +1,7 @@
 # 元数据常规回归
 
+故障专项使用 [metadata.yaml](../../specials/fault/suites/metadata.yaml)。验证父目录同步后的持久性时，请按[元数据恢复事件选择故障用例](../../suites/recovery/README.md#元数据持久性在哪里验证)。下面的常规计划不包含这些独立故障工作流。
+
 [覆盖与历史实测](../../../docs/scenario-design/metadata/metadata-overview.md) · [用例、Profile 和 Suite 来源](../../../docs/scenario-design/metadata/metadata-case-mapping.csv) · [40 集群 P0 首次完整回归](../../../docs/scenario-design/metadata-p0-40-20261230.md) · [此前补测](../../../docs/scenario-design/metadata-acceptance-40-20261230.md)
 
 | 计划 | 选测规则 | Case | 唯一场景 | Suite 批次 |

@@ -1,5 +1,7 @@
 # 通用故障回归
 
+这里的 Run 负责组合已有 Suite 和安排执行节点。单独验证重挂或写回恢复、定向注入 MDS 故障时，先看 [recovery 与 fault 选用指南](../../suites/recovery/README.md)。
+
 [process-fault](process-fault.yaml) 串行验证客户端崩溃恢复和缓存成员中断。需要本地写端、共享缓存组和独立的 lifecycle-tests 池。先使用[独立故障环境模板](../../environments/templates/local-fault.yaml)离线预演。
 
 ```bash

@@ -10,12 +10,16 @@ import (
 
 func TestExternalFaultDefinitions(t *testing.T) {
 	catalog := FaultCatalog()
-	if len(catalog) != 109 {
+	if len(catalog) != 112 {
 		t.Fatalf("got %d fault cases", len(catalog))
 	}
 	for _, c := range catalog {
 		d := c.Definition
-		if _, ok := Lookup(c.ID); ok || d.Category != FaultCategory || len(c.Spec.Required) != len(d.Steps) || d.Parameters["source"] == "" && len(c.Spec.Required) != 8 || c.Execution.Clients.Mode != WriterReader {
+		steps := 8
+		if c.ID == CrashWritebackID {
+			steps = 11
+		}
+		if _, ok := Lookup(c.ID); ok || d.Category != FaultCategory || len(c.Spec.Required) != len(d.Steps) || d.Parameters["source"] == "" && len(c.Spec.Required) != steps || c.Execution.Clients.Mode != WriterReader {
 			t.Fatal(c.ID)
 		}
 		if err := c.Run(t.Context(), &CaseContext{}); err == nil {

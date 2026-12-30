@@ -333,6 +333,9 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 			if time.Since(start) < time.Duration(a.number("min_fault_seconds", 0))*time.Second {
 				return fmt.Errorf("insufficient fault overlap")
 			}
+			if op == "kill_client_during_write" && f.j.Plan.crashManifest() {
+				return f.saveCrashManifest(reply)
+			}
 			if sha := reply.str("sha256"); sha != "" {
 				f.checks[a.str("checksum_key")] = sha
 				if op == "fault_path_loss_during_write" && stagePathLoss(a) {

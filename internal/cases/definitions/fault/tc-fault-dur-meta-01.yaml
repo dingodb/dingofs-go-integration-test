@@ -1,0 +1,15 @@
+version: 2
+id: TC-FAULT-DUR-META-01
+name: 持续变更命名空间期间客户端强杀与恢复
+description: 按父目录同步边界记录创建、改名覆盖、删除、硬链接和目录操作。恢复后核对名称、对象身份、链接数和内容，单独判定在途操作。
+category: fault
+run_level: nightly
+tags: [external-chaos, integration, metadata, durability]
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/dingofs/managed_client.yaml
+  scene_name: managed_client_sigkill
+  risk_level: high
+steps:
+- id: crash
+  include: crash-manifest

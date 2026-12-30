@@ -17,13 +17,16 @@ import (
 func TestIntegritySuite(t *testing.T) {
 	s := Selection{Suite: "../../../configs/specials/fault/suites/data-integrity.yaml"}
 	name, selected, err := s.Select()
-	if err != nil || name != "env79-data-integrity" || len(selected) != 19 {
+	if err != nil || name != "env79-data-integrity" || len(selected) != 21 {
 		t.Fatalf("selection %s count %d: %v", name, len(selected), err)
 	}
 	t.Setenv("DINGOFS_FAULT_REFERENCE_PATH", filepath.Join(t.TempDir(), "missing"))
 	e := testEnvironment(t)
 	var plans []Plan
 	for _, c := range selected {
+		if (c.ID == cases.CrashFilesID || c.ID == cases.CrashWritebackID) && c.crashManifest() && c.HighRisk {
+			continue
+		}
 		if c.ID == "TC-FAULT-BACKEND-FAULT-01" || c.Reference != nil || !c.integrity() || !c.HighRisk {
 			t.Fatalf("unexpected case %s", c.ID)
 		}
