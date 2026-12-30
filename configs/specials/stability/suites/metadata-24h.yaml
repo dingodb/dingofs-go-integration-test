@@ -1,0 +1,6 @@
+# 单次 24 小时综合负载，作为发布前选测入口。
+version: 1
+name: metadata-24h
+environment: any
+cases:
+  - stability.metadata.mixed_24h

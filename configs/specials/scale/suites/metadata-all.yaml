@@ -1,0 +1,42 @@
+# 边界用例及三个文件规模的去重清单。百万规模须单独确认容量。
+version: 1
+name: metadata-all
+environment: any
+cases:
+  - scale.metadata.page_boundary
+  - scale.metadata.count_boundary
+  - scale.metadata.large_directory_10k
+  - scale.metadata.random_lookup_10k
+  - scale.metadata.rename_10k
+  - scale.metadata.cross_parent_rename_10k
+  - scale.metadata.bulk_unlink_10k
+  - scale.metadata.recreate_10k
+  - scale.metadata.readdir_mutation_10k
+  - scale.metadata.move_tree_10k
+  - scale.metadata.recursive_delete_10k
+  - scale.metadata.hot_create_10k
+  - scale.metadata.hot_unlink_10k
+  - scale.metadata.hot_rename_10k
+  - scale.metadata.hot_mixed_10k
+  - scale.metadata.large_directory_100k
+  - scale.metadata.random_lookup_100k
+  - scale.metadata.rename_100k
+  - scale.metadata.cross_parent_rename_100k
+  - scale.metadata.bulk_unlink_100k
+  - scale.metadata.recreate_100k
+  - scale.metadata.readdir_mutation_100k
+  - scale.metadata.move_tree_100k
+  - scale.metadata.recursive_delete_100k
+  - scale.metadata.hot_create_100k
+  - scale.metadata.hot_unlink_100k
+  - scale.metadata.hot_rename_100k
+  - scale.metadata.hot_mixed_100k
+  - scale.metadata.large_directory_1m
+  - scale.metadata.random_lookup_1m
+  - scale.metadata.rename_1m
+  - scale.metadata.cross_parent_rename_1m
+  - scale.metadata.bulk_unlink_1m
+  - scale.metadata.readdir_mutation_1m
+  - scale.metadata.move_tree_1m
+  - scale.metadata.recursive_delete_1m
+  - scale.metadata.hot_mixed_1m

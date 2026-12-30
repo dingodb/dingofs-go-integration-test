@@ -1,0 +1,66 @@
+version: 2
+id: stability.metadata.mixed_24h
+name: STABILITY-META-004 多客户端元数据综合混合负载（24 小时）
+description: 在双挂载专用卷上多客户端元数据综合混合负载，验证 24 小时内的逐轮正确性、跨端收敛和停压后资源回收。
+category: metadata-consistency
+features: [readdir, rename, unlink]
+tags: [stability, metadata, dedicated, p0]
+run_level: nightly
+isolation: exclusive
+parameters:
+  directory: "wide"
+  clients: "2"
+  entry_count: "10000"
+  duration: "24h"
+  page_size: "257"
+  visibility_window: "10s"
+  settle: "10s"
+  sample_interval: "60s"
+  checkpoint_interval: "1h"
+  fd_budget_env: "DINGOFS_SCALE_MAX_FD_GROWTH"
+  rss_kib_budget_env: "DINGOFS_SCALE_MAX_RSS_KIB_GROWTH"
+  seed: "20261230"
+  operations_per_client: "100"
+steps:
+  - id: baseline
+    operation: 记录资源预算和环境身份
+    description: 同机 A、B 独立挂载同源同根的专用 fuse.dingofs 卷。记录设备号、缓存配置、进程 PID 与启动时间、MDS 节点、FD 和 RSS，预置增长预算和请求超时。分配独占空根目录。
+    checks:
+      - id: baseline-1
+        expect: 设备和客户端 PID 分别互异，独立于测试进程，容量与 inode 充足。预算为非负整数，RSS 使用 KiB。
+  - id: seed
+    after: baseline
+    operation: 建立有界数据集
+    description: A、B 各拥有 5000 个固定文件，名称分区，共用父目录。确认 user 命名空间 xattr 可用。以种子 20261230 生成操作计划，预记录每个文件的路径、标记、模式及属性。每个文件排他创建，写入后关闭。最后一次关闭满 10 秒后，两端按独立计划核对初始清单。
+    checks:
+      - id: seed-1
+        expect: 初态名称、类型、标记与数量正确，记录各文件 inode。
+  - id: workload
+    after: seed
+    operation: 多客户端元数据综合混合负载
+    description: 从首轮负载开始按单调时钟计时，连续运行至少 24 小时，完成最后一轮。A、B 同步循环，每端每轮 100 个逻辑操作。30 次查询固定文件，20 次排他创建临时文件和对应 20 次删除，10 次独立固定文件改名，10 次完整目录扫描，2 次建目录及配对的 2 次删除，3 次 chmod、2 次设置 user.round。按种子打乱并保持依赖顺序。改名在两套名称间交替。
+    checks:
+      - id: workload-1
+        expect: 每轮两端有重叠，操作计数符合计划。查询核对本端文件，扫描须正常结束。轮末按预定变更更新清单，临时文件和临时目录全部回收。
+      - id: workload-2
+        expect: 任一非预期 errno、请求超时、阻塞或数据错误均记录为失败，保留首个失败的轮号、端名、时间、路径和调用结果。
+  - id: monitor
+    after: seed
+    operation: 与负载同步采样
+    description: 从首轮开始每 60 秒记录进度、各类操作次数、OPS、P95、P99、最大耗时及异常。同步采集客户端、测试进程和可观测 MDS 的 CPU、RSS、FD 与启动时间。每小时在轮末及停压时暂停变更，距末次发布满 10 秒后两端重开目录分页至 EOF。
+    checks:
+      - id: monitor-1
+        expect: 进程身份稳定，无异常退出或非预期重启。记录监控缺口和延迟趋势，不能用重试覆盖异常。
+      - id: monitor-2
+        expect: 每页 1 至 257 项，无重复、遗漏和额外项。恰有 10000 个固定文件，按独立计划逐项核对名称、inode、内容、模式和已设置的 user.round。
+  - id: finish
+    after: monitor
+    operation: 结束负载并核对资源回收
+    description: 等负载与最终核查均结束。计时扣除准备、整点暂停核查和最终清理。成功或异常均停止发压、保留证据并关闭句柄。确认挂载身份后仅清理独占根，静置 10 秒后再次采样。
+    checks:
+      - id: finish-1
+        expect: 有效负载至少 24 小时，完整轮数大于零，未发生跳轮。各端 lstat 根路径返回 ENOENT，身份变化须停止删除并报告。
+      - id: finish-2
+        expect: 逐端比较停压后与准备前的 FD、RSS 增量，均未超过各自预设预算。记录实际时长、完整轮数、资源曲线和清理结果。
+limitations:
+  - 缺少客户端预算、身份或资源证据时仅报告功能结果。MDS 采样缺口单列，性能趋势没有基线时不作达标结论。

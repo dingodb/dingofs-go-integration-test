@@ -1,0 +1,14 @@
+# 按规模选取并发创建、删除、改名与混合操作，和分级清单有交集。
+version: 1
+name: metadata-hotspot
+environment: any
+cases:
+  - scale.metadata.hot_create_10k
+  - scale.metadata.hot_unlink_10k
+  - scale.metadata.hot_rename_10k
+  - scale.metadata.hot_mixed_10k
+  - scale.metadata.hot_create_100k
+  - scale.metadata.hot_unlink_100k
+  - scale.metadata.hot_rename_100k
+  - scale.metadata.hot_mixed_100k
+  - scale.metadata.hot_mixed_1m

@@ -1,0 +1,61 @@
+version: 2
+id: scale.metadata.large_directory_1m
+name: SCALE-META-001 单目录 100 万文件双挂载分页一致性
+description: 在同一专用卷上创建 100 万个空文件，两端分别逐名核对全部目录项，抽查文件身份，清理后复核目录消失。
+category: metadata-consistency
+features: [readdir]
+tags: [scale, metadata, dedicated, p0]
+run_level: nightly
+isolation: exclusive
+parameters:
+  clients: "2"
+  directory: wide
+  entry_count: "1000000"
+  page_size: "257"
+  sample_count: "33"
+  visibility_window: "10s"
+  settle: "10s"
+  rounds: "1"
+steps:
+  - id: prepare
+    operation: 核对双挂载和专用卷容量
+    description: 核实同一主机上的写端 A 和读端 B，记录挂载身份、可用容量、inode 额度及本轮唯一目录。
+    checks:
+      - id: mounts
+        expect: 两端均为 fuse.dingofs，来源和根路径相同，设备号不同。
+      - id: capacity
+        expect: 本轮隔离目录未被占用，专用卷有足够空间和 inode 容纳 100 万个文件及其父目录。
+  - id: create
+    after: prepare
+    operation: 创建单层大目录
+    description: A 在本轮目录下新建 wide，按 f000000 至 f999999 逐个排他创建空文件并关闭，记下最后一次关闭完成时刻和创建耗时。
+    checks:
+      - id: created
+        expect: 全部 1000000 次创建和关闭均成功，任一失败记录名称、序号和错误，不按较小规模验收。
+  - id: enumerate
+    after: create
+    operation: 两端分别分页遍历
+    description: 停止写入后 A 立即扫描，B 在最后一次关闭完成至少 10 秒后独立打开目录并扫描至 EOF。分别记录页数、条目数和耗时。
+    checks:
+      - id: pages
+        expect: 每个数据页有 1 至 257 项，扫描正常结束，无读目录错误或提前终止。
+      - id: writer-set
+        expect: A 的名称集合精确等于 f000000 至 f999999，每项恰好出现一次。
+      - id: reader-set
+        expect: B 独立按编号核对 1000000 个名称，无重复、缺失、非法或越界名称，不依赖 A 的枚举顺序。
+  - id: sample
+    after: enumerate
+    operation: 双端核对首尾和等距样本
+    description: 对 i 从 0 到 32，取 floor(i × 999999 / 32) 对应的六位补零文件名，分别在 A、B 执行 stat。
+    checks:
+      - id: identity
+        expect: 33 个样本在两端均为普通空文件，同一路径的 inode 相同，所有 stat 均成功。
+  - id: cleanup
+    after: sample
+    operation: 回收本轮目录并核对残留
+    description: 成功和异常退出均关闭已打开的句柄，核对挂载身份无变化后仅由 A 清理本轮独占目录。记录清理耗时、总耗时及首个错误，静置 10 秒后复核两端。
+    checks:
+      - id: released
+        expect: 清理成功，挂载身份不变，两端对本轮目录执行 lstat 均返回 ENOENT。其他错误或残留均判失败。
+limitations:
+  - 目录项逐名全检，文件属性只抽查 33 项。耗时作为观测数据，不设吞吐量门槛。

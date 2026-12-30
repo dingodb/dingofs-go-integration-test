@@ -1,0 +1,9 @@
+# 四条独立负载，每条至少 24 小时，按顺序独占环境。
+version: 1
+name: metadata-all
+environment: any
+cases:
+  - stability.metadata.recreate_24h
+  - stability.metadata.large_directory_24h
+  - stability.metadata.hotspot_24h
+  - stability.metadata.mixed_24h

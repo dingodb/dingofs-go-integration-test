@@ -1,0 +1,56 @@
+version: 2
+id: scale.metadata.move_tree_1m
+name: SCALE-META-008 整棵大目录跨父目录移动（1000000 文件）
+description: 整棵大目录跨父目录移动。两端依次查询旧目录、扫描新父目录及新 wide、再查旧路径。两次旧目录和旧样本均为 ENOENT，新目录只有原 N 项，样本 inode 和内容不变。
+category: metadata-consistency
+features: [rename, dentry-cache]
+tags: [scale, metadata, dedicated, p1]
+run_level: nightly
+isolation: exclusive
+parameters:
+  directory: "left/wide"
+  entry_count: "1000000"
+  page_size: "257"
+  visibility_window: "10s"
+  settle: "10s"
+  clients: "2"
+  sample_count: "33"
+steps:
+  - id: prepare
+    operation: 确认专用卷和隔离范围
+    description: 在同一主机核对 A、B 的独立挂载，记录设备号、缓存参数、容量及 inode 余量。为本次分配唯一空根目录，预留 1000002 个文件及辅助目录的空间。
+    checks:
+      - id: prepare-1
+        expect: 均为同源同根 fuse.dingofs，设备号互异。挂载稳定，配额足够，无外部写入。
+  - id: seed
+    after: prepare
+    operation: 构建独立期望清单
+    description: A 先建 left，再建立 left/wide 并在其中排他创建 N=1000000 个文件。编号从 0 起，f(i) 表示前缀 f 加六位补零编号，其他前缀同理。各文件写入本轮标识和编号后关闭，记录 inode。最后一次关闭满 10 秒后 B 分页核对初态。
+    checks:
+      - id: seed-1
+        expect: 全部创建及关闭成功，B 按生成规则核对 N 项，无重复、遗漏或额外项。
+  - id: exercise
+    after: seed
+    operation: 整棵大目录跨父目录移动
+    description: 另建空 right。等待 10 秒后 B 预热旧目录、含首尾的 33 个等距样本。A 将 left/wide 整体移动到 right/wide。
+    checks:
+      - id: exercise-1
+        expect: 改名成功，A 的旧路径消失，目标目录 inode 保持。
+  - id: verify
+    after: exercise
+    operation: 各端独立核对终态
+    description: 从最后一次变更完成起满 10 秒后，A、B 分别按计划和合法竞争结果推导清单，重新开目录，每页最多 257 项直到 EOF。扫描所有涉及且应保留的目录。
+    checks:
+      - id: verify-1
+        expect: 每个数据页非空，读目录无错误。逐名全检，无重复、遗漏和额外项，顺序不限。
+      - id: verify-2
+        expect: 两端依次查询旧目录、扫描新父目录及新 wide、再查旧路径。两次旧目录和旧样本均为 ENOENT，新目录只有原 N 项，样本 inode 和内容不变。
+  - id: cleanup
+    after: verify
+    operation: 保留证据并清理
+    description: 成功或失败均停止工作线程、关闭句柄，保存首个错误、路径、端名、时间、errno、清单差异和各阶段耗时。确认挂载身份后仅清理本次根目录，静置 10 秒复查。
+    checks:
+      - id: cleanup-1
+        expect: 所有参与端 lstat 本次根均返回 ENOENT。身份变化时停止删除并报告残留，清理结果不得覆盖业务错误。
+limitations:
+  - 全量校验名称，身份和内容按步骤指定范围核对。耗时仅用于观察。

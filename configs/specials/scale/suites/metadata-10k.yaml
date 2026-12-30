@@ -1,0 +1,18 @@
+# 同一初始文件规模，逐案独立建目录和回收。包含该档热点用例。
+version: 1
+name: metadata-10k
+environment: any
+cases:
+  - scale.metadata.large_directory_10k
+  - scale.metadata.random_lookup_10k
+  - scale.metadata.rename_10k
+  - scale.metadata.cross_parent_rename_10k
+  - scale.metadata.bulk_unlink_10k
+  - scale.metadata.recreate_10k
+  - scale.metadata.readdir_mutation_10k
+  - scale.metadata.move_tree_10k
+  - scale.metadata.recursive_delete_10k
+  - scale.metadata.hot_create_10k
+  - scale.metadata.hot_unlink_10k
+  - scale.metadata.hot_rename_10k
+  - scale.metadata.hot_mixed_10k

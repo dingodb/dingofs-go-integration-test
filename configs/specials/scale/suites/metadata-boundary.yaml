@@ -1,0 +1,7 @@
+# 每条用例按指定的文件数逐轮独立建目录并清理。
+version: 1
+name: metadata-boundary
+environment: any
+cases:
+  - scale.metadata.page_boundary
+  - scale.metadata.count_boundary
