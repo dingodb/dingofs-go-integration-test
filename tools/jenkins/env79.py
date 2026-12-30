@@ -147,13 +147,16 @@ def verified_read_recovery(j):
         return False
     key = j['Plan']['ID']
     if j.get('ReadRecoveryVerified') and j.get('WorkflowReleased'):
-        proofs = [r for r in j['Recovery'] if r['Operation']=='verify_recovered_read']
-        if [r['Role'] for r in proofs] != ['fs1','fs2'] or any(r.get('Error') for r in j['Recovery']):
+        recovery = j.get('Recovery') or []
+        proofs = [r for r in recovery if r.get('Operation') == 'verify_recovered_read']
+        if [r.get('Role') for r in proofs] != ['fs1', 'fs2'] or any(r.get('Error') for r in recovery):
             return False
-        a, b = [r['Evidence'] for r in proofs]
-        return (a == b and a.get('inode') and a['bytes'] > 0 and
-                a['sha256'] == a['expected'] and len(a['expected']) == 64 and
-                all(act['Status']=='recovered' for act in j['Actions']))
+        a, b = [r.get('Evidence') or {} for r in proofs]
+        return (isinstance(a, dict) and a == b and bool(a.get('inode'))
+                and type(a.get('bytes')) is int and a['bytes'] > 0
+                and isinstance(a.get('expected'), str) and len(a['expected']) == 64
+                and a.get('sha256') == a['expected'] and isinstance(j.get('Actions'), list)
+                and all(act.get('Status') == 'recovered' for act in j['Actions']))
     if key not in {'TC-FAULT-INTEGRITY-00'+str(i) for i in range(5,10)} or j.get('HoldReason'):
         return False
     reads = j.get('Reads') or []
@@ -201,9 +204,139 @@ def coordinator_create_replay(key, error, recovery):
     return False
 
 
+def verified_truncate_zero_tail(j, key, check, error):
+    sizes = {'EXTERNAL-CHAOS-002': ('s16', 1048576, 262144),
+             'EXTERNAL-CHAOS-005': ('s14', 524288, 131072),
+             'EXTERNAL-CHAOS-036': ('s13', 1048576, 262144)}
+    run = j.get('OwnerRunID')
+    if (key not in sizes or not run or not j['Plan'].get('Workflow')
+            or not j.get('ReadRecoveryVerified')):
+        return False
+    step, original, length = sizes[key]
+    match = re.fullmatch(
+        r'(s\d+) dfs_cross_client_cache_invalidation: fs2 dfs_cross_client_cache_invalidation: '
+        r'RuntimeError: truncate: truncate mismatch: got (\d{1,7}), expected '
+        rf'{length} bytes, version=unknown, elapsed_ms=\d+', error)
+    if not match or match[1] != step or check != step + '-dfs-cross-client-cache-invalidation':
+        return False
+    size = int(match[2])
+    failure = workload_failure(j, step, check)
+    if (not length < size <= original or not failure or not j.get('Actions')
+            or not verified_read_recovery(j)):
+        return False
+    fs2 = (failure.get('Observations') or {}).get('fs2') or {}
+    sample = (fs2.get('truncate') or {}).get('unexpected') or {}
+    # Mirror workflow_io.payload("changed", n). Length alone cannot distinguish
+    # a zero tail from stale bytes or unrelated corruption.
+    prefix = hashlib.shake_256((run + 'changed').encode()).digest(length)
+    if ((fs2.get('rewrite') or {}).get('last_version') != 'expected'
+            or sample.get('version') != 'unknown' or sample.get('size') != size
+            or sample.get('sha256') != hashlib.sha256(prefix + bytes(size - length)).hexdigest()):
+        return False
+    digest = hashlib.sha256(prefix).hexdigest()
+    # verified_read_recovery already required two identical, recovered reads.
+    ev = next(r['Evidence'] for r in j['Recovery'] if r.get('Operation') == 'verify_recovered_read')
+    return ev.get('ok') is True and ev['bytes'] == length and ev['sha256'] == digest
+
+
+def workload_failure(j, step, check):
+    errors = [e for e in j.get('Events') or [] if e.get('Error')]
+    if len(errors) != 1:
+        return None
+    e = errors[0]
+    if (e.get('Phase') == 'workload' and e.get('Action') == 'result'
+            and e.get('StepID') == step and e.get('Check') == check
+            and e['Error'] == j['Error'].partition(': ')[2]):
+        return e
+    return None
+
+
+def stopped_lookup(j, key, check, error):
+    # Bind the errno to the failing actor and operation. A second client's
+    # Lookup failures during the same restart are not evidence for this EIO.
+    signatures = {
+        'CONSISTENCY-012': ('s03', 'fault_mds_restart_during_unlink_response_idempotency', 'fs1',
+                            r'RuntimeError: iteration \d+ during unlink: errno=5'),
+        'CONSISTENCY-013': ('s03', 'fault_mds_restart_during_create_rename_response_idempotency', 'fs1',
+                            r'RuntimeError: iteration \d+ during verify create: errno=5'),
+        'EXTERNAL-CHAOS-010': ('s03', 'chaos_run_during_dfs', 'fs1',
+                               r'RuntimeError: publish iteration=\d+, errno=5, path=current\.bin\.pending'),
+        'MDS-003': ('s04', 'fault_mds_restart_during_rename_overwrite_atomicity', 'fs2', None),
+        'MDS-004': ('s03', 'fault_mds_restart_during_large_dir_readdir_stat', 'fs2',
+                    r'RuntimeError: large directory stat entry=\d+ errno=5'),
+    }
+    if key not in signatures:
+        return False
+    step, operation, role, signature = signatures[key]
+    if check != step + '-' + operation.replace('_', '-') or not workload_failure(j, step, check):
+        return False
+    worker = 'dfs_rename_atomicity' if key == 'EXTERNAL-CHAOS-010' else operation
+    prefix = f'{step} {operation}: {role} {worker}: '
+    if key == 'MDS-003':
+        run = j.get('OwnerRunID')
+        if not run:
+            return False
+        # workflow_host limits str(exc) to 200 characters for ordinary OSErrors.
+        path = f'/tmp/dingofs-{run}/mount/go-auto-fault-{run}/dfs_scenarios/{operation}/rename/target.bin'
+        message = f"[Errno 5] Input/output error: '{path}'"
+        if error not in (prefix + 'OSError: ' + message, prefix + 'OSError: ' + message[:200]):
+            return False
+    elif not re.fullmatch(re.escape(prefix) + signature, error):
+        return False
+    for record in j.get('Recovery') or []:
+        if record.get('Role') != role or record.get('Operation') != 'freeze':
+            continue
+        logs = (record.get('Evidence') or {}).get('diagnostics') or {}
+        for name, entries in logs.items():
+            if (name.startswith('access_') and entries and entries[-1] == 'lookup Internal (errno:10029)'
+                    and all('Internal' not in s or s == 'lookup Internal (errno:10029)' for s in entries)):
+                return True
+    return False
+
+
+def stopped_writeslice(j, check, directory):
+    # A successful write followed by close EIO is ambiguous without the
+    # managed writer's run-scoped, inode-correlated RPC and FUSE evidence.
+    if (directory is None or check != 'cross-client' or j['Plan'].get('Workflow')
+            or j['Plan'].get('Scene') != 'metadata_rolling_mds_restart'
+            or not re.fullmatch(r'fault workload: race \d+: input/output error', j['Error'])
+            or not workload_failure(j, 'workload-fault', check)
+            or j['Group'].get('Errors') or not j.get('OwnerRunID')
+            or directory.name != j['OwnerRunID']):
+        return False
+    results = [(e.get('Phase'), e.get('Error')) for e in j['Events'] if e.get('Action') == 'result']
+    if results[-2:] != [('recover', ''), ('cleanup', '')]:
+        return False
+    writer = j.get('Writer') or []
+    if len(writer) < 2 or writer[-1].get('Op') != 'close':
+        return False
+    w = writer[-2]
+    if (w.get('Op') != 'write' or w.get('final') is not True or w.get('Unknown') is not False
+            or w.get('Error') or w.get('Result') != {'Bytes': 4096, 'Errno': 5}
+            or w.get('path') not in ('x', 'y', 't') or (writer[-1].get('Result') or {}).get('Errno') != 0
+            or writer[-1].get('Error') or writer[-1].get('Unknown')):
+        return False
+    file = directory/'sample-client1.json'
+    try:
+        if file.is_symlink() or not file.is_file() or file.stat().st_size > 65536:
+            return False
+        sample = json.loads(file.read_bytes())
+        proof = sample['stopped_writeslice']
+        clock = w['timing']['helper']
+        times = [proof[k] for k in ('write_ms', 'rpc_ms', 'flush_ms')]
+        return (sample['state'] == 'OK' and proof['run'] == j['OwnerRunID']
+                and type(proof['slot']) is int and proof['slot'] == 'xyt'.index(w['path'])
+                and clock['operation_executed'] is True
+                and all(type(t) is int for t in times)
+                and clock['operation_started_unix_nano'] // 1000000 <= times[0] <= times[1] <= times[2]
+                <= clock['operation_completed_unix_nano'] // 1000000)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 # A known failure still fails the gate. Match the observation, not just the
 # legacy expected_failure step (e.g. a read EIO is not a replayed rename).
-def known_issue(j):
+def known_issue(j, directory=None):
     plan = j['Plan']
     if (plan.get('Environment') != 'env_79_dingofs' or j.get('Status') != 'failed'
             or not plan['ID'].startswith('TC-FAULT-')
@@ -213,6 +346,7 @@ def known_issue(j):
     failed = [c['Key'] for c in j.get('Checks') or [] if c.get('Passed') is False]
     lines = j['Error'].splitlines()
     if (len(failed) != 1 or any(r.get('Error') for r in j.get('Recovery') or [])
+            or sum(bool(e.get('Error')) for e in j.get('Events') or []) > 1
             or any(not re.fullmatch(r'fs[12] \w+ remote execution: context canceled \((?:signal: killed|context canceled)\)', line)
                    for line in lines[1:])):
         return None
@@ -226,7 +360,8 @@ def known_issue(j):
 
     def completed(scene):
         actions = j.get('Actions') or []
-        return len(actions) == 1 and actions[0]['Scene'] == scene and actions[0]['Status'] == 'completed'
+        return (len(actions) == 1 and actions[0].get('Scene') == scene
+                and actions[0].get('Status') == 'completed')
 
     def diagnostics():
         for record in j.get('Recovery') or []:
@@ -234,6 +369,20 @@ def known_issue(j):
                 for entries in record.get('Evidence', {}).get('diagnostics', {}).values():
                     yield from entries
 
+    if verified_truncate_zero_tail(j, key, check, error):
+        return 'YFXM31-45443', 'MDS · 跨客户端截断后读取到超出新文件长度的零字节，恢复后两端复读正确'
+    if (key == 'MDS-002' and plan.get('Workflow') and completed('targeted_mds_restart')
+            and check == 's08-dfs-rename-unlink-race-consistency'
+            and not j.get('HoldReason') and workload_failure(j, 's08', check)
+            and any(c['Key'] == 's05-wait-mds-available' and c['Passed'] for c in j['Checks'])
+            and re.fullmatch(r's08 dfs_rename_unlink_race_consistency: fs[12] dfs_rename_unlink_race_consistency: '
+                             r"RuntimeError: rename-unlink round=\d+ winners=\['fs1', 'fs2'\] src=False dest=True", error)):
+        return 'YFXM31-45444', 'MDS · 同一源文件并发 rename 和 unlink 均成功，源消失且目标存在'
+    if key == 'INTEGRITY-013' and not j.get('HoldReason') and stopped_writeslice(j, check, directory):
+        return 'YFXM31-45445', 'MDS · 关联写路径，WriteSlice 停服拒绝后 Flush 返回 10029，关闭文件收到 EIO'
+    scene = 'metadata_rolling_mds_restart' if key == 'EXTERNAL-CHAOS-010' else 'targeted_mds_restart'
+    if plan.get('Workflow') and not j.get('HoldReason') and completed(scene) and stopped_lookup(j, key, check, error):
+        return 'YFXM31-45445', 'MDS · 重启期间失败客户端 Lookup 返回 ESERVICE_STOPPED（10029），应用收到 EIO'
     if key == 'BACKEND-FAULT-01' or key in {f'INTEGRITY-{i:03}' for i in range(5, 10)}:
         if key == 'BACKEND-FAULT-01':
             if (check != 's07-s3-io-verify-error-or-valid-data' or
@@ -383,7 +532,7 @@ def execute_case(key,progress):
         save()
         require(verified,'Recovery baseline failed: '+key)
         clean(row)
-        match = known_issue(j)
+        match = known_issue(j, file.parent)
         if match:
             issue, detail = match
             row.update(result='KNOWN_BUG', known_issue=issue, note=issue+' · '+detail)

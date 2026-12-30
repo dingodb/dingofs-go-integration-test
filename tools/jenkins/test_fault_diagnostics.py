@@ -56,6 +56,40 @@ class DiagnosticTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             probe(dict(directory=str(logs), owner='other'))
 
+    def test_stopped_writeslice_matches_one_process_inode_handle_and_flush(self):
+        access = self.root/'access_111_2026-12-29.log'
+        error = self.root/'dingo-client.error.log.20261229-182405.111'
+        lines = ('[2026-12-29 18:24:05.496] [fuse_access] [info] [31:1:1] create (17,y): OK  (901,[]) [fh:6]\n'
+                 '[2026-12-29 18:24:05.507] [fuse_access] [info] [31:1:1] write (901,4096,0): OK (4096) [fh:6]\n'
+                 '[2026-12-29 18:24:05.516] [fuse_access] [info] [31:1:1] flush (901): Internal (errno:10029)  [fh:6]\n')
+        rpc = ('E20261229 18:24:05.513947 123 rpc.h:402] [meta.rpc.mds][host:6900][WriteSlice][564us] '
+               'fail, retry(0) request(info { request_id: "PRIVATE" retry_times: 1 } context { epoch: 90 } '
+               'fs_id: 10056 ino: 901 delta_slices { slices { id: 222 size: 4096 len: 4096 } }) '
+               'response(info {} error { errcode: ESERVICE_STOPPED errmsg: "service is stopped" })\n')
+        access.write_text(lines)
+        error.write_text(rpc)
+        req = dict(directory=str(self.root), writeslice_run=RUN)
+        key = 'stopped_writeslice'
+        result = probe(req)
+        evidence = result[key]
+        self.assertEqual((evidence['run'], evidence['slot']), (RUN, 1))
+        self.assertEqual(evidence['flush_ms'] - evidence['write_ms'], 9)
+        self.assertNotIn('PRIVATE', json.dumps(result))
+        self.assertNotIn(key, diag.validate_sample(result))
+        self.assertNotIn(key, probe(dict(directory=str(self.root))))
+        for old, new in [('901', '902'), ('retry(0)', 'retry(1)'), ('[WriteSlice]', '[Lookup]'),
+                         ('ESERVICE_STOPPED', 'ETIMEOUT'), ('.513947', '.517000')]:
+            error.write_text(rpc.replace(old, new))
+            self.assertNotIn(key, probe(req), old)
+        error.write_text(rpc)
+        for invalid in (lines.replace('flush (901)', 'flush (920)'), lines.replace('4096) [fh:6]', '4096) [fh:9]'),
+                        lines.replace('10029', '10016'), lines + lines):
+            access.write_text(invalid)
+            self.assertNotIn(key, probe(req))
+        access.write_text(lines)
+        error.rename(error.with_suffix('.222'))
+        self.assertNotIn(key, probe(req))
+
     def test_server_window_formats(self):
         stamp = dt.datetime(2026, 1, 2, 3, 4, 5)
         (self.root/'store.error.log.20260102-030405.1').write_text(

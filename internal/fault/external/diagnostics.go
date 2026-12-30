@@ -69,7 +69,12 @@ func (j *journal) sample(ctx context.Context, loc logLocation, owner string) {
 	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < 10*time.Second {
 		return
 	}
-	req, err := json.Marshal([]attributes{{"directory": loc.Directory, "owner": owner}})
+	request := attributes{"directory": loc.Directory, "owner": owner}
+	if j.Plan.ID == "TC-FAULT-INTEGRITY-013" && loc.Kind == "managed" &&
+		loc.Role == "client1" && loc.Host == j.Plan.Writer && loc.Run == j.OwnerRunID {
+		request["writeslice_run"] = loc.Run
+	}
+	req, err := json.Marshal([]attributes{request})
 	if err != nil {
 		return
 	}

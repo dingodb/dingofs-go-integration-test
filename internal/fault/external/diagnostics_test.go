@@ -61,6 +61,29 @@ exec /usr/bin/python3 -
 	if err != nil || !strings.Contains(string(data), "EIO") || strings.Contains(string(data), "SECRET") {
 		t.Fatalf("%s: %v", data, err)
 	}
+	// Only the managed writer of INTEGRITY-013 may request the private proof.
+	j.Plan.ID = "TC-FAULT-INTEGRITY-013"
+	j.OwnerRunID = strings.Repeat("B", 26)
+	loc.Run, loc.Kind, j.Plan.Writer = j.OwnerRunID, "managed", loc.Host
+	access := `[2026-12-29 18:24:05.496] [fuse_access] [info] [31:1:1] create (17,y): OK  (901,[]) [fh:6]
+[2026-12-29 18:24:05.507] [fuse_access] [info] [31:1:1] write (901,4096,0): OK (4096) [fh:6]
+[2026-12-29 18:24:05.516] [fuse_access] [info] [31:1:1] flush (901): Internal (errno:10029)  [fh:6]
+`
+	rpc := `E20261229 18:24:05.513947 123 rpc.h:402] [meta.rpc.mds][host:6900][WriteSlice][564us] fail, retry(0) request(info { request_id: "SECRET" retry_times: 1 } fs_id: 123 ino: 901 delta_slices { slices { id: 222 size: 4096 len: 4096 } }) response(info {} error { errcode: ESERVICE_STOPPED })`
+	for name, text := range map[string]string{"access_111_2026-12-29.log": access, "dingo-client.error.log.20261229-182405.111": rpc} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, writer := range []string{loc.Host, "other"} {
+		j.Plan.Writer = writer
+		j.sample(context.Background(), loc, "")
+		data, err = os.ReadFile(filepath.Join(dir, "sample-client1.json"))
+		if err != nil || strings.Contains(string(data), "SECRET") ||
+			strings.Contains(string(data), "stopped_writeslice") != (writer == loc.Host) {
+			t.Fatalf("writer %s: %s: %v", writer, data, err)
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	loc.Role = "client2"

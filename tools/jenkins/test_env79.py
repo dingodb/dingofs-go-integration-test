@@ -385,6 +385,44 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(self.saved()["result"], "FAIL")
         self.assertFalse(self.saved()["known_issue"])
 
+    def test_truncate_zero_tail_requires_exact_payload_and_recovery(self):
+        for case, step, length, size in [('002', 's16', 262144, 393216),
+                                         ('005', 's14', 131072, 393216),
+                                         ('036', 's13', 262144, 1048576)]:
+            with self.subTest(case=case):
+                check = step + '-dfs-cross-client-cache-invalidation'
+                plan = dict(ID='TC-FAULT-EXTERNAL-CHAOS-' + case,
+                            Environment='env_79_dingofs', Workflow=True)
+                prefix = hashlib.shake_256(b'ownerchanged').digest(length)
+                sample = dict(version='unknown', size=size,
+                              sha256=hashlib.sha256(prefix.ljust(size, b'\0')).hexdigest())
+                obs = dict(rewrite=dict(last_version='expected'), truncate=dict(unexpected=sample))
+                event = dict(Check=check, Phase='workload', Action='result', StepID=step, Observations=dict(fs2=obs))
+                digest = hashlib.sha256(prefix).hexdigest()
+                recovery = [dict(Operation='verify_recovered_read', Role=role,
+                                 Evidence=dict(ok=True, bytes=length, sha256=digest, expected=digest, inode=17))
+                            for role in ('fs1', 'fs2')]
+                error = (f'{step} dfs_cross_client_cache_invalidation: fs2 dfs_cross_client_cache_invalidation: '
+                         f'RuntimeError: truncate: truncate mismatch: got {size}, expected {length} bytes, '
+                         'version=unknown, elapsed_ms=9')
+                event['Error'] = error.partition(': ')[2]
+                j = dict(Plan=plan, OwnerRunID='owner', Status='failed', FinishedAt='now',
+                         WorkflowReleased=True, ReadRecoveryVerified=True, Error=error, Events=[event],
+                         Checks=[dict(Key=check, Passed=False)], Recovery=recovery,
+                         Actions=[dict(Status='recovered')])
+                self.assertEqual(job.known_issue(j)[0], 'YFXM31-45443')
+                for change in [dict(OwnerRunID='other'), dict(Events=[]), dict(Recovery=recovery[:1]),
+                               dict(Recovery=None), dict(Recovery=[dict(r, Evidence={'inode': '1'}) for r in recovery]),
+                               dict(ReadRecoveryVerified=False), dict(WorkflowReleased=False),
+                               dict(Error=error.replace('fs2', 'fs1')), dict(Events=[event, event]),
+                               dict(Actions=[dict(Status='active')]), dict(Actions=[{}]),
+                               dict(Plan=dict(plan, ID='TC-FAULT-EXTERNAL-CHAOS-010'))]:
+                    self.assertIsNone(job.known_issue(dict(j, **change)))
+                with patch.dict(recovery[1]['Evidence'], sha256=sample['sha256']):
+                    self.assertIsNone(job.known_issue(j))
+                sample['sha256'] = hashlib.sha256(prefix.ljust(size, b'x')).hexdigest()
+                self.assertIsNone(job.known_issue(j))
+
     def test_known_issue_requires_matching_observation(self):
         self.rolling_failure()
         j = self.journal
@@ -445,7 +483,7 @@ class CampaignTest(unittest.TestCase):
             self.assertIsNone(job.known_issue(dict(j, Actions=[dict(Scene="metadata_rolling_store_restart",
                                                                    Status="completed")])))
 
-    def test_repeated_failures_without_ticket_stay_failed(self):
+    def test_unverified_race_without_workload_evidence_stays_failed(self):
         key = "TC-FAULT-MDS-002"
         job.catalog[key] = job.catalog.pop("case")
         job.results[key] = dict(job.results.pop("case"), case=key, known_issue="")
@@ -457,6 +495,109 @@ class CampaignTest(unittest.TestCase):
         self.assertFalse(job.execute(key))
         row = self.saved()
         self.assertEqual((row["result"], row["known_issue"], row["health"]), ("FAIL", "", "HEALTHY"))
+
+    def test_mds_race_needs_both_winners_and_matching_namespace(self):
+        key = 'TC-FAULT-MDS-002'
+        op = 'dfs_rename_unlink_race_consistency'
+        check = 's08-' + op.replace('_', '-')
+        job.catalog[key] = job.catalog.pop('case')
+        job.results[key] = dict(job.results.pop('case'), case=key, known_issue='')
+        j = self.journal
+        j['Plan'].update(ID=key, Steps=[dict(checks=[check])])
+        event = dict(Phase='workload', Action='result', StepID='s08', Check=check)
+        j.update(FinishedAt='now', Events=[event], Actions=[dict(Scene='targeted_mds_restart', Status='completed')],
+                 Checks=[dict(Key='s05-wait-mds-available', Passed=True), dict(Key=check, Passed=False)])
+        def race(outcome, role='fs2'):
+            event['Error'] = f'{role} {op}: RuntimeError: rename-unlink round=12 {outcome}'
+            j['Error'] = f's08 {op}: ' + event['Error']
+        for outcome in ("winners=['fs1'] src=False dest=True", "winners=['fs1', 'fs2'] src=True dest=True",
+                        "winners=['fs1', 'fs2'] src=False dest=False"):
+            race(outcome)
+            self.assertIsNone(job.known_issue(j))
+        for role in ('fs1', 'fs2'):
+            race("winners=['fs1', 'fs2'] src=False dest=True", role)
+            self.assertEqual(job.known_issue(j)[0], 'YFXM31-45444')
+        self.assertFalse(job.execute(key))
+        self.assertEqual(self.saved()['known_issue'], 'YFXM31-45444')
+
+    def test_mds_lookup_requires_correct_step_actor_and_terminal_access_error(self):
+        run = 'B' * 26
+        rename = 'fault_mds_restart_during_rename_overwrite_atomicity'
+        target = f'/tmp/dingofs-{run}/mount/go-auto-fault-{run}/dfs_scenarios/{rename}/rename/target.bin'
+        cases = [
+            ('CONSISTENCY-012', 's03', 'fault_mds_restart_during_unlink_response_idempotency',
+             'fs1', 'RuntimeError: iteration 118 during unlink: errno=5'),
+            ('CONSISTENCY-013', 's03', 'fault_mds_restart_during_create_rename_response_idempotency',
+             'fs1', 'RuntimeError: iteration 23 during verify create: errno=5'),
+            ('EXTERNAL-CHAOS-010', 's03', 'chaos_run_during_dfs',
+             'fs1', 'RuntimeError: publish iteration=1613, errno=5, path=current.bin.pending'),
+            ('MDS-003', 's04', rename, 'fs2', f"OSError: [Errno 5] Input/output error: '{target}'"),
+            ('MDS-004', 's03', 'fault_mds_restart_during_large_dir_readdir_stat',
+             'fs2', 'RuntimeError: large directory stat entry=360 errno=5'),
+        ]
+        for key, step, op, role, detail in cases:
+            with self.subTest(key=key):
+                scene = 'metadata_rolling_mds_restart' if key.endswith('010') else 'targeted_mds_restart'
+                worker = 'dfs_rename_atomicity' if key.endswith('010') else op
+                check = step + '-' + op.replace('_', '-')
+                terminal = 'lookup Internal (errno:10029)'
+                logs = {'access_1.log': ['lookup NotExist', terminal]}
+                freeze = dict(Role=role, Operation='freeze', Evidence=dict(diagnostics=logs))
+                event = dict(Phase='workload', Action='result', StepID=step, Check=check)
+                j = dict(self.journal, OwnerRunID=run, FinishedAt='now', Events=[event],
+                         Plan=dict(self.journal['Plan'], ID='TC-FAULT-' + key), Recovery=[freeze],
+                         Checks=[dict(Key=check, Passed=False)], Actions=[dict(Scene=scene, Status='completed')])
+                def classify(message):
+                    event['Error'] = f'{role} {worker}: {message}'
+                    j['Error'] = f'{step} {op}: ' + event['Error']
+                    return job.known_issue(j)
+                self.assertIsNone(classify(detail.replace('5', '6')))
+                if key == 'MDS-003':
+                    self.assertEqual(classify(detail[:-2])[0], 'YFXM31-45445')
+                    self.assertIsNone(classify(detail.replace(run, 'C' * 26)))
+                self.assertEqual(classify(detail)[0], 'YFXM31-45445')
+                other = 'fs1' if role == 'fs2' else 'fs2'
+                for bad in (dict(Recovery=[dict(freeze, Role=other)]), dict(Actions=[]),
+                            dict(Events=[event, event]), dict(Checks=[dict(Key='other', Passed=False)]),
+                            dict(WorkflowReleased=False), dict(HoldReason='unresolved'),
+                            dict(Recovery=[dict(freeze, Error='cleanup failed')])):
+                    self.assertIsNone(job.known_issue(dict(j, **bad)))
+                for entries in ([], ['flush Internal (errno:10029)'], [terminal, 'lookup NotExist'],
+                                ['write Internal (errno:10029)', terminal]):
+                    logs['access_1.log'] = entries
+                    self.assertIsNone(job.known_issue(j))
+
+    def test_writeslice_needs_matched_writer_sample_and_recovery(self):
+        run = 'A' * 26
+        directory = job.E/run
+        directory.mkdir()
+        sample = directory/'sample-client1.json'
+        message = 'race 12: input/output error'
+        helper = dict(operation_executed=True, operation_started_unix_nano=10000000,
+                      operation_completed_unix_nano=20000000)
+        failed = dict(Op='write', path='y', final=True, Result=dict(Bytes=4096, Errno=5),
+                      Unknown=False, timing=dict(helper=helper))
+        event = dict(Phase='workload', Action='result', Check='cross-client', StepID='workload-fault', Error=message)
+        j = dict(Plan=dict(ID='TC-FAULT-INTEGRITY-013', Scene='metadata_rolling_mds_restart',
+                           Environment=job.ENV_ID), OwnerRunID=run, Status='failed', FinishedAt='now',
+                 Group=dict(State='Closed'), Error='fault workload: ' + message,
+                 Checks=[dict(Key='cross-client', Passed=False)],
+                 Events=[event] + [dict(Phase=p, Action='result', Error='') for p in ('recover', 'cleanup')],
+                 Writer=[failed, dict(Op='close', Result=dict(Errno=0))])
+        self.assertIsNone(job.known_issue(j, directory))
+        proof = dict(run=run, slot=1, write_ms=12, rpc_ms=16, flush_ms=18)
+        for bad in (dict(run='other'), dict(slot=0), dict(rpc_ms=19), dict(flush_ms=21)):
+            sample.write_text(json.dumps(dict(state='OK', stopped_writeslice=dict(proof, **bad))))
+            self.assertIsNone(job.known_issue(j, directory))
+        sample.write_text(json.dumps(dict(state='OK', stopped_writeslice=proof)))
+        self.assertEqual(job.known_issue(j, directory)[0], 'YFXM31-45445')
+        for change in (dict(Unknown=True), dict(path='t'), dict(final=False), dict(Result=dict(Bytes=0, Errno=5))):
+            with patch.dict(failed, change):
+                self.assertIsNone(job.known_issue(j, directory))
+        self.assertIsNone(job.known_issue(dict(j, Events=j['Events'][:-1]), directory))
+        self.assertIsNone(job.known_issue(dict(j, Group=dict(State='Dirty')), directory))
+        sample.write_text('{broken')
+        self.assertIsNone(job.known_issue(j, directory))
 
     def test_dirty_stop_preserves_failure(self):
         self.dirty = True
