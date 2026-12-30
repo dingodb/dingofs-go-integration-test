@@ -348,7 +348,9 @@ func (s Selection) Preview(ctx context.Context, path, root string) ([]Plan, erro
 			if err := p.prepareCrashManifest(); err != nil {
 				return nil, err
 			}
-			continue
+			if !p.mdsCrash() {
+				continue
+			}
 		}
 		if p.s3Integrity() {
 			profile, ok := p.storage()

@@ -252,7 +252,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 	go func() {
 		defer close(exited)
 		var err error
-		if op == "kill_client_during_write" || op == "kill_isolated_cache_during_eviction_write" || op == "fault_path_loss_during_write" {
+		if op == "kill_mds_during_metadata" || op == "kill_client_during_write" || op == "kill_isolated_cache_during_eviction_write" || op == "fault_path_loss_during_write" {
 			reply, err = f.concurrentWorker(child, role, op, args, nil)
 		} else {
 			err = f.multi(child, workload, args, nil)
@@ -288,6 +288,14 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 		err = f.inject(ctx, nested.str("alias"), links[0], "", "", nil)
 		if err == nil {
 			err = f.process(ctx, role, links[1])
+		}
+	case "kill_mds_during_metadata":
+		if !f.j.Plan.mdsCrash() || role != "fs2" || len(links) != 1 || links[0] != f.j.Plan.Plan+"#"+f.j.Plan.Scene {
+			return fmt.Errorf("invalid MDS stream target")
+		}
+		err = f.inject(ctx, "stream-mds", links[0], "", "", nil)
+		if err == nil {
+			err = f.status(ctx, "stream-mds", 0)
 		}
 	case "kill_client_during_write":
 		err = f.process(ctx, role, links[0])
@@ -333,7 +341,7 @@ func (f *flow) concurrent(ctx context.Context, s instruction) error {
 			if time.Since(start) < time.Duration(a.number("min_fault_seconds", 0))*time.Second {
 				return fmt.Errorf("insufficient fault overlap")
 			}
-			if op == "kill_client_during_write" && f.j.Plan.crashManifest() {
+			if (op == "kill_client_during_write" || op == "kill_mds_during_metadata") && f.j.Plan.crashManifest() {
 				return f.saveCrashManifest(reply)
 			}
 			if sha := reply.str("sha256"); sha != "" {

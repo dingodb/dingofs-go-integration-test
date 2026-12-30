@@ -30,3 +30,5 @@ cases:
   - TC-FAULT-MDS-003
   - TC-FAULT-MDS-004
   - TC-FAULT-INTEGRITY-013
+  # 单个 MDS 强杀期间持续同步元数据变更。
+  - TC-FAULT-DUR-META-02

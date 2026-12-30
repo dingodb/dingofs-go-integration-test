@@ -56,10 +56,60 @@ def wb_uploaded(pid):
     return uploaded
 
 
+def wb_progress(manifest, client, timeout):
+    require(client["pid"] != manifest["writer_pid"] and client["start_ticks"] > manifest["writer_start"],
+            "first replay writer was not replaced")
+    keys = set(manifest["retained"])
+    require(len(keys) >= 2, "need at least two retained blocks for interrupted replay")
+    deadline = time.monotonic() + timeout
+    while True:
+        check_mount()
+        directory, identity = wb_stage()
+        require(identity == manifest["stage"], "stage directory changed")
+        uploaded = wb_uploaded(client["pid"]) & keys
+        pending = set(wb_blocks(directory))
+        require(pending and pending <= keys, "replay drained or changed before second SIGKILL")
+        # A successful PUT can briefly precede removal of its stage file.
+        if uploaded and pending - uploaded and keys - pending <= uploaded:
+            return dict(manifest, replay_pid=client["pid"], replay_start=client["start_ticks"],
+                        progress_uploaded=sorted(uploaded), progress_pending=sorted(pending))
+        require(time.monotonic() < deadline, "no verified partial writeback replay")
+        time.sleep(.2)
+
+
+def wb_remainder(m, client):
+    require(client["pid"] == m["replay_pid"] and client["start_ticks"] == m["replay_start"]
+            and not running(client), "first replay writer exit unverified")
+    directory, identity = wb_stage()
+    require(identity == m["stage"], "stage directory changed")
+    blocks = wb_blocks(directory)
+    keys = set(m["retained"])
+    uploaded = wb_uploaded(client["pid"]) & keys
+    require(blocks and set(blocks) <= set(m["progress_pending"]) <= keys,
+            "no matching second handoff")
+    require(set(m["progress_uploaded"]) <= uploaded and set(blocks) - uploaded,
+            "no unfinished PUT at second SIGKILL")
+    completed = keys - set(blocks)
+    require(completed and completed <= uploaded, "missing first replay PUT")
+    remaining = {}
+    for key, path in blocks.items():
+        sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        require(sha == m["retained"][key], "changed second handoff block " + key)
+        remaining[key] = sha
+    return dict(m, first_completed=sorted(completed), second_retained=remaining)
+
+
 def wb_replayed(manifest, client, timeout):
     require(client["pid"] != manifest["writer_pid"] and client["start_ticks"] > manifest["writer_start"],
             "writer was not replaced")
     keys = set(manifest["retained"])
+    if req["id"] == "TC-FAULT-CONSISTENCY-017":
+        require(client["pid"] != manifest["replay_pid"] and client["start_ticks"] > manifest["replay_start"],
+                "second replay writer was not replaced")
+        keys = set(manifest["second_retained"])
+        require(keys < set(manifest["retained"]) and
+                set(manifest["first_completed"]) == set(manifest["retained"]) - keys,
+                "invalid second handoff")
     require(keys and keys <= set(manifest["before"]), "missing writeback handoff")
     deadline = time.monotonic() + timeout
     while True:
@@ -79,7 +129,7 @@ def wb_replayed(manifest, client, timeout):
 def writeback_probe(op, args):
     # The handoff is observed while the old FUSE connection is dead. Never
     # access the test mount in this phase.
-    if op != "capture_writeback":
+    if op not in ("capture_writeback", "capture_replay_remainder"):
         check_mount()
     client = load("client")
     path = base / "writeback"
@@ -118,11 +168,17 @@ def writeback_probe(op, args):
             chunks.remove(sha)
             retained[key] = sha
         return dict(manifest=dict(m, retained=retained))
+    if op in ("wait_writeback_progress", "capture_replay_remainder"):
+        require(req["id"] == "TC-FAULT-CONSISTENCY-017" and role == "fs1", "unexpected second crash")
+        if op == "wait_writeback_progress":
+            return dict(manifest=wb_progress(m, client, args["timeout"]))
+        return dict(manifest=wb_remainder(m, client))
     if op == "verify_writeback_replay":
         require(role == "fs1", "unexpected replay client")
         return dict(manifest=wb_replayed(m, client, args["timeout"]))
-    require(op == "verify_writeback_file" and m["retained"] and m["pending"] == 0
-            and sorted(m["retained"]) == m["uploaded"], "replay not confirmed")
+    remaining = m["second_retained"] if req["id"] == "TC-FAULT-CONSISTENCY-017" else m["retained"]
+    require(op == "verify_writeback_file" and remaining and m["pending"] == 0
+            and sorted(remaining) == m["uploaded"], "replay not confirmed")
     if role == "fs2":
         flags = set((root / "client.conf").read_text().splitlines())
         require({"--enable_cache=false", "--enable_stage=false", "--cache_store=none",

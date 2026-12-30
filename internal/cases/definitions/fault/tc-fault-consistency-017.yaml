@@ -1,0 +1,97 @@
+version: 2
+id: TC-FAULT-CONSISTENCY-017
+name: 写回重放中再次强杀客户端，验证二次恢复
+description: 强杀写端后复用原暂存盘，确认已有成功上传且仍有积压后再次强杀。逐块核对两次重放的上传证据、排空状态和双端完整内容。
+category: fault
+run_level: nightly
+tags: [external-chaos, integration, data-integrity, durability, writeback]
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/dingofs/managed_client.yaml
+  scene_name: managed_client_sigkill
+  risk_level: high
+steps:
+- id: mount
+  operation: mount_client
+  description: 启动独占暂存目录的限速写回客户端
+  checks: [writer-mounted]
+- id: write
+  after: mount
+  operation: prepare_writeback
+  description: 同步写入 16 MiB，记录文件摘要和暂存块，未形成积压时停止
+  checks: [backlog-confirmed]
+- id: interrupt
+  after: write
+  operation: kill_client
+  description: 仅强杀本次受管写端
+  checks: [writer-killed]
+- id: exited
+  after: interrupt
+  operation: verify_client_exited
+  description: 确认原写端进程退出
+  checks: [writer-exited]
+- id: handoff
+  after: exited
+  operation: capture_writeback
+  description: 核验旧写端退出后仍留在原暂存目录的块
+  checks: [stage-retained]
+- id: detach
+  after: handoff
+  operation: stop_and_umount
+  description: 卸载失效挂载，保留缓存和暂存目录
+  checks: [writer-detached]
+- id: restart
+  after: detach
+  operation: mount_client
+  description: 复用原暂存目录启动第一轮重放
+  checks: [replay-writer-mounted]
+- id: progress
+  after: restart
+  operation: wait_writeback_progress
+  description: 确认新进程已有成功 PUT 且仍有未上传块
+  checks: [replay-in-progress]
+- id: interrupt-again
+  after: progress
+  operation: kill_client
+  description: 重新核对本轮写端身份并强杀正在重放的进程
+  checks: [replay-writer-killed]
+- id: exited-again
+  after: interrupt-again
+  operation: verify_client_exited
+  description: 确认第一轮重放进程退出
+  checks: [replay-writer-exited]
+- id: handoff-again
+  after: exited-again
+  operation: capture_replay_remainder
+  description: 逐块核对第一轮上传证据及第二次强杀后留存的非空积压
+  checks: [replay-remainder-retained]
+- id: detach-again
+  after: handoff-again
+  operation: stop_and_umount
+  description: 保留暂存目录并卸载第二个失效挂载
+  checks: [replay-writer-detached]
+- id: remount
+  after: detach-again
+  operation: mount_clients
+  description: 写端复用原缓存目录重启，另起无缓存独立读端
+  checks: [clients-mounted]
+- id: replay
+  after: remount
+  operation: verify_writeback_replay
+  description: 核对第三个进程上传剩余块的成功日志及暂存目录排空
+  checks: [stage-replayed]
+- id: cold
+  after: replay
+  operation: verify_writeback_file
+  description: 独立读端核对完整长度和 SHA-256
+  checks: [cold-verified]
+- id: local
+  after: cold
+  operation: verify_writeback_file
+  description: 重启写端复核同一份内容
+  checks: [writer-verified]
+- id: release
+  after: local
+  operation: stop_and_umount_clients
+  description: 清理用例数据及独占挂载
+  checks: [clients-released]

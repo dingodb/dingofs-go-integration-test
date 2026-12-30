@@ -12,13 +12,13 @@ def require(condition, message):
 
 def compare(old, new):
     rows = []
-    require(len(old) == len(new) == len({p["ID"] for p in old}) == 108, "DingoStore plan size")
+    require(len(old) == len(new) == len({p["ID"] for p in old}) == 110, "DingoStore plan size")
     require(not any(p["EnvironmentContract"] == "tikv_external_chaos_v1" for p in old),
             "TiKV case in DingoStore plan")
     for before, after in zip(old, new):
         plan = after.copy()
         if before.get("Workflow"):
-            require(before == after and before["ID"] in {"TC-FAULT-CONSISTENCY-015", "TC-FAULT-CONSISTENCY-016", "TC-FAULT-DUR-META-01"},
+            require(before == after and before["ID"] in {"TC-FAULT-CONSISTENCY-015", "TC-FAULT-CONSISTENCY-016", "TC-FAULT-CONSISTENCY-017", "TC-FAULT-DUR-META-01", "TC-FAULT-DUR-META-02"},
                     "native crash workflow drift")
             continue
         workflow = plan.pop("Workflow", None)

@@ -1,5 +1,5 @@
 # 按命名空间和元数据断言选测。MDS 进程与服务可用性专项见 mds.yaml。
-# 使用 --workflow-go。选测说明见 ../../README.md。
+# 使用 --workflow-go。正常重挂对照和 --mds-switch 需分别单选，见 ../../README.md。
 version: 1
 name: env79-fault-metadata
 environment: any
@@ -36,3 +36,5 @@ cases:
   - FAULT-EXTERNAL-CHAOS-ALIAS-07
   # 持续操作期间中断写端，按卷外清单核验。
   - TC-FAULT-DUR-META-01
+  # 单个 MDS 强杀期间持续同步元数据变更。
+  - TC-FAULT-DUR-META-02

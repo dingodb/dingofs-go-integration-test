@@ -15,7 +15,7 @@ import (
 
 func TestFaultExtendedSuite(t *testing.T) {
 	_, all, err := (Selection{Suite: suiteDir + "all.yaml"}).Select()
-	if err != nil || len(all) != 112 {
+	if err != nil || len(all) != 114 {
 		t.Fatal(len(all), err)
 	}
 	native := Cases()
@@ -49,7 +49,7 @@ func TestFaultExtendedSuite(t *testing.T) {
 			t.Fatalf("allowed blocked %s", c.ID)
 		}
 	}
-	if external != 81 || disabled != 3 {
+	if external != 83 || disabled != 3 {
 		t.Fatal(external, disabled)
 	}
 }
@@ -274,7 +274,7 @@ func TestFaultNoHostReboot(t *testing.T) {
 }
 
 func TestFaultRuntimeTargets(t *testing.T) {
-	want := []string{"TC-FAULT-CONSISTENCY-015", "TC-FAULT-CONSISTENCY-016", "TC-FAULT-DUR-DISK-01", "TC-FAULT-DUR-DISK-01-EIO", "TC-FAULT-DUR-DISK-01-RO", "TC-FAULT-DUR-META-01", "TC-FAULT-EXTERNAL-CHAOS-034"}
+	want := []string{"TC-FAULT-CONSISTENCY-015", "TC-FAULT-CONSISTENCY-016", "TC-FAULT-CONSISTENCY-017", "TC-FAULT-DUR-DISK-01", "TC-FAULT-DUR-DISK-01-EIO", "TC-FAULT-DUR-DISK-01-RO", "TC-FAULT-DUR-META-01", "TC-FAULT-EXTERNAL-CHAOS-034"}
 	var found []string
 	for _, item := range AllCases() {
 		p := Plan{Case: item}

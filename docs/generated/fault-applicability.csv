@@ -42,6 +42,7 @@ TC-FAULT-CONSISTENCY-013,fault_mds_restart_during_create_rename_response_loss,Di
 TC-FAULT-CONSISTENCY-014,FAULT-CONSISTENCY-14 写入过程中 client SIGKILL 恢复一致性,通用,managed-client,受管客户端信号、写回、日志和独立挂载恢复。,待预检,不适用,
 TC-FAULT-CONSISTENCY-015,持续多文件写入期间客户端强杀与逐文件恢复,通用,managed-client,受管客户端信号、写回、日志和独立挂载恢复。,待预检,不适用,
 TC-FAULT-CONSISTENCY-016,写回积压期间客户端强杀与原暂存盘重放,通用,managed-client,受管客户端信号、写回、日志和独立挂载恢复。,待预检,不适用,
+TC-FAULT-CONSISTENCY-017,写回重放中再次强杀客户端，验证二次恢复,通用,managed-client,受管客户端信号、写回、日志和独立挂载恢复。,待预检,不适用,
 TC-FAULT-DUR-DIR-01,父目录 fsync 后命名空间变更经受 MDS 重启,DingoStore 专属,mds-restart,重启、切换或终止 MDS，沿用已核验的 DingoStore 集群管理与恢复流程。,待预检,不适用,
 TC-FAULT-DUR-DIR-01-EXT,父目录 fsync 后单 MDS SIGKILL 持久性,DingoStore 专属,mds-restart,重启、切换或终止 MDS，沿用已核验的 DingoStore 集群管理与恢复流程。,待预检,不适用,
 TC-FAULT-DUR-DISK-01,DUR-DISK-01 本地缓存盘 ENOSPC 原子发布持久性,通用,client-disk,客户端隔离缓存盘、临时目录及缓存块操作。,待预检,不适用,
@@ -50,6 +51,7 @@ TC-FAULT-DUR-DISK-01-RO,DUR-DISK-01 本地缓存盘只读故障原子发布持�
 TC-FAULT-DUR-MDS-01,无缓存单文件并发历史期间 MDS 切换,DingoStore 专属,mds-restart,重启、切换或终止 MDS，沿用已核验的 DingoStore 集群管理与恢复流程。,待预检,不适用,
 TC-FAULT-DUR-MDS-01-EXT,单 MDS SIGKILL 期间无缓存单文件并发历史,DingoStore 专属,mds-restart,重启、切换或终止 MDS，沿用已核验的 DingoStore 集群管理与恢复流程。,待预检,不适用,
 TC-FAULT-DUR-META-01,持续变更命名空间期间客户端强杀与恢复,通用,managed-client,受管客户端信号、写回、日志和独立挂载恢复。,待预检,不适用,
+TC-FAULT-DUR-META-02,持续变更命名空间期间单 MDS 强杀与持久性验证,DingoStore 专属,mds-restart,重启、切换或终止 MDS，沿用已核验的 DingoStore 集群管理与恢复流程。,待预检,不适用,
 TC-FAULT-DUR-NODE-01,单节点重启后 fdatasync 数据持久性,DingoStore 专属,node-reboot,元数据宿主机重启，保留禁止实跑限制。,受限,不适用,env79: machine reboot excluded
 TC-FAULT-DUR-STORE-01,单 Store SIGKILL 后 fdatasync 数据持久性,DingoStore 专属,metadata-process,Coordinator、Store 进程或 MDS 到 Store 的链路，依赖 DingoStore 角色。,待预检,不适用,
 TC-FAULT-EXTERNAL-CHAOS-002,FAULT-EXTERNAL-CHAOS-02 双 cache 异常期间 IO 与逆序恢复,通用,remote-cache,远程缓存组成员身份、权重、缩扩容与归属恢复。,待预检,不适用,

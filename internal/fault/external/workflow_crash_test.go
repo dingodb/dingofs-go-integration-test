@@ -14,7 +14,7 @@ import (
 
 func TestCrashManifestContracts(t *testing.T) {
 	for _, tc := range []struct{ name, id string }{
-		{"data-integrity", cases.CrashFilesID}, {"data-integrity", cases.CrashWritebackID}, {"metadata", cases.CrashMetadataID},
+		{"data-integrity", cases.CrashFilesID}, {"data-integrity", cases.CrashWritebackID}, {"data-integrity", cases.CrashReplayID}, {"metadata", cases.CrashMetadataID},
 	} {
 		_, items, err := (Selection{Suite: suiteDir + tc.name + ".yaml", IDs: []string{tc.id}}).Select()
 		if err != nil || len(items) != 1 {
@@ -35,6 +35,11 @@ func TestCrashManifestContracts(t *testing.T) {
 			t.Fatal(p)
 		}
 		steps := p.workflow.Steps
+		if tc.id == cases.CrashReplayID {
+			if len(steps) != 17 || steps[2].Operation != "kill_client" || steps[8].Operation != "kill_client" || steps[7].Operation != "wait_writeback_progress" || steps[10].Operation != "capture_replay_remainder" {
+				t.Fatal("invalid second fault gate")
+			}
+		}
 		if tc.id == cases.CrashWritebackID {
 			writer := steps[0].Parameter.obj("override_args")
 			cold := steps[6].Parameter.obj("override_args")
@@ -148,8 +153,61 @@ with test.assertRaisesRegex(RuntimeError, "incomplete crash journal"):
     fixture(True, 16, False, drop_record=True)
 with patch.dict(globals(), CRASH_LIMIT=16):
     with test.assertRaisesRegex(RuntimeError, "completed before"): fixture(False, 17, False)
+with TemporaryDirectory() as tmp:
+    req = dict(run="mds", id="TC-FAULT-DUR-META-02")
+    root = Path(tmp)
+    base = root / "mount"
+    base.mkdir()
+    role = "fs2"
+    check_mount = lambda: None
+    running = lambda _: True
+    load = lambda _: {}
+    def signal_active(folder, i, mode):
+        original(folder, i, mode)
+        if i == 16:
+            assert (root / "gate").exists()
+            (root / "gate.release").touch()
+    crash_mutate = signal_active
+    with patch("time.sleep"):
+        m = workload("kill_mds_during_metadata", dict(barrier="gate", leader=role), {})["manifest"]
+    assert m["active_from"] == 17 and m["confirmed"] == 25 and m["pending"] is None
+    assert verify_crash(m)["pending_result"] == "none"
+    with test.assertRaises(RuntimeError): verify_crash(dict(m, active_from=18))
+    # No unconfirmed mutation is permitted, even when it would be the next legal operation.
+    original(base / "stream", 25, True)
+    with test.assertRaises(RuntimeError): verify_crash(m)
+
 `)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
+	}
+}
+
+func TestMDSCrashContract(t *testing.T) {
+	_, items, err := (Selection{Suite: suiteDir + "metadata.yaml", IDs: []string{cases.CrashMDSID}}).Select()
+	if err != nil || len(items) != 1 {
+		t.Fatal(err)
+	}
+	p := Plan{Case: items[0], root: t.TempDir()}
+	path := filepath.Join(p.root, p.Plan)
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("plan: [{scene: {name: "+cases.CrashMDSScene+"}}]"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.prepareCrashManifest(); err != nil {
+		t.Fatal(err)
+	}
+	if p.runtimeTarget() || !p.HighRisk || !slices.Equal(p.Workflow.Bindings, []string{cases.MetadataFaultPlan + "#" + cases.CrashMDSScene}) {
+		t.Fatal("wrong MDS target")
+	}
+	steps := p.workflow.Steps
+	if len(steps) != 10 || roles(steps[1].Parameter)[0] != "fs2" || roles(steps[7].Parameter)[0] != "fs3" || steps[2].Operation != "chaos_status" || steps[3].Operation != "chaos_recover" || steps[4].Parameter.number("consecutive_successes", 0) != 3 {
+		t.Fatal("invalid MDS recovery or reader order")
+	}
+	p.Scene = "metadata_host40_single_store_sigkill"
+	if p.prepareCrashManifest() == nil {
+		t.Fatal("accepted wrong MDS target")
 	}
 }

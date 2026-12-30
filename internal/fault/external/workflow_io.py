@@ -467,14 +467,14 @@ def disk_boundary(a, folder):
 
 
 def workload(op, a, v):
-    if req.get("id") == "TC-FAULT-CONSISTENCY-016" and op in (
-            "prepare_writeback", "capture_writeback", "verify_writeback_replay", "verify_writeback_file"):
+    if req.get("id") in ("TC-FAULT-CONSISTENCY-016", "TC-FAULT-CONSISTENCY-017") and op in (
+            "prepare_writeback", "capture_writeback", "wait_writeback_progress", "capture_replay_remainder", "verify_writeback_replay", "verify_writeback_file"):
         return writeback_probe(op, a)
     if op == "s3_mount_or_io_expect_error":
         start("client", a)
     check_mount()
-    if req.get("id") in ("TC-FAULT-CONSISTENCY-015", "TC-FAULT-DUR-META-01"):
-        if op == "kill_client_during_write":
+    if req.get("id") in ("TC-FAULT-CONSISTENCY-015", "TC-FAULT-DUR-META-01", "TC-FAULT-DUR-META-02"):
+        if op in ("kill_client_during_write", "kill_mds_during_metadata"):
             return crash_stream(a)
         if op == "verify_crash_manifest":
             return verify_crash(a["manifest"])

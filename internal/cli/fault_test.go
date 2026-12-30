@@ -58,7 +58,7 @@ func TestFaultCommandsIsolated(t *testing.T) {
 func TestFaultYAMLCommands(t *testing.T) {
 	code, output := runCLI("cases", "list", "--category", "fault", "--format", "json")
 	var listed []caseDefinitionView
-	if code != 0 || json.Unmarshal([]byte(output), &listed) != nil || len(listed) != 112 {
+	if code != 0 || json.Unmarshal([]byte(output), &listed) != nil || len(listed) != 114 {
 		t.Fatal(output)
 	}
 	for i, c := range external.AllCases() {
@@ -77,7 +77,7 @@ func TestFaultYAMLCommands(t *testing.T) {
 		t.Fatal(output)
 	}
 	code, output = runCLI("cases", "list", "--tag", "external-chaos", "--run-level", "nightly", "--format", "json")
-	if code != 0 || json.Unmarshal([]byte(output), &listed) != nil || len(listed) != 61 {
+	if code != 0 || json.Unmarshal([]byte(output), &listed) != nil || len(listed) != 63 {
 		t.Fatal(output)
 	}
 }
@@ -109,8 +109,8 @@ func TestFaultOfflineEnvironment(t *testing.T) {
 		args              string
 		total, applicable int
 	}{
-		{"matrix", 112, 108},
-		{"matrix --environment configs/environments/dedicated/40-tikv-plan.yaml", 112, 4},
+		{"matrix", 114, 110},
+		{"matrix --environment configs/environments/dedicated/40-tikv-plan.yaml", 114, 4},
 		{"plan --environment configs/environments/dedicated/40-tikv-plan.yaml", 4, 4},
 	} {
 		code, out := runCLI(strings.Fields("fault " + tc.args)...)

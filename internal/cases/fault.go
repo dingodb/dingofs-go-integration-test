@@ -32,6 +32,9 @@ const IntegrityRollingPlan = "config/plans/dingofs/metadata_rolling_restart.yaml
 const CrashManifestPlan = "config/plans/dingofs/managed_client.yaml"
 const CrashFilesID = "TC-FAULT-CONSISTENCY-015"
 const CrashWritebackID = "TC-FAULT-CONSISTENCY-016"
+const CrashReplayID = "TC-FAULT-CONSISTENCY-017"
+const CrashMDSID = "TC-FAULT-DUR-META-02"
+const CrashMDSScene = "metadata_host40_single_mds_sigkill"
 const CrashMetadataID = "TC-FAULT-DUR-META-01"
 
 var writebackCrashWorkflow = caseWorkflow{steps: []workflowStep{
@@ -47,6 +50,28 @@ var writebackCrashWorkflow = caseWorkflow{steps: []workflowStep{
 	{"verify_writeback_file", []string{"writer-verified"}},
 	{"stop_and_umount_clients", []string{"clients-released"}},
 }}
+
+var mdsCrashWorkflow = caseWorkflow{steps: []workflowStep{
+	{"mount_clients", []string{"clients-mounted"}},
+	{"kill_mds_during_metadata", []string{"mds-stream-confirmed"}},
+	{"chaos_status", []string{"mds-still-down"}},
+	{"chaos_recover", []string{"mds-restored"}},
+	{"wait_metadata_cluster_ready", []string{"cluster-ready"}},
+	{"stop_and_umount_clients", []string{"clients-detached"}},
+	{"mount_clients", []string{"clients-remounted"}},
+	{"verify_crash_manifest", []string{"cold-verified"}},
+	{"verify_crash_manifest", []string{"writer-verified"}},
+	{"stop_and_umount_clients", []string{"clients-released"}},
+}}
+
+var replayCrashWorkflow = caseWorkflow{steps: slices.Concat(writebackCrashWorkflow.steps[:6], []workflowStep{
+	{"mount_client", []string{"replay-writer-mounted"}},
+	{"wait_writeback_progress", []string{"replay-in-progress"}},
+	{"kill_client", []string{"replay-writer-killed"}},
+	{"verify_client_exited", []string{"replay-writer-exited"}},
+	{"capture_replay_remainder", []string{"replay-remainder-retained"}},
+	{"stop_and_umount", []string{"replay-writer-detached"}},
+}, writebackCrashWorkflow.steps[6:])}
 
 var crashWorkflow = caseWorkflow{steps: []workflowStep{
 	{"mount_client", []string{"writer-mounted"}},
@@ -129,7 +154,7 @@ func validateReferenceFault(d CaseDefinition) error {
 }
 
 func validateFault(d CaseDefinition) error {
-	crash := d.ID == CrashFilesID || d.ID == CrashWritebackID || d.ID == CrashMetadataID
+	crash := d.ID == CrashFilesID || d.ID == CrashWritebackID || d.ID == CrashReplayID || d.ID == CrashMDSID || d.ID == CrashMetadataID
 	if !crash && d.Parameters["source"] != "" {
 		return validateReferenceFault(d)
 	}
@@ -143,8 +168,14 @@ func validateFault(d CaseDefinition) error {
 	if crash {
 		valid = p["plan_file"] == CrashManifestPlan && p["scene_name"] == "managed_client_sigkill" && p["risk_level"] == "high"
 		w = crashWorkflow
-		if d.ID == CrashWritebackID {
+		switch d.ID {
+		case CrashWritebackID:
 			w = writebackCrashWorkflow
+		case CrashReplayID:
+			w = replayCrashWorkflow
+		case CrashMDSID:
+			valid = p["plan_file"] == MetadataFaultPlan && p["scene_name"] == CrashMDSScene && p["risk_level"] == "high"
+			w = mdsCrashWorkflow
 		}
 	}
 	if scene, managed := integrityScenes[d.ID]; managed {

@@ -102,6 +102,47 @@ with TemporaryDirectory() as temp:
         (base / "writeback").write_bytes(bad)
         with test.assertRaisesRegex(RuntimeError, "wrong recovered"):
             run_probe("verify_writeback_file", proof)
+    # Two different replacement processes must account for disjoint parts
+    # of the original stage. A stale log cannot discharge a later obligation.
+    req["id"] = "TC-FAULT-CONSISTENCY-017"
+    role = "fs1"
+    held = dict(held, case=req["id"])
+    log.write_text("")
+    stage_write_copy = payload("writeback", WB_SIZE)
+    second = directory / "42" / other
+    second.write_bytes(stage_write_copy[WB_BLOCK:2*WB_BLOCK])
+    with test.assertRaisesRegex(RuntimeError, "no verified partial"):
+        run_probe("wait_writeback_progress", held)
+    log.write_text(line % key)
+    progress = run_probe("wait_writeback_progress", held)
+    assert progress["progress_pending"] == [other] and progress["progress_uploaded"] == [key]
+    second.unlink()
+    with test.assertRaisesRegex(RuntimeError, "no matching second"):
+        run_probe("capture_replay_remainder", progress)
+    second.write_bytes(b"x"*WB_BLOCK)
+    with test.assertRaisesRegex(RuntimeError, "changed second"):
+        run_probe("capture_replay_remainder", progress)
+    second.write_bytes(stage_write_copy[WB_BLOCK:2*WB_BLOCK])
+    log.write_text(success)
+    with test.assertRaisesRegex(RuntimeError, "no unfinished PUT"):
+        run_probe("capture_replay_remainder", progress)
+    log.write_text(line % key)
+    remainder = run_probe("capture_replay_remainder", progress)
+    assert remainder["first_completed"] == [key] and list(remainder["second_retained"]) == [other]
+    with test.assertRaisesRegex(RuntimeError, "second replay writer"):
+        run_probe("verify_writeback_replay", remainder)
+    save("client", dict(pid=456, start_ticks=1236))
+    second.unlink()
+    with test.assertRaisesRegex(RuntimeError, "missing_PUT"):
+        run_probe("verify_writeback_replay", remainder)
+    (logs / "block_access_456_date.log").write_text(line % other)
+    final = run_probe("verify_writeback_replay", remainder)
+    assert final["uploaded"] == [other] and final["pending"] == 0
+    (base / "writeback").write_bytes(stage_write_copy)
+    run_probe("verify_writeback_file", final)
+    role = "fs2"
+    run_probe("verify_writeback_file", final)
+
 `)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(output))

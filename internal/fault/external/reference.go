@@ -203,7 +203,7 @@ func (p Plan) isolatedPause() bool {
 // These resources only exist after the reference workload creates them.
 // Require the exact case/binding and the precheck immediately before injection.
 func (p Plan) runtimeTarget() bool {
-	if p.crashManifest() {
+	if p.crashManifest() && !p.mdsCrash() {
 		return true // The managed target is bound after mounting this run's writer.
 	}
 	if p.isolatedPause() {

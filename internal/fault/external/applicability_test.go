@@ -16,10 +16,10 @@ func TestFaultMatrix(t *testing.T) {
 		eligible, restricted int
 		offline              bool
 	}{
-		{inventoryPath, 108, 2, false}, {tikvInventory, 4, 2, true},
+		{inventoryPath, 110, 2, false}, {tikvInventory, 4, 2, true},
 	} {
 		rows, err := s.Matrix(tc.path)
-		if err != nil || len(rows) != 112 {
+		if err != nil || len(rows) != 114 {
 			t.Fatal(len(rows), err)
 		}
 		totals := map[string]int{}
@@ -39,7 +39,7 @@ func TestFaultMatrix(t *testing.T) {
 				}
 			}
 		}
-		if totals["common"] != 60 || totals["cluster"] != 15 || totals["dingostore"] != 33 || totals["tikv"] != 4 || eligible != tc.eligible || restricted != tc.restricted {
+		if totals["common"] != 61 || totals["cluster"] != 15 || totals["dingostore"] != 34 || totals["tikv"] != 4 || eligible != tc.eligible || restricted != tc.restricted {
 			t.Fatal(totals, eligible, restricted)
 		}
 	}

@@ -1,0 +1,62 @@
+version: 2
+id: TC-FAULT-DUR-META-02
+name: 持续变更命名空间期间单 MDS 强杀与持久性验证
+description: 父目录同步后记录卷外清单。持续变更中强杀一个 MDS，在故障生效期间确认一轮操作，恢复集群后由两个全新挂载严格核对最终状态。
+category: fault
+run_level: nightly
+tags: [external-chaos, integration, metadata, mds, durability]
+parameters:
+  environment_contract: dingostore_external_chaos_v1
+  plan_file: config/plans/dingofs/metadata_single_instance_process_fault.yaml
+  scene_name: metadata_host40_single_mds_sigkill
+  risk_level: high
+steps:
+- id: mount
+  operation: mount_clients
+  description: 在非故障主机启动两个无缓存客户端
+  checks: [clients-mounted]
+- id: stream
+  after: mount
+  operation: kill_mds_during_metadata
+  description: 持续同步变更并记录卷外清单，强杀单 MDS 后继续确认八次操作
+  checks: [mds-stream-confirmed]
+- id: active
+  after: stream
+  operation: chaos_status
+  description: 再次确认故障仍处于 active，证明操作与故障重叠
+  checks: [mds-still-down]
+- id: restore
+  after: active
+  operation: chaos_recover
+  description: 恢复本次被强杀的单个 MDS
+  checks: [mds-restored]
+- id: ready
+  after: restore
+  operation: wait_metadata_cluster_ready
+  description: 连续三轮检查 MDS、Coordinator、Store 均恢复至三个实例
+  checks: [cluster-ready]
+- id: detach
+  after: ready
+  operation: stop_and_umount_clients
+  description: 正常卸载故障期间使用的客户端
+  checks: [clients-detached]
+- id: remount
+  after: detach
+  operation: mount_clients
+  description: 启动两个全新无缓存挂载
+  checks: [clients-remounted]
+- id: cold
+  after: remount
+  operation: verify_crash_manifest
+  description: 独立读端按清单核对全部确认操作的最终状态
+  checks: [cold-verified]
+- id: local
+  after: cold
+  operation: verify_crash_manifest
+  description: 重挂写端复核相同清单并比对两端摘要
+  checks: [writer-verified]
+- id: release
+  after: local
+  operation: stop_and_umount_clients
+  description: 清理数据和独占挂载
+  checks: [clients-released]

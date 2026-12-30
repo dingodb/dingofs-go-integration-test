@@ -14,7 +14,7 @@ from module_catalog import check, csv_text
 
 def native_workloads(root):
     # The metadata suite also selects historical definitions and some
-    # data-integrity cases. Only add native managed-client workloads once.
+    # data-integrity cases. Only add native metadata workloads once.
     suites = root / "configs/specials/fault/suites"
     ids = list(yaml.safe_load((suites / "data-integrity.yaml").read_text())["cases"])
     for cid in yaml.safe_load((suites / "metadata.yaml").read_text())["cases"]:
@@ -22,7 +22,7 @@ def native_workloads(root):
             continue
         path = root / "internal/cases/definitions/fault" / (cid.lower() + ".yaml")
         params = yaml.safe_load(path.read_text())["parameters"]
-        if not params.get("source") and params.get("plan_file") == "config/plans/dingofs/managed_client.yaml":
+        if not params.get("source") and params.get("plan_file"):
             ids.append(cid)
     return ids
 

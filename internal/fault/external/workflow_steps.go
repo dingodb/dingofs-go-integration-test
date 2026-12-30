@@ -180,8 +180,12 @@ func (f *flow) step(ctx context.Context, s instruction) error {
 	alias := a.str("alias")
 	links := injectionSteps(s)
 	switch op {
-	case "prepare_writeback", "capture_writeback", "verify_writeback_replay", "verify_writeback_file":
+	case "prepare_writeback", "capture_writeback", "wait_writeback_progress", "capture_replay_remainder", "verify_writeback_replay", "verify_writeback_file":
 		return f.writebackProbe(ctx, role, op, a)
+	case "kill_mds_during_metadata":
+		bounded, cancel := context.WithTimeout(ctx, 90*time.Second)
+		defer cancel()
+		return f.concurrent(bounded, s)
 	case "verify_crash_manifest":
 		return f.verifyCrashManifest(ctx, role)
 	case "mds_switch_prepare", "mds_switch_route", "mds_switch_active", "mds_switch_verify":

@@ -24,7 +24,7 @@ func TestFaultDedicatedSuites(t *testing.T) {
 		t.Fatalf("invalid full inventory %q (%d cases): %v", allName, len(all), err)
 	}
 	for name, count := range map[string]int{
-		"smoke": 1, "regression": 28, "cache": 23, "mds": 28, "metadata": 20,
+		"smoke": 1, "regression": 28, "cache": 23, "mds": 29, "metadata": 21,
 		"network": 19, "store": 5, "coordinator": 3, "s3": 32,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -51,7 +51,7 @@ func TestDingoStoreIgnoresTiKVFaults(t *testing.T) {
 	e := testEnvironment(t)
 	s := Selection{Suite: suiteDir + "all.yaml"}
 	_, selected, err := s.selectForEnvironment(e)
-	if err != nil || len(selected) != 108 {
+	if err != nil || len(selected) != 110 {
 		t.Fatalf("DingoStore plan: %d cases, %v", len(selected), err)
 	}
 	for _, c := range selected {

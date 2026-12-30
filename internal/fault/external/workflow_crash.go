@@ -19,13 +19,20 @@ import (
 //go:embed workflow_crash.py
 var crashDriver []byte
 
+func (c Case) mdsCrash() bool {
+	return c.ID == cases.CrashMDSID && c.Plan == cases.MetadataFaultPlan &&
+		c.Scene == cases.CrashMDSScene && c.HighRisk
+}
+
 func (c Case) crashManifest() bool {
+	if c.mdsCrash() {
+		return true
+	}
 	return (c.ID == cases.CrashFilesID || c.ID == cases.CrashMetadataID || c.writebackCrash()) &&
 		c.Plan == cases.CrashManifestPlan && c.Scene == "managed_client_sigkill" && c.HighRisk
 }
 
-// The only injectable target is the writer started by this workflow. Its PID
-// and start time are not available for a static tool precheck.
+// Client faults bind a runtime PID. The MDS case uses a fixed, prechecked scene.
 func (p *Plan) prepareCrashManifest() error {
 	if !p.crashManifest() {
 		return fmt.Errorf("invalid crash manifest binding for %s", p.ID)
@@ -66,8 +73,11 @@ func (p *Plan) prepareCrashManifest() error {
 	}}
 	driver := crashDriver
 	if p.writebackCrash() {
-		w.Steps = writebackSteps(opts)
+		w.Steps = writebackSteps(opts, p.ID == cases.CrashReplayID)
 		driver = writebackDriver
+	}
+	if p.mdsCrash() {
+		w.Steps = mdsCrashSteps(opts)
 	}
 	bindings := workflowBindings(w)
 	if !slices.Equal(bindings, []string{p.Plan + "#" + p.Scene}) || len(p.Steps) != len(w.Steps) {
@@ -96,6 +106,9 @@ func (f *flow) saveCrashManifest(reply attributes) error {
 	if m.str("run") != f.c.run || m.str("case") != f.j.Plan.ID || m.number("confirmed", 0) <= 12 {
 		return fmt.Errorf("missing or foreign crash manifest")
 	}
+	if f.j.Plan.mdsCrash() && (m.number("active_from", 0) < 12 || m.number("confirmed", 0) != m.number("active_from", 0)+8 || m["pending"] != nil) {
+		return fmt.Errorf("unverified MDS mutation window")
+	}
 	raw, err := json.Marshal(m)
 	if err != nil {
 		return err
@@ -105,6 +118,9 @@ func (f *flow) saveCrashManifest(reply attributes) error {
 	}
 	f.crashEvidence = m
 	f.observations = attributes{"confirmed": m["confirmed"], "pending": m["pending"], "manifest_sha256": fmt.Sprintf("%x", sha256.Sum256(raw))}
+	if f.j.Plan.mdsCrash() {
+		f.observations["active_from"] = m["active_from"]
+	}
 	return nil
 }
 
@@ -121,10 +137,37 @@ func (f *flow) verifyCrashManifest(ctx context.Context, role string) error {
 	if digest == "" || reply.number("confirmed", 0) != f.crashEvidence.number("confirmed", -1) {
 		return fmt.Errorf("incomplete crash verification on %s", role)
 	}
-	if role == "fs2" {
+	cold := "fs2"
+	if f.j.Plan.mdsCrash() {
+		cold = "fs3"
+	}
+	if role == cold {
 		f.checks["cold-digest"] = digest
 	} else if digest != f.checks["cold-digest"] {
 		return fmt.Errorf("writer and independent reader disagree after recovery")
 	}
 	return nil
+}
+
+// The fixed MDS is on the first host. Use the other two hosts for the writer
+// and independent reader, just as the native single-MDS availability case does.
+func mdsCrashSteps(opts map[string]any) []instruction {
+	opts["--fuse_attr_cache_timeout_s"] = 0
+	opts["--fuse_entry_cache_timeout_s"] = 0
+	opts["--fuse_enable_readdir_cache"] = false
+	pair := []any{"fs2", "fs3"}
+	mount := instruction{Operation: "mount_clients", Parameter: attributes{"clients": pair, "override_args": opts}}
+	detach := instruction{Operation: "stop_and_umount_clients", Parameter: attributes{"clients": pair, "require_live": true}}
+	alias := attributes{"alias": "stream-mds"}
+	return []instruction{
+		mount,
+		{Operation: "kill_mds_during_metadata", Parameter: attributes{"client": "fs2", "plan_file": cases.MetadataFaultPlan, "scene_name": cases.CrashMDSScene, "timeout": float64(90)}},
+		{Operation: "chaos_status", Parameter: alias},
+		{Operation: "chaos_recover", Parameter: alias},
+		{Operation: "wait_metadata_cluster_ready", Parameter: attributes{"consecutive_successes": float64(3), "timeout": float64(300), "interval": float64(5)}},
+		detach, mount,
+		{Operation: "verify_crash_manifest", Parameter: attributes{"client": "fs3"}},
+		{Operation: "verify_crash_manifest", Parameter: attributes{"client": "fs2"}},
+		detach,
+	}
 }

@@ -25,3 +25,5 @@ cases:
   - TC-FAULT-CONSISTENCY-015
   # 限速写回，重启复用原暂存盘并核对逐块上传。
   - TC-FAULT-CONSISTENCY-016
+  # 写回重放中再次强杀，按进程核对剩余块。
+  - TC-FAULT-CONSISTENCY-017
