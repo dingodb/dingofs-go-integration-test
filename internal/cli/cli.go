@@ -76,7 +76,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
 		fmt.Fprint(stdout, usage)
 		fmt.Fprint(stdout, posixtools.Usage, casesUsage)
-		fmt.Fprint(stdout, faultUsage, moduleUsage)
+		fmt.Fprint(stdout, faultUsage, scaleUsage, moduleUsage)
 		fmt.Fprint(stdout, indexUsage, coverageUsage)
 		fmt.Fprintln(stdout, "Managed v4 integration: --environment FILE --server-inventory ABSOLUTE_JSON [--upgrade] (plan never upgrades)")
 		fmt.Fprint(stdout, devUsage)
@@ -89,6 +89,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	if args[0] == "posix" {
 		return posixtools.Main(ctx, args[1:], stdout, stderr)
+	}
+	if args[0] == "scale" {
+		return scaleMain(ctx, args[1:], stdout, stderr)
 	}
 	if args[0] == "fault" {
 		return faultMain(ctx, args[1:], stdout, stderr)
@@ -174,7 +177,10 @@ func planOrRun(ctx context.Context, args []string, stdout, stderr io.Writer, dev
 		if value == "fault" {
 			return fmt.Errorf("use the independent fault plan or fault run command")
 		}
-		if oneOf(value, "performance", "stability") {
+		if oneOf(value, "scale", "stability") {
+			return fmt.Errorf("use scale plan or scale run for metadata workloads")
+		}
+		if value == "performance" {
 			return fmt.Errorf("%s is planned, not executable", value)
 		}
 		return fmt.Errorf("unknown special %q", value)

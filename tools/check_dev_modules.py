@@ -416,7 +416,7 @@ def main():
     special = [dict(id=f.parent.name, **read_yaml(f))
                for f in sorted((ROOT / "configs/specials").glob("*/index.yaml"))]
     require({s["id"] for s in special} == {"fault", "performance", "stability", "scale"}
-            and len(special) == 4 and all(s["status"] == ("available" if s["id"] == "fault" else "planned")
+            and len(special) == 4 and all(s["status"] == ("available" if s["id"] in {"fault", "scale", "stability"} else "planned")
                                           for s in special), "专项入口异常")
     excluded = feature_routes(rows(DESIGN / "module-policy.csv"), cases, selections, full)
     registry_data = json.dumps(dict(modules=registry, selections=selections, aliases=aliases, excluded=excluded), ensure_ascii=False, indent=2) + "\n"

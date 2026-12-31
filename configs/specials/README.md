@@ -6,7 +6,7 @@
 
 ## 元数据规模与长稳
 
-[规模清单](scale/suites/metadata-all.yaml)覆盖目录遍历、命名空间变更和热点并发。[长稳清单](stability/suites/metadata-all.yaml)覆盖持续混合负载与阶段性校验。两者与[元数据常规回归](../runs/metadata/README.md)分别验收。当前可用性见[规模专项状态](scale/index.yaml)和[长稳专项状态](stability/index.yaml)。
+使用 `scale plan` 查看[规模 37 项](scale/suites/metadata-all.yaml)和[长稳 4 项](stability/suites/metadata-all.yaml)。`scale run --offline` 仅验证本地缩小负载。正式运行的挂载、资源预算和报告判据见[元数据 L6 专项说明](../../docs/scenario-design/metadata/metadata-l6-offline.md)。
 
 ## 故障套件
 

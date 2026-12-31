@@ -94,7 +94,7 @@ func TestReservedBusinessScopes(t *testing.T) {
 		}
 		for _, e := range entries {
 			want := "planned"
-			if e.ID == "fault" {
+			if oneOf(e.ID, "fault", "scale", "stability") {
 				want = "available"
 			}
 			if e.Status != want {

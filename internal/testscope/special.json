@@ -14,13 +14,13 @@
   {
     "id": "scale",
     "name": "规模测试",
-    "status": "planned",
-    "scope": "专用卷 1 万、10 万、100 万文件分级验证，覆盖目录遍历、命名空间变更、热点并发及分页和计数边界。"
+    "status": "available",
+    "scope": "使用 scale plan 和 scale run 选取元数据专项。专用卷 1 万、10 万、100 万文件分级验证，覆盖目录遍历、命名空间变更、热点并发及分页和计数边界。"
   },
   {
     "id": "stability",
     "name": "稳定性测试",
-    "status": "planned",
-    "scope": "长时间混合负载、资源趋势与阶段性校验"
+    "status": "available",
+    "scope": "使用 scale plan 和 scale run 选取元数据专项。长时间混合负载、资源趋势与阶段性校验"
   }
 ]

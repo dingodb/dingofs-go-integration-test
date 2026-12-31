@@ -109,6 +109,15 @@ func scaleRound(t *testing.T, mounts [2]string, count int, window time.Duration)
 		}
 	}()
 	verify("reader", r)
+	if window == 0 {
+		// Offline boundary fixtures also check reopen and the first absent index.
+		for _, root := range []*posix.Root{w, r} {
+			verify("reopen", root)
+			if _, err := root.Stat(fmt.Sprintf("wide/f%06d", count)); !errors.Is(err, syscall.ENOENT) {
+				t.Fatalf("first missing index %d: %v", count, err)
+			}
+		}
+	}
 	// Bound the stat workload separately from the exact directory enumeration.
 	for i := 0; i <= 32; i++ {
 		path := fmt.Sprintf("wide/f%06d", i*(count-1)/32)
