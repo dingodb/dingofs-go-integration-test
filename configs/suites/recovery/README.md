@@ -1,5 +1,7 @@
 # 持久化与恢复测试怎么选
 
+[全部 Suite](../README.md) · [通用故障回归](../../runs/fault/README.md) · [独立故障专项](../../specials/README.md)
+
 **先看要验证的结果和需要控制的对象。** 验证受管客户端或临时缓存成员恢复后的数据，先查本目录。需要定向重启 MDS、模拟网络故障，或核对故障注入与恢复记录时，查独立故障专项。两边都有客户端崩溃场景，仅凭“进程被强杀”无法选定入口。
 
 | 我想做什么 | 从哪里开始 | 入口的职责 |
@@ -21,6 +23,15 @@
 例如，[process-fault.yaml](../../runs/fault/process-fault.yaml) 组合了 [client-crash.yaml](client-crash.yaml) 和 [cache/fallback.yaml](../cache/fallback.yaml)。后者验证成员离线期间的读写与回退。若目标是成员重启后的写回恢复，请单选 [cache-restart.yaml](cache-restart.yaml)。
 
 **实际执行前检查授权。** 普通重挂无需进程故障授权。通用计划中涉及强杀客户端或中断缓存成员的任务需要隔离资源和 `--allow-process-fault`。独立专项按[故障操作说明](../../../docs/fault-testing.md)核对专用环境、授权和回收条件。
+
+## 离线预览与验收
+
+在仓库根目录预览正常重挂。检查所选配置可以独立管理客户端。实际运行时核对重挂前的同步边界、重挂后的内容和资源回收证据。
+
+```bash
+./bin/dingofs-test-runner plan --summary --config configs/suites/recovery/remount.yaml \
+  --environment configs/environments/40-dingofs.yaml
+```
 
 ## 元数据持久性在哪里验证
 

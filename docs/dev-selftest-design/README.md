@@ -1,5 +1,7 @@
 # DingoFS 开发自测目标、模块划分与实施方案
 
+[文档中心](../README.md) · 开发自测设计与评审记录。当前用法看[自测指南](../dev-selftest.md)，实际范围查[模块索引](../generated/module-index.md)。源码引用以同级 `dingofs` 仓库为前提。
+
 2026-12-17 · 评审稿　[按功能域查看用例和选测范围](preview.html) · [逐用例归属](case-modules.csv) · [模块与默认抽样](modules.csv) · [源码联动规则](source-map.csv) · [框架设计与验收清单](acceptance.md) · [按缓存模式和环境选测](cache-selection.md)
 
 [轻量级 Feature 选测实施方案](feature-rollout.md) · [32 个候选功能及现有用例](feature-candidates.csv)
@@ -66,7 +68,7 @@ env40=configs/environments/40-dingofs.yaml
 
 | 范围 | 已核对事实 | 对方案的影响 |
 |---|---|---|
-| [开发自测](../dev-selftest.md) | [16 环境历史验证](../../output/devtest16-20261216-FZBYypv9/README.md)的 smoke 2/2、默认 quick 6/6、开发 full 19/19 均重新离线审计通过，回收已确认。同机独立挂载、新建卷、不接外部缓存 | 复用客户端 ELF 检查、摘要分发、各在线 MDS 就绪检查和对照构建。不同摘要样本来自相同源码，现场另查过进程摘要，跨机双组件自动验收仍待验证 |
+| [开发自测](../dev-selftest.md) | 16 环境历史验证（本机归档 `output/devtest16-20261216-FZBYypv9/README.md`）的 smoke 2/2、默认 quick 6/6、开发 full 19/19 均重新离线审计通过，回收已确认。同机独立挂载、新建卷、不接外部缓存 | 复用客户端 ELF 检查、摘要分发、各在线 MDS 就绪检查和对照构建。不同摘要样本来自相同源码，现场另查过进程摘要，跨机双组件自动验收仍待验证 |
 | [通用冒烟](../../configs/runs/smoke.yaml) | 40 环境离线预演为 11 个用例、16 个场景、5 个批次，依赖 shared | `--smoke` 表示这份清单。保留 `./devtest CLIENT --suite smoke` 原有 2 项含义 |
 | [正式覆盖表](../scenario-design/coverage.csv) | 298 个用例、458 个去重场景、466 个来源执行项。443 个必测场景，8 个只观察，7 个受阻 | 计划数不能代替执行通过数。开发抽样通过仍需日常和发布回归 |
 | [40 环境历史实测](../scenario-design/cluster40-20261216.md) | 12 月 16 日日常与新增合计 81/87，失败 6 项，原配置复测仍失败 5 项 | 把真实失败纳入变更模块的日常默认抽样，不要求重跑全量才能发现 |
@@ -155,9 +157,9 @@ env40=configs/environments/40-dingofs.yaml
 
 ## 3. 先交付哪条真实使用路径
 
-开发者修改了缓存服务，要求使用自己编译的缓存程序，客户端用环境版本。第一期建议先支持节点已有路径，下一期允许传本地文件。两种来源显式区分。下例中的 **`--cache-binary` 和 `--cache-flag` 仍为目标接口**。
+开发者修改了缓存服务，要求使用自己编译的缓存程序，客户端用环境版本。第一期建议先支持节点已有路径，下一期允许传本地文件。两种来源显式区分。下例保留评审时的接口草案，当前命令请查[开发自测](../dev-selftest.md)。
 
-```bash
+```text
 dingofs-test-runner plan --smoke --module distributed-cache \
   --cache-binary node:/opt/dev/dingo-cache --cache-flag log_v=3
 dingofs-test-runner run --smoke --module distributed-cache \

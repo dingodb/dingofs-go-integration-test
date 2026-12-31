@@ -1,5 +1,7 @@
 # DingoFS Suite 划分与维护成本评审
 
+> **历史记录**　[历史评审与实测](../README.md#历史评审与实测) · [现行套件分类](../../configs/suites/README.md)。结论、配置和行号对应当时版本。
+
 > 这是实施前的评审记录。两份试验补丁已合入工作区，保留供查阅，当前配置无需再次应用。最新入口和资源见[生成索引](../generated/suite-index.md)，查询与计划比较见[选择指南](../suite-selection.md)和[对比说明](../scenario-analysis.md#对比两份离线计划)。
 
 2026-12-16 · 正式 Suite v4 · 16 TiKV 与 40-dingofs-DingoStore 环境 v3 · 离线评审
@@ -50,9 +52,9 @@
 |---|---|---|
 | 快速验证双端可见性和缓存 | [smoke](../../configs/runs/smoke.yaml) | 14 项、5 批，需要两端和已有共享组。这里只选 consistency 的两个入口 |
 | 做日常回归 | [regular](../../configs/runs/regular.yaml) | 75 项、21 批，需要三个受控客户端、共享组和 tar |
-| 在 40 做标准故障专项 | [cluster40-process-fault](../../configs/runs/cluster40-process-fault.yaml) | 7 项，需 `--allow-process-fault`。其中 5 项经本地客户端路由执行，直接用 40 主环境选 `recovery/fault` 缺少 `client.crash` |
+| 在 40 做标准故障专项 | cluster40-process-fault（`configs/runs/cluster40-process-fault.yaml`） | 7 项，需 `--allow-process-fault`。其中 5 项经本地客户端路由执行，直接用 40 主环境选 `recovery/fault` 缺少 `client.crash` |
 | 操作缓存成员 | [cache-member/integration](../../configs/suites/cache/member.yaml#L16) | 8 项中有 4 项涉及进程故障。完整执行需要 `--allow-process-fault` |
-| 验证目录统计或特权水位 | [accounting](../../configs/suites/management/dirstat.yaml#L38) 或 [cluster40-capacity](../../configs/runs/cluster40-capacity.yaml) | 前者 3 项，需 `--allow-filesystem-control`。后者 2 项，需 `--allow-disk-fixture` 并路由到缓存节点 |
+| 验证目录统计或特权水位 | [accounting](../../configs/suites/management/dirstat.yaml#L38) 或 cluster40-capacity（`configs/runs/cluster40-capacity.yaml`） | 前者 3 项，需 `--allow-filesystem-control`。后者 2 项，需 `--allow-disk-fixture` 并路由到缓存节点 |
 
 `fault` 也不能代表全部进程故障范围。除了上表的 7 项，发布必测还有 [writeback-recovery](../../configs/suites/cache/fill-policy.yaml#L58) 的 2 项和成员管理中的 4 项。普通 [缓存联测 integration](../../configs/suites/cache/fill-policy.yaml#L19) 是 10 项，[独立 CI 同名入口](../../configs/ci/client-cache-integration.yaml#L107) 是 11 项且含故障。建议在入口表标出 CI 的独立分发方式和差集，保留其[自包含预设校验](../../internal/config/isolated_cache_profiles_test.go#L115)。
 

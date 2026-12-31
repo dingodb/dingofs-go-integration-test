@@ -1,18 +1,17 @@
 # 集群公共环境清单
 
-[本机写端故障环境模板](templates/local-fault.yaml)供 [fault/process-fault](../runs/fault/process-fault.yaml) 离线索引和专用环境接入使用。文件中的回环地址、程序路径和卷名是占位值。实际运行前复制到私有位置，填入真实环境 ID、MDS、本机写端及独占缓存池，核对环境锁。40 集群使用 [fault/worker-process-fault](../runs/fault/worker-process-fault.yaml) 的节点本地路由。
+[配置指南](../README.md) · [入口与 MDS](#三种入口如何选集群) · [认证](#控制端凭据) · [新建环境](#新建和查看环境) · [离线检查](#离线检查) · [专用缓存](#新环境如何配置专用缓存) · [资源回收](#动态客户端目录和保留策略)
 
-16、40、79 和 DB 集群可选用 [v4 服务端版本核验与 MDS 升级](../../docs/server-preparation.md)。普通回归默认复用现有服务端。
+## 选择已有环境
 
-[集成测试环境评审与执行方案](../../docs/integration-environment-review.md) · 按测试目标选入口，核对资源、执行条件与回收范围。
+先在仓库根目录[构建 Runner](../../README.md#构建与查看用例)。以下命令离线核对环境 ID、入口、部署和资源声明。核对开发 MDS 与集成 MDS 时，请分别查看对应分区。
 
-[env79 独立环境](dedicated/79-dingostore.yaml)由[故障专项](../specials/README.md)单独解析，沿用 `dingostore_external_chaos_v1` 格式。独立清单放在 `dedicated/` 下，开发自测只发现本目录顶层的公共清单。
+```bash
+./devtest environments list
+./devtest environments inspect 40-dingofs --offline
+```
 
-16 集群的工作目录位于 `/mnt/disk3/go-auto`，40 集群的公共环境使用 `/mnt/cache1/go-auto`（`40-dingofs` 的集成测试和 worker 继续使用 `/home/dingofs/dingofs-test` 下的已有目录），79 集群的公共环境使用 `/mnt/disk1/go-auto`。根目录下按 `<环境 ID>/<dev 或 integration>/<组件>` 分开，例如 `/mnt/disk3/go-auto/16-tikv/integration/client`。16-tikv 的隔离缓存按用途分到 `integration/cache/joint` 和 `integration/cache/members`。
-
-新增或重建节点时，先用 `findmnt -T /mnt/disk3`（40 使用 `/mnt/cache1`，79 使用 `/mnt/disk1`）确认数据盘实际挂载在目标路径，再为运行账号创建可写的 `go-auto` 目录。切换工作目录只影响新任务。旧任务按原输入快照恢复，确认旧挂载、进程和未写回数据均已处理后再清理旧目录。
-
-每套公共环境维护一份 `version: 4` YAML。其中 `16-tikv` 和 `40-dingofs` 支持三种入口，另有 9 个仅支持 Integration 的环境，见[完整对应表](../../docs/server-preparation.md#选择集群和环境)。运行 `./devtest environments list` 查看名称、ID 和支持的模式。角色数量、缓存策略、同机要求由套件或 Profile 决定。需要在指定机器上启动 Runner 的任务由 Run 路由调度。
+每套公共环境维护一份 `version: 4` YAML。其中 `16-tikv` 和 `40-dingofs` 支持三种入口，其他环境可查[完整对应表](../../docs/server-preparation.md#选择集群和环境)。角色数量、缓存策略、同机要求由套件或 Profile 决定。需要在指定机器上启动 Runner 的任务由 Run 路由调度。
 
 | 集群清单 | 公共资源 | 入口 |
 | --- | --- | --- |
@@ -37,14 +36,17 @@
 
 ## 三种入口如何选集群
 
+`--target NAME` 只查找本目录顶层的环境，旧个人别名不参与搜索。16-tikv 和 40-dingofs 都支持三种模式，默认 Integration。已有挂载用 `./devtest plan --target 16-tikv --attached --smoke --summary`。16 没有常驻共享缓存组，`--integration --run smoke` 会列出不适用的场景。需要完整覆盖时追加 `--strict-coverage`，缺项即阻止执行。16 专项集成使用 [16 串行回归](../runs/client/integration.yaml)。
+
 | 入口 | 客户端 | MDS 与文件系统 | 分布式缓存 |
 | --- | --- | --- | --- |
 | `attached` | 借用 `attached.clients` | 由现有挂载决定 | 沿用各挂载的实际配置，挂载身份核验不能证明已开启缓存 |
 | `dev` | 提交客户端二进制，使用 `dev.client` | `dev.mds_ref` 选择开发部署的首个 MDS 端点，每批新建并回收临时卷 | 默认关闭。提交缓存二进制后在 `dev.remote_cache.host` 部署同机单成员临时组，注册到本次开发 MDS |
 | `integration` | `integration.client` 的程序或显式替换版本 | 部署清单中的 MDS 和已有卷 | 由公共测试场景选择关闭、借用或临时部署。替换二进制只作用于临时服务 |
 
+以下示例均为离线预览。涉及本地程序时，先把 `./dingo-client` 和 `./dingo-cache` 换成存在且可执行的待测文件。使用现有挂载的第一条命令无需本地程序。
+
 ```bash
-./devtest environments inspect 40-dingofs --offline
 ./devtest attached --target 40-dingofs --dry-run --summary
 ./devtest dev ./dingo-client --target 40-dingofs --dry-run
 ./devtest dev ./dingo-client --target 40-dingofs --cache-binary ./dingo-cache --module distributed-cache --dry-run
@@ -64,6 +66,8 @@
 运行前可用 `./devtest environment status` 查看公共环境占用，或用 `./devtest environment status --target 16-tikv` 查询指定环境。共享资格由 Runner 判定，详见[环境使用状态与异常恢复](../../docs/environment-lock.md)。
 
 ## 查看已有挂载的分布式缓存
+
+以下命令会在线查询目标环境。只查看配置时请加 `--offline`。
 
 ```bash
 ./devtest environments inspect 16-tikv
@@ -87,13 +91,11 @@
 
 ## 控制端凭据
 
-`--target NAME` 只查找本目录顶层的环境，旧个人别名不参与搜索。16-tikv 和 40-dingofs 都支持三种模式，默认 Integration。已有挂载用 `./devtest plan --target 16-tikv --attached --smoke --summary`。16 没有常驻共享缓存组，`--integration --run smoke` 选中 10/16 项。需要完整覆盖时追加 `--strict-coverage`，缺项即阻止执行。16 专项集成使用 [16 串行回归](../runs/client/integration.yaml)。
+登录远端主机和创建临时卷使用不同的凭据。复用已有卷时先确认 SSH 账号与资源归属。
 
 ### 集群 SSH 认证
 
-公共环境共用控制机的 `configs/credentials/ssh.yaml`。部署清单和环境中的主机别名决定登录地址与账号，Runner 按 IP、SSH 端口和用户名查找私钥路径或密码。在项目根目录运行 `./devtest credentials check --target 40-dingofs` 可离线查看每个主机别名和协调节点的认证来源。
-
-新控制机按[SSH 登录配置](../credentials/README.md)创建本机文件。Git 只忽略新目录中的真实 `ssh.yaml`。节点显式认证优先，未匹配时兼容旧的 `.password` 文件及默认 SSH。16-tikv 和 40-dingofs 的 `environment.ssh_credentials_dir` 仅供旧密码文件使用。请勿把凭据写入公共环境或部署清单。
+按[SSH 登录配置](../credentials/README.md)维护本机 `ssh.yaml`。运行 `./devtest credentials check --target 40-dingofs` 离线核对主机别名和协调节点的认证来源。请勿把凭据写入公共环境或部署清单。
 
 MinIO 建卷只读取 `s3_ak` 和 `s3_sk`，凭据文件必须由当前用户持有，权限为 `0600`。公共存储目录使用默认凭据路径时，显式设置的 `DINGOFS_CREDENTIALS_DIR/minio.yaml` 优先。未设置时先查用户配置目录下的 `dingofs-test/credentials/<环境 ID>/minio.yaml`，没有该文件才使用 `/run/secrets/minio.yaml`。Linux 上用户配置目录由 `XDG_CONFIG_HOME` 指定，默认是 `~/.config`。16-tikv 优先读取 `~/.config/dingofs-test/credentials/16-tikv/minio.yaml`，缺失时兼容旧目录 `cluster16`，再回退到公共路径。已有卷无需建卷凭据。
 
@@ -108,12 +110,17 @@ MinIO 建卷只读取 `s3_ak` 和 `s3_sk`，凭据文件必须由当前用户持
 
 两个账号分别匹配各自的凭据。即使服务由 root 部署，也可以用有查询权限的普通用户访问。Runner 不会切换用户或执行 sudo。
 
-单次查询可用 `--query-host`，只接受清单中已登记的别名。第一条命令离线核对角色，第二条在线查询 MDS 状态并检查挂载和缓存成员。第三条用 sunjj 访问已有挂载，请将示例路径换成该用户的实际挂载点。
+单次查询可用 `--query-host`，只接受清单中已登记的别名。第一条命令离线核对角色，第二条预览 sunjj 的挂载计划，最后一条在线查询 MDS 状态并检查挂载和缓存成员，请将示例路径换成该用户的实际挂载点。
 
 ```bash
 ./devtest environments inspect 40-dingofs --query-host node40-sunjj --offline
-./devtest environments inspect 40-dingofs --query-host node40-sunjj
 ./devtest plan --target 40-dingofs --mount node40-sunjj:/home/sunjj/mnt --smoke --summary
+```
+
+以下查询会访问远端。
+
+```bash
+./devtest environments inspect 40-dingofs --query-host node40-sunjj
 ```
 
 长期使用时，按需修改以下 v4 字段。
@@ -123,6 +130,10 @@ MinIO 建卷只读取 `s3_ak` 和 `s3_sk`，凭据文件必须由当前用户持
 - 查询账号不改变锁协调节点、已有挂载登录或管理写操作。建卷、删卷和修改缓存成员仍走原来的执行路径。独立 worker 使用本地配置，不分发控制端私有凭据。
 
 ## 日常维护
+
+16 集群的工作目录位于 `/mnt/disk3/go-auto`，40 集群的公共环境使用 `/mnt/cache1/go-auto`（`40-dingofs` 的集成测试和 worker 继续使用 `/home/dingofs/dingofs-test` 下的已有目录），79 集群的公共环境使用 `/mnt/disk1/go-auto`。根目录下按 `<环境 ID>/<dev 或 integration>/<组件>` 分开，例如 `/mnt/disk3/go-auto/16-tikv/integration/client`。16-tikv 的隔离缓存按用途分到 `integration/cache/joint` 和 `integration/cache/members`。
+
+新增或重建节点时，先用 `findmnt -T /mnt/disk3`（40 使用 `/mnt/cache1`，79 使用 `/mnt/disk1`）确认数据盘实际挂载在目标路径，再为运行账号创建可写的 `go-auto` 目录。切换工作目录只影响新任务。旧任务按原输入快照恢复，确认旧挂载、进程和未写回数据均已处理后再清理旧目录。
 
 | 要修改的内容 | YAML 路径及作用 |
 | --- | --- |
@@ -135,7 +146,7 @@ MinIO 建卷只读取 `s3_ak` 和 `s3_sk`，凭据文件必须由当前用户持
 | 缓存资源 | `integration.remote_cache.borrowed` 借用现有服务，`integration.remote_cache.isolated` 指定临时实例的主机、目录和端口。[生成与检查](#新环境如何配置专用缓存) |
 | 节点本地执行 | `workers.<主机名>` 登记该节点的 Runner 工作根及管理程序。路由只能选取它拥有的资源 |
 
-Attached 组合明确写 `mode: attached`，使用已有挂载，不获取动态客户端或专用池的管理权。默认 Managed 组合按需创建客户端。套件的 `clients` 只写角色、Profile 和子目录关系。环境 v4 与 Suite v4、Run v1/v2/v3 的版本号独立。公共 v2 清单继续可读，升级时按[字段迁移表](../../docs/environment-yaml-final-design.md#三从-v2-迁移到-v3)整体切换。旧式 `clients.instances` 仍用于省略版本或版本 1 的个人环境、示例和独立 CI 模板。
+Attached 组合明确写 `mode: attached`，使用已有挂载，不获取动态客户端或专用池的管理权。默认 Managed 组合按需创建客户端。套件的 `clients` 只写角色、Profile 和子目录关系。环境 v4 与 Suite v4、Run v1/v2/v3/v4 的版本号独立。公共 v2 清单继续可读，升级时按[字段迁移表](../../docs/environment-yaml-final-design.md#三从-v2-迁移到-v3)整体切换。旧式 `clients.instances` 仍用于省略版本或版本 1 的个人环境、示例和独立 CI 模板。
 
 
 ## 新建和查看环境
@@ -272,9 +283,17 @@ env16=configs/environments/16-tikv.yaml
 
 ## 专项选择
 
+[本机写端故障环境模板](templates/local-fault.yaml)供 [fault/process-fault](../runs/fault/process-fault.yaml) 离线索引和专用环境接入使用。文件中的回环地址、程序路径和卷名是占位值。实际运行前复制到私有位置，填入真实环境 ID、MDS、本机写端及独占缓存池，核对环境锁。40 集群使用 [fault/worker-process-fault](../runs/fault/worker-process-fault.yaml) 的节点本地路由。
+
+16、40、79 和 DB 集群可选用 [v4 服务端版本核验与 MDS 升级](../../docs/server-preparation.md)。普通回归默认复用现有服务端。
+
+[集成测试环境评审与执行方案](../../docs/integration-environment-review.md) · 按测试目标选入口，核对资源、执行条件与回收范围。
+
+[env79 独立环境](dedicated/79-dingostore.yaml)由[故障专项](../specials/README.md)单独解析，沿用 `dingostore_external_chaos_v1` 格式。独立清单放在 `dedicated/` 下，开发自测只发现本目录顶层的公共清单。
+
 | 需求 | 使用同一份 40 环境文件的入口 |
 | --- | --- |
-| 同机子目录、目录统计 | [文件系统管理套件](../suites/management/subdir.yaml) 已声明同机要求 |
+| 同机子目录、目录统计 | [子目录](../suites/management/subdir.yaml)和[目录统计](../suites/management/dirstat.yaml)，管理操作需核实授权 |
 | 缓存进程中断与客户端崩溃恢复 | [进程故障清单](../runs/fault/worker-process-fault.yaml)，执行时需 `--allow-process-fault` |
 | 本地客户端崩溃诊断 | [诊断清单](../runs/fault/diagnostics.yaml)，执行时需 `--allow-process-fault` |
 | 磁盘水位夹具 | [容量清单](../runs/cache/capacity.yaml)，执行时需 `--allow-disk-fixture` |
@@ -371,6 +390,8 @@ remote_cache:
 
 现有 quota 用例需要 KiB 级配额，而已核实的 dingo 仅接受整数 GiB；warmup 缺少测试所需的结构化完成结果；trash 仅支持按小时批次恢复。这些专项目前会在创建资源前明确报错，不能以整个 filesystem 套件可解析作为可运行证明。详见[原生管理接口](../../docs/filesystem-admin.md)。
 
+下列预检会连接现场并调用管理工具。只想查看离线计划时使用 `plan --summary`。
+
 ```bash
 ./bin/dingofs-test-runner plan --environment configs/environments/40-dingofs.yaml \
   --config configs/suites/management/dirstat.yaml \
@@ -443,5 +464,10 @@ retention:
 
 ```bash
 ./devtest cleanup --target 40-dingofs --host node40
+```
+
+确认预览中的资源归属、保留期和释放状态后，以下命令会实际删除到期资源。
+
+```bash
 ./devtest cleanup --target 40-dingofs --host node40 --apply
 ```

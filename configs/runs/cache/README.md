@@ -1,17 +1,19 @@
 # 缓存回归 Run
 
+[全部 Run](../README.md) · [缓存机制测试](../../suites/cache/README.md) · [离线预览](#先预览一次) · [执行与覆盖](#执行与覆盖核对)
+
 - [capacity](capacity.yaml) 使用环境提供的 disk-control 节点和 capacity-tests 资源池。实际执行需要 `--allow-disk-fixture`。
 - [consistency](consistency.yaml) 独立执行缓存一致性和普通写回恢复。
 - [observation](observation.yaml) 独立执行限速写回及临时缓存组元数据检查。
-- [all](all.yaml) 执行完整缓存矩阵。下文介绍矩阵和四档补测，两个独立入口不扣除基线。
+- [all](all.yaml) 执行完整缓存矩阵。按已有基线补测时，选择下表中对应的档位。
 
 [按七类测试目标找 Suite](../../../docs/generated/suite-topics.html) · [跨缓存模式的功能回归](../../../docs/generated/cache-coverage.md) · [缓存命中、填充与失效专项](../../../docs/generated/suite-topics.html#cache)
 
-**Test Plan 在项目里就叫 Run。** 想看日常回归要补哪些场景，直接打开 [daily.yaml](daily.yaml)。Go Runner 读取源 Suite 和基线 Run，当场算出缺口。日常补测只执行缺口，不会顺带执行 regular。
+查询日常回归还需补测的场景，请看 [daily.yaml](daily.yaml)。Go Runner 读取源 Suite 和基线 Run，当场算出缺口。日常补测只执行缺口，不会顺带执行 regular。
 
 ## 先预览一次
 
-在仓库根目录使用[本版 Runner](../../../README.md#第一次添加用例或查看覆盖)。以下两条命令只读配置，无需 Python，不探测集群。
+在仓库根目录使用[本版 Runner](../../../README.md#构建与查看用例)。以下两条命令只读配置，无需 Python，不探测集群。
 
 ```bash
 runner=./bin/dingofs-test-runner
@@ -66,9 +68,9 @@ run:
   parallel_groups: true
 ```
 
-1. [双端基础可见性](../../suites/consistency/visibility.yaml) 只写了 `config`，选择整个 Suite。五种对称配置各跑五个用例，非对称配置只跑覆盖写，共 26 项。
-2. 第二行引用 [close-to-open.yaml](../../suites/consistency/close-to-open.yaml) 中的 7 个用例 × 5 种 Profile。日常只取一个用例的 5 种组合，全量和发布基线覆盖其中 4 个首次创建场景，补测计划保留其余 31 个严格检查。基线中的 `cto-matrix` 按缓存配置选择校验时间，延迟检查不能替代严格首次打开检查。
-3. 第三行引用[文件 I/O 对照](../../suites/data/read-write.yaml)。日常取读写模式、追加、稀疏文件三条用例，每条五种配置，共 15 项。
+1. [双端基础可见性](../../suites/consistency/visibility.yaml) 通过 `suite: cross-client-visibility` 指定多入口文件中的一个 Suite。五种对称配置各跑五个用例，非对称配置只跑覆盖写，共 26 项。
+2. 第二项引用 [close-to-open.yaml](../../suites/consistency/close-to-open.yaml) 中的 7 个用例 × 5 种 Profile。日常只取一个用例的 5 种组合，全量和发布基线覆盖其中 4 个首次创建场景，补测计划保留其余 31 个严格检查。基线中的 `cto-matrix` 按缓存配置选择校验时间，延迟检查不能替代严格首次打开检查。
+3. 第三项引用[文件 I/O 对照](../../suites/data/read-write.yaml)。日常取读写模式、追加、稀疏文件三条用例，每条五种配置，共 15 项。
 4. Go Runner 用同一环境离线展开 regular。26 + 5 + 15 = 46 个目标中，10 个场景 ID 已在基线中。其余 36 项合并为 5 批，每批挂载两个客户端。
 
 查看[跨档计划表](../../../docs/generated/cache-coverage.md)时还会看到 4 个 `B*`。它们是 regular 另选、在日常目标之外的组合。把基线和补测取并集，在完整 101 项中有 50 项进入日常。
@@ -101,7 +103,7 @@ Runner 按源 Suite 首次出现的顺序安排任务。同一来源可分多行
 | 修改某档基线、选测范围或并发 | 本目录下对应的 Run 文件。单 Suite 文件可省略 `suite`，多 Suite 来源必须指定 |
 | 更换机器、挂载位置或缓存组 | 通过 `--environment` 选择[环境清单](../../environments/)，再预览计划 |
 
-例如，在独立副本中将已有的 `data.truncate_append_visibility` 加到基础可见性 Suite 的顶层 `cases`，重新执行上面的预览命令即可。完整矩阵从 101 增到 106，五种对称配置各多一项。日常、全量和发布前已有无缓存的截断重写后追加，所以补测数分别变为 40、59、59。PR 没选这条用例，仍补 2 项。
+例如，给 `cross-client-visibility` 添加用例后，重新预览 `daily`、`full` 和 `release`。先按新配对确定目标增量，再按场景 ID 扣除各自基线。不能把全量的增量直接套用到补测计划。
 
 ## 执行与覆盖核对
 
@@ -113,9 +115,10 @@ Runner 按源 Suite 首次出现的顺序安排任务。同一来源可分多行
 
 旧脚本中引用静态补测 YAML 的 `--config` 请改为 `--run-file configs/runs/cache/<档位>.yaml`。全量和发布前分别使用 [full.yaml](full.yaml) 和 [release.yaml](release.yaml)。需要一次性执行全部场景时使用 [all.yaml](all.yaml)。
 
+离线检查各档差异。需要更新生成资料时，复核后再单独运行 `python3 tools/check_cache_coverage.py --write`。
+
 ```bash
 python3 tools/check_cache_coverage.py --details
-python3 tools/check_cache_coverage.py --write
 ```
 
 脚本核对各档目标包含关系，并比较[覆盖表](../../../docs/scenario-analysis.md#跨档查看用例与环境)。`--write` 只刷新覆盖文档。完整范围与初始挂载估算见[缓存覆盖策略](../../../docs/cache-coverage-strategy.md)。

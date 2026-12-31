@@ -1,24 +1,31 @@
 # Run 编排配置
 
-先选测试目的，再选具体清单。Run 名称取本目录下的相对路径，去掉 `.yaml`。例如 `full` 是正式全量回归，`selftest/full` 是原有的 19 项开发自测，`cache/full` 仅补齐正式全量未覆盖的缓存组合。
+[配置指南](../README.md) · [离线预览](#先预览测试范围) · [日常回归示例](#通用日常回归示例40-集群) · [结果验收](#如何验收)
+
+Run 名称取本目录下的相对路径，去掉 `.yaml`。`./devtest plan --run` 接受名称，传给 Runner `--run-file` 的是文件路径。命令均从仓库根目录执行。
 
 | 目的 | 入口 | 选择规则 |
-| --- | --- | --- |
-| 正式回归 | [smoke](smoke.yaml) · [regular](regular.yaml) · [full](full.yaml) · [release](release.yaml) | 冒烟、日常、全量、发布必测。40 为正式范围的参考环境 |
-| 元数据专项 | [metadata/p0](metadata/p0.yaml) · [metadata/full](metadata/full.yaml) | [常规回归范围和独立专项边界](metadata/README.md) |
-| 开发自测 | [selftest/](selftest/README.md) | 同机客户端验证或 40 环境组合 |
-| 客户端回归 | [client/](client/README.md) | 独立基线或日常补测 |
-| 缓存回归 | [cache/](cache/README.md) | 一致性、观察、完整矩阵或按档补测 |
-| 通用故障回归 | [fault/](fault/README.md) | 使用独立故障环境，要求本地写端 |
-| 节点本地测试 | [故障与诊断](fault/README.md) · [磁盘水位](cache/capacity.yaml) | 由环境提供相应 Worker 和专用资源 |
+|---|---|---|
+| 开发快速验证 | [selftest](selftest/README.md) | `--suite smoke` 选开发档位，`--run smoke` 按正式冒烟匹配可用场景。`selftest/full` 只覆盖同机自测 |
+| 冒烟与日常 | [smoke](smoke.yaml) · [regular](regular.yaml) | 用 40-dingofs 作参考环境，核对共享缓存与多端资源 |
+| 全量与发布 | [full](../../docs/full-regression.md) · [release](../../docs/regression-quality.md) | 全量保留诊断与能力缺口，发布按冻结范围验收 |
+| 客户端 | [client](client/README.md) | 组合回归、P0、独立基线或扣除 regular 后补测 |
+| 缓存 | [cache](cache/README.md) | `cache/all` 独立运行整个矩阵，`cache/full` 只补正式 full 的缺口 |
+| 元数据 | [metadata](metadata/README.md) | P0 或完整常规范围。独立故障和规模测试另行验收 |
+| 启动兼容性 | [startup](../../docs/dingo-cli-startup-compatibility.md) | [冒烟](startup/smoke.yaml)、[回归](startup/regression.yaml)、[完整](startup/full.yaml)、[恢复](startup/recovery.yaml)。恢复涉及进程故障 |
+| 受控进程故障 | [fault](fault/README.md) | 使用隔离资源，按本地写端或 Worker 选择计划 |
+| 磁盘水位 | [cache/capacity](cache/capacity.yaml) | 需要 disk-control、专用容量池与磁盘夹具授权 |
+| 定向注入服务故障 | [独立专项](../specials/README.md) | 由 `fault` 子命令按专用清单选取，不传 `--run` |
 
 [全量](full.yaml)和[发布必测](release.yaml)在 `cto-matrix` 的选择项上使用 `cto_mode: auto`，并独立执行 `cache-expiry`。其余选择项沿用原有判断规则。详见[一致性判断时机](../../docs/environment-yaml-configuration.md#复用同一套用例按配置判断)。
 
 新增用例优先修改 [Suite](../suites/README.md)，开发模块选择维护 [modules.yaml](../modules.yaml)。只有需要独立执行的范围才增加 Run。通用计划通过环境参数复用，通用故障测试放入 `fault/`。具体节点在环境文件的 `worker_bindings` 中选择。独立专项场景保留在 [specials/](../specials/)。
 
-旧根目录及 `dedicated/`、`cluster/`、`dev/` 的入口可继续通过 Runner 的 `--run-file` 和开发快捷入口 `--run` 使用。旧文件仍存在时优先读取原文件。直接读取 YAML 的外部工具需要改用下表路径。
+旧脚本迁移时先核对[当前清单](../../docs/generated/suite-index.md#run)。Runner 对部分旧路径提供兼容解析，直接读取 YAML 的外部工具应使用现有文件路径。
 
 ## 先预览测试范围
+
+以下命令仅离线规划。第三条需要将 `./build/dingo-client` 替换为控制机上实际存在的客户端程序。`--summary` 展示摘要，Runner 的 `plan --dry-run` 输出 JSON。省略这两个选项的普通 Runner `plan` 可能探测现场。
 
 ```bash
 ./devtest plan --target 16-tikv --integration --run smoke --summary
@@ -30,30 +37,17 @@
 - 集成回归直接指定 `--run`，也可显式传 `--integration`。正式 smoke、regular、full 的参考范围来自 40 环境。目标环境缺少共享缓存、主机、隔离池或逻辑 Worker 时，计划逐项保留缺口和原因，只执行其余适用场景。相同任务的重复执行仍独立计数。
 - `--attached`、`--mount` 与 `--dev` 可选 smoke、regular、full。它们按 Case 与已有挂载或开发自测的合法组合取交集，场景 ID 和执行结果独立记录。`--require-all` 要求目标 Case 全部匹配。使用 `--run selftest/smoke` 只选同机自测清单，切换开发程序仍要显式选 `--dev`。
 - v2 可切换环境的组合按批次检查，批次内部分资源缺失时整批列入缺口。v4 补测根据目标环境的有效计划和场景 ID 扣除已安排项。基线是否真正通过需要另查同一构建的执行报告。
-- `plan --dry-run` 或 `plan --summary` 不探测在线状态。配置错误、场景身份改变、授权缺失和执行异常不作为正常跳过。没有可执行项、独立故障请求不完整或发布矩阵不符时阻止执行。`release` 仍校验原始冻结矩阵。v1、v2、v4 的 `--strict-coverage` 禁止环境缩减。
+- `plan --dry-run` 或 `plan --summary` 不探测在线状态。配置错误、场景身份改变、授权缺失和执行异常不作为正常跳过。没有可执行项、独立故障请求不完整或发布矩阵不符时阻止执行。`release` 仍校验原始冻结矩阵。v1、v2、v4 的 `--strict-coverage` 禁止环境缩减。直接用 Runner 预览 v3 时请省略该选项，逐项核对编排与报告。
 - 集成部分计划的 JSON 在 `adaptation` 下列出目标数、选中数和缺口。报告的实际覆盖率按真实执行项除以目标项计算，资源缺口不计通过。使用 `./devtest report --execution ID` 查看记录。v1 和 v3 实际执行的子清单保留在被 Git 忽略的 `.adapted/` 下供追溯。归档前不要清理仍需续跑的清单。
 
 ## 入口与环境
 
 [自动生成的入口索引](../../docs/generated/suite-index.md#run)列出每份 Run 的版本、参考环境、覆盖规模、挂载估算、资源与权限。在仓库根目录运行 `./bin/dingofs-test-runner runs list --format json` 可同时查看实际选中的 Suite。
 
-| 入口 | 用途 | 环境指定方式 |
-| --- | --- | --- |
-| [smoke](smoke.yaml) | 双端基础可见性和缓存冒烟 | v1 传入 `--environment` |
-| [regular](regular.yaml) | 日常回归，含文件系统和一致性历史问题 | v1 传入 `--environment` |
-| [full](full.yaml) | [全量回归、已知问题和续跑](../../docs/full-regression.md) | v3 传入目标环境，同机和节点本地路由按资源检查 |
-| [release](release.yaml) | [发布必测](../../docs/regression-quality.md)，排除诊断和能力缺口 | v3 必须匹配 full 冻结矩阵及授权条件 |
-| [client/baseline](client/baseline.yaml) | 排查客户端问题，覆盖可见性、数据完整性、写回恢复和分层缓存，共 15 个场景 | v1 传入 `--environment` |
-| [client/supplement](client/supplement.yaml) | 自动扣除 regular 已选的 11 项，只补测 4 项。单独跑完整基线时无需补测 | v4 传入 `--environment` |
-| [cache/consistency](cache/consistency.yaml) | 缓存一致性和普通写回恢复 | v1 传入 `--environment` |
-| [cache/observation](cache/observation.yaml) | 限速写回和临时缓存组的元数据验证 | v1 传入 `--environment` |
-| [fault/process-fault](fault/process-fault.yaml) | 串行验证客户端崩溃恢复和缓存成员中断 | v1 传入独立故障环境，需要本地写端 |
-| [client/integration](client/integration.yaml) | 顺序执行 Attached 和 Managed 回归 | v2 默认 16-tikv，也可传 `--environment` |
-| [fault/worker-process-fault](fault/worker-process-fault.yaml) | 缓存成员中断及客户端崩溃恢复，关闭启动重试 | v3 需 client-control 绑定和独立缓存池 |
-| [fault/diagnostics](fault/diagnostics.yaml) | 观察未同步写崩溃边界 | v3 需 client-control 绑定 |
-| [cache/capacity](cache/capacity.yaml) | 隔离池的磁盘水位检查 | v3 需 disk-control 绑定和容量池 |
-
-开发自测统一放在 [selftest/](selftest/README.md)，包含 5 档同机自测和 2 份默认使用 40 的环境组合。自测与客户端对照计划都需要单独选择。
+- **v1** 直接选取 Suite。正式 `smoke`、`regular` 由命令行指定环境。
+- **v2** 按选择顺序串行执行，固定环境和可覆盖的默认环境规则见[客户端组合回归](#客户端组合回归)。
+- **v3** 通过路由绑定 Worker。正式 `full`、`release` 及部分进程故障和磁盘专项使用这种编排。
+- **v4** 按矩阵独立执行或扣除基线，见[基线规则](#选取范围和基线)。
 
 新建 v3 发布执行时，结果目录的 `inputs/` 保存全量和发布清单。Full 在当前发布策略匹配时也保存这两份文件。快速调度脚本将匹配清单放在本轮的 `configs/runs/`。导入旧报告只认可当前清单或[内置的历史清单](../../internal/regression/releasehistory/README.md)。
 
@@ -89,67 +83,38 @@ v4 的 `selections_from` 和 `selections` 二选一。前者只导入目标范�
 
 ## 通用日常回归示例（40 集群）
 
-在仓库根目录执行以下命令。前两条离线校验配置、显示每一批的客户端复用和独占原因。最后一条使用环境锁执行测试。
+先离线校验配置，查看各组客户端复用和独占原因。
 
 ```bash
 ./bin/dingofs-test-runner validate --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs.yaml
 ./bin/dingofs-test-runner plan --summary --strict-coverage --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs.yaml
+```
+
+以下命令会获取环境锁并写入测试卷。先核对三端、共享组、工具和登录权限。
+
+```bash
 ./bin/dingofs-test-runner run --strict-coverage --run-file configs/runs/regular.yaml --environment configs/environments/40-dingofs.yaml
 ```
 
 ## 隔离故障回归
 
-`fault/process-fault.yaml` 串行执行 7 个任务，包括 4 种配置的 fsync、1 项 fdatasync、缓存中断时的单端读取和双端覆盖写。前 5 项需要受控的本地写端，远程缓存配置还需要可借用的 shared 组。后 2 项操作独立的 lifecycle-tests 池。40 常规环境可单独规划后 2 项。
-
-```bash
-runner=./bin/dingofs-test-runner
-"$runner" plan --dry-run --strict-coverage --run-file configs/runs/fault/process-fault.yaml \
-  --environment configs/environments/templates/local-fault.yaml
-"$runner" plan --dry-run --strict-coverage --config configs/suites/cache/fallback.yaml \
-  --suite fault --environment configs/environments/40-dingofs.yaml
-"$runner" plan --dry-run --run-file configs/runs/fault/worker-process-fault.yaml \
-  --environment configs/environments/40-dingofs.yaml
-```
-
-以上命令仅生成计划。执行时先核实环境 ID、锁、程序、文件系统、共享组和专用缓存池。使用已核实的配置，将 `plan --dry-run` 换为 `run --allow-process-fault`。授权仅对当次调用有效，不能授予已有挂载或共享缓存的控制权。
-
-40 专项沿用 [full 的节点路由](../../docs/full-regression.md)。检查主控和 node40 两处的环境锁及输出目录。只允许进程故障，无需文件系统管理和磁盘夹具权限。执行后分别检查两个子报告的 `audit`、缓存会话和客户端重启记录，再确认原有共享缓存、临时端口、挂载与进程已回到基线。
+按[通用故障回归](fault/README.md)选择本地写端或 Worker。普通重挂无需进程故障授权。涉及进程中断的计划必须核对隔离资源，执行时单独传 `--allow-process-fault`。授权只对当次调用有效，不能用于控制已有挂载或共享缓存。
 
 ## 同机开发自测
 
-[五档同机 Run](selftest/README.md) 按需选择基础读写、双端可见性、三端收敛、重挂和缓存读路径。
+[同机自测档位](selftest/README.md) 按需选择基础读写、双端可见性、三端收敛、重挂和缓存读路径。
 
 ## 客户端组合回归
 
 v2 的 `default_environment` 提供默认值，显式传入 `--target` 或 `--environment` 时使用指定环境。固定的 `environment` 仍不允许覆盖。两种字段互斥，不能与单条 selection 的环境混用。多集群串行清单仍可省略顶层环境，为每条 selection 分别指定路径。相对路径以 Run 文件目录为基准。
 
-```yaml
-version: 2
-default_environment: ../../environments/16-tikv.yaml
-selections:
-  - config: ../../suites/filesystem/existing-mounts.yaml
-    suite: integration
-  - config: ../../suites/cache/member-lifecycle.yaml
-    suite: integration
-  - config: ../../suites/consistency/convergence.yaml
-    suite: integration
-  - config: ../../suites/management/subdir.yaml
-    suite: integration
-    timeout: 150m
-    cases:
-      - mount_subdir.bidirectional_visibility
-      - mount_subdir.nested_mapping
-      - mount_subdir.rename_boundary_visibility
-```
+参考 [client/integration.yaml](client/integration.yaml)。每项可用 `cases` 筛选源 Suite，保留原有 Profile、顺序与挂载分组。省略时选择整个 Suite，空列表、重复 ID 和未知 ID 会报错。`timeout` 指定该批次的时限，显式命令行超时优先。资源与授权见[客户端回归](client/README.md)。
 
-v2 的每个选择可以用 `cases` 筛选源 Suite 中的用例，保留原有 Profile、顺序与挂载分组。省略时选择整个 Suite。空列表、重复 ID 和未知 ID 会在执行前报错。此处只选择三项，完整的子目录 Suite 还会验证重挂。可用 `timeout` 指定该批次的时限，显式命令行超时优先。
+## 如何验收
 
-完整清单包含 已有挂载、缓存路径、三端一致性和子目录映射四次选择，共 90 项、24 个执行批次。Managed 部分包含缓存成员停机，缺少授权时在首批开始前退出。仅使用已有挂载的自测可以单独选择 Attached 套件。在仓库根目录执行以下命令即可校验或运行整份清单。
-
-```bash
-./bin/dingofs-test-runner validate --run-file configs/runs/client/integration.yaml
-./bin/dingofs-test-runner run --strict-coverage --allow-process-fault --run-file configs/runs/client/integration.yaml
-```
+1. 用本次执行编号查看 `./devtest report --execution ID`，核对目标环境、构建及[统计口径](../README.md#怎样读计划和报告)。
+2. 对比计划目标与实际执行，核查缺口、诊断、失败和清理情况。进程退出码为 0 仍可能有跳过。普通整套 Suite 还要检查 `suite_complete`。
+3. 补测只能与同一构建、同一环境的基线结果一起判断。发布和全量按[回归质量指南](../../docs/regression-quality.md)独立核对。
 
 ## 按模块对比执行证据
 

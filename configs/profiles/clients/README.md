@@ -1,32 +1,46 @@
 # 如何选择客户端预设
 
+[Profile 与拓扑](../README.md) · [选择诊断入口](#选择诊断入口) · [核对实际参数](#从-suite-找到实际参数)
+
 每个预设描述一个客户端的启动参数。日常加用例时，先从[环境组合](../README.md#选择环境组合)选出需要的组合，把组合名写入 Suite 的 `matrix[].profiles`。需要改变某个客户端的缓存行为时，再查下表。
 
-| 要验证什么 | 参数文件 | 预设数 |
-| --- | --- | ---: |
-| 互换直接和缓冲路径，验证区间修改 | [range-io.yaml](range-io.yaml) | 2 |
-| 基础读写、本地读缓存、写回及重启恢复 | [local.yaml](local.yaml) | 8 |
-| 借用环境已有的缓存组 `shared`，验证分层缓存、填充和写回 | [remote-shared.yaml](remote-shared.yaml) | 9 |
-| 使用本批次申请的独立缓存组 `subject`，验证读写、重挂和成员中断 | [remote-isolated.yaml](remote-isolated.yaml) | 5 |
-| 对照 FUSE 和 VFS 缓存，定位跨客户端的元数据可见性问题 | [metadata.yaml](metadata.yaml) | 16 |
-| 每次只调整读端的一个元数据缓存参数 | [reader-metadata.yaml](reader-metadata.yaml) | 6 |
+| 要验证什么 | 参数文件 |
+| --- | --- |
+| 关闭重开时对照直接 I/O 与缓存路径 | [cto.yaml](cto.yaml) |
+| 互换直接和缓冲路径，验证区间修改 | [range-io.yaml](range-io.yaml) |
+| 基础读写、本地读缓存、写回及重启恢复 | [local.yaml](local.yaml) |
+| 借用环境已有的缓存组 `shared`，验证分层缓存、填充和写回 | [remote-shared.yaml](remote-shared.yaml) |
+| 使用本批次申请的独立缓存组 `subject`，验证读写、重挂和成员中断 | [remote-isolated.yaml](remote-isolated.yaml) |
+| 对照 FUSE 和 VFS 缓存，定位跨客户端的元数据可见性问题 | [metadata.yaml](metadata.yaml) |
+| 每次只调整读端的一个元数据缓存参数 | [reader-metadata.yaml](reader-metadata.yaml) |
 
 [远程组合矩阵](#远程组合矩阵) · [本地组合矩阵](#本地组合矩阵) · [元数据组合矩阵](#元数据组合矩阵) · [读写路径与证据](#读写路径与证据) · [从 Suite 找到实际参数](#从-suite-找到实际参数)
+
+## 专项参数如何配对
+
+| 目标 | 预设与对照方式 |
+|---|---|
+| [关闭重开](../topologies/cto.yaml) | 用 `cto-direct` 做直接 I/O 基线，对照 `local-read-cache`。先区分同一挂载上的独立进程与两套独立客户端 |
+| [区间读写](../topologies/range-io.yaml) | `range-direct` 与 `range-buffered` 只改变 FUSE 直接 I/O 开关。区间操作用两端直接，路径互换用一端直接一端缓冲，共享映射用两端缓冲 |
+| [读端目录项](reader-metadata.yaml) | `plain-entry-zero` 和 `plain-dentry-zero` 分别关闭 FUSE entry 和 VFS dentry 缓存。共享远程组对照使用 `remote-entry-zero` 和 `remote-dentry-zero` |
+| [读端属性](reader-metadata.yaml) | `plain-attr-zero` 和 `plain-inode-zero` 分别将 FUSE 属性与 VFS inode 属性缓存时间设为零 |
+
+读端单参数对照选 [metadata.yaml](../../suites/consistency/metadata.yaml) 的 `diagnostics`。保留控制组，按[试验步骤](../../../docs/scenario-design/README.md#读端缓存对照试验)检查实际参数和采样时间。
 
 ## 选择诊断入口
 
 | 目标 | 配置文件和 Suite | 验证范围 |
 | --- | --- | --- |
 | 分层读与覆盖写 | [layered.yaml](../../suites/cache/layered.yaml) | 本地冷读、热读、清理后再读、覆盖后的版本 |
-| 只改变一个元数据开关 | [consistency/namespace.yaml](../../suites/consistency/namespace.yaml) 的 `metadata-single` | 一个默认读端和五个变体，每组执行相同的三条 Case |
+| 只改变一个元数据开关 | [consistency/metadata.yaml](../../suites/consistency/metadata.yaml) 的 `metadata-single` | 一个默认读端和五个变体，每组执行相同的三条 Case |
 | 区分节点命中和回源 | [cache/fill-policy.yaml](../../suites/cache/fill-policy.yaml) 的 `node-read` | 单成员独立组的首次读取与复读 |
-| 远端写回重启恢复 | 同文件的 `writeback-recovery` | 待上传、已上传两个阶段各独立申请一次缓存成员 |
+| 远端写回重启恢复 | [recovery/cache-restart.yaml](../../suites/recovery/cache-restart.yaml) 的 `writeback-recovery` | 待上传、已上传两个阶段各独立申请一次缓存成员 |
 
-在仓库根目录执行以下命令可预览六组元数据对照。替换配置文件和 Suite 名可预览另外三项。`--dry-run` 只展开计划。四项诊断均需显式选择，常规回归清单保持原有范围。
+在仓库根目录执行以下命令可预览六组元数据对照。其他诊断请同时替换配置文件和 Suite 名。`--dry-run` 只展开计划。用 `suites find --case ID` 核对常规计划是否已选取相同组合。
 
 ```bash
 ./bin/dingofs-test-runner plan --dry-run --strict-coverage \
-  --config configs/suites/consistency/namespace.yaml \
+  --config configs/suites/consistency/metadata.yaml \
   --suite metadata-single --environment configs/environments/40-dingofs.yaml
 ```
 
@@ -83,6 +97,7 @@
 | --- | --- | --- | --- | --- |
 | `no-cache` | 关 | 开 | 关 | 基础读写，核对缓存计数 |
 | `no-cache-stage-off` | 关 | 关 | 关 | fdatasync 崩溃边界及文件工具回归 |
+| `strict-rename-reader` | 关 | 关 | 关 | 严格改名读端，关闭跨路径元数据复用 |
 | `local-read-cache` | 开 | 开 | 关 | 连续直接读取，核对本地加载 |
 | `local-read-cache-stage-off` | 开 | 关 | 关 | 关闭暂存，检查跨端重开可见性 |
 | `local-selective-writeback` | 开 | 开 | 仅匹配后缀 | 全局关闭，`.txt:.yaml` 暂存，`.dat` 透写。用 `single.local-writeback.selected-suffixes` 选测 |
@@ -90,6 +105,7 @@
 | `local-writeback-default-suffix` | 开 | 开 | 开 | 沿用默认后缀策略，需核实具体文件是否匹配 |
 | `local-writeback-rate-limited` | 开 | 开 | 开 | 限制写入带宽，检查旧暂存数据是否覆盖新版本 |
 | `local-writeback-backlog` | 开 | 开 | 开 | 额外限制分片和上传并发，验证重启后暂存重放 |
+| `local-writeback-history` | 开 | 开 | 开 | 关闭预取和 FUSE 元数据缓存，使用缓冲读写 |
 
 ## 元数据组合矩阵
 
@@ -105,12 +121,12 @@
 | FUSE 属性 | — | `local-writeback-fuse-attr-off` | — |
 | FUSE 目录项 | — | `local-writeback-fuse-entry-off` | — |
 | FUSE 目录读取 | — | `local-writeback-fuse-readdir-off` | — |
-| FUSE 三项和 VFS inode 属性 | — | — | `shared-remote-fuse-inode-off` |
+| FUSE 三项和 VFS inode 属性 | — | `local-writeback-fuse-inode-off` | `shared-remote-fuse-inode-off` |
 | FUSE 三项和 VFS 目录项 | — | — | `shared-remote-fuse-dentry-off` |
 
 [跨端一致性套件](../../suites/consistency/namespace.yaml) 使用第一组预设。默认读端 `no-cache` 的 `cache_store / enable_stage` 是 `none / true`，三个变体均为 `disk / false`。直接比较它们只能说明组合有差异。要定位某个 TTL 的影响，需固定其他生效参数。
 
-[元数据诊断套件](../../suites/consistency/metadata.yaml) 的 `metadata-cache` 使用后两组预设，只替换 `client2`。本地写回对照使用 `local-writeback-default-suffix`，共享远程组对照使用 `shared-remote-fill-on-write`。例如，比较 `remote-fuse` 和 `remote-fuse-inode`，可在关闭相同 FUSE 缓存的条件下观察 VFS inode 属性缓存的影响。
+[元数据诊断套件](../../suites/consistency/metadata.yaml) 的 `metadata-cache` 使用后两组预设，只替换 `client2`。本地写回对照使用 `local-writeback-default-suffix`，共享远程组对照使用 `shared-remote-fill-on-write`。例如，比较 `shared-remote-fuse-off` 和 `shared-remote-fuse-inode-off`，可在关闭相同 FUSE 缓存的条件下观察 VFS inode 属性缓存的影响。
 
 [单变量对照](../../suites/consistency/metadata.yaml) 的 `metadata-single` 固定 `client1` 为 `local-writeback-default-suffix`。`client2` 从相同预设开始，每次只将 VFS 目录项、VFS inode 属性、FUSE 属性、FUSE 目录项或 FUSE 目录读取中的一项置零或关闭。六组均在发布 10 秒后检查创建、覆盖、截断、改名及原先不存在的路径。对照前查看实际 `client.conf`，如果基础配置已关掉目标开关，该组就没有有效差异。结果只能说明这个检查时点的可见性。
 
@@ -167,7 +183,7 @@
 
 CTO（Close-to-Open）关注写端关闭后，另一客户端重新打开文件能看到哪个版本。部分缓存路径用例名称里的 `cto` 沿用“关闭写回”的命名习惯。判断实际可见性要看用例规定的时点。
 
-[关闭重开套件](../../suites/consistency/close-to-open.yaml) 同时选择写回和非写回组合。[跨端可见性用例](../../../internal/cases/definitions/data/close_to_open_visibility.yaml) 在写端 `fsync` 并成功关闭后计时，读端在 10 秒边界打开文件，核对内容、长度、大小和修改时间。该结果只说明这个观察时点的可见性。
+[关闭重开套件](../../suites/consistency/close-to-open.yaml) 同时选择写回和非写回组合。[跨端可见性用例](../../../internal/cases/definitions/data/close_to_open_visibility.yaml) 要求写端 `fsync` 并成功关闭后，读端立即首次打开文件，核对内容、长度、大小和修改时间。不能等待普通一致性窗口，也不能用重试覆盖首次读取结果。
 
 ## 从 Suite 找到实际参数
 
@@ -179,12 +195,13 @@ CTO（Close-to-Open）关注写端关闭后，另一客户端重新打开文件�
 | `dual.local-read.stage-off` | `local-read-cache-stage-off` |
 | `dual.shared-remote.fill-on-write` | `shared-remote-fill-on-write` |
 | `dual.local-writeback.default-suffix` | `local-writeback-default-suffix` |
+| `dual.layered-cache` | `local-and-remote-cache` |
 
 例如只想在已有远程组上验证关闭后重开的可见性，可以在仓库根目录离线查看这一项。
 
 ```bash
 ./bin/dingofs-test-runner plan --dry-run \
-  --config configs/suites/consistency/namespace.yaml \
+  --config configs/suites/consistency/close-to-open.yaml \
   --environment configs/environments/40-dingofs.yaml \
   --suite close-to-open --case data.close_to_open_visibility \
   --environment-profile dual.shared-remote.fill-on-write

@@ -1,10 +1,27 @@
 # 用例设计与实现
 
-配置中的客户端统一命名为 `client1/client2/client3`。下文的 writer、reader 表示用例步骤中的操作职责：双客户端用例通常由 client1 写、client2 观察，三客户端用例增加 client3；单客户端用例在 client1 上完成读写。这些描述不是 Suite 的客户端键名。
+[文档中心](../../docs/README.md) · [新增用例](#新增用例的接入约定) · [时序与隔离](#时序敏感用例的编排) · [逐项判据](#逐项用例描述) · [执行证据](#判定与证据)
 
-[普通用例先写一份 YAML 调试](#新增用例的接入约定) · [跨端覆盖写六步与失败示例](../../docs/case-authoring/README.md)
+| 目标 | 入口 |
+|---|---|
+| 使用已有动作编写普通 Case | [YAML 草稿、调试与接入](../../docs/case-authoring/README.md) |
+| 查某条用例的定义或覆盖 | [用例目录](../../docs/generated/case-catalog.md) · [Suite 选择与维护](../../configs/suites/README.md) |
+| 实现新的动作或专用流程 | [扩展动作与测试](#扩展动作与测试) · [框架扩展](../../docs/framework-design.md#5-扩展与验证) |
 
-[96 条故障用例](definitions/fault/)保留原编号。6 条 Go 用例使用[共享步骤片段](fragments/external-chaos.yaml)。其余 90 条 v2 定义由 `tools/sync_fault_cases.py` 生成，记录原 YAML 相对路径和摘要、展开的步骤、检查点、环境契约及故障配置。用 `cases list --category fault` 查询，使用 `cases show TC-FAULT-EXTERNAL-CHAOS-001` 展开步骤。普通 Suite 和回归选测只读取常规目录，外部故障使用[独立套件](../../configs/specials/README.md)，由 [fault run](../../docs/fault-testing.md) 单独授权执行，检查结果写入 `fault.json` 和批次 HTML 报告。
+## 从定义到执行
+
+1. [加载器](definition_load.go)读取内置定义和片段。[编译器](definition_compiler.go)检查输入，展开步骤并绑定动作与检查项。
+2. `actor` 使用 `client1`、`client2`、`client3`。下文的 writer、reader 表示操作职责。双端通常由前者写入、后者观察，单端在同一角色上完成读写。
+3. [动作执行器](action.go)执行可复用操作。需要保留句柄、回调或资源状态的专用流程由相应的 Go 实现处理。每个实例独立保存状态。
+4. 查看 `step_executions` 和检查账本，按步骤区分操作失败、内容不符、未执行和证据缺失。跨端覆盖写的实例见[失败示例](../../docs/case-authoring/README.md#跨客户端覆盖写)。
+
+### 独立故障用例
+
+[故障定义](definitions/fault/)保留原编号。原生流程可引用[共享步骤片段](fragments/external-chaos.yaml)，迁移流程由 [同步脚本](../../tools/sync_fault_cases.py)记录原 YAML 路径、摘要、步骤、环境契约和故障配置。数量及来源见[故障定义说明](../../docs/fault-testing.md#用例定义)。重新构建后用 `cases list --category fault` 核对内置目录，用 `cases show TC-FAULT-EXTERNAL-CHAOS-001` 查看展开步骤。
+
+独立故障用例由[专项套件](../../configs/specials/README.md)选取，实际运行须单独授权，结果见 `fault.json` 和批次 HTML 报告。普通回归中的[受控进程故障](../../configs/runs/fault/README.md)使用另一套入口和权限。
+
+## 执行步骤与断言
 
 **v2 用例按 `steps` 展开后的顺序执行。** `operation` 写业务动作，`actor` 指明执行的客户端。简写的每一步都要填写 `checks`，用固定中文短句列出通过条件。框架分配步骤 ID，并核对这些条件与实际动作的检查是否一致。新用例采用 v2。普通读写直接组合动作；需要跨步骤保存句柄、基线或故障回调的用例按 YAML 顺序驱动相应的 Go 阶段。每次运行独立保存状态。[用例迁移清单](../../docs/case-migration-inventory.md)。其中并发定位写是一个业务步骤，运行时展开为八个带客户端、块号和偏移的分支。[读写片段](fragments/write-read.yaml) · [并发用例](definitions/data/disjoint_pwrite.yaml)
 
@@ -34,7 +51,7 @@
 
 预期数据由输入参数、运行 seed 和数据版本确定，独立于读回结果。长度、内容或摘要检查使用这些预期值。报告中的已验证字节数仅统计实际通过的内容或摘要检查，不设最低量，不作为单独的通过门槛；读取次数、重试、指标采样或稳定性观察不会自动增加该统计。完整性要求由对应的长度、内容、摘要以及每文件或聚合检查保证，不能用字节总量代替这些检查。
 
-例如修改 `definitions/fs/smoke.yaml`：
+例如，下面的 `parameters` 将改变 `definitions/fs/smoke.yaml` 的文件名和大小。
 
 ```yaml
 parameters: {filename: sample.bin, version_size: 128KiB}
@@ -111,23 +128,25 @@ matrix:
 
 这些用例都可以更换 ID 和名称，按原参数约束修改输入。各类动作对同一文件的预期内容不同，不能把单端版本写和并发定位写等混在一起。简写默认使用 v2 和 `regression`，可填写 `description`、`category` 和 `run_level`。未填写分类时，`fs` 对应基础功能，`xattr`、`metadata`、`meta` 对应元数据一致性，其余默认数据一致性。实际执行范围由 Suite 和 Profile 选择。
 
-从仓库根目录运行以下命令。草稿校验和正式目录共用编译器。文本预览可核对角色、步骤 ID、检查及其预期，展开 YAML 可查看内部检查键。
-
-```bash
-runner=./bin/dingofs-test-runner
-draft=docs/case-authoring/repeated_read.yaml
-"$runner" cases validate --file "$draft"
-"$runner" cases show --file "$draft"
-"$runner" cases show --file "$draft" --format yaml
-```
-
-用 `cases plan --file "$draft" --profile single.no-cache.stage-off --environment configs/environments/40-dingofs.yaml --summary` 离线查看单个场景。需要实际运行时，按[草稿调试说明](../../docs/case-authoring/README.md#直接调试草稿)执行。草稿只在本次命令中可见。
+[校验草稿](../../docs/case-authoring/README.md#校验和预览草稿)与正式目录共用编译器。用 `cases show --file PATH --format yaml` 复核步骤、角色和检查键。草稿只在本次命令中可见。
 
 正式 Case 随二进制构建。把文件放入 `internal/cases/definitions/<分类>/` 后需要重新构建 Runner，再用 `plan --dry-run --describe` 核对选择。只调整 Suite 时直接读取新配置。全量和发布必测还有[范围审核](../../docs/regression-quality.md)。
 
+## 扩展动作与测试
+
 只有已有动作无法验证目标时才开发 Go 动作，同时补齐参数校验、执行逻辑、证据和反例。重挂载、崩溃恢复、缓存故障等流程保留专用 Go 实现和显式步骤。专用动作绑定资源要求和生命周期，不能仅换一个用例 ID 复用。
 
-**何时需要检查并发策略？** 新增用例可以先按默认独占策略接入。需要并行时，再分别核对组内和跨组策略。例如 `fs.smoke` 的组内策略允许并行，但两个 Group 共用同一固定挂载时仍须串行。若用例会重启客户端或读取共享缓存计数，还要把这些资源纳入判断。[并行调度与资源隔离](../../docs/group-parallel-execution.md)
+1. 核对[默认步骤](actions.yaml)与[简写检查映射](compact_checks.go)，为新输入和未知字段增加编译器测试。
+2. 在对应实现中记录实际值和独立生成的预期值。影响判定时更新行为修订号。新操作涉及远程调用时还要验证 Helper 的返回值及失败证据。
+3. 参照[动作测试](action_test.go)注入短写或错误内容，确认失败能定位到正确步骤，后续步骤不会误报成功。以下命令在仓库根目录运行本地测试。
+
+```bash
+go test -buildvcs=false ./internal/cases -run '^(TestExecutable.*|TestOverwriteVisibilitySteps)$' -count=1
+```
+
+### 并发与隔离
+
+新增用例可以先按默认独占策略接入。需要并行时，再分别核对组内和跨组策略。例如 `fs.smoke` 的组内策略允许并行，但两个 Group 共用同一固定挂载时仍须串行。若用例会重启客户端或读取共享缓存计数，还要把这些资源纳入判断。[并行调度与资源隔离](../../docs/group-parallel-execution.md)
 
 普通用例复用现有客户端操作。需要扩展 Helper 操作或控制客户端重启时，参见[框架扩展说明](../../docs/framework-design.md#5-扩展与验证)。
 
@@ -468,6 +487,12 @@ writer 先创建 1 MiB 目标文件，再连续 200 次写入完整暂存文件�
 
 **通过条件：**13 项必要检查全部通过。报告保留每次读取的长度与摘要、属性存在性和大小观察。执行器单次高层读取上限为 16 MiB，可识别 8 MiB 之后出现多余字节的 EOF 错误。
 
+### `data.multi_reader_visibility`：多个独立读端可见性
+
+Group 至少声明 `client1`、`client2`、`client3`。`client1` 发布，其他选中的客户端分别作为独立读端，同时需要在环境中定义对应实例。writer 发布同一份由 seed 确定的 64 KiB 内容并关闭文件，所有读端从同一发布时间起并发验证完整内容和收敛时间，各自在共同的 10 秒边界执行最终观察。报告按角色保留观测，`all-readers-content` 汇总每个读端的完整内容检查，报告仅统计实际通过的内容检查所验证的字节数。此用例不重启客户端；原有双端用例仍只使用 writer 和 reader。
+
+客户端要求由 Go 注册固定：无客户端、单客户端、writer/reader 或 writer 加多个 reader。多读端用例声明最少读端数，执行时覆盖 Group 中全部连续编号的 reader。Group 配置仍负责实际端点与 Profile；独立挂载和同一文件系统关系继续在准备阶段校验。`cases show` 的文本及 JSON 展示注册要求，YAML 导出只包含可重新加载的用例定义。
+
 ## 判定与证据
 
 - `definitions/` 中 YAML 的 `steps[].checks` 列出必须出现且通过的检查项，缺项不能得到 PASS。报告 JSON 的 `Checks` 给出账本检查结果，`step_executions` 中的 `helper_events` 记录系统调用证据，`cache_path` 保存远程缓存路径证据；已验证字节数仅作为统计信息。
@@ -488,7 +513,7 @@ writer 先创建 1 MiB 目标文件，再连续 200 次写入完整暂存文件�
 
 ## 与旧项目用例的关系
 
-设计时参考了 `/mnt/disk3/sun-ai/auto/dingofs-integration-test/testcases/client_test_cases/` 下的用例描述。下表是场景来源和差异，不表示新旧用例等价，也不沿用旧用例 ID 作为当前报告 ID。
+旧场景取自独立仓库 `dingofs-integration-test` 的 `testcases/client_test_cases/`，见[迁移清单](../../docs/client-test-migration/README.md)。下表是场景来源和差异，不表示新旧用例等价，也不沿用旧用例 ID 作为当前报告 ID。
 
 | 当前用例 | 参考的旧用例 | 当前实现与旧描述的主要差异 |
 | --- | --- | --- |
@@ -505,9 +530,3 @@ writer 先创建 1 MiB 目标文件，再连续 200 次写入完整暂存文件�
 | `data.truncate_extend_zero_fill` | `dfs_scenarios/consistency/data_visibility/dfs_truncate_extend_zero_fill_multiclient.yaml`（`TC-CLIENT-DFS-SCENARIO-TRUNCATE-EXTEND-001`） | 保留旧用例 1 MiB→8 MiB 和新增区域全零的目标；当前 40 集群使用 `no-cache` Profile，在 10 秒边界检查最终状态，不等同于旧用例的无缓存/direct I/O 挂载和 180 秒超时。 |
 
 当前已有独立的同路径重建（`data.unlink_recreate_visibility`）、多读端（`data.multi_reader_visibility`）和重挂载（`data.remount_persistence`）用例。对照旧场景时，应逐项核对客户端 Profile、读写顺序、判定边界和证据。
-
-### `data.multi_reader_visibility`：多个独立读端可见性
-
-Group 至少声明 `client1`、`client2`、`client3`。`client1` 发布，其他选中的客户端分别作为独立读端，同时需要在环境中定义对应实例。writer 发布同一份由 seed 确定的 64 KiB 内容并关闭文件，所有读端从同一发布时间起并发验证完整内容和收敛时间，各自在共同的 10 秒边界执行最终观察。报告按角色保留观测，`all-readers-content` 汇总每个读端的完整内容检查，报告仅统计实际通过的内容检查所验证的字节数。此用例不重启客户端；原有双端用例仍只使用 writer 和 reader。
-
-客户端要求由 Go 注册固定：无客户端、单客户端、writer/reader 或 writer 加多个 reader。多读端用例声明最少读端数，执行时覆盖 Group 中全部连续编号的 reader。Group 配置仍负责实际端点与 Profile；独立挂载和同一文件系统关系继续在准备阶段校验。`cases show` 的文本及 JSON 展示注册要求，YAML 导出只包含可重新加载的用例定义。

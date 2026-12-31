@@ -1,5 +1,7 @@
 # 缓存机制专项
 
+[全部 Suite](../README.md) · [缓存回归与补测](../../runs/cache/README.md) · [离线查询](#离线查看) · [新增用例](#如何增加用例)
+
 本地、远程、分层由 Profile 选择。同一份配置能验证普通读写，也能验证机制。下表按验证目标查找实际 YAML，多个目标可以共享同一会话。
 
 | 目标 | 选择文件和 Suite | 通过依据 |
@@ -12,7 +14,7 @@
 | writeback · 写回与暂存 | [read-path.yaml](read-path.yaml) 的 cache.local_disk_writeback_read 等 | 检查暂存和读取计数。重启后的持久性见 [writeback.yaml](../recovery/writeback.yaml) |
 | eviction · 淘汰 | [eviction.yaml](eviction.yaml) 的 bounded-capacity | 工作集超过容量后，已热文件重新回源并再次命中 |
 | capacity · 容量与水位 | [capacity.yaml](capacity.yaml) | 目录比例与剩余空间阈值，特权夹具单独授权 |
-| warmup · 预热 | [warmup.yaml](../management/warmup.yaml) 的 integration | 当前验证请求、文件数量和内容。预热后首次读的命中证据待补 |
+| warmup · 预热 | [warmup.yaml](../management/warmup.yaml) 的 integration | 目标为请求、文件数量和内容。先核对[管理接口限制](../../../docs/filesystem-admin.md)，首次读取是否命中另验 |
 | member · 成员管理 | [member.yaml](member.yaml) | 加入、权重、退出、重启和状态变化 |
 | fallback · 异常回退 | [fallback.yaml](fallback.yaml) 的 fault | 已检查成员离线和恢复期间的读写正确性，具体回退来源仍需路径证据 |
 
@@ -22,10 +24,10 @@
 
 [本地失效专项](local-invalidation.yaml) 的 `single.local-read.stage-on` 包含等长覆盖、追加、截短、删除重建和改名后原名重建。5 项在同一受管挂载上串行执行，各自使用独立工作目录。变更后的首次读取允许复用未改变的缓存块，错误内容立即失败。详见[样本与验收记录](../../../docs/scenario-design/cache-gap-plan.md)。
 
-只运行这 5 项时指定 Profile。将 `run` 换为 `plan --summary` 可以离线预览。
+先离线预览这个 Profile。确认可以写入测试卷并独占客户端计数器后，再用 `run` 执行相同范围。
 
 ```bash
-./bin/dingofs-test-runner run --environment configs/environments/40-dingofs.yaml \
+./bin/dingofs-test-runner plan --summary --environment configs/environments/40-dingofs.yaml \
   --config configs/suites/cache/local-invalidation.yaml \
   --environment-profile single.local-read.stage-on
 ```
@@ -54,7 +56,7 @@ runner=./bin/dingofs-test-runner
 client=configs/suites/cache
 env40=configs/environments/40-dingofs.yaml
 
-# 查看三个专项及其资源要求
+# 查看缓存目录下各专项及资源要求
 "$runner" suites list --domain cache
 
 # 单独查看双端刷新矩阵，再查看一条用例的步骤与断言

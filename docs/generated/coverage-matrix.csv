@@ -2,6 +2,7 @@ Case,Profile,PR,Daily,Full,Release,Module,Source,Suite,ScenarioID
 cache.joint_remote_capacity_cycle,single.isolated-remote.capacity-2mib,-,-,B,B,cache-capacity,,cache/eviction#bounded-capacity,v1-d3f8ab091377f1adc7f6a93001291593c737eb2ed059ca2b6f29bcfb15d1e3e6
 cache.joint_remote_delete_recreate,"joint-fill, single.isolated-remote.fill-on-write",-,-,B,B,distributed-cache,,"cache/fill-policy#integration, cache/member-lifecycle#integration",v1-8dbb16949060673b356269b92f17640833b25b6bfb743d8c64425f366d51f618
 cache.joint_remote_direct_read,"joint-fill, single.isolated-remote.fill-on-write",-,-,Bx2,Bx2,distributed-cache,,"cache/fill-policy#integration, cache/fill-policy#smoke, cache/member-lifecycle#integration",v1-92600d376171c269518f50d1a6b02051180962471575e070a6644c96d2c2a301
+cache.joint_remote_expire_refill,single.isolated-remote.fill-on-write,-,-,B,B,distributed-cache,,cache/expiry#cache-data-expiry,v1-0b0d8b13e0bafbef72b9ae196bec325c8c15846a4dc068f18ab6c17f080dd3b4
 cache.joint_remote_fill_write_read,"joint-fill, single.isolated-remote.fill-on-write, single.startup.client-conf-cache-conf",-,-,Bx2,Bx2,distributed-cache,,"cache/fill-policy#integration, cache/fill-policy#smoke, cache/member-lifecycle#integration, cache/startup-compatibility#startup-compatibility",v1-ca8189b8103b85b5879ba9becd1853f100ec36d8144af4bdd6630e3b7b988172
 cache.joint_remote_fill_write_read,single.startup.client-args-cache-args,-,-,-,-,distributed-cache,,cache/startup-compatibility#startup-compatibility,v1-d93f666098151769fb42a20ee7eca917f0115853edda53a51d3662716163dd45
 cache.joint_remote_fill_write_read,single.startup.client-args-cache-conf,-,-,-,-,distributed-cache,,cache/startup-compatibility#startup-compatibility,v1-4deeab4cec63c2db0369e3f751a6feb0d9b3a49249aa6cdb60490d5611b0423b
@@ -28,6 +29,12 @@ cache.layered_peer_handoff,dual.layered-cache,-,-,B,B,distributed-cache,,cache/i
 cache.layered_read,single.layered-cache,-,B,B,B,distributed-cache,,"cache/layered#cache-layered-read, consistency/visibility#regression",v1-b13cd883287d9aa2427a8bd5842d173dae138a6616ac540d60a1e694fbab30b1
 cache.local_disk_read,"local-disk-cache-cto, single.local-read.stage-on",-,B,B,B,client-cache,,"cache/local-hit#local-read, cache/member-lifecycle#integration, cache/read-path#cache-read-path",v1-75e4c9f43943bb164f100e14f46964f549e8f0e01893631dbb97a9b54972a38e
 cache.local_disk_writeback_read,"local-disk-cache-writeback, single.local-writeback.all-suffixes",-,B,B,B,client-cache,,"cache/member-lifecycle#integration, cache/read-path#cache-read-path",v1-dfc8385e980a934f210d6ad9d66424e33c17a69ac9c68f05b83c4990e0893cff
+cache.local_expire_refill,single.local-read.stage-on,-,-,B,B,client-cache,,cache/expiry#cache-data-expiry,v1-9029c5fe782d5d952608b848b1055ec5b18a51c1aee5ba5d7abb9c6a20e0fa97
+cache.local_hot_append,single.local-read.stage-on,-,B,B,B,client-cache,,cache/local-invalidation#cache-local-invalidation,v1-6fc96d88aefb02e631129871c0fb228a7223e9df8d8b61039b7cac9239f82fc1
+cache.local_hot_overwrite,single.local-read.stage-on,-,B,B,B,client-cache,,cache/local-invalidation#cache-local-invalidation,v1-3cf64905f0b232225bc1c1c99ef89a37061b7468e78c8cceb53d1ff925c8e1fd
+cache.local_hot_rename_recreate,single.local-read.stage-on,-,B,B,B,client-cache,,cache/local-invalidation#cache-local-invalidation,v1-ac43a838720a5dc2be7577beac0e659e02703c0f2c38b7cbf63323aa61a8cac6
+cache.local_hot_truncate,single.local-read.stage-on,-,B,B,B,client-cache,,cache/local-invalidation#cache-local-invalidation,v1-162808f079e209c0110cfb5ca458fc12203022ab6142c796d7dd0d5b753129b7
+cache.local_hot_unlink_recreate,single.local-read.stage-on,-,B,B,B,client-cache,,cache/local-invalidation#cache-local-invalidation,v1-acb4f88b13bc45a4b1791596b52954f5d4c427b7f54e5f99582d3c02154648cd
 cache.local_stage_remote_fill_false_cto_read,"local-stage-remote-fill-false-cto, single.local-stage-isolated-remote.fill-on-read",-,-,B,B,distributed-cache,,"cache/fill-policy#isolated-clients, cache/member-lifecycle#integration",v1-e7cdeb1f00ba2a0cad8d09230727ebff8e93e5d1d9f83d15d80a9b8b40560f07
 cache.local_stage_remote_fill_false_cto_read,single.local-stage-shared-remote.fill-on-read,-,B,B,B,distributed-cache,,cache/read-path#cache-read-path,v1-b78f8a53d8befa7bfad6e8cf4cff47835020f8726bf97300667262d7c154c177
 cache.local_stage_remote_fill_false_writeback_read,single.local-stage-shared-remote.writeback-fill-off,-,B,B,B,distributed-cache,,cache/read-path#cache-read-path,v1-d76575958659c3510a82ad5289b49313716d0d3c13529036db6fbc14b8998423
@@ -61,6 +68,8 @@ cache.remote_read_fill_false,"remote-only-fill-false-cto, single.isolated-remote
 cache.remote_read_fill_false,single.shared-remote.fill-on-read,-,B,B,B,distributed-cache,,cache/read-path#cache-read-path,v1-bc654d84b049916b5f919ef50781c7b08cbe87545021267a340e1cf36edb3139
 cache.remote_writeback_read,single.shared-remote.writeback-fill-off,-,B,B,B,distributed-cache,,cache/read-path#cache-read-path,v1-091effe627fea6bd8c289d3f3978f5b4b388fb6ca130b7487fdb3918e68427df
 cache.remote_writeback_read,single.shared-remote.writeback-fill-on,-,B,B,B,distributed-cache,,cache/read-path#cache-read-path,v1-e47233a360e0d2198a34fdcdd774ceb45881f4167dda60e7b89568f029c15a9a
+cache.writeback_hot_mutation,single.local-writeback.all-suffixes,-,-,B,B,client-cache,,cache/local-invalidation#cache-local-invalidation,v1-702fa496d86d2adab08edb264dccf9736c0b7445a52cf55b740f76ae42e6cd68
+cache.writeback_suffix,single.local-writeback.selected-suffixes,-,-,B,B,client-cache,,cache/local-invalidation#cache-local-invalidation,v1-34b9a601942a2afbe6570b53fbe00c7bbe3b241e23c1980fc41982deb00aae52
 cache_node.capacity_ratio_configuration,capacity,-,-,B,B,cache-capacity,,cache/capacity#integration,v1-df92b1bb5135ec3a7cc073eccf8bf3a9ad211712b892858a0ffdb46c68b9bc19
 cache_node.free_space_threshold_10pct,threshold-10pct,-,-,B,B,cache-capacity,,cache/capacity#privileged-integration,v1-d2d34675b24087496acd9b29b1621c9820e6eb2a60a508231a2598eabdde0e81
 cache_node.free_space_threshold_5pct,threshold-5pct,-,-,B,B,cache-capacity,,cache/capacity#privileged-integration,v1-6acc4e21f946a310fd96e716c47d4254210b53851a6fab8996d2caa53a1882b4
@@ -97,6 +106,7 @@ data.chunk_cache_matrix,triple.local-read.stage-off,-,-,B,B,consistency,,consist
 data.chunk_cache_matrix,triple.local-writeback.default-suffix,-,-,B,B,consistency,,consistency/visibility#cache-consistency,v1-37e5011c2f65f4c965a035fdbf13eb7def3dc30b3ff6a6615bbfa634be31e5d8
 data.chunk_cache_matrix,triple.same-host-local-read.stage-off,-,-,B,B,consistency,,consistency/cache-expiry#cache-expiry,v1-3e269e9cd0509ebd7a51de7e2eee4bc059b4cf60e960dc7c0a9d44d9c14fcd99
 data.chunk_cut_regrow,triple.writeback-plain-layered,-,-,B,B,io,,data/concurrent-io#data-transitions,v1-de602914506462d4185caa0d7a6578c9004c2c465221c20d13c88d47370d7479
+data.chunk_remote_first,triple.shared-remote.fill-on-write,-,-,B,B,consistency,,data/boundary-io#boundary-io,v1-8b5e82584f21dd3d7fa638ed8624201c633e3d53d9f60558292b0abaaa2ce829
 data.close_only_crash_diagnostic,dual.local-read.stage-off,-,-,-,-,recovery,,recovery/crash-diagnostics#diagnostics,v1-231ba65a6175a4ef3d3bb82630908a267d1c1cbf2fdb5befaefef144a650d39b
 data.close_only_crash_diagnostic,dual.local-read.stage-off,-,-,O,-,recovery,,recovery/crash-diagnostics#diagnostics,v1-6d1cca94e59389dc6e6949c2379fb8039a24e4acb917b0802b85abd098a99d46
 data.close_only_crash_diagnostic,dual.local-writeback.default-suffix,-,-,O,-,recovery,,recovery/crash-diagnostics#diagnostics,v1-4a4646baf6b659f804b549dd51b3a52782f757803eca5877f884c7230c282b8f
@@ -209,6 +219,8 @@ data.fsync_crash_recovery,dual.no-cache.stage-on,-,-,B,B,recovery,,recovery/clie
 data.fsync_crash_recovery,dual.no-cache.stage-on,-,-,-,-,recovery,,recovery/client-crash#fault,v1-589fae6e903b878cda925a5bac4a84bd465fdc1f9efce583b9ae29ad9b26b9f1
 data.fsync_crash_recovery,dual.shared-remote.fill-on-write,-,-,-,-,recovery,,recovery/client-crash#fault,v1-cfebb7f97f70ee66ae3005b1cb153ce518465b042b579c6604460d973fa16d5b
 data.fsync_crash_recovery,dual.shared-remote.fill-on-write,-,-,B,B,recovery,,recovery/client-crash#fault,v1-e2f2874cc2d5664ba2d14f1ef5f6ea86cd68f76482e2f66636ae9e2403772f70
+data.fsync_open_sample,dual.local-writeback.all-suffixes,-,-,B,B,consistency,,consistency/publication-reads#publication-reads,v1-489116a7ac2d83cf26775a321b5a02e8d4e7b149273f304ad8ae728eef79c663
+data.fsync_open_sample,dual.no-cache.stage-off,-,-,B,B,consistency,,consistency/publication-reads#publication-reads,v1-250ea43c10f997e35513e22ae1eb408630de40aa5e38d5f5ca1eea32da132aec
 data.fsync_two_readers,triple.no-cache.stage-off,-,-,B,B,consistency,,data/concurrent-io#data-transitions,v1-9e6873ddb06354d48f0fca0be72ee7670116cb02e33c84136c6ffc6800fce813
 data.fsync_visibility,"cross-client, dual-client",-,-,-,-,consistency,,"filesystem/existing-mounts#integration, filesystem/existing-mounts#quick",v1-ffa18a2b3c916f3e8922b97a50543d3dd3183f2d903227147910a4a4e18fc29f
 data.fsync_visibility,dual.layered-cache,-,+,+,+,consistency,cross-client-visibility,consistency/visibility#cross-client-visibility,v1-003e1599f27c8fe57c3618dfb131418ed214266cd60879620a6a2a2479caeb0c
@@ -218,15 +230,23 @@ data.fsync_visibility,dual.local-writeback.default-suffix,B,B,B,B,consistency,,"
 data.fsync_visibility,dual.no-cache.stage-off,-,-,-,-,consistency,,"consistency/links-and-attributes#dual-regression, consistency/links-and-attributes#quick",v1-c379cbfd57f9e7e3b5a9689776ffb23d5c7f9e96716257b9da9df073ea82bb5b
 data.fsync_visibility,dual.no-cache.stage-on,B,B,Bx2,Bx2,consistency,cross-client-visibility,"consistency/namespace#integration, consistency/namespace#smoke, consistency/namespace#smoke-io, consistency/visibility#cross-client-visibility",v1-164447b94b1b611cf324263058e4fe5ed9a363cac1ee64c1ba97e3d6e454325b
 data.fsync_visibility,dual.shared-remote.fill-on-write,-,+,+,+,consistency,cross-client-visibility,consistency/visibility#cross-client-visibility,v1-e0ab9cd3c06e56dae5bfd92c00ed02f61e5be2df0a6420fe8efab0c104c63afc
+data.generation_first_open,triple.layered-cache,-,-,B,B,consistency,,consistency/visibility#cache-consistency,v1-43edd6357e79abbd541e8a56031a70a4616af4776f2c69698a5af6ff73e2a4ae
+data.generation_first_open,triple.local-read.stage-off,-,-,B,B,consistency,,consistency/visibility#cache-consistency,v1-6760d120354edb144141d4683d1c9cac6dfd139ae6ab21bd5f861722ed0a3f34
+data.generation_first_open,triple.local-writeback.all-suffixes,-,-,B,B,consistency,,consistency/visibility#cache-consistency,v1-6761b142fe12d6eada33a021372b9eb3c64ab536f445e6c91eaccbc001256d1b
+data.generation_first_open,triple.no-cache.stage-off,-,-,B,B,consistency,,consistency/visibility#cache-consistency,v1-37735259b6e0be5f0e550d524d50bd7ab09b85ad0aaa43c0028ef4188ee67671
+data.generation_first_open,triple.shared-remote.fill-on-write,-,-,B,B,consistency,,consistency/visibility#cache-consistency,v1-23d005d082c8dd7f0a4e7b3f4f9a69b607141ab652ee68918cd42c477533e6c1
 data.generation_invalidation_matrix,triple.layered-cache,-,-,B,B,consistency,,consistency/visibility#cache-consistency,v1-a00bc46cc3105beb386a6fc0136c78bacc4671b0763f1b939e8137e1f4d3d94d
 data.generation_invalidation_matrix,triple.local-writeback.default-suffix,-,-,B,B,consistency,,consistency/visibility#cache-consistency,v1-10f1484cc5ec09d52936f1e260ec707fbd4a0e8a4b0c0fef06c9989686ce3e09
 data.hardlink_inode_coherence,cross-client,-,-,-,-,namespace,,filesystem/existing-mounts#integration,v1-5a44cce4f37b5b9bb631c1ca0fa96eaf5872f02a92e5a5d9cd5e59f48a7b9301
 data.hardlink_inode_coherence,dual.no-cache.stage-off,-,-,-,-,namespace,,"consistency/links-and-attributes#dual-regression, consistency/links-and-attributes#links",v1-0f8b094e57f1614eaba61a1e943a428836a45ac5ca484b393dafdb396847ffcc
-data.hardlink_inode_coherence,dual.no-cache.stage-off,-,B,B,B,namespace,,"filesystem/file#integration, filesystem/file#regression",v1-40d63101bd857ea9abce4fb4cc3d729fafb349c82f481a43ec95276a1ac490e4
+data.hardlink_inode_coherence,dual.no-cache.stage-off,-,B,B,B,namespace,,"filesystem/file#integration, filesystem/file#metadata-risk, filesystem/file#regression",v1-40d63101bd857ea9abce4fb4cc3d729fafb349c82f481a43ec95276a1ac490e4
 data.hardlink_open_fd_lifecycle,cross-client,-,-,-,-,namespace,,filesystem/existing-mounts#integration,v1-2141ceac60664747e6375754a5dea2016eaec30f67ba1e5962050f0263b2c3f7
 data.hardlink_open_fd_lifecycle,dual.no-cache.stage-off,-,-,B,B,namespace,,filesystem/file#integration,v1-5bf1b1df2ab4564b7d2e5e2ddef7f77eb03443bda7138917feeec207dc3cbc07
 data.hardlink_open_fd_lifecycle,dual.no-cache.stage-off,-,-,-,-,namespace,,consistency/links-and-attributes#dual-regression,v1-8a95ad75a8e841909049ba4b4e228757478052f9fbd219bd85b45290ce68065b
 data.held_alias_rename,triple.writeback-plain-layered,-,-,B,B,namespace,,data/concurrent-io#data-transitions,v1-efe4fa04f5130339784e536c801994c67c60e510848630fdfa0cfad67e4953fb
+data.held_reopen_first,dual.local-read.stage-off,-,-,-,-,consistency,,consistency/publication-reads#publication-reads,v1-c0221a75315355061281f14c24e4a58ffde4ebc1897a3dcea626c464bc02539d
+data.held_reopen_first,dual.no-cache.stage-off,-,-,B,B,consistency,,consistency/publication-reads#publication-reads,v1-a2439d5f0a473f749f6dc91320f3ce153169b74527214a2c27d873e987c069c4
+data.held_reopen_first,dual.shared-remote.fill-on-write,-,-,-,-,consistency,,consistency/publication-reads#publication-reads,v1-54b99e0f58b36f49215adcf9b09bc9fe97ae46465abd94ea36d01d32deb3a32c
 data.hot_replace,dual.local-writeback.all-suffixes,-,-,B,B,recovery,,consistency/publication#joint-publication,v1-1c220bb407a5070f304c04a1f49864848f2543c31a789739fe681d6683fbed32
 data.hot_replace_held,dual.local-writeback.all-suffixes,-,-,B,B,recovery,,"consistency/client-p0#client-p0, consistency/publication#joint-publication",v1-1db4d954e589b4a3d513f7d282f8b3d78b1aa633be50808063e67e85c8771b06
 data.linked_name_reuse,triple.no-cache.stage-off,-,-,B,B,namespace,,data/concurrent-io#data-transitions,v1-5932d55fefc81b0d0bbb8d5b4bebb8216a3ccfbb7dc2e4b3c0eff96614ad258c
@@ -287,6 +307,9 @@ data.overwrite_visibility,dual.no-cache.stage-on,-,+,+,+,consistency,cross-clien
 data.overwrite_visibility,dual.shared-remote.fill-on-write,-,+,+,+,consistency,cross-client-visibility,consistency/visibility#cross-client-visibility,v1-aaf0b8ad1e9576143ef55613d8fc689bb4b7daa7f307466660f91a69171678c3
 data.overwrite_visibility,dual.writer-no-cache.reader-shared-remote,B,B,B,B,consistency,cross-client-visibility,"consistency/visibility#cache-consistency, consistency/visibility#cache-smoke, consistency/visibility#cross-client-visibility",v1-0c8989889dde371fd75c9c6af13a1c27b95084ff1fafc41a7b1bad3e6dd609ef
 data.pwrite_history,triple.no-cache.stage-off,-,-,B,B,io,,"consistency/client-p0#client-p0, consistency/publication#joint-publication",v1-42d4554f6bfdc82a7e487e5d3bebd4102cfca8464a883cfc43be4e4ac0833236
+data.random_overwrite_drained,dual.local-writeback.all-suffixes,-,-,B,B,recovery,,data/random-mutation#random-mutation,v1-daf49739481760d60e9afbc867dfa40b3957b15ded7f9195090d9a8e1a6bfe5a
+data.random_overwrite_remount,dual.local-writeback.all-suffixes,-,-,B,B,mount,,data/random-mutation#random-mutation,v1-a5295b98d6d5d68b6f1c953acfbd560db22edeb2670f92ad446db9fe9b9f63d2
+data.random_overwrite_remount,dual.no-cache.stage-off,-,-,B,B,mount,,data/random-mutation#random-mutation,v1-3848149123416a2a9ba41c6c964c0079814df012b04285d4bce27733f2c8c535
 data.recreate_dual_write,triple.local-writeback.all-suffixes,-,-,B,B,consistency,,data/concurrent-io#data-transitions,v1-4c909d82a4eefb3c18fb29beac1d51c48f90b5eb99984cfbba3fc080ac270474
 data.recreate_dual_write,triple.no-cache.stage-off,-,-,B,B,consistency,,data/concurrent-io#data-transitions,v1-5480323f36dea11c01f5c1e25da93b5a4cbfc9c8008844924a70f7a390f9568f
 data.recreate_held_updates,triple.no-cache.stage-off,-,-,B,B,consistency,,data/concurrent-io#data-transitions,v1-044a2a08baa37ac11b58cd00d90dda67d98befb9c87fc73dbd0710cfdabf9226
@@ -321,6 +344,8 @@ data.same_page_writes,triple.no-cache.stage-off,-,-,B,B,io,,data/concurrent-io#d
 data.seam_handoff,triple.local-writeback.all-suffixes,-,-,B,B,io,,data/concurrent-io#data-transitions,v1-079ffbb6d3548377fd4900ce7b2c595cdb3bc4dc97a3f5c9b8bd2558be7a2fe7
 data.seam_handoff,triple.no-cache.stage-off,-,-,B,B,io,,data/concurrent-io#data-transitions,v1-6918e521b57e295532a8068fd2734cdeae49c5272136a4e5d636386b437c5e14
 data.seeded_boundary_patches,triple.no-cache.stage-off,-,-,B,B,io,,data/concurrent-io#data-transitions,v1-90c3c2466663bb0a0a157608c3ee667febb58792f077d68b5518162854e9ce78
+data.seeded_truncate_mix,dual.local-writeback.all-suffixes,-,-,B,B,io,,data/random-mutation#random-mutation,v1-a2875a9d8cb1ada777e0969f0706b7d7705f8c2a163c50be19b5b40313c22649
+data.seeded_truncate_mix,dual.no-cache.stage-off,-,-,B,B,io,,data/random-mutation#random-mutation,v1-9ee4bb7f3a0d16faba0e88598d1f55791f6a372a65915c0783426723f88d2048
 data.serial_strict_matrix,cross-client,-,-,-,-,consistency,,filesystem/existing-mounts#integration,v1-c17491566a3bc723d644f7d94bdcd94eff7660528a91977a26a84dde128d8f42
 data.serial_strict_matrix,dual.local-read.stage-off,-,-,B,B,consistency,,consistency/visibility#cache-consistency,v1-265c4470ad666607034169db4afea2432e8dd07e6c765342a97bc221782c3386
 data.serial_strict_matrix,dual.local-writeback.default-suffix,-,-,B,B,consistency,,consistency/visibility#cache-consistency,v1-827cdce7491eba89b49f76f483b2d71acbee77472ce0fe4e9d01249e3bdc2d75
@@ -331,6 +356,11 @@ data.shrink_prefix_race,triple.no-cache.stage-off,-,-,B,B,io,,data/concurrent-io
 data.shrink_read_race,triple.no-cache.stage-off,-,-,B,B,consistency,,data/concurrent-io#data-transitions,v1-ca348fa7d053487245d63c160fffaf537776b24e04fe318b7033abdd5be661f5
 data.shrink_sparse_patch,triple.local-writeback.all-suffixes,-,-,B,B,io,,data/concurrent-io#data-transitions,v1-2e0ee6864f2f5ebc944c329fd1fee41d00f85a704fe873d52a22fa5c4b1a5e78
 data.shrink_sparse_patch,triple.no-cache.stage-off,-,-,B,B,io,,data/concurrent-io#data-transitions,v1-922ba802df744e2631c5f6df700254e21de748d4eb9382174c6301b9e3f4bebf
+data.size_boundary_transitions,dual.layered-cache,-,-,-,-,io,,data/boundary-io#boundary-io,v1-02f7c8eb0821ebc6a3ad48c422f19c98eb7c8b9c703506328c0ea3e707e7d657
+data.size_boundary_transitions,dual.local-read.stage-off,-,-,-,-,io,,data/boundary-io#boundary-io,v1-a188974f67ab45d6d23fe3deab8a82c015507c68dc02566d96db277b4ad1d5cb
+data.size_boundary_transitions,dual.local-writeback.all-suffixes,-,-,-,-,io,,data/boundary-io#boundary-io,v1-970c066a774ff9adb4784045a6cc4413b79c09211e04bb4f66e7cf009cb2016d
+data.size_boundary_transitions,dual.no-cache.stage-off,-,-,B,B,io,,data/boundary-io#boundary-io,v1-1fab3b5e6f6e9a741c096b3f53da0496282fbb3402563aa37dffd05c7d3eeb05
+data.size_boundary_transitions,dual.shared-remote.fill-on-write,-,-,-,-,io,,data/boundary-io#boundary-io,v1-906785de3ead7097f53276e1e63d372ca6c8667aa06a118428a90f7cb9c11814
 data.size_transition_matrix,cross-client,-,-,-,-,io,,filesystem/existing-mounts#integration,v1-0b3f6c45a710d53475a98b26f866cc5617083b3cd4f1ed511f4db903d5b54b57
 data.size_transition_matrix,dual.local-writeback.default-suffix,-,-,B,B,io,,consistency/visibility#cache-consistency,v1-370e6abd4598b3c0ffa6e46cf75e3fe546d0c219a43a2526de08326b9715ca0c
 data.size_transition_matrix,dual.no-cache.stage-off,-,-,-,-,io,,consistency/links-and-attributes#dual-regression,v1-738cf723776b1ed9e8a1dae384cf02e991239328af727c9d47b39fc700404a69
@@ -347,12 +377,17 @@ data.sparse_seek_write,dual.no-cache.stage-off,-,-,-,-,io,,"consistency/links-an
 data.sparse_seek_write,dual.no-cache.stage-on,-,B,B,B,io,cache-file-io,"consistency/namespace#integration, data/integrity#integrity, data/read-write#cache-file-io",v1-2d20cbda943ee43dabe734044f1b4e2259417eb0c8eb721b86dc59eb61b53560
 data.sparse_seek_write,dual.shared-remote.fill-on-write,-,+,B,B,io,cache-file-io,"consistency/visibility#cache-consistency, data/read-write#cache-file-io",v1-2773893ca93f2edd2b4c35c3d8348ac3a2a375a9d7c1d6299d017158576bbe69
 data.symlink_semantics,cross-client,-,-,-,-,namespace,,filesystem/existing-mounts#integration,v1-60afb80beab58ad9a52c4c57888eb6760d97bf8d241c5f13360ea41283b24498
-data.symlink_semantics,dual.no-cache.stage-off,-,-,B,B,namespace,,filesystem/file#integration,v1-3e21352204d729c1f79252c7eef5160068d515d72743e3d4444a71d57e209399
+data.symlink_semantics,dual.no-cache.stage-off,-,B,B,B,namespace,,"filesystem/file#integration, filesystem/file#metadata-regression",v1-3e21352204d729c1f79252c7eef5160068d515d72743e3d4444a71d57e209399
 data.symlink_semantics,dual.no-cache.stage-off,-,-,-,-,namespace,,"consistency/links-and-attributes#dual-regression, consistency/links-and-attributes#links",v1-a201a67b3ca2debfc20e325bef77fd2d997d1a2085d2e3265d2d9a23fd6bf8ce
 data.sync_rename_close,triple.writeback-plain-layered,-,-,B,B,consistency,,data/concurrent-io#data-transitions,v1-53af49de85b5a21014ea7fbbf6af0ee693ff320d4e44dffb794a2277906ed39f
 data.truncate_append_continuous_visibility,cross-client,-,-,-,-,consistency,,filesystem/existing-mounts#integration,v1-f74e1108b30fb1c4dcc38d6e7651a4cce9bcdfe6f923ff389c08637ac52bc304
 data.truncate_append_continuous_visibility,dual.no-cache.stage-off,-,-,B,B,consistency,,consistency/concurrent#continuous,v1-b12d1767182844635157c1e515abba2ecaa104550888db9a97d1c98ba645dd84
 data.truncate_append_continuous_visibility,dual.no-cache.stage-off,-,-,-,-,consistency,,consistency/links-and-attributes#dual-regression,v1-eeeb55575c463d21fbe8048cf52dd28d35958e7170b659ad0d725a09342fb80e
+data.truncate_append_handoff,dual.cto.direct,-,-,B,B,consistency,,data/boundary-io#boundary-io,v1-0d89a88d285775952aa791b535b85ff102f1046419c33e5023992f073fe1067e
+data.truncate_append_handoff,dual.local-read.stage-off,-,-,-,-,consistency,,data/boundary-io#boundary-io,v1-e4f08a500a2e5cf0bcb363d41d9f97eb7357f3a848918a173ee1b749c5f8bb07
+data.truncate_append_handoff,dual.local-writeback.all-suffixes,-,-,-,-,consistency,,data/boundary-io#boundary-io,v1-28bd558ec43d11e3a750def0fe61ffe3494a40f4ac05f4c1c38ed6d6cbec53e9
+data.truncate_append_handoff,dual.no-cache.stage-off,-,-,B,B,consistency,,data/boundary-io#boundary-io,v1-1da328c5778dce116e487b1a885711b36c20b222eb866d1a2555a62e4c86ae65
+data.truncate_append_handoff,dual.shared-remote.fill-on-write,-,-,-,-,consistency,,data/boundary-io#boundary-io,v1-a8f990d43cc612bfad7b7c3912ee3ba0aae8aeeee3ae2b0a5792a36db0a22f31
 data.truncate_append_visibility,cross-client,-,-,-,-,consistency,,filesystem/existing-mounts#integration,v1-7ee604db656d39deea14d459f7c1a3cb7bd88e98c535e40a13d48fc59fc41979
 data.truncate_append_visibility,dual.no-cache.stage-off,-,-,-,-,consistency,,consistency/links-and-attributes#dual-regression,v1-2e9b598d66ad16a0440dd28294c99b1dc7c67666b7ca6491b25afce1a8839513
 data.truncate_append_visibility,dual.no-cache.stage-on,-,B,B,B,consistency,,consistency/namespace#integration,v1-64516e1d705d4b7f58de3644290850705c30e6dca7e36bb4b7bb7533bc5e6143
@@ -407,6 +442,7 @@ data.write_during_read_consistency,dual.no-cache.off-attr-zero,-,-,-,-,consisten
 data.write_during_read_consistency,dual.no-cache.off-inode-zero,-,-,-,-,consistency,,consistency/metadata#diagnostics,v1-07b668463817b52524fc5ca57668c315d72f61cf5e4d47f69eeff5fca8b79308
 data.write_during_read_consistency,dual.no-cache.stage-off,-,B,B,B,consistency,,"consistency/metadata#diagnostics, consistency/visibility#visibility, filesystem/file#integration, filesystem/file#regression",v1-50fd3ce70fe1c147446127b6e642224b91542d3ef39006db76da029cb653e7fb
 data.write_during_read_consistency,dual.no-cache.stage-off,-,-,-,-,consistency,,consistency/links-and-attributes#dual-regression,v1-b51ef68e6e4dbf753a5bfe93dc90c32e837e32d19c1652cc5bad8348f062d21e
+data.writeback_close_history,triple.local-writeback.history,-,-,B,B,consistency,,consistency/publication-reads#publication-reads,v1-e49e78bd4e6c1e223a3feff5b544219827997228d3b94f1e436db09127ccee0e
 data.writeback_recreate_inode,triple.local-writeback.default-suffix,-,-,B,B,recovery,,consistency/visibility#cache-consistency,v1-122b91739cbe1cccbc7d911ef17a2f6aa0bfd97760a802b32c396180fae6aa51
 data.writeback_remote_persistence,dual.local-writeback.all-suffixes,-,-,B,B,recovery,,"recovery/writeback#integration, recovery/writeback#recovery",v1-7e2cfdaed5333c84709bc9f73df77dd65b193f29b99b1d2d5e239a7340fc8c87
 data.writeback_rename_held_fd,triple.local-writeback.default-suffix,-,-,B,B,recovery,,consistency/visibility#cache-consistency,v1-beaec6574795d63403362d205b3f33cab9859f1e1be575e9cbd4bba7322e7655
@@ -422,12 +458,15 @@ data.writer_return,triple.no-cache.stage-off,-,-,B,B,consistency,,data/concurren
 dirstat.basic_delta_matrix,dirstat-control,-,-,B,B,quota-stat,,management/dirstat#accounting,v1-dad51be4c74ff0df9019e4e7b7707811d57cdbde0b6e1eab7ba5cd4e63f6fede
 dirstat.recursive_reconcile,dirstat-control,-,-,B,B,quota-stat,,management/dirstat#accounting,v1-d768e59ec817a9fa5998cd9c524d012d961b204b4084455fe6a3459744c42323
 dirstat.rename_accounting,dirstat-control,-,-,B,B,quota-stat,,management/dirstat#accounting,v1-e12d864935745afad51c3c8438a14860e5b669a1ef5644b2497c90612181af32
-fs.cross_parent_lifecycle,single.no-cache.stage-off,-,-,B,B,namespace,,filesystem/permission#metadata-p0,v1-f73108e9fe76233af7ad97f8f3b3d1dc6e65fa970157461631921ad5c1f3ad49
-fs.directory_failure_integrity,single.no-cache.stage-off,-,-,B,B,namespace,,filesystem/permission#metadata-p0,v1-0e2c2096a9dd34ead210fec70f43aa49b409a4c0aa503b612762c5fa53cadda9
-fs.failed_operations_preserve_state,single.no-cache.stage-off,-,-,B,B,namespace,,filesystem/publication#integration,v1-fe42e5d74da62b4091d43348d3e9bc5bcd624aa94c5f0a315489ea65065c2f8b
+fs.cross_parent_lifecycle,single.no-cache.stage-off,-,B,B,B,namespace,,"filesystem/file#metadata-regression, filesystem/permission#metadata-p0",v1-f73108e9fe76233af7ad97f8f3b3d1dc6e65fa970157461631921ad5c1f3ad49
+fs.directory_failure_integrity,single.no-cache.stage-off,-,B,B,B,namespace,,"filesystem/file#metadata-regression, filesystem/permission#metadata-p0",v1-0e2c2096a9dd34ead210fec70f43aa49b409a4c0aa503b612762c5fa53cadda9
+fs.failed_operations_preserve_state,single.no-cache.stage-off,-,B,B,B,namespace,,"filesystem/file#metadata-regression, filesystem/publication#integration",v1-fe42e5d74da62b4091d43348d3e9bc5bcd624aa94c5f0a315489ea65065c2f8b
+fs.hardlink_failure_integrity,single.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-integrity,v1-d18774002e90f80f70844855614b044cd8c4ae05e52e6ecb0061d232af903836
+fs.metadata_errno,single.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-integrity,v1-70124edbdec9dded5623b6025cd6fe2bdd285cc0a219a70748ecbb8363d0f3d1
+fs.metadata_single,single.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-integrity,v1-372e6a46afa808702e88541d13b472c24f76b78584712eba383b549662cb8f91
 fs.name_byte_boundary,single.no-cache.stage-off,-,-,B,B,namespace,,filesystem/attribute#metadata-boundaries,v1-9ba7a30e64096dbf07a7fa0567f33232519c388d3c78a1f7a2b1a34ba0d376b7
 fs.open_offsets_eof,single.no-cache.stage-off,-,-,B,B,io,,filesystem/publication#integration,v1-d9a93a3e96fb909a99190ddd9709282556a1c340d870fa8e1f4ee655bc340f06
-fs.rename_nonempty_integrity,single.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-integrity,v1-328efbccbb6ee9e1cbfeac28fc19f03fe63d5ecbe342f041cf3601b4293e6857
+fs.rename_nonempty_integrity,single.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/file#metadata-risk, filesystem/namespace#namespace-integrity",v1-328efbccbb6ee9e1cbfeac28fc19f03fe63d5ecbe342f041cf3601b4293e6857
 fs.smoke,single-client,-,-,-,-,io,,"filesystem/existing-mounts#integration, filesystem/existing-mounts#smoke",v1-facf10e9cc104c8a2216f63b9021881a1d91026af5718c821d7bbd41c8bd083e
 fs.smoke,single.local-read.stage-on,-,B,B,B,io,,cache/read-path#cache-read-path,v1-57874c98e50c89cc0480611dccfc96c88ced25c46c1176c9c89c71aa1e3a21fc
 fs.smoke,single.local-stage-shared-remote.fill-on-read,-,B,B,B,io,,cache/read-path#cache-read-path,v1-4b654441a426557f76f6fc01dc33e644a717973a718831bea6f0f3cf3c597a38
@@ -454,6 +493,50 @@ io.block_size_integrity_matrix,dual.no-cache.stage-off,-,-,B,B,io,,filesystem/fi
 io.block_size_integrity_matrix,dual.no-cache.stage-off,-,-,-,-,io,,consistency/links-and-attributes#dual-regression,v1-da02b18aa07964abd8f570a20f1a6686ae524d99edf6f986f466905abd32c079
 io.block_size_integrity_matrix,dual.no-cache.stage-on,-,-,+,+,io,cache-file-io,data/read-write#cache-file-io,v1-25ab3e29084112a4f03ad2a9e349343a36318ec6bc638f78b58e7edfec95f96b
 io.block_size_integrity_matrix,dual.shared-remote.fill-on-write,-,-,+,+,io,cache-file-io,data/read-write#cache-file-io,v1-ef168a5aaf798244be4fa2ac714e7ed72a68cbe30cc82582e94822bee4ff63a4
+io.direct_buffered,dual.no-cache.direct-buffered,-,-,B,B,io,,data/range-io#range-io,v1-7e64fd797c7f34f879ead5c78a4c4a2b137d842a6278b41c8d191503bc708f31
+io.fallocate_extend,dual.no-cache.range-direct,-,-,B,B,io,,data/range-io#range-io,v1-298b07cd3c84efd3d4ef7addde3aafeedeb3135dd07a73589214715f0f2afb87
+io.fallocate_keep_size,dual.no-cache.range-direct,-,-,B,B,io,,data/range-io#range-io,v1-74380e25040803fb10b1025833aa3830c3fb82615ffc6889bbb2703b3c0e08d8
+io.large_requests_single,single.local-writeback.all-suffixes,-,-,-,-,io,,data/request-size#large-requests,v1-4b508b563ccf63ee11911267c175dac3e053212bd41a4cb430abbc8eaa44be7e
+io.large_requests_single,single.no-cache.stage-off,-,-,B,B,io,,data/request-size#large-requests,v1-54e1769000ed318e7fc9a8d36d5d0eabf379ad88e2e1a844306fa90cb2f6ddcb
+io.large_requests_single,single.shared-remote.fill-on-write,-,-,-,-,io,,data/request-size#large-requests,v1-a8d51b4a19a23caf96ee6d5438fe8807e90b0a3bc932814e4bfbb5f1e7053ace
+io.large_requests_triple,triple.local-writeback.all-suffixes,-,-,-,-,io,,data/request-size#large-requests,v1-4839010c84a86bd1dbc89965531acbe66ec0dd60bd6e59e9a559fcdc4f53c0fb
+io.large_requests_triple,triple.no-cache.stage-off,-,-,B,B,io,,data/request-size#large-requests,v1-a53a7ba74c66be203411ae4ed963ceb4bbd89bb3a9d2007af308172b09c6d4e0
+io.large_requests_triple,triple.shared-remote.fill-on-write,-,-,-,-,io,,data/request-size#large-requests,v1-54d8ffafe04f19f4b7c9f0737bc01e6c5ab92bc5c889ecff7f65b68c07bf1f24
+io.mixed_files_direct,triple.local-writeback.all-suffixes,-,-,-,-,io,,data/client-io#client-io,v1-7c5dda6157a57e9594aa052a1ff8706f7b50683ad245487582f5c282939d38d3
+io.mixed_files_direct,triple.no-cache.stage-off,-,B,B,B,io,,"data/client-io#client-io, data/client-io#regression",v1-5a2bfbedda366c7a0404c3ebf8cdaa5d539b4bba087c5c579cf2d33dcb68c48c
+io.mixed_partitions,triple.local-writeback.all-suffixes,-,-,-,-,io,,data/client-io#client-io,v1-4ab32ce6f83f563086ec0efc663247cc0fd5519c68a178f592ee3f407c8a5872
+io.mixed_partitions,triple.no-cache.stage-off,-,-,B,B,io,,data/client-io#client-io,v1-807b6c071fe7f95eee949bb4f2adfab2c3148c5dfadb13a7a3bb4ef51fab2b11
+io.mmap_msync,dual.no-cache.mapped,-,-,B,B,io,,data/mapped-io#mapped-io,v1-48ff736a6785899c8fd06993bcabaf6c3810f72979e8144e0bc46cb32a2cedb9
+io.mmap_truncate,dual.no-cache.mapped,-,-,B,B,io,,data/mapped-io#mapped-io,v1-bab94998a7e38363e307849bb6b843dad58e639d44df9a2a57f243161d473ac8
+io.parallel_files_single,single.local-read.stage-on,-,-,-,-,io,,data/file-patterns#file-patterns,v1-38928c57237faaeaba27dc68ef54abfcfaaf91a4a0ce939978b6df36a478ce29
+io.parallel_files_single,single.local-writeback.all-suffixes,-,-,-,-,io,,data/file-patterns#file-patterns,v1-00ecf2c59b68d56b368c8dbf332a85a59992dacc82f1afca8dabf5c57a8a17f4
+io.parallel_files_single,single.no-cache.stage-off,-,-,B,B,io,,data/file-patterns#file-patterns,v1-8624f264ce68b8411a37e086ef4ceed30c180104c573426238f52eb5a1601a80
+io.parallel_files_single,single.shared-remote.fill-on-write,-,-,-,-,io,,data/file-patterns#file-patterns,v1-065df1b6105124263ea41836616cae4923ca43d73fa0b230219fc7d3a78898a3
+io.parallel_files_triple,triple.local-read.stage-off,-,-,-,-,io,,data/file-patterns#file-patterns,v1-f3adc0c648c37ab1617166ec80da357096c4946853fa6ac1aec35431685c7b6a
+io.parallel_files_triple,triple.local-writeback.all-suffixes,-,-,-,-,io,,data/file-patterns#file-patterns,v1-4dee2ba8a0d2b204f4af8b57700f88bafcb51a479db058beed6c648b6f5e7090
+io.parallel_files_triple,triple.no-cache.stage-off,-,-,B,B,io,,data/file-patterns#file-patterns,v1-f1de8b684dec51d793193a561f32b84870522dd64283a56c172a5c8b1ae01a63
+io.parallel_files_triple,triple.shared-remote.fill-on-write,-,-,-,-,io,,data/file-patterns#file-patterns,v1-7997eee429b13b0c8c119455f76cf936d73e9f1b99759da5d27110b5acb879ec
+io.punch_hole,dual.no-cache.range-direct,-,-,B,B,io,,data/range-io#range-io,v1-3696dfc13affdd1742caf3ad3a1ecfcb92cf9c6cab85858f7842b452682bd8e2
+io.random_mixed,single.layered-cache,-,-,-,-,io,,data/basic-io#basic-io,v1-c7fe9fd37fa3bbf57e27ca3705c853f6fb4216f05dd31cbe6cdd7dd9be45ee92
+io.random_mixed,single.local-read.stage-on,-,-,-,-,io,,data/basic-io#basic-io,v1-c30b1d5dc8c60cd18c3f8b5e25fd61f67a7042198690de4ad6f87e9758a0aa1d
+io.random_mixed,single.local-writeback.all-suffixes,-,-,-,-,io,,data/basic-io#basic-io,v1-13d2d2dac0f5914cb066954df123f7c0039717f87793f56fcdb19638e5960919
+io.random_mixed,single.no-cache.stage-off,-,B,B,B,io,,"data/basic-io#basic-io, filesystem/file#integration, filesystem/file#regression",v1-6c7240404cd3555c0eab58a4b36dee38524a7c89f358bb58b8cea61b717891b3
+io.random_mixed,single.shared-remote.fill-on-write,-,-,-,-,io,,data/basic-io#basic-io,v1-a0c138c00410a90dea03c01eca92f4b4d055d4dffe555c477af51927c04e3f7e
+io.random_reopen_cold,dual.layered-cache,-,-,-,-,consistency,,data/client-io#client-io,v1-47785626bbd2f945a540c589d43eab7104b2c842aec3ce338df6c82ec31eafcc
+io.random_reopen_cold,dual.local-read.stage-off,-,-,-,-,consistency,,data/client-io#client-io,v1-4285fd60ef5d224da1412bdb1abebbcc8c1d05e98d26c282e9ff345dc269b995
+io.random_reopen_cold,dual.local-writeback.all-suffixes,-,-,-,-,consistency,,data/client-io#client-io,v1-662344b1f9e08d1da7ede8d05f32cf0d69f0a4eb0d57f1dc66e2be0fbe91f0d2
+io.random_reopen_cold,dual.no-cache.stage-off,-,B,B,B,consistency,,"data/client-io#client-io, data/client-io#regression",v1-f505792a90ab41963bbdcedd3cb4b8c26a661d5067a59612e76a862f73cfd9dd
+io.random_reopen_cold,dual.shared-remote.fill-on-write,-,-,-,-,consistency,,data/client-io#client-io,v1-b6b630f51f959ad08d89b41a57a3953d93c396d82aac16a580d9089bb91d8b5c
+io.random_reopen_hot,dual.layered-cache,-,-,-,-,consistency,,data/client-io#client-io,v1-e9a3d42dfdadeea868360a2bbecfc52108402d3671a8c197612afa8c9f6db245
+io.random_reopen_hot,dual.local-read.stage-off,-,-,-,-,consistency,,data/client-io#client-io,v1-2fed15b12f04b5870613ed8bfc970d9ccf58deda8cbd655f5f7a34d981b21d58
+io.random_reopen_hot,dual.local-writeback.all-suffixes,-,-,-,-,consistency,,data/client-io#client-io,v1-97693d15d2e74cf3e009463e8f196a0729a862aca05e8c25ad85f9edb049af7e
+io.random_reopen_hot,dual.no-cache.stage-off,-,B,B,B,consistency,,"data/client-io#client-io, data/client-io#regression",v1-64dfc9abeedc61e839576c887d9b8219f8657028069e5e4d3f543dfaec42535f
+io.random_reopen_hot,dual.shared-remote.fill-on-write,-,-,-,-,consistency,,data/client-io#client-io,v1-64d68240244fdcd275ca241d37b14547c29ce2ce75d6bc4c437857a425e8b844
+io.random_reopen_quiet,dual.layered-cache,-,-,-,-,consistency,,data/client-io#client-io,v1-286dc258e211ea1bdf6215458609b93b45446e825a10b9ce6095c36eacb3d9d6
+io.random_reopen_quiet,dual.local-read.stage-off,-,-,-,-,consistency,,data/client-io#client-io,v1-1b5ffbc1e5c8c010a5b812620777da858b44de8ef41176a1d320c503083d28d0
+io.random_reopen_quiet,dual.local-writeback.all-suffixes,-,-,-,-,consistency,,data/client-io#client-io,v1-c22e90e1b99f4ebfb318306a180d5960226656aa69ca69eb120aa94388a656f9
+io.random_reopen_quiet,dual.no-cache.stage-off,-,B,B,B,consistency,,"data/client-io#client-io, data/client-io#regression",v1-83f5fb105f5a78f57cfad71dd455549388557c2c5518016d9672b79443fcc658
+io.random_reopen_quiet,dual.shared-remote.fill-on-write,-,-,-,-,consistency,,data/client-io#client-io,v1-6c88148823da9e752f14d804e98ffb7503499718e0b1ae705e24e0d55627c74d
 io.random_sequential_pattern_matrix,cross-client,-,-,-,-,io,,filesystem/existing-mounts#integration,v1-40923c9a9ac9b104c61f3a88bd5321011b4b3044db0957adce7fceccc63f9044
 io.random_sequential_pattern_matrix,dual.layered-cache,-,+,+,+,io,cache-file-io,data/read-write#cache-file-io,v1-79e086eeafb87c1d7d4838e78ffb78165f57791e700f779bc64db962c9b425cf
 io.random_sequential_pattern_matrix,dual.local-read.stage-off,-,+,+,+,io,cache-file-io,data/read-write#cache-file-io,v1-e6412940f13af22c5b6590c6600753bd234ee6a36b0a108fe8c9838b09f76205
@@ -462,11 +545,44 @@ io.random_sequential_pattern_matrix,dual.no-cache.stage-off,-,-,-,-,io,,consiste
 io.random_sequential_pattern_matrix,dual.no-cache.stage-off,-,-,B,B,io,,filesystem/file#integration,v1-fd83037bb0b167120b9ba7ffcd42a242d1ae0534e5fe49b4b5806f07bf3ccc68
 io.random_sequential_pattern_matrix,dual.no-cache.stage-on,-,+,+,+,io,cache-file-io,data/read-write#cache-file-io,v1-3afd107b6cbd032ac432328287bd4646658b7cdbe649a60756a34079cadd94b7
 io.random_sequential_pattern_matrix,dual.shared-remote.fill-on-write,-,+,+,+,io,cache-file-io,data/read-write#cache-file-io,v1-16df1e2fee072e56ea2eb830d18e06a2a6c087895edf5eb7c13252da59857278
+io.random_write_peer_read,dual.layered-cache,-,-,-,-,io,,data/file-patterns#file-patterns,v1-63aaf3a9e33115b1767f77b3001c69bdc18c7443fd0e1df7d74c531b24cd74d6
+io.random_write_peer_read,dual.local-read.stage-off,-,-,-,-,io,,data/file-patterns#file-patterns,v1-d535cb8d28d497bf77ae278751d056454dc85facd12539c1a559ba37ad39711f
+io.random_write_peer_read,dual.local-writeback.all-suffixes,-,-,-,-,io,,data/file-patterns#file-patterns,v1-67ecdc3d767273abec67bacbd8a8f6c89181c91fac4bcf6c7eb1452489448097
+io.random_write_peer_read,dual.no-cache.stage-off,-,-,B,B,io,,data/file-patterns#file-patterns,v1-80307da9d20ee48536ad279846e86a54993078495cdbd3278ab00dd6acfedea4
+io.random_write_peer_read,dual.shared-remote.fill-on-write,-,-,-,-,io,,data/file-patterns#file-patterns,v1-5fb253d35d3bdc78a1987bd8dde02ad3a55af8e55cc8ef71e7ee4d9bec62a4cd
+io.random_write_random_read,single.local-read.stage-on,-,-,-,-,io,,data/basic-io#basic-io,v1-454daab97dc6929d3dc294cb3a0cae05dbd339243468f8f2c1d43bff184258d3
+io.random_write_random_read,single.local-writeback.all-suffixes,-,-,-,-,io,,data/basic-io#basic-io,v1-c1574710c4bc037b7f13162a5162e1fcd109b1e57595083a0f9ed9344d153675
+io.random_write_random_read,single.no-cache.stage-off,-,B,B,B,io,,"data/basic-io#basic-io, filesystem/file#integration, filesystem/file#regression",v1-cda81e5b9fc56f16e4fd9665d74e3f3eb8b35d6ead8af1abce0f63869beeb5a5
+io.random_write_random_read,single.shared-remote.fill-on-write,-,-,-,-,io,,data/basic-io#basic-io,v1-11bb9009ff4bd8641bafe4374301e98738024a811c44deef7b61e3f8562b6cd1
+io.random_write_sequential_read,single.layered-cache,-,-,-,-,io,,data/file-patterns#file-patterns,v1-5345c29bcf9f9845995e26363a4f19475dca7399f92fb70e37ecc2c116800754
+io.random_write_sequential_read,single.local-read.stage-on,-,-,-,-,io,,data/file-patterns#file-patterns,v1-a6deb0b79e56642da8170b6ae770466eed03129f9611a9638ce837864502c4db
+io.random_write_sequential_read,single.local-writeback.all-suffixes,-,-,-,-,io,,data/file-patterns#file-patterns,v1-96c13b6e14178e9cd42fb503f5c290d1164575e75f72210cc63c64c3f943501c
+io.random_write_sequential_read,single.no-cache.stage-off,-,B,B,B,io,,"data/file-patterns#file-patterns, data/file-patterns#regression",v1-ba57c8b8bbc231942b62c04f43c8705bf544be5e5d95204e0e427f146dbe77e0
+io.random_write_sequential_read,single.shared-remote.fill-on-write,-,-,-,-,io,,data/file-patterns#file-patterns,v1-d8229aaa0ea112c2f179ccc4c00b7af70b65427a65b4e016515a95e2837b36f1
+io.request_sizes_single,single.local-writeback.all-suffixes,-,-,-,-,io,,data/request-size#request-size,v1-e3e2acc4f78767aa8fb5a69f21e1a06824368b1e2c2760194e6f3e55110f1ec7
+io.request_sizes_single,single.no-cache.stage-off,-,-,B,B,io,,data/request-size#request-size,v1-1b6b9c14f4836d34c12b7e5b401740f2cfaffc931f9952fc340b2f8d1e26e2d2
+io.request_sizes_single,single.shared-remote.fill-on-write,-,-,-,-,io,,data/request-size#request-size,v1-a98114344864d6fa35e5c3a7015ecf9cebc9a1fd2dea7c3e366deef41d60dabd
+io.request_sizes_triple,triple.local-writeback.all-suffixes,-,-,-,-,io,,data/request-size#request-size,v1-b85d4b0d22121cdd22b2eba96a13f9ff647cf688952c7662acfc5c5bc0dc5442
+io.request_sizes_triple,triple.no-cache.stage-off,-,-,B,B,io,,data/request-size#request-size,v1-222bb52a06782022a0f4a35f9fc62bf7115e8d3876dfdefda4a9da2707d7ed8a
+io.request_sizes_triple,triple.shared-remote.fill-on-write,-,-,-,-,io,,data/request-size#request-size,v1-a53fb81d0d5f210ae8cb9bf2caf1d6f3d3f2db814e3ab6f07cb667aa34d23d95
+io.rotate_direct,triple.local-read.stage-off,-,-,-,-,consistency,,data/client-io#client-io,v1-a24eb6df2acf24c837fbf8dc120b9dd81b81ceba586b5c4ba3c9632a9e158392
+io.rotate_direct,triple.local-writeback.all-suffixes,-,-,-,-,consistency,,data/client-io#client-io,v1-c7a1f11cd2c3cca8a88ea34435e3f7cfc6419da7cf0b2ca35283d53b8ff13657
+io.rotate_direct,triple.no-cache.stage-off,-,-,B,B,consistency,,data/client-io#client-io,v1-1f72243594a3142644d5a0209d2cad6d5fbbfdef90a16cc70b127c3cddf41132
+io.rotate_direct,triple.shared-remote.fill-on-write,-,-,-,-,consistency,,data/client-io#client-io,v1-a6e7bb1d96b514ed310e66dc41023eb9ab866dd7c5a2ea29ed607a22c4c1208a
+io.sequential_mixed,single.local-read.stage-on,-,-,-,-,io,,data/basic-io#basic-io,v1-6cef791ab61a11f86b40108d19ba3fc15c9a181dfdf018ca1954911f2cee5fc8
+io.sequential_mixed,single.local-writeback.all-suffixes,-,-,-,-,io,,data/basic-io#basic-io,v1-fbf02d9f2dbe6f34cec4a49d074cba0af357347837dbbe06b24eac0d1baf990d
+io.sequential_mixed,single.no-cache.stage-off,-,B,B,B,io,,"data/basic-io#basic-io, filesystem/file#integration, filesystem/file#regression",v1-556bea1d559cdb31fa1d07ec85cf94c879a5f401448a6d27f3cc072cde6d1582
+io.sequential_write_random_read,single.local-read.stage-on,-,-,-,-,io,,data/basic-io#basic-io,v1-05d1436f04238bd0a03e1b3a29f42f66a18ddba80822d96f374a4008e021b375
+io.sequential_write_random_read,single.local-writeback.all-suffixes,-,-,-,-,io,,data/basic-io#basic-io,v1-96d89268e889f3ac086bbbec797cac811abd14e4369cdf7e5f2add5f20ecedc4
+io.sequential_write_random_read,single.no-cache.stage-off,-,B,B,B,io,,"data/basic-io#basic-io, filesystem/file#integration, filesystem/file#regression",v1-25c56cc340c3a6de220c5f1389668a923c62256f339193eb313f30dd28aedade
+io.zero_range,dual.no-cache.range-direct,-,-,B,B,io,,data/range-io#range-io,v1-15efc012d6f3a3a27f7fd6802d0fcfd727c6c6a4c51f924b4f63c5887668068a
+io.zero_range_keep_size,dual.no-cache.range-direct,-,-,B,B,io,,data/range-io#range-io,v1-f762c21a437261b9e00e1133499f708a1b4585edf45c49de64856e7d7f5236fa
 meta.batch_namespace_visibility,cross-client,-,-,-,-,namespace,,filesystem/existing-mounts#integration,v1-743bdec88aaff4846c1e24f324730512fe54704ee8b428e1a73a6b975f590855
 meta.batch_namespace_visibility,dual.no-cache.on-dentry-zero,-,-,-,-,namespace,,consistency/metadata#diagnostics,v1-0e1d7dbf3520b5777ac54f060e623de67859a1d3a89f52f48c7f898eb3b7f4fb
 meta.batch_namespace_visibility,dual.no-cache.on-entry-zero,-,-,-,-,namespace,,consistency/metadata#diagnostics,v1-82269b961c3ff393c766aea82c7fc8a35f7c40ba53799b2b8adaad1868ce87a2
 meta.batch_namespace_visibility,dual.no-cache.stage-off,-,-,-,-,namespace,,consistency/links-and-attributes#dual-regression,v1-64fe78485ec0cb819e86d8b188f6bf605707051a3622a0ef1c6d877a8b1fdfed
 meta.batch_namespace_visibility,dual.no-cache.stage-on,-,B,B,B,namespace,,"consistency/metadata#diagnostics, consistency/namespace#integration",v1-ab162e5012832c895646310fcf07527bd316dc3e16af3e2fd0e8b3555629d999
+meta.chmod_access_race,triple.no-cache.stage-off,-,-,B,B,attr,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-45d726edf72ba8e7bb9de3aa39aa4ba2619d9c9cfec85ca6634f03afa3c3d56f
 meta.cross_parent_replace_read,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-parallel,v1-2070a3d69db7b1c99d4387fdf8636255c882d2b7c97c4f406d714498982b8c3b
 meta.cross_parent_reuse,triple.no-cache.stage-off,-,-,B,B,meta-cache,,filesystem/namespace#namespace-parallel,v1-3ba676c49c77cd574c7e2a8fda692345500196a111af804ef171e4435a24d64d
 meta.cross_parent_subtree,triple.no-cache.stage-off,-,B,B,B,namespace,,"filesystem/file#regression, filesystem/namespace#namespace-integrity",v1-05fb6132cdc8471252d76368def5a4b32344bff94fd06195cc36c29d217a310a
@@ -476,6 +592,7 @@ meta.deep_path_functionality,dual.no-cache.stage-on,-,B,B,B,namespace,,consisten
 meta.directory_publish_cold,triple.no-cache.stage-off,-,-,B,B,meta-cache,,filesystem/publication#integration,v1-30d3fbd6e1d3824604950d7a694e1ef812d7908d9ee545ce5f83c7cf405a8264
 meta.directory_publish_participant,dual.no-cache.stage-off,-,-,B,B,meta-cache,,filesystem/publication#integration,v1-63317756f92272fe3409b699a37a5991caff64befac08874b824a1b32484e1ef
 meta.directory_publish_participant,dual.no-cache.stage-off-reader-fuse-metadata-off,-,-,B,B,meta-cache,,filesystem/publication#integration,v1-f6e2ad2ed7d249511ce4479ae5cbc7c2424998ba549b51be465eb65d15bf953d
+meta.directory_reuse_visibility,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-integrity,v1-8a5fdcc15509589fff54fb194e87bfadf7ac48e5594810683da9186bc1f430a0
 meta.directory_tree_rename_visibility,cross-client,-,-,-,-,namespace,,filesystem/existing-mounts#integration,v1-faad12458b008e90236e7da0d6a1b5876e2f5102a06cb9e703f055fcd51003e8
 meta.directory_tree_rename_visibility,dual.layered-cache,-,-,+,+,namespace,cache-file-io,data/read-write#cache-file-io,v1-b6abc0c0b6daac5e638a0efa0d89cad5a44a200958fc46baea49a6d42f14acf1
 meta.directory_tree_rename_visibility,dual.local-read.stage-off,-,-,+,+,namespace,cache-file-io,data/read-write#cache-file-io,v1-aacfc44ffc9298a99e59d218590aac24303a122fffd6aff4d48eefb38205b31b
@@ -487,9 +604,10 @@ meta.directory_tree_rename_visibility,dual.no-cache.stage-on,-,B*,B,B,namespace,
 meta.directory_tree_rename_visibility,dual.shared-remote.fill-dentry-zero,-,-,-,-,namespace,,consistency/metadata#diagnostics,v1-b7e881e94c0705d2889476eedd7b9c5741cf82bfd3273d1fc3c174f856f8dd89
 meta.directory_tree_rename_visibility,dual.shared-remote.fill-entry-zero,-,-,-,-,namespace,,consistency/metadata#diagnostics,v1-40229f36762293bcc39eb8ae2d10ea1ecf5322244266c07b773640c0e3942adb
 meta.directory_tree_rename_visibility,dual.shared-remote.fill-on-write,-,B*,B,B,namespace,cache-file-io,"consistency/metadata#diagnostics, consistency/visibility#cache-consistency, consistency/visibility#regression, consistency/visibility#visibility, data/read-write#cache-file-io",v1-713ab4bc4336bea45be30a471948db99949d0e99e7df8bcbbb5538450eb5047d
-meta.exclusive_create_race,triple.no-cache.stage-off,-,-,B,B,meta-cache,,filesystem/namespace#namespace-races,v1-8a6a3313f0da6dbd7b1039ec912e2399b26e1b34b673eb76247358a19993d651
+meta.exclusive_create_race,triple.no-cache.stage-off,-,-,B,B,meta-cache,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-8a6a3313f0da6dbd7b1039ec912e2399b26e1b34b673eb76247358a19993d651
 meta.file_directory_race,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-parallel,v1-502d5a8fcb540ef534821584232ab2930a30a118ff684c21e8fe4ce25060a089
-meta.mkdir_race,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-parallel,v1-62eef8b659e9e4520fe95de7f7f7e437083b0c05ca6dcf9e8ac810406ecfde07
+meta.link_unlink_race,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-9e6d0995dae34ddbb50a686a977aae44442a5d47fbd7e920496b9074f46245f6
+meta.mkdir_race,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-parallel",v1-62eef8b659e9e4520fe95de7f7f7e437083b0c05ca6dcf9e8ac810406ecfde07
 meta.negative_dentry_create_publish,cross-client,-,-,-,-,meta-cache,,filesystem/existing-mounts#integration,v1-0a757586154cf271baf93cbfec5652de35202c09ef193e51230a19528d8a422f
 meta.negative_dentry_create_publish,dual.local-writeback.default-suffix,-,-,B,B,meta-cache,,consistency/metadata#metadata-single,v1-df65610771a691d0f0eacd287bf478dc98fcb337a87a6d834e1ffd8c1db30f64
 meta.negative_dentry_create_publish,dual.local-writeback.reader-fuse-attr-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-single,v1-62e14d3acbbce72a138d50fd1c31c2f8bbd731feceabba31b3e0e2017e2a1d04
@@ -511,8 +629,8 @@ meta.negative_dentry_rename_publish,dual.no-cache.reader-vfs-dentry-off,-,B,B,B,
 meta.negative_dentry_rename_publish,dual.no-cache.reader-vfs-inode-attr-off,-,B,B,B,meta-cache,,consistency/namespace#integration,v1-046046ad19e501c9c0597114b3032ea1345909f15555399839ecf4049f4093cf
 meta.negative_dentry_rename_publish,dual.no-cache.stage-off,-,-,-,-,meta-cache,,consistency/links-and-attributes#dual-regression,v1-3c5d59a08c5aae1d5a4ee55e81dd5d40f569dcb895b3223616c6058f787d8a3c
 meta.negative_dentry_rename_publish,dual.no-cache.stage-on,-,B,B,B,meta-cache,,consistency/namespace#integration,v1-3ea4aa9894b1a9cca2f9c533092839892224a846f72eb648210bfc8ff4e5ddb6
-meta.parallel_create_unlink,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-parallel,v1-15ad06ed2ff354ab549cad9a7bec5dc541e52a1fab33df9900c6060874a28d1e
-meta.parallel_rename,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-parallel,v1-3bc4b3b95c62f2f2fa2f685e31554383653e9d638e70349cc5e33b38682a3601
+meta.parallel_create_unlink,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/file#metadata-risk, filesystem/namespace#namespace-parallel",v1-15ad06ed2ff354ab549cad9a7bec5dc541e52a1fab33df9900c6060874a28d1e
+meta.parallel_rename,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/file#metadata-risk, filesystem/namespace#namespace-parallel",v1-3bc4b3b95c62f2f2fa2f685e31554383653e9d638e70349cc5e33b38682a3601
 meta.publish_add,triple.no-cache.stage-off,-,-,B,B,meta-cache,,consistency/publication#joint-publication,v1-57a38326a8efb7c4425737736bcfe1e47a7b3c978091e4c149c4d21eafa9efd0
 meta.publish_delete,triple.no-cache.stage-off,-,-,B,B,meta-cache,,consistency/publication#joint-publication,v1-f938efb6ee960f427833f240d007da1655a2c60cab6efa2d07d91da89c5983e5
 meta.publish_edit,triple.no-cache.stage-off,-,-,B,B,meta-cache,,"consistency/client-p0#client-p0, consistency/publication#joint-publication",v1-df2b1a9051602e7e5ca8a6a9994ddb8689f4eafec412230bfa067c9f1623495b
@@ -537,6 +655,8 @@ meta.remote_metadata_matrix,dual.isolated-remote.fill-on-write,-,-,B,B,meta-cach
 meta.remote_metadata_matrix,dual.local-writeback.default-suffix,-,-,B,B,meta-cache,,consistency/metadata#metadata-single,v1-d9da437ff1a2183ffc981af9bd83fc595214327a274816b09ada52787c0cafa8
 meta.remote_metadata_matrix,dual.local-writeback.reader-fuse-attr-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-single,v1-a63a0985c3ac24b6eaf43d854d351ea3e090e739ecc5df79350c8778e5e72747
 meta.remote_metadata_matrix,dual.local-writeback.reader-fuse-entry-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-single,v1-325efcca3435e52bce3a92ec93db26f8296cb02143013d546c4f5a8cbfb7ed06
+meta.remote_metadata_matrix,dual.local-writeback.reader-fuse-inode-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-cache,v1-d68a750bd3331631458f800851ed6d1e92dc241d2acf077d6e61cf2c40a81662
+meta.remote_metadata_matrix,dual.local-writeback.reader-fuse-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-cache,v1-d5fde7fef216ea3a3541ae6843975a4e8502ef9bcaf4b92c16d5b17c0fa98714
 meta.remote_metadata_matrix,dual.local-writeback.reader-fuse-readdir-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-single,v1-36ac32c191fd25dc0f1c3be03ec46a020aa0384e49a1485ba25990052156062b
 meta.remote_metadata_matrix,dual.local-writeback.reader-vfs-dentry-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-single,v1-2657de5dca71fcac6704e2c483f2273c4d23366ef3df0f8374b180ac9cb7bf9f
 meta.remote_metadata_matrix,dual.local-writeback.reader-vfs-inode-attr-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-single,v1-5639d382c5d66366b10aa8c284f51ecb49e41e3f1f2a1fd3004e2e8a41378b10
@@ -547,18 +667,20 @@ meta.remote_metadata_matrix,dual.shared-remote.reader-fuse-inode-off,-,-,B,B,met
 meta.remote_metadata_matrix,dual.shared-remote.reader-fuse-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-cache,v1-09c41983dc39176d017b4a67c267c773b4e90fadf6d97c293d763e7b946b1c54
 meta.remote_metadata_matrix,dual.shared-remote.reader-fuse-vfs-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-cache,v1-3f03e5a4b87f84a7f283ddf092cc9631fa966d48716ad3df7e29ff662157cc93
 meta.remote_metadata_matrix,dual.shared-remote.reader-vfs-off,-,-,B,B,meta-cache,,consistency/metadata#metadata-cache,v1-8b4ea4ea589954249b94f0b3f403b760ba46b8fa5d2330c965a4a16eb1b82e56
+meta.rename_create_race,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-e5327dfd03bd6f666751085d274edbfa6745daa994a1a6a23ebadec55101cccb
 meta.rename_overwrite_atomicity,cross-client,-,-,-,-,namespace,,filesystem/existing-mounts#integration,v1-e68e288f7e1458d1928fcc4a6d17348301649012f555ceccabd84de4e08b9dc8
 meta.rename_overwrite_atomicity,dual.local-read.stage-off,B,B,B,B,namespace,,"consistency/visibility#cache-consistency, consistency/visibility#cache-smoke",v1-0503936448d1b86cefc28cca9b09b811f4ea2bee483796a7672db335a2e806b5
 meta.rename_overwrite_atomicity,dual.local-writeback.default-suffix,B,B,B,B,namespace,,"consistency/visibility#cache-consistency, consistency/visibility#cache-smoke",v1-57f0254c2939ba1fff0509971c15fcef41ce5dc8ff87aa504b94ab8f72abc4d9
 meta.rename_overwrite_atomicity,dual.no-cache.stage-off,-,-,-,-,namespace,,"consistency/links-and-attributes#dual-regression, consistency/links-and-attributes#metadata",v1-3532175a6c609aab3663195497d22c78225dfde3ef853a4ae86381a6e30b2b29
 meta.rename_overwrite_atomicity,dual.no-cache.stage-on,-,B,B,B,namespace,,"consistency/namespace#integration, consistency/visibility#visibility",v1-6cadd81b8559b1b85f1b1e58dfdef0f4ea56c2121ce502de64d64eef516a414b
-meta.rename_overwrite_strict,dual.no-cache.stage-off,-,-,B,B,namespace,,"consistency/client-p0#client-p0, consistency/publication#joint-publication",v1-943c38d87482f57ac513f201103bc3f941199b72386fd460f65796c4c0d41b87
+meta.rename_overwrite_strict,dual.no-cache.strict-rename,-,-,B,B,namespace,,"consistency/client-p0#client-p0, consistency/publication#joint-publication",v1-ee6b8a0ece6ae0917e3be8c8bc92e679370f0c0a202b2fd8895d442aec9e587b
 meta.rename_recreate_old_visibility,cross-client,-,-,-,-,meta-cache,,filesystem/existing-mounts#integration,v1-177b79bc8986ef840a0c43917f63846e37dfb0e919fe25d59b742b0ce70c0d41
 meta.rename_recreate_old_visibility,dual.no-cache.on-dentry-zero,-,-,-,-,meta-cache,,consistency/metadata#diagnostics,v1-e84c340e2116feffa9eb06d6829635e1e5937652e6b8d1f74e279a1157a66046
 meta.rename_recreate_old_visibility,dual.no-cache.on-entry-zero,-,-,-,-,meta-cache,,consistency/metadata#diagnostics,v1-64c33be78dfda5a4625caccc470009eacfc3c568f13f345e0e1c692f05acd1ab
 meta.rename_recreate_old_visibility,dual.no-cache.stage-off,-,-,-,-,meta-cache,,consistency/links-and-attributes#dual-regression,v1-ead43243fa609ede8ba6f7dff9c336cb0308bc057b840cd37e49246cc573ede9
 meta.rename_recreate_old_visibility,dual.no-cache.stage-on,-,B,B,B,meta-cache,,"consistency/metadata#diagnostics, consistency/namespace#integration, consistency/visibility#visibility",v1-a25272d5c90034491bc08e856a2941cad787f6cd9683418c38f80f3b36b4ec36
-meta.rename_unlink_race,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-races,v1-7b251e6911c3bfd114c065d5e50a8c25321c9c9d80d7ee598727f8cbfde4adf8
+meta.rename_rename_race,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-af76a1ac3f74a2168406cc45042af59030d608895be5251a2aea1cf4f19c2dab
+meta.rename_unlink_race,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/file#metadata-risk, filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-7b251e6911c3bfd114c065d5e50a8c25321c9c9d80d7ee598727f8cbfde4adf8
 meta.rename_visibility,"cross-client, dual-client",-,-,-,-,meta-cache,,"filesystem/existing-mounts#integration, filesystem/existing-mounts#quick",v1-126df85fdc07a2bbe79b7d08a4831d29da4e4be22d7de362e09f32dc2f97ffb4
 meta.rename_visibility,dual.layered-cache,-,+,+,+,meta-cache,cross-client-visibility,consistency/visibility#cross-client-visibility,v1-e3a8317fd9cae153ac01e142b99c5569cb30ed7ce81204b1f23c9869c28cd649
 meta.rename_visibility,dual.local-read.stage-off,-,+,+,+,meta-cache,cross-client-visibility,consistency/visibility#cross-client-visibility,v1-24aa70c5bfaa707e7849165955e6006e007de454f205fa9da642226ca1f9fb77
@@ -568,6 +690,8 @@ meta.rename_visibility,dual.no-cache.stage-off-reader-fuse-metadata-off,-,-,B,B,
 meta.rename_visibility,dual.no-cache.stage-on,B,B,Bx2,Bx2,meta-cache,cross-client-visibility,"consistency/namespace#integration, consistency/namespace#smoke, consistency/namespace#smoke-io, consistency/visibility#cross-client-visibility",v1-0300e83c13b2042ec3ab7c9c2e3a48fd789365ed6ca1763f580ab85b1ae1c33d
 meta.rename_visibility,dual.shared-remote.fill-on-write,-,+,+,+,meta-cache,cross-client-visibility,consistency/visibility#cross-client-visibility,v1-d37c214e01ee2b61c9b2c829795929dc73374ec3aac8d7c1349689cb103eb130
 meta.replace_open_snapshot,dual.no-cache.stage-off,-,-,B,B,namespace,,filesystem/attribute#metadata-boundaries,v1-cbb7d3afb3f626f67a6d3537b7ee0b8091131c465a81fb9db2d836264709ceb6
+meta.rmdir_create_race,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-8edc3a59358fc188b4d1b63609278ce50fb4f1e270ce225d23b687d0b74456b1
+meta.rmdir_rmdir_race,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-a1ae20a0cce678f428ae15ca4b0fc8a9c31866bfed80a7f1d48b354045a08b4d
 meta.single_dir_create_visibility,cross-client,-,-,-,-,namespace,,filesystem/existing-mounts#integration,v1-9c745b709f139842923e07a73a1983238bceb861f50076f0bc8b0cce359c35b7
 meta.single_dir_create_visibility,dual.no-cache.stage-off,-,-,-,-,namespace,,consistency/links-and-attributes#dual-regression,v1-e480d78d13401404d59803c478a8809d72237f2f44849d565755ba181186b179
 meta.single_dir_create_visibility,dual.no-cache.stage-on,-,B,B,B,namespace,,consistency/namespace#integration,v1-7c9ae3dc306c28064ee26ab6469e65eaf21e6577094ea8c8861b5f4f39b49408
@@ -575,9 +699,12 @@ meta.swap_layered,dual.layered-cache,-,-,B,B,meta-cache,,"consistency/client-p0#
 meta.swap_local,dual.local-read.stage-on,-,-,B,B,meta-cache,,consistency/publication#joint-publication,v1-9c6d2ec7c1a23f60063cdbf98694dc6354dbebf5b05df759233ee4275eac0337
 meta.swap_plain,dual.no-cache.stage-off,-,-,B,B,meta-cache,,consistency/publication#joint-publication,v1-917232119cf0187edeaa1a1d952dd73d66700b53cb9a020f486a71166a00d48d
 meta.unlink_open_race,dual.no-cache.stage-off,-,-,B,B,meta-cache,,filesystem/permission#metadata-p0,v1-f229f98717f42e7e05fe3be60a26d9e21a77f98ba0dbfd2eb9958d89ff0335f3
+meta.unlink_recreate_race,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-0b4a38d87fd13d45fbc076973196eef4603ffb351211e2f63b55daed729bdd74
+meta.unlink_unlink_race,triple.no-cache.stage-off,-,-,B,B,namespace,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-46bf57127095b3018a3761ea0bbbff61292ffc66adccc3682c9dbb88181b6709
 meta.warm_exclusive_create,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/namespace#namespace-parallel,v1-179b8d2252127acc78a9f27a5dfb7398c085f1eee87507fed0a9f3c50336dda1
 meta.warm_tree_replacement,dual.layered-cache,-,-,B,B,meta-cache,,filesystem/publication#integration,v1-a37d7cf977ff8146a1007a6207d294b161638f3f33b14b8b433812e643361a1b
 meta.warm_tree_replacement,dual.no-cache.stage-off,-,-,B,B,meta-cache,,filesystem/publication#integration,v1-d5740a3b28a61766fceb8afb31270a6d7c9c594d634ac0d45040a0f129f69970
+meta.xattr_update_race,triple.no-cache.stage-off,-,-,B,B,attr,,"filesystem/namespace#namespace-atomic, filesystem/namespace#namespace-races",v1-b556779587712bc2e9e362b384ca62796e30579f28c20f0113cc6590016a1f91
 metadata.access_revocation,dual.no-cache.stage-off,-,-,B,B,attr,,filesystem/permission#metadata-p0,v1-06a0ef6cffe02a2ec1f944da1e1d11ef4964622e2a24aa3cf6fe74c41b31afd7
 metadata.alias_permission,dual.no-cache.stage-off,-,-,B,B,attr,,filesystem/permission#metadata-p0,v1-de68ff6af853bcd0d43c0b54189da44e05cc8fe5c6488adfafbc965a8f32a1bc
 metadata.creation_mask,dual.no-cache.stage-off,-,-,B,B,attr,,filesystem/permission#metadata-p0,v1-fba318157ce035aef4d10b864aa66527b3cf503f1e0d51b9af7efe23e203cf31
@@ -587,7 +714,7 @@ metadata.cross_client_manifest_10k,dual.no-cache.stage-off,-,-,B,B,consistency,,
 metadata.ctime_cross_client,cross-client,-,-,-,-,attr,,filesystem/existing-mounts#integration,v1-9a6ec4c0360d6b9b9a8535fffdaf334e7c710eb58ae0b7b28c58453f7ff48989
 metadata.ctime_cross_client,dual.no-cache.stage-off,-,-,-,-,attr,,consistency/links-and-attributes#dual-regression,v1-6ac8a96c497504644b8e8e6b82df1bfd42ad9720a2e881be6031833cff5bb27f
 metadata.ctime_cross_client,dual.no-cache.stage-off-reader-fuse-metadata-off,-,-,B,B,attr,,consistency/cache-expiry#cache-expiry,v1-e0646ea389cb989e9ae1b3b5eb6da2f2f01f9c41dbbaf52c042ae098fe431dfb
-metadata.ctime_cross_client,triple.no-cache.stage-off,-,-,B,B,attr,,filesystem/file#integration,v1-b9cd88433fa15a31546153d64f49edfaf9d8e07afb4f1fdb189f9418fca3cbbe
+metadata.ctime_cross_client,triple.no-cache.stage-off,-,-,B,B,attr,,"filesystem/file#integration, filesystem/file#metadata-risk",v1-b9cd88433fa15a31546153d64f49edfaf9d8e07afb4f1fdb189f9418fca3cbbe
 metadata.denied_mutations,dual.no-cache.stage-off,-,-,B,B,attr,,filesystem/namespace#namespace-integrity,v1-37d155024f7e423671b089d67c7be47c2d83c114bfc7e35d4c37ac4a5e24a766
 metadata.directory_access_cycle,dual.no-cache.stage-off,-,-,B,B,attr,,filesystem/attribute#metadata-boundaries,v1-b7d181bed3a332d95eb74b3877c21c2143d70f6c895cc2190870163c7ed37bb2
 metadata.directory_attr_roundtrip,cross-client,-,-,-,-,attr,,filesystem/existing-mounts#integration,v1-ed6729f38981f9b9f869cf0e53d2e6ea0b5fefd2104e221b72df5feacc1fc5a8
@@ -598,14 +725,14 @@ metadata.mtime_cross_client,cross-client,-,-,-,-,attr,,filesystem/existing-mount
 metadata.mtime_cross_client,dual.no-cache.stage-off,-,-,-,-,attr,,consistency/links-and-attributes#dual-regression,v1-4e393d07221f6069a57327840d38ef624579953176126bb1f0afbc1f69ef04cf
 metadata.mtime_cross_client,triple.no-cache.stage-off,-,-,B,B,attr,,filesystem/file#integration,v1-2305aff3be3e62de48687148f89738f8939c188d09c0d0243cec8e3f535ead09
 metadata.permission_change_visibility,three-clients,-,-,-,-,attr,,consistency/convergence#integration,v1-e62501ebf9ca7d075fc1770910165b50b064bde301602d4c8d8c1c39df63eb9e
-metadata.permission_change_visibility,triple.no-cache.stage-off,-,-,B,B,attr,,filesystem/file#integration,v1-5dc0be60af7506c6ecef834e759ac46977421082412bf179995de4ddf1daea43
+metadata.permission_change_visibility,triple.no-cache.stage-off,-,B,B,B,attr,,"filesystem/file#integration, filesystem/file#metadata-regression",v1-5dc0be60af7506c6ecef834e759ac46977421082412bf179995de4ddf1daea43
 metadata.readdir_stat_manifest_consistency,cross-client,-,-,-,-,namespace,,filesystem/existing-mounts#integration,v1-80b5ee98f47366a27474aba2bf7e61c66cbe4acf59af1eb7c6977e89d51ec2db
 metadata.readdir_stat_manifest_consistency,dual.no-cache.stage-off,-,-,-,-,namespace,,consistency/links-and-attributes#dual-regression,v1-c326f251a1494ae702401bb8529dc26e45426c4f55b0c72886ce92415a1a576d
-metadata.readdir_stat_manifest_consistency,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/file#integration,v1-ce7251b78af7acb5da4e572af4ce94289264606deb2dfa76b5f6fda59d8ca481
+metadata.readdir_stat_manifest_consistency,triple.no-cache.stage-off,-,B,B,B,namespace,,"filesystem/file#integration, filesystem/file#metadata-regression",v1-ce7251b78af7acb5da4e572af4ce94289264606deb2dfa76b5f6fda59d8ca481
 metadata.rename_overwrite_identity,cross-client,-,-,-,-,namespace,,filesystem/existing-mounts#integration,v1-c1c26338132f2f30f05736605690e19da0a288c041149027541fd1d7fd10d2da
 metadata.rename_overwrite_identity,dual.no-cache.stage-off,-,-,-,-,namespace,,consistency/links-and-attributes#dual-regression,v1-e38519c12462bfa339379efe87300e17eb9ab40be5131b6de09b9bc3183fa3f4
 metadata.rename_overwrite_identity,triple.no-cache.stage-off,-,-,-,-,namespace,,consistency/links-and-attributes#convergence,v1-18de2540ad731e35b5ef7369b071c1c76cd137d5ee2a9b26556f1aa4221fd631
-metadata.rename_overwrite_identity,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/file#integration,v1-dd59c2632f61c83ef9de90d8301266e41fc719a6900c4f7e3fe8eda99220ef23
+metadata.rename_overwrite_identity,triple.no-cache.stage-off,-,B,B,B,namespace,,"filesystem/file#integration, filesystem/file#metadata-regression",v1-dd59c2632f61c83ef9de90d8301266e41fc719a6900c4f7e3fe8eda99220ef23
 metadata.replace_permission,dual.no-cache.stage-off,-,-,B,B,namespace,,filesystem/permission#metadata-p0,v1-90a1cded916d32710041232ea276bfb8210964c760ed787482ba501073a2545a
 metadata.rsync_directory_mtime,single.no-cache.stage-off,-,-,B,B,tools,,"consistency/client-p0#client-p0, filesystem/publication#integration",v1-81b2de9ea5487957932f2982b60a90e0b3105e76031b29ee5071125e045984a7
 metadata.rsync_incremental,dual.no-cache.stage-off,-,-,B,B,tools,,application/tools#tools,v1-ce5a236dba9208884321735ede0237c6861d15893244ac7a4cfe63b5ae1c4d3a
@@ -613,12 +740,12 @@ metadata.rsync_small_file_dataset,dual.no-cache.stage-off,-,-,B,B,tools,,applica
 metadata.setgid_directory,dual.no-cache.stage-off,-,-,B,B,attr,,filesystem/permission#metadata-p0,v1-8c29debb3978210eb8444f5e6917a05ae0f2f31c7970136650d5c5b4e27baec2
 metadata.tar_backup_restore,dual.no-cache.off-attr-zero,-,-,-,-,tools,,consistency/metadata#diagnostics,v1-946b1c1778ec2454efad982b9880fec8096417911e8e10db5cfdda1bc2dda621
 metadata.tar_backup_restore,dual.no-cache.off-inode-zero,-,-,-,-,tools,,consistency/metadata#diagnostics,v1-669b16e614a892a725a0553fa2565e703e1d938c8b145f467dc3e4c57ca59f98
-metadata.tar_backup_restore,dual.no-cache.stage-off,-,B,B,B,tools,,"application/tools#tools, consistency/metadata#diagnostics, consistency/visibility#visibility, filesystem/file#regression",v1-4b4a6e11e199599e048fc78f097ca3134b26d6d1db75196d43b74d42de86bc07
+metadata.tar_backup_restore,dual.no-cache.stage-off,-,B,B,B,tools,,"application/tools#tools, consistency/metadata#diagnostics, consistency/visibility#visibility, filesystem/file#metadata-risk, filesystem/file#regression",v1-4b4a6e11e199599e048fc78f097ca3134b26d6d1db75196d43b74d42de86bc07
 metadata.three_client_convergence,"three-clients, triple.no-cache.stage-off",-,-,-,-,namespace,,"consistency/convergence#integration, consistency/links-and-attributes#convergence, consistency/links-and-attributes#three-client",v1-9ab4ec11f8199c4bf0fed45d0bd2f364eec835af2a5a54833164f813bdfd9808
 metadata.three_client_convergence,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/file#integration,v1-037e3a51c2b87048f7c9212a3c42b8be90b170da9ef86b1532bce5ee7334a9dd
 metadata.unlink_recreate_identity,cross-client,-,-,-,-,namespace,,filesystem/existing-mounts#integration,v1-3bff975e56c16c499693e9bc1a4544e1e88a1aa8bbc9dc33a2f0d592c65568ef
 metadata.unlink_recreate_identity,dual.no-cache.stage-off,-,-,-,-,namespace,,consistency/links-and-attributes#dual-regression,v1-1a3d6c1d5a87e17919df0e894ac4bb91c2dfe97ff3753b802c7e4f0a06aa0222
-metadata.unlink_recreate_identity,triple.no-cache.stage-off,-,-,B,B,namespace,,filesystem/file#integration,v1-d32c5b4b5d7941e41fa4dd7c86e42b89e434767a905e8547a50a2058986c2a64
+metadata.unlink_recreate_identity,triple.no-cache.stage-off,-,B,B,B,namespace,,"filesystem/file#integration, filesystem/file#metadata-regression",v1-d32c5b4b5d7941e41fa4dd7c86e42b89e434767a905e8547a50a2058986c2a64
 mount_subdir.bidirectional_visibility,subdir-scope,-,-,B,B,mount,,management/subdir#integration,v1-45f0c3c16750b2c4b2be193ecbc88e1a724dd8e01b5479ab02f109a2015f096b
 mount_subdir.nested_mapping,subdir-nested,-,-,B,B,mount,,management/subdir#integration,v1-f050323f28e9b7cafda345a409b7ebf3e24a9bc632bc3651e2cceed8c21edaa5
 mount_subdir.remount_persistence,subdir-scope,-,-,B,B,mount,,management/subdir#integration,v1-3bae434afee27a8f2f00c736aab92e2e57251a0d87494e34b569dba9ff7791e0
@@ -642,9 +769,9 @@ xattr.hardlink_inode_sharing,dual.no-cache.stage-off,-,-,-,-,attr,,consistency/l
 xattr.large_value_boundary,single-client,-,-,-,-,attr,,filesystem/existing-mounts#integration,v1-bb3d521896340a8ca5ffc3742fb37c7f37f79701c7c7befc47d3aea34e5c8b02
 xattr.large_value_boundary,single.no-cache.stage-off,-,-,B,B,attr,,filesystem/file#integration,v1-d82a6c644cb6e39b18c5070a751111aa140a9e452ab8d88783a5bc2802c03f48
 xattr.lifecycle_matrix,single-client,-,-,-,-,attr,,filesystem/existing-mounts#integration,v1-336f4fec588a649082aac5838102de1f52323eae5c9ab0bcc21a3da06e04f824
-xattr.lifecycle_matrix,single.no-cache.stage-off,-,-,B,B,attr,,filesystem/file#integration,v1-40dd1246a1ff40cf40740fb38c922ba61c4b5f5112bca05a57ec1abf3fb17eac
+xattr.lifecycle_matrix,single.no-cache.stage-off,-,B,B,B,attr,,"filesystem/file#integration, filesystem/file#metadata-regression",v1-40dd1246a1ff40cf40740fb38c922ba61c4b5f5112bca05a57ec1abf3fb17eac
 xattr.namespace_mutation_matrix,single-client,-,-,-,-,attr,,filesystem/existing-mounts#integration,v1-449dbf57128dacb00a8d3c6bb6571a0443ff1618497f94c359d0d32f58d4db84
-xattr.namespace_mutation_matrix,single.no-cache.stage-off,-,-,B,B,attr,,filesystem/file#integration,v1-09e260470bd7219e9ac3d82e348a04dc8d8c108d4ad19d144412eae282c1ec57
+xattr.namespace_mutation_matrix,single.no-cache.stage-off,-,-,B,B,attr,,"filesystem/file#integration, filesystem/file#metadata-risk",v1-09e260470bd7219e9ac3d82e348a04dc8d8c108d4ad19d144412eae282c1ec57
 xattr.rename_preservation,cross-client,-,-,-,-,attr,,filesystem/existing-mounts#integration,v1-d069de22d710e2d7f2a287c827fc8209f67a428bb596bfdda84936f067cf6959
 xattr.rename_preservation,dual.no-cache.stage-off,-,-,-,-,attr,,consistency/links-and-attributes#dual-regression,v1-19f5c7caf2f32ca9df28d053d186b08a3eb6076be84bb0a42a278fe4d45407ce
 xattr.rename_preservation,dual.no-cache.stage-off,-,-,B,B,attr,,filesystem/file#integration,v1-66923ad3afaa6e7a578e6e7d01c7e28e711908cc5d0e8396866ec2631863b7b1

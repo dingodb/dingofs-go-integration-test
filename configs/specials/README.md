@@ -1,6 +1,12 @@
 # 独立测试专项
 
-`specials list` 列出各专项的名称和状态。每个专项使用 `index.yaml` 声明用途，用 `suites/` 保存按顺序选取的用例 ID。性能和稳定性专项目前只预留目录。
+[配置指南](../README.md) · [规模与长稳](#元数据规模与长稳) · [故障套件](#故障套件) · [维护方式](#维护方式)
+
+`specials list` 列出各专项的名称和状态。每个专项使用 `index.yaml` 声明用途，用 `suites/` 保存按顺序选取的用例 ID。性能专项目前只预留目录。
+
+## 元数据规模与长稳
+
+[规模清单](scale/suites/metadata-all.yaml)覆盖目录遍历、命名空间变更和热点并发。[长稳清单](stability/suites/metadata-all.yaml)覆盖持续混合负载与阶段性校验。两者与[元数据常规回归](../runs/metadata/README.md)分别验收。当前可用性见[规模专项状态](scale/index.yaml)和[长稳专项状态](stability/index.yaml)。
 
 ## 故障套件
 
@@ -41,6 +47,14 @@ suites=configs/specials/fault/suites
 元数据恢复的扩展检查需要 `--workflow-go`。整套计划中 `DUR-DIR-01` 选择真实 MDS 重启流程，`EXTERNAL-CHAOS-006` 选择默认网络流程。正常重挂对照和请求改道专项均需[单独选取](../suites/recovery/README.md#元数据持久性在哪里验证)。
 
 **禁止执行整机重启。** `all.yaml` 保留整机重启、4 条 TiKV 和 1 条禁跑的 S3 用例，直接整批实跑会被拒绝。其他套件也需要按[故障操作说明](../../docs/fault-testing.md)核对环境、授权范围和恢复条件。
+
+## 故障执行与验收
+
+先用 `fault list` 核对 ID 和范围，再按[离线操作说明](../../docs/fault-testing.md#离线查看)预览工作流。`all.yaml` 仅供目录核查和筛选。通用 Run 的进程授权不适用于独立注入。
+
+**现场操作前**核实专用环境、授权范围、故障工具和恢复路径。只做正常重挂对照时，必须单选 `TC-FAULT-DUR-DIR-01` 并指定 `--remount-control`，省略该参数会选择真实 MDS 重启。详见[元数据恢复选项](../suites/recovery/README.md#元数据持久性在哪里验证)。
+
+执行后按[判定与恢复](../../docs/fault-testing.md#判定与恢复)核对业务断言、注入记录、恢复证据和清理状态。恢复状态不明时保留现场，暂停后续批次。
 
 ## 维护方式
 

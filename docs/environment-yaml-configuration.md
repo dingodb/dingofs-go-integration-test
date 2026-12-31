@@ -10,9 +10,9 @@
 
 ## 选择环境文件
 
-正式套件通常用 `--environment` 指定环境，可使用仓库外文件。该选项完整替换配置中的环境及缓存绑定。省略时，Suite 需内联 `environment` 或以 `environment_file` 引用环境。后者相对 Suite 文件解析，目标须在项目的 `configs/environments/` 下。公共资源清单使用 `version: 3`，仍支持独立的 v2 清单，Suite 使用 `version: 4`。省略环境版本或使用版本 1 时继续按旧式实例清单解析。
+正式套件通常用 `--environment` 指定环境，可使用仓库外文件。该选项完整替换配置中的环境及缓存绑定。省略时，Suite 需内联 `environment` 或以 `environment_file` 引用环境。后者相对 Suite 文件解析，目标须在项目的 `configs/environments/` 下。当前公共环境使用 `version: 4`，通过 `environment.deployment_ref` 引用[同名部署](../configs/deployments/)。按[部署清单与测试环境](../configs/environments/README.md#部署清单与测试环境)选择目标。下文的 v2、v3 独立清单用于兼容旧配置。Suite 版本单独声明。省略环境版本或使用版本 1 时继续按旧式实例清单解析。
 
-[公共环境维护说明](../configs/environments/README.md)列出了新版字段和专项入口。`validate --environment FILE` 独立检查 v2 和 v3 公共清单，包含未选中的主机、已有挂载、缓存池和绑定。指定 `--config` 后还会核对套件角色和资源需求。
+[公共环境维护说明](../configs/environments/README.md)列出了新版字段和专项入口。`validate --environment FILE` 独立检查环境清单，包含未选中的主机、已有挂载、缓存池和绑定。指定 `--config` 后还会核对套件角色和资源需求。
 
 在线任务根据稳定的环境 ID 选取固定协调节点。详见[环境使用状态与恢复](environment-lock.md)。
 
@@ -107,7 +107,7 @@ v3 中 `borrowed` 自动绑定逻辑名 `shared`，管理命令默认使用 `env
 
 托管客户端与隔离缓存可使用内置配置引用或所属节点上的绝对路径。已有挂载与借用缓存仅使用节点绝对路径。`validate` 检查字段和路径格式，`plan` 只读探测，`run` 重新读取。快照记录路径、摘要和脱敏参数；判断参数是否实际生效还需查看运行时证据。
 
-40 环境的客户端和隔离缓存使用随程序编译的公共配置。[配置与版本选择](../configs/environments/README.md#40-客户端和隔离缓存基础配置)
+40 环境的客户端和隔离缓存使用随程序编译的公共配置。[配置与版本选择](../configs/environments/README.md#客户端与隔离缓存配置)
 
 已启动的 Managed 客户端在 `report.json` 的 `client_configs[]` 中各有一条记录。组内多次启动同一角色会按启动顺序各留一条。`base_config` 是本次读取的基础文件快照，`snapshot` 是生成文件快照，两者均含来源标识或节点路径、文件原始字节的 SHA-256 和脱敏参数。`config_overrides` 列出与 Profile 或运行参数重名的基础键。`status: generated` 记录配置已生成，客户端就绪结果另见组报告。
 

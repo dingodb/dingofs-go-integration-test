@@ -1,15 +1,19 @@
 # 元数据常规回归
 
+[全部 Run](../README.md) · [场景设计](../../../docs/scenario-design/README.md) · [规模和长稳](../../specials/README.md#元数据规模与长稳)
+
 故障专项使用 [metadata.yaml](../../specials/fault/suites/metadata.yaml)。验证父目录同步后的持久性时，请按[元数据恢复事件选择故障用例](../../suites/recovery/README.md#元数据持久性在哪里验证)。下面的常规计划不包含这些独立故障工作流。
 
 [覆盖与历史实测](../../../docs/scenario-design/metadata/metadata-overview.md) · [用例、Profile 和 Suite 来源](../../../docs/scenario-design/metadata/metadata-case-mapping.csv) · [40 集群 P0 首次完整回归](../../../docs/scenario-design/metadata-p0-40-20261230.md) · [此前补测](../../../docs/scenario-design/metadata-acceptance-40-20261230.md)
 
-| 计划 | 选测规则 | Case | 唯一场景 | Suite 批次 |
+| 计划 | 选测规则 | Case | 唯一场景 | Suite 选择数 |
 |---|---|---:|---:|---:|
 | [metadata/p0](p0.yaml) | 至少直接关联一个 P0 单元，排除仅供参考的 `~` 关联 | 97 | 141 | 17 |
 | [metadata/full](full.yaml) | 元数据评审范围内所有常规用例，含参考用例和跨模块用例 | 106 | 151 | 18 |
 
-全量包含 P0，按需选一个即可。在仓库根目录预览 40-dingofs 的执行范围。
+表中按 Run 的 `selections` 计数，每项可以展开多个执行组（Group）。[生成索引](../../../docs/generated/suite-index.md#run)对 v2 的批次按 Group 统计。
+
+本目录的 full 包含 P0，按需选一个即可。在仓库根目录预览 40-dingofs 的执行范围。
 
 ```bash
 ./devtest plan --target 40-dingofs --run metadata/p0 --summary

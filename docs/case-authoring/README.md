@@ -1,5 +1,9 @@
 # 用一份 YAML 调试普通用例并接入回归
 
+[文档中心](../README.md) · [校验草稿](#校验和预览草稿) · [实际调试](#直接调试草稿) · [正式接入](#检查正式接入) · [扩展 Go 动作](../../internal/cases/README.md#扩展动作与测试)
+
+第一次练习建议只完成草稿校验和离线计划。后面的示例沿用同一终端的变量，运行前确认目标环境。
+
 普通 Case 可共享兼容的挂载，各自在独立目录执行。需要单独占用挂载时写 `isolation: exclusive`，需要创建新客户端时写 `isolation: fresh`。允许并发的用例可写 `isolation: shared`，在通过版本审核前仍单独执行。框架负责分配并发额度。[隔离与示例](../group-parallel-execution.md)
 
 下面的两个文件可以配合使用。用例 ID 为 `data.repeated_read`，示例默认放在正式目录外，不影响回归范围。
@@ -54,7 +58,7 @@ profile=single.no-cache.stage-off
 "$runner" cases check data.fsync_visibility
 ```
 
-第一条命令比较草稿和当前二进制，未接入的示例会列出待处理项并返回 2。第二条命令检查一个已注册用例。用 `--root DIR` 指定仓库根目录。模块归属取自内置的 `internal/testscope/catalog.json`。Suite、full 和 release 来自工作区，后两项沿用 40-dingofs-DingoStore 参考环境做离线审核。检查只读，保留已审核的发布排除项。新增用例加入正式目录时还需登记唯一的业务模块，并复核全量和发布影响。
+第一条命令比较草稿和当前二进制，未接入的示例会列出待处理项并返回 2。第二条命令检查一个已注册用例。用 `--root DIR` 指定仓库根目录。模块归属取自内置的 `internal/testscope/catalog.json`。Suite、full 和 release 来自工作区，后两项沿用 40-dingofs 参考环境做离线审核。检查只读，保留已审核的发布排除项。新增用例加入正式目录时还需登记唯一的业务模块，并复核全量和发布影响。
 
 也可用 `./devtest cases check data.fsync_visibility`。检查同时列出功能标签、普通自测路由和默认样本数量。缺少功能标签会提示检索影响，已审核的专项排除仍按原有规则判定。使用 `python3 tools/check_regression_quality.py` 复核模块索引、覆盖文档、Full 和 Release 统计及发布矩阵，范围变化时需同步更新对应说明。
 
@@ -64,11 +68,12 @@ Case 在构建时嵌入，Suite 在运行时读取。以下命令把两份示例
 
 ```bash
 cp -n "$draft" internal/cases/definitions/data/repeated_read.yaml
-cp -n docs/case-authoring/repeated-read.suite.yaml configs/suites/filesystem/repeated-read.yaml
+suite_file=configs/suites/filesystem/repeated-read.yaml
+cp -n docs/case-authoring/repeated-read.suite.yaml "$suite_file"
 go build -buildvcs=false -o "$runner" ./cmd/dingofs-test-runner
 "$runner" cases show data.repeated_read
 "$runner" plan --dry-run --strict-coverage --describe \
-  --config configs/suites/filesystem/repeated-read.yaml \
+  --config "$suite_file" \
   --environment configs/environments/40-dingofs.yaml
 ```
 

@@ -1,5 +1,9 @@
 # DingoFS 分布式文件系统功能与一致性测试场景总体设计
 
+[文档中心](../README.md) · [矩阵维护](test-matrix-template.md) · [元数据覆盖](metadata/metadata-overview.md) · [当前回归范围](../generated/suite-index.md)
+
+本文按设计阶段记录场景、断言和历史缺口。查当前实现时请结合用例定义与目标环境的离线计划，实测结论以相应执行证据为准。
+
 2026-12-23 · 实施版 · 适用范围为 Linux 挂载客户端与本仓库 Go Runner，执行基线取 40 环境的离线计划。
 
 **在 Go 项目里按风险重新设计场景，复用现有执行能力，选择性迁入能暴露新错误的旧流程。** 先保住日常回归中的改名、旧句柄和归档恢复组合。首批新增从目录树发布开始，让改过临时目录的客户端和从未访问旧目录的客户端分别验收。两者使用同一份创建计划，结果可以直接对照。
@@ -58,7 +62,7 @@
 
 ### 首批开发清单
 
-[12 月 15 日发起的历史回归](../../output/cluster40-overnight-20261215-194032-5qrY/README.md)记录了三项改名后旧路径可见、一项覆盖后重开读到旧版和一项 tar 恢复后硬链接 mtime 偏差。这些现象决定排查顺序，根因仍需对照实验确定。表中的旧编号均可在[迁移清单](../client-test-migration/cases.csv)查到完整 ID 和相对路径。
+12 月 15 日发起的历史回归（本机归档 `output/cluster40-overnight-20261215-194032-5qrY/README.md`）记录了三项改名后旧路径可见、一项覆盖后重开读到旧版和一项 tar 恢复后硬链接 mtime 偏差。这些现象决定排查顺序，根因仍需对照实验确定。表中的旧编号均可在[迁移清单](../client-test-migration/cases.csv)查到完整 ID 和相对路径。
 
 | 顺序 | 设计编号 | 交付目标 | 可用起点 | 必须检出的反例 | 旧来源 |
 |---|---|---|---|---|---|
@@ -213,6 +217,11 @@ A、B 对一个预置的 32 KiB 文件执行八个阶段，C 验证。每块 409
 cfg=configs/suites/consistency/metadata.yaml
 env40=configs/environments/40-dingofs.yaml
 ./bin/dingofs-test-runner plan --dry-run --strict-coverage --config "$cfg" --suite diagnostics --environment "$env40" --summary
+```
+
+确认可使用这套环境和共享组后，在同一终端执行以下命令。它会实际挂载并写入测试数据。
+
+```bash
 ./bin/dingofs-test-runner run --strict-coverage --config "$cfg" --suite diagnostics --environment "$env40"
 ```
 

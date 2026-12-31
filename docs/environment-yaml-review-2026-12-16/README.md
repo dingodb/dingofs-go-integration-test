@@ -1,5 +1,7 @@
 # DingoFS 集成测试环境 YAML 设计评审
 
+> **历史记录**　[历史评审与实测](../README.md#历史评审与实测) · [现行环境清单](../../configs/environments/README.md)。结论、配置和行号对应当时版本。
+
 > 迁移记录（2026-12-16）。本文记录改造前的清单和实验。当前已采用每套集群一份 v2 公共清单，实际字段和命令见[维护说明](../../configs/environments/README.md)。下文示例是早期设计草案。
 
 2026-12-16 · 对象为 go-auto 工作区的环境清单、套件、运行清单、配置加载和计划生成逻辑。以下验证均在离线条件下完成，变更实验使用临时副本。没有连接集群、启动客户端或操作缓存。
@@ -12,10 +14,10 @@
 
 | 环境入口 | 客户端与执行位置 | 使用边界 | 全量批次 / 任务 |
 | --- | --- | --- | ---: |
-| [40 主环境](../../configs/environments/40-dingofs-DingoStore.yaml) | 控制机经 SSH 连接 node40、41、42，各一个客户端角色 | 已有文件系统、共享缓存、3 个隔离池按需使用 | 24 / 245 |
-| [40 同机（已合并）](../../configs/environments/40-dingofs-DingoStore.yaml) | 控制机经 SSH 在 node40 管理双端 | 子目录挂载和文件系统管理 | 6 / 14 |
-| [40 本地客户端（已合并）](../../configs/environments/40-dingofs-DingoStore.yaml) | Runner 在 node40 本机管理双端 | 进程中断与恢复，可借用共享组 | 2 / 13 |
-| [40 本地磁盘（已合并）](../../configs/environments/40-dingofs-DingoStore.yaml) | Runner 在 node40 本机管理缓存节点 | 仅容量池与磁盘夹具，无客户端 | 1 / 2 |
+| 40 主环境（`configs/environments/40-dingofs-DingoStore.yaml`） | 控制机经 SSH 连接 node40、41、42，各一个客户端角色 | 已有文件系统、共享缓存、3 个隔离池按需使用 | 24 / 245 |
+| 40 同机（已合并）（`configs/environments/40-dingofs-DingoStore.yaml`） | 控制机经 SSH 在 node40 管理双端 | 子目录挂载和文件系统管理 | 6 / 14 |
+| 40 本地客户端（已合并）（`configs/environments/40-dingofs-DingoStore.yaml`） | Runner 在 node40 本机管理双端 | 进程中断与恢复，可借用共享组 | 2 / 13 |
+| 40 本地磁盘（已合并）（`configs/environments/40-dingofs-DingoStore.yaml`） | Runner 在 node40 本机管理缓存节点 | 仅容量池与磁盘夹具，无客户端 | 1 / 2 |
 | [16 Attached](../../configs/environments/16-tikv.yaml) | node16、17 已有挂载 | 借用挂载，只清理测试数据 | 独立清单 |
 | [16 Managed（已合并）](../../configs/environments/16-tikv.yaml) | 3 个客户端角色都在 node16 | 动态客户端与 2 个隔离池 | 独立清单 |
 
@@ -23,7 +25,7 @@
 
 - **一处变更多处同步。** 40 的 4 份文件重复环境 ID、驱动、模式和 MDS。前三份的 `filesystem` 和整个 `clients.settings` 解析后完全相同，包含程序路径、基础配置、工作根、端口范围和四个超时。改一次客户端路径需要维护 3 处。
 - **同一物理资源有两份定义。** 共享组成员出现在主环境和本地客户端环境。容量池的节点、地址、端口和工作根出现在主环境和本地磁盘环境。4 份文件共写了 9 次 `dingo_binary`，只有 2 个路径，实际差别是命令在哪台控制机执行。主环境内 5 个缓存节点也使用同一个缓存程序路径。
-- **换主环境容易漏换路由。** `--environment` 替换完整环境。在 v3 全量清单中它指定主环境，其余路由仍读取各自文件。仅调整个人主环境，另外 29 个计划任务仍依赖独立路由定义。尤其要核对同机 SSH 连接信息和节点本地工具路径。[进程故障清单](../../configs/runs/cluster40-process-fault.yaml) 还重复声明了本地执行节点和工作根。
+- **换主环境容易漏换路由。** `--environment` 替换完整环境。在 v3 全量清单中它指定主环境，其余路由仍读取各自文件。仅调整个人主环境，另外 29 个计划任务仍依赖独立路由定义。尤其要核对同机 SSH 连接信息和节点本地工具路径。进程故障清单（`configs/runs/cluster40-process-fault.yaml`） 还重复声明了本地执行节点和工作根。
 - **环境事实散落在用例与文档中。** [16 Attached 套件](../../configs/suites/filesystem/existing-mounts.yaml) 的两个 Profile 重复了预期挂载源和根目录。[环境说明](../../configs/environments/README.md) 写了 5 份文件，漏了本地双客户端入口，基础配置的引用数也少算了一份。
 
 ## 二、离线修改实验与优先级
@@ -115,7 +117,7 @@ views:
 | --- | ---: | ---: | --- |
 | [full](../../configs/runs/full.yaml) | 250 | 274 | 一致，含 8 个观察项、7 个不支持项 |
 | [release](../../configs/runs/release.yaml) | 235 | 259 | 一致，沿用 full 的冻结摘要 |
-| [cluster40-process-fault](../../configs/runs/cluster40-process-fault.yaml) | 7 | 7 | 一致 |
+| cluster40-process-fault（`configs/runs/cluster40-process-fault.yaml`） | 7 | 7 | 一致 |
 
 重排 YAML 会改变文件字节哈希和计划指纹。切换时应等已有任务结束，保留旧快照供原任务使用，新任务使用新计划。上线前还需在受控环境核实节点身份、工具及基础文件、跨控制机互斥和回收行为。
 

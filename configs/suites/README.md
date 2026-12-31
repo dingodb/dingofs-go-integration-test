@@ -1,5 +1,9 @@
 # Suite 分类原则
 
+[配置指南](../README.md) · [查询 Suite](#查询-suite) · [新增用例](#新增用例先看哪里) · [固定配对](#按-case-维护固定配对) · [覆盖规则](#按-profile-生成任务) · [离线校验](#直接使用-suite-文件)
+
+## 按测试目标选择 Suite
+
 **按核心断言选目录。** 先问“出现什么结果，这个测试就应该失败？”再选择客户端数量、缓存模式和运行环境。
 
 <!-- suite-topics:start -->
@@ -99,7 +103,7 @@ Suite 使用 `<功能域>/<验证目标>.yaml`。目录决定导航分类，Prof
 
 ## 新场景放在哪里
 
-- 按主要断言选文件，再用 Profile 表达挂载方式。例如跨端读取是否可见归 `consistency/namespace.yaml`，临时缓存成员的命中和中断恢复归 `cache/fill-policy.yaml`。
+- 按主要断言选文件，再用 Profile 表达挂载方式。例如跨端读取是否可见归 `consistency/namespace.yaml`，临时缓存成员的填充看 `cache/fill-policy.yaml`，重启后的暂存重放看 `recovery/cache-restart.yaml`。
 - 修改步骤和通过条件时改 [Case](../../internal/cases/README.md)。新增 Case 优先加入同覆盖范围的规则。只改参数或角色组合时改[客户端预设和拓扑](../profiles/README.md)。机器、端口、路径归[环境](../environments/README.md)。
 - 常规基线用 `integration`。只有需要独立授权、生命周期、节点路由、诊断判定、超时预算或长期复用子集时才新增 Suite，并在入口旁说明理由。稳定的快速检查和历史失败子集分别用 `smoke`、`regression`。临时定位用筛选，跨领域选取和执行顺序归 [Run](../runs/README.md)。
 - 修改共享矩阵时复核所有 `profiles: all` 引用方。用 [`plan diff`](../../docs/scenario-analysis.md#对比两份离线计划) 对比受影响入口。提交前运行 `go run ./cmd/dingofs-test-runner-suite-doc` 更新两份清单，`python3 tools/check_regression_quality.py` 检查清单、子集和发布范围。
@@ -188,7 +192,7 @@ suites:
 
 ### 离线检查覆盖范围
 
-单客户端集成测试有 11 种配置。基础用例覆盖所有配置。缓存路径专项根据生效的缓存、stage、远程组、fill、writeback 及 API 端口等属性匹配。例外是 `cache.remote_read` 按原覆盖策略专测远程填充 CTO。默认参考环境预测 33 个适用任务、89 个排除组合和 11 个批次。[单客户端矩阵](cache/read-path.yaml)
+[单端读取路径](cache/read-path.yaml)先由 `profile_scope` 限定候选集，再根据缓存、stage、远程组、填充策略、写回与接口条件匹配。仅按 Profile 名称无法判断实际命中路径，须结合[计数与读写证据](../profiles/clients/README.md#读写路径与证据)。
 
 `suites list --config FILE --describe` 查看环境绑定前的候选。执行以下命令可根据实际环境离线查看适用任务、排除原因以及预计挂载数。
 
@@ -196,11 +200,11 @@ suites:
 ./bin/dingofs-test-runner plan --dry-run --config configs/suites/cache/read-path.yaml --environment configs/environments/40-dingofs.yaml
 ```
 
-跨客户端 `smoke` 在 `dual.no-cache.stage-on` 上运行 2 个用例。`integration` 在 4 套配置中运行 26 个实例，分为 4 个批次，预计 8 次初始挂载。普通用例复用同配置会话，需独立客户端生命周期的 Case 在自己的定义中声明 `fresh_client_session: true`。按单个测试点复测时，可使用 `--suite integration --case data.remount_persistence`。
+[跨客户端可见性](consistency/namespace.yaml) 的 `smoke` 适合快速核对改名和同步写，单独复测重挂用 `--suite integration --case data.remount_persistence`。普通用例可复用同配置会话。需要独立生命周期时，在用例定义中声明隔离要求。
 
 ## 开发自测与严格验收
 
-默认按每个 Suite 内同一用例至少有一个可执行配置做最低覆盖检查。CI 对完整 Suite 或 Run 加 `--strict-coverage`，逐项核对适用任务。显式列出的组合都必须适用。使用 `profiles: all` 时，静态不符合缓存路径的组合保留排除记录。只有 `profiles: all` 可以声明 `required_profiles`。它对本条规则的所有用例生效，必测组合不同的用例要分开写。
+默认按每个 Suite 内同一用例至少有一个可执行配置做最低覆盖检查。CI 对完整 Suite 或 v1、v2、v4 Run 加 `--strict-coverage`，逐项核对适用任务。v3 回归不支持该参数，按[冻结范围和报告](../../docs/regression-quality.md)验收。显式列出的组合都必须适用。使用 `profiles: all` 时，静态不符合缓存路径的组合保留排除记录。只有 `profiles: all` 可以声明 `required_profiles`。它对本条规则的所有用例生效，必测组合不同的用例要分开写。
 
 ```yaml
 matrix:
@@ -217,18 +221,20 @@ matrix:
 
 各 Suite 的用例实例数见[生成的覆盖清单](../../docs/generated/suite-coverage.md)。
 
-| 模式 | Suite 文件 | 环境文件 | 在 `--suite integration` 中筛选 |
-| --- | --- | --- | --- |
-| Attached | [filesystem/existing-mounts.yaml](filesystem/existing-mounts.yaml) | [16-tikv.yaml](../environments/16-tikv.yaml) | `--environment-profile single-client` 选 6 项，`--environment-profile cross-client` 选 52 项 |
-| Managed | [client/integration.yaml](../runs/client/integration.yaml) | [16-tikv.yaml](../environments/16-tikv.yaml) | `--environment-profile three-clients` 选三端验证，`--environment-profile cache-members` 选缓存成员操作 |
+在仓库根目录选择 [16-tikv](../environments/16-tikv.yaml)。单个 Suite 用 `--config`，串行组织多份 Suite 用 `--run-file`。
 
-两种模式都保留 `smoke` 和 `integration`。直接运行用 `--config` 和 `--environment` 指定同一行的两个文件。连跑两种模式时使用 [16-tikv 回归清单](../runs/client/integration.yaml)。筛选后的计划只代表所选范围。
+| 目的 | 文件 | 入口 |
+|---|---|---|
+| 已有挂载 | [existing-mounts](filesystem/existing-mounts.yaml) | `integration` 中筛选 `single-client` 或 `cross-client` |
+| 同机缓存联测 | [member-lifecycle](cache/member-lifecycle.yaml) | `integration` 中筛选 `cache-members`。中断成员需要授权 |
+| 三端收敛 | [convergence](consistency/convergence.yaml) | `integration` 选用 `three-clients` |
+| 串行组合回归 | [client/integration](../runs/client/README.md) | `--run-file configs/runs/client/integration.yaml`，含子目录映射 |
 
 ### 16 集群的归类规则
 
 16 集群优先使用 Attached。只要已有挂载、缓存节点和观测接口足以完成全部步骤并验证全部断言，就复用这些资源。只有场景需要框架按指定配置启动客户端、创建额外挂载或控制隔离缓存成员等资源时，才选用 Managed。同一场景在 16 集群全量入口中只执行一次。
 
-2026-11-18 复核时，node16 和 node17 的客户端 bRPC `/flags` 均显示 `cache_store=disk`、`enable_cache=true`、`fill_group_cache=true`，并已绑定远程缓存组。Attached 环境登记了两个普通根挂载。以下是按当前前置条件保留在 Managed 的场景。
+2026-11-18 复核时，node16 和 node17 的客户端 bRPC `/flags` 均显示 `cache_store=disk`、`enable_cache=true`、`fill_group_cache=true`，并已绑定远程缓存组。Attached 环境登记了两个普通根挂载。以下是当时保留在 Managed 的场景，当前数量和能力请重新预览。
 
 | Managed 专项 | 项数 | 现有环境缺少的条件 |
 | --- | ---: | --- |
@@ -248,7 +254,7 @@ matrix:
 
 [关闭重开专项](consistency/close-to-open.yaml) 的 `close-to-open` 使用无缓存、本地读缓存、共享远程缓存、写回和分层缓存 5 种配置。写端覆盖写时读端持有旧句柄，写端成功关闭后，读端立即关闭旧句柄并重新打开，核对完整新版。只复测该项可加 `--case data.overwrite_reopen_visibility`，完整入口另测首次打开的六个场景。
 
-文件工具统一使用 [application/tools.yaml](application/tools.yaml)。用 `--suite tools` 共用一组客户端执行全部 3 项。单独复测用 `--tag rsync` 或 `--tag tar`。默认输出到 `output/runs/<RunID>/`，超时 10 分钟。
+文件工具统一使用 [application/tools.yaml](application/tools.yaml)。用 `--suite tools` 执行工具用例。单独复测用 `--tag rsync` 或 `--tag tar`。默认输出到 `output/runs/<RunID>/`，超时 10 分钟。
 
 [cache/fallback.yaml](cache/fallback.yaml) 的 `fault` 单独覆盖成员中断期间的单端读取和双端覆盖写。运行该专项、客户端崩溃用例以及包含成员停机步骤的 Suite 时，需确认使用专用资源并传入 `--allow-process-fault`。16 Managed 的 `integration` 包含缓存成员停机步骤。离线计划在 `process_fault_cases` 中列出涉及的用例。
 
@@ -267,7 +273,7 @@ matrix:
 
 `filesystem/file.yaml --suite integration` 覆盖 inode、基本 I/O、目录清单、链接和 xattr。[管理目录](management/) 按子目录、配额、目录统计、预热和回收站分文件，目录统计选择 `dirstat.yaml` 的 `accounting`。控制类用例在测试专用文件系统中执行，需要显式传入 `--allow-filesystem-control`。当前 `dingo quota` 只接受整数 GiB，容量边界用例需要 4–8 KiB。`integration` 的严格离线计划会报告该限制，目录统计可单独使用 `accounting`。
 
-[consistency/namespace.yaml](consistency/namespace.yaml) 的 `integration` 测双端基础可见性，[multi-reader](consistency/multi-reader.yaml) 对比两个读端，[cache-smoke](consistency/visibility.yaml) 在四种缓存组合上运行 12 个任务。`cache-consistency` 包含 37 个任务。加上 [recovery/writeback.yaml](recovery/writeback.yaml) 的 `integration` 即为[缓存一致性完整清单](../runs/cache/consistency.yaml)的 40 个任务。日常运行范围见 [regular.yaml](../runs/regular.yaml)。
+[双端基础可见性](consistency/namespace.yaml)与[多读端对照](consistency/multi-reader.yaml)按读端数量选择。跨缓存组合见 [visibility.yaml](consistency/visibility.yaml) 的 `cache-smoke` 和 `cache-consistency`。需要同时覆盖普通写回恢复时选[缓存一致性 Run](../runs/cache/consistency.yaml)。实际任务和批次见[生成索引](../../docs/generated/suite-index.md)。
 
 同名 Case 在不同 Profile、客户端拓扑或一致性契约下属于不同覆盖，不能仅按 Case ID 去重。历史覆盖测试逐组核对迁移后的有效配置。
 
@@ -279,7 +285,7 @@ matrix:
 
 ```bash
 ./bin/dingofs-test-runner validate --config configs/suites/consistency/namespace.yaml --environment configs/environments/40-dingofs.yaml
-./bin/dingofs-test-runner plan --config configs/suites/consistency/namespace.yaml --environment configs/environments/40-dingofs.yaml --suite smoke
+./bin/dingofs-test-runner plan --summary --config configs/suites/consistency/namespace.yaml --environment configs/environments/40-dingofs.yaml --suite smoke
 ./bin/dingofs-test-runner validate --config configs/suites/filesystem/existing-mounts.yaml --environment configs/environments/16-tikv.yaml
 ```
 

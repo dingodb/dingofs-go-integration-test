@@ -1,5 +1,7 @@
 # 分布式文件系统测试设计与 go-auto 对照
 
+[文档中心](../README.md) · 测试设计对照资料。制定新场景时请同时核对[场景总览](../scenario-design/README.md)和[覆盖审计](../functional-coverage-audit.md)。
+
 本文档包收录 JuiceFS 源码调研、分布式文件系统用例清单、DingoFS 测试设计建议及 go-auto 静态评审。仅增加资料，未改变项目运行配置。JuiceFS 部分固定到 4d73f9c3。go-auto 按 2026-12-21 现场目录核查，未取得 Git 提交号。
 
 | 阅读目的 | 文档 |
