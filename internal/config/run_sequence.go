@@ -14,10 +14,11 @@ type RunSequenceSelection struct {
 	Config         string               `yaml:"config" json:"config"`
 	Environment    string               `yaml:"environment" json:"environment"`
 
-	Cases       []string      `yaml:"cases" json:"cases,omitempty"`
-	TimeoutText string        `yaml:"timeout" json:"timeout,omitempty"`
-	Timeout     time.Duration `yaml:"-" json:"-"`
-	Suite       string        `yaml:"suite" json:"suite,omitempty"`
+	EnvironmentProfile string        `yaml:"environment_profile" json:"environment_profile,omitempty"`
+	Cases              []string      `yaml:"cases" json:"cases,omitempty"`
+	TimeoutText        string        `yaml:"timeout" json:"timeout,omitempty"`
+	Timeout            time.Duration `yaml:"-" json:"-"`
+	Suite              string        `yaml:"suite" json:"suite,omitempty"`
 }
 
 type runSequenceDocument struct {
@@ -85,9 +86,18 @@ func LoadRunSequenceFor(path, environment string) ([]RunSequenceSelection, []str
 			}
 		}
 		selection.Environment = ResolveInventoryPath(selection.Environment)
-		cfg, err := LoadSelectionEnvironmentFile(selection.Config, "", selection.Suite, selection.Environment)
+		var match BatchFilter
+		if selection.EnvironmentProfile != "" {
+			match = func(profile string, _ map[string]string, _ []string) bool {
+				return profile == selection.EnvironmentProfile
+			}
+		}
+		cfg, err := LoadScopedEnvironment(selection.Config, "", selection.Suite, selection.Environment, match, nil)
 		if err != nil {
 			return nil, nil, fmt.Errorf("selection %d: %w", i+1, err)
+		}
+		if selection.EnvironmentProfile != "" && len(cfg.Groups) == 0 {
+			return nil, nil, fmt.Errorf("selection %d: unknown environment profile %q", i+1, selection.EnvironmentProfile)
 		}
 		if cfg.ConfigVersion != 4 {
 			return nil, nil, fmt.Errorf("selection %d requires a version 4 suite", i+1)

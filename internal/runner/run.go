@@ -57,6 +57,7 @@ type Options struct {
 	ReportContext                                                  *report.Context
 	RequireSuite                                                   bool
 	BusinessCases                                                  []string
+	SequenceProfile                                                string   // Profile declared by the sequence, within its strict scope.
 	SequenceCases                                                  []string // Declared by the Run, included in its strict coverage scope.
 	Tag, EnvironmentProfile                                        string
 	ClientProfiles                                                 map[string]string
@@ -283,6 +284,9 @@ func loadSelection(o Options) (environment.Config, error) {
 	if o.ConfigPath != "" || o.Draft != nil {
 		if o.Mount != "" || (o.CaseName != "" && o.SuiteName == "") {
 			return environment.Config{}, fmt.Errorf("--config requires a suite to filter by case and cannot be combined with --mount")
+		}
+		if o.SequenceProfile != "" {
+			o.EnvironmentProfile = o.SequenceProfile
 		}
 		if len(o.SequenceCases) > 0 {
 			o.BusinessCases = o.SequenceCases

@@ -76,6 +76,8 @@ python3 tools/check_dev_modules.py --write
 
 工具从正式 full 计划取源 Suite，按 Case 保留原 Profile 组合。P0 只取直接关联，full 包含所有常规绑定。独立入口单列。若两个来源仅部分重叠且无法整组去重，工具会报告冲突。复核来源后再生成，勿按数量手工删减。检查模式逐项比对离线计划的场景 ID、Case、Profile 和隔离要求，并验证覆盖概览是否同步。其他测试域将两条命令中的 metadata 换成对应前缀。
 
+[数据 I/O 实例](io/io-test-strategy.md)在 review.json 启用 `"pin_profiles":true`，保留原全量计划限定的 Profile。生成器会按 Profile 拆分选择，只保留该组合中的 Case。选择后重新校验场景 ID、执行次数和隔离要求。若全局 full 已包含某项故障或管理用例，本域仍可通过独立入口列单独评审，不将其带入常规执行。
+
 ## L5、L6 专项复核卡
 
 每个域保留独立的专项入口和证据表，按下表区分实现、离线验证和产品验收。新增用例前先查已有 ID、参数组合、断言和执行报告。

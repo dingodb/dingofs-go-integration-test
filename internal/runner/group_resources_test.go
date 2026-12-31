@@ -160,3 +160,20 @@ func TestReviewedNamespaceGroupsOverlapOnIndependentClients(t *testing.T) {
 		t.Fatalf("reviewed groups did not overlap: peak=%d", peak)
 	}
 }
+
+func TestSequenceRetainsSourceClaims(t *testing.T) {
+	for _, extra := range []string{"cache.remote_read", "unknown.case"} {
+		g := environment.GroupSpec{ID: "one", Mode: "managed", Cases: []string{"fs.smoke", extra}, Clients: []environment.ClientSpec{{ID: "alpha", Role: "client1", DummyServerPort: 11101, Profile: "p"}}, Profiles: map[string]environment.ProfileSpec{"p": {CacheGroup: "shared"}}}
+		cfg := environment.Config{ConfigVersion: 4, Groups: []environment.GroupSpec{g}, GroupCandidates: map[string][]environment.GroupSpec{"one": {g}}, Required: map[string][]string{}}
+		ids := []string{"fs.smoke"}
+		if e := filterSuiteTasks(&cfg, Options{SequenceCases: ids, BusinessCases: ids}); e != nil {
+			t.Fatal(e)
+		}
+		for _, filtered := range []environment.GroupSpec{cfg.Groups[0], cfg.GroupCandidates["one"][0]} {
+			claims := groupResources(filtered)
+			if !slices.Equal(filtered.Cases, ids) || !slices.Contains(claims.Keys, "cache-group:shared") || claims.Exclusive != groupResources(g).Exclusive {
+				t.Fatalf("filtered %s: %+v", extra, claims)
+			}
+		}
+	}
+}

@@ -11,6 +11,7 @@ Run 名称取本目录下的相对路径，去掉 `.yaml`。`./devtest plan --ru
 | 全量与发布 | [full](../../docs/full-regression.md) · [release](../../docs/regression-quality.md) | 全量保留诊断与能力缺口，发布按冻结范围验收 |
 | 客户端 | [client](client/README.md) | 组合回归、P0、独立基线或扣除 regular 后补测 |
 | 缓存 | [cache](cache/README.md) | `cache/all` 独立运行整个矩阵，`cache/full` 只补正式 full 的缺口 |
+| 数据 I/O | [io](io/README.md) | 按六层判据选取 P0 或完整常规范围，故障与配额专项单列 |
 | 元数据 | [metadata](metadata/README.md) | P0 或完整常规范围。独立故障和规模测试另行验收 |
 | 启动兼容性 | [startup](../../docs/dingo-cli-startup-compatibility.md) | [冒烟](startup/smoke.yaml)、[回归](startup/regression.yaml)、[完整](startup/full.yaml)、[恢复](startup/recovery.yaml)。恢复涉及进程故障 |
 | 受控进程故障 | [fault](fault/README.md) | 使用隔离资源，按本地写端或 Worker 选择计划 |
@@ -105,6 +106,8 @@ v4 的 `selections_from` 和 `selections` 二选一。前者只导入目标范�
 [同机自测档位](selftest/README.md) 按需选择基础读写、双端可见性、三端收敛、重挂和缓存读路径。
 
 ## 客户端组合回归
+
+v2 的每条 selection 可以用 `environment_profile` 指定一个环境配置名，并和 `cases` 同时限定选取范围。省略时沿用原 Suite 的配置范围。
 
 v2 的 `default_environment` 提供默认值，显式传入 `--target` 或 `--environment` 时使用指定环境。固定的 `environment` 仍不允许覆盖。两种字段互斥，不能与单条 selection 的环境混用。多集群串行清单仍可省略顶层环境，为每条 selection 分别指定路径。相对路径以 Run 文件目录为基准。
 

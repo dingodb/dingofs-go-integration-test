@@ -211,7 +211,7 @@ func offlinePlan(ctx context.Context, path, env string, version int) (plan, []st
 		environments = nil
 		for _, s := range selections {
 			opts.ConfigPath, opts.SuiteName, opts.EnvironmentPath = s.Config, s.Suite, s.Environment
-			opts.SequenceCases, opts.Timeout = s.Cases, s.Timeout
+			opts.SequenceCases, opts.SequenceProfile, opts.Timeout = s.Cases, s.EnvironmentProfile, s.Timeout
 			r, err := runner.Plan(ctx, opts)
 			if err != nil {
 				return p, nil, err

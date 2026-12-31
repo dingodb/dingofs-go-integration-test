@@ -95,6 +95,17 @@ func filterSuiteTasks(cfg *environment.Config, o Options) error {
 			delete(cfg.TaskSources, g.ID)
 			continue
 		}
+		if len(o.SequenceCases) > 0 && len(ids) < len(g.Cases) {
+			// Selection can drop the case that required exclusive access for
+			// the source session. Keep those claims in the plan and scheduler.
+			g.PreserveExclusiveCache = groupNeedsExclusiveCacheEvidence(g)
+			g.PreserveExclusiveGroup = resourceClaims(g, true).Exclusive
+			for i := range cfg.GroupCandidates[g.ID] {
+				candidate := &cfg.GroupCandidates[g.ID][i]
+				candidate.PreserveExclusiveCache = g.PreserveExclusiveCache
+				candidate.PreserveExclusiveGroup = g.PreserveExclusiveGroup
+			}
+		}
 		g.Cases = ids
 		selected = append(selected, g)
 		cfg.Required[g.ID] = ids

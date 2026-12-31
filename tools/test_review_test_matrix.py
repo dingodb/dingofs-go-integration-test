@@ -30,6 +30,20 @@ class MatrixReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             review.validate(self.cells, self.links, self.expected)
 
+    def test_global_case_can_be_independent_in_a_domain(self):
+        self.links[0]['独立入口'] = 'tools/review_test_matrix.py'
+        catalog = [{'Case': 'case', '模块': 'example'}]
+        coverage = [{'Case': 'case', 'scenario_id': 'fault-only'}]
+        with patch.object(review, 'read', side_effect=[catalog, coverage]):
+            rows = review.mapping(self.links, {}, {}, {}, ['example'])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][3], '独立专项')
+        self.assertFalse(rows[0][14])
+        self.links[0]['独立入口'] = ''
+        with patch.object(review, 'read', side_effect=[catalog, coverage]):
+            with self.assertRaisesRegex(ValueError, 'missing planned scenario'):
+                review.mapping(self.links, {}, {}, {}, ['example'])
+
     def test_evidence_must_match_definition_contract_and_profile(self):
         task = dict(case='case', profile='profile', contract_sha256='new', definition_sha256='definition')
         row = dict(环境='env', Case='case', Profile='profile', 契约SHA256='new', 定义SHA256='definition')
@@ -83,6 +97,35 @@ class MetadataSnapshotTests(unittest.TestCase):
         missing = [r['单元'] for r in cells if r['优先级'] == 'P0' and r['实现状态'] != '已覆盖']
         plan = (folder / 'metadata-p0-plan.md').read_text()
         self.assertCountEqual(missing, re.findall(r'MD\d\d-L[1-6]', plan))
+
+    def test_io_inventory_reuses_basic_p0_cases(self):
+        folder = review.DESIGN / 'io'
+        links = review.read(folder / 'io-bindings.csv', review.BINDINGS)
+        ordinary = {b['Case'] for b in links if not b['独立入口']}
+        for row in review.read(review.DESIGN / 'basic-io.csv'):
+            if row['优先级'] == 'P0':
+                self.assertTrue(ordinary.intersection(row['Go参照'].split()), row['编号'])
+        for row in review.read(folder / 'io-case-mapping.csv', review.MAP):
+            if row['模块'] == '独立专项':
+                self.assertNotIn(row['Case'], ordinary)
+                self.assertFalse(row['场景ID'])
+
+    def test_io_boundary_checks_have_separate_entry_points(self):
+        folder = review.DESIGN / 'io'
+        cells = review.read(folder / 'io-coverage-matrix.csv', review.CELLS)
+        links = review.read(folder / 'io-bindings.csv', review.BINDINGS)
+        review.validate(cells, links, review.targets('文件数据与 I/O'))
+        independent = {r['Case']: r for r in links if r['独立入口']}
+        for case, units in {
+            'TestIOWriteResults': ['io-05-L1', 'io-05-L2'],
+            'TestIOAppendBoundaries': ['io-03-L1', 'io-03-L2'],
+            'TestIOShortWriteVisibility': ['io-05-L3'],
+            'TestPublicationPartialWriteErrors': ['io-05-L2'],
+        }.items():
+            binding = independent[case]
+            self.assertCountEqual(binding['关联单元'].split(), units)
+            entry = (review.ROOT / binding['独立入口']).read_text()
+            self.assertIn('func ' + case + '(t *testing.T)', entry)
 
     def test_retest_ids_include_failures_and_gaps_only(self):
         folder = review.DESIGN / 'metadata'

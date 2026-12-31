@@ -144,6 +144,7 @@ func (s sequenceStep) options(o runner.Options) runner.Options {
 		o.CTOMode = s.ctoMode
 	}
 	o.RunFile, o.ConfigPath, o.EnvironmentPath, o.SuiteName = "", s.Config, s.Environment, s.Suite
+	o.SequenceProfile = s.EnvironmentProfile
 	if len(s.Cases) > 0 {
 		o.SequenceCases = s.Cases
 		o.ExpectedDigest = s.digest

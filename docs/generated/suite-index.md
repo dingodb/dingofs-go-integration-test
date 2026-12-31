@@ -2,7 +2,7 @@
 
 > 由 `go run ./cmd/dingofs-test-runner-suite-doc` 生成。用 `--check` 检查是否过期。只做离线解析，执行前仍需核实环境、能力和权限。
 
-共 95 个正式 Suite、20 份常规 Run，9 份开发自测 Run 和 5 份缓存矩阵 Run。按目标选择见[选择指南](../suite-selection.md)，逐项配置见[覆盖清单](suite-coverage.md)。可用 `suites find --case ID` 查询某个用例进入哪些常规 Run。
+共 95 个正式 Suite、22 份常规 Run，9 份开发自测 Run 和 5 份缓存矩阵 Run。按目标选择见[选择指南](../suite-selection.md)，逐项配置见[覆盖清单](suite-coverage.md)。可用 `suites find --case ID` 查询某个用例进入哪些常规 Run。
 
 ## Run
 
@@ -24,6 +24,8 @@
 | [fault/diagnostics](../../configs/runs/fault/diagnostics.yaml) v3 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 8 / 8 | 1 / 16 | 8 / 0 | 2 | `local-writer`<br>`shared` | `--allow-process-fault` |
 | [fault/process-fault](../../configs/runs/fault/process-fault.yaml) v1 | [templates/local-fault](../../configs/environments/templates/local-fault.yaml) | 4 / 7 / 7 | 7 / 13 | 0 / 0 | 2 | `local-writer`<br>`pool=lifecycle-tests`<br>`shared` | `--allow-process-fault` |
 | [fault/worker-process-fault](../../configs/runs/fault/worker-process-fault.yaml) v3 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 7 / 7 | 2 / 13 | 0 / 0 | 2 | `local-writer`<br>`pool=lifecycle-tests`<br>`shared` | `--allow-process-fault` |
+| [io/full](../../configs/runs/io/full.yaml) v2 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 86 / 140 / 140 | 59 / 120 | 0 / 0 | 3 | `shared` | — |
+| [io/p0](../../configs/runs/io/p0.yaml) v2 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 74 / 123 / 123 | 57 / 115 | 0 / 0 | 3 | `shared` | — |
 | [metadata/full](../../configs/runs/metadata/full.yaml) v2 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 106 / 151 / 151 | 52 / 108 | 0 / 0 | 3 | `pool=lifecycle-tests`<br>`rsync`<br>`same-host`<br>`shared`<br>`tar` | — |
 | [metadata/p0](../../configs/runs/metadata/p0.yaml) v2 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 97 / 141 / 141 | 50 / 104 | 0 / 0 | 3 | `pool=lifecycle-tests`<br>`rsync`<br>`same-host`<br>`shared`<br>`tar` | — |
 | [startup/full](../../configs/runs/startup/full.yaml) v4 | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 8 / 24 / 24 | 18 / 15 | 0 / 0 | 1 | `pool=lifecycle-tests`<br>`pool=member-tests` | — |
@@ -87,7 +89,7 @@ v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统�
 | [cache/member-lifecycle#smoke](../../configs/suites/cache/member-lifecycle.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 1 / 1 | 0 / 0 | 1 | — | — | — |
 | [cache/member#integration](../../configs/suites/cache/member.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 8 | 0 / 0 | 0 | `pool=member-tests` | `--allow-process-fault` | `full`<br>`release` |
 | [cache/node-startup#node-startup](../../configs/suites/cache/node-startup.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 6 | 0 / 0 | 0 | `pool=member-tests` | — | `full`<br>`release`<br>`startup/full`<br>`startup/regression`<br>`startup/smoke` |
-| [cache/read-path#cache-read-path](../../configs/suites/cache/read-path.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 11 / 33 | 0 / 0 | 1 | `shared` | — | `full`<br>`regular`<br>`release` |
+| [cache/read-path#cache-read-path](../../configs/suites/cache/read-path.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 11 / 33 | 0 / 0 | 1 | `shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`regular`<br>`release` |
 | [cache/startup-compatibility#startup-compatibility](../../configs/suites/cache/startup-compatibility.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 12 / 12 | 0 / 0 | 1 | `pool=lifecycle-tests` | — | `startup/full`<br>`startup/regression`<br>`startup/smoke` |
 | [cache/startup-recovery#startup-recovery](../../configs/suites/cache/startup-recovery.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 3 | 0 / 0 | 0 | `pool=member-tests` | `--allow-process-fault` | `startup/recovery` |
 
@@ -98,7 +100,7 @@ v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统�
 | [consistency/cache-expiry#cache-expiry](../../configs/suites/consistency/cache-expiry.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 3 | 0 / 0 | 3 | `same-host` | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
 | [consistency/client-p0#client-p0](../../configs/suites/consistency/client-p0.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 9 | 0 / 0 | 3 | `rsync`<br>`shared` | — | `client/p0` |
 | [consistency/close-to-open#close-to-open](../../configs/suites/consistency/close-to-open.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 5 / 35 | 0 / 0 | 2 | `shared` | — | — |
-| [consistency/concurrent#continuous](../../configs/suites/consistency/concurrent.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 | 0 / 0 | 2 | — | — | `full`<br>`release` |
+| [consistency/concurrent#continuous](../../configs/suites/consistency/concurrent.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 | 0 / 0 | 2 | — | — | `full`<br>`io/full`<br>`io/p0`<br>`release` |
 | [consistency/convergence#integration](../../configs/suites/consistency/convergence.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 1 / 3 | 0 / 0 | 3 | `same-host` | — | `client/integration` |
 | [consistency/cto-matrix#cto-baseline](../../configs/suites/consistency/cto-matrix.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 9 | 0 / 0 | 2 | — | — | — |
 | [consistency/cto-matrix#cto-matrix](../../configs/suites/consistency/cto-matrix.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 28 | 0 / 0 | 2 | — | — | `full`<br>`release` |
@@ -110,16 +112,16 @@ v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统�
 | [consistency/links-and-attributes#three-client](../../configs/suites/consistency/links-and-attributes.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 | 0 / 0 | 3 | `same-host` | — | — |
 | [consistency/metadata-isolation#remote-metadata](../../configs/suites/consistency/metadata-isolation.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 | 0 / 0 | 2 | `pool=lifecycle-tests` | — | `cache/observation`<br>`full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
 | [consistency/metadata#diagnostics](../../configs/suites/consistency/metadata.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 9 / 18 | 0 / 0 | 2 | `shared`<br>`tar` | — | — |
-| [consistency/metadata#metadata-cache](../../configs/suites/consistency/metadata.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 15 / 15 | 0 / 0 | 3 | `shared` | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
+| [consistency/metadata#metadata-cache](../../configs/suites/consistency/metadata.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 15 / 15 | 0 / 0 | 3 | `shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
 | [consistency/metadata#metadata-single](../../configs/suites/consistency/metadata.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 18 | 0 / 0 | 2 | — | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
 | [consistency/multi-reader#multi-reader](../../configs/suites/consistency/multi-reader.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 | 0 / 0 | 3 | — | — | `full`<br>`regular`<br>`release` |
-| [consistency/namespace#integration](../../configs/suites/consistency/namespace.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 26 | 0 / 0 | 2 | — | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`regular`<br>`release` |
+| [consistency/namespace#integration](../../configs/suites/consistency/namespace.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 26 | 0 / 0 | 2 | — | — | `full`<br>`io/full`<br>`io/p0`<br>`metadata/full`<br>`metadata/p0`<br>`regular`<br>`release` |
 | [consistency/namespace#smoke](../../configs/suites/consistency/namespace.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 2 | 0 / 0 | 2 | — | — | `full`<br>`release` |
 | [consistency/namespace#smoke-io](../../configs/suites/consistency/namespace.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 4 | 0 / 0 | 2 | — | — | `smoke` |
-| [consistency/publication-reads#publication-reads](../../configs/suites/consistency/publication-reads.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 6 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
-| [consistency/publication#joint-publication](../../configs/suites/consistency/publication.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 15 | 0 / 0 | 3 | `shared` | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
+| [consistency/publication-reads#publication-reads](../../configs/suites/consistency/publication-reads.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 6 | 0 / 0 | 3 | `shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`release` |
+| [consistency/publication#joint-publication](../../configs/suites/consistency/publication.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 15 | 0 / 0 | 3 | `shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
 | [consistency/visibility#cache-baseline](../../configs/suites/consistency/visibility.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 10 | 0 / 0 | 2 | `shared` | — | — |
-| [consistency/visibility#cache-consistency](../../configs/suites/consistency/visibility.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 16 / 42 | 0 / 0 | 3 | `shared` | — | `cache/consistency`<br>`full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
+| [consistency/visibility#cache-consistency](../../configs/suites/consistency/visibility.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 16 / 42 | 0 / 0 | 3 | `shared` | — | `cache/consistency`<br>`full`<br>`io/full`<br>`io/p0`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
 | [consistency/visibility#cache-smoke](../../configs/suites/consistency/visibility.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 12 | 0 / 0 | 2 | `shared` | — | `regular`<br>`smoke` |
 | [consistency/visibility#cross-client-visibility](../../configs/suites/consistency/visibility.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 26 | 0 / 0 | 2 | `shared` | — | — |
 | [consistency/visibility#regression](../../configs/suites/consistency/visibility.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 3 | 0 / 0 | 2 | `shared` | — | `regular` |
@@ -131,20 +133,20 @@ v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统�
 | 配置与 Suite | 参考环境 | Group / 任务 | 观察 / 暂不支持 | 客户端 | 资源与工具 | 执行授权 | Run |
 | --- | --- | ---: | ---: | ---: | --- | --- | --- |
 | [data/basic-io#basic-io](../../configs/suites/data/basic-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 5 / 15 | 0 / 0 | 1 | `shared` | — | — |
-| [data/boundary-io#boundary-io](../../configs/suites/data/boundary-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 7 / 11 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
-| [data/client-io#client-io](../../configs/suites/data/client-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 19 / 23 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
+| [data/boundary-io#boundary-io](../../configs/suites/data/boundary-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 7 / 11 | 0 / 0 | 3 | `shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`release` |
+| [data/client-io#client-io](../../configs/suites/data/client-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 19 / 23 | 0 / 0 | 3 | `shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`release` |
 | [data/client-io#regression](../../configs/suites/data/client-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 4 / 4 | 0 / 0 | 3 | — | — | `regular` |
-| [data/concurrent-io#data-transitions](../../configs/suites/data/concurrent-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 47 | 0 / 0 | 3 | `shared` | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
-| [data/file-patterns#file-patterns](../../configs/suites/data/file-patterns.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 14 / 18 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
+| [data/concurrent-io#data-transitions](../../configs/suites/data/concurrent-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 47 | 0 / 0 | 3 | `shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
+| [data/file-patterns#file-patterns](../../configs/suites/data/file-patterns.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 14 / 18 | 0 / 0 | 3 | `shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`release` |
 | [data/file-patterns#regression](../../configs/suites/data/file-patterns.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 1 | 0 / 0 | 1 | — | — | `regular` |
 | [data/integrity#integrity](../../configs/suites/data/integrity.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 4 | 0 / 0 | 2 | — | — | `client/baseline`<br>`client/supplement` |
-| [data/mapped-io#mapped-io](../../configs/suites/data/mapped-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 2 | 0 / 0 | 2 | — | — | `full`<br>`release` |
+| [data/mapped-io#mapped-io](../../configs/suites/data/mapped-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 2 | 0 / 0 | 2 | — | — | `full`<br>`io/full`<br>`io/p0`<br>`release` |
 | [data/overwrite#smoke](../../configs/suites/data/overwrite.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 2 | 0 / 0 | 1 | — | — | — |
-| [data/random-mutation#random-mutation](../../configs/suites/data/random-mutation.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 5 / 5 | 0 / 0 | 2 | — | — | `full`<br>`metadata/full`<br>`release` |
-| [data/range-io#range-io](../../configs/suites/data/range-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 6 | 0 / 0 | 2 | — | — | `full`<br>`release` |
+| [data/random-mutation#random-mutation](../../configs/suites/data/random-mutation.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 5 / 5 | 0 / 0 | 2 | — | — | `full`<br>`io/full`<br>`io/p0`<br>`metadata/full`<br>`release` |
+| [data/range-io#range-io](../../configs/suites/data/range-io.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 6 | 0 / 0 | 2 | — | — | `full`<br>`io/full`<br>`io/p0`<br>`release` |
 | [data/read-write#cache-file-io](../../configs/suites/data/read-write.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 10 / 40 | 0 / 0 | 3 | `shared` | — | — |
-| [data/request-size#large-requests](../../configs/suites/data/request-size.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 6 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
-| [data/request-size#request-size](../../configs/suites/data/request-size.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 6 | 0 / 0 | 3 | `shared` | — | `full`<br>`release` |
+| [data/request-size#large-requests](../../configs/suites/data/request-size.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 6 | 0 / 0 | 3 | `shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`release` |
+| [data/request-size#request-size](../../configs/suites/data/request-size.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 6 / 6 | 0 / 0 | 3 | `shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`release` |
 
 ### filesystem
 
@@ -154,7 +156,7 @@ v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统�
 | [filesystem/existing-mounts#integration](../../configs/suites/filesystem/existing-mounts.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 2 / 58 | 0 / 0 | 2 | — | — | `client/integration` |
 | [filesystem/existing-mounts#quick](../../configs/suites/filesystem/existing-mounts.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 1 / 6 | 0 / 0 | 2 | — | — | — |
 | [filesystem/existing-mounts#smoke](../../configs/suites/filesystem/existing-mounts.yaml) | [16-tikv](../../configs/environments/16-tikv.yaml) | 1 / 2 | 0 / 0 | 1 | — | — | — |
-| [filesystem/file#integration](../../configs/suites/filesystem/file.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 31 | 0 / 0 | 3 | — | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
+| [filesystem/file#integration](../../configs/suites/filesystem/file.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 31 | 0 / 0 | 3 | — | — | `full`<br>`io/full`<br>`io/p0`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
 | [filesystem/file#metadata-regression](../../configs/suites/filesystem/file.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 9 | 0 / 0 | 3 | — | — | `regular` |
 | [filesystem/file#metadata-risk](../../configs/suites/filesystem/file.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 8 | 0 / 0 | 3 | `tar` | — | — |
 | [filesystem/file#regression](../../configs/suites/filesystem/file.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 3 / 10 | 0 / 0 | 3 | `tar` | — | `regular` |
@@ -163,7 +165,7 @@ v4 按场景 ID 扣除基线已有项，只执行剩余任务。下表单独统�
 | [filesystem/namespace#namespace-parallel](../../configs/suites/filesystem/namespace.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 7 | 0 / 0 | 3 | — | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
 | [filesystem/namespace#namespace-races](../../configs/suites/filesystem/namespace.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 1 / 11 | 0 / 0 | 3 | — | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
 | [filesystem/permission#metadata-p0](../../configs/suites/filesystem/permission.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 2 / 9 | 0 / 0 | 2 | — | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
-| [filesystem/publication#integration](../../configs/suites/filesystem/publication.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 14 / 20 | 0 / 0 | 3 | `rsync`<br>`shared` | — | `full`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
+| [filesystem/publication#integration](../../configs/suites/filesystem/publication.yaml) | [40-dingofs](../../configs/environments/40-dingofs.yaml) | 14 / 20 | 0 / 0 | 3 | `rsync`<br>`shared` | — | `full`<br>`io/full`<br>`io/p0`<br>`metadata/full`<br>`metadata/p0`<br>`release` |
 
 ### management
 

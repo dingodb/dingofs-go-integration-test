@@ -32,6 +32,15 @@ class DomainRuns(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'dedicated'):
             runs.selections(root, [dict(batches[0], route='worker')], {'tool'})
 
+    def test_profile_filtered_batches_keep_only_declared_pairs(self):
+        batches = [dict(self.batch(Path('/repo'), 'io', 'a'), profile='single'),
+                   dict(self.batch(Path('/repo'), 'io', 'b'), profile='dual',
+                        tasks=[dict(case='peer', scenario_id='b')])]
+        result = runs.manifest({('app.yaml', 'io'): ['tool', 'peer']}, batches)
+        self.assertIn('environment_profile: single\n    cases:\n      - tool', result)
+        self.assertIn('environment_profile: dual\n    cases:\n      - peer', result)
+        self.assertEqual(result.count('      - '), 2)
+
     def test_reject_wrong_equal_count_repetition_and_weaker_isolation(self):
         source = dict(case='tool', profile='p', isolation={'group_access': 'resource'})
         item = dict(scenario_id='s', CaseID='tool', environment_profile='p',

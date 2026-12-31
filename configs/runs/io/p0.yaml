@@ -1,0 +1,192 @@
+# 由 tools/review_test_matrix.py --write 生成。只选常规场景，故障和规模专项单独验收。
+version: 2
+default_environment: ../../environments/40-dingofs.yaml
+selections:
+  - config: ../../suites/filesystem/file.yaml
+    suite: integration
+    cases:
+      - io.block_size_integrity_matrix
+      - io.random_sequential_pattern_matrix
+      - io.sequential_write_random_read
+      - io.random_write_random_read
+      - io.sequential_mixed
+      - io.random_mixed
+  - config: ../../suites/consistency/concurrent.yaml
+    suite: continuous
+    cases:
+      - data.truncate_append_continuous_visibility
+  - config: ../../suites/cache/read-path.yaml
+    suite: cache-read-path
+    cases:
+      - fs.smoke
+      - data.overwrite
+  - config: ../../suites/consistency/namespace.yaml
+    suite: integration
+    cases:
+      - data.fsync_visibility
+      - data.append_visibility
+      - data.truncate_append_visibility
+      - data.disjoint_pwrite
+      - data.sparse_seek_write
+      - data.chunk_boundary_partial_overwrite
+      - data.remount_persistence
+  - config: ../../suites/data/concurrent-io.yaml
+    suite: data-transitions
+    cases:
+      - data.overlap_ranges
+      - data.overwrite_read_race
+      - data.shrink_read_race
+      - data.seeded_boundary_patches
+      - data.writer_return
+      - data.mixed_seam_swap
+      - data.shrink_prefix_race
+      - data.sliding_handoff
+      - data.truncate_patch_cycles
+      - data.alias_patch_refresh
+      - data.rotate_then_patch
+      - data.same_page_writes
+      - data.shrink_sparse_patch
+      - data.seam_handoff
+      - data.empty_peer_rewrite
+      - data.fsync_two_readers
+      - data.mixed_tail_handoff
+      - data.sync_rename_close
+      - data.sparse_double_seam
+      - data.held_alias_rename
+      - data.alias_append_after_cut
+      - data.fdatasync_replace
+      - data.chunk_cut_regrow
+  - config: ../../suites/consistency/visibility.yaml
+    suite: cache-consistency
+    cases:
+      - data.overwrite_visibility
+      - data.sparse_seek_write
+      - data.disjoint_pwrite
+      - data.fsync_visibility
+  - config: ../../suites/consistency/metadata.yaml
+    suite: metadata-cache
+    cases:
+      - data.two_writer_truncate_append
+  - config: ../../suites/filesystem/publication.yaml
+    suite: integration
+    cases:
+      - fs.open_offsets_eof
+  - config: ../../suites/consistency/publication.yaml
+    suite: joint-publication
+    cases:
+      - data.overlap_serial
+      - data.pwrite_history
+  - config: ../../suites/data/client-io.yaml
+    suite: client-io
+    environment_profile: dual.no-cache.stage-off
+    cases:
+      - io.random_reopen_hot
+      - io.random_reopen_cold
+      - io.random_reopen_quiet
+  - config: ../../suites/data/client-io.yaml
+    suite: client-io
+    environment_profile: triple.no-cache.stage-off
+    cases:
+      - io.mixed_files_direct
+      - io.mixed_partitions
+      - io.rotate_direct
+  - config: ../../suites/data/request-size.yaml
+    suite: request-size
+    environment_profile: single.no-cache.stage-off
+    cases:
+      - io.request_sizes_single
+  - config: ../../suites/data/request-size.yaml
+    suite: request-size
+    environment_profile: triple.no-cache.stage-off
+    cases:
+      - io.request_sizes_triple
+  - config: ../../suites/data/request-size.yaml
+    suite: large-requests
+    environment_profile: single.no-cache.stage-off
+    cases:
+      - io.large_requests_single
+  - config: ../../suites/data/request-size.yaml
+    suite: large-requests
+    environment_profile: triple.no-cache.stage-off
+    cases:
+      - io.large_requests_triple
+  - config: ../../suites/consistency/publication-reads.yaml
+    suite: publication-reads
+    environment_profile: dual.no-cache.stage-off
+    cases:
+      - data.held_reopen_first
+      - data.fsync_open_sample
+  - config: ../../suites/consistency/publication-reads.yaml
+    suite: publication-reads
+    environment_profile: dual.local-writeback.all-suffixes
+    cases:
+      - data.fsync_open_sample
+  - config: ../../suites/consistency/publication-reads.yaml
+    suite: publication-reads
+    environment_profile: triple.local-writeback.history
+    cases:
+      - data.writeback_close_history
+  - config: ../../suites/data/file-patterns.yaml
+    suite: file-patterns
+    environment_profile: single.no-cache.stage-off
+    cases:
+      - io.random_write_sequential_read
+      - io.parallel_files_single
+  - config: ../../suites/data/file-patterns.yaml
+    suite: file-patterns
+    environment_profile: dual.no-cache.stage-off
+    cases:
+      - io.random_write_peer_read
+  - config: ../../suites/data/file-patterns.yaml
+    suite: file-patterns
+    environment_profile: triple.no-cache.stage-off
+    cases:
+      - io.parallel_files_triple
+  - config: ../../suites/data/boundary-io.yaml
+    suite: boundary-io
+    environment_profile: dual.no-cache.stage-off
+    cases:
+      - data.truncate_append_handoff
+  - config: ../../suites/data/boundary-io.yaml
+    suite: boundary-io
+    environment_profile: dual.cto.direct
+    cases:
+      - data.truncate_append_handoff
+  - config: ../../suites/data/boundary-io.yaml
+    suite: boundary-io
+    environment_profile: triple.shared-remote.fill-on-write
+    cases:
+      - data.chunk_remote_first
+  - config: ../../suites/data/random-mutation.yaml
+    suite: random-mutation
+    environment_profile: dual.no-cache.stage-off
+    cases:
+      - data.seeded_truncate_mix
+      - data.random_overwrite_remount
+  - config: ../../suites/data/random-mutation.yaml
+    suite: random-mutation
+    environment_profile: dual.local-writeback.all-suffixes
+    cases:
+      - data.seeded_truncate_mix
+      - data.random_overwrite_remount
+      - data.random_overwrite_drained
+  - config: ../../suites/data/range-io.yaml
+    suite: range-io
+    environment_profile: dual.no-cache.direct-buffered
+    cases:
+      - io.direct_buffered
+  - config: ../../suites/data/range-io.yaml
+    suite: range-io
+    environment_profile: dual.no-cache.range-direct
+    cases:
+      - io.fallocate_extend
+      - io.fallocate_keep_size
+      - io.punch_hole
+      - io.zero_range
+      - io.zero_range_keep_size
+  - config: ../../suites/data/mapped-io.yaml
+    suite: mapped-io
+    environment_profile: dual.no-cache.mapped
+    cases:
+      - io.mmap_msync
+      - io.mmap_truncate

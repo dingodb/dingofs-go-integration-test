@@ -23,6 +23,10 @@ func groupResources(g environment.GroupSpec) groupCandidate {
 func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate {
 	_, joint := jointCacheResource(g)
 	candidate := groupCandidate{Spec: g, Exclusive: joint && !parallelJoint}
+	if g.PreserveExclusiveGroup {
+		candidate.Exclusive = true
+		candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "source-group")
+	}
 	cacheEvidenceExclusive := groupNeedsExclusiveCacheEvidence(g)
 	if joint && !parallelJoint {
 		candidate.ExclusiveReasons = append(candidate.ExclusiveReasons, "joint-cache")
@@ -132,6 +136,9 @@ func resourceClaims(g environment.GroupSpec, parallelJoint bool) groupCandidate 
 }
 
 func groupNeedsExclusiveCacheEvidence(g environment.GroupSpec) bool {
+	if g.PreserveExclusiveCache {
+		return true
+	}
 	for _, id := range g.Cases {
 		c, ok := g.LookupCase(id)
 		if !ok || exclusiveCache(c) || (!groupCaseIsolated(c) && !reviewedManagedGroup(g, c) && !config.OrdinaryWorkflow(g, c)) {

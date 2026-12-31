@@ -12,7 +12,7 @@
 
 [40-dingofs 元数据 P0 验收与逐轮证据](metadata-acceptance-40-20261230.md) · [MC-01 至 MC-12 在 16-tikv 的实测与缺陷跟踪](metadata-atomic-20261230.md) · [元数据基础回归实测与缺陷复测](metadata-rollout-20261230.md) · [初始评审](metadata-review-20261230.md)
 
-[基础 I/O 功能设计与单端、多端回归](basic-io.md) · [43 项基础 I/O 覆盖矩阵](basic-io.csv)
+[数据 I/O 六层评审](io/io-test-strategy.md) · [36 格覆盖与历史实测](io/io-overview.md) · [基础 I/O 功能设计与单端、多端回归](basic-io.md) · [43 项基础 I/O 覆盖矩阵](basic-io.csv)
 
 [跨端联合一致性](joint-publication.md) · [双端缓存失效](cache-refresh.md) · [按目标筛选 101 个场景组](scenarios.csv) · [按 Case 和 Profile 查 458 个正式场景](coverage.csv) · [旧客户端用例取舍及 232 条来源](../client-test-migration/README.md) · [现有 Go 用例目录](../generated/case-catalog.md)
 

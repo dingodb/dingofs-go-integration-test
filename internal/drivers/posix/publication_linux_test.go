@@ -156,3 +156,52 @@ func TestBoundaryIOGuardedRewrite(t *testing.T) {
 		t.Fatal("original file changed", err)
 	}
 }
+
+// The first pwrite succeeds partially. Exercise the production retry path
+// separately from the single-syscall tests in tests/io_boundaries_linux_test.go.
+type partialPublication struct {
+	failingPublication
+	image    []byte
+	retryErr error
+}
+
+func (f *partialPublication) WriteAt(b []byte, offset int64) (int, error) {
+	f.calls = append(f.calls, "write")
+	if len(f.calls) == 1 {
+		b = b[:2]
+	} else if f.retryErr != nil {
+		return 0, f.retryErr
+	}
+	return copy(f.image[offset:], b), nil
+}
+
+func TestPublicationPartialWriteErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name                        string
+		retryErr, syncErr, closeErr error
+		n                           int64
+		image, calls                string
+	}{
+		{"retry_and_close", syscall.ENOSPC, nil, syscall.EIO, 2, "abWXefgh", "write write close"},
+		{"sync", nil, syscall.EIO, nil, 4, "abWXYZgh", "write write sync close"},
+		{"close", nil, nil, syscall.ENOSPC, 4, "abWXYZgh", "write write sync close"},
+		{"sync_and_close", nil, syscall.EIO, syscall.ENOSPC, 4, "abWXYZgh", "write write sync close"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &partialPublication{
+				failingPublication: failingPublication{syncErr: tc.syncErr, closeErr: tc.closeErr},
+				image:              []byte("abcdefgh"), retryErr: tc.retryErr,
+			}
+			n, err := applyPublication(f, FileMutation{Kind: "pwrite", Offset: 2, Data: []byte("WXYZ"), Sync: true})
+			if n != tc.n || string(f.image) != tc.image || strings.Join(f.calls, " ") != tc.calls {
+				t.Fatalf("returned=%d image=%q calls=%v", n, f.image, f.calls)
+			}
+			for _, code := range []error{syscall.EIO, syscall.ENOSPC} {
+				want := tc.retryErr == code || tc.syncErr == code || tc.closeErr == code
+				if errors.Is(err, code) != want {
+					t.Fatalf("error=%v want %v present=%v", err, code, want)
+				}
+			}
+		})
+	}
+}

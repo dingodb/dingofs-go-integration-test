@@ -85,9 +85,12 @@ func (g GroupSpec) BorrowedPeer(role string) bool {
 }
 
 type GroupSpec struct {
-	Draft              *cases.Draft `json:"-" yaml:"-"`
-	RunStarted         time.Time    `json:",omitzero"`
-	LightweightClients bool         `json:",omitempty"`
+	// A filtered sequence retains the source session's isolation requirements.
+	PreserveExclusiveGroup bool         `json:",omitempty" yaml:"-"`
+	PreserveExclusiveCache bool         `json:",omitempty" yaml:"-"`
+	Draft                  *cases.Draft `json:"-" yaml:"-"`
+	RunStarted             time.Time    `json:",omitzero"`
+	LightweightClients     bool         `json:",omitempty"`
 	// AllowNonDingoFS is reserved for the direct --mount POSIX self-test entry point.
 	AllowNonDingoFS                                            bool                           `json:",omitempty"`
 	FilesystemLifecycle                                        *filesystem.Spec               `json:",omitempty"`

@@ -1,6 +1,6 @@
 # DingoFS 基础 I/O 功能测试场景设计
 
-[逐项设计与覆盖矩阵](basic-io.csv) · [当前 Case 和 Profile](coverage.csv) · [旧入口与验收要点](../client-test-migration/cases.csv) · [独立专项映射](../../tools/client_matrix/legacy.csv)
+[六层复核与缺口](io/io-test-strategy.md) · [逐项设计与覆盖矩阵](basic-io.csv) · [当前 Case 和 Profile](coverage.csv) · [旧入口与验收要点](../client-test-migration/cases.csv) · [独立专项映射](../../tools/client_matrix/legacy.csv)
 
 **单端 IO03–07、跨端 IO10 和异文件混合 IO12 已进入日常、全量和发布清单。双端 IO03、IO11、IO13、IO14、IO16、IO18、IO19、IO21、IO28–32 和 IO34–36 的新增用例进入全量和发布清单。IO38–40 追加 8 个 Case、12 个组合，其中本地读缓存的 5 个组合也进入日常。** IO04–07 四项单端用例逐次检查返回长度和内容，遇到首个差异立即停下，防止后续覆盖掩盖错误。独立的[基础 I/O 套件](../../configs/suites/data/basic-io.yaml)按缓存配置扩展选测。[40-dingofs 实测记录](../client-test-migration/validation-40.md)分别列出选测配置、首开偏差、最终可见性及后缀策略复测。未执行的组合仍需独立验证。
 

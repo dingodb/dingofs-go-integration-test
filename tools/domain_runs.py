@@ -43,12 +43,27 @@ def selections(root, batches, names):
             for src, cases in groups.items() if src in result}
 
 
-def manifest(groups):
+def manifest(groups, batches=()):
     lines = ['# 由 tools/review_test_matrix.py --write 生成。只选常规场景，故障和规模专项单独验收。',
              'version: 2', 'default_environment: ../../environments/40-dingofs.yaml', 'selections:']
     for (path, suite), names in groups.items():
-        lines += [f'  - config: ../../suites/{path}', f'    suite: {suite}', '    cases:']
-        lines.extend(f'      - {name}' for name in names)
+        # Preserve profile restrictions of the source run. A single Suite
+        # may also define larger matrices outside the reviewed full baseline.
+        scoped = [b for b in batches if b['suite'] == suite
+                  and Path(b['config']).as_posix().endswith('/configs/suites/' + path)]
+        profiles = dict.fromkeys(b.get('profile') for b in scoped)
+        for profile in profiles if profiles and all(profiles) else [None]:
+            selected = names
+            if profile:
+                allowed = {t['case'] for b in scoped if b.get('profile') == profile for t in b['tasks']}
+                selected = [name for name in names if name in allowed]
+            if not selected:
+                continue
+            lines += [f'  - config: ../../suites/{path}', f'    suite: {suite}']
+            if profile:
+                lines.append(f'    environment_profile: {profile}')
+            lines.append('    cases:')
+            lines.extend(f'      - {name}' for name in selected)
     return '\n'.join(lines) + '\n'
 
 
@@ -77,7 +92,7 @@ def verify(plan, expected):
                          f"{[k for k, v in actual.items() if v > 1]}")
 
 
-def check_runs(root, runner, environment, prefix, cells, links, batches, tasks, write):
+def check_runs(root, runner, environment, prefix, cells, links, batches, tasks, write, *, pin_profiles=False):
     folder = root / 'configs/runs' / prefix
     if write:
         folder.mkdir(exist_ok=True)
@@ -95,7 +110,7 @@ def check_runs(root, runner, environment, prefix, cells, links, batches, tasks, 
             if set(expected) != {sid for sid, t in tasks.items() if t['case'] in names}:
                 raise ValueError(f'{scope} does not match the full scenario set')
             path = folder / f'{scope}.yaml'
-            content = manifest(groups)
+            content = manifest(groups, batches if pin_profiles else ())
             if write:
                 if path.exists() and not path.read_text().startswith('# 由 tools/review_test_matrix.py --write 生成。'):
                     raise ValueError(f'will not replace a manually maintained Run: {path}')
@@ -110,7 +125,7 @@ def check_runs(root, runner, environment, prefix, cells, links, batches, tasks, 
                 [str(runner), 'plan', '--dry-run', '--strict-coverage', '--environment', environment,
                  '--run-file', str(path.relative_to(root))], cwd=root))
             verify(plan, expected)
-            print(f'{prefix}/{scope}: {len(names)} cases, {len(expected)} scenarios, {len(groups)} batches')
+            print(f'{prefix}/{scope}: {len(names)} cases, {len(expected)} scenarios, {len(plan["batches"])} batches')
     for dest, content in outputs.items():
         dest.write_text(content)
 

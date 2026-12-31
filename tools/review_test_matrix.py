@@ -167,11 +167,15 @@ def mapping(links, tasks, selected, history, modules):
     names = {b['Case'] for b in links}
     omitted = {n for n, c in catalog.items() if c['模块'] in modules} - names
     require(not omitted, f'unreviewed module cases: {omitted}')
+    # A global full case can be an independent fault/control entry for this
+    # domain. Only ordinary bindings have tasks in the filtered dry-run plan.
+    ordinary = {b['Case'] for b in links if not b['独立入口']}
     by_case = defaultdict(list)
     for c in coverage:
         key = c['scenario_id']
-        if c['Case'] not in names:
+        if c['Case'] not in ordinary:
             continue
+        require(key in tasks, f"{c['Case']}: missing planned scenario {key}")
         t = tasks[key]
         require((c['Case'], c['Profile']) == (t['case'], t['profile']), key)
         for n in ('smoke', 'regular', 'release'):
@@ -249,7 +253,8 @@ def main():
     rows = mapping(links, tasks, selected, history, settings['modules'])
     if settings.get('generate_runs'):
         require(env == '40-dingofs', 'generated runs require the 40-dingofs reference inventory')
-        check_runs(ROOT, args.runner.resolve(), args.environment, prefix, cells, links, batches, tasks, args.write)
+        check_runs(ROOT, args.runner.resolve(), args.environment, prefix, cells, links, batches, tasks, args.write,
+                   pin_profiles=settings.get("pin_profiles", False))
         summary = base / f'{prefix}-overview.md'
         content = overview(prefix, settings['domain'], cells, links, [dict(zip(MAP, row)) for row in rows])
         if args.write:
