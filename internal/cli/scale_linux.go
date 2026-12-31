@@ -139,10 +139,16 @@ func scaleMain(ctx context.Context, args []string, out, stderr io.Writer) int {
 		if len(o.Mounts) != needed {
 			return fail(fmt.Errorf("selection needs %d mounts", needed))
 		}
+		var ids []posix.Identity
 		for _, m := range o.Mounts {
-			if _, err := posix.Probe(m, o.Output); err != nil {
+			identity, err := posix.Probe(m, o.Output)
+			if err != nil {
 				return fail(err)
 			}
+			ids = append(ids, identity)
+		}
+		if err := metascale.ValidateMounts(ids); err != nil {
+			return fail(err)
 		}
 	}
 	sink := out

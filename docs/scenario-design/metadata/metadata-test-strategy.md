@@ -1,8 +1,8 @@
 # 元数据自动化测试标准与评审入口
 
-[常规回归入口](../../../configs/runs/metadata/README.md) · [覆盖与历史实测](metadata-overview.md) · [持久化与故障恢复联合评审](fault-recovery-review.md) · [故障用例清单](fault-inventory.csv) · [恢复覆盖矩阵](fault-recovery-matrix.csv)
+[12 月 31 日专项评审](final-review-20261231.md) · [常规回归入口](../../../configs/runs/metadata/README.md) · [覆盖与历史实测](metadata-overview.md) · [持久化与故障恢复联合评审](fault-recovery-review.md) · [故障用例清单](fault-inventory.csv) · [恢复覆盖矩阵](fault-recovery-matrix.csv)
 
-2026-12-30 · Linux 挂载客户端 · 当前工作树基于 `f505de7`，包含未提交改动。本文给出评审结论和复用方法。两轮共新增五条 P0 用例，扩展非属主权限、并发遍历、恢复和规模检查。同步纳入 M30–M37 的竞争用例。full 与 release 已同步，smoke 和 regular 选项不变。
+2026-12-30 · Linux 挂载客户端 · 首轮评审基于 `f505de7`，包含未提交改动。本文给出评审结论和复用方法。两轮共新增五条 P0 用例，扩展非属主权限、并发遍历、恢复和规模检查。同步纳入 M30–M37 的竞争用例。full 与 release 已同步，smoke 和 regular 选项不变。
 
 **[40-dingofs 验收](../metadata-acceptance-40-20261230.md)新增及补强场景 7/7 通过，含换序复测在内另有 6 个已知问题复现和 1 个待排查场景。** 权限用例按独立身份单列，故障恢复与大目录长稳仍需专项取证。14 项操作 × 6 层共 84 个评审单元，其中 P0 有 53 个，52 个具备所列核心断言，大目录长稳 1 个部分具备。
 

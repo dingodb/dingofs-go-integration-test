@@ -1,5 +1,7 @@
 # 元数据 P0 建设及复测计划
 
+当前状态见 [12 月 31 日专项评审](final-review-20261231.md)。下文保留前期计划与执行时的历史口径。
+
 [53 个 P0 单元](metadata-coverage-matrix.csv)中，首轮补齐 5 个缺失单元，本轮为 18 个部分覆盖单元中的 17 个补足核心断言。剩余 1 个为大目录长稳。下面分开列出复测、离线检查和专用环境验收。覆盖状态只描述检错能力。
 
 **[40 集群本轮验收](../metadata-acceptance-40-20261230.md)已完成常规执行和独立身份验证。** 本轮 7 个失败中有 6 个已知问题复现。优先排查 meta.swap_layered 的预热流量，已知问题保留回归验证。下一轮从[最近失败和缺证入口](metadata-retest.csv)开始，另加 meta.cross_parent_replace_read 的原序 node40、node41、node42。meta.rename_unlink_race 必须跑交换序 node41、node40、node42。下表保留本轮执行前的分组。

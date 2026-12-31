@@ -59,7 +59,9 @@ func (j *job) wait() error {
 	}
 }
 
-func validateMounts(ids []posix.Identity) error {
+// ValidateMounts checks the complete selection before the first suite member
+// can write, including mounts used only by a later case.
+func ValidateMounts(ids []posix.Identity) error {
 	devices := map[string]bool{}
 	for _, id := range ids {
 		if id.FSType != "fuse.dingofs" || id.Source != ids[0].Source || id.Root != ids[0].Root || id.Device == "" || devices[id.Device] {
@@ -85,7 +87,7 @@ func (j *job) probe() error {
 		}
 		ids = append(ids, id)
 	}
-	if err := validateMounts(ids); err != nil {
+	if err := ValidateMounts(ids); err != nil {
 		return err
 	}
 	if j.report.Mounts == nil {
@@ -214,7 +216,7 @@ func (j *job) instance() (err error) {
 		}
 		paths = append(paths, other)
 	}
-	defer func() { err = errors.Join(err, j.cleanup(paths, owner)) }()
+
 	// Pin the exclusive directory on each mount. All workload paths are relative
 	// to these descriptors, even if a mount disappears during a syscall.
 	j.roots = nil
@@ -224,6 +226,7 @@ func (j *job) instance() (err error) {
 			err = errors.Join(err, f.Close())
 		}
 	}()
+	defer func() { err = errors.Join(err, j.cleanup(paths, owner)) }()
 	if err = j.wait(); err != nil {
 		return err
 	}
@@ -269,7 +272,38 @@ func (j *job) cleanup(paths []string, owner os.FileInfo) error {
 	if !info.IsDir() || !os.SameFile(info, owner) {
 		return fmt.Errorf("cleanup withheld: root replaced %s", paths[0])
 	}
-	if err = os.RemoveAll(paths[0]); err != nil {
+	for _, s := range paths[1:] {
+		peer, e := os.Lstat(s)
+		if e != nil || !peer.IsDir() || inode(peer) != inode(owner) {
+			return fmt.Errorf("cleanup withheld: peer root not confirmed %s (%v)", s, e)
+		}
+	}
+	// Traverse only the pinned original, never a replacement at the same name.
+	// No handle means setup stopped before creating any children.
+	if len(j.roots) > 0 {
+		pinned := j.roots[0]
+		original, e := os.Stat(pinned)
+		if e != nil || !os.SameFile(original, owner) {
+			return fmt.Errorf("cleanup withheld: original handle changed (%v)", e)
+		}
+		children, e := os.ReadDir(pinned)
+		if e != nil {
+			return e
+		}
+		for _, child := range children {
+			if e = os.RemoveAll(filepath.Join(pinned, child.Name())); e != nil {
+				return e
+			}
+		}
+	}
+	if err = j.probe(); err != nil {
+		return err
+	}
+	info, err = os.Lstat(paths[0])
+	if err != nil || !os.SameFile(info, owner) {
+		return fmt.Errorf("cleanup withheld: root changed %s (%v)", paths[0], err)
+	}
+	if err = syscall.Rmdir(paths[0]); err != nil {
 		return err
 	}
 	if !j.opts.Offline {

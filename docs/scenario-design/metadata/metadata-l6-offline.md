@@ -1,6 +1,6 @@
 # 元数据 L6 专项执行与验收
 
-2026-12-30 已通过 Runner 离线验证。[规模清单](../../../configs/specials/scale/suites/metadata-all.yaml) 37 项和[长稳清单](../../../configs/specials/stability/suites/metadata-all.yaml) 4 项均返回 `OFFLINE_OK`，48 个临时目录均确认清理。**真实分布式验收待执行**。结果单列，不计入常规 P0。
+2026-12-31 [专项评审](final-review-20261231.md)补强旧路径检查及清理保护后，再次通过 Runner 离线验证。[规模清单](../../../configs/specials/scale/suites/metadata-all.yaml) 37 项和[长稳清单](../../../configs/specials/stability/suites/metadata-all.yaml) 4 项均返回 `OFFLINE_OK`，48 个临时目录均确认清理。**真实分布式验收待执行**。结果单列，不计入常规 P0。
 
 ## 从仓库根目录离线复现
 
@@ -29,7 +29,7 @@ go test -race -buildvcs=false -count=2 ./internal/metascale ./tests
 - 用 `scale plan` 核对实际选取、数量和 Clients。单独的 [metadata-24h](../../../configs/specials/stability/suites/metadata-24h.yaml) 只选混合负载。
 - 由调度方独占专用卷，确认容量、配额、缓存参数和无外部写入。正式模式需要 `--dedicated --mounts A,B --output 新文件路径`。A、B 是同机、同源同根、设备号不同的 fuse.dingofs 挂载绝对路径。部分热点要求 A,B,C，C 在终态前不读取测试数据。报告放在测试卷外。
 - 长稳还需 `--client-pids PID_A,PID_B`、`--max-fd-growth`、`--max-rss-kib-growth` 和正值 `--request-timeout`。按挂载顺序提供本机客户端 PID，执行前核实对应关系。可用 `--mds-pid` 采集同机 MDS。未提供时 MDSPID 为 0，远端 MDS 另行采集。
-- [执行与清理](../../../internal/metascale/run_linux.go)在写端挂载根创建唯一的 `.dingofs-meta-l6-*`，通过目录描述符操作。身份变化或目录替换时停止自动删除，保留 Roots 供人工核查。发布等待和清理静置均为 10 秒。离线跳过等待，同一路径上的多个描述符不能验证独立客户端的缓存行为。
+- [执行与清理](../../../internal/metascale/run_linux.go)在写端挂载根创建唯一的 `.dingofs-meta-l6-*`，通过目录描述符操作。执行前核对整份清单所需的挂载。清理前复核各端测试目录身份，保留原始目录描述符直至清理完成。身份变化或目录替换时停止自动删除，保留 Roots 供人工核查。发布等待和清理静置均为 10 秒。离线跳过等待，同一路径上的多个描述符不能验证独立客户端的缓存行为。
 
 ## 如何读报告
 

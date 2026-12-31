@@ -26,7 +26,7 @@ func (j *job) exercise() error {
 		}
 	}
 	// A third observer stays cold until the final check.
-	if e := j.verifyRoots(p, sub, j.roots[:2]); e != nil {
+	if e := j.verifyRoots(p, sub, j.roots[:2], false); e != nil {
 		return e
 	}
 	checkpoint := time.Hour
@@ -126,6 +126,12 @@ func (j *job) round(p manifest, round int) (int, error) {
 			if err := os.Rename(dir+"/"+f, root+"/"+dst+"/"+r); err != nil {
 				return 0, err
 			}
+			if err := absent(dir + "/" + f); err != nil {
+				return 0, err
+			}
+			if err := p[f].check(root + "/" + dst + "/" + r); err != nil {
+				return 0, err
+			}
 			other[r] = p[f]
 			delete(p, f)
 		}
@@ -159,15 +165,34 @@ func (j *job) round(p manifest, round int) (int, error) {
 		if e = os.Mkdir(root+"/right", 0700); e != nil {
 			return 0, e
 		}
+		if e = j.wait(); e != nil {
+			return 0, e
+		}
+		warm, e := os.Stat(reader)
+		if e != nil {
+			return 0, e
+		}
+		if inode(warm) != inode(info) {
+			return 0, errors.New("old directory identity mismatch")
+		}
+		for i := 0; i <= 32; i++ {
+			f := l6Name("f", i*(n-1)/32)
+			if e = p[f].check(reader + "/" + f); e != nil {
+				return 0, e
+			}
+		}
 		sub = "right/wide"
 		if e = os.Rename(dir, root+"/"+sub); e != nil {
+			return 0, e
+		}
+		if e = absent(dir); e != nil {
 			return 0, e
 		}
 		if e = j.verify(p, sub); e != nil {
 			return 0, e
 		}
 		for _, r := range j.roots {
-			if e = absent(r + "/left/wide"); e != nil {
+			if e = j.checkOldTree(r); e != nil {
 				return 0, e
 			}
 			after, e := os.Stat(r + "/" + sub)
@@ -189,6 +214,12 @@ func (j *job) round(p manifest, round int) (int, error) {
 		guard := manifest{}
 		if e := guard.add(root, "guard", "guard"); e != nil {
 			return 0, e
+		}
+		if e := j.wait(); e != nil {
+			return 0, e
+		}
+		if data, e := os.ReadFile(j.roots[1] + "/tree/sub/leaf"); e != nil || string(data) != "leaf" {
+			return 0, fmt.Errorf("warm tree/sub/leaf: %q %v", data, e)
 		}
 		if e := j.probe(); e != nil {
 			return 0, e

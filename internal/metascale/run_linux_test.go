@@ -12,7 +12,7 @@ func TestMountProtection(t *testing.T) {
 	a := posix.Identity{Source: "volume", Root: "/", FSType: "fuse.dingofs", Device: "1"}
 	b := a
 	b.Device = "2"
-	if e := validateMounts([]posix.Identity{a, b}); e != nil {
+	if e := ValidateMounts([]posix.Identity{a, b}); e != nil {
 		t.Fatal(e)
 	}
 	for _, field := range []string{"Source", "Root", "Device", "FSType"} {
@@ -27,7 +27,7 @@ func TestMountProtection(t *testing.T) {
 		case "FSType":
 			c.FSType = "xfs"
 		}
-		if validateMounts([]posix.Identity{a, c}) == nil {
+		if ValidateMounts([]posix.Identity{a, c}) == nil {
 			t.Fatal(field)
 		}
 	}
@@ -121,5 +121,43 @@ func TestGenerationWrap(t *testing.T) {
 	}
 	if len(p) != 20 || p["g3-000000"].value == "" || p["g2-000019"].value == "" {
 		t.Fatal(p)
+	}
+}
+
+func TestPeerReplacementBlocksCleanup(t *testing.T) {
+	root, peer := t.TempDir(), t.TempDir()
+	info, e := os.Stat(root)
+	if e != nil {
+		t.Fatal(e)
+	}
+	j := job{opts: Options{Offline: true}, report: &Report{}}
+	if err := j.cleanup([]string{root, peer}, info); err == nil || j.report.CleanupConfirmed {
+		t.Fatal("peer replacement ignored")
+	}
+	if _, e = os.Stat(root); e != nil {
+		t.Fatal(e)
+	}
+}
+
+func TestRemovedNameOracles(t *testing.T) {
+	for _, tc := range []struct{ op, stale string }{
+		{"rename", "f000000"}, {"cross_parent_rename", "f000000"}, {"bulk_unlink", "f000519"},
+		{"readdir_mutation", "f000003"}, {"hot_unlink", "f000005"},
+		{"hot_rename", "b000004"}, {"hot_mixed", "r000005"},
+	} {
+		t.Run(tc.op, func(t *testing.T) {
+			dir := t.TempDir()
+			j := job{ctx: t.Context(), Plan: Plan{Operation: tc.op}, size: 520, batch: 2}
+			p := manifest{"a000004": {}}
+			if err := j.checkRemoved(dir, p); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink("missing", dir+"/"+tc.stale); err != nil {
+				t.Fatal(err)
+			}
+			if j.checkRemoved(dir, p) == nil {
+				t.Fatal("stale name accepted")
+			}
+		})
 	}
 }

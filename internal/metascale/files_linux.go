@@ -67,14 +67,31 @@ func (x entry) check(path string) error {
 	return nil
 }
 func (j *job) verify(p manifest, sub string) error {
-	return j.verifyRoots(p, sub, j.roots)
+	return j.verifyRoots(p, sub, j.roots, true)
 }
-func (j *job) verifyRoots(p manifest, sub string, roots []string) error {
+func (j *job) verifyRoots(p manifest, sub string, roots []string, final bool) error {
 	if e := j.wait(); e != nil {
 		return e
 	}
 	for _, root := range roots {
 		dir := root + "/" + sub
+		if final && sub == "wide" {
+			if e := j.checkRemoved(dir, p); e != nil {
+				return e
+			}
+		}
+		if final && j.Operation == "move_tree" {
+			if e := j.checkOldTree(root); e != nil {
+				return e
+			}
+			names, e := os.ReadDir(root + "/right")
+			if e != nil {
+				return e
+			}
+			if len(names) != 1 || names[0].Name() != "wide" || !names[0].IsDir() {
+				return fmt.Errorf("unexpected new parent contents on %s", root)
+			}
+		}
 		seen := make(map[string]bool, len(p))
 		err := l6Scan(dir, nil, func(name string) error {
 			if err := j.ctx.Err(); err != nil {
@@ -206,4 +223,69 @@ func l6Scan(dir string, first func(), visit func(string) error) (err error) {
 		}
 	}
 	return errors.New("directory scan exceeded bound")
+}
+
+// A directory listing cannot rule out a stale positive lookup. Probe old
+// names before readdir has a chance to refresh the client's dentry cache.
+func (j *job) checkRemoved(dir string, p manifest) error {
+	check := func(prefix string, i int) error {
+		if err := j.ctx.Err(); err != nil {
+			return err
+		}
+		return absent(dir + "/" + l6Name(prefix, i))
+	}
+	k := j.batch
+	var count int
+	switch j.Operation {
+	case "rename", "cross_parent_rename":
+		count = k
+	case "readdir_mutation":
+		count = 2 * k
+	case "hot_unlink", "hot_rename", "hot_mixed":
+		count = 3 * k
+	case "bulk_unlink":
+		for i := 0; i <= 32; i++ {
+			if e := check("f", i*(j.size-1)/32); e != nil {
+				return e
+			}
+		}
+	}
+	for i := 0; i < count; i++ {
+		if err := check("f", i); err != nil {
+			return err
+		}
+		if i < 2*k {
+			continue
+		}
+		if j.Operation == "hot_rename" {
+			loser := "a"
+			if _, won := p[l6Name("a", i)]; won {
+				loser = "b"
+			}
+			if err := check(loser, i); err != nil {
+				return err
+			}
+		}
+		if j.Operation == "hot_mixed" {
+			if _, won := p[l6Name("r", i)]; !won {
+				if err := check("r", i); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func (j *job) checkOldTree(root string) error {
+	old := root + "/left/wide"
+	if err := absent(old); err != nil {
+		return err
+	}
+	for i := 0; i <= 32; i++ {
+		if err := absent(old + "/" + l6Name("f", i*(j.size-1)/32)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
